@@ -1,0 +1,113 @@
+"""halo_harness.crew.planner_words -- every line the planner can show a person (Halo 3.6.0.28 P1; docs/PLANNER.md).
+
+One source for the engine and for the contract builder S draws the screen from (the planner's head, the lines of a
+turn, the problems of a plan). `{x}` is filled in by the engine; nothing else of the planner writes a sentence.
+"""
+
+from __future__ import annotations
+
+# -- the head: the facts before any call ----------------------------------------------------------------------------
+MODEL_NONE = "Pick a model for the planner: nothing runs until you pick one."
+MODEL = "Model: {model}"
+MODEL_LOCAL = "Model: {model} (local)"
+SPENT = "Spent on this plan: {spent}"
+NEXT_ROUND = "Next round: {cost}"
+NEXT_FINISH = "Next: the plan's last write, {cost}"
+CAP = "Cap: ${cap:.2f} a plan (Settings -> Studio -> Planner)"
+DEPTH = "Depth: {words}, at most {n} round{s}"
+WHERE_PROJECT = "Files: {dir}plan.yaml and plan.md, in this project"
+GIT = "{gitignore} keeps plans out of git: delete that file to keep them in git."
+WHERE_HOME = "Files: {dir}, in Halo's home: this is your home folder, so nothing is written into it."
+WHERE_UNTRUSTED = "Files: {dir}, in Halo's home: this folder is not trusted, so nothing is written into it."
+TALK = "What you type is kept in Halo's home only, never in the project."
+NOT_READ = "The planner has not read this project: it asks."
+
+# what a call costs, in the head's words
+FREE = "free (local)"
+ABOUT = "about ${usd:.4f}"
+UNKNOWN = "unknown"
+SPENT_USD = "${usd:.4f}"
+SPENT_UNKNOWN = "${usd:.4f} counted (a price Halo does not know counts at $3 / $15 per million tokens)"
+NOTHING_YET = "nothing yet"
+
+# -- a local model: from ONE read of the server's loaded list --------------------------------------------------------
+LOADED_THIS = "{model} is loaded on {host} now, at a {loaded:,} window: the plan's calls ask {window:,}."
+NOT_LOADED = "{model} is not loaded on {host}: the first question loads it at a {window:,} window{cold}."
+COLD = " (about {s:.0f} s, as Halo measured it)"
+OTHER_LOADED = ("{others} {are} loaded on {host}: loading {model} may unload {them}, and a session using {one} then "
+                "waits for it to load again.")
+PS_UNKNOWN = "{host} did not say what is loaded: the first question may load {model} at a {window:,} window."
+NO_WINDOW = "Halo could not learn the window {model} is asked at on {host}: nothing was started."
+FITS_FEWER = "This model's {window:,} window holds {n} round{s} of this plan: the interview stops asking after {n}."
+FITS_NONE = "This model's {window:,} window cannot hold one round of this plan: pick a model with a larger window."
+
+# -- depths and topics ------------------------------------------------------------------------------------------------
+DEPTH_WORDS = {"quick": "Quick: one round", "standard": "Standard: about five rounds", "deep": "Deep: about eight rounds"}
+TOPIC_WORDS = {
+    "essentials": "The essentials: the goal, the scope, what done means",
+    "goal": "The goal and who it is for",
+    "scope": "Scope, and what is out",
+    "constraints": "Constraints: stack, hosting, budget, time",
+    "data": "Data",
+    "interfaces": "Interfaces and integrations",
+    "quality": "The quality bar and tests",
+    "risks": "Risks, and what must never happen",
+    "done": "What done means",
+}
+DECIDE_LABEL = "You decide (the recommended answer is kept as an assumption)"
+
+# -- a turn ------------------------------------------------------------------------------------------------------------
+ASKING = "Asking the model for round {n}..."
+FINISHING = "Writing the plan..."
+STOPPED = "Stopped: the model's reply is dropped when it comes. A call already billed is counted."
+CLOSED = "Studio was closed during the call: the reply was dropped. Ask again to send the same answers."
+INTERRUPTED = "Studio ended during the call: no reply was kept. Ask again to send the same answers."
+FAILED = "The model did not answer ({error}): the plan is as it was. Ask again, or press Enough."
+REFUSED = "The model's reply could not be read as a round ({why}): the plan is as it was. Ask again, or press Enough."
+WHY_NO_JSON = "no JSON object in it"
+WHY_NO_QUESTION = "no question with two to four options in it"
+WHY_ALL_ASKED = "every question in it was asked before"
+CAP_REACHED = ("This plan's cap (${cap:.2f}) is reached (${spent:.4f} spent): nothing more is called. Raise the "
+               "planner's cap in Settings -> Studio -> Planner, or press Enough.")
+CAP_NEXT = ("The next call (about ${est:.4f}) would pass this plan's cap (${cap:.2f}, ${spent:.4f} spent): nothing "
+            "was called. Raise the planner's cap in Settings -> Studio -> Planner, or press Enough.")
+RECORD_TOO_BIG = ("The plan's record no longer fits this model's {window:,} window: nothing was sent. Press Enough "
+                  "to finish the plan with what is known.")
+DONE = "The plan is finished: {known} known, {open} open, {assumed} assumed."
+DONE_NO_CALL = "The plan is finished from what is known, with no last call ({why})."
+WHY_CAP = "this plan's cap is reached"
+WHY_WINDOW = "its record does not fit the model's window"
+WHY_STOPPED = "you pressed Enough while it was stopped"
+
+# a reply that was read and mended (the round's notes)
+NOTE_CUT = "The model's reply was cut off: Halo kept what was whole in it."
+NOTE_FENCED = "The model put its reply in a code block: Halo read what was inside."
+NOTE_WRAPPED = "The model wrapped its reply in other words: Halo read the part that was the round."
+NOTE_REPEATED = "The model sent its reply more than once: Halo read it once."
+NOTE_ASKED = "{n} question{s} the model asked again {were} left out."
+NOTE_MALFORMED = "{n} question{s} without two to four options {were} left out."
+NOTE_MORE = "The model asked more than five questions: Halo kept the first five."
+
+# -- the plan's own list of what is missing ----------------------------------------------------------------------------
+PROBLEM_GOAL = "The goal is missing."
+PROBLEM_FOR = "Who it is for is missing."
+PROBLEM_NO_TASK = "No task yet."
+PROBLEM_FILES = "Task {id} ({title}): no files."
+PROBLEM_CHECK = "Task {id} ({title}): no check."
+PROBLEM_DONE = "Nothing says when it is done."
+
+# -- the routes' errors ----------------------------------------------------------------------------------------------
+E_GOAL = "the body needs the goal (what you want to build), at most 2,000 characters"
+E_DEPTH = "depth is quick, standard or deep"
+E_NO_PLAN = "no such plan in this project"
+E_NOT_ANSWERING = "this plan is not waiting for answers (it is {state})"
+E_ROUND = "these answers are for round {n}; the plan is at round {m}"
+E_ANSWER = "each answer names a question of this round and gives a pick, words or decide: {id}"
+E_MISSING = "every question of this round needs an answer, or press Enough: {ids}"
+E_NOT_RUNNING = "nothing to stop: no call is running for this plan"
+E_NOT_STOPPED = "nothing to ask again: the plan is {state}"
+
+
+def plural(n: int) -> dict:
+    """{s, were, are}: the words that follow a count."""
+    return {"s": "" if n == 1 else "s", "were": "was" if n == 1 else "were", "are": "is" if n == 1 else "are"}

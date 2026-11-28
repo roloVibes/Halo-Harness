@@ -2537,7 +2537,8 @@ class Session:
 
     def call_small_model(self, *, system_text: str, user_text: str, max_tokens: int = 4096,
                           timeout_s: float = 60.0, model_ref: Optional[ModelRef] = None,
-                          images: Optional[list] = None, usage_out: Optional[dict] = None, see: bool = False) -> str:
+                          images: Optional[list] = None, usage_out: Optional[dict] = None, see: bool = False,
+                          main: bool = False) -> str:
         """`usage_out` (3.3.4.0 R4, the steward's note): a dict that takes the
         reply's `usage` (input_tokens, output_tokens) as the stream reports it.
         `see` (3.3.6.0 R6, the eyes' description): the caller knows the model
@@ -2614,7 +2615,9 @@ class Session:
                     user_content.append(img)
         messages = [{"role": "user", "content": user_content}]
         if route.dialect == "ollama":
-            self._ollama_helper_call = True  # 3.6.0.0 R8 fix pass F4: a helper call stays on the ladder
+            # 3.6.0.0 R8 fix pass F4: a helper call stays on the ladder; 3.6.0.28 P1: `main` (the planner's calls on the
+            # session's own model, crew/builder._call `as_session`) is asked as the session's own call is
+            self._ollama_helper_call = not (main and ref is self.model_ref)
             try:
                 body = self._build_ollama_body_for_ref(
                     ref=ref, route=route, profile=profile, system_text=system_text, messages=messages,

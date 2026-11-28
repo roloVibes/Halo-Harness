@@ -162,6 +162,355 @@ def test_one_turn_through_the_mock_upstream(ctx: Ctx):
             SCENARIOS.pop("crew-builder", None)
 
 
+# ---- 3.6.0.28 P1: Plan a project (crew/planner*.py, studio/planner_api.py), on the builder's call path -------------
+
+def _plan_rig(rig, fake=None, model="or:mock/crew-try"):
+    """The rig's builder CALLER becomes the planner's stand-in (tests/helpers/planner_fake.py) and the planner's model
+    is picked; the stand-in is returned (its `calls`)."""
+    from halo_harness.crew import builder
+    from halo_harness.theme import set_config_value
+    from tests.helpers.planner_fake import Fake
+    fake = fake or Fake()
+    builder.CALLER = fake
+    if model:
+        set_config_value("studio.planner.model", model)
+    return fake
+
+
+def _settled(rig, name: str, seconds: float = 60.0) -> dict:
+    """The plan's view once no call runs for it (a budget for the slow Windows runner; it ends at once when done)."""
+    import time
+    end = time.monotonic() + seconds
+    while True:
+        st, v = rig.api("GET", f"planner/plan/{name}")
+        if st != 200 or v.get("state") != "asking" or time.monotonic() > end:
+            return v
+        time.sleep(0.05)
+
+
+def _start(rig, goal="a price list for the shop", depth="standard"):
+    st, v = rig.api("POST", "planner/start", {"goal": goal, "depth": depth})
+    return st, (_settled(rig, v["name"]) if st == 200 else v)
+
+
+def _answers(view, *kinds) -> list:
+    out = []
+    for q, k in zip(view["round"]["questions"], kinds):
+        out.append({"id": q["id"], **({"pick": 0} if k == "pick" else {"decide": True} if k == "decide" else {"words": k})})
+    return out
+
+
+@test
+def test_planner_reads_a_cut_fenced_wrapped_or_repeated_reply_and_refuses_junk_whole(ctx: Ctx):
+    from halo_harness.crew import planner, planner_words as W
+    from tests.helpers.planner_fake import reply, shaped
+    st = planner.replay([{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5}])
+    whole = reply(planner.record(st))
+    for shape, note in (("fenced", W.NOTE_FENCED), ("wrapped", W.NOTE_WRAPPED), ("repeated", W.NOTE_REPEATED)):
+        got = planner.take(st, shaped(whole, shape))
+        ctx.check(f"{shape}: one round of three questions, the note said: {got.get('notes')}",
+                  got["e"] == "round" and len(got["questions"]) == 3 and note in got["notes"])
+    got = planner.take(st, shaped(whole, "cut"))
+    ctx.check(f"cut in its second question: the first, whole, and nothing half taken: {got.get('questions')}",
+              got["e"] == "round" and [q["text"] for q in got["questions"]] == [whole["questions"][0]["q"]]
+              and got["questions"][0]["options"] == whole["questions"][0]["options"] and W.NOTE_CUT in got["notes"])
+    got = planner.take(st, shaped(whole, "junk"))
+    ctx.check(f"no JSON: refused whole with one line: {got}", got["e"] == "stopped"
+              and got["line"] == W.REFUSED.format(why=W.WHY_NO_JSON))
+
+
+@test
+def test_planner_a_quick_plan_is_one_round_and_you_decide_is_an_assumption(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        fake = _plan_rig(rig)
+        st, v = _start(rig, depth="quick")
+        ctx.check(f"started, one round on the page: {st} {v.get('state')} {v.get('rounds_max')}",
+                  st == 200 and v["state"] == "answering" and v["rounds_max"] == 1 and len(v["round"]["questions"]) == 3)
+        q = v["round"]["questions"][2]
+        st, v = rig.api("POST", f"planner/plan/{v['name']}/answer",
+                        {"round": 1, "answers": _answers(v, "pick", "only the staff", "decide")})
+        v = _settled(rig, v["name"])
+        plan = v["plan"]
+        ctx.check(f"quick: after one round the plan's last write, then done: {v['state']} {v['line']!r}",
+                  v["state"] == "done" and v["line"].startswith("The plan is finished: 2 known, 0 open, 1 assumed")
+                  and [c[1].split("NOW: ", 1)[1][:6] for c in fake.calls] == ["round ", "finish"])
+        ctx.check(f"you decide: an assumption with the recommended option: {plan['assumptions']}",
+                  plan["assumptions"] == [{"question": q["text"], "took": q["options"][0], "why": q["why"]}])
+        ctx.check(f"his own words are a decision: {plan['decisions'][1]}", plan["decisions"][1]["chosen"] == "only the staff")
+        ctx.check("the line names nothing that is not a word of the engine", v["line"] == W.DONE.format(known=2, open=0, assumed=1))
+        ctx.check(f"each call on the builder's one path, asked as a session: {fake.calls[0][2]}",
+                  fake.calls[0][2] == {"max_tokens": 3000, "as_session": True})
+
+
+@test
+def test_planner_never_asks_the_same_question_twice_when_the_model_repeats_itself(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    from tests.helpers.planner_fake import Fake
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig, Fake(shape="same"))
+        st, v = _start(rig)
+        texts = [q["text"] for q in v["round"]["questions"]]
+        rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": _answers(v, "pick", "pick", "pick")})
+        v = _settled(rig, v["name"])
+        ctx.check(f"round 2 was the same three again: refused, the plan as it was: {v['state']} {v['line']!r}",
+                  v["state"] == "stopped" and v["line"] == W.REFUSED.format(why=W.WHY_ALL_ASKED) and v["round_n"] == 1)
+        ctx.check("the questions on the page are round 1's, once each", [q["text"] for q in v["round"]["questions"]] == texts)
+
+
+@test
+def test_planner_the_cap_stops_with_one_line_and_nothing_is_called(ctx: Ctx):
+    from halo_harness.crew import planner_cap, planner_words as W
+    from halo_harness.theme import set_config_value
+    with CrewRig() as rig:
+        rig.studio()
+        fake = _plan_rig(rig)
+        set_config_value(planner_cap.CAP_KEY, 0.0)
+        st, r = rig.api("POST", "planner/start", {"goal": "a price list", "depth": "standard"})
+        ctx.check(f"a cap of 0: 429, the line, no plan, no call: {st} {r.get('error')!r}",
+                  st == 429 and r["error"].startswith("The next call (about $") and not fake.calls)
+        set_config_value(planner_cap.CAP_KEY, 1.0)
+        st, v = _start(rig)
+        set_config_value(planner_cap.CAP_KEY, 0.02)  # what the first call cost: the cap is reached
+        rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": _answers(v, "pick", "pick", "pick")})
+        v = _settled(rig, v["name"])
+        ctx.check(f"the cap: one line, one call only: {v['line']!r} calls {len(fake.calls)}",
+                  v["state"] == "stopped" and v["line"] == W.CAP_REACHED.format(cap=0.02, spent=0.02) and len(fake.calls) == 1)
+        ctx.check(f"the head says the spend and the cap: {v['head']['spent_words']} {v['head']['at_cap']}",
+                  v["head"]["spent_words"] == "$0.0200" and v["head"]["at_cap"] is True)
+
+
+@test
+def test_planner_a_call_killed_in_flight_is_counted_once_and_stop_drops_the_reply(ctx: Ctx):
+    import subprocess
+    import threading
+    from halo_harness.crew import plan_store, planner_cap, planner_words as W
+    from tests.helpers.planner_fake import CALL_USD, Fake
+    with CrewRig() as rig:
+        w = plan_store.where(rig.proj, rig.state)
+        path = planner_cap.path_of(w, "killed")
+        dead = subprocess.Popen(["git", "--version"], stdout=subprocess.DEVNULL)
+        dead.wait(30)
+        planner_cap.charge(path, 0.25)
+        rec = __import__("json").loads(path.read_text(encoding="utf-8"))
+        for p in rec["pending"].values():  # as another Studio left it: its process is gone
+            p.update(pid=dead.pid, boot="another-studio")
+        path.write_text(__import__("json").dumps(rec), encoding="utf-8")
+        seen = [planner_cap.spent(path) for _ in range(3)]
+        rec = __import__("json").loads(path.read_text(encoding="utf-8"))
+        ctx.check(f"the killed call counts its charge once, read three times: {seen} {rec}",
+                  seen == [0.25, 0.25, 0.25] and rec["settled"] == 0.25 and not rec["pending"])
+        rig.studio()
+        gate = threading.Event()
+        fake = _plan_rig(rig, Fake(hold=gate))
+        st, v = rig.api("POST", "planner/start", {"goal": "a price list", "depth": "standard"})
+        fake.entered.wait(30)
+        st, v = rig.api("POST", f"planner/plan/{v['name']}/stop", {})
+        ctx.check(f"Stop: the wait ends at once, one line: {st} {v.get('state')} {v.get('line')!r}",
+                  st == 200 and v["state"] == "stopped" and v["line"] == W.STOPPED)
+        spend = planner_cap.path_of(plan_store.where(rig.proj, rig.state), v["name"])
+        gate.set()
+        import time
+        end = time.monotonic() + 30
+        while planner_cap._read(spend)["pending"] and time.monotonic() < end:  # noqa: SLF001
+            time.sleep(0.05)
+        v2 = rig.api("GET", f"planner/plan/{v['name']}")[1]
+        ctx.check(f"the reply that came after Stop was dropped, the billed call counted once: {v2['head']['spent_usd']}",
+                  v2["state"] == "stopped" and v2["round"] is None and v2["head"]["spent_usd"] == CALL_USD)
+
+
+@test
+def test_planner_the_record_cut_at_any_byte_reads_back_to_the_last_whole_answer(ctx: Ctx):
+    from halo_harness.crew import plan_store, planner
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig)
+        st, v = _start(rig)
+        rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": _answers(v, "pick", "decide", "x y")})
+        v = _settled(rig, v["name"])
+        path = plan_store.journal(plan_store.where(rig.proj, rig.state), v["name"])
+        data = path.read_bytes()
+        whole = plan_store.read(path)
+        bad = []
+        cut = path.with_name("cut.jsonl")
+        for k in range(len(data) + 1):
+            cut.write_bytes(data[:k])
+            got = plan_store.read(cut)
+            want = whole[:data[:k].count(b"\n")]
+            if got != want or planner.replay(got)["state"] != planner.replay(want)["state"]:
+                bad.append(k)
+        ctx.check(f"{len(data) + 1} cuts, each reads back to its last whole line: bad at {bad[:5]}",
+                  not bad and len(whole) == 4)
+        cut.write_bytes(data[:len(data) - 7])
+        plan_store.append(cut, {"e": "again"})
+        ctx.check("a line added after a cut never joins the broken one",
+                  [e["e"] for e in plan_store.read(cut)] == [e["e"] for e in whole[:-1]] + ["again"])
+
+
+@test
+def test_planner_writes_nothing_into_the_home_folder_or_an_untrusted_one(ctx: Ctx):
+    from halo_harness.crew import plan_store
+    from halo_harness.crew import planner_words as W
+    from tests.helpers.trust_dir import trust
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig)
+        st, v = _start(rig)
+        where = next(x["text"] for x in v["head"]["lines"] if x["key"] == "where")
+        ctx.check(f"untrusted: nothing in the folder, the head says where: {where!r}",
+                  not (rig.proj / ".halo").exists() and where.startswith("Files: ~/.halo/plans/")
+                  and where.endswith(W.WHERE_UNTRUSTED.split("}", 1)[1])
+                  and (rig.state / "plans").is_dir() and v["files"]["in_project"] is False)
+        trust(rig.proj)
+        st, v = _start(rig, goal="a stock count")
+        w = plan_store.where(rig.proj, rig.state)
+        ctx.check(f"trusted: plan.yaml and plan.md in the project, .gitignore `*`, the talk in Halo's home only: {v['files']}",
+                  (rig.proj / ".halo/plans/a-stock-count/plan.yaml").is_file() and (rig.proj / ".halo/plans/a-stock-count/plan.md").is_file()
+                  and (rig.proj / ".halo/plans/.gitignore").read_text() == "*\n" and not list(rig.proj.rglob("*.jsonl"))
+                  and plan_store.journal(w, "a-stock-count").is_file() and v["files"]["plan_yaml"] == ".halo/plans/a-stock-count/plan.yaml")
+    with CrewRig() as rig:
+        rig.proj = rig.root  # Studio in the home folder
+        rig.studio()
+        _plan_rig(rig)
+        trust(rig.root)
+        before = sorted(p.name for p in rig.root.iterdir())
+        st, v = _start(rig)
+        where = next(x["text"] for x in v["head"]["lines"] if x["key"] == "where")
+        ctx.check(f"the home folder: nothing written into it but Halo's own home, the head says so: {where!r}",
+                  sorted(p.name for p in rig.root.iterdir()) == before and "this is your home folder" in where
+                  and not (rig.state / "plans" / ".gitignore").exists() and v["files"]["plan_yaml"].startswith("~/.halo/plans/"))
+
+
+@test
+def test_planner_a_tmp_a_kill_left_is_swept_and_never_read_as_a_plan(ctx: Ctx):
+    from halo_harness.crew import plan_store
+    from tests.helpers.trust_dir import trust
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig)
+        trust(rig.proj)
+        st, v = _start(rig)
+        w = plan_store.where(rig.proj, rig.state)
+        folder = w["plans"] / v["name"]
+        left = [folder / ".plan.yaml.123.tmp", w["talk"] / f".{v['name']}.spend.json.9.tmp", w["talk"] / ".ghost.jsonl.5.tmp"]
+        for p in left:
+            p.write_text("{half", encoding="utf-8")
+        st, idx = rig.api("GET", "planner")
+        rig.api("GET", f"planner/plan/{v['name']}")
+        ctx.check(f"listed and opened: every .tmp gone, no plan made of one: {[r['name'] for r in idx['plans']]}",
+                  not any(p.exists() for p in left) and [r["name"] for r in idx["plans"]] == [v["name"]])
+
+
+@test
+def test_planner_the_same_answers_give_the_same_bytes(ctx: Ctx):
+    from tests.helpers.trust_dir import trust
+    got = []
+    for _i in range(2):
+        with CrewRig() as rig:
+            rig.studio()
+            _plan_rig(rig)
+            trust(rig.proj)
+            st, v = _start(rig)
+            rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": _answers(v, "pick", "decide", "no")})
+            v = _settled(rig, v["name"])
+            rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 2, "answers": _answers(v, "pick"), "enough": True})
+            v = _settled(rig, v["name"])
+            d = rig.proj / ".halo" / "plans" / v["name"]
+            got.append(((d / "plan.yaml").read_bytes(), (d / "plan.md").read_bytes(), v["state"]))
+    ctx.check(f"two homes, the same answers: plan.yaml and plan.md byte for byte ({len(got[0][0])} and {len(got[0][1])} bytes)",
+              got[0] == got[1] and got[0][2] == "done" and b"\r\n" not in got[0][0])
+    ctx.check("Enough with two questions left: both are open", got[0][0].count(b"\n- ") >= 2 and b"open:\n- " in got[0][0])
+
+
+@test
+def test_planner_with_no_model_picked_nothing_is_called(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        fake = _plan_rig(rig, model="")
+        st, idx = rig.api("GET", "planner")
+        keys = [x["key"] for x in idx["head"]["lines"]]
+        ctx.check(f"the head: pick a model, and no money line: {keys}",
+                  idx["head"]["lines"][0]["text"] == W.MODEL_NONE and keys == ["model", "where", "talk", "read"])
+        st, r = rig.api("POST", "planner/start", {"goal": "a price list", "depth": "quick"})
+        ctx.check(f"start: 409 and the line, no plan, no call: {st} {r.get('error')!r}",
+                  st == 409 and r["error"] == W.MODEL_NONE and not fake.calls and not rig.api("GET", "planner")[1]["plans"])
+
+
+@test
+def test_planner_a_placeholder_never_passes_as_content(ctx: Ctx):
+    from halo_harness.crew import plan_doc
+    plan = plan_doc.apply(plan_doc.empty("p", "a price list"), {
+        "principles": ["TBD", "Prices are read, never typed"], "risks": ["to be decided"],
+        "tasks": [{"title": "Read the feed", "files": ["shop/feed.py", "/etc/passwd", "../x.py", "C:\\x\\y.py"], "check": "TBD"},
+                  {"title": "TODO", "files": ["a.py"], "check": "x"}]})
+    ctx.check(f"TBD and 'to be decided' are not content: {plan['principles']} {plan['risks']}",
+              plan["principles"] == ["Prices are read, never typed"] and plan["risks"] == [])
+    ctx.check(f"a task's TBD check is empty and named; a file outside the project left out: {plan['tasks']}",
+              plan["tasks"] == [{"id": "t1", "title": "Read the feed", "files": ["shop/feed.py"], "check": "", "needs": []}]
+              and "Task t1 (Read the feed): no check." in plan["problems"])
+
+
+@test
+def test_planner_routes_refuse_a_missing_or_wrong_token_another_origin_and_no_owner(ctx: Ctx):
+    from halo_harness.studio.owner_proof import HEADER, NEEDS_OWNER, header_for
+    from tests.helpers.kept_http import request
+    with CrewRig() as rig:
+        rig.studio()
+        port, good = rig.server.server_address[1], rig.server.token
+        bad = []
+        for path in ("planner/start", "planner/plan/a-plan/answer", "planner/plan/a-plan/again", "planner/plan/a-plan/stop"):
+            body = b"{}"
+            base = {"Content-Type": "application/json", HEADER: header_for(rig.server)}
+            for why, heads, want in (("no token", base, 401), ("wrong token", {**base, "Authorization": "Bearer nope"}, 401),
+                                     ("another origin", {**base, "Authorization": "Bearer " + good, "Origin": "http://evil.example"}, 403),
+                                     ("no owner proof", {"Content-Type": "application/json", "Authorization": "Bearer " + good}, 403)):
+                st, data, _h = request(port, "POST", "/api/" + path, body, heads, timeout=30, who=good)
+                err = __import__("json").loads(data.decode("utf-8") or "{}").get("error", "")
+                ok = st == want and (why != "another origin" or err == "foreign origin") and (why != "no owner proof" or err == NEEDS_OWNER)
+                if not ok:
+                    bad.append(f"{path} {why}: {st} {err[:40]}")
+        ctx.check(f"every planner write refused four ways: {bad}", not bad)
+
+
+@test
+def test_planner_studio_ended_in_a_call_gives_the_same_question_again(ctx: Ctx):
+    import threading
+    from halo_harness.crew import planner_job, planner_words as W
+    from tests.helpers.planner_fake import Fake
+    with CrewRig() as rig:
+        rig.studio()
+        gate = threading.Event()
+        fake = _plan_rig(rig, Fake())
+        st, v = _start(rig)
+        asked = v["round"]["questions"]
+        fake.hold, fake.entered = gate, threading.Event()
+        rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": _answers(v, "pick", "decide", "staff")})
+        fake.entered.wait(30)
+        planner_job.RUNNING.clear()  # as after a hard kill: the record is all that is left
+        v = rig.api("GET", f"planner/plan/{v['name']}")[1]
+        ctx.check(f"read back: the same round, his answers kept, one line: {v['state']} {v['line']!r}",
+                  v["state"] == "stopped" and v["line"] == W.INTERRUPTED and v["round"]["questions"] == [{**q} for q in asked]
+                  and v["round"]["given"] == {asked[0]["id"]: {"pick": 0}, asked[1]["id"]: {"decide": True},
+                                              asked[2]["id"]: {"words": "staff"}})
+        gate.set()
+        fake.hold = None
+        st, v = rig.api("POST", f"planner/plan/{v['name']}/again", {})
+        v = _settled(rig, v["name"])
+        ctx.check(f"Ask again sends the same answers: round 2 on the page: {v['state']} {v['round_n']}",
+                  st == 200 and v["state"] == "answering" and v["round_n"] == 2)
+
+
+@test
+def test_planner_system_text_is_halos_own_and_in_budget(ctx: Ctx):
+    from halo_harness.crew import planner
+    size = len(planner.SYSTEM.encode("utf-8"))
+    ctx.check(f"the planner's system text is {size:,} bytes (budget 2,300)", 0 < size <= 2300)
+    ctx.check("it says it has not read the project", "You have NOT read their project" in planner.SYSTEM)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

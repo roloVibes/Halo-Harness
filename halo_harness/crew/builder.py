@@ -11,12 +11,13 @@ file or use the web; asked to, it says what it would need. Each round it answers
 day's spend (crew/builder_cap.py) and the turn stops when the cap is reached. The change rows a turn makes are kept
 here per conversation (PENDING) for `apply`: the page sends back only the ids the person ticked.
 
-`CALLER(model, system, user, state_dir=) -> {text, input_tokens, output_tokens, cost_usd, local}` is the one model
+`CALLER(model, system, user, state_dir=, **how) -> {text, input_tokens, output_tokens, cost_usd, local}` is the one model
 call (tests set it to a scripted fake; by default a bare session's `call_small_model`).
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import threading
@@ -51,9 +52,9 @@ DRAFT = """Write the instructions an AI agent gets, from its name and what it do
 15 short lines: how it works, step by step; what it hands back; what it never does. Reply with the instructions only."""
 
 
-def _call(model: str, system: str, user: str, *, state_dir=None) -> dict:
-    if CALLER is not None:
-        return CALLER(model, system, user, state_dir=state_dir) or {}
+def _call(model: str, system: str, user: str, *, state_dir=None, **how) -> dict:
+    if CALLER is not None:  # 3.6.0.28 P1 `how`, the planner's calls only (crew/planner_job.py): max_tokens, as_session
+        return CALLER(model, system, user, state_dir=state_dir, **how) or {}
     from pathlib import Path
     from halo_harness import headless
     from halo_harness.model import is_local_model_ref
@@ -61,16 +62,15 @@ def _call(model: str, system: str, user: str, *, state_dir=None) -> dict:
                                    print_mode=True, max_turns=1)
     session = build.session
     session.ledger_by = "builder"
+    if how.get("as_session"):  # asked as a session of more turns asks it (a local model: his session's window)
+        session.many_turns, session.ledger_by = True, "planner"
     usage: dict = {}
     try:
-        text = session.call_small_model(system_text=system, user_text=user, max_tokens=MAX_TOKENS, timeout_s=120.0,
-                                        model_ref=build.model_ref, usage_out=usage)
+        text = session.call_small_model(system_text=system, user_text=user, max_tokens=how.get("max_tokens", MAX_TOKENS),
+                                        timeout_s=120.0, model_ref=build.model_ref, usage_out=usage, main=bool(how.get("as_session")))
     finally:
-        if build.mcp_manager is not None:
-            try:
-                build.mcp_manager.close_all()
-            except Exception:
-                pass
+        with contextlib.suppress(Exception):
+            build.mcp_manager is not None and build.mcp_manager.close_all()
     tin, tout = usage.get("input_tokens"), usage.get("output_tokens")
     prof = getattr(session, "model_profile", None)
     pin, pout = getattr(prof, "price_in", None), getattr(prof, "price_out", None)

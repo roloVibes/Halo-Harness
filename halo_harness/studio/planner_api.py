@@ -1,0 +1,154 @@
+"""halo_harness.studio.planner_api -- the planner's routes: Plan a project, in Agents -> 2 · Workflows (Halo 3.6.0.28 P1).
+
+    GET  planner[?depth=]                    {head, depths, plans}
+    GET  planner/plan/<name>                 VIEW
+    POST planner/start {goal, depth}         VIEW (the first round's call started)
+    POST planner/plan/<name>/answer {round, answers, enough}     VIEW (the next round's call, or the plan's last write)
+    POST planner/plan/<name>/again           VIEW (the stopped turn once more)
+    POST planner/plan/<name>/stop            VIEW (the wait ended; the reply is dropped when it comes)
+
+The exact JSON, every state and every line: the contract builder S draws from (crew/planner_words.py is its words).
+Every POST is owner-only. The plans are this project's (Studio's folder): crew/plan_store.where.
+"""
+
+from __future__ import annotations
+
+from halo_harness.crew import plan_store, planner, planner_cap, planner_job, planner_window
+from halo_harness.crew import planner_words as W
+from halo_harness.studio.crew_api import dispatch_table
+from halo_harness.studio.owner_proof import owner_only
+
+
+def _w(req) -> dict:
+    return plan_store.where(req.cwd, req.state_dir)
+
+
+def _publish(req):
+    from halo_harness.studio.crew_api import _publisher
+    return _publisher(req)
+
+
+def get_index(req):
+    from halo_harness.crew.planner_head import head
+    w = _w(req)
+    depth = str((req.query or {}).get("depth") or "standard")
+    depth = depth if depth in planner.DEPTHS else "standard"
+    rows = [r for r in (planner_job.row(w, n) for n in plan_store.names(w)) if r]
+    rows.sort(key=lambda r: (-r["updated"], r["name"]))
+    return 200, {"head": head(w, req.cwd, req.state_dir, depth=depth), "plans": rows,
+                 "depths": [{"id": d, "words": W.DEPTH_WORDS[d]} for d in planner.DEPTHS]}
+
+
+def get_plan(req):
+    got = planner_job.view(_w(req), req.params["name"], req.cwd, req.state_dir)
+    return (200, got) if got else (404, {"error": W.E_NO_PLAN})
+
+
+def post_start(req):
+    from halo_harness.crew.planner_head import head
+    b = req.body or {}
+    goal = " ".join(str(b.get("goal") or "").split())
+    depth = str(b.get("depth") or "standard")
+    if not goal or len(goal) > 2000:
+        return 400, {"error": W.E_GOAL}
+    if depth not in planner.DEPTHS:
+        return 422, {"error": W.E_DEPTH}
+    w = _w(req)
+    h = head(w, req.cwd, req.state_dir, depth=depth)
+    model = planner_cap.model()
+    if not model:
+        return 409, {"error": W.MODEL_NONE, "head": h}
+    rounds_max = planner.rounds_of(depth)
+    if h.get("window") is not None:
+        fit = h["window"]["rounds_fit"]
+        if not h["window"].get("window") or fit < 1:
+            words = next((x["text"] for x in h["lines"] if x["key"] in ("fit", "window")), W.NO_WINDOW)
+            return 422, {"error": words, "head": h}
+        rounds_max = min(rounds_max, fit)
+    text = planner.SYSTEM + planner.record(planner.replay([{"e": "start", "name": "x", "goal": goal, "depth": depth,
+                                                            "rounds_max": rounds_max}]))
+    capped = planner_cap.cap_line(w["talk"] / ".new.spend.json", planner_cap.estimate(model, planner_window.tokens(text))["usd"])
+    if capped:
+        return 429, {"error": capped, "head": h}
+    name = plan_store.new_name(goal, plan_store.names(w) + _folders(w))
+    turn = planner_job.claim(w, name)
+    if turn is None:
+        return 409, {"error": W.E_NOT_ANSWERING.format(state="asking")}
+    try:
+        planner_job.say(w, name, {"e": "start", "v": 1, "name": name, "goal": goal, "depth": depth,
+                                  "rounds_max": rounds_max, "model": model}, _publish(req))
+    except Exception:
+        planner_job.release(turn)
+        raise
+    planner_job.run(turn, w, name, req.cwd, req.state_dir, _publish(req))
+    return 200, planner_job.view(w, name, req.cwd, req.state_dir)
+
+
+def _folders(w: dict) -> list:
+    try:
+        return [p.name for p in w["plans"].iterdir() if p.is_dir()]
+    except OSError:
+        return []
+
+
+def _with_turn(req, entry_of):
+    """Claim the plan's one turn, write `entry_of(state)`'s line, start the call when the line asks for one."""
+    w, name = _w(req), req.params["name"]
+    st = planner.replay(plan_store.read(plan_store.journal(w, name)))
+    if st["plan"] is None:
+        return 404, {"error": W.E_NO_PLAN}
+    turn = planner_job.claim(w, name)
+    if turn is None:
+        return 409, {"error": W.E_NOT_ANSWERING.format(state="asking")}
+    try:
+        if st["state"] == "asking":  # a call that was running when Studio ended: no turn is running now
+            st.update(state="stopped")
+        entry, error = entry_of(st)
+        if entry is None:
+            planner_job.release(turn)
+            return 409 if error.startswith(("this plan", "these answers", "nothing")) else 422, {"error": error}
+        st = planner_job.say(w, name, entry, _publish(req))
+    except Exception:
+        planner_job.release(turn)
+        raise
+    if st["state"] == "asking":
+        planner_job.run(turn, w, name, req.cwd, req.state_dir, _publish(req))
+    else:
+        planner_job.release(turn)
+    return 200, planner_job.view(w, name, req.cwd, req.state_dir)
+
+
+def post_answer(req):
+    return _with_turn(req, lambda st: planner.answer(st, req.body or {}))
+
+
+def post_again(req):
+    def again(st):
+        if st["state"] != "stopped":
+            return None, W.E_NOT_STOPPED.format(state=st["state"])
+        return {"e": "again"}, ""
+    return _with_turn(req, again)
+
+
+def post_stop(req):
+    w, name = _w(req), req.params["name"]
+    if planner_job.view(w, name, req.cwd, req.state_dir) is None:
+        return 404, {"error": W.E_NO_PLAN}
+    if not planner_job.stop(w, name):
+        return 409, {"error": W.E_NOT_RUNNING}
+    return 200, planner_job.view(w, name, req.cwd, req.state_dir)
+
+
+_N = r"(?P<name>[a-z0-9][a-z0-9-]{0,47})"
+ROUTES: list = [
+    ("GET", r"^planner$", get_index),
+    ("GET", rf"^planner/plan/{_N}$", get_plan),
+    ("POST", r"^planner/start$", owner_only(post_start)),
+    ("POST", rf"^planner/plan/{_N}/answer$", owner_only(post_answer)),
+    ("POST", rf"^planner/plan/{_N}/again$", owner_only(post_again)),
+    ("POST", rf"^planner/plan/{_N}/stop$", owner_only(post_stop)),
+]
+
+
+def dispatch_planner(req):
+    return dispatch_table(req, ROUTES)
