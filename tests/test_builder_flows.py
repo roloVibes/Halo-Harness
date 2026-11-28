@@ -905,6 +905,8 @@ out.states = [M.taskState({files: ['a.py'], check: 'pytest'}), M.taskState({file
   M.taskState({files: [], check: ''})];
 out.hover = M.taskHover({id: 't1', title: 'Read the feed', files: ['shop/feed.py'], check: 'pytest', needs: ['t0']});
 out.round = M.roundHead(2, 5, 'Scope, and what is out');
+out.brief = M.headBrief([{key: 'model', text: 'Model: or:a/b'}, {key: 'spent', text: 'Spent on this plan: $0.0200'},
+  {key: 'next', text: 'Next round: about $0.0100'}, {key: 'cap', text: 'Cap: $1.00 a plan'}, {key: 'read', text: 'not read'}]);
 """, "plannerWords.ts")
     ctx.check(f"you decide is the engine's DECIDE_LABEL word for word: {got.get('decide')!r}", got.get("decide") == W.DECIDE_LABEL)
     line = got.get("line") or ""
@@ -916,6 +918,13 @@ out.round = M.roundHead(2, 5, 'Scope, and what is out');
     ctx.check(f"a task's hover: id, title, files, check, order: {got.get('hover')!r}",
               got.get("hover") == "t1: Read the feed\nfiles: shop/feed.py\ncheck: pytest\nafter: t0")
     ctx.check(f"the round's head: {got.get('round')!r}", got.get("round") == "Round 2 of 5: Scope, and what is out")
+    # An open plan's head is ONE line (its questions are what the page shows); every fact unfolds under it on a click.
+    # Its model is the one it was started with, so the picker is a new plan's alone.
+    ctx.check(f"an open plan's head in one line: the model, what it spent, the next call: {got.get('brief')!r}",
+              got.get("brief") == "Model: or:a/b · Spent on this plan: $0.0200 · Next round: about $0.0100")
+    talk = (PLAN_UI / "Planner.tsx").read_text(encoding="utf-8")
+    ctx.check("an open plan draws the folded head, a new plan every line and the model's picker",
+              "view ? <HeadFold head={head} /> : <><HeadLines head={head} /><ModelRow head={head} /></>" in talk)
     src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(PLAN_UI.glob("*.ts*")))
     lines = [v for k, v in vars(W).items() if k.isupper() and isinstance(v, str) and k != "DECIDE_LABEL" and len(v) > 24]
     copied = [v for v in lines if v.split("{")[0] in src and len(v.split("{")[0]) > 24]

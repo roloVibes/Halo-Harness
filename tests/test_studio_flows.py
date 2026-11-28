@@ -267,6 +267,12 @@ def test_plan_a_project_a_round_by_clicks_then_by_keys(ctx: Ctx):
               r1.get("head", "").startswith("Round 1 of 5: ") and len(qs) == 3
               and all(q["opts"] == 3 and q["rec"] == "0" and q["why"] and q["decide"] == W.DECIDE_LABEL and q["words"] for q in qs)
               and r1.get("send") is True and r1.get("headShown") is True)
+    f = got.get("fold") or {}
+    ctx.check(f"an open plan: its head is one line (model, spent, next), no picker, and the first question is on the page "
+              f"without a scroll; a click shows every fact, got {f}",
+              (f.get("brief") or "").startswith("Model: or:mock/crew-try · Spent on this plan: ") and "Next round: " in f.get("brief", "")
+              and f.get("open") is False and f.get("picker") is False and 0 < f.get("q_bottom", 0) <= f.get("room", 0)
+              and f.get("open_lines", 0) >= 9)
     p = got.get("plan1") or {}
     ctx.check(f"the plan beside it: you decide is an assumption, the counts, a task as a mark and a word, a placeholder named, "
               f"the files, the plan in the list, got {p}",
@@ -287,8 +293,8 @@ def test_plan_a_project_nothing_moves_while_data_lands_and_a_restart_keeps_the_q
     from halo_harness.crew import planner_words as W
     got = _plan(ctx)
     s = got.get("still") or {}
-    ctx.check(f"a held call read again, then the next round landed: Back, New plan, Stop, the head, the model and the line "
-              f"held still, got {s}", s.get("moved") == [] and {"plan-back", "plan-stop", "plan-head", "model-select"} <= set(s.get("measured") or []))
+    ctx.check(f"a held call read again, then the next round landed: Back, New plan, Stop, the head's one line and the top line "
+              f"held still, got {s}", s.get("moved") == [] and {"plan-back", "plan-stop", "plan-head-brief"} <= set(s.get("measured") or []))
     ctx.check(f"Studio started again: the page opens on the form, nothing opens by itself, got {got.get('after_restart_open')}",
               got.get("after_restart_open") is False)
     k = got.get("kept") or {}

@@ -3,6 +3,7 @@
 // files go and that git does not see them, that the talk stays in Halo's home, that the planner has not read the project,
 // and for a local model what is loaded and the window, and how many rounds it holds) -- and the planner's model, picked
 // from his models (the shared picker; a pick saves itself). For a new plan: what he wants to build, the depth, Start.
+// Once a plan is open its head is ONE line (HeadFold) and the picker is gone: a plan keeps the model it was started with.
 import { Button, TextBox } from "../../../lib/ui";
 import { ModelSelect } from "../../shared/ModelSelect";
 import * as T from "./plannerWords";
@@ -18,6 +19,16 @@ export function HeadLines({ head }: { head: Head }) {
         <li key={l.key} className="pl-head-line" data-testid="plan-head-line" data-key={l.key}>{l.text}</li>
       ))}
     </ul>
+  );
+}
+
+/** An open plan's head: one line, and under it on a click every fact (a new plan shows them all: HeadLines). */
+export function HeadFold({ head }: { head: Head }) {
+  return (
+    <details className="pl-fold" data-testid="plan-head-fold">
+      <summary className="pl-fold-line" data-testid="plan-head-brief" title={T.HEAD_MORE}>{T.headBrief(head.lines)}</summary>
+      <HeadLines head={head} />
+    </details>
   );
 }
 

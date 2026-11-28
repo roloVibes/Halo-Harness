@@ -2,11 +2,11 @@
 // Workflows stage's main place (Back hands it to the workflow form again; no tab, no key, nothing opens by itself). At
 // its top: what it is, this project's plans to open again and New plan; under it the talk (the facts before any call,
 // the planner's model, then a new plan's goal and depth, or the round being asked) beside the plan. Before the first
-// question the head is on the page; nothing is drawn under it before GET planner has answered, so nothing moves when it
+// question the head is on the page whole; an open plan's head is one line (a click shows every fact); nothing is drawn under it before GET planner has answered, so nothing moves when it
 // lands (tests/helpers/studio_hold_still.py `planner`).
 import { useEffect } from "react";
 import { Button } from "../../../lib/ui";
-import { HeadLines, ModelRow, NewPlan } from "./PlanHead";
+import { HeadFold, HeadLines, ModelRow, NewPlan } from "./PlanHead";
 import { PlanDoc } from "./PlanDoc";
 import { PlanRound, TurnLine } from "./PlanRound";
 import * as T from "./plannerWords";
@@ -38,8 +38,7 @@ function Talk() {
   if (!head) return <div className="cw-line" data-testid="plan-reading">{error || T.READING}</div>;
   return (
     <>
-      <HeadLines head={head} />
-      <ModelRow head={head} />
+      {view ? <HeadFold head={head} /> : <><HeadLines head={head} /><ModelRow head={head} /></>}
       {view ? <TurnLine v={view} /> : <NewPlan head={head} />}
       {error && <div className="cw-line" data-tone="bad" data-testid="plan-error">{error}</div>}
       {view?.round && view.state !== "done" && <PlanRound v={view} />}

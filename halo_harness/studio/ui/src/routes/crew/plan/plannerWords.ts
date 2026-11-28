@@ -29,6 +29,12 @@ export const DECIDE_LABEL = "You decide (the recommended answer is kept as an as
 export const KEYS = "Keys: 1-4 pick · D you decide · O your own words · Up / Down the question · Ctrl+Enter sends";
 export const READING = "reading this project's plans...";
 
+/** An open plan's head in ONE line: the model, what the plan has spent, what the next call costs (the server's own
+ *  lines); every other fact unfolds under it on a click, so the round being asked is what the page shows. */
+export const headBrief = (lines: { key: string; text: string }[]): string =>
+  lines.filter((l) => l.key === "model" || l.key === "spent" || l.key === "next").map((l) => l.text).join(" · ");
+export const HEAD_MORE = "Every fact of this plan: its cap, its depth, where its files are. Its model is the one it was started with.";
+
 /** Enough's title while a round waits: it starts a call (the plan's last write), at the head's next cost. */
 export const enoughTitle = (cost: string): string =>
   `Finish the plan: one last call writes it from what is known (${cost}); questions with no answer go to its open list`;

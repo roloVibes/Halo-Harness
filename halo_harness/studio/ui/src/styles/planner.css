@@ -35,6 +35,11 @@
 .pl-head-line[data-key="fit"], .pl-head-line[data-key="window"] { color: var(--warn); }
 .pl-head[data-picked] .pl-head-line[data-key="model"] { color: var(--text); }
 .pl-head:not([data-picked]) .pl-head-line[data-key="model"] { color: var(--warn); }
+/* an open plan's head: one line, every fact under it on a click (the round being asked is what the page shows) */
+.pl-fold { min-width: 0; }
+.pl-fold-line { padding-inline: var(--s-3); border-left: 2px solid var(--accent); background: var(--bg-2); color: var(--text);
+  font-size: var(--ts-data); line-height: 18px; overflow-wrap: anywhere; }
+.pl-fold[open] > .pl-fold-line { color: var(--muted); }
 .pl-model { max-width: 520px; }
 .pl-new { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .pl-depths .btn { min-width: 72px; }
@@ -51,7 +56,8 @@
   border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--surface); }
 .pl-q[data-answered] { border-color: var(--line-strong); }
 .pl-q:focus-within { border-color: var(--accent); }
-.pl-q-text { padding: 0 4px; font-size: var(--ts-body); font-weight: 600; overflow-wrap: anywhere; }
+/* the question is the box's first line, inside it: a legend left on the border is cut through when it wraps to two lines */
+.pl-q-text { float: left; width: 100%; padding: 0; font-size: var(--ts-body); font-weight: 600; overflow-wrap: anywhere; }
 .pl-opts { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .pl-opt { display: flex; align-items: baseline; gap: var(--s-2); min-height: 30px; padding: 4px 10px; text-align: left; cursor: pointer; font: inherit;
   font-size: var(--ts-body); border: 1px solid var(--line-soft); border-radius: var(--r-control); background: var(--bg-2); color: var(--text); min-width: 0; }

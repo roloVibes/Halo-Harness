@@ -52,6 +52,10 @@ The head says, before anything is called, each line as Halo writes it:
 
 Your press of **Start** is the yes: there is no second question.
 
+Once a plan is open its head is one line (the model, what the plan has spent, what the next call costs), so the
+questions are what the page shows; a click on the line shows every fact again. The model's picker is a new plan's: a
+plan keeps the model it was started with.
+
 ## The model and the money
 
 | Setting | Default | What it does |

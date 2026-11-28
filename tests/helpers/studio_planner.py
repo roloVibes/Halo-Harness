@@ -8,11 +8,12 @@
              a model picked: the head's lines before the first question (model, spent, next, cap, depth, where, git,
              talk, read), nothing called yet
     clicks   Start: round 1 by clicks (an option, you decide, his own words), Send; the plan beside it fills (the
-             assumption, the tasks as a mark and a word, the counts, the files)
+             assumption, the tasks as a mark and a word, the counts, the files); once the plan is open its head is one
+             line and the first question is on the page; a click on the line shows every fact
     keys     round 2 by keys only: 1 picks and moves on, D decides, O goes to the words box, Ctrl+Enter sends; Agents'
              tab keys did not fire; the answers sent are the ones keyed
-    still    a held call: Stop, the head, the plans and Back measured while the page reads the plan again, then as the
-             next round lands: nothing of them moved
+    still    a held call: Stop, the head's one line, the plans and Back measured while the page reads the plan again,
+             then as the next round lands: nothing of them moved
     restart  round 3 sent, its call held, Studio ended and started again: the page opens on the workflow form (nothing
              opens by itself); the plan from the list shows round 3 with the answers sent and the one line; Ask again
              brings round 4; Enough finishes it; plan.yaml and plan.md in the project, no `.tmp`
@@ -116,12 +117,27 @@ def _choose(c, qi: int, testid: str, k: "int | None" = None) -> None:
     click(c, f"document.querySelectorAll('[data-testid=plan-q]')[{qi}].querySelector('{sel}')")
 
 
+# the bottom edge of the box the talk scrolls in (the stage's panel): what is above it is on the page without a scroll
+ROOM = ("(() => { let e = document.querySelector('[data-testid=plan-talk]'); while (e && !/auto|scroll/.test(getComputedStyle(e).overflowY))"
+        " e = e.parentElement; return Math.round((e || document.documentElement).getBoundingClientRect().bottom); })()")
+
+
 def clicks(c, rig, fake) -> dict:
     click(c, t("plan-start"))
     answering(c, 1)
     qs = f"{ta('plan-q')}.map((q) => ({{opts: q.querySelectorAll('[data-testid=plan-opt]').length, rec: q.querySelector('[data-testid=plan-opt] .cw-tag')?.closest('[data-testid=plan-opt]')?.dataset.k,"\
          " why: !!q.querySelector('[data-testid=plan-q-why]'), decide: q.querySelector('[data-testid=plan-decide] .pl-opt-text')?.innerText, words: !!q.querySelector('textarea')}))"
     out = {"round1": c.js(f"({{head: {t('plan-round-head')}.innerText, qs: {qs}, send: {t('plan-send')}.disabled, headShown: !!{t('plan-head')}}})")}
+    # an open plan: the head is one line, the first question is on the page without a scroll; a click shows every fact
+    fold = f"{t('plan-head-fold')}?.open"
+    out["fold"] = c.js(f"({{brief: {t('plan-head-brief')}?.innerText, open: {fold}, picker: !!{t('planner')}.querySelector('[data-testid=model-select]'),"
+                       f" q_bottom: Math.round(document.querySelector('[data-testid=plan-q] [data-testid=plan-opt]').getBoundingClientRect().bottom),"
+                       f" room: {ROOM}}})")
+    click(c, t("plan-head-brief"))
+    c.wait(f"{fold} === true", 10)
+    out["fold"]["open_lines"] = c.js(f"{ta('plan-head-line')}.filter((l) => l.checkVisibility()).length")
+    click(c, t("plan-head-brief"))
+    c.wait(f"{fold} === false", 10)
     _choose(c, 0, "plan-opt", 1)
     _choose(c, 1, "plan-decide")
     c.js("document.querySelectorAll('[data-testid=plan-q]')[2].querySelector('textarea').focus(); 1")
@@ -159,7 +175,7 @@ def keys(c, rig, fake, gate) -> dict:
     return out
 
 
-RECTS = f"Object.fromEntries(['plan-back', 'plan-new-btn', 'plan-stop', 'plan-head', 'model-select', 'plan-top-line'].map((n) => {{" \
+RECTS = f"Object.fromEntries(['plan-back', 'plan-new-btn', 'plan-stop', 'plan-head-brief', 'plan-top-line'].map((n) => {{" \
         "const e = document.querySelector(`[data-testid=planner] [data-testid=${n}]`); const r = e?.getBoundingClientRect();" \
         " return [n, r ? [r.x, r.y, r.width, r.height].map(Math.round) : null]; }))"
 
