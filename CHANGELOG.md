@@ -8,6 +8,87 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.27] - unreleased
+
+A hand-out no longer makes your local model load twice, and Claude Code is told what is loaded before it asks.
+
+### Fixed
+
+- **A hand-out's worker asks the window your own session asks.** In 3.6.0.26 a worker whose model was not loaded
+  loaded it at a small window (8,192 or 16,384, with room for a reply of 2,048 or 4,096 tokens); your own Halo
+  session on that model then asked its usual window and the server loaded the model a second time. Now: the
+  model is loaded and the task fits its window: that window, nothing loads. Not loaded: the window a Halo
+  session asks first, one load that serves both. A `read_only` worker no longer changes the window between its
+  calls, and the room for its reply grows with the window (a quarter of it).
+- **Hand-outs use the Ollama server your Halo sessions use.** With no `ollama.hosts` entry, an `OLLAMA_HOST` set
+  in your settings' `env` block now counts for `halo_models`, for the check and for the worker's calls, as it
+  does for a session; before, a hand-out read the shell's environment only. The worker is given the address
+  the bridge checked; it still reads no settings file itself.
+
+### Added
+
+- **`halo_models` says what is loaded now.** Each row has `loaded_now` (the window the server has the model
+  loaded at, or false, or "not known"), and each host names everything loaded there.
+- **Told before it waits.** A hand-out to a model that is NOT loaded, while another model is loaded on that
+  host, starts nothing and answers one line: which model is loaded and at which window, that loading the asked
+  one may unload it or wait behind it (a session using it then waits for it to load again), and the two ways
+  on: hand the task to the loaded model, or call again with `load: true`. With no model named, a loaded model
+  is taken before one that is not.
+- **A job's result says what happened on the server** (`server`): the window its calls carried, and whether
+  the model was loaded before: "was loaded", "loaded in N s", "loaded again at N (was loaded at M)", or that it
+  is not known; with `load: true` also what was loaded before it. A load counts in the job's minutes.
+- **A measurement that was cut off says so.** When Halo is killed in the middle of a window sweep or a
+  calibration, the next `halo doctor --local` and the Local host's card say one line: which model may still be
+  loaded with every layer on the card and until about when, the command that takes it off now, and which
+  models were loaded before it (they load again on their next use). The line ends by itself once the server
+  has let the model go. Halo loads and unloads nothing on its own for it.
+
+### Changed
+
+- **An agent's card in Studio no longer clips its head.** The state pill is always whole, the name keeps the
+  room that is left, and "Watch in Session" with the cost move to the line below when the row is short. For
+  every agent's card, not only a worker's.
+- The five tools' descriptions, the server's instructions and docs/GUEST.md say the above: windows, loading,
+  `load: true`, and that a worker's calls feed the same window records and traffic counts as your sessions.
+
+### Tests
+
+- Red first, each: a worker's first request asks the window a session of many turns asks on the same server
+  and home (it asked 8,192); a `read_only` worker's second call asks the same; a model loaded at a window that
+  holds the task is asked at that window in every call; the worker's calls reach the server the bridge checked
+  and no other; `loaded_now`; every case of the start (loaded, nothing loaded, another loaded, `load: true`, no
+  model named, the list not readable); the result's `server` words from what the server reported; the cut-off
+  record (a live measurement is never named; the line; an old record is removed silently).
+- A worker's first request is pinned: 2,128 bytes with no tools, 4,543 with the three read tools.
+- What the independent check found, each with its test now: words that said a hand-out never loads a model
+  beside another one (a model loaded at a window too small for the task is loaded again); the cut-off record
+  counted from the measurement's start, so a long sweep's record went too early, and with the host's keep-alive
+  instead of the one its loads carry; a result that said "was loaded" when the worker's own call had made the
+  server load the model again.
+- Two tests no longer wait on luck: the `/providers` test of the terminal app connected to real hosts; a map
+  test now waits for the watcher's notice before it looks for the box.
+- Real use, on a Windows PC: a real Claude Code session with hand-outs on, the model server a stand-in that
+  says one model is loaded at 65,536 and another is not. Claude Code read `loaded_now`, asked for the model
+  that was not loaded and got the line above, handed the task to the loaded one; the worker's two calls carried
+  65,536; the result said window 65,536, "was loaded"; no row, job file or session was left.
+- What a session's model is sent is pinned and unchanged; the words a worker is sent are unchanged; the window
+  rule of `halo -p` for everyone else is unchanged.
+
+### Known limits
+
+- **Still no hand-out has run on a real local model in the making of this release.** Only a real server shows
+  how long a load takes, whether two models fit your card side by side, and that asking another window loads a
+  loaded model again on your Ollama version (Halo's earlier measurements say so; Ollama's documentation does
+  not).
+- Halo cannot see whether a loaded model is busy: a hand-out to the model your session is using waits its turn.
+- A model another program loaded at a small window is used at that window when the task fits it, as a Halo
+  session does: nothing loads, but the room for the reply is small.
+- On a network host with an `ssh:` entry and no measured window, a worker chooses its window without the card's
+  memory (a worker starts no `ssh`).
+- A cut-off record whose process number now belongs to another live process is never named. `halo doctor
+  --local --json` does not carry the line.
+- Every other Known limit of 3.6.0.26 still holds.
+
 ## [3.6.0.26] - 2026-11-28
 
 Claude Code can hand a bounded task to one of your own local models, through Halo. Off until you turn it on.
