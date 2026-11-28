@@ -102,7 +102,10 @@ def head(c, rig, fake) -> dict:
     set_config_value("studio.planner.model", "or:mock/crew-try")
     click(c, f"{t('planner')}.querySelector('[data-testid=plan-depth][data-id=quick]')")
     click(c, f"{t('planner')}.querySelector('[data-testid=plan-depth][data-id=standard]')")
-    c.wait(f"{t('plan-head')}?.dataset.picked === 'true' && !{t('plan-start')}.disabled", 30)
+    from tests.helpers.studio_crew import said
+    said(c, f"{t('plan-head')}?.dataset.picked === 'true' && !{t('plan-start')}.disabled",
+         f"({{picked: {t('plan-head')}?.dataset.picked, start: {t('plan-start')}?.disabled, goal: {t('plan-goal')}?.value,"
+         f" model: {ta('plan-head-line')}[0]?.innerText, err: {t('plan-error')}?.innerText}})", 30)
     out["picked"] = c.js(f"({{lines: {lines}, start: {t('plan-start')}.disabled, round: !!{t('plan-round')}}})")
     out["calls_before"] = len(fake.calls)
     return out
@@ -163,6 +166,7 @@ RECTS = f"Object.fromEntries(['plan-back', 'plan-new-btn', 'plan-stop', 'plan-he
 
 def still(c, rig, fake, gate) -> dict:
     import time
+    c.js(f"{t('plan-back')}.scrollIntoView({{block: 'start'}}); 1")  # measured where a person sees them
     first = c.js(RECTS)
     time.sleep(2.5)  # two reads of the plan land while the call is held (one a second, and the feed's)
     held = c.js(RECTS)
@@ -197,7 +201,7 @@ def restart(c, rig, fake, gate) -> dict:
     c.wait(f"{t('planner')}?.dataset.plan === '{name}' && {t('planner')}?.dataset.state === 'stopped' && !!{t('plan-round')}", 30)
     out["kept"] = c.js(f"({{n: {t('plan-round')}.dataset.n, line: {t('plan-line')}.innerText, again: !!{t('plan-again')},"
                        " checked: [...document.querySelectorAll('[data-testid=plan-q]')].map((q) => q.querySelector('[aria-checked=true]')?.dataset.testid"
-                       " + ':' + (q.querySelector('[aria-checked=true]')?.dataset.k ?? ''))}})")
+                       " + ':' + (q.querySelector('[aria-checked=true]')?.dataset.k ?? ''))})")
     click(c, t("plan-again"))
     answering(c, 4)
     out["again"] = c.js(f"{t('plan-round')}.dataset.n")

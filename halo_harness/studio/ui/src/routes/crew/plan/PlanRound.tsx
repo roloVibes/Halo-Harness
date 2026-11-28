@@ -97,10 +97,10 @@ export function PlanRound({ v }: { v: View }) {
   );
 }
 
-/** What runs now, or what happened, and the ways on: Stop while a call runs; Ask again or Enough once it stopped. */
+/** What runs now, or what happened, and the ways on: Stop while a call runs; Ask again or Enough once it stopped. Its
+ *  row is kept (one control's height) in every state, so the round under it does not move when a call starts or ends. */
 export function TurnLine({ v }: { v: View }) {
   const busy = usePlanner((s) => s.busy);
-  if (!v.line && v.state !== "asking" && v.state !== "stopped") return null;
   return (
     <div className="pl-turn" data-testid="plan-turn" data-state={v.state}>
       <span className="pl-turn-line" data-testid="plan-line" data-tone={v.state === "stopped" ? "warn" : undefined}>{v.line}</span>

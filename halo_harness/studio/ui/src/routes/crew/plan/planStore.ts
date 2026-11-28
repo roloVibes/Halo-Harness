@@ -30,6 +30,10 @@ export function usePlanner<S>(select: (s: PlannerState) => S): S {
 const POLL_MS = 1000;
 let timer = 0;
 let wired = false;
+// Answers can land out of order (a slow first read of the head after a later one): only the newest request's answer is
+// kept, one count for the head and one for the plan's view.
+let indexSeq = 0;
+let viewSeq = 0;
 
 const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -47,11 +51,12 @@ export function closePlanner(): void {
 
 /** The head for a new plan at the picked depth, and this project's plans. */
 export async function loadIndex(): Promise<void> {
+  const seq = ++indexSeq;
   try {
     const got = await api.get<Index>("planner", { depth: planner.get().depth });
-    planner.update(() => ({ index: got }));
+    if (seq === indexSeq) planner.update(() => ({ index: got }));
   } catch (e) {
-    planner.update(() => ({ error: errorOf(e) }));
+    if (seq === indexSeq) planner.update(() => ({ error: errorOf(e) }));
   }
 }
 
@@ -80,10 +85,12 @@ export async function pickModel(ref: string): Promise<void> {
 
 /** A view arrived: kept, its round's answers filled from `given` when it is a round the page has not shown yet or one
  *  that is no longer waiting for answers, and the next read planned while a call runs. */
-function took(v: View): void {
+function took(v: View, seq: number): void {
+  if (seq !== viewSeq) return;
   const cur = planner.get().view;
   const fresh = !cur || cur.name !== v.name || cur.round?.n !== v.round?.n || v.state !== "answering" || cur.state !== "answering";
   planner.update(() => ({ view: v, ...(fresh ? { drafts: draftsOf(v.round) } : {}) }));
+  if (cur && cur.name === v.name && (cur.state !== v.state || cur.round_n !== v.round_n)) void loadIndex(); // the list's row follows
   window.clearTimeout(timer);
   if (v.state === "asking") timer = window.setTimeout(() => void reload(v.name), POLL_MS);
 }
@@ -91,18 +98,20 @@ function took(v: View): void {
 async function reload(name: string): Promise<void> {
   const cur = planner.get().view;
   if (!cur || cur.name !== name) return;
+  const seq = ++viewSeq;
   try {
-    took(await api.get<View>(`planner/plan/${name}`));
+    took(await api.get<View>(`planner/plan/${name}`), seq);
   } catch (e) {
-    planner.update(() => ({ error: errorOf(e) }));
+    if (seq === viewSeq) planner.update(() => ({ error: errorOf(e) }));
   }
 }
 
 /** A plan of the list opens (a click; nothing opens by itself). */
 export async function openPlan(name: string): Promise<void> {
   planner.update(() => ({ busy: "open", error: "", view: null, drafts: {} }));
+  const seq = ++viewSeq;
   try {
-    took(await api.get<View>(`planner/plan/${name}`));
+    took(await api.get<View>(`planner/plan/${name}`), seq);
   } catch (e) {
     planner.update(() => ({ error: errorOf(e) }));
   } finally {
@@ -113,6 +122,7 @@ export async function openPlan(name: string): Promise<void> {
 /** New plan: the head for a new one, the goal box empty. */
 export function newPlan(): void {
   window.clearTimeout(timer);
+  viewSeq++; // a read still on its way no longer opens the old plan
   planner.update(() => ({ view: null, drafts: {}, goal: "", error: "" }));
   void loadIndex();
 }
@@ -125,8 +135,9 @@ function refused(e: unknown): void {
 
 async function post(path: string, body: object, what: string): Promise<void> {
   planner.update(() => ({ busy: what, error: "" }));
+  const seq = ++viewSeq;
   try {
-    took(await api.post<View>(path, body));
+    took(await api.post<View>(path, body), seq);
     void loadIndex();
   } catch (e) {
     refused(e);
