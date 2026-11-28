@@ -148,7 +148,7 @@ Studio.
 ## Not in this release
 
 A review of the plan, versions and their compare, agents and workflows proposed from the plan, Run from a plan, a second
-door ("design a workflow"), reading your project, a terminal interview, `halo plan`, `/plan project`, export.
+door ("design a workflow"), reading your project, an interview in the terminal (no command or slash command starts one), export.
 
 ## For developers
 
