@@ -1356,6 +1356,31 @@ def test_a_model_loaded_too_small_beside_another_is_loaded_again_and_the_packet_
 
 
 @test
+def test_a_spill_seen_while_a_hand_out_loaded_beside_another_model_is_not_kept(ctx: Ctx):
+    """3.6.0.27 W after the review (R2): a worker started with `load: true` beside another loaded model shares the
+    card with it: a spill the server reports for that load is no measure of the model alone, and it is not written
+    into the window records his own sessions read (it would hold them to a smaller window). The same spill with
+    nothing else loaded IS kept (the control: the worker's end-of-turn check runs and records)."""
+    from halo_harness.agent.ollama_window_truth import truth
+    kept = {}
+    for beside in (False, True):
+        with _Home() as home:
+            mock = _answering(**({"gpt-oss:20b": 65536} if beside else {}))
+            mock.load_vram["qwen3:30b"] = (2 ** 30, 2 ** 29)  # the server says half of it is on the CPU
+            try:
+                job, why, _m = _run_job(home.path, {"goal": "Say hi", "mode": "none", "load": True}, mock=mock,
+                                        host={"max_ctx": CAP})
+                done = job is not None and job.state == "done"
+                kept[beside] = (done, truth(home.path / ".halo", mock.base_url, "qwen3:30b").get("spills"))
+            finally:
+                mock.stop()
+    ctx.check(f"alone on the card: the spill the server reported is kept (the control), got {kept.get(False)}",
+              kept.get(False) == (True, CAP))
+    ctx.check(f"loaded beside another model with load: true: no spill is kept, got {kept.get(True)}",
+              kept.get(True) == (True, None))
+
+
+@test
 def test_the_packet_says_a_load_only_from_what_the_server_reported(ctx: Ctx):
     """3.6.0.27 W after the check (C4, C6, C7): `model_was` from the start's read and the worker's calls (fed here);
     a warm call's small load time is never told as a load; one name comparison (providers.ollama_names_match)."""

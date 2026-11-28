@@ -659,6 +659,7 @@ def turn_end_check(session, *, timeout: float = TURN_END_READ_S) -> None:
         for item in pending.values():
             hosts.setdefault(item["host"].url, item["host"])
         replies = _read_ps_bounded(list(hosts.values()), timeout)
+        from halo_harness.guest import shares_the_card
         from halo_harness.providers.ollama import ollama_names_match
         from halo_harness.providers.ollama_hw import _record_last_known_offload, ps_rows
         state_dir = getattr(session, "state_dir", None)
@@ -671,6 +672,9 @@ def turn_end_check(session, *, timeout: float = TURN_END_READ_S) -> None:
                         or ollama_names_match(e.get("name"), model)), None)
             _record_last_known_offload(host.url, model, row)
             if row and row.get("context_length") in (None, item.get("num_ctx")):
+                if (_pos(row.get("size")) and isinstance(row.get("size_vram"), int) and row["size_vram"] < row["size"]
+                        and shares_the_card()):
+                    continue  # 3.6.0.27 W: a spill seen while a hand-out's load shares the card with another model
                 kind = record_truth(state_dir, host.url, model, num_ctx=item.get("num_ctx"), size=row.get("size"),
                                     size_vram=row.get("size_vram"), num_gpu=item.get("num_gpu"),
                                     digest=row.get("digest"), server=_server_of(host))

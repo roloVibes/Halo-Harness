@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Optional
@@ -45,7 +46,7 @@ def _resident(host) -> "Optional[dict]":
 
 KEEP_S = 600  # the loads name no keep_alive (the server's own default; Ollama's is 5 minutes) or it cannot be read
 FOREVER_S = 24 * 3600  # loads that keep a model "forever" (-1): told for a day ("until it is unloaded"), then removed
-_UNIT = {"s": 1, "m": 60, "h": 3600}
+_UNIT = {"ms": 0.001, "s": 1, "m": 60, "h": 3600}
 _OWN = object()  # measuring's default keep_alive: the host entry's own (what a calibration's loads carry)
 _now = time.time  # the record's clock (a test steps it)
 _HELD: dict = {}  # server url -> the measuring this process holds on it (loading() touches its record)
@@ -57,13 +58,21 @@ def keep_s(keep_alive) -> Optional[int]:
     a calibration's, the host entry's own: "30m", "2h", "90s", seconds), None for a negative one (forever), KEEP_S
     when they carry none or it cannot be read."""
     raw = str(keep_alive if keep_alive is not None else "").strip().lower()
-    try:
-        own = float(raw[:-1]) * _UNIT[raw[-1]] if raw and raw[-1] in _UNIT else float(raw) if raw else None
-    except ValueError:
-        own = None
-    if own is None:
+    part = r"\d+(?:\.\d+)?(?:ms|s|m|h)"
+    try:  # (after the review, R3: Ollama's durations may have several parts, "1h30m"; never raises, never a non-number)
+        if re.fullmatch(r"-?\d+(?:\.\d+)?", raw):
+            own = float(raw)  # seconds
+        elif re.fullmatch(f"-(?:{part})+", raw):
+            own = -1.0  # a negative duration: forever
+        elif re.fullmatch(f"(?:{part})+", raw):
+            own = sum(float(n) * _UNIT[u] for n, u in re.findall(r"(\d+(?:\.\d+)?)(ms|s|m|h)", raw))
+        else:
+            return KEEP_S
+        if own != own or own in (float("inf"), float("-inf")):
+            return KEEP_S
+        return None if own < 0 else int(own)
+    except Exception:  # noqa: BLE001 -- a keep-alive that cannot be read is counted as the default
         return KEEP_S
-    return None if own < 0 else int(own)
 
 
 def loading(host) -> None:
@@ -138,9 +147,11 @@ def cut_off(state_dir, url: Optional[str] = None, now: Optional[float] = None) -
         forever = rec.get("forever") is True
         keep = FOREVER_S if forever else rec["keep_s"] if isinstance(rec.get("keep_s"), int) else KEEP_S
         if now >= last + keep:
-            try:
-                info.unlink()
-            except OSError:
+            try:  # (after the review, R6) only the record that was read: a measurement begun meanwhile keeps its own
+                again = json.loads(info.read_text(encoding="utf-8"))
+                if isinstance(again, dict) and (again.get("pid"), again.get("at")) == (rec.get("pid"), rec.get("at")):
+                    info.unlink()
+            except (OSError, ValueError):
                 pass
             continue
         if not _lock_free(info.with_suffix(".lock")):
@@ -156,8 +167,10 @@ def _said(rec: dict, at: float, until: Optional[float], now: float) -> str:
         same = time.localtime(t)[:3] == time.localtime(now)[:3]
         return time.strftime("%H:%M" if same else "%Y-%m-%d %H:%M", time.localtime(t))
     stays = "until it is unloaded" if until is None else f"until about {clock(until)}"
+    # (after the review, R4) "every layer on the card" only for a measurement whose loads asked for it (the sweep's)
+    how = "with every layer on the card " if rec.get("every_layer") is True else ""
     line = (f"a measurement of {model} on {host} was cut off (it started at {clock(at)}): {model} may stay loaded "
-            f"there with every layer on the card {stays} (`halo local unload {model} --host {host}` takes it off now)")
+            f"there {how}{stays} (`halo local unload {model} --host {host}` takes it off now)")
     before = rec.get("before")
     if not isinstance(before, dict):
         return line + "; what was loaded before it is not known"
@@ -175,9 +188,10 @@ def _find(models: dict, model: str) -> Optional[str]:
 
 
 class measuring:  # noqa: N801 -- used as `with measuring(...) as g`
-    def __init__(self, host, model: str, state_dir, keep_alive=_OWN):
-        """`keep_alive`: what the measurement's own loads carry (default: the host entry's, a calibration's)."""
-        self.host, self.model, self.state_dir = host, model, state_dir
+    def __init__(self, host, model: str, state_dir, keep_alive=_OWN, every_layer: bool = False):
+        """`keep_alive`: what the measurement's own loads carry (default: the host entry's, a calibration's).
+        `every_layer`: its loads ask for every layer on the card (the sweep's do; a calibration's only when asked)."""
+        self.host, self.model, self.state_dir, self.every_layer = host, model, state_dir, bool(every_layer)
         self.keep_alive = getattr(host, "keep_alive", None) if keep_alive is _OWN else keep_alive
         self.ok, self.say, self.left, self.before = False, "", "", None
         self._fh, self._rec = None, None
@@ -222,7 +236,7 @@ class measuring:  # noqa: N801 -- used as `with measuring(...) as g`
         keep, start = keep_s(self.keep_alive), _now()
         self._rec = {"model": self.model, "at": start, "last": start, "pid": os.getpid(), "host": self.host.name,
                      "url": self.host.url, "before": self.before, "keep_s": FOREVER_S if keep is None else keep,
-                     "forever": keep is None}
+                     "forever": keep is None, "every_layer": self.every_layer}
         self._write()
         _HELD[str(self.host.url).rstrip("/")] = self
         return self

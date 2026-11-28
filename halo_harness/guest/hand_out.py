@@ -385,7 +385,8 @@ def worker_env(environ, folder=None, ollama_url: Optional[str] = None) -> dict:
     from halo_harness.providers.config import child_env_without_login
     from halo_harness.remote.session_identity import PARENT_ENV
     env = child_env_without_login(dict(environ), config_folder=folder)
-    drop = {"HALO_ORCHESTRA_RUN", PARENT_ENV, "HALO_MODEL", "HALO_MODEL_SMALL"}
+    from halo_harness.guest import BESIDE_MARK
+    drop = {"HALO_ORCHESTRA_RUN", PARENT_ENV, "HALO_MODEL", "HALO_MODEL_SMALL", BESIDE_MARK}
     env = {k: v for k, v in env.items() if k not in drop and k.upper() not in PROXY_NAMES}
     env[WORKER_MARK] = "1"
     if ollama_url:
@@ -463,6 +464,7 @@ class Job:
         self.was_loaded: Optional[bool] = None
         self.loaded_window = None  # the window the start's read named for this job's model (when it was loaded)
         self.ollama_url: Optional[str] = None
+        self.beside = False  # started with load: true while another model was loaded there (guest.BESIDE_MARK)
         self.server: Optional[dict] = None
 
     # what is said of it
@@ -534,6 +536,9 @@ class Job:
         argv = argv_of(self.model, self.owner.project, self.task["turns"], self.task["mode"], folder, self.session_id)
         env = worker_env(os.environ, folder, ollama_url=self.ollama_url)
         env.update({PARENT_ENV: f"guest:{self.owner.sid}", "PYTHONIOENCODING": "utf-8"})
+        if self.beside:
+            from halo_harness.guest import BESIDE_MARK
+            env[BESIDE_MARK] = "1"
         kw: dict = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE,
                     "cwd": str(self.owner.project), "env": env}
         if os.name == "nt":
@@ -743,7 +748,10 @@ class HandOuts:
                 return None, f"a hand-out runs on {key.split(':', 1)[1]} now: one job per host at a time"
             job = Job(self, task, model, key, args)
             self.jobs[job.id] = job  # held before the host is read: a third call meanwhile is refused
-        why = on_host(ref, env) or self._told(job, ref, env, default=not " ".join(str(args.get("model") or "").split()))
+        try:
+            why = on_host(ref, env) or self._told(job, ref, env, default=not " ".join(str(args.get("model") or "").split()))
+        except Exception:  # (after the review, R5) never a job left in the table that was not started
+            why = "the Ollama host could not be read: nothing was started"
         if why:
             with self._lock:
                 self.jobs.pop(job.id, None)
@@ -767,7 +775,10 @@ class HandOuts:
         from halo_harness.providers.ollama import ollama_names_match
         mine = next((e for e in loaded if ollama_names_match(e["model"], ref.model)), None)
         job.was_loaded, job.loaded_window = mine is not None, (mine or {}).get("window")
-        if job.was_loaded or not loaded or job.task["load"]:
+        if job.was_loaded or not loaded:
+            return ""
+        if job.task["load"]:
+            job.beside = True  # (after the review, R2) loaded beside another model: a spill seen there is not kept
             return ""
         tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
         refs = [r for r in (f"ol:{e['model']}{tail}" for e in loaded) if _allowed(r, self.state_dir, env)]

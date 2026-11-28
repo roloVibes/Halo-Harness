@@ -18,8 +18,9 @@ A hand-out no longer makes your local model load twice, and Claude Code is told 
   loaded it at a small window (8,192 or 16,384, with room for a reply of 2,048 or 4,096 tokens); your own Halo
   session on that model then asked its usual window and the server loaded the model a second time. Now: the
   model is loaded and the task fits its window: that window, nothing loads. Not loaded: the window a Halo
-  session asks first, one load that serves both. A `read_only` worker no longer changes the window between its
-  calls, and the room for its reply grows with the window (a quarter of it).
+  session asks first, one load that serves both. A `read_only` worker whose model was not loaded no longer
+  changes the window between its calls (one loaded at a smaller window is still loaded again at the larger one
+  when a call outgrows it, and the result says so). The room for a reply grows with the window (a quarter of it).
 - **Hand-outs use the Ollama server your Halo sessions use.** With no `ollama.hosts` entry, an `OLLAMA_HOST` set
   in your settings' `env` block now counts for `halo_models`, for the check and for the worker's calls, as it
   does for a session; before, a hand-out read the shell's environment only. The worker is given the address
@@ -32,16 +33,18 @@ A hand-out no longer makes your local model load twice, and Claude Code is told 
 - **Told before it waits.** A hand-out to a model that is NOT loaded, while another model is loaded on that
   host, starts nothing and answers one line: which model is loaded and at which window, that loading the asked
   one may unload it or wait behind it (a session using it then waits for it to load again), and the two ways
-  on: hand the task to the loaded model, or call again with `load: true`. With no model named, a loaded model
-  is taken before one that is not.
+  on: hand the task to the loaded model, or call again with `load: true`. With no model named and Halo's
+  default one of your local models, a loaded model of its host is taken before one that is not. A worker that
+  `load: true` loaded beside another model keeps no spill it sees there: two models share the card then, and
+  such a record would hold your later sessions on that model to a smaller window.
 - **A job's result says what happened on the server** (`server`): the window its calls carried, and whether
   the model was loaded before: "was loaded", "loaded in N s", "loaded again at N (was loaded at M)", or that it
   is not known; with `load: true` also what was loaded before it. A load counts in the job's minutes.
 - **A measurement that was cut off says so.** When Halo is killed in the middle of a window sweep or a
   calibration, the next `halo doctor --local` and the Local host's card say one line: which model may still be
-  loaded with every layer on the card and until about when, the command that takes it off now, and which
-  models were loaded before it (they load again on their next use). The line ends by itself once the server
-  has let the model go. Halo loads and unloads nothing on its own for it.
+  loaded (after a sweep: with every layer on the card) and until about when, the command that takes it off
+  now, and which models were loaded before it (they load again on their next use). The line ends by itself
+  once the server has let the model go. Halo loads and unloads nothing on its own for it.
 
 ### Changed
 
@@ -65,6 +68,11 @@ A hand-out no longer makes your local model load twice, and Claude Code is told 
   counted from the measurement's start, so a long sweep's record went too early, and with the host's keep-alive
   instead of the one its loads carry; a result that said "was loaded" when the worker's own call had made the
   server load the model again.
+- What the review found after that, each with its test now: a spill recorded while a `load: true` worker shared
+  the card would have held later sessions to a smaller window; a keep-alive written in several parts (`1h30m`)
+  was read as ten minutes, and one that is no number broke the measurement's start; the cut-off line said
+  "every layer on the card" for a calibration too; a sentence of these notes about `read_only` said more than
+  the code does.
 - Two tests no longer wait on luck: the `/providers` test of the terminal app connected to real hosts; a map
   test now waits for the watcher's notice before it looks for the box.
 - Real use, on a Windows PC: a real Claude Code session with hand-outs on, the model server a stand-in that

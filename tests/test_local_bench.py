@@ -374,7 +374,7 @@ def test_a_measurement_cut_off_is_told_once_by_the_next_halo_and_its_old_record_
     with BenchRig(["sw-up:8b"]) as rig:
         rig.mock.ps_response = {"models": [partial_offload_ps_entry("bn-other:1b", size=2 ** 30, size_vram=2 ** 30,
                                                                      context_length=8192)]}
-        g = G.measuring(rig.host, "sw-up:8b", rig.state)
+        g = G.measuring(rig.host, "sw-up:8b", rig.state, every_layer=True)  # as the sweep starts one
         g.__enter__()
         info = G.lock_path(rig.state, rig.host).with_suffix(".json")
         try:
@@ -405,11 +405,36 @@ def test_a_measurement_cut_off_is_told_once_by_the_next_halo_and_its_old_record_
                   G.cut_off(rig.state, rig.host.url, now=at + 60) == [want]
                   and G.cut_off(rig.state, "http://127.0.0.1:1", now=at + 60) == [])
         ctx.check("the read loads and unloads nothing", len(rig.mock.requests) == seen)
+        # after the review (R4): "every layer on the card" only when the measurement's loads asked for it (the sweep's)
+        info.write_text(json.dumps({**rec, "every_layer": False}), encoding="utf-8")
+        plain = G.cut_off(rig.state, now=at + 60)
+        ctx.check(f"a measurement that did not ask for every layer does not say it: {plain}",
+                  len(plain) == 1 and "may stay loaded there until about" in plain[0] and "every layer" not in plain[0])
+        info.write_text(json.dumps(rec), encoding="utf-8")
+        # after the review (R6): an old record is removed only when it is still the one that was read
+        import types
+        real_json = G.json
+
+        def swapped(text, *a, **kw):  # the second read sees another measurement's record (begun meanwhile)
+            swapped.n += 1
+            got = real_json.loads(text, *a, **kw)
+            return {**got, "pid": got["pid"] + 1} if swapped.n == 2 else got
+        swapped.n = 0
+        G.json = types.SimpleNamespace(loads=swapped, dumps=real_json.dumps)  # the guard's own name only
+        try:
+            said = G.cut_off(rig.state, now=at + rec["keep_s"] + 1)
+        finally:
+            G.json = real_json
+        ctx.check("old, but another record is there at the second read: nothing said, that record stays",
+                  said == [] and info.exists())
         ctx.check("older than the keep-alive: nothing said, the record removed",
                   G.cut_off(rig.state, now=at + rec["keep_s"] + 1) == [] and not info.exists())
-        ks = [G.keep_s(k) for k in (None, "5m", "30m", "2h", "-1", "90", "0", "soon")]
-        ctx.check(f"the keep-alive the loads carry: none or unreadable 10 minutes, forever None: {ks}",
-                  ks == [600, 300, 1800, 7200, None, 90, 0, 600])
+        asked = (None, "5m", "30m", "2h", "-1", "90", "0", "soon", "1h30m", "1m30s", "500ms", "-1m", "nan", "inf", "1e999",
+                 "", 0, -1, 2.5)
+        ks = [G.keep_s(k) for k in asked]
+        ctx.check(f"the keep-alive the loads carry: none or unreadable 10 minutes, forever None, several parts summed, "
+                  f"never a raise: {ks}",
+                  ks == [600, 300, 1800, 7200, None, 90, 0, 600, 5400, 90, 0, None, 600, 600, 600, 600, 0, None, 2])
 
 
 @test
@@ -440,8 +465,9 @@ def test_a_cut_off_measurement_counts_the_keep_alive_its_loads_carry_from_its_la
             _sweep(rig, "sw-up:8b", start=32768, stop=stop, on_line=on_line)
             ctx.check(f"the sweep's record moved with its loads: at {seen.get('at')}, last {seen.get('last')}",
                       seen and seen.get("last", 0) >= seen["at"] + 200 and not getattr(G, "_HELD", None) and not info.exists())
-            ctx.check(f"its keep-alive is the sweep's own 10 minutes, not the host's 2 h: {seen.get('keep_s')}",
-                      seen.get("keep_s") == 600 and seen.get("forever") is False)
+            ctx.check(f"its keep-alive is the sweep's own 10 minutes, not the host's 2 h, and it asked for every layer: "
+                      f"{seen.get('keep_s')} {seen.get('every_layer')}",
+                      seen.get("keep_s") == 600 and seen.get("forever") is False and seen.get("every_layer") is True)
             info.write_text(json.dumps({**seen, "pid": _dead_pid()}), encoding="utf-8")
             at, last = seen["at"], seen["last"]
             clock = lambda t: time.strftime("%H:%M", time.localtime(t))  # noqa: E731
@@ -461,7 +487,8 @@ def test_a_cut_off_measurement_counts_the_keep_alive_its_loads_carry_from_its_la
             info.write_text(json.dumps({**moved, "keep_s": G.FOREVER_S, "forever": True, "pid": _dead_pid()}),
                             encoding="utf-8")
             got = G.cut_off(rig.state, now=moved["last"] + 3600)
-            ctx.check(f"forever: no time named: {got}", len(got) == 1 and "on the card until it is unloaded (" in got[0])
+            ctx.check(f"forever (a calibration's record: no word of every layer): no time named: {got}",
+                      len(got) == 1 and "may stay loaded there until it is unloaded (" in got[0])
             info.unlink()
     finally:
         G._now = real

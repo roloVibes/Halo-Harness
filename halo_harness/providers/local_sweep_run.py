@@ -215,7 +215,7 @@ def sweep(host, model: str, *, state_dir, card=None, send: Optional[Callable] = 
     layers = gpu_layers_for(f["info"])
     stopped, row = False, None
     from halo_harness.providers.local_bench import KEEP
-    with measuring(host, model, state_dir, keep_alive=KEEP) as g:  # 3.6.0.27 W (C3): the keep-alive its calls carry
+    with measuring(host, model, state_dir, keep_alive=KEEP, every_layer=True) as g:  # 3.6.0.27 W (C3): the keep-alive its calls carry
         if not g.ok:
             return _fail(model, name, g.say)
         while len(rec["windows"]) < max_loads:

@@ -53,6 +53,16 @@ def sweep_dead() -> int:
 
 
 WORKER_MARK = "HALO_HAND_OUT_WORKER"  # "1" in a hand-out worker's environment, set by its bridge (hand_out.worker_env)
+# 3.6.0.27 W (after the review, R2): "1" beside WORKER_MARK when the bridge started the worker with `load: true` while
+# another model was loaded on that host: the two share the card, so a spill seen there is not kept (shares_the_card)
+BESIDE_MARK = "HALO_HAND_OUT_BESIDE"
+
+
+def shares_the_card() -> bool:
+    """A hand-out worker whose model was loaded beside another one, on its bridge's word (both marks): what the server
+    reports for that load is no measure of the model alone. Outside such a worker: False, nothing changes."""
+    import os
+    return os.environ.get(WORKER_MARK) == "1" and os.environ.get(BESIDE_MARK) == "1"
 
 
 def worker_refuses(ref) -> bool:

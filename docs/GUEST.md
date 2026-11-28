@@ -169,7 +169,9 @@ unload it (an idle one) or wait behind it (a busy one), and that a session using
 the ways on are to hand the task to the loaded model (its ref) or to call again with `load: true`, which starts it.
 With no model named and Halo's default not loaded, a loaded model of that host is taken first (the server's order).
 When the list cannot be read the job starts, and its result says "not known". A worker's calls feed the same window
-records (`ollama-fit.json`) and traffic counts as your sessions' calls do.
+records (`ollama-fit.json`) and traffic counts as your sessions' calls do, with one exception: a worker started with
+`load: true` beside another loaded model keeps no spill it sees there (two models share the card then: it is no
+measure of the model alone, and it would hold your later sessions on that model to a smaller window).
 
 **What a worker may do**: in mode `none` it has no tools and answers from what it was sent; in mode `read_only` its
 only tools are Read, Grep and Glob, held to the session's project folder whatever the path or pattern (a read anywhere
