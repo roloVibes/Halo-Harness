@@ -3,7 +3,8 @@
     where(cwd, state_dir) -> {in_project, why, project, plans, talk, shown}
         why "project": <project>/.halo/plans/ (with .halo/plans/.gitignore `*` the first time); "home" (Studio runs in
         the home folder) and "untrusted" (the folder is not trusted): NOTHING in the folder, the plans go to
-        <state>/plans/<folder key>/. The talk (his words) is always <state>/crew/.planner/<folder key>/, never the project.
+        <state>/plans/<folder key>/. The talk (each round as asked and answered) is always under
+        <state>/crew/.planner/<folder key>/, never the project; the plan's files hold his goal and what he chose or typed.
     new_name(goal, taken)        names(where)        write_files(where, plan) -> {plan_yaml, plan_md}
     append(path, entry)          read(path) -> [entry]: one whole answer a line; a record cut at any byte reads back to
                                  its last whole line (the cut tail is cut off before the next line is added)

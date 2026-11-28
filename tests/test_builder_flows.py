@@ -524,7 +524,7 @@ def test_planner_system_text_is_halos_own_and_in_budget(ctx: Ctx):
     import hashlib
     sha = hashlib.sha256(planner.SYSTEM.encode("utf-8")).hexdigest()
     ctx.check(f"the text is the one the notes give word for word: sha256 {sha}",
-              sha == "25373e0b9d4624e76956f2bfa457ac74bfda5a2e81c268afcb83a4aa4cc69a3e" and size == 1636)
+              sha == "382ad8e83dbd64a0b10d106f8f5ada884c0c5c781dd44ed75e7ef0aa267d05a6" and size == 1951)
 
 
 # ---- 3.6.0.28 P1 after the independent check (briefs' check-findings.json C1 to C16) ----------------------------------
@@ -753,6 +753,86 @@ def test_planner_the_head_names_the_last_write_and_two_starts_make_two_plans(ctx
     ctx.check(f"Enough's title says one last call writes the plan, at its cost: {got.get('t')!r}",
               got.get("t") == "Finish the plan: one last call writes it from what is known (about $0.0300); questions with no "
               "answer go to its open list" and "enoughTitle(v.head.next_words)" in src)
+
+
+# ---- 3.6.0.28 P1 after one interview on a real model: lists that only grew, and a line of the head that was untrue ----
+
+def _asked(first: int, *texts) -> list:
+    return [{"id": f"q{first + i}", "text": t, "why": "w", "options": ["a", "b"]} for i, t in enumerate(texts)]
+
+
+@test
+def test_planner_a_reply_takes_out_what_an_answer_settled_and_never_an_unanswered_question(ctx: Ctx):
+    """A real model listed in "open" the very things it was asking; the answers settled them and they stayed, beside
+    near copies in "done when" and "risks": the lists only grew. A reply's "drop" takes a line of any list, or a
+    task, out by its words; a question he left unanswered stays open whatever a reply drops."""
+    from halo_harness.crew import plan_doc, planner
+    q1 = _asked(1, "Who uses it?", "When is it done?", "Where does it run?")
+    q2 = _asked(4, "Is there a search?", "Who signs in?", "What is left out?")
+    first = {"open": ["Who the tool is for.", "Where it runs."], "risks": ["A late feed."], "in_scope": ["A search"],
+             "done_when": ["The list loads."], "principles": ["Prices are typed once"],
+             "tasks": [{"title": "Read the feed", "files": ["shop/feed.py"], "check": "pytest"},
+                       {"title": "Show the list", "files": ["shop/list.py"], "check": "pytest"}]}
+    second = {"drop": ["who the tool is for", "Where it runs.", "A late feed", "The list loads.", "a search", "Read the feed",
+                       "Who uses it?"], "done_when": ["The list loads in under a second."]}
+    rec = [{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5},
+           {"e": "round", "n": 1, "topic": "goal", "questions": q1, "patch": first},
+           {"e": "answer", "n": 1, "answers": [{"id": q["id"], "pick": 0} for q in q1], "enough": False}]
+    got = planner.take(planner.replay(rec), json.dumps(
+        {"questions": [{"q": q["text"], "why": "w", "options": ["a", "b"]} for q in q2], "plan": second}))
+    plan = planner.replay(rec + [got])["plan"]
+    ctx.check(f"what the answers settled is out of open: {plan['open']}", got["e"] == "round" and plan["open"] == [])
+    ctx.check(f"a line said better takes the older one's place: {plan['done_when']} {plan['risks']} {plan['spec']['in_scope']}",
+              plan["done_when"] == ["The list loads in under a second."] and plan["risks"] == []
+              and plan["spec"]["in_scope"] == [])
+    ctx.check(f"a task goes by its title, the rest stays: {[t['title'] for t in plan['tasks']]} {plan['principles']}",
+              [t["title"] for t in plan["tasks"]] == ["Show the list"] and plan["principles"] == ["Prices are typed once"])
+    ctx.check(f"what he decided is no line a reply takes out: {len(plan['decisions'])}", len(plan["decisions"]) == 3)
+    old = plan_doc.apply(plan, {"drop_tasks": ["Show the list"]})
+    ctx.check(f"the field's older name is still read: {old['tasks']}", old["tasks"] == [])
+    # Enough with two questions unanswered: Halo lists them as open, and the last reply cannot take them out.
+    rec2 = rec + [got, {"e": "answer", "n": 2, "answers": [{"id": "q4", "pick": 0}], "enough": True}]
+    st2 = planner.replay(rec2)
+    ctx.check(f"left unanswered: Halo lists them as open: {st2['plan']['open']}",
+              st2["plan"]["open"] == [q2[1]["text"], q2[2]["text"]])
+    last = planner.take(st2, json.dumps({"questions": [], "plan": {"drop": [q2[1]["text"], "what is left out"],
+                                                                    "open": ["Which stack?"]}}))
+    done = planner.replay(rec2 + [last])["plan"]
+    ctx.check(f"an unanswered question stays open whatever the reply drops: {done['open']}",
+              done["open"] == [q2[1]["text"], q2[2]["text"], "Which stack?"])
+    ctx.check(f"the last line counts the plan as it is written: {last['line']!r}",
+              last["line"].startswith("The plan is finished: 4 known, 3 open, 0 assumed"))
+    ctx.check("the system text names drop, when to use it, and what never goes into open",
+              '"drop"' in planner.SYSTEM and "drop_tasks" not in planner.SYSTEM
+              and "exactly as PLAN SO FAR has it" in planner.SYSTEM and '"not answered"' in planner.SYSTEM)
+
+
+@test
+def test_planner_the_head_says_truly_where_his_words_are_kept(ctx: Ctx):
+    """The head said "What you type is kept in Halo's home only, never in the project" while his goal and every
+    answer he typed are in the project's plan.yaml and plan.md. The line says what is true: the talk is in Halo's
+    home, the plan's files hold his goal and what he chose or typed."""
+    from halo_harness.crew import plan_store, planner_words as W
+    from tests.helpers.trust_dir import trust
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig)
+        trust(rig.proj)
+        st, v = _start(rig, goal="a price list only the night shift reads", depth="quick")
+        talk = next((x["text"] for x in v["head"]["lines"] if x["key"] == "talk"), "")
+        st, v = rig.api("POST", f"planner/plan/{v['name']}/answer",
+                        {"round": 1, "answers": _answers(v, "pick", "typed by him: the night shift", "decide")})
+        v = _settled(rig, v["name"])
+        d = rig.proj / ".halo" / "plans" / v["name"]
+        both = [(d / f).read_text(encoding="utf-8") if (d / f).is_file() else "" for f in ("plan.yaml", "plan.md")]
+        ctx.check(f"his goal and the answer he typed are in the project's plan files: {v['state']}", v["state"] == "done"
+                  and all("only the night shift reads" in t and "typed by him: the night shift" in t for t in both))
+        ctx.check(f"so the head does not say his words never reach the project: {talk!r}",
+                  talk == W.TALK and "never in the project" not in talk and "the plan's files hold your goal" in talk)
+        rounds = Path(plan_store.journal(plan_store.where(rig.proj, rig.state), v["name"]))
+        ctx.check(f"the talk (the rounds as asked and answered) is under Halo's home, and no record of it in the project: "
+                  f"{rounds.name}", rounds.is_file() and Path(rig.state).resolve() in rounds.resolve().parents
+                  and not [p.name for p in (rig.proj / ".halo").rglob("*.jsonl")])
 
 
 # ---- 3.6.0.28 P1, builder S: the screen (routes/crew/plan/), pure parts in node, the rest as source facts -----------

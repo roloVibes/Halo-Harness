@@ -41,7 +41,8 @@ The head says, before anything is called, each line as Halo writes it:
 - where the files go (below) and, in a project, `.halo/plans/.gitignore keeps plans out of git: delete that file to keep
   them in git.` while that file is there (or the first plan writes it); once you deleted it, `There is no
   .halo/plans/.gitignore: git sees the plans in .halo/plans/, and they can be committed.`;
-- `What you type is kept in Halo's home only, never in the project.`;
+- `The talk (each round as asked and answered) is kept in Halo's home; the plan's files hold your goal and what you
+  chose or typed.`;
 - `The planner has not read this project: it asks.` (in this release it reads no file of yours);
 - for a local model, from ONE read of what the server has loaded: it is loaded now at a window, or not loaded (the
   first question loads it, with Halo's measured cold-load seconds when it has them), or another model is loaded and may
@@ -113,6 +114,8 @@ scroll in their own box (hover: its files and check; a click: the same unfolded)
 check.`, `Nothing says when it is done.`); and where its two files are. "TBD", "to be decided", a field that is only
 "TODO", "Database: TBD", the planner's own template echoed back (`<path in the project>`) or an empty check never counts
 as content; a todo app's own "todo" does. Lines in any script are told apart. The same answers give the same bytes.
+The model may take a line or a task out again (an open point your answer settled, a line it now says better); a
+question you left unanswered stays in the open list whatever the model sends.
 Opening a plan never rewrites a file you changed by hand; the next answer writes both files again from the data.
 
 ## Where it is written
@@ -123,8 +126,9 @@ Opening a plan never rewrites a file you changed by hand; the next answer writes
   git top of Studio's folder. Paths in a plan are project-relative.
 - In your home folder, or a folder you have not trusted: nothing is written into the folder; the files go to
   `<Halo's home>/plans/<folder key>/<name>/` and the head says where and why.
-- The talk (your words, the rounds, the answers) is kept only in `<Halo's home>/crew/.planner/<folder key>/<name>.jsonl`,
-  one whole answer a line, and the plan's spend beside it.
+- The talk (each round as asked and answered) is kept only in `<Halo's home>/crew/.planner/<folder key>/<name>.jsonl`,
+  one whole answer a line, and the plan's spend beside it. The plan's two files hold your goal and what you chose or
+  typed, so they are where the plan is: in the project, or under Halo's home.
 - A half-written file left by a kill is removed and never read as a plan.
 
 ## Closing and coming back

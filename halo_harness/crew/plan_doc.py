@@ -8,7 +8,7 @@ The shape (docs/PLANNER.md; the next round of the planner reads it): halo_plan, 
 principles, spec {in_scope, out_of_scope}, decisions [{question, chosen, options, why, by}], tasks [{id, title, files,
 check, needs}], risks, open, assumptions [{question, took, why}], done_when, problems. A model changes it by small
 patches (crew/planner.py SYSTEM): a field left out stays, a list adds what is new, a task with a known title is
-changed in place. A placeholder ("TBD", "to be decided", an empty check) is never taken as content: the field stays
+changed in place, "drop" takes a line of a list or a task out. A placeholder ("TBD", "to be decided", an empty check) is never taken as content: the field stays
 empty and `problems` names what is missing. Paths in a task are project-relative; one outside the project is left out.
 """
 
@@ -110,7 +110,8 @@ def _task(plan: dict, raw: dict) -> None:
         hit["needs"] = needs
 
 
-def apply(plan: dict, patch, project=None) -> dict:
+def apply(plan: dict, patch, project=None, keep=()) -> dict:
+    """`keep`: the questions he left unanswered (crew/planner.py): no reply takes one of them out of "open"."""
     del project  # paths are judged by their spelling alone (rel_path): no file of the project is read
     out = copy.deepcopy(plan)
     if not isinstance(patch, dict):
@@ -119,11 +120,16 @@ def apply(plan: dict, patch, project=None) -> dict:
         s = _content(patch.get(field), most)
         if s:
             out[field] = s
+    # "drop" (drop_tasks: its older name) takes lines and tasks out by their words, BEFORE what the patch adds: an
+    # answer settled a line of "open", or a line this patch sends says an older one better.
+    drop = {_key(_text(x, 300)) for f in ("drop", "drop_tasks") for x in _list(patch.get(f))} - {""}
+    held = {_key(x) for x in keep}
     for field in LISTS:
+        out[field] = [x for x in out[field] if _key(x) not in drop or (field == "open" and _key(x) in held)]
         _add(out[field], patch.get(field))
     for field in SPEC:
+        out["spec"][field] = [x for x in out["spec"][field] if _key(x) not in drop]
         _add(out["spec"][field], patch.get(field))
-    drop = {_key(_text(x, 200)) for x in _list(patch.get("drop_tasks"))} - {""}
     out["tasks"] = [t for t in out["tasks"] if _key(t["title"]) not in drop]
     for raw in _list(patch.get("tasks")):
         if isinstance(raw, dict):
