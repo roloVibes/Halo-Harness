@@ -449,7 +449,10 @@ def test_a_cut_off_measurement_counts_the_keep_alive_its_loads_carry_from_its_la
     import time
     from halo_harness.providers import ollama_measure_guard as G
     from halo_harness.providers.ollama_calibrate_steps import _load_model_at_num_ctx
-    steps = itertools.count(time.mktime((2001, 9, 9, 12, 0, 0, 0, 0, -1)), 100.0)  # local noon: no midnight in it
+    # a fake clock never lies before the real one (tests/test_flake_rules.py, rule 4): local noon two days ahead of
+    # time.time() (noon: no midnight in the minutes the test steps through)
+    day = time.localtime(time.time() + 2 * 86400)
+    steps = itertools.count(time.mktime((day.tm_year, day.tm_mon, day.tm_mday, 12, 0, 0, 0, 0, -1)), 100.0)
     real = getattr(G, "_now", time.time)  # (getattr: the same test runs red on the tree before the check's repair)
     G._now = lambda: next(steps)
     try:
