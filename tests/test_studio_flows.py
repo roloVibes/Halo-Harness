@@ -300,7 +300,7 @@ def test_plan_a_project_nothing_moves_while_data_lands_and_a_restart_keeps_the_q
     ctx.check(f"Enough finishes it: the one line, no round, every task with its files and a check, got {d}",
               (d.get("line") or "").startswith("The plan is finished: ") and d.get("round") is False
               and d.get("tasks") and all(x == "○ to do" for x in d.get("tasks")))
-    ctx.check(f"plan.yaml and plan.md in the project, no .tmp, got {got.get('files')}", got.get("files") == [True, True, True, []])
+    ctx.check(f"plan.yaml, plan.md and .gitignore in the project, no .tmp, got {got.get('files')}", got.get("files") == [True, True, True, []])
 
 
 if __name__ == "__main__":

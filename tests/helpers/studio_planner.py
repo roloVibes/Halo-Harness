@@ -67,6 +67,12 @@ def answering(c, n: int, timeout: float = 40) -> None:
     said(c, f"{t('planner')}?.dataset.state === 'answering' && {t('plan-round')}?.dataset.n === '{n}' && {t('plan-round')}?.dataset.live === 'true'", STATE, timeout)
 
 
+def soon(c, expr: str, want: str, timeout: float = 5):
+    """`expr` once it reads `want` (a focus moves a task after the key), else what it read last."""
+    from tests.helpers.studio_crew import until
+    return until(lambda: c.js(expr), lambda v: v == want, timeout)
+
+
 def shot(c, name: str) -> None:
     if SHOTS:
         (Path(SHOTS[0]) / name).write_bytes(base64.b64decode(c.call("Page.captureScreenshot", format="png")["data"]))
@@ -111,7 +117,7 @@ def clicks(c, rig, fake) -> dict:
     click(c, t("plan-start"))
     answering(c, 1)
     qs = f"{ta('plan-q')}.map((q) => ({{opts: q.querySelectorAll('[data-testid=plan-opt]').length, rec: q.querySelector('[data-testid=plan-opt] .cw-tag')?.closest('[data-testid=plan-opt]')?.dataset.k,"\
-         " why: !!q.querySelector('[data-testid=plan-q-why]'), decide: q.querySelector('[data-testid=plan-decide]')?.innerText, words: !!q.querySelector('textarea')}))"
+         " why: !!q.querySelector('[data-testid=plan-q-why]'), decide: q.querySelector('[data-testid=plan-decide] .pl-opt-text')?.innerText, words: !!q.querySelector('textarea')}))"
     out = {"round1": c.js(f"({{head: {t('plan-round-head')}.innerText, qs: {qs}, send: {t('plan-send')}.disabled, headShown: !!{t('plan-head')}}})")}
     _choose(c, 0, "plan-opt", 1)
     _choose(c, 1, "plan-decide")
@@ -135,10 +141,11 @@ def keys(c, rig, fake, gate) -> dict:
     gate.clear()  # the call after this round's send is held: its `given` is read while it waits
     c.js("document.querySelectorAll('[data-testid=plan-q]')[0].querySelector('[data-testid=plan-opt]').focus(); 1")
     letter(c, "1")
-    out = {"focus_after_1": c.js("document.activeElement?.closest('[data-testid=plan-q]')?.dataset.qi")}
+    out = {"focus_after_1": soon(c, "document.activeElement?.closest('[data-testid=plan-q]')?.dataset.qi", "1")}
     letter(c, "d")
+    soon(c, "document.activeElement?.closest('[data-testid=plan-q]')?.dataset.qi", "2")
     letter(c, "o")
-    out["in_words"] = c.js("document.activeElement?.tagName + ':' + document.activeElement?.closest('[data-testid=plan-q]')?.dataset.qi")
+    out["in_words"] = soon(c, "document.activeElement?.tagName + ':' + document.activeElement?.closest('[data-testid=plan-q]')?.dataset.qi", "TEXTAREA:2")
     c.call("Input.insertText", text="only the staff")
     press(c, "Enter", "Enter", 13, MODS["ctrl"])
     c.wait(f"{t('planner')}?.dataset.state === 'asking' && !!{t('plan-stop')}", 30)
@@ -169,7 +176,6 @@ def still(c, rig, fake, gate) -> dict:
 
 
 def restart(c, rig, fake, gate) -> dict:
-    from halo_harness.crew import plan_store
     name = c.js(f"{t('planner')}.dataset.plan")
     _choose(c, 0, "plan-opt", 2)
     _choose(c, 1, "plan-opt", 0)
@@ -177,7 +183,6 @@ def restart(c, rig, fake, gate) -> dict:
     gate.clear()
     click(c, t("plan-send"))
     c.wait(f"{t('planner')}?.dataset.state === 'asking'", 30)
-    fake.entered.clear()
     old = rig.server
     for fn in (old.shutdown, old.server_close):  # Studio ends during the held call
         fn()
@@ -200,10 +205,9 @@ def restart(c, rig, fake, gate) -> dict:
     click(c, t("plan-enough"))
     c.wait(f"{t('planner')}?.dataset.state === 'done'", 40)
     out["done"] = c.js(f"({{line: {t('plan-line')}?.innerText, round: !!{t('plan-round')}, tasks: {ta('plan-task-state')}.map((s) => s.innerText)}})")
-    w = plan_store.where(rig.proj, rig.state)
-    folder = rig.proj / ".halo" / "plans" / name
-    out["files"] = [(folder / "plan.yaml").is_file(), (folder / "plan.md").is_file(), w["plans"] == rig.proj / ".halo" / "plans",
-                    sorted(p.name for p in (rig.proj / ".halo" / "plans").rglob("*.tmp"))]
+    plans = rig.proj / ".halo" / "plans"
+    out["files"] = [(plans / name / "plan.yaml").is_file(), (plans / name / "plan.md").is_file(), (plans / ".gitignore").is_file(),
+                    sorted(p.name for p in plans.rglob("*.tmp"))]
     return out
 
 
