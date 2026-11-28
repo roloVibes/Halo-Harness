@@ -1,5 +1,65 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.28] - 2026-11-28
+
+Plan a project: Studio asks you about a project a few questions at a time and writes the plan beside the talk.
+
+### Added
+
+- **Plan a project** (Studio, Agents -> 2 · Workflows, the button at the top of the list). Say what you want to
+  build; the planner asks in rounds of 3 to 5 questions, grouped by topic: the goal and who it is for, scope and
+  what is out, constraints and data, interfaces and the quality bar, risks and what done means. Each question
+  comes with 2 to 4 answers, the recommended one first, and one line on why the answer matters. Answer with a
+  click or a key, in your own words, or with "You decide" (the recommended answer is kept as an assumption).
+  "Enough" ends the interview at any round: the plan is finished from what is known, and what was not answered
+  is listed as open. The same question is never asked twice, whatever the model repeats.
+- **The plan builds beside the talk**: the goal and who it is for, principles, what is in and out of scope, each
+  decision with the answers that were offered and why it mattered, small tasks each with its files and how it
+  is checked, risks, open questions, assumptions, and what done means. A placeholder ("TBD", "to be decided",
+  an empty check) is never taken as content: the plan's own "What the plan still lacks" list names it. The plan
+  does not only grow: the model takes a line or a task out again when your answer settled it or it says it
+  better, one line at a time; a question you left unanswered stays in the open list whatever the model sends.
+- **You see what it costs before anything runs.** The planner has no default model: until you pick one from
+  your models (the pick saves itself as `studio.planner.model`) nothing is called. Before the first question
+  the page says the model, what this plan has spent, roughly what the next round costs ("free (local)" for a
+  local model; "unknown", never $0, when Halo knows no price), the cap, the depth and where the files go.
+  `studio.planner.cap_usd` (default 1.00) is what ONE plan may spend: at the cap nothing more is called and
+  one line says so. The builder box and its day cap are untouched. Once a plan is open those facts are one
+  line (the model, what the plan has spent, the next call's cost; a finished plan names no next call) so the
+  questions are what the page shows; a click on the line shows every fact again. A plan keeps the model it was
+  started with. An `ol:` model on a host entry that carries a key (an account somewhere, not your machine) is
+  not called local or free: its calls count toward the cap.
+- **Depth**: quick (one round), standard (about five), deep (about eight).
+- **A local model is asked the way your session asks it.** Every call of a plan carries the window your own
+  session asks for that model, so the model is not loaded a second time at another window. Before you start,
+  the page says whether the model is loaded now and at which window, or that the first question loads it, or
+  that another model is loaded and may be unloaded. When the model's window holds fewer rounds than the depth,
+  the page says how many before the first call; a record that no longer fits is never sent cut.
+- **Where it is written.** `<project>/.halo/plans/<name>/plan.yaml` and a `plan.md` made from it. The first
+  time, a `.halo/plans/.gitignore` keeps plans out of git: delete that file to keep them in git. The talk (the
+  rounds as asked and answered) is kept in Halo's home; the plan's files hold your goal, each question you
+  answered and what you chose or typed. In your home folder, or in a folder you have not trusted, nothing is
+  written into the folder: the plan goes under Halo's home and the page says where.
+- **Stop, close, come back.** A round's call has a Stop (one that comes before the call was sent sends and
+  charges nothing); closing Studio ends the wait; the same plan is there
+  at the same question when you open it again, your answers kept ("Ask again" sends them once more). A reply
+  that is cut off, put in a code block, wrapped in other words or sent twice is read and mended, or refused
+  whole: the plan stays as it was and one line says what happened.
+- `docs/PLANNER.md`, and a `plan` step in the real-use check (Studio killed during a planner call and started
+  again: the same question, the files there, nothing left running).
+
+### Not in this release
+
+- The planner has not read your project (the page says so: it asks). A review of the plan, an orchestration
+  proposed from it and Run from a plan are the next rounds. What an ordinary session's model is sent does not
+  change, and nothing of this opens by itself.
+
+### Not verified in the making
+
+- No planner turn on a real LOCAL model (the build machine's Ollama was not running). Two short interviews on a
+  real cloud model were run by hand (three calls each): the replies read as rounds and the plan filled. The
+  page was driven in headless Chrome on Linux only; a browser on Windows or macOS was not.
+
 ## [3.6.0.27] - 2026-11-28
 
 A hand-out no longer makes your local model load twice, and Claude Code is told what is loaded before it asks.
@@ -996,90 +1056,3 @@ found the closing fault repaired here, so this is the first release that holds w
   that a healthy quit on Linux and macOS could end a short program of one of Halo's own checks and print a false
   "halo: ended" line; that was repaired and its test fails on the code before. Browsers on macOS are CI's part, and
   nothing was run on macOS by hand.
-
-## [3.6.0.16] - 2026-11-23
-
-Small repairs after 3.6.0.15. Main is now told about an agent you save, delete or undo only when the names it can
-start change, so a model you pick on one of Auto's boxes no longer reads to main as "a new helper". On a map of your
-own a box names a running tool without its raw arguments. Nothing under Session's drawing moves while you point at it,
-and choosing a row on a group's card never moves the rows. The real-use check runs its `live-scene` step in every run
-now, on Windows, macOS and Linux.
-
-### Changed
-
-- **Main is told about a saved agent only when the names it can start change.** A new name is told as before: "[Halo]
-  A new helper you can start now: {name} ({words}).", and a delete as before: "[Halo] Taken back: {name} can no longer
-  be started in this session.". Main is no longer told anything when only what stands behind a name it can already
-  start changes: your own agent taking the place of one the session started with (a model you pick on one of Auto's
-  boxes saves such an agent), a project's save over an agent of yours, an edit, and the Undo or the delete that puts
-  the start back. Before, the first two read "A new helper you can start now" and were listed under "Added in this
-  session", and their undo read "[Halo] Taken back: {name} starts as it did when this session began.". That line is
-  now told only when an Undo brings back an agent main had been told it can no longer start. No word of any line
-  changed, and a session in which nothing is saved, deleted or undone sends exactly what 3.6.0.15 sent.
-- **The real-use check runs `live-scene` in every run (for developers).** `python scripts/realcheck.py` runs all
-  twenty steps; 3.6.0.14 and 3.6.0.15 ran `live-scene` only with `--only live-scene`. CI runs it on Windows, macOS and
-  Linux. The step now fails, with a line of its own, when the page has no drawer head to read; before, it passed
-  without checking the head.
-- **The release tool asks GitHub again when one read fails (for developers).** While `scripts/release.py` waits for
-  the suites, a `gh` read that fails on the network is asked again after its pause, and three failures in a row stop
-  it with the last reason. Before, one failed read ended the tool while the run was still going.
-
-### Fixed
-
-- **An agent the session started with, deleted and then saved again, is told to main as startable again.** Main had
-  read "[Halo] Taken back: {name} can no longer be started in this session." and was told nothing when you saved the
-  agent again, so it kept believing it could not start it. It is now told "[Halo] A new helper you can start now:
-  {name} ({words})." once. The name is not listed under "Added in this session": main could start it when the session
-  began.
-- **On a map of your own a box names a tool without its raw arguments.** A helper that ran an MCP tool read
-  `mcp__srv__slow_tool {"seconds": 30}` in its box; it now reads `mcp__srv__slow_tool`, as Session's status line and
-  the wait link do. A built-in reads in its short form, as before.
-- **The wait link under Session's drawing holds still while you point at the drawing.** While the pointer rests on
-  Session's drawing, or a card is open, the slot under the drawing keeps the height it had: the link's words change in
-  place, and a link that needs another row takes it when the pointer leaves. Before, a long tool name gave the link a
-  second row and the drawing got shorter under the pointer.
-- **The whole status line is the hover of the status words only.** While the status line in the head of Session's
-  drawing is held short, only the status words show the whole line as their hover; pointing at the rest of the head
-  (the truth lines, the link to Agents -> Live) no longer shows it.
-- **Choosing a row on a group's card never moves the rows.** The "MODEL of {name}" row is as tall as its longest
-  member's name needs from the moment the card opens: choosing a helper with a long name and then one with a short
-  name moves neither "Change" nor any row, and no name is cut. A single helper's card and main's are unchanged.
-- **After a failed read the MODEL block's rows keep the answer's height.** After "Could not read this helper's agent:
-  {error}", then Close, Change and a read that works, the rows hold the answer's height and not the error row's, so a
-  pick's shorter line moves nothing under them.
-- **Pause and Resume pressed at nearly the same moment leave the helper's row true.** Two presses that crossed could
-  leave the row saying the opposite of what was set, and the button then offered the wrong press.
-- **A helper's own deny on MCP tools, and what a helper's helper does to its parent's tools, are held by tests (for
-  developers).** Nothing changed in what a helper can use: the test of the deny now fails when the helper's own filter
-  is taken out, and the docs of the read say truly that a helper's helper, when it searches, may grow its parent
-  helper's own list of tools it may ask for; nothing is loaded and main's tools never change.
-
-### Known limits
-
-- **The Agent panel's glance line and a pinned agent's small floating panel still write an MCP tool's raw arguments.**
-  They show the helper's line as it is.
-- **Two presses of Pause and Resume that cross leave the row true, but their two updates can reach an open page in
-  either order.** The page then shows the older one until that helper's next update.
-- **While you point at the drawing, a wait link that arrives or grows shows only as many rows as the slot had.** Its
-  whole text is its hover, and it takes its rows when the pointer leaves. The line that says more lies below was not
-  checked for a text that needs a second row.
-- **With Windows' font the long wait link of the browser check fits the rows the slot has,** so on Windows that check
-  proves only that nothing moves; that the slot holds back a row is proven on Linux.
-- **`live-scene` had run by hand on Linux and Windows only.** CI is the first to run it on macOS and on its own
-  Windows runners.
-- **Driven in a browser on Linux only.** The box's words, the wait link, the head's hover and the group card's rows
-  were driven in headless Chrome on Linux against a page whose session rows are stood in, not in a real session with a
-  real MCP tool; browsers on Windows and macOS are CI's part, and nothing was run on macOS by hand.
-- **What main is told was not read in a real model's session.** It is held by the session's own tests and by a real
-  session with Studio's real server taking a save and a delete; no model was asked what it understood.
-- **Every Known limit of 3.6.0.15 still holds, except these:** `live-scene` is in a plain run of the real-use check;
-  on a map of your own a box's line names a tool without its raw arguments; and the wait link under Session's drawing
-  holds while the pointer rests.
-- **Where it was checked.** On the Linux VM: all three suites (the module runner's four shards, the bridge suite and
-  the terminal app's suite; on a copy with no git history: the few tests that need it run in CI), then, on the final
-  code, the browser modules of Session's drawing, of the card, of Live and of Auto's groups (the card's three times),
-  and the full real-use check, twenty of twenty steps with `live-scene` among them; named alone, `live-scene` passed
-  twice more. On the PC (Windows), one at a time: every node-backed module, the card's two browser modules, the plain
-  modules of this release, and `live-scene` once. One reviewer read the whole diff and found nothing that must be
-  fixed; one sentence of these notes was wrong and is corrected. Browsers on macOS are CI's part, and nothing was run
-  on macOS by hand.

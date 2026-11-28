@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.28] - unreleased
+## [3.6.0.28] - 2026-11-28
 
 Plan a project: Studio asks you about a project a few questions at a time and writes the plan beside the talk.
 
