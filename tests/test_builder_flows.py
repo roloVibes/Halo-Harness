@@ -473,6 +473,11 @@ def test_planner_routes_refuse_a_missing_or_wrong_token_another_origin_and_no_ow
                 if not ok:
                     bad.append(f"{path} {why}: {st} {err[:40]}")
         ctx.check(f"every planner write refused four ways: {bad}", not bad)
+    from halo_harness.studio import planner_api
+    from halo_harness.studio.api import Request
+    posts = [(p, fn) for m, p, fn in planner_api.ROUTES if m == "POST"]
+    got = [fn(Request("POST", p, {}, {"goal": "x"}, Path("."), Path("."), params={"name": "a-plan"}))[0] for p, fn in posts]
+    ctx.check(f"each write handler refuses a request without the owner's proof itself: {got}", len(posts) == 4 and got == [403] * 4)
 
 
 @test

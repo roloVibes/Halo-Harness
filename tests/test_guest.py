@@ -1247,6 +1247,86 @@ def test_a_worker_asks_the_window_his_session_would_so_his_model_loads_once(ctx:
             mock.stop()
 
 
+def _planner_answer(handler, body):
+    """The planner's stand-in model on the mock (tests/helpers/planner_fake.reply), by what its record asks."""
+    from tests.helpers.mock_ollama import _finish_chat
+    from tests.helpers.planner_fake import reply
+    users = [m for m in (body or {}).get("messages") or [] if m.get("role") == "user"]
+    c = users[-1].get("content") if users else ""
+    text = c if isinstance(c, str) else " ".join(str(p.get("text") or "") for p in c or [] if isinstance(p, dict))
+    _finish_chat(handler, _said(json.dumps(reply(text))))
+
+
+def _planner_run(home: Path, mock, unload: bool = False) -> "tuple[list, dict]":
+    """3.6.0.28 P1: a quick plan through the planner's own routes (in this process, the real builder._call: no stand-in
+    CALLER) on the mock: its start and its one answer. The `num_ctx` of each of its calls, and the head it showed."""
+    import time
+    from halo_harness.crew import planner_job
+    from halo_harness.studio import planner_api
+    from halo_harness.studio.api import Request
+    _write_config(home, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True, "max_ctx": CAP}]},
+                  studio={"planner": {"model": "ol:qwen3:30b@mine"}})
+    project = home / "proj"
+    project.mkdir(exist_ok=True)
+    seen = len(mock.requests)
+
+    def wait(name):
+        end = time.monotonic() + 120
+        while any(k.endswith(f"{name}.jsonl") for k in list(planner_job.RUNNING)) and time.monotonic() < end:
+            time.sleep(0.05)
+    with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1"):
+        state = home / ".halo"
+        st, head = planner_api.get_index(Request("GET", "planner", {"depth": "quick"}, {}, project, state))
+        st, v = planner_api.post_start(Request("POST", "planner/start", {}, {"goal": "a price list", "depth": "quick"},
+                                               project, state, owner=True))
+        if st != 200:
+            return [], {"start": (st, v)}
+        wait(v["name"])
+        v = planner_job.view(planner_api._w(Request("GET", "", {}, {}, project, state)), v["name"], project, state)
+        answers = [{"id": q["id"], "pick": 0} for q in (v.get("round") or {}).get("questions") or []]
+        if unload:  # he answered after a while: the server let the model go, and no call of this process is recent
+            from halo_harness.agent import ollama_window_truth
+            mock._loads.clear()
+            ollama_window_truth._ASKED.clear()
+        planner_api.post_answer(Request("POST", "x", {}, {"round": 1, "answers": answers}, project, state,
+                                        params={"name": v["name"]}, owner=True))
+        wait(v["name"])
+    return [_ctx(b) for b in _bodies(mock, seen)], head["head"]
+
+
+@test
+def test_a_local_planner_model_is_asked_the_window_his_session_asks_in_every_call(ctx: Ctx):
+    """3.6.0.28 P1 ruling 4: every call of a plan on a local model carries the window a session of more turns asks
+    first on the same mock and home (not loaded: the cap; loaded at a window that holds the call: that window), the
+    same window in each call; the head said it before the first call, from the server's loaded list."""
+    with _Home() as home:
+        mock = _answering()
+        mock.scenarios["qwen3:30b"] = _planner_answer
+        try:
+            calls, head = _planner_run(home.path, mock, unload=True)
+            mock._loads.clear()  # nothing loaded again for the session
+            session = _session_first_ctx(home.path, mock)
+            ctx.check(f"not loaded (and let go again before the second): each call at the session's window: {calls} vs {session}",
+                      len(calls) == 2 and session == CAP and all(c == session for c in calls))
+            line = next((x["text"] for x in head.get("lines") or [] if x["key"] == "window"), "")
+            ctx.check(f"the head before the first call: {line!r}", line == f"qwen3:30b is not loaded on mine: the "
+                      f"first question loads it at a {CAP:,} window." and head["window"]["rounds_fit"] >= 1)
+        finally:
+            mock.stop()
+    with _Home() as home:
+        mock = _answering(**{"qwen3:30b": 16384})
+        mock.scenarios["qwen3:30b"] = _planner_answer
+        try:
+            calls, head = _planner_run(home.path, mock)
+            session = _session_first_ctx(home.path, mock)
+            ctx.check(f"loaded at 16,384: every call there, as the session's: {calls} vs {session}",
+                      len(calls) == 2 and session == 16384 and all(c == 16384 for c in calls))
+            line = next((x["text"] for x in head.get("lines") or [] if x["key"] == "window"), "")
+            ctx.check(f"the head said so: {line!r}", line.startswith("qwen3:30b is loaded on mine now, at a 16,384 window"))
+        finally:
+            mock.stop()
+
+
 @test
 def test_the_worker_calls_the_server_the_bridge_checked_whatever_its_own_env_names(ctx: Ctx):
     """3.6.0.27 W ruling 2: no `ollama.hosts` entry, a settings `env` block names the mock, the process env another

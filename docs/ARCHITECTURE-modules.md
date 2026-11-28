@@ -101,7 +101,12 @@ workflow/1, map/1: a problem per line, the circle), `crew/store.py` (yours / a t
 `crew/changes.py` (preview rows, apply, undo), `crew/builder.py` + `crew/builder_cap.py` (one builder turn, its model
 and its daily cap), `crew/trial.py` + `crew/trial_run.py` (Try it on a throwaway worktree); Studio's routes
 `studio/crew_api.py` (`crew/`), `studio/crew_flow_api.py` (`crew/workflow*`, R2), `studio/crew_map_api.py` (`crew/map*`, R3:
-the Map tab's maps, a map, its save and `use`) and `studio/builder_api.py` (`builder/`). 3.6.0.0 R3: `crew/compile.py` (a map
+the Map tab's maps, a map, its save and `use`) and `studio/builder_api.py` (`builder/`). 3.6.0.28 P1, Plan a project:
+`crew/plan_doc.py`, `crew/plan_md.py`, `crew/plan_store.py` (a plan as data, its Markdown, its files and its record),
+`crew/planner.py`, `crew/planner_reply.py`, `crew/planner_words.py` (the interview, a reply read and mended, its words),
+`crew/planner_cap.py`, `crew/planner_window.py`, `crew/planner_head.py`, `crew/planner_job.py` (a plan's cap, a local
+model's window, the facts before a call, a turn with a Stop) and `studio/planner_api.py` (`planner/`). 3.6.0.0 R3:
+`crew/compile.py` (a map
 -> main's config, the hand-off table, the agent specs), `crew/map_control.py` (the map held where a lineup was),
 `crew/map_run.py` (main's hand-offs and the chains), `crew/map_session.py` (the session builder's part), `crew/tools_map.py`
 + `crew/tools_show.py` (the builder's map tools and studio_show), `crew/session_tool.py` (the same tools offered to main).

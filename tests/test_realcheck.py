@@ -53,15 +53,16 @@ def test_list_names_every_step_and_an_unknown_step_is_a_usage_error(ctx: Ctx):
         rc = m.main(["--list"])
     lines = out.getvalue().splitlines()
     names = [line.split()[0] for line in lines]
-    ctx.check(f"the twenty steps in order, got {names}", rc == 0 and names == [
+    ctx.check(f"the twenty-one steps in order, got {names}", rc == 0 and names == [
         "starts", "first-run", "theme", "question", "turn", "copy-drag", "studio", "prompt", "session-map",
-        "auto-groups", "auto-ready-lines", "live-scene", "made-at-once", "browser", "packs", "local", "update", "closing",
-        "no-reuse", "idle-cpu"])
+        "auto-groups", "auto-ready-lines", "live-scene", "made-at-once", "browser", "plan", "packs", "local", "update",
+        "closing", "no-reuse", "idle-cpu"])
     # 3.6.0.2 P6: `prompt` (one prompt in two views) after `studio`; 3.6.0.5: the two Auto steps after `session-map`;
     # 3.6.0.7: `copy-drag` (a drag over an earlier answer in a terminal session) after `turn`; 3.6.0.8: `browser`,
     # the built-in Browser tool, after the two Auto steps; 3.6.0.14 K1: `live-scene` (the drawing of a running session
     # on Auto) after them, before `browser`; K2: idle-cpu measures its minute with Agents -> Live open; 3.6.0.15 K1:
     # `made-at-once` (a pick in a running helper's box acts at once) right after live-scene
+    # 3.6.0.28 P1: `plan` (Plan a project through Studio's routes, Studio killed in a call) after `browser`
     win = sys.platform == "win32"
     for step, want, words in (("copy-drag", "120s" if win else "60s", "120 s on Windows, 60 s elsewhere"),
                               ("session-map", "180s" if win else "120s", "180 s on Windows, 120 s elsewhere"),
@@ -70,6 +71,7 @@ def test_list_names_every_step_and_an_unknown_step_is_a_usage_error(ctx: Ctx):
                               ("live-scene", "180s" if win else "120s", "180 s on Windows, 120 s elsewhere"),
                               ("made-at-once", "180s" if win else "120s", "180 s on Windows, 120 s elsewhere"),
                               ("browser", "180s" if win else "120s", "180 s on Windows, 120 s elsewhere"),
+                              ("plan", "240s" if win else "150s", "240 s on Windows, 150 s elsewhere"),
                               ("idle-cpu", "240s" if win else "180s", "240 s on Windows, 180 s elsewhere")):
         budget = next((line.split()[1] for line in lines if line.split()[0] == step), "")
         ctx.check(f"{step}'s budget is {want} here ({words}), got {budget!r}", budget == want)
@@ -93,8 +95,8 @@ def test_list_names_every_step_and_an_unknown_step_is_a_usage_error(ctx: Ctx):
             m.main([])
             with redirect_stdout(listed):
                 m.main(["--list"])
-    ctx.check(f"a plain run is all twenty steps, live-scene and made-at-once among them, got {ran[:1]}",
-              len(ran) == 4 and ran[0] == names and len(ran[0]) == 20 and "live-scene" in ran[0]
+    ctx.check(f"a plain run is all twenty-one steps, live-scene and made-at-once among them, got {ran[:1]}",
+              len(ran) == 4 and ran[0] == names and len(ran[0]) == 21 and "live-scene" in ran[0]
               and "made-at-once" in ran[0])
     ctx.check(f"--only live-scene runs it, alone or with others, got {ran[1:3]}",
               ran[1:3] == [["live-scene"], ["starts", "live-scene"]])
