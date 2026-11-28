@@ -7,7 +7,7 @@ Halo's own code decides the setup: no model call, no thread, no process. The row
 `tools.run` with one shared `made` list exactly as a builder turn makes them (`workflow_make`, then a `step_add` per
 step), so every check and rule is the builder's; the caller holds them where Apply looks (`builder.hold`) and
 `builder/apply` / `builder/undo` write and take them back. The shape: ONE workflow, no new agent; a step per task of the
-plan, in its order (the coder that ships with Halo; repeat until the task's check passes, at most 3, when it has one),
+plan, in its order (the agent named coder: the project's or his, else the one that ships with Halo; repeat until the task's check passes, at most 3, when it has one),
 then the two steps of the `review` workflow that ships with Halo. Its `for` reaches every step's first request
 (crew/runner_text.step_prompt): the plan's name, its goal, and where plan.md is, by its absolute path.
 """
@@ -54,17 +54,17 @@ def _named(base: str, n: int) -> str:
 
 def status(w: dict, name: str, cwd, state_dir) -> dict:
     """The workflow this plan makes: `plan-<name>` cut to a valid name; a name of his that is taken by another workflow
-    gets -2, -3; a workflow of his whose `for` names this plan's plan.md IS this plan's (`made`)."""
+    gets -2, -3; a workflow of his whose `for` names this plan's plan.md IS this plan's (`made`), looked for among every
+    name of the row before the first free one is taken (a name before it freed later does not unmake it)."""
     base = f"plan-{name}"[:NAME_MOST].rstrip("-")
     mark = W.SETUP_READ.format(path=plan_md(w, name)).strip()
-    for n in range(1, 100):
-        cand = _named(base, n)
-        have = store.load("workflow", cand, cwd=cwd, state_dir=state_dir, scope="yours")
-        if have is None:
-            return {"workflow": cand, "made": False}
-        if mark in str(have.get("for") or ""):
+    have = {p.stem for p in store.own_folder("workflow", state_dir=state_dir).glob("*.yaml")}
+    names = [_named(base, n) for n in range(1, 100)]
+    for cand in (c for c in names if c in have):
+        got = store.load("workflow", cand, cwd=cwd, state_dir=state_dir, scope="yours") or {}
+        if mark in str(got.get("for") or ""):
             return {"workflow": cand, "made": True}
-    return {"workflow": _named(base, 100), "made": False}
+    return {"workflow": next((c for c in names if c not in have), _named(base, 100)), "made": False}
 
 
 def _step(t: dict) -> dict:

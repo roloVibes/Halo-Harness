@@ -92,15 +92,22 @@ function Conversation({ tab }: { tab: Tab }) {
   );
 }
 
-/** The receipt with Undo, drawn where the store's `at` says (the dock, or the place an offered preview was drawn). */
+/** The receipt with Undo, drawn where its own `at` says (the dock, or the place an offered preview was drawn); at an
+ *  offered place also what Apply or Undo answered there (`said`: no conversation is in sight there). */
 export function Receipt({ tab, at = "" }: { tab: Tab; at?: string }) {
-  const receipt = useBuilder((s) => (s.at === at ? s.receipt : null), tab);
-  if (!receipt) return null;
+  const receipt = useBuilder((s) => (s.receipt?.at === at ? s.receipt : null), tab);
+  const said = useBuilder((s) => (at && s.said?.at === at ? s.said.text : ""), tab);
+  if (!receipt && !said) return null;
   return (
-    <div className="cw-receipt" data-testid="builder-receipt" data-at={at || "dock"}>
-      <span className="cw-line">{receipt.line}</span>
-      <Button onClick={() => void undo(tab)} data-testid="builder-undo">Undo</Button>
-    </div>
+    <>
+      {said && <span className="cw-line" data-testid="builder-said" data-at={at}>{said}</span>}
+      {receipt && (
+        <div className="cw-receipt" data-testid="builder-receipt" data-at={at || "dock"}>
+          <span className="cw-line">{receipt.line}</span>
+          <Button onClick={() => void undo(tab)} data-testid="builder-undo">Undo</Button>
+        </div>
+      )}
+    </>
   );
 }
 

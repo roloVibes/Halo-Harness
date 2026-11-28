@@ -19,7 +19,9 @@
              brings round 4; Enough finishes it; plan.yaml and plan.md in the project, no `.tmp`
     setup    (3.6.0.29 P2) the finished plan's button: the builder's preview in the planner's column, not in the dock,
              nothing called; Apply: the workflow in the list, the receipt's Undo here; Run it opens with the task
-             filled; Undo: the file gone, the button back; the row's first button never moved
+             filled; Undo: the file gone, the button back; the row's first button never moved. After the check: the
+             dock's conversation open meanwhile (so "not in the dock" can fail); another plan opened while the preview
+             is held draws none of it; the preview gone on the server -> Apply -> its line in the plan's row
 
     python -m tests.helpers.studio_planner [DIR]     DIR: also save studio-planner.png
 No model is called: the stand-in answers every call."""
@@ -241,10 +243,38 @@ ROW = ("(() => { const r = document.querySelector('[data-testid=planner] [data-t
        " return {row: q(r), first: q(b), wf: document.querySelector('[data-testid=plan-setup]')?.dataset.workflow}; })()")
 
 
+DOCK = "document.querySelector('[data-builder-tab=workflows]')"
+CID = "workflows-check1"
+
+
+def _second_plan(rig, name: str) -> None:
+    """A second finished plan in the project, written as the interview leaves one (a start, then its last write)."""
+    from halo_harness.crew import plan_store
+    w = plan_store.where(rig.proj, rig.state)
+    path = plan_store.journal(w, name)
+    plan_store.append(path, {"e": "start", "v": 1, "name": name, "goal": "a second plan", "depth": "quick", "rounds_max": 1,
+                             "model": "or:mock/crew-try", "at": 1.0})
+    plan_store.append(path, {"e": "final", "patch": {"tasks": [{"title": "Write the page", "files": ["shop/page.py"], "check": ""}]},
+                             "line": "The plan is finished.", "at": 2.0})
+
+
 def setup(c, rig, fake) -> dict:
-    """3.6.0.29 P2: the finished plan -> the button -> the builder's preview in the planner's column (not in the dock)
-    -> Apply -> the workflow in the list, the receipt's Undo here -> Run it opens with the task filled; the row's
-    first button measured before the press, once the preview landed, once the plan reads as made."""
+    """3.6.0.29 P2: the finished plan -> the button -> the builder's preview in the planner's column (not in the dock,
+    whose conversation is open with his messages, so it would draw a preview of its own there) -> Apply -> the workflow in
+    the list, the receipt's Undo here -> Run it opens with the task filled; the row's first button measured before the
+    press, once the preview landed, once the plan reads as made. After the check: another plan opened while the
+    preview is held draws none of it; the preview gone on the server (Studio started again) -> Apply -> its line here."""
+    import json
+    name = c.js(f"{t('planner')}.dataset.plan")
+    _second_plan(rig, "second-plan")
+    c.js(f"localStorage.setItem('halo.studio.builder.workflows', {json.dumps(json.dumps({'cid': CID, 'msgs': [{'me': True, 'text': 'a request of his'}, {'text': 'a reply'}]}))}); 1")
+    c.go("about:blank")
+    c.go(rig.url("&view=workflows"))
+    c.wait(f"{VIEW} === 'workflows' && !!{t('plan-door')}", 40)
+    click(c, t("plan-door"))
+    click(c, f"document.querySelector('[data-testid=plan-row][data-name=\"{name}\"]')")
+    click(c, f"{DOCK}.querySelector('[data-testid=builder-toggle]')")
+    c.wait(f"!!{DOCK}.querySelector('[data-testid=builder-conversation]')", 20)
     c.wait(f"!!{t('plan-setup-btn')}", 30)
     out = {"offered": c.js(f"({{btn: {t('plan-setup-btn')}.innerText, line: {t('plan-setup-line')}.innerText,"
                            f" made: {t('plan-setup')}.dataset.made, wf: {t('plan-setup')}.dataset.workflow}})")}
@@ -256,7 +286,8 @@ def setup(c, rig, fake) -> dict:
     rows.append(c.js(ROW))
     out["preview"] = c.js(f"({{here: !!{PL}.querySelector('[data-testid=builder-preview]'), lines: {PL}.querySelectorAll('[data-testid=builder-line]').length,"
                           " ticked: [...document.querySelectorAll('[data-testid=planner] [data-testid=builder-tick]')].every((x) => x.checked),"
-                          " dock: !!document.querySelector('[data-builder-tab=workflows] [data-testid=builder-preview]'),"
+                          f" dock: !!{DOCK}.querySelector('[data-testid=builder-preview]'),"
+                          f" dock_open: !!{DOCK}.querySelector('[data-testid=builder-conversation]'),"
                           f" offer: {PL}.querySelector('[data-testid=builder-offer-line]')?.innerText}})")
     out["calls"] = len(fake.calls) - calls
     wf = rows[0].get("wf") or ""
@@ -278,6 +309,23 @@ def setup(c, rig, fake) -> dict:
     click(c, f"{PL}.querySelector('[data-testid=builder-undo]')")
     c.wait(f"!!{t('plan-setup-btn')} && !document.querySelector('[data-testid=flow-item][data-name=\"{wf}\"]')", 30)
     out["undone"] = {"file": path.is_file(), "button": c.js(f"!!{t('plan-setup-btn')}")}
+    # another plan opened while this one's preview is held: nothing of it there, its own button pressable
+    click(c, t("plan-setup-btn"))
+    c.wait(f"!!{PL}.querySelector('[data-testid=builder-preview]')", 30)
+    click(c, "document.querySelector('[data-testid=plan-row][data-name=\"second-plan\"]')")
+    c.wait(f"{PL}?.dataset.plan === 'second-plan' && !!{t('plan-setup-btn')}", 30)
+    out["other"] = c.js(f"({{preview: !!{PL}.querySelector('[data-testid=builder-preview]'), receipt: !!{PL}.querySelector('[data-testid=builder-receipt]'),"
+                        f" off: {t('plan-setup-btn')}.disabled, wf: {t('plan-setup')}.dataset.workflow}})")
+    click(c, f"document.querySelector('[data-testid=plan-row][data-name=\"{name}\"]')")
+    c.wait(f"{PL}?.dataset.plan === '{name}' && !!{PL}.querySelector('[data-testid=builder-preview]')", 30)
+    out["back"] = True
+    from halo_harness.crew import builder
+    builder.forget(rig.state, CID)  # what a Studio started again holds for it: nothing
+    click(c, f"{PL}.querySelector('[data-testid=builder-apply]')")
+    out["gone"] = c.wait(f"{PL}.querySelector('[data-testid=builder-said]')?.innerText", 30)
+    out["gone_preview"] = c.js(f"!!{PL}.querySelector('[data-testid=builder-preview]')")
+    click(c, f"{PL}.querySelector('[data-testid=builder-discard]')")
+    c.wait(f"!{PL}.querySelector('[data-testid=builder-preview]') && !!{t('plan-setup-btn')}", 30)
     moved = []
     for i, r in enumerate(rows[1:], 1):
         if r.get("row") != rows[0].get("row") or r.get("first") != rows[0].get("first"):

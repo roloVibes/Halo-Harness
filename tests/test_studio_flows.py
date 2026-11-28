@@ -323,7 +323,7 @@ def test_plan_a_project_a_finished_plan_becomes_a_workflow_in_the_planners_colum
     p = got.get("preview") or {}
     ctx.check(f"the press: the builder's own preview in the planner's column and not in the dock, every line ticked, its "
               f"line the server's, no model called, got {p} {got.get('calls')}",
-              p.get("here") is True and p.get("dock") is False and p.get("lines") == 3 + len((got.get("done") or {}).get("tasks") or []) and p.get("ticked") is True
+              p.get("here") is True and p.get("dock") is False and p.get("dock_open") is True and p.get("lines") == 3 + len((got.get("done") or {}).get("tasks") or []) and p.get("ticked") is True
               and (p.get("offer") or "").startswith(W.SETUP_LINE.split("{", 1)[0]) and got.get("calls") == 0)
     a = got.get("applied") or {}
     ctx.check(f"Apply: the file written, the workflow in the list, made, the receipt's Undo here and not in the dock, got {a}",
@@ -333,6 +333,12 @@ def test_plan_a_project_a_finished_plan_becomes_a_workflow_in_the_planners_colum
               r.get("name") == f"plan-{name}" and (r.get("task") or "").startswith(f"Build the plan {name}: ")
               and (r.get("line") or "").startswith("Starts a new session in ") and got.get("calls_after") == 0)
     ctx.check(f"Undo: the file gone, the button back, got {got.get('undone')}", got.get("undone") == {"file": False, "button": True})
+    o2 = got.get("other") or {}
+    ctx.check(f"another plan opened while this one's preview is held: none of it there, its own button pressable, got {o2}",
+              o2.get("preview") is False and o2.get("receipt") is False and o2.get("off") is False and o2.get("wf") == "plan-second-plan"
+              and got.get("back") is True)
+    ctx.check(f"the preview gone on the server: Apply's line in the plan's row, the preview kept to Discard, got {got.get('gone')!r}",
+              (got.get("gone") or "").startswith("nothing to apply") and got.get("gone_preview") is True)
     s = got.get("still") or {}
     ctx.check(f"the row's first button held still while the preview and the made plan landed, got {s}", s.get("moved") == [] and s.get("measured", {}).get("first"))
 

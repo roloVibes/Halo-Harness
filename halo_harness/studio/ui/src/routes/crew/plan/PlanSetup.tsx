@@ -13,22 +13,24 @@ import { RunItForm } from "../flows/RunFlow";
 import { RUN_IT } from "../flows/runWords";
 import { useRunForm, keyOf } from "../flows/runFlowStore";
 import * as T from "./plannerWords";
-import { PLACE, makeSetup, openPlanFlow, runPlan } from "./setupStore";
-import { rereadPlan, usePlanner } from "./planStore";
+import { makeSetup, openPlanFlow, runPlan } from "./setupStore";
+import { placeOf, rereadPlan, usePlanner } from "./planStore";
 import type { View } from "./planTypes";
 
 export function PlanSetup({ v }: { v: View }) {
-  const waiting = useBuilder((s) => s.at === PLACE && s.pending.length > 0, "workflows");
-  const receipt = useBuilder((s) => (s.at === PLACE ? s.receipt?.undo || "" : ""), "workflows");
+  const here = placeOf(v.name); // this plan's own place: another plan's preview or receipt is never drawn here
+  const waiting = useBuilder((s) => s.at === here && s.pending.length > 0, "workflows");
+  const receipt = useBuilder((s) => (s.receipt?.at === here ? s.receipt.undo : ""), "workflows");
   const busy = usePlanner((s) => s.busy);
   const wf = v.setup?.workflow || "";
-  const running = useRunForm((s) => s.at === keyOf(PLACE, wf) && !s.sid);
+  const running = useRunForm((s) => s.at === keyOf(here, wf) && !s.sid);
   const seen = useRef("");
   useEffect(() => { // an Apply here (a receipt came) or its Undo (it went): the plan's `made` follows
     if (receipt !== seen.current) void rereadPlan();
     seen.current = receipt;
   }, [receipt]);
-  if (!v.setup) return null;
+  // the button is offered on a plan of a trusted project with a task only (the route's other refusals cannot come then)
+  if (!v.setup || !v.files?.in_project || !v.counts?.tasks) return null;
   const made = v.setup.made;
   return (
     <div className="pl-setup" data-testid="plan-setup" data-made={made ? "1" : "0"} data-workflow={wf}>
@@ -46,9 +48,9 @@ export function PlanSetup({ v }: { v: View }) {
           </>
         )}
       </div>
-      <Preview tab="workflows" at={PLACE} />
-      <Receipt tab="workflows" at={PLACE} />
-      {made && <RunItForm name={wf} where={PLACE} />}
+      <Preview tab="workflows" at={here} />
+      <Receipt tab="workflows" at={here} />
+      {made && <RunItForm name={wf} where={here} />}
     </div>
   );
 }

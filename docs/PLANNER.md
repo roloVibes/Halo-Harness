@@ -152,15 +152,17 @@ and one sentence. The press costs nothing and writes nothing: Halo's own code (n
 preview of ONE new workflow of yours, drawn where the questions were (not in the builder box under it):
 
 - its name is `plan-<the plan's name>`, cut to 48 characters; when a workflow of yours already has that name, `-2`,
-  `-3` ... A plan whose workflow you made already is not made twice: the button gives way to Run it.
-- a step per task of the plan, in the plan's order: the step's name is the task's id and title, the coder that ships
-  with Halo does it, it gets the task's title, its files and its check, and hands on the diff and the result of the
+  `-3` ... A plan whose workflow you made already is not made twice: the button gives way to Run it. (Halo knows the
+  plan's workflow by its line naming the plan's file: change that line and the plan reads as not made.)
+- a step per task of the plan, in the plan's order: the step's name is the task's id and title, the agent named coder
+  does it (this project's or yours when there is one of that name, else the one that ships with Halo), it gets the task's title, its files and its check, and hands on the diff and the result of the
   check. A task with a check repeats until the check passes, at most 3 times; a task with no check runs once, and its
   line says so.
 - then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always).
 - its line for every step: "Build the plan <name>: <its goal>. Read the plan first: <plan.md by its full path>", so
   each step's first request names the plan and tells the agent to read it first.
-- no new agent: the steps use the agents that ship with Halo, on their own settings (Auto picks their model).
+- no new agent: each step names an agent (coder, reviewer, tester), and a run takes yours of that name when you have
+  one (this project's first), else the one that ships with Halo, on its own settings (Auto picks the model of one that ships with Halo).
 - `own_copy: true`, as the `code` workflow that ships with Halo has it. In this version it is kept in the file and
   changes nothing: a run's changes land in the files of the project folder Studio runs in, the same folder the plan
   belongs to.

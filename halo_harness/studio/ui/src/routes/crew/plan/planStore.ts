@@ -7,6 +7,7 @@
 import { api, ApiError } from "../../../lib/api";
 import { onEvent } from "../../../lib/events";
 import { createStore, useStore } from "../../../lib/store";
+import { builders, discardPreview } from "../builderStore";
 import { draftsOf, withAnswer, bodyOf, type Drafts } from "./planAnswers";
 import type { DepthId, Given, Head, Index, View } from "./planTypes";
 
@@ -44,8 +45,14 @@ export function openPlanner(): void {
   void loadIndex();
 }
 
-/** Back: the workflow form has its place again; the plan open stays as it is (a call that runs goes on). */
+/** 3.6.0.29 P2: where a plan's offered preview and its receipt are drawn: that plan's own row (setupStore). */
+export const placeOf = (name: string): string => `plan:${name}`;
+
+/** Back: the workflow form has its place again; the plan open stays as it is (a call that runs goes on). A plan's offered
+ *  preview is drawn in its row alone: leaving discards it (it cost nothing; the press makes it again). */
 export function closePlanner(): void {
+  const b = builders.workflows.get();
+  if (b.at && b.pending.length) discardPreview("workflows");
   planner.update(() => ({ open: false }));
 }
 

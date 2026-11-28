@@ -272,6 +272,45 @@ def test_the_setup_names_a_valid_workflow_and_never_takes_one_of_his(ctx: Ctx):
 
 
 @test
+def test_a_made_workflow_stays_made_when_a_name_before_it_is_freed(ctx: Ctx):
+    """The check (K4): the plan's workflow made as -2 (his own held the first name) is still the plan's once he deletes his
+    own: the view says made, a second setup is refused, so it is never made twice."""
+    from halo_harness.crew import planner_words as W
+    from halo_harness.crew import store
+    with CrewRig() as rig:
+        rig.studio()
+        _plan(rig, name="x")
+        _save(rig, "workflow", {"format": "workflow/1", "name": "plan-x", "for": "His own.", "steps": [{"name": "A", "agents": ["coder"]}]})
+        st, r = _setup(rig, "x")
+        rig.api("POST", "builder/apply", {"conversation_id": "workflows-plan1", "change_ids": [c["id"] for c in r.get("changes") or []]})
+        store.path_for("workflow", "plan-x", state_dir=rig.state).unlink()
+        st, v = rig.api("GET", "planner/plan/x")
+        st2, r2 = _setup(rig, "x")
+        ctx.check(f"made as plan-x-2; his plan-x deleted: still made, a second setup refused: {r.get('workflow')} {v.get('setup')} {st2} {r2}",
+                  r.get("workflow") == "plan-x-2" and v.get("setup") == {"workflow": "plan-x-2", "made": True}
+                  and (st2, r2.get("error")) == (409, W.SETUP_MADE.format(workflow="plan-x-2")))
+
+
+@test
+def test_the_preview_says_whose_agents_do_its_steps(ctx: Ctx):
+    """The check (K5): a run resolves each step's agent by its name, his before the one that ships with Halo
+    (runner_session.resolve -> store.load), so the preview's line and the docs say so."""
+    from halo_harness.crew import store
+    with CrewRig() as rig:
+        rig.studio()
+        _plan(rig)
+        _save(rig, "agent", {"format": "agent/1", "name": "coder", "does": "His own coder.", "model": "auto"})
+        st, r = _setup(rig)
+        line = r.get("line") or ""
+        got = store.find("agent", "coder", cwd=rig.proj, state_dir=rig.state)
+        doc = (Path(__file__).resolve().parent.parent / "docs" / "PLANNER.md").read_text(encoding="utf-8")
+        ctx.check(f"his coder is the one a run takes, and the line says so: {got and got[1]} {line!r}",
+                  st == 200 and got and got[1] == "yours" and "this project's or yours when there is one of that name" in line
+                  and "by the coder, reviewer and tester that ship with Halo" not in line
+                  and "the coder that ships\n  with Halo does it" not in doc and "the steps use the agents that ship with Halo" not in doc)
+
+
+@test
 def test_the_setup_is_refused_with_one_line_and_holds_nothing(ctx: Ctx):
     from halo_harness.crew import builder
     from halo_harness.crew import planner_words as W

@@ -1114,6 +1114,109 @@ def test_planner_page_one_door_no_tab_no_key_and_it_holds_still(ctx: Ctx):
     ctx.check("the hold-still sweep measures the planner as it opens", "planner" in VIEWS and VIEWS["planner"][3] is not None)
 
 
+# ---- 3.6.0.29 P2 after the check: the plan's offered preview, run in node over the real builderStore / planStore /
+# setupStore with their neighbours stood in for (the API answers what the server answered in the checker's probes)
+_OFFER_STUB = ("export function createStore(s) { return { get: () => s, set: (n) => { s = n; }, update: (f) => { s = { ...s, ...f(s) }; } }; }\n"
+               "export const useStore = () => undefined, toast = () => {}, afterApply = async () => {}, dirty = () => false,"
+               " setForm = () => {}, crew = { get: () => ({ form: null }) };")
+_OFFER_API = ("export class ApiError extends Error { constructor(m, s, d) { super(m); this.status = s; this.data = d; } }\n"
+              "export const api = { get: async () => ({}), post: (u, b) => globalThis.__post(u, b) };")
+_OFFER_NOOP = ("export const showTry = async () => {}, onEvent = () => () => {}, openFlow = async () => {}, openRun = async () => {},"
+               " setRunText = () => {}, useRunForm = () => false, keyOf = (a, b) => a + ':' + b;")
+_OFFER_HOOK = r"""const S = %s, A = %s, N = %s;
+export async function resolve(spec, ctx, next) {
+  const r = await next(spec, ctx);
+  if (/[\/-]store\.(ts|mjs)$/.test(r.url)) return { url: S, shortCircuit: true };
+  if (/[\/-]api\.(ts|mjs)$/.test(r.url)) return { url: A, shortCircuit: true };
+  if (/[\/-](tryStore|events|flowStore|runFlowStore)\.(ts|mjs)$/.test(r.url)) return { url: N, shortCircuit: true };
+  return r; }"""
+
+
+@test
+def test_planner_page_an_offered_preview_says_applys_words_in_its_plans_row_and_takes_nothing_of_the_dock(ctx: Ctx):
+    """The check (K1, K2, K6, K7, K8): what Apply answers to the plan's preview (the preview gone, every line skipped, a
+    422) is said in THAT plan's row, not only in the dock's closed conversation; the preview and its receipt belong to
+    the plan they came from (`plan:<name>`); the press neither drops a preview the dock holds (it says why, once) nor the
+    dock's receipt with its Undo; leaving the planner discards an offered preview drawn nowhere else; the button is
+    drawn only on a plan of a trusted project with a task."""
+    import urllib.parse
+    from tests.helpers import node_ts
+    url = lambda src: json.dumps("data:text/javascript," + urllib.parse.quote(src))  # noqa: E731
+    u = lambda p: json.dumps(p.resolve().as_uri())  # noqa: E731
+    crew_ui = UI_SRC / "routes" / "crew"
+    hook = _OFFER_HOOK % (url(_OFFER_STUB), url(_OFFER_API), url(_OFFER_NOOP))
+    js = f"""import {{ register }} from 'node:module';
+register('data:text/javascript,' + encodeURIComponent({json.dumps(hook)}));
+const B = await import({u(crew_ui / "builderStore.ts")});
+const P = await import({u(PLAN_UI / "planStore.ts")});
+const S = await import({u(PLAN_UI / "setupStore.ts")});
+const T = await import({u(PLAN_UI / "plannerWords.ts")});
+const A = await import({u(UI_SRC / "lib" / "api.ts")});
+const w = B.builders.workflows, out = {{}}, posts = [];
+let answer = null;
+globalThis.__post = async (path, body) => {{ posts.push(path); if (answer instanceof Error) throw answer; return answer; }};
+const row = (id) => ({{ id, kind: 'create', target: 'workflow:plan-a', summary: id, widen: false, ticked: true }});
+const pick = (s) => ({{ said: s.said ?? null, at: s.at, pending: s.pending.length, receipt: s.receipt }});
+const place = (S.placeOf || P.placeOf || (() => 'plan'))('a');
+out.place = place;
+B.offer('workflows', [row('c1')], 'the line', place);
+answer = new A.ApiError('nothing to apply: the preview is gone (ask again)', 409, {{}});
+await B.apply('workflows'); out.gone = pick(w.get());
+B.offer('workflows', [row('c2')], 'the line', place);
+answer = {{ undo_id: 'u0', wrote: [], removed: [], skipped: ['skipped: plan-untick is not one of your workflows; tick the line that makes it'], filled: [] }};
+await B.apply('workflows'); out.skipped = pick(w.get());
+B.offer('workflows', [row('c3')], 'the line', place);
+answer = {{ undo_id: 'u1', wrote: ['x.yaml'], removed: [], skipped: ['s1'], filled: [] }};
+await B.apply('workflows'); out.wrote = pick(w.get());
+w.update(() => ({{ pending: [row('d1')], at: '' }}));  // the dock's own preview, applied in the dock
+answer = {{ undo_id: 'u2', wrote: ['mine.yaml'], removed: [], skipped: [], filled: [] }};
+await B.apply('workflows');
+B.offer('workflows', [row('c4')], 'the line', (S.placeOf || P.placeOf || (() => 'plan'))('b'));
+out.kept = pick(w.get());
+w.update(() => ({{ pending: [row('d2')], at: '' }}));  // a preview the dock holds (a paid reply)
+posts.length = 0;
+await S.makeSetup('a');
+out.held = {{ posts: [...posts], error: P.planner.get().error, pending: w.get().pending.map((c) => c.id), helped: T.SETUP_HELD || null }};
+w.update(() => ({{ pending: [] }}));
+answer = {{ changes: [row('c5')], line: 'the line', workflow: 'plan-a' }};
+P.planner.update(() => ({{ error: '' }}));
+await S.makeSetup('a'); out.made = pick(w.get());
+P.closePlanner(); out.closed = pick(w.get());
+w.update(() => ({{ pending: [row('d3')], at: '' }}));
+P.closePlanner(); out.dockKept = pick(w.get());
+console.log(JSON.stringify(out));"""
+    got = node_ts.run(js)
+    ctx.check(f"the plan's place names the plan: {got.get('place')!r}", got.get("place") == "plan:a")
+    gone = got.get("gone") or {}
+    ctx.check(f"the preview gone (409): its line is said in the plan's row, the preview stays: {gone}",
+              gone.get("said") == {"at": "plan:a", "text": "nothing to apply: the preview is gone (ask again)"} and gone.get("pending") == 1)
+    sk = got.get("skipped") or {}
+    ctx.check(f"every line skipped: the skipped words are said in the plan's row as the preview goes: {sk}",
+              sk.get("said") == {"at": "plan:a", "text": "Nothing to write. skipped: plan-untick is not one of your workflows; tick the line that makes it"}
+              and sk.get("pending") == 0)
+    wr = got.get("wrote") or {}
+    ctx.check(f"written with a line skipped: the receipt in the plan's row says both: {wr}",
+              (wr.get("receipt") or {}).get("line") == "The builder wrote 1 file. s1" and (wr.get("receipt") or {}).get("at") == "plan:a"
+              and not wr.get("said"))
+    kept = got.get("kept") or {}
+    ctx.check(f"another plan's press keeps the dock's receipt and its Undo: {kept}",
+              (kept.get("receipt") or {}).get("undo") == "u2" and (kept.get("receipt") or {}).get("at") == "" and kept.get("at") == "plan:b")
+    held = got.get("held") or {}
+    ctx.check(f"a preview the dock holds: the press asks nothing, says why, the dock's preview stays: {held}",
+              held.get("posts") == [] and held.get("helped") and held.get("error") == held.get("helped") and held.get("pending") == ["d2"])
+    ctx.check(f"pressed again with the dock empty: offered at plan:a: {got.get('made')}", (got.get("made") or {}).get("at") == "plan:a")
+    ctx.check(f"leaving the planner discards the offered preview; a dock preview stays: {got.get('closed')} {got.get('dockKept')}",
+              (got.get("closed") or {}).get("pending") == 0 and (got.get("closed") or {}).get("at") == ""
+              and (got.get("dockKept") or {}).get("pending") == 1)
+    setup = (PLAN_UI / "PlanSetup.tsx").read_text(encoding="utf-8")
+    bld = (crew_ui / "Builder.tsx").read_text(encoding="utf-8")
+    ctx.check("PlanSetup draws the preview, the receipt and Run it at the plan's own place, and the button only on a plan of"
+              " a trusted project with a task; Receipt draws the receipt by its own place and the said line",
+              "const here = placeOf(v.name);" in setup and '<Preview tab="workflows" at={here} />' in setup
+              and '<Receipt tab="workflows" at={here} />' in setup and "if (!v.setup || !v.files?.in_project || !v.counts?.tasks) return null;" in setup
+              and "s.receipt?.at === at" in bld and 'data-testid="builder-said"' in bld)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

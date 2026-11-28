@@ -73,6 +73,8 @@ export function taskState(t: { files: string[]; check: string }): { mark: string
 export const SETUP = "Make a workflow from this plan";
 export const SETUP_LINE = "It makes one workflow of yours: a step per task of the plan, then review and test. You see it here first as a preview to tick; this costs nothing and writes nothing until Apply.";
 export const OPEN_FLOW = "Open its form";
+/** the press while the builder box under the planner holds a preview of its own (3.6.0.29 after the check, K6) */
+export const SETUP_HELD = "The builder box below holds a preview of its own: Apply or Discard it there first, then press this again.";
 export const madeLine = (wf: string): string =>
   `${wf} is in your workflows. Run it opens its form here with the task filled; nothing runs until you press Run there.`;
 /** Run it's task, filled in: build the plan, its goal (the workflow's own line tells each step where plan.md is). */
