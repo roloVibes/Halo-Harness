@@ -97,7 +97,7 @@ export function PlanRound({ v }: { v: View }) {
   );
 }
 
-/** What runs now, or what happened, and the ways on: Stop while a call runs; Ask again once it stopped, and Enough
+/** What runs now, or how the last turn ended, and the ways on: Stop while a call runs; Ask again once it stopped, and Enough
  *  when a round has been asked (planAnswers.canEnough: before any round there is nothing to finish from). Its
  *  row is kept (one control's height) in every state, so the round under it does not move when a call starts or ends. */
 export function TurnLine({ v }: { v: View }) {

@@ -44,7 +44,7 @@
 .pl-new { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .pl-depths .btn { min-width: 72px; }
 
-/* what runs now, what happened */
+/* what runs now, or how the last turn ended */
 .pl-turn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; min-height: var(--ctl-h); } /* kept in every state */
 .pl-turn-line { flex: 1 1 260px; min-width: 0; font-size: var(--ts-data); line-height: 18px; color: var(--text); overflow-wrap: anywhere; }
 .pl-turn-line[data-tone="warn"] { color: var(--warn); }

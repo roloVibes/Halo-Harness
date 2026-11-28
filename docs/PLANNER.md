@@ -19,7 +19,7 @@ shows. Its settings are in [Configuration](CONFIG.md); the tab it lives in is [2
 
 Agents -> **2 · Workflows**. The list on the left opens with one line at its top: the **Plan a project** button and one
 sentence. A press puts the planner in the tab's main place, where the workflow form was; **Back to the workflow** gives
-the place back (a call that is running goes on). A click on a workflow, **+ New workflow** or a starter does the same.
+the place back (a call that is running goes on). A click on a workflow, **+ New workflow** or one that ships with Halo does the same.
 Nothing opens by itself: a new page, or Studio started again, shows the workflow form until you press the door. There
 is no new tab, key or slash command.
 
@@ -147,7 +147,7 @@ Studio.
 
 ## Not in this release
 
-A review of the plan, versions and their compare, agents and workflows proposed from the plan, Run from a plan, a second
+A review of the plan, versions of a plan side by side, agents and workflows proposed from the plan, Run from a plan, a second
 door ("design a workflow"), reading your project, an interview in the terminal (no command or slash command starts one), export.
 
 ## For developers

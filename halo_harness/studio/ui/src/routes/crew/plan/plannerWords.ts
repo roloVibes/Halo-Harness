@@ -1,5 +1,5 @@
 // Plan a project (3.6.0.28 P1): the page's own words -- its door, its buttons and its labels. Every line the engine says
-// (the head's facts, what happened, the plan's problems) comes from the server as written in crew/planner_words.py; the
+// (the head's facts, a turn's line, the plan's problems) comes from the server as written in crew/planner_words.py; the
 // one engine line the page draws itself, "you decide", is DECIDE_LABEL there, copied here word for word
 // (tests/test_builder_flows.py pins the two equal). Pure: node runs it.
 
