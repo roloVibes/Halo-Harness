@@ -4,6 +4,7 @@
 // bar docked at the form's foot. The view bar carries Agents' switch. Nothing opens by itself.
 // 3.6.0.2 R47: the main panel's head says what a workflow is and where maps are (its "Map" opens 3 · Map); a workflow
 // main just built opens on the tab's next showing (flowBuilt.ts).
+// 3.6.0.28 P1: Plan a project (routes/crew/plan/) takes the main place while it is open (its door is the list's top line).
 import { useEffect } from "react";
 import { Workspace } from "../../../lib/workspace/Workspace";
 import type { PanelSpec } from "../../../lib/workspace/types";
@@ -12,6 +13,8 @@ import { ViewSwitch } from "../../agents/ViewSwitch";
 import { FlowsBuilder } from "../Builder";
 import { WORDS, workflowsHead } from "../map/truth";
 import { loadCrew, useCrew } from "../store";
+import { Planner } from "../plan/Planner";
+import { usePlanner } from "../plan/planStore";
 import { markFlowsShown, takeBuilt } from "./flowBuilt";
 import { FlowForm } from "./FlowForm";
 import { FlowList } from "./FlowList";
@@ -53,7 +56,8 @@ function FlowHead() {
 }
 
 function FlowMain() {
-  return <><FlowHead /><FlowForm /></>;
+  const planning = usePlanner((s) => s.open);
+  return planning ? <Planner /> : <><FlowHead /><FlowForm /></>;
 }
 
 export const flowPanels: PanelSpec[] = [

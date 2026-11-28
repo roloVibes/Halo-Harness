@@ -96,6 +96,7 @@ def test_the_other_views_hold_still(ctx: Ctx):
     Back and Next once it is read; the builder's model line has its own line."""
     _view(ctx, "crew", ("crew-save", "crew-effort", "crew-max-turns"))  # under the form's MODEL fields
     _view(ctx, "workflows", ("builder-input", "builder-send"))
+    _view(ctx, "planner", ("plan-back", "plan-start", "plan-depth"))  # 3.6.0.28 P1: Plan a project, opened by its door
     _view(ctx, "picker", ("model-search", "model-sort-best", "model-not-listed"))
     _view(ctx, "local", ("section-tab",))
     _view(ctx, "setup", ("section-tab",))

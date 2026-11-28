@@ -83,7 +83,7 @@ A block's when (Halo 3.3.16.3) is the rule for when main hands a workflow square
 
 ## plan
 
-The plan is the lead's split of a goal into jobs, one per lane, each with a title, its claims, an optional bio and model, `after` and its hand-offs. With `plan: review` (`halo orchestra run --review`) the run waits until you approve it (`halo orchestra approve`, or Approve and run in the plan review Studio opens from the Map's "A goal run is going" line, Open, Review the plan) or reject it with a reason; every edit is checked before it is saved.
+The plan is the lead's split of a goal into jobs, one per lane, each with a title, its claims, an optional bio and model, `after` and its hand-offs. With `plan: review` (`halo orchestra run --review`) the run waits until you approve it (`halo orchestra approve`, or Approve and run in the plan review Studio opens from the Map's "A goal run is going" line, Open, Review the plan) or reject it with a reason; every edit is checked before it is saved. Four other things are called a plan, and none is this one: **Plan a project** (Halo 3.6.0.28, Studio's Agents -> 2 · Workflows, the list's top line) is an interview in rounds you start that writes a project's plan, `plan.yaml` and `plan.md`, beside the talk (docs/PLANNER.md); plan mode (`/plan`) is a session's model planning before it edits; the Map (Agents -> 3 · Map) is which agents and workflows your sessions run on; and Session's plan chip ("Plan 3 of 7") is main's own to-do list as main last wrote it.
 
 ## coach
 

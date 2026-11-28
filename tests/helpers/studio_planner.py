@@ -1,0 +1,236 @@
+"""tests.helpers.studio_planner -- Plan a project (Halo 3.6.0.28 P1) in headless Chrome, over tests/helpers/crew_rig.py
+(a scratch home, the trusted git repo `shop`) with the planner's stand-in model as builder.CALLER
+(tests/helpers/planner_fake.py; a gate holds its calls when the step says so). tests/test_studio_flows.py reads what it saw:
+
+    door     2 · Workflows' list: the door's line at its top; nothing of the planner is open on load; the door opens it in
+             the main place; Back gives the place to the workflow form again
+    head     no model picked: the head says pick a model, Start is not pressable with a goal typed, nothing was called;
+             a model picked: the head's lines before the first question (model, spent, next, cap, depth, where, git,
+             talk, read), nothing called yet
+    clicks   Start: round 1 by clicks (an option, you decide, his own words), Send; the plan beside it fills (the
+             assumption, the tasks as a mark and a word, the counts, the files)
+    keys     round 2 by keys only: 1 picks and moves on, D decides, O goes to the words box, Ctrl+Enter sends; Agents'
+             tab keys did not fire; the answers sent are the ones keyed
+    still    a held call: Stop, the head, the plans and Back measured while the page reads the plan again, then as the
+             next round lands: nothing of them moved
+    restart  round 3 sent, its call held, Studio ended and started again: the page opens on the workflow form (nothing
+             opens by itself); the plan from the list shows round 3 with the answers sent and the one line; Ask again
+             brings round 4; Enough finishes it; plan.yaml and plan.md in the project, no `.tmp`
+
+    python -m tests.helpers.studio_planner [DIR]     DIR: also save studio-planner.png
+No model is called: the stand-in answers every call."""
+from __future__ import annotations
+
+import base64
+import sys
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+
+from tests.helpers.chrome_driver import Driver  # noqa: E402
+
+VIEW = "document.querySelector('[data-testid=\"agents\"]')?.dataset.view"
+SHOTS: list = []
+MODS = {"ctrl": 2}
+
+
+def t(name: str) -> str:
+    return f"document.querySelector('[data-testid=\"{name}\"]')"
+
+
+def ta(name: str) -> str:
+    return f"[...document.querySelectorAll('[data-testid=\"{name}\"]')]"
+
+
+def click(c, expr: str, timeout: float = 30) -> None:
+    c.wait(f"!!({expr}) && !({expr}).disabled", timeout)
+    c.js(f"({expr}).click(); 1")
+
+
+def press(c, key: str, code: str, vk: int, mods: int = 0, text: str = "") -> None:
+    c.call("Input.dispatchKeyEvent", type="keyDown", key=key, code=code, windowsVirtualKeyCode=vk, modifiers=mods, **({"text": text} if text else {}))
+    c.call("Input.dispatchKeyEvent", type="keyUp", key=key, code=code, windowsVirtualKeyCode=vk, modifiers=mods)
+
+
+def letter(c, ch: str) -> None:
+    press(c, ch, f"Digit{ch}" if ch.isdigit() else f"Key{ch.upper()}", ord(ch.upper()), text=ch)
+
+
+STATE = "({state: document.querySelector('[data-testid=planner]')?.dataset.state, line: " + t("plan-line") + "?.innerText, err: " + t("plan-error") + "?.innerText})"
+
+
+def answering(c, n: int, timeout: float = 40) -> None:
+    from tests.helpers.studio_crew import said
+    said(c, f"{t('planner')}?.dataset.state === 'answering' && {t('plan-round')}?.dataset.n === '{n}' && {t('plan-round')}?.dataset.live === 'true'", STATE, timeout)
+
+
+def shot(c, name: str) -> None:
+    if SHOTS:
+        (Path(SHOTS[0]) / name).write_bytes(base64.b64decode(c.call("Page.captureScreenshot", format="png")["data"]))
+
+
+def door(c, rig) -> dict:
+    c.go(rig.url("&view=workflows"))
+    c.wait(f"{VIEW} === 'workflows' && !!{t('plan-door')} && !!{t('flow-new')}", 40)
+    out = {"door": c.js(f"({{line: {t('plan-door-line')}.innerText, first: {t('flow-list')}.querySelector('button')?.dataset.testid,"
+                        f" open: !!{t('planner')}}})")}
+    click(c, t("plan-door"))
+    c.wait(f"!!{t('plan-head')}", 30)
+    out["opened"] = c.js(f"({{planner: !!{t('planner')}, form: !!{t('flow-head')}, top: {t('plan-top-line')}?.innerText}})")
+    click(c, t("plan-back"))
+    out["back"] = c.wait(f"!{t('planner')} && !!{t('flow-head')} && 'form'", 20)
+    return out
+
+
+def head(c, rig, fake) -> dict:
+    from halo_harness.theme import set_config_value
+    click(c, t("plan-door"))
+    c.wait(f"!!{t('plan-head')}", 30)
+    c.js(f"{t('plan-goal')}.focus(); 1")
+    c.call("Input.insertText", text="a price list for the shop")
+    lines = f"{ta('plan-head-line')}.map((l) => [l.dataset.key, l.innerText])"
+    out = {"none": c.js(f"({{lines: {lines}, start: {t('plan-start')}.disabled}})")}
+    set_config_value("studio.planner.model", "or:mock/crew-try")
+    click(c, f"{t('planner')}.querySelector('[data-testid=plan-depth][data-id=quick]')")
+    click(c, f"{t('planner')}.querySelector('[data-testid=plan-depth][data-id=standard]')")
+    c.wait(f"{t('plan-head')}?.dataset.picked === 'true' && !{t('plan-start')}.disabled", 30)
+    out["picked"] = c.js(f"({{lines: {lines}, start: {t('plan-start')}.disabled, round: !!{t('plan-round')}}})")
+    out["calls_before"] = len(fake.calls)
+    return out
+
+
+def _choose(c, qi: int, testid: str, k: "int | None" = None) -> None:
+    sel = f"[data-testid=plan-opt][data-k=\"{k}\"]" if k is not None else f"[data-testid={testid}]"
+    click(c, f"document.querySelectorAll('[data-testid=plan-q]')[{qi}].querySelector('{sel}')")
+
+
+def clicks(c, rig, fake) -> dict:
+    click(c, t("plan-start"))
+    answering(c, 1)
+    qs = f"{ta('plan-q')}.map((q) => ({{opts: q.querySelectorAll('[data-testid=plan-opt]').length, rec: q.querySelector('[data-testid=plan-opt] .cw-tag')?.closest('[data-testid=plan-opt]')?.dataset.k,"\
+         " why: !!q.querySelector('[data-testid=plan-q-why]'), decide: q.querySelector('[data-testid=plan-decide]')?.innerText, words: !!q.querySelector('textarea')}))"
+    out = {"round1": c.js(f"({{head: {t('plan-round-head')}.innerText, qs: {qs}, send: {t('plan-send')}.disabled, headShown: !!{t('plan-head')}}})")}
+    _choose(c, 0, "plan-opt", 1)
+    _choose(c, 1, "plan-decide")
+    c.js("document.querySelectorAll('[data-testid=plan-q]')[2].querySelector('textarea').focus(); 1")
+    c.call("Input.insertText", text="the shop's staff")
+    c.wait(f"!{t('plan-send')}.disabled", 10)
+    click(c, t("plan-send"))
+    answering(c, 2)
+    c.wait(f"{ta('plan-assumption')}.length > 0", 20)
+    out["plan1"] = c.js(f"({{counts: {t('plan-counts')}.innerText, assumptions: {ta('plan-assumption')}.length,"
+                        f" tasks: {ta('plan-task-state')}.map((s) => s.innerText), files: {ta('plan-file')}.map((f) => f.innerText),"
+                        f" problems: {ta('plan-problem')}.map((p) => p.innerText), rows: {ta('plan-row')}.map((r) => r.dataset.name)}})")
+    click(c, t("plan-task-btn"))
+    out["task_detail"] = c.wait(f"{t('plan-task-detail')}?.innerText", 10)
+    out["task_hover"] = c.js(f"{t('plan-task-btn')}.title")
+    out["name"] = c.js(f"{t('planner')}.dataset.plan")
+    return out
+
+
+def keys(c, rig, fake, gate) -> dict:
+    gate.clear()  # the call after this round's send is held: its `given` is read while it waits
+    c.js("document.querySelectorAll('[data-testid=plan-q]')[0].querySelector('[data-testid=plan-opt]').focus(); 1")
+    letter(c, "1")
+    out = {"focus_after_1": c.js("document.activeElement?.closest('[data-testid=plan-q]')?.dataset.qi")}
+    letter(c, "d")
+    letter(c, "o")
+    out["in_words"] = c.js("document.activeElement?.tagName + ':' + document.activeElement?.closest('[data-testid=plan-q]')?.dataset.qi")
+    c.call("Input.insertText", text="only the staff")
+    press(c, "Enter", "Enter", 13, MODS["ctrl"])
+    c.wait(f"{t('planner')}?.dataset.state === 'asking' && !!{t('plan-stop')}", 30)
+    out["view_after_keys"] = c.js(VIEW)
+    name = c.js(f"{t('planner')}.dataset.plan")
+    v = rig.api("GET", f"planner/plan/{name}")[1]
+    out["given2"] = [v["round"]["n"], list((v["round"].get("given") or {}).values())]
+    return out
+
+
+RECTS = f"Object.fromEntries(['plan-back', 'plan-new-btn', 'plan-stop', 'plan-head', 'model-select', 'plan-top-line'].map((n) => {{" \
+        "const e = document.querySelector(`[data-testid=planner] [data-testid=${n}]`); const r = e?.getBoundingClientRect();" \
+        " return [n, r ? [r.x, r.y, r.width, r.height].map(Math.round) : null]; }))"
+
+
+def still(c, rig, fake, gate) -> dict:
+    import time
+    first = c.js(RECTS)
+    time.sleep(2.5)  # two reads of the plan land while the call is held (one a second, and the feed's)
+    held = c.js(RECTS)
+    gate.set()
+    answering(c, 3)
+    landed = c.js(RECTS)
+    moved = [f"{k}: {first[k]} -> {held.get(k)}" for k in first if first[k] != held.get(k)]
+    moved += [f"{k}: {first[k]} -> {landed.get(k)} once the round landed" for k in first
+              if k != "plan-stop" and first[k] and first[k][:2] != (landed.get(k) or [None, None])[:2]]
+    return {"still": {"measured": sorted(k for k, v in first.items() if v), "moved": moved}}
+
+
+def restart(c, rig, fake, gate) -> dict:
+    from halo_harness.crew import plan_store
+    name = c.js(f"{t('planner')}.dataset.plan")
+    _choose(c, 0, "plan-opt", 2)
+    _choose(c, 1, "plan-opt", 0)
+    _choose(c, 2, "plan-decide")
+    gate.clear()
+    click(c, t("plan-send"))
+    c.wait(f"{t('planner')}?.dataset.state === 'asking'", 30)
+    fake.entered.clear()
+    old = rig.server
+    for fn in (old.shutdown, old.server_close):  # Studio ends during the held call
+        fn()
+    rig.studio()
+    gate.set()  # the old call returns now: its reply belongs to nobody
+    c.go("about:blank")
+    c.go(rig.url("&view=workflows"))
+    c.wait(f"{VIEW} === 'workflows' && !!{t('plan-door')}", 40)
+    out = {"after_restart_open": c.js(f"!!{t('planner')}")}
+    click(c, t("plan-door"))
+    click(c, f"document.querySelector('[data-testid=plan-row][data-name=\"{name}\"]')")
+    c.wait(f"{t('planner')}?.dataset.plan === '{name}' && {t('planner')}?.dataset.state === 'stopped' && !!{t('plan-round')}", 30)
+    out["kept"] = c.js(f"({{n: {t('plan-round')}.dataset.n, line: {t('plan-line')}.innerText, again: !!{t('plan-again')},"
+                       " checked: [...document.querySelectorAll('[data-testid=plan-q]')].map((q) => q.querySelector('[aria-checked=true]')?.dataset.testid"
+                       " + ':' + (q.querySelector('[aria-checked=true]')?.dataset.k ?? ''))}})")
+    click(c, t("plan-again"))
+    answering(c, 4)
+    out["again"] = c.js(f"{t('plan-round')}.dataset.n")
+    shot(c, "studio-planner.png")
+    click(c, t("plan-enough"))
+    c.wait(f"{t('planner')}?.dataset.state === 'done'", 40)
+    out["done"] = c.js(f"({{line: {t('plan-line')}?.innerText, round: !!{t('plan-round')}, tasks: {ta('plan-task-state')}.map((s) => s.innerText)}})")
+    w = plan_store.where(rig.proj, rig.state)
+    folder = rig.proj / ".halo" / "plans" / name
+    out["files"] = [(folder / "plan.yaml").is_file(), (folder / "plan.md").is_file(), w["plans"] == rig.proj / ".halo" / "plans",
+                    sorted(p.name for p in (rig.proj / ".halo" / "plans").rglob("*.tmp"))]
+    return out
+
+
+class PlannerDriver(Driver):
+    no_chrome = {"skip": "no Chrome found"}
+    width, height = 1500, 900
+
+    @contextmanager
+    def session(self, c):
+        from halo_harness.crew import builder
+        from tests.helpers.crew_rig import CrewRig
+        from tests.helpers.planner_fake import Fake
+        from tests.helpers.trust_dir import trust
+        SHOTS[:] = self.argv[:1]
+        with CrewRig() as rig:
+            trust(rig.proj)
+            gate = threading.Event()
+            gate.set()
+            fake = Fake(hold=gate)
+            builder.CALLER = fake
+            rig.studio()
+            try:
+                yield ((door, (c, rig)), (head, (c, rig, fake)), (clicks, (c, rig, fake)), (keys, (c, rig, fake, gate)),
+                       (still, (c, rig, fake, gate)), (restart, (c, rig, fake, gate)))
+            finally:
+                gate.set()
+
+
+if __name__ == "__main__":
+    sys.exit(PlannerDriver(sys.argv[1:]).main())

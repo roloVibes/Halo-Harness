@@ -1,0 +1,63 @@
+// Plan a project (3.6.0.28 P1): the page's own words -- its door, its buttons and its labels. Every line the engine says
+// (the head's facts, what happened, the plan's problems) comes from the server as written in crew/planner_words.py; the
+// one engine line the page draws itself, "you decide", is DECIDE_LABEL there, copied here word for word
+// (tests/test_builder_flows.py pins the two equal). Pure: node runs it.
+
+export const DOOR = "Plan a project";
+/** The door's one sentence (ruling 1): what it is, told apart from plan mode, the Map and Session's plan chip. */
+export const DOOR_LINE = "Answer a few questions a round and the plan of the project you want is written beside the talk (not /plan's plan mode, the Map or Session's plan chip).";
+/** The planner's own line under its title. */
+export const TOP_LINE = "An interview in rounds: each answer fills the plan beside it, kept in its own plan.yaml and plan.md. It runs nothing in your project; plan mode (/plan), the Map and Session's plan chip are other things.";
+export const BACK = "Back to the workflow";
+export const PLANS = "This project's plans";
+export const NEW_PLAN = "New plan";
+export const NO_PLANS = "none yet";
+export const GOAL = "What do you want to build?";
+export const GOAL_HINT = "A few words: who it is for and what it does. The planner asks the rest.";
+export const DEPTH = "Depth";
+export const DEPTH_BUTTON: Record<string, string> = { quick: "Quick", standard: "Standard", deep: "Deep" };
+export const MODEL = "Planner model";
+export const START = "Start";
+export const STOP = "Stop";
+export const AGAIN = "Ask again";
+export const SEND = "Send the answers";
+export const ENOUGH = "Enough: finish the plan";
+export const OWN = "Or your own words";
+export const RECOMMENDED = "recommended";
+export const WHY = "Why it matters:";
+export const DECIDE_LABEL = "You decide (the recommended answer is kept as an assumption)";
+export const KEYS = "Keys: 1-4 pick · D you decide · O your own words · Up / Down the question · Ctrl+Enter sends";
+export const READING = "reading this project's plans...";
+
+export const roundHead = (n: number, max: number, topic: string): string => `Round ${n} of ${max}: ${topic}`;
+
+/** The plan's sections, in the order the plan is drawn. */
+export const SECTION = {
+  goal: "Goal", forWhom: "For", principles: "Principles", inScope: "In scope", outScope: "Out of scope",
+  decisions: "Decisions", tasks: "Tasks", risks: "Risks", open: "Open questions", assumptions: "Assumptions",
+  done: "Done when", problems: "What the plan still lacks", files: "Files",
+} as const;
+export const NONE_YET = "none yet";
+
+const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+/** The counts over the plan: known (decisions), open, assumed, tasks, problems. */
+export const countsLine = (c: { known: number; open: number; assumed: number; tasks: number; problems: number }): string =>
+  `${c.known} known · ${c.open} open · ${c.assumed} assumed · ${n(c.tasks, "task")} · ${n(c.problems, "problem")}`;
+
+/** A plan in the list, on hover (hover = summary): its goal, where it is, when it moved last. */
+export function rowHover(r: { goal: string; state: string; round_n: number; rounds_max: number; depth: string; updated: number }): string {
+  const when = r.updated ? new Date(r.updated * 1000).toLocaleString() : "";
+  return `${r.goal}\n${r.state} · round ${r.round_n} of ${r.rounds_max} · ${r.depth}${when ? `\nlast answer ${when}` : ""}`;
+}
+
+/** A task's state as a mark AND a word (PlanList's rule: colour is never alone): whole, or what it lacks. */
+export function taskState(t: { files: string[]; check: string }): { mark: string; word: string; whole: boolean } {
+  if (!t.files.length && !t.check) return { mark: "!", word: "no files, no check", whole: false };
+  if (!t.files.length) return { mark: "!", word: "no files", whole: false };
+  if (!t.check) return { mark: "!", word: "no check", whole: false };
+  return { mark: "○", word: "to do", whole: true };
+}
+
+/** A task on hover (hover = summary): its id, its title, its files and its check in one card. */
+export const taskHover = (t: { id: string; title: string; files: string[]; check: string; needs?: string[] }): string =>
+  `${t.id}: ${t.title}\nfiles: ${t.files.join(", ") || "none"}\ncheck: ${t.check || "none"}${t.needs?.length ? `\nafter: ${t.needs.join(", ")}` : ""}`;

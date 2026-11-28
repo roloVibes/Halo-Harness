@@ -3,8 +3,12 @@
 // so), then 3.6.0.6 P: FROM PACKS (an enabled pack's, tagged `pack {id}`, read-only: Copy makes it yours), then
 // STARTERS TO COPY (a click copies one into the form as yours, not saved yet). A workflow the builder's
 // preview would make shows as a dashed ghost row. Hover a row: its whole line; click: the form.
+// 3.6.0.28 P1: the list's top line is Plan a project's door (a button and one sentence); it opens the planner in the
+// main place, and a click on a workflow, New or a starter gives the place back to the form.
 import { Button } from "../../../lib/ui";
 import { useBuilder } from "../builderStore";
+import { closePlanner, openPlanner } from "../plan/planStore";
+import { DOOR, DOOR_LINE } from "../plan/plannerWords";
 import { TO_A_MAP } from "../map/truthWords";
 import type { FlowRow } from "../types";
 import { useFlowBuilt } from "./flowBuilt";
@@ -18,7 +22,7 @@ function Item({ r, on, built }: { r: FlowRow; on: boolean; built: boolean }) { /
   const tip = `${r.name}: ${r.for}\n${stepsWord(r.steps?.length || 0)}: ${(r.steps || []).map((s) => s.name).join(" -> ")}\n` +
     (onMap ? `on the map ${r.maps.join(", ")}` : "not on a map yet");
   return (
-    <button type="button" className="cw-item" aria-current={on} onClick={() => void openFlow(r.name, r.scope)} title={tip}
+    <button type="button" className="cw-item" aria-current={on} onClick={() => (closePlanner(), void openFlow(r.name, r.scope))} title={tip}
             data-testid="flow-item" data-name={r.name} data-scope={r.scope} data-built={built ? "1" : undefined}>
       <span className="cw-item-head">
         <b className="cw-item-name">{r.name}</b>
@@ -59,7 +63,11 @@ export function FlowList() {
   const isOn = (r: FlowRow) => !!open && open.name === r.name && open.scope === r.scope;
   return (
     <nav className="cw-list" aria-label="Your workflows" data-testid="flow-list">
-      <Button variant="primary" className="cw-new" onClick={newFlow} data-testid="flow-new">+ New workflow</Button>
+      <div className="fl-plan-door" data-testid="plan-door-line">
+        <Button onClick={openPlanner} data-testid="plan-door" title={DOOR_LINE}>{DOOR}</Button>
+        <span className="cw-line">{DOOR_LINE}</span>
+      </div>
+      <Button variant="primary" className="cw-new" onClick={() => (closePlanner(), newFlow())} data-testid="flow-new">+ New workflow</Button>
       <div className="cw-group mono">Yours</div>
       <Ghosts />
       {mine.map((r) => <Item key={`${r.scope}:${r.name}`} r={r} on={isOn(r)} built={r.name === built} />)}
@@ -72,7 +80,7 @@ export function FlowList() {
       {packed.map((r) => <Item key={`${r.scope}:${r.name}`} r={r} on={isOn(r)} built={false} />)}
       <div className="cw-group mono">Ships with Halo · Copy makes it yours</div>
       {starters.map((r) => (
-        <button key={r.name} type="button" className="cw-item" onClick={() => void copyFlowFrom(r.name, "starter")} title={`Copy ${r.name}: ${r.for}`}
+        <button key={r.name} type="button" className="cw-item" onClick={() => (closePlanner(), void copyFlowFrom(r.name, "starter"))} title={`Copy ${r.name}: ${r.for}`}
                 data-testid="flow-starter" data-name={r.name}>
           <span className="cw-item-head"><b className="cw-item-name">{r.name}</b><span className="cw-tag">copy</span></span>
           <span className="cw-item-does">{stepsWord(r.steps?.length || 0)} · {r.for}</span>

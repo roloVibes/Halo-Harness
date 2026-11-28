@@ -15,6 +15,7 @@ headless Chrome, each with every /api/ answer held and then let go one at a time
   session_all  Open the workspace anyway clicked with every panel open (its Live, Feed, Cost... drawers): their controls,
             the view-bar word's slot and the truth block (3.6.0.2 R29 R20);
   crew, workflows  Agents' Agents tab (the coder's form open) and Workflows tab;
+  planner   (3.6.0.28 P1) Plan a project opened by its door before anything landed: its controls once its head shows;
   picker    the coder's MODEL picker opened before anything landed: its controls once its rows show;
   local, setup, settings  Local (its Models page), Setup, Settings. (Local's Library is not swept: on the Linux runner its
             filters grow to 2,400 px when the library lands -- a layout of its own to fix, not a small one.)
@@ -85,6 +86,9 @@ VIEWS = {
     "session_all": ("mode=session&open=all", _plus(clickables(".section-view"), "viewbar-word", "session-truth"), START, _click("session-open-workspace"), VIEWBAR_READY),
     "crew": ("mode=agents&view=crew&agent=coder", (RAIL, VIEWBAR, ".section-view"), CREW_READY, None, None),
     "workflows": ("mode=agents&view=workflows", (RAIL, VIEWBAR, ".section-view"), "!!document.querySelector('[data-testid=\"agents\"]')", None, None),
+    # 3.6.0.28 P1: Plan a project opened from 2 · Workflows' list before anything landed: its controls once its head shows
+    "planner": ("mode=agents&view=workflows", ('[data-testid="planner"]',), "!!document.querySelector('[data-testid=\"plan-door\"]')",
+                _click("plan-door"), "!!document.querySelector('[data-testid=\"plan-head\"]')"),
     "picker": ("mode=agents&view=crew&agent=coder", ('[role="dialog"]',), f"!!{TRIG}", _click_expr(TRIG), ROWS_READY),
     "local": ("mode=local", (RAIL, ".section-view"), "!!document.querySelector('.section-view')", None, None),
     "setup": ("mode=setup", (RAIL, ".section-view"), "!!document.querySelector('.section-view')", None, None),

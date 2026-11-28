@@ -155,6 +155,7 @@ The browser console: every agent of your session live, your agents, workflows an
   - [STUDIO-setup.md](STUDIO-setup.md) (Studio: the Setup section): read this when you set this box up from Studio's Setup section: what each block writes and the routes behind it.
   - [STUDIO-redesign-brief.md](STUDIO-redesign-brief.md) (Studio: a brief for a new look): read this when you design a new look for Halo Studio, or hand the job to a design session: what Studio is made of, what a look must be expressed as, and what must not change.
   - [STUDIO-security.md](STUDIO-security.md) (Studio: saving, security, SSH and shortcuts): read this when you save and apply from Studio, run it over SSH, check what it lets a page do, or want every shortcut.
+- [PLANNER.md](PLANNER.md) (Plan a project): read this when you want Halo to interview you about a project you want to build, a few questions at a time, and write its plan beside the talk: where Plan a project is, what it says before it calls a model and what it costs, the depth, answering by clicks or keys, Stop and Enough, where the plan's files go, and how it differs from plan mode, the Map and Session's plan chip.
 - The design pack (3.3.13.0 R2: the Design section, out of the core) keeps its own docs: the project on disk, a design turn,
   the craft apps and the Studio section with its routes, in [its README](../halo_harness/templates/packs/design/README.md)
   and its docs/DESIGN.md and docs/STUDIO-design.md.

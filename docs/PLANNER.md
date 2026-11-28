@@ -1,0 +1,139 @@
+# Plan a project (Studio: Agents -> 2 · Workflows)
+
+Read this when you want Halo to interview you about a project you want to build, a few questions at a time, and write its plan beside the talk: where Plan a project is, what it says before it calls a model and what it costs, the depth, answering by clicks or keys, Stop and Enough, where the plan's files go, and how it differs from plan mode, the Map and Session's plan chip.
+
+Plan a project came in Halo 3.6.0.28. It is the first part of a planner that will later also propose the agents and
+workflows that build the plan; in this release it is the interview and the plan. The words below are the ones the page
+shows. Its settings are in [Configuration](CONFIG.md); the tab it lives in is [2 · Workflows](STUDIO-workflows.md).
+
+## Four things called "plan"
+
+| What | Where | What it is |
+|---|---|---|
+| **Plan a project** (this page) | Studio, Agents -> 2 · Workflows, the list's top line | an interview in rounds that writes a project's plan (`plan.yaml`, `plan.md`) as you answer. You start it; a session never starts it, and what a session's model is sent does not change |
+| plan mode | `/plan` in a session | the session's model plans before it edits; its plan stays in the session ([Slash commands](SLASH-COMMANDS.md)) |
+| the Map | Agents -> 3 · Map | which agents and workflows your sessions run on and when one hands work on ([Map](STUDIO-map.md)) |
+| Session's plan chip | Session's head, "Plan 3 of 7" | main's own to-do list exactly as main last wrote it ([Session](STUDIO-session.md)) |
+
+## Open it
+
+Agents -> **2 · Workflows**. The list on the left opens with one line at its top: the **Plan a project** button and one
+sentence. A press puts the planner in the tab's main place, where the workflow form was; **Back to the workflow** gives
+the place back (a call that is running goes on). A click on a workflow, **+ New workflow** or a starter does the same.
+Nothing opens by itself: a new page, or Studio started again, shows the workflow form until you press the door. There
+is no new tab, key or slash command.
+
+At the planner's top: **This project's plans** (newest first; hover one for its goal, where it is and when you last
+answered; a click opens it at its question) and **New plan**. Under it the talk on the left, the plan on the right.
+
+## Before the first question
+
+The head says, before anything is called, each line as Halo writes it:
+
+- the model: `Model: or:...`, `Model: ol:qwen3:30b@gpu-box (local)`, or `Pick a model for the planner: nothing runs
+  until you pick one.` (then Start cannot be pressed and nothing is called);
+- `Spent on this plan: nothing yet` (later `$0.0200`; a price Halo does not know is counted at $3 / $15 per million
+  tokens and says so);
+- `Next round: free (local)`, `about $0.0123` or `unknown` (never $0 for a price Halo does not know); for the last
+  write `Next: the plan's last write, ...`;
+- `Cap: $1.00 a plan (Settings -> Studio -> Planner)`;
+- the depth: `Depth: Standard, at most 5 rounds`;
+- where the files go (below) and, in a project, `.halo/plans/.gitignore keeps plans out of git: delete that file to keep
+  them in git.`;
+- `What you type is kept in Halo's home only, never in the project.`;
+- `The planner has not read this project: it asks.` (in this release it reads no file of yours);
+- for a local model, from ONE read of what the server has loaded: it is loaded now at a window, or not loaded (the
+  first question loads it, with Halo's measured cold-load seconds when it has them), or another model is loaded and may
+  be unloaded (a session using it then waits for it to load again); and, when the model's window holds fewer rounds
+  than the depth, `This model's 8,192 window holds 2 rounds of this plan: the interview stops asking after 2.` (or that
+  it cannot hold one round: pick a model with a larger window).
+
+Your press of **Start** is the yes: there is no second question.
+
+## The model and the money
+
+| Setting | Default | What it does |
+|---|---|---|
+| `studio.planner.model` | none | the planner's model, picked from your models in the head's **Planner model** field (the same picker as everywhere; local models are free). A pick saves itself. With none picked nothing is called |
+| `studio.planner.cap_usd` | `1.0` | what ONE plan may spend, in dollars, kept per plan. Before each call the estimate is charged and after it the real cost; a call ended in the middle is counted once. At the cap one line says so and nothing more is called for that plan: raise it in Settings -> Studio, or press Enough |
+
+The builder box's own model and day cap (`studio.builder.*`) are apart and unchanged. A local model is asked at the
+window your own session asks it at, the same in every call of the plan, so a plan never makes Ollama load your
+session's model again at another size.
+
+## Depth and rounds
+
+| Depth | Rounds | Topics |
+|---|---|---|
+| Quick | one | the essentials: the goal, the scope, what done means |
+| Standard | about five | the goal and who it is for; scope and what is out; constraints and data; interfaces and the quality bar; risks and what done means |
+| Deep | about eight | one topic a round: goal, scope, constraints, data, interfaces, quality, risks, done |
+
+The depth is a cap on rounds; the head says it. Never the same question twice: a question the model asks again is
+left out and the round's notes say so.
+
+## A round
+
+Three to five questions, each with two to four options: the recommended one first (marked **recommended**), one line on
+why the answer matters, **You decide (the recommended answer is kept as an assumption)**, and a box for your own words
+(three lines at least; it grows). One answer a question. **Send the answers** waits until each question has one;
+**Enough: finish the plan** sends what there is and finishes the plan: questions with no answer go to its open list.
+
+The keys, while the focus is in the round (Agents' own keys `1`-`4`, `W`, `C`, `L` do not fire there):
+
+| Key | Does |
+|---|---|
+| `1`-`4` | picks that option of the question in focus; the focus moves to the next question with no answer |
+| `D` | you decide |
+| `O` | the question's own-words box (`Esc` goes back to its options) |
+| `Up` / `Down` | the question before / after |
+| `Ctrl+Enter` (`Cmd+Enter`) | sends, once each question has an answer |
+
+While the model is asked the line says `Asking the model for round 2...` (or `Writing the plan...`) and **Stop** ends the
+wait: `Stopped: the model's reply is dropped when it comes. A call already billed is counted.` A stopped turn (Stop, a
+refused or failed reply, the cap, Studio closed during the call) keeps the answers you sent and offers **Ask again** (the
+same answers, a new call, its cost in the head) and **Enough**. A reply that came cut, in a code block, wrapped in other
+words or twice is read and mended and a note says what Halo did; one that cannot be read leaves the plan as it was.
+
+## The plan
+
+Beside the talk: the goal and who it is for; `3 known · 1 open · 2 assumed · 4 tasks · 1 problem`; principles; in
+scope and out of scope; decisions (the question and what was chosen; a click shows the options and why); tasks, one line
+each with a mark and a word (`○ to do`, or `! no check`, `! no files`) in a column that keeps its width, more than eight
+scroll in their own box (hover: its files and check; a click: the same unfolded); risks; open questions; assumptions
+(what "you decide" took); done when; **What the plan still lacks** (its own list: `Task t1 (Read the price feed): no
+check.`, `Nothing says when it is done.`); and where its two files are. "TBD", "to be decided" or an empty check never
+counts as content. The same answers give the same bytes.
+
+## Where it is written
+
+- In a trusted folder that is not your home folder: `<project>/.halo/plans/<name>/plan.yaml` and `plan.md` (made from
+  the data), and the first time `.halo/plans/.gitignore` with `*` (delete it to keep plans in git). `<project>` is the
+  git top of Studio's folder. Paths in a plan are project-relative.
+- In your home folder, or a folder you have not trusted: nothing is written into the folder; the files go to
+  `<Halo's home>/plans/<folder key>/<name>/` and the head says where and why.
+- The talk (your words, the rounds, the answers) is kept only in `<Halo's home>/crew/.planner/<folder key>/<name>.jsonl`,
+  one whole answer a line, and the plan's spend beside it.
+- A half-written file left by a kill is removed and never read as a plan.
+
+## Closing and coming back
+
+Close Studio, or have it end, during a call: the reply is dropped and the plan reads `Studio was closed during the call:
+the reply was dropped. Ask again to send the same answers.` (or `Studio ended during the call: ...`). Start Studio again,
+press the door and the plan in the list: the same question, with the answers you sent. Nothing of the planner outlives
+Studio.
+
+## Not in this release
+
+A review of the plan, versions and their compare, agents and workflows proposed from the plan, Run from a plan, a second
+door ("design a workflow"), reading your project, a terminal interview, `halo plan`, `/plan project`, export.
+
+## For developers
+
+Routes (owner-only POSTs, `studio/planner_api.py`): `GET planner[?depth=]`, `GET planner/plan/<name>`, `POST
+planner/start`, `POST planner/plan/<name>/answer`, `.../again`, `.../stop`; each change of a plan is also a `crew` feed
+frame `{"plan": {name, state, round_n, line}}`. The engine is `crew/plan_*.py` and `crew/planner*.py` (every line it can
+say is in `crew/planner_words.py`); the page is `studio/ui/src/routes/crew/plan/` and the door in
+`routes/crew/flows/FlowList.tsx`. Tests: `tests/test_builder_flows.py` (the engine, its routes and the page's pure parts in
+node), `tests/test_studio_flows.py` (the page in headless Chrome: the door, the head, a round by clicks and by keys, a
+restart), `tests/test_studio_hold_still.py` (`planner`), the realcheck `plan` step ([Development](DEVELOPMENT.md)).

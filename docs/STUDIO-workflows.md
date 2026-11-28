@@ -10,6 +10,8 @@ Part of [Halo Studio](STUDIO.md), which lists every part; the agents a workflow 
 
 Agents (`Alt+2`), then **2 · Workflows** (the `2` key). The switch reads **1 · Agents | 2 · Workflows | 3 · Map**; the old Workflows board of squares went in 3.6.0.0 R5, and `W` lands here.
 `?mode=agents&view=flows` opens this tab; `&workflow=<name>` opens one workflow.
+3.6.0.28: the list's top line is **Plan a project** (a button and one sentence): an interview in rounds that writes a
+project's plan beside the talk, in this tab's main place until you press Back ([Plan a project](PLANNER.md)).
 
 - **The list** (a drawer on the left, open with the tab): **+ New workflow**, then **Yours** (yours and this project's,
   each tagged `on the map` or `not on the map`; maps come with the Map tab, so in this version nothing is on one and a

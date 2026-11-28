@@ -33,6 +33,7 @@ import "./styles/roles-live.css"; // 3.3.11.0 R2: New session, the no-terminal l
 import "./styles/agents.css"; // Agents: the tab switch and its note, the owns line, a lane's claims
 import "./styles/crew.css"; // 3.6.0.0 R1: Agents -> 1 · Agents (routes/crew/): the form, Try it, the builder box
 import "./styles/flows.css"; // 3.6.0.0 R2: Agents -> 2 · Workflows (routes/crew/flows/): the steps, the drawing, Try it
+import "./styles/planner.css"; // 3.6.0.28 P1: Plan a project (routes/crew/plan/): its door, the talk beside the plan
 import "./styles/map.css"; // 3.6.0.0 R3: Agents -> 3 · Map (routes/crew/map/): boxes, lines, When, the strip, the list
 import "./styles/map-lit.css"; // 3.6.0.0 R4: the Map's states, hand-offs, helpers and its drawer's pages
 import "./styles/map-down.css"; // 3.6.0.2 R7-R12: Session's Live drawer, top to bottom

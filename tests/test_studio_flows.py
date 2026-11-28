@@ -221,6 +221,88 @@ def test_a_packs_agent_and_the_maps_list_say_the_pack(ctx: Ctx):
               got.get("page_errors") == [] and "failed" not in got)
 
 
+# ---- 3.6.0.28 P1: Plan a project (routes/crew/plan/), driven by tests/helpers/studio_planner.py --------------------
+_PLAN: dict = {}
+
+
+def _plan(ctx: Ctx) -> dict:
+    return driver_got(ctx, "tests.helpers.studio_planner", why="Plan a project is driven in headless Chrome", cache=_PLAN, timeout=600)
+
+
+@test
+def test_plan_a_project_one_door_and_the_head_before_the_first_question(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    got = _plan(ctx)
+    d = got.get("door") or {}
+    ctx.check(f"the door is the list's top line, a button and one sentence; the planner is not open on load, got {d}",
+              d.get("first") == "plan-door" and d.get("open") is False and (d.get("line") or "").startswith("Plan a project\n")
+              and "/plan" in d.get("line", "") and "Session's plan chip" in d.get("line", ""))
+    o = got.get("opened") or {}
+    ctx.check(f"the door opens it in the main place, Back gives the place to the form again, got {o} {got.get('back')!r}",
+              o.get("planner") is True and o.get("form") is False and got.get("back") == "form")
+    none = got.get("none") or {}
+    keys = [k for k, _ in none.get("lines") or []]
+    ctx.check(f"no model picked: the head says pick one, Start is not pressable with a goal typed, got {none}",
+              keys == ["model", "where", "git", "talk", "read"] and (none.get("lines") or [["", ""]])[0][1] == W.MODEL_NONE
+              and none.get("start") is True)
+    p = got.get("picked") or {}
+    keys = [k for k, _ in p.get("lines") or []]
+    ctx.check(f"a model picked: the facts before any call, in order, nothing called and no round yet, got {p} {got.get('calls_before')}",
+              keys == ["model", "spent", "next", "cap", "depth", "where", "git", "talk", "read"] and p.get("start") is False
+              and p.get("round") is False and got.get("calls_before") == 0)
+    texts = dict(p.get("lines") or [])
+    ctx.check(f"the head's words are the engine's, got {texts}",
+              texts.get("talk") == W.TALK and texts.get("read") == W.NOT_READ and texts.get("cap") == W.CAP.format(cap=1.0)
+              and texts.get("spent") == W.SPENT.format(spent=W.NOTHING_YET) and texts.get("next", "").startswith("Next round: "))
+
+
+@test
+def test_plan_a_project_a_round_by_clicks_then_by_keys(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    got = _plan(ctx)
+    r1 = got.get("round1") or {}
+    qs = r1.get("qs") or []
+    ctx.check(f"round 1: its head, three questions, each three options with the first recommended, why, you decide, own words; "
+              f"Send waits, the head still on the page, got {r1}",
+              r1.get("head", "").startswith("Round 1 of 5: ") and len(qs) == 3
+              and all(q["opts"] == 3 and q["rec"] == "0" and q["why"] and q["decide"] == W.DECIDE_LABEL and q["words"] for q in qs)
+              and r1.get("send") is True and r1.get("headShown") is True)
+    p = got.get("plan1") or {}
+    ctx.check(f"the plan beside it: you decide is an assumption, the counts, a task as a mark and a word, a placeholder named, "
+              f"the files, the plan in the list, got {p}",
+              p.get("assumptions") == 1 and "1 assumed" in p.get("counts", "") and p.get("tasks") == ["! no check"]
+              and any("no check" in x for x in p.get("problems") or []) and len(p.get("files") or []) == 2
+              and all(f.startswith(".halo/plans/") for f in p.get("files") or []) and got.get("name") in (p.get("rows") or []))
+    ctx.check(f"a task: hover = summary, click = detail, got {got.get('task_hover')!r} {got.get('task_detail')!r}",
+              "files: shop/feed.py" in (got.get("task_hover") or "") and "shop/feed.py" in (got.get("task_detail") or ""))
+    ctx.check(f"by keys: 1 picks and moves on, O goes to the words box, got {got.get('focus_after_1')!r} {got.get('in_words')!r}",
+              got.get("focus_after_1") == "1" and got.get("in_words") == "TEXTAREA:2")
+    ctx.check(f"by keys: Ctrl+Enter sent pick, decide and his words for round 2, and no Agents tab key fired, got "
+              f"{got.get('given2')} {got.get('view_after_keys')!r}",
+              got.get("given2") == [2, [{"pick": 0}, {"decide": True}, {"words": "only the staff"}]] and got.get("view_after_keys") == "workflows")
+
+
+@test
+def test_plan_a_project_nothing_moves_while_data_lands_and_a_restart_keeps_the_question(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    got = _plan(ctx)
+    s = got.get("still") or {}
+    ctx.check(f"a held call read again, then the next round landed: Back, New plan, Stop, the head, the model and the line "
+              f"held still, got {s}", s.get("moved") == [] and {"plan-back", "plan-stop", "plan-head", "model-select"} <= set(s.get("measured") or []))
+    ctx.check(f"Studio started again: the page opens on the form, nothing opens by itself, got {got.get('after_restart_open')}",
+              got.get("after_restart_open") is False)
+    k = got.get("kept") or {}
+    ctx.check(f"the plan from the list: the same round, the answers sent, the one line, Ask again, got {k}",
+              k.get("n") == "3" and k.get("line") in (W.CLOSED, W.INTERRUPTED) and k.get("again") is True
+              and k.get("checked") == ["plan-opt:2", "plan-opt:0", "plan-decide:"])
+    ctx.check(f"Ask again brings round 4, got {got.get('again')!r}", got.get("again") == "4")
+    d = got.get("done") or {}
+    ctx.check(f"Enough finishes it: the one line, no round, every task with its files and a check, got {d}",
+              (d.get("line") or "").startswith("The plan is finished: ") and d.get("round") is False
+              and d.get("tasks") and all(x == "○ to do" for x in d.get("tasks")))
+    ctx.check(f"plan.yaml and plan.md in the project, no .tmp, got {got.get('files')}", got.get("files") == [True, True, True, []])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

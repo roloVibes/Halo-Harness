@@ -519,6 +519,123 @@ def test_planner_system_text_is_halos_own_and_in_budget(ctx: Ctx):
     ctx.check("it says it has not read the project", "You have NOT read their project" in planner.SYSTEM)
 
 
+# ---- 3.6.0.28 P1, builder S: the screen (routes/crew/plan/), pure parts in node, the rest as source facts -----------
+
+UI_SRC = Path(__file__).resolve().parent.parent / "halo_harness" / "studio" / "ui" / "src"
+PLAN_UI = UI_SRC / "routes" / "crew" / "plan"
+
+
+def _plan_node(body: str, module: str = "planAnswers.ts"):
+    from tests.helpers import node_ts
+    js = (f"const M = await import({json.dumps((PLAN_UI / module).resolve().as_uri())});\nconst out = {{}};\n{body}\n"
+          "console.log(JSON.stringify(out));")
+    return node_ts.run(js)
+
+
+@test
+def test_planner_page_a_round_by_its_answers_and_its_keys(ctx: Ctx):
+    """A round's body is the contract's {round, answers, enough}; one answer a question (a pick, words, you decide);
+    Send waits for each, Enough sends what there is; the keys: 1-4 pick, D decide, O words, Up / Down, Ctrl+Enter."""
+    got = _plan_node("""
+const r = {n: 2, topic: 'scope', topic_words: 'Scope', given: {}, questions: [
+  {id: 'q4', text: 'a?', why: 'w', options: ['A', 'B', 'C'], recommended: 0},
+  {id: 'q5', text: 'b?', why: 'w', options: ['A', 'B'], recommended: 0},
+  {id: 'q6', text: 'c?', why: 'w', options: ['A', 'B'], recommended: 0}]};
+let d = M.withAnswer({}, 'q4', {pick: 1});
+d = M.withAnswer(d, 'q6', {words: '  the staff  '});
+out.missing = M.missing(r, d);
+out.enough = M.bodyOf(r, d, true);
+d = M.withAnswer(d, 'q5', {decide: true});
+out.send = M.bodyOf(r, d, false);
+out.missingAfter = M.missing(r, d);
+out.cleared = M.withAnswer(d, 'q6', {words: ''});
+out.bad = [M.cleanGiven(r.questions[1], {pick: 2}), M.cleanGiven(r.questions[1], {words: ' '}), M.cleanGiven(r.questions[1], {words: 'x'.repeat(1001)})];
+out.next = [M.nextOf(r, {q4: {pick: 0}}, 0), M.nextOf(r, {q5: {pick: 0}}, 2), M.nextOf(r, {q4: {pick: 0}, q5: {pick: 0}, q6: {pick: 0}}, 2)];
+out.drafts = M.draftsOf({...r, given: {q4: {pick: 0}, q5: {decide: true}}});
+const k = (key, mods = {}, n = 3, typing = false) => M.keyAction(key, mods, n, typing);
+out.keys = [k('1'), k('3'), k('4'), k('d'), k('D'), k('o'), k('ArrowDown'), k('ArrowUp'), k('Enter', {ctrl: true}),
+  k('Enter', {meta: true}), k('Enter'), k('1', {ctrl: true}), k('2', {}, 3, true), k('Escape', {}, 3, true),
+  k('Enter', {ctrl: true}, 3, true), k('w'), k('c')];
+""")
+    ctx.check(f"q5 has no answer yet: {got.get('missing')}", got.get("missing") == ["q5"])
+    ctx.check(f"Enough sends what there is, words trimmed: {got.get('enough')}",
+              got.get("enough") == {"round": 2, "answers": [{"id": "q4", "pick": 1}, {"id": "q6", "words": "the staff"}], "enough": True})
+    ctx.check(f"Send: every question in the round's order: {got.get('send')}",
+              got.get("send") == {"round": 2, "answers": [{"id": "q4", "pick": 1}, {"id": "q5", "decide": True},
+                                                          {"id": "q6", "words": "the staff"}], "enough": False}
+              and got.get("missingAfter") == [])
+    ctx.check(f"emptied words take the answer back: {got.get('cleared')}", "q6" not in (got.get("cleared") or {"q6": 1}))
+    ctx.check(f"a pick out of range, blank words, words over 1,000: none is an answer: {got.get('bad')}", got.get("bad") == [None, None, None])
+    ctx.check(f"the focus goes to the next question with no answer, else Send (-1): {got.get('next')}", got.get("next") == [1, 0, -1])
+    ctx.check(f"a stopped round's given fills the answers: {got.get('drafts')}", got.get("drafts") == {"q4": {"pick": 0}, "q5": {"decide": True}})
+    keys = got.get("keys") or []
+    want = [{"kind": "pick", "i": 0}, {"kind": "pick", "i": 2}, None, {"kind": "decide"}, {"kind": "decide"}, {"kind": "words"},
+            {"kind": "next"}, {"kind": "prev"}, {"kind": "send"}, {"kind": "send"}, None, None, None, {"kind": "leave"},
+            {"kind": "send"}, None, None]
+    ctx.check(f"the keys: 1-3 of three options, D, O, Up / Down, Ctrl/Cmd+Enter; none taken in the words box but Escape and "
+              f"Ctrl+Enter; W and C stay Agents' own: {keys}", keys == want)
+
+
+@test
+def test_planner_page_draws_the_engines_words_and_says_what_it_is(ctx: Ctx):
+    """The page copies one engine line (you decide), equal to crew/planner_words.py's; no other line the engine says is
+    written in the page's source (they come from the server); the door's sentence tells it from plan mode (/plan), the
+    Map and Session's plan chip; the hover and the task's mark AND word (PlanList's rule)."""
+    from halo_harness.crew import planner_words as W
+    got = _plan_node("""
+out.decide = M.DECIDE_LABEL; out.door = M.DOOR; out.line = M.DOOR_LINE;
+out.counts = M.countsLine({known: 3, open: 1, assumed: 2, tasks: 1, problems: 0});
+out.states = [M.taskState({files: ['a.py'], check: 'pytest'}), M.taskState({files: [], check: 'x'}), M.taskState({files: ['a'], check: ''}),
+  M.taskState({files: [], check: ''})];
+out.hover = M.taskHover({id: 't1', title: 'Read the feed', files: ['shop/feed.py'], check: 'pytest', needs: ['t0']});
+out.round = M.roundHead(2, 5, 'Scope, and what is out');
+""", "plannerWords.ts")
+    ctx.check(f"you decide is the engine's DECIDE_LABEL word for word: {got.get('decide')!r}", got.get("decide") == W.DECIDE_LABEL)
+    line = got.get("line") or ""
+    ctx.check(f"the door: Plan a project, and its sentence names /plan, the Map and Session's plan chip: {line!r}",
+              got.get("door") == "Plan a project" and all(w in line for w in ("/plan", "the Map", "Session's plan chip")))
+    ctx.check(f"known / open / assumed over the plan: {got.get('counts')!r}", got.get("counts") == "3 known · 1 open · 2 assumed · 1 task · 0 problems")
+    ctx.check(f"a task's state is a mark AND a word: {got.get('states')}", [(s["mark"], s["word"], s["whole"]) for s in got.get("states") or []] == [
+        ("○", "to do", True), ("!", "no files", False), ("!", "no check", False), ("!", "no files, no check", False)])
+    ctx.check(f"a task's hover: id, title, files, check, order: {got.get('hover')!r}",
+              got.get("hover") == "t1: Read the feed\nfiles: shop/feed.py\ncheck: pytest\nafter: t0")
+    ctx.check(f"the round's head: {got.get('round')!r}", got.get("round") == "Round 2 of 5: Scope, and what is out")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(PLAN_UI.glob("*.ts*")))
+    lines = [v for k, v in vars(W).items() if k.isupper() and isinstance(v, str) and k != "DECIDE_LABEL" and len(v) > 24]
+    copied = [v for v in lines if v.split("{")[0] in src and len(v.split("{")[0]) > 24]
+    ctx.check(f"no other engine line is written in the page's source (the server sends them): {copied}", not copied)
+
+
+@test
+def test_planner_page_one_door_no_tab_no_key_and_it_holds_still(ctx: Ctx):
+    """Ruling 1 and 10 as source facts: the door is the top line of 2 · Workflows' list (FlowList.tsx) and nowhere else;
+    the planner takes the Workflows stage's main place (Flows.tsx), so Agents keeps its four tabs and their keys; no
+    slash command; every UI file of it under 250 lines; every colour of its CSS a theme token; the hold-still sweep
+    measures it (tests/helpers/studio_hold_still.py VIEWS)."""
+    import re
+    flows = UI_SRC / "routes" / "crew" / "flows"
+    doors = [p.relative_to(UI_SRC).as_posix() for p in UI_SRC.rglob("*.tsx") if "openPlanner" in p.read_text(encoding="utf-8")
+             and "import" in p.read_text(encoding="utf-8") and p.parent != PLAN_UI]
+    ctx.check(f"the one door is in FlowList.tsx: {doors}", doors == ["routes/crew/flows/FlowList.tsx"])
+    fl = (flows / "FlowList.tsx").read_text(encoding="utf-8")
+    ctx.check("the door is the list's top line, before + New workflow",
+              0 < fl.find('data-testid="plan-door"') < fl.find('data-testid="flow-new"'))
+    ctx.check("the planner takes the main place of 2 · Workflows", "planning ? <Planner />" in (flows / "Flows.tsx").read_text(encoding="utf-8"))
+    keys = (UI_SRC / "routes" / "agents" / "keys.ts").read_text(encoding="utf-8")
+    door = (UI_SRC / "lib" / "agentsDoor.ts").read_text(encoding="utf-8")
+    ctx.check("Agents' four tabs and their keys are as they were", 'const KEYS: Record<string, AgentsView> = { "1": "crew", "2": "workflows", "3": "map", "4": "live", c: "map", l: "live", w: "workflows" };' in keys
+              and 'AgentsView = "crew" | "workflows" | "map" | "live"' in door)
+    builtins = UI_SRC.parents[2] / "commands" / "builtins.py"
+    ctx.check("no slash command names the planner", "plan project" not in builtins.read_text(encoding="utf-8").lower())
+    big = {p.name: n for p in PLAN_UI.glob("*.ts*") if (n := len(p.read_text(encoding="utf-8").splitlines())) > 250}
+    ctx.check(f"each file of the screen is at most 250 lines: {big}", not big and len(list(PLAN_UI.glob("*.ts*"))) >= 6)
+    css = (UI_SRC / "styles" / "planner.css").read_text(encoding="utf-8")
+    raw = re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", css)
+    ctx.check(f"every colour of planner.css is a theme token: {raw}", not raw and "var(--accent)" in css)
+    from tests.helpers.studio_hold_still import VIEWS
+    ctx.check("the hold-still sweep measures the planner as it opens", "planner" in VIEWS and VIEWS["planner"][3] is not None)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
