@@ -21,8 +21,8 @@ GIT = "{gitignore} keeps plans out of git: delete that file to keep them in git.
 GIT_SEEN = "There is no .halo/plans/.gitignore: git sees the plans in .halo/plans/, and they can be committed."
 WHERE_HOME = "Files: {dir}, in Halo's home: this is your home folder, so nothing is written into it."
 WHERE_UNTRUSTED = "Files: {dir}, in Halo's home: this folder is not trusted, so nothing is written into it."
-TALK = ("The talk (each round as asked and answered) is kept in Halo's home; the plan's files hold your goal and "
-        "what you chose or typed.")
+TALK = ("The talk (each round as asked and answered) is kept in Halo's home; the plan's files hold your goal, each "
+        "question you answered and what you chose or typed.")
 NOT_READ = "The planner has not read this project: it asks."
 
 # what a call costs, in the head's words

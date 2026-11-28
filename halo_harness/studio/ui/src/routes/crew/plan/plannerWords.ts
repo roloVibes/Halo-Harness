@@ -30,7 +30,7 @@ export const KEYS = "Keys: 1-4 pick · D you decide · O your own words · Up / 
 export const READING = "reading this project's plans...";
 
 /** An open plan's head in ONE line: the model, what the plan has spent, what the next call costs (the server's own
- *  lines); every other fact unfolds under it on a click, so the round being asked is what the page shows. */
+ *  lines; a finished plan has no next call and no such line); every other fact unfolds under it on a click, so the round being asked is what the page shows. */
 export const headBrief = (lines: { key: string; text: string }[]): string =>
   lines.filter((l) => l.key === "model" || l.key === "spent" || l.key === "next").map((l) => l.text).join(" · ");
 export const HEAD_MORE = "Every fact of this plan: its cap, its depth, where its files are. Its model is the one it was started with.";
@@ -54,10 +54,11 @@ const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : 
 export const countsLine = (c: { known: number; open: number; assumed: number; tasks: number; problems: number }): string =>
   `${c.known} known · ${c.open} open · ${c.assumed} assumed · ${n(c.tasks, "task")} · ${n(c.problems, "problem")}`;
 
-/** A plan in the list, on hover (hover = summary): its goal, where it is, when it moved last. */
+/** A plan in the list, on hover (hover = summary): its goal, where it is, when it last changed (any line of its
+ *  record: a round asked, an answer, a stop). */
 export function rowHover(r: { goal: string; state: string; round_n: number; rounds_max: number; depth: string; updated: number }): string {
   const when = r.updated ? new Date(r.updated * 1000).toLocaleString() : "";
-  return `${r.goal}\n${r.state} · round ${r.round_n} of ${r.rounds_max} · ${r.depth}${when ? `\nlast answer ${when}` : ""}`;
+  return `${r.goal}\n${r.state} · round ${r.round_n} of ${r.rounds_max} · ${r.depth}${when ? `\nlast change ${when}` : ""}`;
 }
 
 /** A task's state as a mark AND a word (PlanList's rule: colour is never alone): whole, or what it lacks. */

@@ -26,15 +26,17 @@ Plan a project: Studio asks you about a project a few questions at a time and wr
   is checked, risks, open questions, assumptions, and what done means. A placeholder ("TBD", "to be decided",
   an empty check) is never taken as content: the plan's own "What the plan still lacks" list names it. The plan
   does not only grow: the model takes a line or a task out again when your answer settled it or it says it
-  better; a question you left unanswered stays in the open list whatever the model sends.
+  better, one line at a time; a question you left unanswered stays in the open list whatever the model sends.
 - **You see what it costs before anything runs.** The planner has no default model: until you pick one from
   your models (the pick saves itself as `studio.planner.model`) nothing is called. Before the first question
   the page says the model, what this plan has spent, roughly what the next round costs ("free (local)" for a
   local model; "unknown", never $0, when Halo knows no price), the cap, the depth and where the files go.
   `studio.planner.cap_usd` (default 1.00) is what ONE plan may spend: at the cap nothing more is called and
   one line says so. The builder box and its day cap are untouched. Once a plan is open those facts are one
-  line (the model, what the plan has spent, the next call's cost) so the questions are what the page shows; a
-  click on the line shows every fact again. A plan keeps the model it was started with.
+  line (the model, what the plan has spent, the next call's cost; a finished plan names no next call) so the
+  questions are what the page shows; a click on the line shows every fact again. A plan keeps the model it was
+  started with. An `ol:` model on a host entry that carries a key (an account somewhere, not your machine) is
+  not called local or free: its calls count toward the cap.
 - **Depth**: quick (one round), standard (about five), deep (about eight).
 - **A local model is asked the way your session asks it.** Every call of a plan carries the window your own
   session asks for that model, so the model is not loaded a second time at another window. Before you start,
@@ -43,10 +45,11 @@ Plan a project: Studio asks you about a project a few questions at a time and wr
   the page says how many before the first call; a record that no longer fits is never sent cut.
 - **Where it is written.** `<project>/.halo/plans/<name>/plan.yaml` and a `plan.md` made from it. The first
   time, a `.halo/plans/.gitignore` keeps plans out of git: delete that file to keep them in git. The talk (the
-  rounds as asked and answered) is kept in Halo's home; the plan's files hold your goal and what you chose or
-  typed. In your home folder, or in a folder you have not trusted, nothing is written into the folder: the
-  plan goes under Halo's home and the page says where.
-- **Stop, close, come back.** A round's call has a Stop; closing Studio ends the wait; the same plan is there
+  rounds as asked and answered) is kept in Halo's home; the plan's files hold your goal, each question you
+  answered and what you chose or typed. In your home folder, or in a folder you have not trusted, nothing is
+  written into the folder: the plan goes under Halo's home and the page says where.
+- **Stop, close, come back.** A round's call has a Stop (one that comes before the call was sent sends and
+  charges nothing); closing Studio ends the wait; the same plan is there
   at the same question when you open it again, your answers kept ("Ask again" sends them once more). A reply
   that is cut off, put in a code block, wrapped in other words or sent twice is read and mended, or refused
   whole: the plan stays as it was and one line says what happened.

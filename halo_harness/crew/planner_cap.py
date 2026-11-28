@@ -45,9 +45,17 @@ def cap_usd() -> float:
 
 
 def is_local(ref: str) -> bool:
+    """A model on his own machine: free, and no cap stops it. An `ol:` ref on a host entry that carries a key is an
+    account somewhere (Ollama Cloud), not his machine (model.is_own_local_ref): it is priced as a model Halo knows no
+    price for, and its calls count."""
     try:
         from halo_harness.checks.run import is_local as local
-        return bool(local(ref))
+        if not local(ref):
+            return False
+        if str(ref).startswith("ol:"):
+            from halo_harness.model import is_own_local_ref, parse_model_ref
+            return bool(is_own_local_ref(parse_model_ref(ref, {})))
+        return True
     except Exception:
         return False
 

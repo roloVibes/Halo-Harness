@@ -23,8 +23,8 @@ the place back (a call that is running goes on). A click on a workflow, **+ New 
 Nothing opens by itself: a new page, or Studio started again, shows the workflow form until you press the door. There
 is no new tab, key or slash command.
 
-At the planner's top: **This project's plans** (newest first; hover one for its goal, where it is and when you last
-answered; a click opens it at its question) and **New plan**. Under it the talk on the left, the plan on the right.
+At the planner's top: **This project's plans** (newest first; hover one for its goal, where it is and when it last
+changed; a click opens it at its question) and **New plan**. Under it the talk on the left, the plan on the right.
 
 ## Before the first question
 
@@ -41,8 +41,8 @@ The head says, before anything is called, each line as Halo writes it:
 - where the files go (below) and, in a project, `.halo/plans/.gitignore keeps plans out of git: delete that file to keep
   them in git.` while that file is there (or the first plan writes it); once you deleted it, `There is no
   .halo/plans/.gitignore: git sees the plans in .halo/plans/, and they can be committed.`;
-- `The talk (each round as asked and answered) is kept in Halo's home; the plan's files hold your goal and what you
-  chose or typed.`;
+- `The talk (each round as asked and answered) is kept in Halo's home; the plan's files hold your goal, each question
+  you answered and what you chose or typed.`;
 - `The planner has not read this project: it asks.` (in this release it reads no file of yours);
 - for a local model, from ONE read of what the server has loaded: it is loaded now at a window, or not loaded (the
   first question loads it, with Halo's measured cold-load seconds when it has them), or another model is loaded and may
@@ -53,15 +53,15 @@ The head says, before anything is called, each line as Halo writes it:
 Your press of **Start** is the yes: there is no second question.
 
 Once a plan is open its head is one line (the model, what the plan has spent, what the next call costs), so the
-questions are what the page shows; a click on the line shows every fact again. The model's picker is a new plan's: a
-plan keeps the model it was started with.
+questions are what the page shows; a click on the line shows every fact again. A finished plan names no next call:
+nothing more is called for it. The model's picker is a new plan's: a plan keeps the model it was started with.
 
 ## The model and the money
 
 | Setting | Default | What it does |
 |---|---|---|
 | `studio.planner.model` | none | the planner's model, picked from your models in the head's **Planner model** field (the same picker as everywhere; local models are free). A pick saves itself. With none picked nothing is called; a decision-only (judge) endpoint is refused at Start with one line |
-| `studio.planner.cap_usd` | `1.0` | what ONE plan may spend, in dollars, kept per plan. Before each call the estimate is charged and after it the real cost; a call ended in the middle is counted once. At the cap one line says so and nothing more is called for that plan: raise it in Settings -> Studio, or press Enough. A paid call whose reply names no price and no tokens counts what it was charged. A local model is free, so no cap (not even 0) stops it |
+| `studio.planner.cap_usd` | `1.0` | what ONE plan may spend, in dollars, kept per plan. Before each call the estimate is charged and after it the real cost; a call ended in the middle is counted once. At the cap one line says so and nothing more is called for that plan: raise it in Settings -> Studio, or press Enough. A paid call whose reply names no price and no tokens counts what it was charged. A local model is free, so no cap (not even 0) stops it; an `ol:` model on a host entry that carries a key is an account somewhere, not your machine: it is priced as a model Halo knows no price for and its calls count |
 
 The builder box's own model and day cap (`studio.builder.*`) are apart and unchanged. A local model is asked on the
 server your own session in this folder reaches (its settings' `env` included: the head reads that same server), at the
@@ -103,7 +103,8 @@ The keys, while the focus is in the round (Agents' own keys `1`-`4`, `W`, `C`, `
 While the model is asked the line says `Asking the model for round 2...` (or `Writing the plan...`) and **Stop** ends the
 wait: `Stopped: the model's reply is dropped when it comes. A call already billed is counted.` A stopped turn (Stop, a
 refused or failed reply, the cap, Studio closed during the call) keeps the answers you sent and offers **Ask again** (the
-same answers, a new call, its cost in the head) and **Enough**. Stop ends Halo's wait, not the request: the model
+same answers, a new call, its cost in the head) and, once a round has been asked, **Enough**. A Stop that comes before
+the call was sent (Halo was still reading what a local server has loaded) sends and charges nothing. Stop ends Halo's wait, not the request: the model
 still finishes the call it was sent (up to two minutes on a local server), and Ask again sends a new one beside it.
 A reply that came cut, in a code block, wrapped in other
 words or twice is read and mended and a note says what Halo did; one that cannot be read leaves the plan as it was.
@@ -118,8 +119,8 @@ scroll in their own box (hover: its files and check; a click: the same unfolded)
 check.`, `Nothing says when it is done.`); and where its two files are. "TBD", "to be decided", a field that is only
 "TODO", "Database: TBD", the planner's own template echoed back (`<path in the project>`) or an empty check never counts
 as content; a todo app's own "todo" does. Lines in any script are told apart. The same answers give the same bytes.
-The model may take a line or a task out again (an open point your answer settled, a line it now says better); a
-question you left unanswered stays in the open list whatever the model sends.
+The model may take a line or a task out again (an open point your answer settled, a line it now says better), one
+line at a time; a question you left unanswered stays in the open list whatever the model sends.
 Opening a plan never rewrites a file you changed by hand; the next answer writes both files again from the data.
 
 ## Where it is written
@@ -127,12 +128,14 @@ Opening a plan never rewrites a file you changed by hand; the next answer writes
 - In a trusted folder that is not your home folder: `<project>/.halo/plans/<name>/plan.yaml` and `plan.md` (made from
   the data), and with the project's first plan `.halo/plans/.gitignore` with `*` (delete it to keep plans in git: it is
   not written again while a plan is there). `<project>` is the
-  git top of Studio's folder. Paths in a plan are project-relative.
+  git top of Studio's folder. Paths in a plan are project-relative: a drive, a root, a home, a URL or a variable of
+  the machine a model writes as a task's file is left out.
 - In your home folder, or a folder you have not trusted: nothing is written into the folder; the files go to
   `<Halo's home>/plans/<folder key>/<name>/` and the head says where and why.
-- The talk (each round as asked and answered) is kept only in `<Halo's home>/crew/.planner/<folder key>/<name>.jsonl`,
-  one whole answer a line, and the plan's spend beside it. The plan's two files hold your goal and what you chose or
-  typed, so they are where the plan is: in the project, or under Halo's home.
+- The record of the talk (each round as asked and answered, in order) is `<Halo's home>/crew/.planner/<folder
+  key>/<name>.jsonl`, one whole answer a line, and the plan's spend beside it. The plan's two files hold your goal, each
+  question you answered with its options, and what you chose or typed: they are where the plan is, in the project or
+  under Halo's home.
 - A half-written file left by a kill is removed and never read as a plan.
 
 ## Closing and coming back

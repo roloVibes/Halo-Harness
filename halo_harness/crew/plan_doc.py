@@ -81,8 +81,8 @@ def rel_path(p) -> str:
     """A task's file as the project spells it: forward slashes, no `./`; '' for an absolute path or one that leaves
     the project (`..`), so no path of this machine reaches the plan."""
     s = _text(p, 300).replace("\\", "/")
-    if not s or is_placeholder(s) or PureWindowsPath(s).drive or s.startswith(("/", "~")) or "<" in s or ">" in s:
-        return ""
+    if not s or is_placeholder(s) or PureWindowsPath(s).drive or s.startswith(("/", "~", "$", "%")) or set(s) & set("<>:"):
+        return ""  # a drive, a root, a home, a variable of the machine, a URL (`:`): no path of the project
     parts = [x for x in PurePosixPath(s).parts if x not in (".", "")]
     return "" if not parts or ".." in parts else "/".join(parts)
 
@@ -110,6 +110,28 @@ def _task(plan: dict, raw: dict) -> None:
         hit["needs"] = needs
 
 
+DROP_FROM = ("open", "risks", "done_when", "principles", "out_of_scope", "in_scope")  # then a task, last
+
+
+def _drop(out: dict, patch: dict, held: set) -> None:
+    """Each line of "drop" takes ONE line out, by its words: of the first list of DROP_FROM that holds it (an answer
+    settled a line of "open": that one, never a same-worded line of the scope or a task), else the task of that title.
+    Never a question he left unanswered (`held`). "drop_tasks", the field's older name, names tasks alone."""
+    for k in dict.fromkeys(_key(_text(x, 300)) for x in _list(patch.get("drop"))):
+        if not k:
+            continue
+        for field in DROP_FROM:
+            items = out["spec"][field] if field in SPEC else out[field]
+            hit = [x for x in items if _key(x) == k and not (field == "open" and k in held)]
+            if hit:
+                items.remove(hit[0])
+                break
+        else:
+            out["tasks"] = [t for t in out["tasks"] if _key(t["title"]) != k]
+    old = {_key(_text(x, 200)) for x in _list(patch.get("drop_tasks"))} - {""}
+    out["tasks"] = [t for t in out["tasks"] if _key(t["title"]) not in old]
+
+
 def apply(plan: dict, patch, project=None, keep=()) -> dict:
     """`keep`: the questions he left unanswered (crew/planner.py): no reply takes one of them out of "open"."""
     del project  # paths are judged by their spelling alone (rel_path): no file of the project is read
@@ -120,17 +142,11 @@ def apply(plan: dict, patch, project=None, keep=()) -> dict:
         s = _content(patch.get(field), most)
         if s:
             out[field] = s
-    # "drop" (drop_tasks: its older name) takes lines and tasks out by their words, BEFORE what the patch adds: an
-    # answer settled a line of "open", or a line this patch sends says an older one better.
-    drop = {_key(_text(x, 300)) for f in ("drop", "drop_tasks") for x in _list(patch.get(f))} - {""}
-    held = {_key(x) for x in keep}
+    _drop(out, patch, {_key(x) for x in keep})  # BEFORE what the patch adds: a line it sends may say an older one better
     for field in LISTS:
-        out[field] = [x for x in out[field] if _key(x) not in drop or (field == "open" and _key(x) in held)]
         _add(out[field], patch.get(field))
     for field in SPEC:
-        out["spec"][field] = [x for x in out["spec"][field] if _key(x) not in drop]
         _add(out["spec"][field], patch.get(field))
-    out["tasks"] = [t for t in out["tasks"] if _key(t["title"]) not in drop]
     for raw in _list(patch.get("tasks")):
         if isinstance(raw, dict):
             _task(out, raw)
@@ -151,8 +167,12 @@ def assume(plan: dict, q: dict) -> dict:
 
 
 def leave_open(plan: dict, text: str) -> dict:
+    """A question he left unanswered, listed as open in its own words: Halo's line, so no placeholder rule reads it
+    (a question about a "TBD" date is a question)."""
     out = copy.deepcopy(plan)
-    _add(out["open"], [text])
+    s, have = _text(text, 300), {_key(x) for x in out["open"]}
+    if s and _key(s) not in have and s not in out["open"]:
+        out["open"].append(s)
     return _settle(out)
 
 

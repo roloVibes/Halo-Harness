@@ -6,7 +6,8 @@
 
 A turn (an answer, a start, Ask again) starts ONE thread (crew/trial.py's pattern); its model call runs in a thread of
 its own, so Stop ends the WAIT at once: the line says the reply is dropped, and when the call comes back its cost is
-settled all the same (a billed call is counted, crew/planner_cap.py). Studio's end (studio/server.py server_close)
+settled all the same (a billed call is counted, crew/planner_cap.py); a Stop that comes before the call was sent (the
+turn still read what the server has loaded) sends and charges nothing. Studio's end (studio/server.py server_close)
 stops every turn the same way ("Studio was closed during the call"); nothing of a turn outlives Studio's process (its
 threads are daemons). The record is written one whole line at a time (crew/plan_store.append) and the plan's files
 after it, so Studio killed at any moment reads back to the last whole answer; a call that was running then reads as
@@ -123,6 +124,8 @@ def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir, c
     """The model call in a thread of its own: charged before, settled after (also when the turn was stopped and the
     reply is dropped); returns its reply, {"error"}, or {} when the wait was stopped. Its session is built in Studio's
     folder (`cwd`), so it reaches the server his session there reaches, the one the head read (planner_window)."""
+    if turn.stop.is_set():  # Stop, or Studio's end, while the turn still read the server: nothing is sent or charged
+        return {}
     cid = planner_cap.charge(spend, est_usd)
     box: dict = {}
     came = threading.Event()
@@ -132,8 +135,10 @@ def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir, c
             got = builder._call(model, planner.SYSTEM, user, state_dir=state_dir, max_tokens=planner.MAX_TOKENS,
                                 as_session=True, cwd=cwd)
             box["got"] = got
-            unknown = not isinstance(got.get("cost_usd"), (int, float)) and not got.get("local")
-            cost = builder_cap.cost_of(got)
+            # an `ol:` model on a host with a key is an account somewhere, not his machine: its call is not free
+            free = bool(got.get("local")) and (not model.startswith("ol:") or planner_cap.is_local(model))
+            unknown = not isinstance(got.get("cost_usd"), (int, float)) and not free
+            cost = builder_cap.cost_of({**got, "local": free})
             if unknown and not (got.get("input_tokens") or got.get("output_tokens")):
                 cost = est_usd  # no price and no usage said: the call counts what it was charged, never $0
             planner_cap.settle(spend, cid, cost, unknown)

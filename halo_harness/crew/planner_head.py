@@ -58,10 +58,11 @@ def head(w: dict, cwd, state_dir, *, depth: str = "standard", st=None) -> dict:
     est = planner_cap.estimate(model, planner_window.tokens(text))
     finishing = ((st or {}).get("turn") or {}).get("kind") == "finish" or bool(  # the depth's last round waits: Send and
         st and st.get("state") == "answering" and st["rounds"] and st["rounds"][-1]["n"] >= rounds_max)  # Enough write it
-    out.update(local=local, next_words=est["words"], at_cap=out["spent_usd"] >= out["cap_usd"] > 0)
+    over = (st or {}).get("state") == "done"  # a finished plan: nothing more is called, so no next call is named
+    out.update(local=local, next_words="" if over else est["words"], at_cap=out["spent_usd"] >= out["cap_usd"] > 0)
     lines = [{"key": "model", "text": (W.MODEL_LOCAL if local else W.MODEL).format(model=model)},
              {"key": "spent", "text": W.SPENT.format(spent=out["spent_words"])},
-             {"key": "next", "text": (W.NEXT_FINISH if finishing else W.NEXT_ROUND).format(cost=est["words"])},
+             *([] if over else [{"key": "next", "text": (W.NEXT_FINISH if finishing else W.NEXT_ROUND).format(cost=est["words"])}]),
              {"key": "cap", "text": W.CAP.format(cap=out["cap_usd"])},
              {"key": "depth", "text": W.DEPTH.format(words=W.DEPTH_WORDS[depth].split(": ", 1)[0], n=rounds_max,
                                                      **W.plural(rounds_max))}]

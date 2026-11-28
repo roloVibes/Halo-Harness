@@ -835,6 +835,111 @@ def test_planner_the_head_says_truly_where_his_words_are_kept(ctx: Ctx):
                   and not [p.name for p in (rig.proj / ".halo").rglob("*.jsonl")])
 
 
+# ---- 3.6.0.28 P1 after the one review (its findings R1 to R9) ------------------------------------------------------
+
+@test
+def test_planner_a_finished_plan_names_no_next_call_and_a_drop_takes_one_line(ctx: Ctx):
+    """R1: a finished plan's head named the cost of a next call that never comes. R4: a question left unanswered whose
+    words hold "TBD" was lost from the open list (it is Halo's own line, not a model's placeholder). R5: one "drop" line
+    took the same words out of every list and the tasks at once. R6: a task's file as a URL or with a variable of the
+    machine is no path of the project."""
+    from halo_harness.crew import plan_doc
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig)
+        st, v = _start(rig, depth="quick")
+        waiting = [x["key"] for x in v["head"]["lines"]]
+        st, v = rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": _answers(v, "pick", "pick", "pick")})
+        v = _settled(rig, v["name"])
+        keys = [x["key"] for x in v["head"]["lines"]]
+        ctx.check(f"done: the head has no line of a next call (it had one while a round waited): {keys} {v['head']['next_words']!r}",
+                  v["state"] == "done" and "next" in waiting and "next" not in keys and v["head"]["next_words"] == ""
+                  and keys[:2] == ["model", "spent"])
+    p = plan_doc.leave_open(plan_doc.empty("p", "x"), "Is the launch date TBD or fixed?")
+    p = plan_doc.leave_open(plan_doc.leave_open(p, "Should the FIXME notes be kept?"), "is the launch date tbd, or fixed")
+    ctx.check(f"an unanswered question is listed as open whatever its words, once: {p['open']}",
+              p["open"] == ["Is the launch date TBD or fixed?", "Should the FIXME notes be kept?"])
+    base = plan_doc.apply(plan_doc.empty("p", "x"), {
+        "in_scope": ["CSV export"], "open": ["CSV export?"], "risks": ["CSV export"],
+        "tasks": [{"title": "CSV export", "files": ["a.py"], "check": "pytest"}]})
+    one = plan_doc.apply(base, {"drop": ["csv export"]})
+    ctx.check(f"one drop line takes ONE line out, the open one first: {one['open']} {one['risks']} {one['spec']['in_scope']} "
+              f"{len(one['tasks'])}", one["open"] == [] and one["risks"] == ["CSV export"]
+              and one["spec"]["in_scope"] == ["CSV export"] and len(one["tasks"]) == 1)
+    two = one
+    for _ in range(3):
+        two = plan_doc.apply(two, {"drop": ["CSV export"]})
+    ctx.check(f"said again it takes the next: a risk, what is in scope, a task last: {two['risks']} "
+              f"{two['spec']['in_scope']} {len(two['tasks'])}",
+              two["risks"] == [] and two["spec"]["in_scope"] == [] and two["tasks"] == [])
+    kept = plan_doc.apply(base, {"drop": ["CSV export?"]}, keep=["CSV export?"])
+    ctx.check(f"a question he left unanswered is not the line a drop takes: the next list's is: {kept['open']} {kept['risks']}",
+              kept["open"] == ["CSV export?"] and kept["risks"] == [])
+    win = "C:" + chr(92) + "a" + chr(92) + "b.py"
+    paths = [plan_doc.rel_path(x) for x in ("file:///etc/passwd", "%USERPROFILE%/notes.txt", "$HOME/x.py", win,
+                                            "http://example.org/a.py", "src/app.py", "./docs/a b.md")]
+    ctx.check(f"a URL, a drive or a variable of the machine is no path of the project: {paths}",
+              paths == ["", "", "", "", "", "src/app.py", "docs/a b.md"])
+
+
+@test
+def test_planner_a_stop_before_the_call_is_sent_sends_nothing(ctx: Ctx):
+    """R2: Stop, or Studio's end, while a turn still reads the server (a local model's loaded list can take seconds)
+    used to send the call all the same, charged. Nothing is sent, nothing is charged, and the plan says it stopped."""
+    import threading
+    from halo_harness.crew import plan_store, planner_job, planner_window, planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        fake = _plan_rig(rig)
+        entered, gate, real = threading.Event(), threading.Event(), planner_window.facts
+
+        def slow(*a, **k):  # only the turn's own thread waits: the routes' reads of the head go on
+            if threading.current_thread().name.startswith("crew-plan-"):
+                entered.set()
+                gate.wait(30)
+            return None
+        planner_window.facts = slow
+        name = ""
+        try:
+            st, v = rig.api("POST", "planner/start", {"goal": "a price list for the shop", "depth": "quick"})
+            name = v.get("name") or ""
+            in_facts = entered.wait(20)
+            stopped = planner_job.stop(plan_store.where(rig.proj, rig.state), name, wait_s=0.05)
+        finally:
+            gate.set()
+            planner_window.facts = real
+        v = _settled(rig, name)
+        ctx.check(f"stopped while the turn read the server: no call was sent: {st} {in_facts} {stopped} {len(fake.calls)}",
+                  st == 200 and in_facts and stopped and fake.calls == [])
+        ctx.check(f"nothing charged, and the plan says it was stopped: {v['head']['spent_usd']} {v['state']} {v['line']!r}",
+                  v["head"]["spent_usd"] == 0 and v["state"] == "stopped" and v["line"] == W.STOPPED)
+
+
+@test
+def test_planner_an_ollama_host_with_a_key_is_no_local_model(ctx: Ctx):
+    """R9: an `ol:` model on a host entry that carries a key is an account somewhere (Ollama Cloud), not his machine:
+    the head does not say "(local)" or "free (local)" for it, and its calls count toward the plan's cap."""
+    from halo_harness.crew import planner_cap, planner_words as W
+    from halo_harness.theme import set_config_value
+    from tests.helpers.planner_fake import Fake
+    with CrewRig() as rig:
+        rig.studio()
+        set_config_value("ollama.hosts", [{"name": "account", "url": "http://127.0.0.1:9", "api_key": "k"},
+                                          {"name": "mine", "url": "http://127.0.0.1:9"}])
+        ctx.check("a host with a key is no local model; a keyless host on this machine is",
+                  not planner_cap.is_local("ol:big@account") and planner_cap.is_local("ol:big@mine")
+                  and not planner_cap.is_local("or:mock/crew-try"))
+        _plan_rig(rig, fake=Fake(local=True), model="ol:big@account")
+        idx = rig.api("GET", "planner")[1]
+        lines = {x["key"]: x["text"] for x in idx["head"]["lines"]}
+        ctx.check(f"the head: no '(local)', a price Halo does not know: {lines.get('model')!r} {lines.get('next')!r}",
+                  idx["head"]["local"] is False and lines.get("model") == W.MODEL.format(model="ol:big@account")
+                  and lines.get("next") == W.NEXT_ROUND.format(cost=W.UNKNOWN))
+        st, v = _start(rig, depth="quick")
+        ctx.check(f"its call counts toward the cap: {v.get('state')} {v['head']['spent_usd']}",
+                  v.get("state") == "answering" and v["head"]["spent_usd"] > 0)
+
+
 # ---- 3.6.0.28 P1, builder S: the screen (routes/crew/plan/), pure parts in node, the rest as source facts -----------
 
 UI_SRC = Path(__file__).resolve().parent.parent / "halo_harness" / "studio" / "ui" / "src"
@@ -869,6 +974,8 @@ out.bad = [M.cleanGiven(r.questions[1], {pick: 2}), M.cleanGiven(r.questions[1],
 out.next = [M.nextOf(r, {q4: {pick: 0}}, 0), M.nextOf(r, {q5: {pick: 0}}, 2), M.nextOf(r, {q4: {pick: 0}, q5: {pick: 0}, q6: {pick: 0}}, 2)];
 out.drafts = M.draftsOf({...r, given: {q4: {pick: 0}, q5: {decide: true}}});
 const k = (key, mods = {}, n = 3, typing = false) => M.keyAction(key, mods, n, typing);
+out.can = [M.canEnough({state: 'stopped', round: null}), M.canEnough({state: 'stopped', round: r}),
+  M.canEnough({state: 'answering', round: r}), M.canEnough({state: 'done', round: r}), M.canEnough({state: 'asking', round: r})];
 out.keys = [k('1'), k('3'), k('4'), k('d'), k('D'), k('o'), k('ArrowDown'), k('ArrowUp'), k('Enter', {ctrl: true}),
   k('Enter', {meta: true}), k('Enter'), k('1', {ctrl: true}), k('2', {}, 3, true), k('Escape', {}, 3, true),
   k('Enter', {ctrl: true}, 3, true), k('w'), k('c')];
@@ -884,6 +991,11 @@ out.keys = [k('1'), k('3'), k('4'), k('d'), k('D'), k('o'), k('ArrowDown'), k('A
     ctx.check(f"a pick out of range, blank words, words over 1,000: none is an answer: {got.get('bad')}", got.get("bad") == [None, None, None])
     ctx.check(f"the focus goes to the next question with no answer, else Send (-1): {got.get('next')}", got.get("next") == [1, 0, -1])
     ctx.check(f"a stopped round's given fills the answers: {got.get('drafts')}", got.get("drafts") == {"q4": {"pick": 0}, "q5": {"decide": True}})
+    # The review (R3): a plan stopped before any round came (a first reply refused, failed or stopped) has nothing to
+    # finish from: Enough is not offered there (it did nothing); Ask again is the way on.
+    ctx.check(f"Enough is offered once a round has been asked, while it waits or stopped: {got.get('can')}",
+              got.get("can") == [False, True, True, False, False]
+              and 'v.state === "stopped" && canEnough(v) &&' in (PLAN_UI / "PlanRound.tsx").read_text(encoding="utf-8"))
     keys = got.get("keys") or []
     want = [{"kind": "pick", "i": 0}, {"kind": "pick", "i": 2}, None, {"kind": "decide"}, {"kind": "decide"}, {"kind": "words"},
             {"kind": "next"}, {"kind": "prev"}, {"kind": "send"}, {"kind": "send"}, None, None, None, {"kind": "leave"},
@@ -905,6 +1017,7 @@ out.states = [M.taskState({files: ['a.py'], check: 'pytest'}), M.taskState({file
   M.taskState({files: [], check: ''})];
 out.hover = M.taskHover({id: 't1', title: 'Read the feed', files: ['shop/feed.py'], check: 'pytest', needs: ['t0']});
 out.round = M.roundHead(2, 5, 'Scope, and what is out');
+out.row = M.rowHover({goal: 'a price list', state: 'stopped', round_n: 0, rounds_max: 5, depth: 'standard', updated: 86400});
 out.brief = M.headBrief([{key: 'model', text: 'Model: or:a/b'}, {key: 'spent', text: 'Spent on this plan: $0.0200'},
   {key: 'next', text: 'Next round: about $0.0100'}, {key: 'cap', text: 'Cap: $1.00 a plan'}, {key: 'read', text: 'not read'}]);
 """, "plannerWords.ts")
@@ -922,6 +1035,9 @@ out.brief = M.headBrief([{key: 'model', text: 'Model: or:a/b'}, {key: 'spent', t
     # Its model is the one it was started with, so the picker is a new plan's alone.
     ctx.check(f"an open plan's head in one line: the model, what it spent, the next call: {got.get('brief')!r}",
               got.get("brief") == "Model: or:a/b · Spent on this plan: $0.0200 · Next round: about $0.0100")
+    # The review (R8): the time in a plan's hover is the plan's last change of any kind, and says so.
+    ctx.check(f"a plan's hover names its last change, not an answer it may never have had: {got.get('row')!r}",
+              "\nlast change " in (got.get("row") or "") and "last answer" not in (got.get("row") or ""))
     talk = (PLAN_UI / "Planner.tsx").read_text(encoding="utf-8")
     ctx.check("an open plan draws the folded head, a new plan every line and the model's picker",
               "view ? <HeadFold head={head} /> : <><HeadLines head={head} /><ModelRow head={head} /></>" in talk)

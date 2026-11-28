@@ -7,7 +7,7 @@
 // stopped) shows the answers sent, not to be changed.
 import { useRef, type KeyboardEvent } from "react";
 import { Button, TextBox } from "../../../lib/ui";
-import { cleanGiven, keyAction, missing, nextOf, type Drafts } from "./planAnswers";
+import { canEnough, cleanGiven, keyAction, missing, nextOf, type Drafts } from "./planAnswers";
 import * as T from "./plannerWords";
 import { askAgain, sendAnswers, setAnswer, stopTurn, usePlanner } from "./planStore";
 import type { Given, Question, View } from "./planTypes";
@@ -97,7 +97,8 @@ export function PlanRound({ v }: { v: View }) {
   );
 }
 
-/** What runs now, or what happened, and the ways on: Stop while a call runs; Ask again or Enough once it stopped. Its
+/** What runs now, or what happened, and the ways on: Stop while a call runs; Ask again once it stopped, and Enough
+ *  when a round has been asked (planAnswers.canEnough: before any round there is nothing to finish from). Its
  *  row is kept (one control's height) in every state, so the round under it does not move when a call starts or ends. */
 export function TurnLine({ v }: { v: View }) {
   const busy = usePlanner((s) => s.busy);
@@ -106,12 +107,12 @@ export function TurnLine({ v }: { v: View }) {
       <span className="pl-turn-line" data-testid="plan-line" data-tone={v.state === "stopped" ? "warn" : undefined}>{v.line}</span>
       {v.state === "asking" && <Button onClick={() => void stopTurn()} disabled={!!busy} data-testid="plan-stop">{T.STOP}</Button>}
       {v.state === "stopped" && (
-        <>
-          <Button variant="primary" onClick={() => void askAgain()} disabled={!!busy} data-testid="plan-again"
-                  title="The same answers once more: a new call, its cost said above">{T.AGAIN}</Button>
-          <Button onClick={() => void sendAnswers(true)} disabled={!!busy} data-testid="plan-enough"
-                  title="Finish the plan from what is known, with no more calls">{T.ENOUGH}</Button>
-        </>
+        <Button variant="primary" onClick={() => void askAgain()} disabled={!!busy} data-testid="plan-again"
+                title="The same answers once more: a new call, its cost said above">{T.AGAIN}</Button>
+      )}
+      {v.state === "stopped" && canEnough(v) && (
+        <Button onClick={() => void sendAnswers(true)} disabled={!!busy} data-testid="plan-enough"
+                title="Finish the plan from what is known, with no more calls">{T.ENOUGH}</Button>
       )}
     </div>
   );

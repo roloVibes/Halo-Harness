@@ -15,6 +15,11 @@ export function cleanGiven(q: Question, g: Given | undefined): Given | null {
   return w && w.length <= WORDS_MAX ? { words: w } : null;
 }
 
+/** Enough finishes a plan from what is known: offered once a round has been asked, while it waits for answers or its
+ *  turn stopped. A plan stopped before any round came has nothing to finish from: Ask again is its way on. */
+export const canEnough = (v: { state: string; round: unknown }): boolean =>
+  (v.state === "answering" || v.state === "stopped") && !!v.round;
+
 /** The ids of the questions with no answer yet. */
 export const missing = (round: Round, drafts: Drafts): string[] =>
   round.questions.filter((q) => !cleanGiven(q, drafts[q.id])).map((q) => q.id);
