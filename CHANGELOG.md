@@ -8,6 +8,63 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.28] - unreleased
+
+Plan a project: Studio asks you about a project a few questions at a time and writes the plan beside the talk.
+
+### Added
+
+- **Plan a project** (Studio, Agents -> 2 · Workflows, the button at the top of the list). Say what you want to
+  build; the planner asks in rounds of 3 to 5 questions, grouped by topic: the goal and who it is for, scope and
+  what is out, constraints and data, interfaces and the quality bar, risks and what done means. Each question
+  comes with 2 to 4 answers, the recommended one first, and one line on why the answer matters. Answer with a
+  click or a key, in your own words, or with "You decide" (the recommended answer is kept as an assumption).
+  "Enough" ends the interview at any round: the plan is finished from what is known, and what was not answered
+  is listed as open. The same question is never asked twice, whatever the model repeats.
+- **The plan builds beside the talk**: the goal and who it is for, principles, what is in and out of scope, each
+  decision with the answers that were offered and why it mattered, small tasks each with its files and how it
+  is checked, risks, open questions, assumptions, and what done means. A placeholder ("TBD", "to be decided",
+  an empty check) is never taken as content: the plan's own "What the plan still lacks" list names it. The plan
+  does not only grow: the model takes a line or a task out again when your answer settled it or it says it
+  better; a question you left unanswered stays in the open list whatever the model sends.
+- **You see what it costs before anything runs.** The planner has no default model: until you pick one from
+  your models (the pick saves itself as `studio.planner.model`) nothing is called. Before the first question
+  the page says the model, what this plan has spent, roughly what the next round costs ("free (local)" for a
+  local model; "unknown", never $0, when Halo knows no price), the cap, the depth and where the files go.
+  `studio.planner.cap_usd` (default 1.00) is what ONE plan may spend: at the cap nothing more is called and
+  one line says so. The builder box and its day cap are untouched. Once a plan is open those facts are one
+  line (the model, what the plan has spent, the next call's cost) so the questions are what the page shows; a
+  click on the line shows every fact again. A plan keeps the model it was started with.
+- **Depth**: quick (one round), standard (about five), deep (about eight).
+- **A local model is asked the way your session asks it.** Every call of a plan carries the window your own
+  session asks for that model, so the model is not loaded a second time at another window. Before you start,
+  the page says whether the model is loaded now and at which window, or that the first question loads it, or
+  that another model is loaded and may be unloaded. When the model's window holds fewer rounds than the depth,
+  the page says how many before the first call; a record that no longer fits is never sent cut.
+- **Where it is written.** `<project>/.halo/plans/<name>/plan.yaml` and a `plan.md` made from it. The first
+  time, a `.halo/plans/.gitignore` keeps plans out of git: delete that file to keep them in git. The talk (the
+  rounds as asked and answered) is kept in Halo's home; the plan's files hold your goal and what you chose or
+  typed. In your home folder, or in a folder you have not trusted, nothing is written into the folder: the
+  plan goes under Halo's home and the page says where.
+- **Stop, close, come back.** A round's call has a Stop; closing Studio ends the wait; the same plan is there
+  at the same question when you open it again, your answers kept ("Ask again" sends them once more). A reply
+  that is cut off, put in a code block, wrapped in other words or sent twice is read and mended, or refused
+  whole: the plan stays as it was and one line says what happened.
+- `docs/PLANNER.md`, and a `plan` step in the real-use check (Studio killed during a planner call and started
+  again: the same question, the files there, nothing left running).
+
+### Not in this release
+
+- The planner has not read your project (the page says so: it asks). A review of the plan, an orchestration
+  proposed from it and Run from a plan are the next rounds. What an ordinary session's model is sent does not
+  change, and nothing of this opens by itself.
+
+### Not verified in the making
+
+- No planner turn on a real LOCAL model (the build machine's Ollama was not running). Two short interviews on a
+  real cloud model were run by hand (three calls each): the replies read as rounds and the plan filled. The
+  page was driven in headless Chrome on Linux only; a browser on Windows or macOS was not.
+
 ## [3.6.0.27] - 2026-11-28
 
 A hand-out no longer makes your local model load twice, and Claude Code is told what is loaded before it asks.
