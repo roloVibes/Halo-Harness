@@ -33,6 +33,7 @@ export type HostCard = {
   users: { from: string | null; calls: number }[]; finding: string | null; findings: number;
   plan: { says: string; fits_now: boolean | null; chosen: PlanChoice | null } | null; models: string[]; controls: Controls;
   managed?: Managed; // 3.3.5.0 R5: a server Halo started (source "managed server")
+  cut_off?: string[]; // 3.6.0.27 W: a measurement of this server that was cut off (providers/ollama_measure_guard.cut_off)
   /** 3.3.6.0 R3 (ollama_steward/log_status.py): is its server log live, the path, the tail command. */
   log?: { state: string; line: string; path: string; why: string; debug: boolean; tail_cli: string; rung: string } | null;
   host?: HostBlock | null; // 3.3.7.0 R1: the paired halo host that serves it (ollama_steward/host_reads.host_block)

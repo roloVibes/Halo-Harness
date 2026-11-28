@@ -295,7 +295,9 @@ def same(c, rig, rows: Rows, a: str, b: str) -> dict:
     a_raced = bool(c.js("""window.__sameAt != null && window.__jb.fct.some((f) => f.t >= window.__sameT0
       && f.t < window.__sameAt && f.n.includes('shop'))"""))
     two = one.replace("lines:\n", "- {id: extra2, agent: writer}\nlines:\n") + "- {from: main, to: extra2, when: always}\n"
-    _body(rig, "shop", two)  # a plain write, as the Write tool makes: Studio's watcher sends files_changed
+    # a plain write, as the Write tool makes: Studio's watcher sends files_changed (3.6.0.27 W: the box's 10 s are
+    # counted from the watcher's notice, never from the write, so a slow watcher poll is not the page's fault)
+    _told(rig, "shop", lambda: _body(rig, "shop", two))
     b_ok = _wait(c, f"!!{Q}('[data-testid=session-lit-map] [data-box=extra2]')", 10)
     b = c.js(f"""(() => ({{ n: {BOXES}.length, isNew: !!{Q}('[data-box=extra2][data-new]'),
       tag: !!{Q}('[data-box=extra2] [data-testid=session-map-new]'), word: {WORD}?.textContent ?? null }}))()""")

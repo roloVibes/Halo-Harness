@@ -132,13 +132,18 @@ set guest.hand_out off` and the same restart. `off` and `local` are the only val
 
 The tools Claude Code then sees (named `mcp__plugin_halo-guest_halo-guest__<tool>`):
 
-- `halo_models`: your local models Halo may use, with what Halo knows of each (window, measured speed and cold load,
-  tool calling, the tuner's guide line marked as the tuner's); what is not known says so.
-- `halo_hand_out`: one task (a goal, up to 10 acceptance checks, up to 50 files, a model, a mode, the caps); it answers
-  when the job ends (`wait: false`: a job id at once).
+- `halo_models`: your local models Halo may use, with what Halo knows of each (the trained and the verified window,
+  measured speed and cold load, tool calling, the tuner's guide line marked as the tuner's) and `loaded_now`: the window
+  the server has it loaded at now (`{"window": N}`), `false` when it is not loaded, "not known" when the server's loaded
+  list could not be read (one read per host per call); each host's block names everything loaded there (name and
+  window). Neither trained nor verified window is the one a hand-out asks (below). What is not known says so.
+- `halo_hand_out`: one task (a goal, up to 10 acceptance checks, up to 50 files, a model, a mode, the caps, `load`); it
+  answers when the job ends (`wait: false`: a job id at once).
 - `halo_job`: a job's state, step, turns, tokens and minutes.
 - `halo_job_result`: its answer text (in parts of 20,000 characters), its answer to each check (or "not answered"),
-  what it was denied, turns, tokens and cost.
+  what it was denied, turns, tokens, cost, and `server`: the window the worker's calls carried, whether the model "was
+  loaded" before, was "loaded in N s" (the server's own load time) or "not known", and with `load: true` what was
+  loaded before it.
 - `halo_job_stop`: stop a job.
 
 **Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has **no key**, in its entry
@@ -148,7 +153,20 @@ single-label or `.local` name, or an entry you marked `offline_ok`).
 Anything else (an `hf:`, `or:`, `ant:`, `dbx:`, `local:` or `oai:` model, a Claude model, a keyless host on a public
 address) is refused with one line that names the allowed ones.
 With no model named, Halo's default model is taken when it is one of these. Before a start Halo reads the host's
-model list once: "does not answer" and "is not on <host>" are said before anything starts.
+model list once: "does not answer" and "is not on <host>" are said before anything starts. The host is the one your
+own session in that folder would call: with no `ollama.hosts` entry, `OLLAMA_HOST` from a settings `env` block
+included; the worker (which reads no settings file) is given that same address.
+
+**Its window, and your loaded model**: before a start Halo also reads the host's loaded list once. When the model is
+loaded at a window that holds the task, the worker uses that window: nothing loads again. When it is not loaded, the
+worker asks the window a Halo session of yours asks first on that model and host (for the window rules a worker is a
+session of many turns), so one load serves both, and its reply's room is that window's. When another model is loaded
+there and this one is not, nothing starts: one line says which is loaded (and its window), that loading this one may
+unload it (an idle one) or wait behind it (a busy one), and that a session using it then waits for it to load again;
+the ways on are to hand the task to the loaded model (its ref) or to call again with `load: true`, which starts it.
+With no model named and Halo's default not loaded, a loaded model of that host is taken first (the server's order).
+When the list cannot be read the job starts, and its result says "not known". A worker's calls feed the same window
+records (`ollama-fit.json`) and traffic counts as your sessions' calls do.
 
 **What a worker may do**: in mode `none` it has no tools and answers from what it was sent; in mode `read_only` its
 only tools are Read, Grep and Glob, held to the session's project folder whatever the path or pattern (a read anywhere
@@ -178,8 +196,9 @@ your `~/.claude` goes into it. In `read_only` the files it reads in the project 
 tokens show; every other row of the Claude Code session stays watch only), a cancel of the call in Claude Code, `halo
 stop`, or the session's end. A stop asks the agent to end at its next step, then ends its process.
 
-**Caps**: 12 turns (up to 40), 10 minutes of wall clock (up to 60), two jobs at once per session and one per host; a
-third is refused (no queue). A job that hits a cap answers `stopped` with what it had.
+**Caps**: 12 turns (up to 40), 10 minutes of wall clock (up to 60; the model's load and any wait at the server count
+in it), two jobs at once per session and one per host; a third is refused (no queue). A job that hits a cap answers
+`stopped` with what it had.
 
 **What is kept**: each job's record and result, in the bridge's memory and in `~/.halo/run/guest/<pid>.job.<id>.json`
 (yours alone) while the session lives, and beside it the job's own folder (`<pid>.job.<id>.plans/`: plan mode's plan
@@ -195,8 +214,10 @@ the worker watches the bridge and ends within two seconds of it going. `halo ps`
 hand-out"); Studio draws it under the session's main and not as a session of its own while that session lives (a
 worker whose session is gone shows as a session, so it can be stopped).
 
-**Limits**: a job does not outlive its session (no resume); Claude Code
-does not document which sub-agent made an MCP call: the worker goes under that sub-agent only when the hook line of
+**Limits**: Halo cannot see whether a loaded model is busy (a hand-out with `load: true` may wait behind it). On a
+network host with an `ssh:` entry and no measured window, a worker chooses its window without the card's memory
+(`--offline` turns that probe off), so it can differ from your session's. A job does not outlive its session (no
+resume); Claude Code does not document which sub-agent made an MCP call: the worker goes under that sub-agent only when the hook line of
 the call (same tool, same arguments, close in time) is the only one, else under main.
 
 ## Not in this release

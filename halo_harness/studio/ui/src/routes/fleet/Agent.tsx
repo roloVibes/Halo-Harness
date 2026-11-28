@@ -39,14 +39,19 @@ function Head({ r }: { r: AgentRef }) {
   return (
     <header className="fa-head">
       <div className="fa-head-row">
-        <span className="og-badge mono" data-state={a.state === "running" ? "running" : a.state === "done" ? "finished" : a.state === "failed" || a.state === "stopped" ? "stopped" : a.state === "waiting" || a.state === "paused" ? "interrupted" : "none"}>
-          {String(a.state || "?").toUpperCase()}
+        {/* 3.6.0.27 W: the pill, the name and the role keep one line (the pill never clips, the name keeps the room
+            left); Watch and the cost go together to the line below when the row is short */}
+        <span className="fa-head-lead">
+          <span className="og-badge mono" data-state={a.state === "running" ? "running" : a.state === "done" ? "finished" : a.state === "failed" || a.state === "stopped" ? "stopped" : a.state === "waiting" || a.state === "paused" ? "interrupted" : "none"}>
+            {String(a.state || "?").toUpperCase()}
+          </span>
+          <b className="fa-name">{a.name || a.agent_id}</b>
+          {a.role && a.role !== a.name && <span className="og-chip mono">{a.role}</span>}
         </span>
-        <b className="fa-name">{a.name || a.agent_id}</b>
-        {a.role && a.role !== a.name && <span className="og-chip mono">{a.role}</span>}
-        <span className="spacer" />
-        {isLive(a) && here && <WatchInSession agent={r.key} testid="roles-watch-session" />}
-        <span className="mono fa-cost" title="what it has cost so far">{agentCost(s, a.cost_usd, a)}</span>
+        <span className="fa-head-end">
+          {isLive(a) && here && <WatchInSession agent={r.key} testid="roles-watch-session" />}
+          <span className="mono fa-cost" title="what it has cost so far">{agentCost(s, a.cost_usd, a)}</span>
+        </span>
       </div>
       <div className="fa-meta mono muted">
         {h.name || h.id.slice(0, 8)} · {short(sessionTitle(s), 28)} · {a.model || "model ?"}

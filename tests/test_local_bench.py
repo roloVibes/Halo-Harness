@@ -353,6 +353,64 @@ def test_one_sweep_per_server_and_the_record_keyed_by_digest_and_server(ctx: Ctx
         ctx.check(f"another server version: the kept sweep is not used, got {_ws(fresh)}", _ws(fresh)[0] == 49152)
 
 
+def _dead_pid() -> int:
+    """The pid of a child this test started and that has ended (it ran a no-op)."""
+    import subprocess
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait(60)
+    return proc.pid
+
+
+@test
+def test_a_measurement_cut_off_is_told_once_by_the_next_halo_and_its_old_record_goes_silently(ctx: Ctx):
+    """3.6.0.27 W ruling 9: a guard left without its end (Halo killed: `__exit__` never ran) leaves its record with
+    what was loaded before; while its pid lives and its lock is held it is never called cut off; its pid dead and its
+    lock free, the next read says ONE line while it is younger than the keep-alive; older, the read removes it and
+    says nothing. Nothing is loaded or unloaded by the read."""
+    import json
+    import time
+    from halo_harness.providers import ollama_measure_guard as G
+    from tests.helpers.mock_ollama import partial_offload_ps_entry
+    with BenchRig(["sw-up:8b"]) as rig:
+        rig.mock.ps_response = {"models": [partial_offload_ps_entry("bn-other:1b", size=2 ** 30, size_vram=2 ** 30,
+                                                                     context_length=8192)]}
+        g = G.measuring(rig.host, "sw-up:8b", rig.state)
+        g.__enter__()
+        info = G.lock_path(rig.state, rig.host).with_suffix(".json")
+        try:
+            rec = json.loads(info.read_text(encoding="utf-8"))
+            ctx.check(f"the record names the host, the model, its start, its pid and what was loaded before: {rec}",
+                      g.ok and rec["model"] == "sw-up:8b" and rec["host"] == rig.host.name and rec["url"] == rig.host.url
+                      and rec["before"] == {"bn-other:1b": 8192} and rec["pid"] > 0 and rec["keep_s"] >= 600)
+            ctx.check("a live measurement (its lock held, its pid alive) is never called cut off",
+                      G.cut_off(rig.state) == [] and info.exists())
+            rec["pid"] = _dead_pid()
+            info.write_text(json.dumps(rec), encoding="utf-8")
+            ctx.check("its lock still held: not called cut off", G.cut_off(rig.state) == [] and info.exists())
+        finally:
+            from halo_harness.filelock import _unlock
+            _unlock(g._fh)  # what the OS does when the measuring process dies: the lock is free, the record stays
+            g._fh.close()
+        seen = len(rig.mock.requests)
+        at = rec["at"]
+        clock = lambda t: time.strftime("%H:%M", time.localtime(t))  # noqa: E731
+        want = (f"a measurement of sw-up:8b on {rig.host.name} was cut off (it started at {clock(at)}): sw-up:8b may "
+                f"stay loaded there with every layer on the card until about {clock(at + rec['keep_s'])} (`halo local "
+                f"unload sw-up:8b --host {rig.host.name}` takes it off now); bn-other:1b was loaded before it and load "
+                f"again on next use (`halo local warm <model> --host {rig.host.name}` loads one now)")
+        got = G.cut_off(rig.state, now=at + 60)
+        ctx.check(f"pid dead, lock free, younger than the keep-alive: one line, got {got}", got == [want] and info.exists())
+        ctx.check("the same for that server's card (by its url); another server's: nothing",
+                  G.cut_off(rig.state, rig.host.url, now=at + 60) == [want]
+                  and G.cut_off(rig.state, "http://127.0.0.1:1", now=at + 60) == [])
+        ctx.check("the read loads and unloads nothing", len(rig.mock.requests) == seen)
+        ctx.check("older than the keep-alive: nothing said, the record removed",
+                  G.cut_off(rig.state, now=at + rec["keep_s"] + 1) == [] and not info.exists())
+        ctx.check("the keep-alive: the sweep's 10 minutes, a host's longer one, forever a day",
+                  [G.keep_s(type("H", (), {"keep_alive": k})()) for k in (None, "5m", "30m", "2h", "-1", "90")]
+                  == [600, 600, 1800, 7200, G.FOREVER_S, 600])
+
+
 @test
 def test_a_model_that_does_not_load_is_no_fit_reading(ctx: Ctx):
     from halo_harness.providers.ollama_calibrate import has_calibration_entry

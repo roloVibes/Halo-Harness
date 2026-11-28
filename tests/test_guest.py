@@ -1033,12 +1033,15 @@ def test_a_third_job_and_a_second_on_one_host_are_refused_with_one_line(ctx: Ctx
             mock.stop()
 
 
-def _run_job(home: Path, args: dict, *steps, seconds: float = 120.0, setup=None, quiet_net: bool = True):
-    """One hand-out run in THIS process (the worker a real `halo -p` child of the test) against the mock."""
-    mock = _mock(*steps)
+def _run_job(home: Path, args: dict, *steps, seconds: float = 120.0, setup=None, quiet_net: bool = True, mock=None,
+             host=None):
+    """One hand-out run in THIS process (the worker a real `halo -p` child of the test) against the mock (`mock`: the
+    test's own, left running; `host`: more fields of the host entry)."""
+    own = mock is None
+    mock = _mock(*steps) if own else mock
     jobs = job = None
     try:
-        _write_config(home, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}]})
+        _write_config(home, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True, **(host or {})}]})
         project = home / "proj"
         project.mkdir(exist_ok=True)
         (project / "a.txt").write_text("alpha\n", encoding="utf-8")
@@ -1055,7 +1058,8 @@ def _run_job(home: Path, args: dict, *steps, seconds: float = 120.0, setup=None,
     finally:
         if job is not None and not job.done.is_set():
             job.end_hard()
-        mock.stop()
+        if own:
+            mock.stop()
 
 
 @test
@@ -1131,6 +1135,192 @@ def test_read_only_runs_no_command_reads_no_login_and_writes_nothing_under_claud
         p = job.packet()
         ctx.check(f"the packet says done with the text: {p['state']}, {p['summary']!r}",
                   p["state"] == "done" and "did not read" in p["summary"])
+
+
+CAP = 32768  # 3.6.0.27 W: the host entry's max_ctx, the window a session of more turns asks (the ladder: 8,192, 16,384)
+LOAD_NS = 1_500_000_000  # the server's own load time of a call that loaded the model (the mock's answer carries it)
+FIRST_BYTES = {"none": 2600, "read_only": 5600}  # ruling 7's budget for a worker's first request (the body's JSON bytes)
+
+
+def _answer(handler, body):
+    """A worker's turn on the mock: with tools and no tool result yet, one Read of a.txt; else a plain answer that
+    carries the server's load time when it loaded the model."""
+    from tests.helpers.mock_ollama import _finish_chat
+    msgs = (body or {}).get("messages") or []
+    if (body or {}).get("tools") and not any(m.get("role") == "tool" for m in msgs):
+        _finish_chat(handler, _tool("Read", file_path="a.txt"))
+        return
+    _finish_chat(handler, [{**_said("done")[0], "load_duration": LOAD_NS}])
+
+
+def _answering(**ps):
+    """The mock with `_answer` for both its models and `ps` as its loaded list (model -> window); a load of a model
+    not listed makes /api/ps name it at the window its call asked."""
+    from tests.helpers.mock_ollama import MockUpstream, partial_offload_ps_entry
+    mock = MockUpstream(scenarios={"qwen3:30b": _answer, "gpt-oss:20b": _answer}).start()
+    mock.ps_response = {"models": [partial_offload_ps_entry(m, size=2 ** 30, size_vram=2 ** 30, context_length=w) for m, w in ps.items()]}
+    mock.load_delay_s.update({"qwen3:30b": 0, "gpt-oss:20b": 0})
+    return mock
+
+
+def _bodies(mock, since: int = 0) -> list:
+    return [r.get("body") or {} for r in mock.requests[since:] if r.get("path") == "/api/chat"]
+
+
+def _ctx(body: dict):
+    return (body.get("options") or {}).get("num_ctx")
+
+
+def _session_first_ctx(home: Path, mock, model: str = "ol:qwen3:30b@mine"):
+    """The first `num_ctx` a session of MORE turns (`--input-format stream-json`: the window rules of the terminal app
+    and Studio) asks on the same mock and home: the worker's own command line without the worker's mark."""
+    import uuid
+    from halo_harness.guest import WORKER_MARK
+    from halo_harness.guest.hand_out import argv_of, worker_env
+    folder = home / "session-plans"
+    folder.mkdir(exist_ok=True)
+    argv = argv_of(model, home / "proj", 2, "none", folder, uuid.uuid4().hex)
+    argv[argv.index("--output-format") + 1] = "stream-json"
+    argv += ["--input-format", "stream-json", "--verbose"]
+    with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1", PYTHONPATH=str(REPO)):
+        env = {k: v for k, v in worker_env(os.environ, folder).items() if k != WORKER_MARK}
+    env["PYTHONIOENCODING"] = "utf-8"
+    seen = len(mock.requests)
+    line = json.dumps({"type": "user", "message": {"role": "user", "content": "Say hi"}}) + "\n"
+    subprocess.run(argv, input=line.encode("utf-8"), capture_output=True, timeout=180, cwd=str(home / "proj"), env=env)
+    got = _bodies(mock, seen)
+    return _ctx(got[0]) if got else None
+
+
+@test
+def test_a_worker_asks_the_window_his_session_would_so_his_model_loads_once(ctx: Ctx):
+    """3.6.0.27 W rulings 1 and 7: the model NOT loaded, a worker's first request carries the window a session of
+    more turns asks first on the same mock and home (the cap; one load serves both), never a ladder step; read_only's
+    second call carries the same; loaded at a window that holds the task, that window in every call. And the size of
+    a worker's first request in each mode, against a stated budget."""
+    with _Home() as home:
+        mock = _answering()
+        try:
+            job, why, _m = _run_job(home.path, {"goal": "Say hi", "mode": "none"}, mock=mock, host={"max_ctx": CAP})
+            none = _bodies(mock)
+            mock._loads.clear()  # nothing loaded again for the session
+            session = _session_first_ctx(home.path, mock)
+            ctx.check(f"a session of more turns asks the cap first: {session}", session == CAP)
+            ctx.check(f"none, not loaded: the worker's first request asks what the session asks ({_ctx(none[0]) if none else None})",
+                      job is not None and none and _ctx(none[0]) == session)
+            size = len(json.dumps(none[0])) if none else 0
+            ctx.check(f"none: the first request is {size:,} bytes (budget {FIRST_BYTES['none']:,}), num_ctx {CAP:,}",
+                      0 < size <= FIRST_BYTES["none"])
+            mock._loads.clear()
+            seen = len(mock.requests)
+            job, why, _m = _run_job(home.path, {"goal": "Read a.txt", "mode": "read_only"}, mock=mock, host={"max_ctx": CAP})
+            calls = _bodies(mock, seen)
+            ctx.check(f"read_only, not loaded: two calls, both at the session's window: {[_ctx(b) for b in calls]}",
+                      job is not None and len(calls) == 2 and all(_ctx(b) == session for b in calls))
+            size = len(json.dumps(calls[0])) if calls else 0
+            ctx.check(f"read_only: the first request is {size:,} bytes (budget {FIRST_BYTES['read_only']:,}), "
+                      f"num_ctx {CAP:,}, three tools", 0 < size <= FIRST_BYTES["read_only"] and len(calls[0]["tools"]) == 3)
+        finally:
+            mock.stop()
+        mock = _answering(**{"qwen3:30b": 16384})
+        try:
+            job, why, _m = _run_job(home.path, {"goal": "Read a.txt", "mode": "read_only"}, mock=mock, host={"max_ctx": CAP})
+            calls = _bodies(mock)
+            ctx.check(f"loaded at 16,384, which holds the task: that window in every call: {[_ctx(b) for b in calls]}",
+                      job is not None and len(calls) == 2 and all(_ctx(b) == 16384 for b in calls))
+            p = job.packet() if job else {}
+            ctx.check(f"the packet: the window the calls carried, the model was loaded: {p.get('server')}",
+                      p.get("server") == {"window": 16384, "model_was": "was loaded"})
+        finally:
+            mock.stop()
+
+
+@test
+def test_the_worker_calls_the_server_the_bridge_checked_whatever_its_own_env_names(ctx: Ctx):
+    """3.6.0.27 W ruling 2: no `ollama.hosts` entry, a settings `env` block names the mock, the process env another
+    port: halo_models lists the mock's models and the worker's calls reach the mock, never the other one (the worker
+    reads no settings layer: the bridge gives it the URL it checked)."""
+    with _Home() as home:
+        mock, other = _answering(), _answering()
+        try:
+            _write_config(home.path)
+            (home.path / ".claude").mkdir(exist_ok=True)
+            (home.path / ".claude" / "settings.json").write_text(json.dumps({"env": {"OLLAMA_HOST": mock.base_url}}),
+                                                                 encoding="utf-8")
+            project = home.path / "proj"
+            project.mkdir()
+            with _Env(OLLAMA_HOST=other.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1",
+                      PYTHONPATH=str(REPO), CLAUDE_CONFIG_DIR=None):
+                from halo_harness.guest import hand_out as H
+                rows = H.models(home.path / ".halo", H.env_of(project))["models"]
+                jobs = _hand_outs(home.path, project)
+                job, why = jobs.start({"goal": "Say hi", "mode": "none", "model": "ol:qwen3:30b"})
+                if job is not None:
+                    job.done.wait(120)
+            ctx.check(f"halo_models lists the host the settings name: {[r['ref'] for r in rows]}",
+                      sorted(r["ref"] for r in rows) == ["ol:gpt-oss:20b", "ol:qwen3:30b"])
+            ctx.check(f"started ({why}) and done ({job and job.state})", job is not None and job.state == "done")
+            ctx.check("the worker's call reached the server the bridge checked", len(_bodies(mock)) == 1)
+            ctx.check(f"nothing reached the other port: {[r.get('path') for r in other.requests]}", not other.requests)
+        finally:
+            mock.stop()
+            other.stop()
+
+
+@test
+def test_halo_models_says_what_is_loaded_and_a_hand_out_never_loads_over_another_unasked(ctx: Ctx):
+    """3.6.0.27 W rulings 3, 4 and 5: `loaded_now` per row and the host's block; another model loaded and the asked one
+    not: refused with one line, nothing started; `load: true` starts it and its packet says what was loaded before;
+    with no model given the loaded one is taken; the read failed: "not known", and it starts."""
+    with _Home() as home:
+        mock = _answering(**{"gpt-oss:20b": 65536})
+        try:
+            from halo_harness.guest import hand_out as H
+            _write_config(home.path, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}]})
+            got = H.models(home.path / ".halo")
+            rows = {r["ref"]: r["loaded_now"] for r in got["models"]}
+            ctx.check(f"loaded_now: the window the server says, false when not loaded: {rows}",
+                      rows == {"ol:qwen3:30b@mine": False, "ol:gpt-oss:20b@mine": {"window": 65536}})
+            ctx.check(f"the host block names what is loaded there, nothing else: {got['hosts']}",
+                      got["hosts"] == [{"host": "mine", "loaded_now": [{"model": "gpt-oss:20b", "window": 65536}]}])
+            jobs = _hand_outs(home.path, home.path)
+            seen = len(mock.requests)
+            job, why = jobs.start({"goal": "Say hi", "mode": "none", "model": "ol:qwen3:30b@mine"})
+            want = ("gpt-oss:20b is loaded on mine at a 65,536 window: loading qwen3:30b there may unload it or wait "
+                    "behind it, and a session using it then waits for it to load again: nothing was started (hand the "
+                    "task to ol:gpt-oss:20b@mine, or call again with load: true)")
+            ctx.check(f"refused with the one line, got {why!r}", job is None and why == want)
+            ctx.check("nothing started: no job, no worker, no chat", not jobs.jobs and not _workers()
+                      and not _bodies(mock, seen))
+            job, why, _m = _run_job(home.path, {"goal": "Say hi", "mode": "none", "load": True}, mock=mock)
+            p = job.packet() if job else {}
+            ctx.check(f"load true: started, and the packet says what happened on the server: {p.get('server')}",
+                      job is not None and job.state == "done" and p.get("server", {}).get("model_was") == "loaded in 1.5 s"
+                      and isinstance(p["server"].get("window"), int)
+                      and p["server"].get("loaded_before") == [{"model": "gpt-oss:20b", "window": 65536}])
+            mock._loads.clear()
+            _write_config(home.path, model="ol:qwen3:30b@mine",
+                          ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}]})
+            with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1",
+                      PYTHONPATH=str(REPO)):
+                job, why = jobs.start({"goal": "Say hi", "mode": "none"})
+                if job is not None:
+                    job.done.wait(120)
+            ctx.check(f"no model given: the loaded one is taken ({why}), {job and job.model}",
+                      job is not None and job.model == "ol:gpt-oss:20b@mine" and job.state == "done"
+                      and job.packet()["server"] == {"window": 65536, "model_was": "was loaded"})
+            mock._loads.clear()
+            mock.load_delay_s.clear()
+            mock.ps_response = {"error": "no list"}
+            got = H.models(home.path / ".halo")
+            ctx.check(f"the read failed: not known, row and host: {got['hosts']}",
+                      got["hosts"] == [{"host": "mine", "loaded_now": "not known"}]
+                      and all(r["loaded_now"] == "not known" for r in got["models"]))
+            job, why, _m = _run_job(home.path, {"goal": "Say hi", "mode": "none", "model": "ol:qwen3:30b@mine"}, mock=mock)
+            ctx.check(f"the read failed: started, the packet says not known: {job and job.packet().get('server')}",
+                      job is not None and job.state == "done" and job.packet()["server"]["model_was"] == "not known")
+        finally:
+            mock.stop()
 
 
 def _files(root: Path) -> dict:

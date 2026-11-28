@@ -1919,8 +1919,11 @@ def run_print_mode(
     )
     session, frozen_registry, model_ref = (build.session, build.tool_registry, build.model_ref)
     # 3.6.0.0 R8 fix pass S4: a stream-json run takes more turns (a local model loads once, at its largest window);
-    # one prompt is a one-shot run (it asks for what that prompt needs)
-    session.many_turns = input_format == "stream-json"
+    # one prompt is a one-shot run (it asks for what that prompt needs). 3.6.0.27 W: a hand-out's worker is a session of
+    # many turns too (up to 40 in read_only): it asks the window his own session would, so his model loads once
+    import os as _os
+    from halo_harness.guest import WORKER_MARK
+    session.many_turns = input_format == "stream-json" or _os.environ.get(WORKER_MARK) == "1"
     mcp_manager, resolved_mode, session_log = build.mcp_manager, build.resolved_mode, build.session_log
     _pre_existing_log, _pre_existing_log_size = build.pre_existing_log, build.pre_existing_log_size
     family = model_family(model_ref.model)

@@ -63,7 +63,7 @@ def is_local_model_ref(ref: "ModelRef") -> bool:
     return ref.provider == "ollama" or (ref.provider == "huggingface" and ref.local)
 
 
-def is_own_local_ref(ref: "ModelRef") -> bool:
+def is_own_local_ref(ref: "ModelRef", env: Optional[dict] = None) -> bool:
     """3.6.0.26 H (a Claude Code hand-out, guest/hand_out.py): local AND his own -- `hf:local`/`hf:mlx`, or an `ol:` ref
     whose host entry carries no `api_key` (an entry with a key is an account somewhere, e.g. Ollama Cloud: an `ol:`
     prefix is a provider kind, not proof of his machine). A host name that is not configured: False. "A key" is also one
@@ -72,13 +72,14 @@ def is_own_local_ref(ref: "ModelRef") -> bool:
     coordinator's ruling): OLLAMA HOSTS ONLY (`hf:local`/`hf:mlx` are not: a worker under --offline cannot start their
     server), and the host's URL must pass the same "local" test --offline applies (providers.http.is_local_host:
     loopback, a private address, a single-label or `.local` name, an `offline_ok` entry) -- a keyless host on a public
-    address is not his machine either."""
+    address is not his machine either. 3.6.0.27 W: `env` (default this process's) is the one the host is resolved
+    with (the hand-out bridge passes his session's: guest/hand_out.env_of)."""
     if ref.provider != "ollama":
         return False
     import urllib.parse
     from halo_harness.providers.http import is_local_host
     from halo_harness.providers.ollama import resolve_ollama_host
-    host = resolve_ollama_host(ref.host)
+    host = resolve_ollama_host(ref.host, env)
     if host is None or host.api_key:
         return False
     if not is_local_host(urllib.parse.urlparse(host.url or "").hostname, offline_ok=bool(getattr(host, "offline_ok", False))):

@@ -5,9 +5,14 @@
 
 .fa { height: 100%; min-height: 0; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: 8px; }
 .fa-head { display: grid; gap: 3px; }
-.fa-head-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.fa-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fa-cost { font-size: 13px; color: var(--text); }
+/* 3.6.0.27 W: the row wraps between its two groups only: the lead (pill, name, role) shrinks only by its name; the end
+   (Watch in Session, the cost) never shrinks and drops to the line below as one when the row is short */
+.fa-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.fa-head-lead { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.fa-head-lead > .og-badge, .fa-head-lead > .og-chip { flex: none; }
+.fa-head-end { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; white-space: nowrap; }
+.fa-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fa-cost { font-size: 13px; color: var(--text); white-space: nowrap; }
 .fa-meta { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fa-task { font-size: 13px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 10px; background: var(--bg-2); }
 .fa-task summary { cursor: pointer; color: var(--muted); font-size: 12px; }

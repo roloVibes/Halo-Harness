@@ -126,6 +126,7 @@ export function HostCard({ h, fits }: { h: Host; fits: Record<string, Fit> }) {
         <div className="mono muted lc-host-line" data-testid="local-host-log" data-state={h.log.state}
              title={[h.log.why, h.log.tail_cli].filter(Boolean).join("\n") || "the server log (Local -> Logs)"}>log: {h.log.line}</div>
       )}
+      {(h.cut_off ?? []).map((l) => <div key={l} className="mono lc-host-line" data-testid="local-host-cut-off" role="note">{l}</div>)}
       <Managed h={h} />
       {card.length > 0 && <div className="mono muted lc-host-card" data-testid="ollama-card" title={h.card_lines.join("\n")}>{card.map((l) => <div key={l}>{l}</div>)}</div>}
       {(h.source === "configured" || !!h.host) && <HostWarm name={h.name} loadedKey={h.loaded.map((m) => m.model).join(",")} />}

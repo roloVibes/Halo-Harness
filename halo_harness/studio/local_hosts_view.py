@@ -150,7 +150,17 @@ def _configured(h: dict, host_obj, users: dict) -> dict:
             "models": names, "log": _log(host_obj),
             "controls": controls(h["url"], h["name"], h["served_here"], quiet=silent(h.get("card")),
                                  configured_ollama=host_obj is not None and kind_of(host_obj) == KINDS["ollama"]),
-            "host": None if h["served_here"] else host_block(h["url"])}
+            "host": None if h["served_here"] else host_block(h["url"]), "cut_off": _cut_off(h["url"])}
+
+
+def _cut_off(url: str) -> list:
+    """3.6.0.27 W: the line of a measurement of this server that was cut off (providers/ollama_measure_guard.cut_off)."""
+    try:
+        from halo_harness.config.paths import bridge_home
+        from halo_harness.providers.ollama_measure_guard import cut_off
+        return cut_off(bridge_home(), url)
+    except Exception:
+        return []
 
 
 def _log(host_obj) -> Optional[dict]:

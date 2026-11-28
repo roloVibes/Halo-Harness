@@ -43,6 +43,108 @@ def _resident(host) -> "Optional[dict]":
     return {str(r.get("model") or r.get("name")): r.get("context_length") for r in rows if r.get("model") or r.get("name")}
 
 
+KEEP_S = 600  # the sweep's keep-alive (providers/local_bench.KEEP, "10m"); a host's own longer keep_alive wins
+FOREVER_S = 24 * 3600  # a host that keeps a model "forever" (-1): the record is told for a day, then removed
+_UNIT = {"s": 1, "m": 60, "h": 3600}
+
+
+def keep_s(host) -> int:
+    """How long the server keeps the measured model after the measurement's last load, in seconds: the larger of the
+    sweep's 10 minutes and the host entry's own keep_alive ("30m", "2h", "90s", seconds; negative: FOREVER_S)."""
+    raw = str(getattr(host, "keep_alive", None) or "").strip().lower()
+    try:
+        own = float(raw[:-1]) * _UNIT[raw[-1]] if raw and raw[-1] in _UNIT else float(raw) if raw else 0.0
+    except ValueError:
+        own = 0.0
+    return FOREVER_S if own < 0 else max(KEEP_S, int(own))
+
+
+def _pid_dead(pid) -> bool:
+    """True only when the pid surely runs no more (Windows: its exit code, no process started; POSIX: signal 0)."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0 or pid == os.getpid():
+        return False
+    if os.name == "nt":
+        from halo_harness.process_alive import win_alive
+        return win_alive(pid) is False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def _lock_free(path: Path) -> bool:
+    """The lock beside a record is held by no process (taken and let go at once); no file is a free lock."""
+    from halo_harness.filelock import _try_lock, _unlock
+    if not path.exists():
+        return True
+    try:
+        fh = open(path, "a+b")
+    except OSError:
+        return False
+    try:
+        got = _try_lock(fh)
+        if got:
+            _unlock(fh)
+        return got is not False
+    finally:
+        fh.close()
+
+
+def cut_off(state_dir, url: Optional[str] = None, now: Optional[float] = None) -> "list[str]":
+    """3.6.0.27 W: a measurement that was cut off (Halo killed in the middle: `measuring.__exit__` never ran) left its
+    record (`<state>/ollama-measure/<server>.json`: the model, the host, its start, its pid, what was loaded before).
+    Its pid dead and its lock free: one line per record while it is younger than the measurement's keep-alive (the
+    model may stay loaded with every layer on the card; the models it moved off the card load again on their next
+    use), and the record is removed silently once older (the server has let the model go by itself). A live
+    measurement (its pid alive or its lock held) is never named. `url`: that server's record only. Nothing is loaded
+    or unloaded here; no thread and no process is started. Never raises."""
+    out = []
+    now = time.time() if now is None else now
+    try:
+        records = sorted((Path(state_dir) / "ollama-measure").glob("*.json"))
+    except OSError:
+        return out
+    for info in records:
+        try:
+            rec = json.loads(info.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(rec, dict) or (url and str(rec.get("url") or "").rstrip("/") != str(url).rstrip("/")):
+            continue
+        if not _pid_dead(rec.get("pid")) or not _lock_free(info.with_suffix(".lock")):
+            continue
+        at = rec.get("at") if isinstance(rec.get("at"), (int, float)) else 0.0
+        keep = rec.get("keep_s") if isinstance(rec.get("keep_s"), int) else KEEP_S
+        if now >= at + keep:
+            try:
+                info.unlink()
+            except OSError:
+                pass
+            continue
+        out.append(_said(rec, at, keep))
+    return out
+
+
+def _said(rec: dict, at: float, keep: int) -> str:
+    model, host = str(rec.get("model") or "a model"), str(rec.get("host") or "its server")
+    clock = lambda t: time.strftime("%H:%M", time.localtime(t))  # noqa: E731
+    line = (f"a measurement of {model} on {host} was cut off (it started at {clock(at)}): {model} may stay loaded "
+            f"there with every layer on the card until about {clock(at + keep)} (`halo local unload {model} --host "
+            f"{host}` takes it off now)")
+    before = rec.get("before")
+    if not isinstance(before, dict):
+        return line + "; what was loaded before it is not known"
+    others = [m for m in before if _find({model: 0}, m) is None]
+    if not others:
+        return line
+    were = "was" if len(others) == 1 else "were"
+    return (line + f"; {', '.join(others)} {were} loaded before it and load again on next use (`halo local warm "
+                   f"<model> --host {host}` loads one now)")
+
+
 def _find(models: dict, model: str) -> Optional[str]:
     from halo_harness.providers.ollama import ollama_names_match
     return next((m for m in models if ollama_names_match(m, model)), None)
@@ -81,6 +183,12 @@ class measuring:  # noqa: N801 -- used as `with measuring(...) as g`
             pass
         self.ok = True
         self.before = _resident(self.host)
+        try:  # 3.6.0.27 W: what a cut-off measurement leaves is told by the next Halo (cut_off)
+            info.write_text(json.dumps({"model": self.model, "at": time.time(), "pid": os.getpid(), "host": self.host.name,
+                                        "url": self.host.url, "before": self.before,
+                                        "keep_s": keep_s(self.host)}), encoding="utf-8")
+        except OSError:
+            pass
         return self
 
     def __exit__(self, *exc) -> None:

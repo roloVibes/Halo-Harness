@@ -2,9 +2,11 @@
 OWN local model (Halo 3.6.0.26 H; docs/GUEST.md "Hand-outs"). OFF until he sets `guest.hand_out local`.
 
     setting() -> (value, raw)         read once by the bridge at its start: "off" | "local" (anything else reads "off")
-    choose(model, state_dir) -> (ref, host, line)   the model checked as his own (model.is_own_local_ref); line '' = ok
-    on_host(ref, host) -> line        one read of the host's model list before a start ('' = it is there)
-    models(state_dir) -> rows         what Halo KNOWS of each allowed model (never a guess), <= MAX_ROWS, <= MAX_BYTES
+    env_of(project) -> env            3.6.0.27 W: the environment his own session there resolves an Ollama host with
+    choose(model, state_dir, env) -> (ref, host, line)   the model checked as his own (model.is_own_local_ref); '' = ok
+    on_host(ref, env) -> line         one read of the host's model list before a start ('' = it is there)
+    loaded_on(host) -> [{model, window}] | None   3.6.0.27 W: one read of the server's loaded list (None: not known)
+    models(state_dir, env) -> rows    what Halo KNOWS of each allowed model (never a guess), <= MAX_ROWS, <= MAX_BYTES
     frame(goal, acceptance, files, mode) -> the worker's user prompt (the session's system prompt is never touched)
     HandOuts                          the bridge's jobs: start, state, result in parts, stop; its child rows in the tree
 
@@ -81,7 +83,21 @@ def _routes(state_dir) -> dict:
         return {}
 
 
-def choose(model, state_dir) -> "tuple[str, object, str]":
+def env_of(project) -> dict:
+    """3.6.0.27 W (ruling 2): the environment his own Halo session in `project` resolves an Ollama host with -- the
+    settings' `env` block over this process's (config.settings.Settings.effective_env, trust-filtered as a session's).
+    The bridge lists, resolves and checks a host with it, and a worker on a host made from OLLAMA_HOST (no
+    `ollama.hosts` entry) is given the URL the bridge checked (worker_env's `ollama_url`): the sealed worker reads no
+    settings layer, so what halo_models listed and the check allowed is where its calls go."""
+    try:
+        from halo_harness.config.claude_json import is_trusted, load_claude_json
+        from halo_harness.config.settings import resolve_settings
+        return resolve_settings(project, trusted=is_trusted(project, load_claude_json())).effective_env
+    except Exception:
+        return dict(os.environ)
+
+
+def choose(model, state_dir, env=None) -> "tuple[str, object, str]":
     """(the ref the worker runs, its parsed ModelRef, '') or ('', None, the one line said)."""
     from halo_harness.model import is_own_local_ref, parse_model_ref, resolve_default_model_raw
     routes = _routes(state_dir)
@@ -98,7 +114,7 @@ def choose(model, state_dir) -> "tuple[str, object, str]":
         return "", None, f"{given} is not a model ref; {ALLOWED}"
     try:
         ref = parse_model_ref(given, routes)
-        mine = is_own_local_ref(ref)
+        mine = is_own_local_ref(ref, env)
     except Exception:
         ref, mine = None, False
     if not mine:
@@ -107,13 +123,13 @@ def choose(model, state_dir) -> "tuple[str, object, str]":
     return given, ref, ""
 
 
-def _host(ref):
+def _host(ref, env=None):
     from halo_harness.providers.ollama import resolve_ollama_host
-    return resolve_ollama_host(ref.host) if ref.provider == "ollama" else None
+    return resolve_ollama_host(ref.host, env) if ref.provider == "ollama" else None
 
 
-def host_key(ref) -> str:
-    host = _host(ref)
+def host_key(ref, env=None) -> str:
+    host = _host(ref, env)
     return f"ollama:{host.name}" if host is not None else f"{ref.provider}:local"
 
 
@@ -129,9 +145,9 @@ def _names(host) -> Optional[set]:
     return {str(m.get("name") or m.get("model") or "") for m in tags.get("models") or [] if isinstance(m, dict)}
 
 
-def on_host(ref) -> str:
+def on_host(ref, env=None) -> str:
     """'' when the model is on its host; else the line said before anything starts (hf: has no list to read)."""
-    host = _host(ref)
+    host = _host(ref, env)
     if host is None:
         return ""
     try:
@@ -145,6 +161,81 @@ def on_host(ref) -> str:
     return ""
 
 
+def loaded_on(host) -> "Optional[list]":
+    """3.6.0.27 W (ruling 3): what the server says is loaded now, `[{model, window}]` (its name and its window as the
+    server gives them, nothing else), from ONE read of its loaded list (`/api/ps`, the timeout of the other reads);
+    None when the read failed (an OpenAI-dialect host has no such list: None, nothing is read)."""
+    from halo_harness.providers import ollama as O
+    if host is None or O.host_is_openai_dialect(host):
+        return None
+    try:
+        got = O.fetch_ps(host, timeout=5.0)
+    except Exception:
+        got = None
+    rows = got.get("models") if isinstance(got, dict) else None
+    if not isinstance(rows, list):
+        return None
+    out = []
+    for m in rows:
+        name = str((m or {}).get("name") or (m or {}).get("model") or "") if isinstance(m, dict) else ""
+        if name:
+            w = m.get("context_length")
+            out.append({"model": name, "window": w if isinstance(w, int) and not isinstance(w, bool) else "not known"})
+    return out
+
+
+def same_model(a: str, b: str) -> bool:
+    """One model under the name a list gives and the name a ref gives (`x` and `x:latest` are one)."""
+    a, b = str(a or ""), str(b or "")
+    return a == b or a == f"{b}:latest" or b == f"{a}:latest"
+
+
+def _loaded_now(name: str, loaded: "Optional[list]"):
+    if loaded is None:
+        return "not known"
+    hit = next((e for e in loaded if same_model(e["model"], name)), None)
+    return {"window": hit["window"]} if hit else False
+
+
+def waits_line(model: str, host_name: str, loaded: list, refs: list) -> str:
+    """3.6.0.27 W (ruling 4): the line said before a start when another model is loaded on the host and this one is
+    not: which is loaded (its window), what loading this one may do, and the two ways on."""
+    def at(e) -> str:
+        return f"at a {e['window']:,} window" if isinstance(e.get("window"), int) else "at a window it does not name"
+    if len(loaded) == 1:
+        head, them, using = f"{loaded[0]['model']} is loaded on {host_name} {at(loaded[0])}", "it", "it"
+    else:
+        names = ", ".join(f"{e['model']} ({at(e)})" for e in loaded[:-1]) + f" and {loaded[-1]['model']} ({at(loaded[-1])})"
+        head, them, using = f"{names} are loaded on {host_name}", "them", "one of them"
+    ways = f"hand the task to {' or '.join(refs)}, or call again with load: true" if refs else "call again with load: true"
+    return (f"{head}: loading {model} there may unload {them} or wait behind {them}, and a session using {using} then "
+            f"waits for it to load again: nothing was started ({ways})")
+
+
+def _allowed(ref_raw: str, state_dir, env) -> bool:
+    try:
+        from halo_harness.model import is_own_local_ref, parse_model_ref
+        return is_own_local_ref(parse_model_ref(ref_raw, _routes(state_dir)), env)
+    except Exception:
+        return False
+
+
+def _chats(host, refs: list) -> str:
+    """The first of `refs` (the server's order) that is not an embedding-only model by its catalog; '' when none."""
+    try:
+        from halo_harness.providers.ollama import get_catalog
+        caps = {str(e.get("name") or e.get("model") or ""): e.get("capabilities") or []
+                for e in get_catalog(host).get("models") or [] if isinstance(e, dict)}
+    except Exception:
+        caps = {}
+    for r in refs:
+        name = r[3:].rsplit("@", 1)[0] if "@" in r else r[3:]
+        c = next((v for k, v in caps.items() if same_model(k, name)), [])
+        if not ("embedding" in c and "completion" not in c):
+            return r
+    return ""
+
+
 def _yes_no(value) -> str:
     return "yes" if value is True else "no" if value is False else "not known"
 
@@ -154,21 +245,24 @@ def _known(m: dict, key: str):
     return v if v is not None else "not known"
 
 
-def models(state_dir) -> dict:
-    """{models: [...], more?, note}: the models of his keyless Ollama hosts, each with what Halo knows of it."""
+def models(state_dir, env=None) -> dict:
+    """{models: [...], more?, hosts}: the models of his keyless Ollama hosts, each with what Halo knows of it and
+    whether the server has it loaded now (`loaded_now`); each host's block names everything loaded there."""
     from halo_harness.model import is_own_local_ref, parse_model_ref
     from halo_harness.providers.measured import measured_for
     from halo_harness.providers.ollama import get_catalog, resolve_ollama_hosts
     from halo_harness.ollama_steward.tuner_notes import by_line, read as read_notes
-    rows = []
-    for host in resolve_ollama_hosts():
+    rows, hosts = [], []
+    for host in resolve_ollama_hosts(env):
         ref_tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
         try:
-            if not is_own_local_ref(parse_model_ref(f"ol:x{ref_tail}", {})):
+            if not is_own_local_ref(parse_model_ref(f"ol:x{ref_tail}", {}), env):
                 continue
             catalog = get_catalog(host)
         except Exception:
             continue
+        loaded = loaded_on(host)
+        hosts.append({"host": host.name, "loaded_now": loaded if loaded is not None else "not known"})
         for entry in catalog.get("models") or []:
             name = str((entry or {}).get("name") or (entry or {}).get("model") or "")
             if not name:
@@ -182,12 +276,13 @@ def models(state_dir) -> dict:
                    "trained_window": trained if trained else "not known",
                    "verified_window": window.get("verified") or "not known" if isinstance(window, dict) else window,
                    "tok_s": _known(m, "tok_s"), "cold_load_s": _known(m, "load_s"),
-                   "tool_calling": _yes_no(True if "tools" in caps else False if caps else None), "cost": COST}
+                   "tool_calling": _yes_no(True if "tools" in caps else False if caps else None),
+                   "loaded_now": _loaded_now(name, loaded), "cost": COST}
             guide = read_notes(state_dir, host.name, name, digest=entry.get("digest")).get("guide")
             if guide and guide.get("text"):
                 row["tuner_guide"] = f"the tuner's guide ({by_line(guide)}): {str(guide['text'])[:300]}"
             rows.append(row)
-    out = {"models": rows[:MAX_ROWS]}
+    out = {"models": rows[:MAX_ROWS], "hosts": hosts}
     if len(rows) > MAX_ROWS:
         out["more"] = len(rows) - MAX_ROWS
     while out["models"] and len(json.dumps(out)) > MAX_BYTES:
@@ -254,7 +349,7 @@ def argv_of(model: str, project, turns: int, mode: str, folder, session_id: str)
 PROXY_NAMES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")  # any case: a worker calls only hosts a proxy never carries
 
 
-def worker_env(environ, folder=None) -> dict:
+def worker_env(environ, folder=None, ollama_url: Optional[str] = None) -> dict:
     """The worker's environment: this process's, minus every secret (providers.config.child_env_without_login: any
     name with TOKEN, KEY, SECRET, CREDENTIAL or PASSWORD, every AWS_* and Google's application login, Claude Code's
     own), the proxy settings (a proxy URL can hold a password, and loopback and his local hosts are never proxied:
@@ -262,7 +357,8 @@ def worker_env(environ, folder=None) -> dict:
     the worker's one model) and an orchestra run's mark; plus WORKER_MARK (every model it would call is checked as
     his own local one) and, with `folder`, Claude Code's config folder pointed at the job's own empty folder
     (providers.config.child_env_without_login: nothing under ~/.claude is read or written by a worker). The worker
-    reads the env file itself, for his own keyless hosts only."""
+    reads the env file itself, for his own keyless hosts only. 3.6.0.27 W (ruling 2): `ollama_url`, the URL the
+    bridge resolved and checked for a host made from OLLAMA_HOST (env_of), is the worker's OLLAMA_HOST."""
     from halo_harness.guest import WORKER_MARK
     from halo_harness.providers.config import child_env_without_login
     from halo_harness.remote.session_identity import PARENT_ENV
@@ -270,6 +366,8 @@ def worker_env(environ, folder=None) -> dict:
     drop = {"HALO_ORCHESTRA_RUN", PARENT_ENV, "HALO_MODEL", "HALO_MODEL_SMALL"}
     env = {k: v for k, v in env.items() if k not in drop and k.upper() not in PROXY_NAMES}
     env[WORKER_MARK] = "1"
+    if ollama_url:
+        env["OLLAMA_HOST"] = ollama_url
     return env
 
 
@@ -303,7 +401,7 @@ def task_of(args: dict) -> "tuple[Optional[dict], str]":
         return None, "files is a list of at most 50 paths"
     return {"goal": goal.strip()[:4000], "mode": mode, "acceptance": acceptance, "files": files,
             "turns": _int(args, "max_turns", TURNS, TURNS_CAP), "minutes": _int(args, "max_minutes", MINUTES, MINUTES_CAP),
-            "wait": args.get("wait") is not False}, ""
+            "wait": args.get("wait") is not False, "load": args.get("load") is True}, ""
 
 
 # ---- one job ----------------------------------------------------------------------------------------------------------
@@ -337,6 +435,12 @@ class Job:
         self.step = 0  # progress, increasing
         self._stop_asked = threading.Event()
         self._client = None
+        # 3.6.0.27 W: the host's loaded list read once at the start (None: not known), whether this model was in it,
+        # the URL a worker on a host made from OLLAMA_HOST is given (env_of), and what the server did (at the end)
+        self.before: Optional[list] = None
+        self.was_loaded: Optional[bool] = None
+        self.ollama_url: Optional[str] = None
+        self.server: Optional[dict] = None
 
     # what is said of it
     def minutes(self) -> float:
@@ -362,6 +466,8 @@ class Job:
                "permission_denials": r.get("permission_denials") or [], "num_turns": r.get("num_turns", self.live.get("turns")),
                "usage": usage, "total_cost_usd": r.get("total_cost_usd"), "cost_complete": r.get("cost_complete"),
                "cost": COST, "stop_reason": r.get("stop_reason"), "subtype": r.get("subtype")}
+        if self.server is not None:
+            out["server"] = self.server
         if parts > 1:
             more = f"; call halo_job_result with part {part + 1} for the next" if part < parts else ""
             out["cut"] = (f"the answer is {len(text):,} characters, cut into {parts} parts of {PART:,}: this is part "
@@ -369,6 +475,27 @@ class Job:
         if self.state == "failed":
             out["exit_code"] = self.proc.returncode if self.proc is not None else None
             out["log_tail"] = "\n".join(self.log)[-2048:]
+        return out
+
+    def server_said(self) -> dict:
+        """3.6.0.27 W (ruling 5): what happened on the server, from what Halo already has: the windows the worker's
+        calls carried (Halo's own traffic records of its session, ollama_steward/ledger), whether the model was loaded
+        before (the start's read of the loaded list; "loaded in N s" is the server's own load time of the first call
+        that loaded it), and with `load: true` what was loaded before it. Not known says so."""
+        from halo_harness.ollama_steward.ledger import read_calls
+        since = time.monotonic() - self.t0 + 120.0
+        calls = [c for c in read_calls(self.owner.state_dir, since=since) if c.get("session") == self.session_id]
+        windows = list(dict.fromkeys(c["num_ctx_sent"] for c in calls if isinstance(c.get("num_ctx_sent"), int)))
+        out: dict = {"window": windows[0] if len(windows) == 1 else windows or "not known"}
+        if self.was_loaded is True:
+            out["model_was"] = "was loaded"
+        else:
+            ms = next((c["load_ms"] for c in calls if isinstance(c.get("load_ms"), (int, float))
+                       and not isinstance(c.get("load_ms"), bool)), None)
+            out["model_was"] = f"loaded in {ms / 1000.0:.1f} s" if self.was_loaded is False and ms is not None \
+                else "not known"
+        if self.task.get("load"):
+            out["loaded_before"] = self.before if self.before is not None else "not known"
         return out
 
     # its life
@@ -388,7 +515,7 @@ class Job:
         folder = self.owner.plans(self)
         folder.mkdir(parents=True, exist_ok=True)
         argv = argv_of(self.model, self.owner.project, self.task["turns"], self.task["mode"], folder, self.session_id)
-        env = worker_env(os.environ, folder)
+        env = worker_env(os.environ, folder, ollama_url=self.ollama_url)
         env.update({PARENT_ENV: f"guest:{self.owner.sid}", "PYTHONIOENCODING": "utf-8"})
         kw: dict = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE,
                     "cwd": str(self.owner.project), "env": env}
@@ -533,6 +660,10 @@ class Job:
             from halo_harness import children
             children.unregister(self.proc.pid)
         try:
+            self.server = self.server_said()
+        except Exception:
+            pass
+        try:
             self.owner.forget(self)
             self.owner.ended(self)  # its file is saved BEFORE done: close() waits on done, then removes it (finding 8)
         finally:
@@ -582,10 +713,11 @@ class HandOuts:
         task, why = task_of(args if isinstance(args, dict) else {})
         if task is None:
             return None, why
-        model, ref, why = choose(args.get("model"), self.state_dir)
+        env = env_of(self.project)
+        model, ref, why = choose(args.get("model"), self.state_dir, env)
         if not model:
             return None, why
-        key = host_key(ref)
+        key = host_key(ref, env)
         with self._lock:
             live = self.running()
             if len(live) >= JOBS_CAP:
@@ -594,7 +726,7 @@ class HandOuts:
                 return None, f"a hand-out runs on {key.split(':', 1)[1]} now: one job per host at a time"
             job = Job(self, task, model, key, args)
             self.jobs[job.id] = job  # held before the host is read: a third call meanwhile is refused
-        why = on_host(ref)
+        why = on_host(ref, env) or self._told(job, ref, env, default=not " ".join(str(args.get("model") or "").split()))
         if why:
             with self._lock:
                 self.jobs.pop(job.id, None)
@@ -602,6 +734,30 @@ class HandOuts:
         self._row(job)
         threading.Thread(target=job.run, daemon=True, name=f"halo-handout-{job.id[:8]}").start()
         return job, ""
+
+    def _told(self, job: Job, ref, env, *, default: bool) -> str:
+        """3.6.0.27 W (ruling 4): the host's loaded list, read once. Its model loaded, nothing loaded, or the read
+        failed ("not known"): '' (start). Another model loaded and this one not: with `load: true` start; with no
+        model given, a loaded allowed model of that host is taken (the server's order); else the line said before a
+        start, with the two ways on. Never raises."""
+        host = _host(ref, env)
+        if host is None:
+            return ""
+        job.ollama_url = host.url if getattr(host, "synthesized", False) else None
+        loaded = job.before = loaded_on(host)
+        if loaded is None:
+            return ""
+        job.was_loaded = any(same_model(e["model"], ref.model) for e in loaded)
+        if job.was_loaded or not loaded or job.task["load"]:
+            return ""
+        tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
+        refs = [r for r in (f"ol:{e['model']}{tail}" for e in loaded) if _allowed(r, self.state_dir, env)]
+        if default:
+            pick = _chats(host, refs)
+            if pick:
+                job.model, job.was_loaded = pick, True
+                return ""
+        return waits_line(ref.model, host.name, loaded, refs)
 
     def get(self, job_id) -> Optional[Job]:
         with self._lock:

@@ -78,9 +78,29 @@ def _hop_to(c, name: str) -> str:
     return ""
 
 
+# 3.6.0.27 W: the Agent panel's head, Feed beside it: the state pill never clips, the cost is one line high, the name
+# cut only when alone it is too long; Feed is drawn beside the panel (both wider than nothing)
+HEAD = """(() => { const q = (s) => document.querySelector('[data-panel=session-agent] ' + s);
+  const pill = q('.fa-head .og-badge'), cost = q('.fa-cost'), name = q('.fa-name');
+  const one = (e) => !!e && e.getBoundingClientRect().height <= 1.6 * parseFloat(getComputedStyle(e).fontSize);
+  const wide = (sel) => Math.round(Math.max(0, ...[...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect().width)));
+  return JSON.stringify({pill: !!pill && pill.scrollWidth <= pill.clientWidth, pill_text: pill ? pill.textContent : null,
+    cost_one_line: one(cost), cost_text: cost ? cost.textContent : null, name_cut: !!name && name.scrollWidth > name.clientWidth,
+    feed_w: wide('[data-panel=session-live]'), agent_w: wide('[data-panel=session-agent] .fa-head'),
+    watch: !!q('[data-testid=roles-watch-session]')}); })()"""
+LONG = "Explore: measure every page of the login flow on a slow network"
+
+
+def _head(c) -> dict:
+    try:
+        return json.loads(c.js(HEAD))
+    except (TypeError, ValueError):
+        return {}
+
+
 def worker(c, server, bridge) -> dict:
     from halo_harness.studio.server import url_for
-    c.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
+    c.call("Emulation.setDeviceMetricsOverride", width=1500, height=800, deviceScaleFactor=1, mobile=False)
     c.go("about:blank")
     c.wait("location.href === 'about:blank'", 10)
     c.go(url_for(server, "session").replace("#t=", f"&tour=off&mode=session&session={bridge.act.session_id}&open=session-agent#t="))
@@ -98,6 +118,7 @@ def worker(c, server, bridge) -> dict:
     out["worker_cost"] = c.js(f"{q('.fa-cost')}?.textContent || ''")
     out["worker_task"] = c.js(f"{q('.fa-task p')}?.textContent || ''")
     out["worker_model"] = c.js(f"{q('.fa-meta')}?.textContent || ''")
+    out["worker_head"] = _head(c)
     if out["worker_stop_disabled"] is False:
         c.click_on(q("[data-testid=fleet-stop]"))
         c.wait("!!document.querySelector('[data-testid=fleet-confirm-yes]')", 10)
@@ -106,6 +127,7 @@ def worker(c, server, bridge) -> dict:
         out["stopped"] = wait_for(lambda: bridge.stops[:1] or None, 20)
     out["sub_name"] = _hop_to(c, "Explore")
     out["sub_stop_disabled"] = c.js(f"{q('[data-testid=fleet-stop]')}?.disabled")
+    out["sub_head"] = _head(c)
     return out
 
 
@@ -138,6 +160,10 @@ class GuestDriver(Driver):
                 note.write(json.dumps(d).encode(), bridge.dir, bridge.claude_pid)
             bridge.poll()
             from halo_harness.agent.agent_registry import tree_for
+            tree = tree_for(bridge.handle.session)  # 3.6.0.27 W: an ordinary sub-agent with a long name
+            for row in tree.public_rows():
+                if str(row.get("name") or "").startswith("Explore"):
+                    tree.update(row["agent_id"], name=LONG)
             from halo_harness.guest.hand_out import HandOuts, Job
             jobs = HandOuts(proj, sid=bridge.act.session_id, directory=bridge.dir, claude_pid=bridge.claude_pid,
                             tree=tree_for(bridge.handle.session), state_dir=home / ".halo")

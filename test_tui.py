@@ -4768,12 +4768,14 @@ def test_background_net_disabled_mount_never_touches_the_network(ctx: Ctx):
 def test_slash_providers_builds_the_table_off_the_main_thread(ctx: Ctx):
     """Proven by recording whether `reachability_tag` (the slowest per-row
     check -- a real DNS+TCP+TLS connect in production) ever runs on the
-    main/UI thread -- it must not, regardless of timing."""
+    main/UI thread -- it must not, regardless of timing. 3.6.0.27 W: the probe itself is a stub that answers at once
+    (the test's believable credentials made it a real connect to three hosts on the network)."""
     import threading
     import halo_harness.providers.reachability as reach_mod
 
     seen_main_thread = []
     real_tag = reach_mod.reachability_tag
+    real_probe = reach_mod.probe_host_reachable
 
     def _spy_tag(name, *, detected=None):
         seen_main_thread.append(threading.current_thread() is threading.main_thread())
@@ -4781,6 +4783,7 @@ def test_slash_providers_builds_the_table_off_the_main_thread(ctx: Ctx):
 
     async def body():
         reach_mod.reachability_tag = _spy_tag
+        reach_mod.probe_host_reachable = lambda url, **kw: (True, None)  # no network connect in this test
         old_state_dir = os.environ.get("BRIDGE_STATE_DIR")
         os.environ["BRIDGE_STATE_DIR"] = str(Path(tempfile.mkdtemp(prefix="h15b-providers-thread-")))
         try:
@@ -4804,6 +4807,7 @@ def test_slash_providers_builds_the_table_off_the_main_thread(ctx: Ctx):
                           any("Databricks" in n for n in notes))
         finally:
             reach_mod.reachability_tag = real_tag
+            reach_mod.probe_host_reachable = real_probe
             if old_state_dir is None:
                 os.environ.pop("BRIDGE_STATE_DIR", None)
             else:

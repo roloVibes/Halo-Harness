@@ -179,6 +179,12 @@ def test_a_claude_code_session_is_drawn_as_a_session_watch_only(ctx: Ctx):
               and len(got.get("stopped") or []) == 1 and str(got["stopped"][0]).endswith("(its Stop)"))
     ctx.check(f"the guest's own sub-agent stays watch only: {got.get('sub_name')!r} stop disabled {got.get('sub_stop_disabled')}",
               str(got.get("sub_name")).startswith("Explore") and got.get("sub_stop_disabled") is True)
+    for who in ("worker", "sub"):  # 3.6.0.27 W: Feed and Agent side by side at 1500 px; every agent's card
+        h = got.get(f"{who}_head") or {}
+        ctx.check(f"{who}: Feed beside the Agent panel, the state pill never clips, the cost on one line: {h}",
+                  h.get("feed_w", 0) > 300 and h.get("agent_w", 0) > 200 and h.get("pill") is True
+                  and h.get("cost_one_line") is True and bool(h.get("pill_text")))
+    ctx.check(f"the worker's short name is never cut: {got.get('worker_head')}", (got.get("worker_head") or {}).get("name_cut") is False)
     ctx.check("its end: the row and the spool gone", got.get("row_gone") == "gone" and got.get("spool_gone") is True)
 
 

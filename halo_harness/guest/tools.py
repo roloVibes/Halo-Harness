@@ -19,27 +19,30 @@ from typing import Optional
 from halo_harness.guest import hand_out as H
 
 INSTRUCTIONS = ("Halo shows this Claude Code session in Studio; the person turned hand-outs on.\n"
-                "halo_hand_out gives one bounded task to an agent on one of his own local models; halo_models lists them.\n"
+                "halo_hand_out gives one bounded task to an agent on one of his own local models; halo_models lists them "
+                "and what is loaded now (a hand-out never loads a model while another is loaded there, unless load is true).\n"
                 "A hand-out agent reads at most: it never edits, runs no command and never uses a paid or cloud model.")
 WORDS = {
     "halo_models": (
         "Lists the local models this person's Halo may hand a task to: the models on his own Ollama hosts (his machine "
         "or his network; never an account with a key). Each row says only what Halo knows: the trained and verified "
-        "window, the measured speed and cold load, whether it calls tools, and the tuner's guide line marked as the "
-        "tuner's. What is not known says so. It starts nothing."),
+        "window, the measured speed and cold load, whether it calls tools, loaded_now (the window the server has it "
+        "loaded at now; false: not loaded) and the tuner's guide line marked as the tuner's; each host block names "
+        "what is loaded there. What is not known says so. It starts nothing."),
     "halo_hand_out": (
-        "Hands one bounded task to an agent Halo runs on one of this person's local models, on his own machine or an "
-        "Ollama host on his network (never a paid or cloud model). mode none: the agent has no tools and answers from what "
-        "you send. mode read_only: it may read and search files in this project folder; it changes nothing and runs "
-        "no command. wait (the default): the call answers when the job ends; wait false: a job_id at once. Caps: 12 "
-        "turns (up to 40), 10 minutes (up to 60), two jobs at once, one per host."),
+        "Hands one bounded task to an agent on the person's local model (his own machine or an Ollama host on his "
+        "network; never paid or cloud). mode none: no tools, answers from what you send. mode read_only: reads "
+        "and searches this project folder's files, changes nothing, runs no command. Uses a model's loaded "
+        "window when the task fits, else loads it at the window his sessions ask. Another model loaded there: "
+        "nothing starts (loading may unload it or wait on it); load true starts it. A load counts in the minutes. "
+        "wait false: a job_id at once. Caps: 12 turns (to 40), 10 min (to 60), 2 jobs, 1 per host."),
     "halo_job": (
         "The state of one hand-out job: running, done, failed or stopped; its model, the step it is on, its turns, "
         "tokens and minutes. It changes nothing."),
     "halo_job_result": (
         "The result of one hand-out job: the agent's answer text (in parts of 20,000 characters: part 2, 3 and on "
-        "read the rest), its answer to each acceptance check (or not answered), what it was denied, turns, tokens and "
-        "cost. It changes nothing."),
+        "read the rest), its answer to each acceptance check (or not answered), what it was denied, turns, tokens, "
+        "cost, and server: the window its calls carried and whether the model was loaded before. It changes nothing."),
     "halo_job_stop": (
         "Stops one hand-out job: Halo asks the agent to end at its next step, then ends its process. The answer says "
         "whether the stop was asked or the job has already ended."),
@@ -58,7 +61,8 @@ SCHEMAS = {
         "mode": {"type": "string", "enum": ["none", "read_only"]},
         "max_turns": {"type": "integer", "minimum": 1, "maximum": H.TURNS_CAP},
         "max_minutes": {"type": "integer", "minimum": 1, "maximum": H.MINUTES_CAP},
-        "wait": {"type": "boolean"}},
+        "wait": {"type": "boolean"},
+        "load": {"type": "boolean", "description": "true: start even when another model is loaded on that host"}},
         "required": ["goal", "mode"], "additionalProperties": False},
     "halo_job": _JOB,
     "halo_job_result": {"type": "object", "properties": {**_JOB["properties"], "part": {"type": "integer", "minimum": 1}},
@@ -154,7 +158,7 @@ class Tools:
     def call(self, name: str, args, rid=None, token=None) -> dict:
         args = args if isinstance(args, dict) else {}
         if name == "halo_models":
-            return _text(H.models(self.jobs.state_dir))
+            return _text(H.models(self.jobs.state_dir, H.env_of(self.jobs.project)))
         if name == "halo_hand_out":
             return self.hand_out(args, rid, token)
         if name in ("halo_job", "halo_job_result", "halo_job_stop"):

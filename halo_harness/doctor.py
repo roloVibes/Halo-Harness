@@ -2082,6 +2082,9 @@ def cmd_doctor(argv: list) -> int:
             print(f"halo doctor --local{f' --model {args.model}' if args.model else ''}")
             print("  Loads the model, makes one real tool call, one structured-output call, and one "
                   "compaction-style summary -- real requests against the live host this takes a moment.")
+            from halo_harness.providers.ollama_measure_guard import cut_off  # 3.6.0.27 W: a measurement cut off
+            for line in cut_off(bridge_home()):
+                print(f"  [!] {line}")
         steps, ok = run_local_acceptance_check(args.model, state_dir=bridge_home())
         from halo_harness.doctor_local_roles import role_steps  # 3.3.6.0 R1: each role held to its model's profile
         roles_checked = role_steps(bridge_home(), main_ref=args.model or None)
