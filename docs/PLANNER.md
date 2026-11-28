@@ -178,7 +178,9 @@ request in the builder box works on what was applied.
 
 Refused, with one line each: a plan that is not finished, a plan with no task, a plan kept in Halo's home (Studio in
 your home folder or in a folder that is not trusted: there is no project for a run to build in), a plan whose workflow
-is made already.
+is made already. What Apply answers there (the preview gone after Studio started again, a line skipped) is said under
+the plan's own preview. While the builder box below holds a preview of its own, the press asks nothing and says so:
+Apply or Discard that one first. Leaving the planner discards the plan's preview (it cost nothing; press again).
 
 ## Not in this release
 
