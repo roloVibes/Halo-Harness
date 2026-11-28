@@ -175,10 +175,20 @@ def _sha(data: bytes) -> str:
 def write_files(w: dict, plan: dict, *, mend: bool = False) -> dict:
     """plan.yaml and plan.md of `plan` (each written whole, only when its bytes change); `.halo/plans/.gitignore` `*`
     with the project's first plan (gitignore_due). `mend` (opening a plan, a read): a file that is gone, or that still
-    holds what Halo wrote last, is written; one he changed by hand is left as he left it (the next answer writes it)."""
+    holds what Halo wrote last, is written; one he changed by hand is left as he left it (the next answer writes it).
+    ONE writer of a plan's files at a time: the page reading a plan (a mend) meets its turn writing it, and two writers
+    of one file at once (the note of what Halo wrote last, `.gitignore`) is an error on Windows."""
     folder = w["plans"] / plan["name"]
-    if gitignore_due(w):
-        store.write_text(w["plans"] / ".gitignore", GITIGNORE)
+    with lock_of(w["plans"] / ".gitignore"):
+        if gitignore_due(w):
+            store.write_text(w["plans"] / ".gitignore", GITIGNORE)
+    with lock_of(folder):
+        _write(w, plan, folder, mend)
+    return {"plan_yaml": shown_path(w, plan["name"], "plan.yaml"), "plan_md": shown_path(w, plan["name"], "plan.md"),
+            "in_project": w["in_project"]}
+
+
+def _write(w: dict, plan: dict, folder: Path, mend: bool) -> None:
     sweep(folder)
     marks_at = w["talk"] / f"{plan['name']}.files.json"
     try:
@@ -201,5 +211,3 @@ def write_files(w: dict, plan: dict, *, mend: bool = False) -> dict:
                 marks[file], changed = _sha(data), True
     if changed:
         store.write_text(marks_at, json.dumps(marks, sort_keys=True))
-    return {"plan_yaml": shown_path(w, plan["name"], "plan.yaml"), "plan_md": shown_path(w, plan["name"], "plan.md"),
-            "in_project": w["in_project"]}

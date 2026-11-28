@@ -2010,12 +2010,21 @@ def test_the_bridge_hands_out_answers_ping_meanwhile_and_cuts_a_long_answer_into
             ctx.check("its worker is in the ledger", row is not None)
             mcp.send({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 9, "reason": "Esc"}})
             ctx.check(f"the cancel ends its worker within {GONE_S:.0f} s", row is not None and _gone(row, GONE_S))
-            files = _job_files(home.path)
-            last = json.loads(files[-1].read_text(encoding="utf-8")) if files else {}
-            time.sleep(1.0)
-            ctx.check(f"its job: stopped by the cancel, got {last.get('job')}",
-                      any((json.loads(f.read_text(encoding='utf-8')).get("job") or {}).get("stopped_by") == "the call was cancelled"
-                          for f in files))
+            def _jobs() -> list:  # each job file's job as it reads now (one being rewritten reads as nothing)
+                out = []
+                for f in _job_files(home.path):
+                    try:
+                        out.append(json.loads(f.read_text(encoding="utf-8")).get("job") or {})
+                    except (OSError, ValueError):
+                        pass
+                return out
+            # The bridge writes the job's end after its worker is gone: on a slow runner (macOS CI) more than the one
+            # second this check used to give it. Wait for the line, with a bound.
+            end = time.monotonic() + 30
+            while time.monotonic() < end and not any(j.get("stopped_by") == "the call was cancelled" for j in _jobs()):
+                time.sleep(0.2)
+            ctx.check(f"its job: stopped by the cancel, got {_jobs()[-1:]}",
+                      any(j.get("stopped_by") == "the call was cancelled" for j in _jobs()))
             ctx.check("no answer to the cancelled call", mcp.reply(9, 2.0) is None)
             mcp.proc.stdin.close()
             mcp.proc.wait(60)

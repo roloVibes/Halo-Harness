@@ -940,6 +940,42 @@ def test_planner_an_ollama_host_with_a_key_is_no_local_model(ctx: Ctx):
                   v.get("state") == "answering" and v["head"]["spent_usd"] > 0)
 
 
+@test
+def test_planner_a_plan_read_while_its_turn_writes_never_fails(ctx: Ctx):
+    """Windows CI showed it: the page reads a plan (which may write its files again) at the moment its turn writes them.
+    The plan's two files had a lock each, the note of what Halo wrote last (and .gitignore) had none: two writers of
+    one file at once is "Permission denied" or "file not found" on Windows, a failed request for him. Many threads
+    writing one plan's files at once: no error, and the files are one of the plans written, whole."""
+    import threading
+    from halo_harness.crew import plan_doc, plan_store
+    from tests.helpers.trust_dir import trust
+    with CrewRig() as rig:
+        trust(rig.proj)
+        w = plan_store.where(rig.proj, rig.state)
+        plans = [plan_doc.apply(plan_doc.empty("p", "a price list"), {"principles": [f"principle {i}"], "for_whom": "staff"})
+                 for i in range(4)]
+        errors: list = []
+        go = threading.Event()
+
+        def writer(k: int) -> None:
+            go.wait(10)
+            for i in range(60):
+                try:
+                    plan_store.write_files(w, plans[(k + i) % 4], mend=bool((k + i) % 2))
+                except Exception as e:
+                    errors.append(f"{type(e).__name__}: {str(e)[:60]}")
+        ts = [threading.Thread(target=writer, args=(k,)) for k in range(8)]
+        [t.start() for t in ts]
+        go.set()
+        [t.join(120) for t in ts]
+        ctx.check(f"eight threads wrote one plan's files 480 times: no error: {sorted(set(errors))[:3]} ({len(errors)})",
+                  not errors and not any(t.is_alive() for t in ts))
+        text = (rig.proj / ".halo" / "plans" / "p" / "plan.yaml").read_text(encoding="utf-8")
+        left = [x.name for x in (rig.proj / ".halo" / "plans" / "p").glob(".*.tmp")]
+        ctx.check(f"the file is one of the plans written, whole, and no half-written file is left: {left}",
+                  text in [plan_doc.to_yaml(x) for x in plans] and not left)
+
+
 # ---- 3.6.0.28 P1, builder S: the screen (routes/crew/plan/), pure parts in node, the rest as source facts -----------
 
 UI_SRC = Path(__file__).resolve().parent.parent / "halo_harness" / "studio" / "ui" / "src"
