@@ -20,7 +20,8 @@ from halo_harness.guest import hand_out as H
 
 INSTRUCTIONS = ("Halo shows this Claude Code session in Studio; the person turned hand-outs on.\n"
                 "halo_hand_out gives one bounded task to an agent on one of his own local models; halo_models lists them "
-                "and what is loaded now (a hand-out never loads a model while another is loaded there, unless load is true).\n"
+                "and what is loaded now (a hand-out does not start on a model that is not loaded while another model is "
+                "loaded there, unless load is true or that list cannot be read).\n"
                 "A hand-out agent reads at most: it never edits, runs no command and never uses a paid or cloud model.")
 WORDS = {
     "halo_models": (
@@ -32,10 +33,10 @@ WORDS = {
     "halo_hand_out": (
         "Hands one bounded task to an agent on the person's local model (his own machine or an Ollama host on his "
         "network; never paid or cloud). mode none: no tools, answers from what you send. mode read_only: reads "
-        "and searches this project folder's files, changes nothing, runs no command. Uses a model's loaded "
-        "window when the task fits, else loads it at the window his sessions ask. Another model loaded there: "
-        "nothing starts (loading may unload it or wait on it); load true starts it. A load counts in the minutes. "
-        "wait false: a job_id at once. Caps: 12 turns (to 40), 10 min (to 60), 2 jobs, 1 per host."),
+        "and searches this project's files, edits nothing, runs no command. Uses a model's loaded window when the "
+        "task fits, else loads it (again) at his sessions' window. Another model loaded there and this one not: "
+        "nothing starts (loading may unload it or wait); load true starts it. Loads count in the minutes. "
+        "wait false: a job_id now. Caps: 12 turns (to 40), 10 min (to 60), 2 jobs, 1 per host."),
     "halo_job": (
         "The state of one hand-out job: running, done, failed or stopped; its model, the step it is on, its turns, "
         "tokens and minutes. It changes nothing."),

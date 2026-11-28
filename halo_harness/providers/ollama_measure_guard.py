@@ -43,20 +43,36 @@ def _resident(host) -> "Optional[dict]":
     return {str(r.get("model") or r.get("name")): r.get("context_length") for r in rows if r.get("model") or r.get("name")}
 
 
-KEEP_S = 600  # the sweep's keep-alive (providers/local_bench.KEEP, "10m"); a host's own longer keep_alive wins
-FOREVER_S = 24 * 3600  # a host that keeps a model "forever" (-1): the record is told for a day, then removed
+KEEP_S = 600  # the loads name no keep_alive (the server's own default; Ollama's is 5 minutes) or it cannot be read
+FOREVER_S = 24 * 3600  # loads that keep a model "forever" (-1): told for a day ("until it is unloaded"), then removed
 _UNIT = {"s": 1, "m": 60, "h": 3600}
+_OWN = object()  # measuring's default keep_alive: the host entry's own (what a calibration's loads carry)
+_now = time.time  # the record's clock (a test steps it)
+_HELD: dict = {}  # server url -> the measuring this process holds on it (loading() touches its record)
 
 
-def keep_s(host) -> int:
-    """How long the server keeps the measured model after the measurement's last load, in seconds: the larger of the
-    sweep's 10 minutes and the host entry's own keep_alive ("30m", "2h", "90s", seconds; negative: FOREVER_S)."""
-    raw = str(getattr(host, "keep_alive", None) or "").strip().lower()
+def keep_s(keep_alive) -> Optional[int]:
+    """3.6.0.27 W after the check (C3): how long the server keeps the measured model after the measurement's LAST
+    load, in seconds: the keep_alive the measurement's own loads carry (the sweep's "10m", providers/local_bench.KEEP;
+    a calibration's, the host entry's own: "30m", "2h", "90s", seconds), None for a negative one (forever), KEEP_S
+    when they carry none or it cannot be read."""
+    raw = str(keep_alive if keep_alive is not None else "").strip().lower()
     try:
-        own = float(raw[:-1]) * _UNIT[raw[-1]] if raw and raw[-1] in _UNIT else float(raw) if raw else 0.0
+        own = float(raw[:-1]) * _UNIT[raw[-1]] if raw and raw[-1] in _UNIT else float(raw) if raw else None
     except ValueError:
-        own = 0.0
-    return FOREVER_S if own < 0 else max(KEEP_S, int(own))
+        own = None
+    if own is None:
+        return KEEP_S
+    return None if own < 0 else int(own)
+
+
+def loading(host) -> None:
+    """3.6.0.27 W after the check (C2): a load of the measurement this process holds on `host` is sent or has answered
+    (the sweep's calls, a calibration's steps): its record's `last` is now, so a measurement cut off counts the
+    keep-alive from its LAST load. Nothing held on that server: nothing done. Never raises."""
+    g = _HELD.get(str(getattr(host, "url", "")).rstrip("/"))
+    if g is not None:
+        g._write(last=_now())
 
 
 def _pid_dead(pid) -> bool:
@@ -95,14 +111,14 @@ def _lock_free(path: Path) -> bool:
 
 def cut_off(state_dir, url: Optional[str] = None, now: Optional[float] = None) -> "list[str]":
     """3.6.0.27 W: a measurement that was cut off (Halo killed in the middle: `measuring.__exit__` never ran) left its
-    record (`<state>/ollama-measure/<server>.json`: the model, the host, its start, its pid, what was loaded before).
-    Its pid dead and its lock free: one line per record while it is younger than the measurement's keep-alive (the
-    model may stay loaded with every layer on the card; the models it moved off the card load again on their next
-    use), and the record is removed silently once older (the server has let the model go by itself). A live
-    measurement (its pid alive or its lock held) is never named. `url`: that server's record only. Nothing is loaded
-    or unloaded here; no thread and no process is started. Never raises."""
+    record (`<state>/ollama-measure/<server>.json`: the model, the host, its start, its last load, its pid, what was
+    loaded before). Its pid dead and its lock free: one line per record while its last load is younger than the
+    keep-alive its loads carried (the model may stay loaded with every layer on the card; the models it moved off the
+    card load again on their next use), and the record is removed silently once older (the server has let the model
+    go by itself; no lock probe then). A live measurement (its pid alive or its lock held) is never named. `url`: that
+    server's record only. Nothing is loaded or unloaded here; no thread and no process is started. Never raises."""
     out = []
-    now = time.time() if now is None else now
+    now = _now() if now is None else now
     try:
         records = sorted((Path(state_dir) / "ollama-measure").glob("*.json"))
     except OSError:
@@ -114,34 +130,42 @@ def cut_off(state_dir, url: Optional[str] = None, now: Optional[float] = None) -
             continue
         if not isinstance(rec, dict) or (url and str(rec.get("url") or "").rstrip("/") != str(url).rstrip("/")):
             continue
-        if not _pid_dead(rec.get("pid")) or not _lock_free(info.with_suffix(".lock")):
+        if not _pid_dead(rec.get("pid")):
             continue
-        at = rec.get("at") if isinstance(rec.get("at"), (int, float)) else 0.0
-        keep = rec.get("keep_s") if isinstance(rec.get("keep_s"), int) else KEEP_S
-        if now >= at + keep:
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+        at = rec["at"] if num(rec.get("at")) else 0.0
+        last = max(at, rec["last"]) if num(rec.get("last")) else at
+        forever = rec.get("forever") is True
+        keep = FOREVER_S if forever else rec["keep_s"] if isinstance(rec.get("keep_s"), int) else KEEP_S
+        if now >= last + keep:
             try:
                 info.unlink()
             except OSError:
                 pass
             continue
-        out.append(_said(rec, at, keep))
+        if not _lock_free(info.with_suffix(".lock")):
+            continue
+        out.append(_said(rec, at, None if forever else last + keep, now))
     return out
 
 
-def _said(rec: dict, at: float, keep: int) -> str:
+def _said(rec: dict, at: float, until: Optional[float], now: float) -> str:
     model, host = str(rec.get("model") or "a model"), str(rec.get("host") or "its server")
-    clock = lambda t: time.strftime("%H:%M", time.localtime(t))  # noqa: E731
+
+    def clock(t) -> str:  # the date too when it is not today's
+        same = time.localtime(t)[:3] == time.localtime(now)[:3]
+        return time.strftime("%H:%M" if same else "%Y-%m-%d %H:%M", time.localtime(t))
+    stays = "until it is unloaded" if until is None else f"until about {clock(until)}"
     line = (f"a measurement of {model} on {host} was cut off (it started at {clock(at)}): {model} may stay loaded "
-            f"there with every layer on the card until about {clock(at + keep)} (`halo local unload {model} --host "
-            f"{host}` takes it off now)")
+            f"there with every layer on the card {stays} (`halo local unload {model} --host {host}` takes it off now)")
     before = rec.get("before")
     if not isinstance(before, dict):
         return line + "; what was loaded before it is not known"
     others = [m for m in before if _find({model: 0}, m) is None]
     if not others:
         return line
-    were = "was" if len(others) == 1 else "were"
-    return (line + f"; {', '.join(others)} {were} loaded before it and load again on next use (`halo local warm "
+    were, load = ("was", "loads") if len(others) == 1 else ("were", "load")
+    return (line + f"; {', '.join(others)} {were} loaded before it and {load} again on next use (`halo local warm "
                    f"<model> --host {host}` loads one now)")
 
 
@@ -151,10 +175,21 @@ def _find(models: dict, model: str) -> Optional[str]:
 
 
 class measuring:  # noqa: N801 -- used as `with measuring(...) as g`
-    def __init__(self, host, model: str, state_dir):
+    def __init__(self, host, model: str, state_dir, keep_alive=_OWN):
+        """`keep_alive`: what the measurement's own loads carry (default: the host entry's, a calibration's)."""
         self.host, self.model, self.state_dir = host, model, state_dir
+        self.keep_alive = getattr(host, "keep_alive", None) if keep_alive is _OWN else keep_alive
         self.ok, self.say, self.left, self.before = False, "", "", None
-        self._fh = None
+        self._fh, self._rec = None, None
+
+    def _write(self, **more) -> None:
+        if self._rec is None:
+            return
+        self._rec.update(more)
+        try:
+            lock_path(self.state_dir, self.host).with_suffix(".json").write_text(json.dumps(self._rec), encoding="utf-8")
+        except OSError:
+            pass
 
     def __enter__(self) -> "measuring":
         from halo_harness.filelock import _try_lock
@@ -183,12 +218,13 @@ class measuring:  # noqa: N801 -- used as `with measuring(...) as g`
             pass
         self.ok = True
         self.before = _resident(self.host)
-        try:  # 3.6.0.27 W: what a cut-off measurement leaves is told by the next Halo (cut_off)
-            info.write_text(json.dumps({"model": self.model, "at": time.time(), "pid": os.getpid(), "host": self.host.name,
-                                        "url": self.host.url, "before": self.before,
-                                        "keep_s": keep_s(self.host)}), encoding="utf-8")
-        except OSError:
-            pass
+        # 3.6.0.27 W: what a cut-off measurement leaves is told by the next Halo (cut_off); `last` moves at each load
+        keep, start = keep_s(self.keep_alive), _now()
+        self._rec = {"model": self.model, "at": start, "last": start, "pid": os.getpid(), "host": self.host.name,
+                     "url": self.host.url, "before": self.before, "keep_s": FOREVER_S if keep is None else keep,
+                     "forever": keep is None}
+        self._write()
+        _HELD[str(self.host.url).rstrip("/")] = self
         return self
 
     def __exit__(self, *exc) -> None:
@@ -200,6 +236,8 @@ class measuring:  # noqa: N801 -- used as `with measuring(...) as g`
             self.left = f"{self.host.name} was not put back as it was: {type(e).__name__}: {e}"
         finally:
             from halo_harness.filelock import _unlock
+            _HELD.pop(str(self.host.url).rstrip("/"), None)
+            self._rec = None
             try:
                 lock_path(self.state_dir, self.host).with_suffix(".json").unlink()
             except OSError:

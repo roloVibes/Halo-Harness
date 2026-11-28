@@ -391,12 +391,13 @@ def test_a_measurement_cut_off_is_told_once_by_the_next_halo_and_its_old_record_
             from halo_harness.filelock import _unlock
             _unlock(g._fh)  # what the OS does when the measuring process dies: the lock is free, the record stays
             g._fh.close()
+            getattr(G, "_HELD", {}).pop(str(rig.host.url).rstrip("/"), None)  # and its memory goes with it
         seen = len(rig.mock.requests)
         at = rec["at"]
         clock = lambda t: time.strftime("%H:%M", time.localtime(t))  # noqa: E731
         want = (f"a measurement of sw-up:8b on {rig.host.name} was cut off (it started at {clock(at)}): sw-up:8b may "
                 f"stay loaded there with every layer on the card until about {clock(at + rec['keep_s'])} (`halo local "
-                f"unload sw-up:8b --host {rig.host.name}` takes it off now); bn-other:1b was loaded before it and load "
+                f"unload sw-up:8b --host {rig.host.name}` takes it off now); bn-other:1b was loaded before it and loads "
                 f"again on next use (`halo local warm <model> --host {rig.host.name}` loads one now)")
         got = G.cut_off(rig.state, now=at + 60)
         ctx.check(f"pid dead, lock free, younger than the keep-alive: one line, got {got}", got == [want] and info.exists())
@@ -406,9 +407,64 @@ def test_a_measurement_cut_off_is_told_once_by_the_next_halo_and_its_old_record_
         ctx.check("the read loads and unloads nothing", len(rig.mock.requests) == seen)
         ctx.check("older than the keep-alive: nothing said, the record removed",
                   G.cut_off(rig.state, now=at + rec["keep_s"] + 1) == [] and not info.exists())
-        ctx.check("the keep-alive: the sweep's 10 minutes, a host's longer one, forever a day",
-                  [G.keep_s(type("H", (), {"keep_alive": k})()) for k in (None, "5m", "30m", "2h", "-1", "90")]
-                  == [600, 600, 1800, 7200, G.FOREVER_S, 600])
+        ks = [G.keep_s(k) for k in (None, "5m", "30m", "2h", "-1", "90", "0", "soon")]
+        ctx.check(f"the keep-alive the loads carry: none or unreadable 10 minutes, forever None: {ks}",
+                  ks == [600, 300, 1800, 7200, None, 90, 0, 600])
+
+
+@test
+def test_a_cut_off_measurement_counts_the_keep_alive_its_loads_carry_from_its_last_load(ctx: Ctx):
+    """3.6.0.27 W after the check (C2, C3, C5): the record's `last` moves at every load (the sweep's calls, a
+    calibration's steps), its keep-alive is what those loads carry (the sweep's 10 minutes even on a host that keeps
+    2 h; a calibration's, the host's own), and the line counts from the last load; forever names no time."""
+    import dataclasses
+    import itertools
+    import threading
+    import json
+    import time
+    from halo_harness.providers import ollama_measure_guard as G
+    from halo_harness.providers.ollama_calibrate_steps import _load_model_at_num_ctx
+    steps = itertools.count(time.mktime((2001, 9, 9, 12, 0, 0, 0, 0, -1)), 100.0)  # local noon: no midnight in it
+    real = getattr(G, "_now", time.time)  # (getattr: the same test runs red on the tree before the check's repair)
+    G._now = lambda: next(steps)
+    try:
+        with BenchRig(["sw-up:8b"]) as rig:
+            rig.host = dataclasses.replace(rig.host, keep_alive="2h")
+            info = G.lock_path(rig.state, rig.host).with_suffix(".json")
+            seen, stop = {}, threading.Event()
+
+            def on_line(s):
+                if s.startswith("32,768: on the card"):
+                    seen.update(json.loads(info.read_text(encoding="utf-8")))
+                    stop.set()
+            _sweep(rig, "sw-up:8b", start=32768, stop=stop, on_line=on_line)
+            ctx.check(f"the sweep's record moved with its loads: at {seen.get('at')}, last {seen.get('last')}",
+                      seen and seen.get("last", 0) >= seen["at"] + 200 and not getattr(G, "_HELD", None) and not info.exists())
+            ctx.check(f"its keep-alive is the sweep's own 10 minutes, not the host's 2 h: {seen.get('keep_s')}",
+                      seen.get("keep_s") == 600 and seen.get("forever") is False)
+            info.write_text(json.dumps({**seen, "pid": _dead_pid()}), encoding="utf-8")
+            at, last = seen["at"], seen["last"]
+            clock = lambda t: time.strftime("%H:%M", time.localtime(t))  # noqa: E731
+            got = G.cut_off(rig.state, now=at + 601)
+            ctx.check(f"past start + keep-alive, before last load + keep-alive: still told, until about the last "
+                      f"load's: {got}", len(got) == 1 and f"until about {clock(last + 600)} (" in got[0]
+                      and f"(it started at {clock(at)})" in got[0])
+            ctx.check("past the last load + keep-alive: removed silently",
+                      G.cut_off(rig.state, now=last + 601) == [] and not info.exists())
+            with G.measuring(rig.host, "sw-up:8b", rig.state) as g:
+                first = json.loads(info.read_text(encoding="utf-8"))
+                _load_model_at_num_ctx(rig.host, "sw-up:8b", num_ctx=8192, keep_alive=rig.host.keep_alive, timeout=30.0)
+                moved = json.loads(info.read_text(encoding="utf-8"))
+            ctx.check(f"a calibration step moves it too, its keep-alive the host's own: {first['last']} -> "
+                      f"{moved['last']}, {moved['keep_s']}", g.ok and moved["last"] >= first["last"] + 200
+                      and moved["keep_s"] == 7200 and not G._HELD)
+            info.write_text(json.dumps({**moved, "keep_s": G.FOREVER_S, "forever": True, "pid": _dead_pid()}),
+                            encoding="utf-8")
+            got = G.cut_off(rig.state, now=moved["last"] + 3600)
+            ctx.check(f"forever: no time named: {got}", len(got) == 1 and "on the card until it is unloaded (" in got[0])
+            info.unlink()
+    finally:
+        G._now = real
 
 
 @test

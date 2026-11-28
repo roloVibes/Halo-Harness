@@ -922,6 +922,18 @@ def test_the_tools_words_and_the_instructions_are_short_and_plain(ctx: Ctx):
               len(lines) <= 3 and "turned hand-outs on" in tools.INSTRUCTIONS and "always use" not in tools.INSTRUCTIONS.lower())
     got = bridge.answer({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, hand_outs=True)
     ctx.check("on: initialize carries the instructions", got["result"]["instructions"] == tools.INSTRUCTIONS)
+    # 3.6.0.27 W after the check (C1): the words say what _told does: a model loaded (at any window) starts, and one
+    # loaded at a window too small for the task is loaded again; only a model NOT loaded beside another does not start
+    ctx.check("the instructions never claim a hand-out never loads beside another model",
+              "never loads a model while another" not in tools.INSTRUCTIONS
+              and "does not start on a model that is not loaded while another model is loaded there" in tools.INSTRUCTIONS
+              and "cannot be read" in tools.INSTRUCTIONS)
+    ctx.check("halo_hand_out: nothing starts only when this one is not loaded; a loaded one may load again",
+              "Another model loaded there and this one not: nothing starts" in hand["description"]
+              and "loads it (again)" in hand["description"])
+    guest = (REPO / "docs" / "GUEST.md").read_text(encoding="utf-8")
+    ctx.check("GUEST.md: a model loaded at a window too small for the task is loaded again at the larger one",
+              "When it is loaded at a window\ntoo small for the task, it is loaded again at that larger window" in guest)
 
 
 @test
@@ -1321,6 +1333,51 @@ def test_halo_models_says_what_is_loaded_and_a_hand_out_never_loads_over_another
                       job is not None and job.state == "done" and job.packet()["server"]["model_was"] == "not known")
         finally:
             mock.stop()
+
+
+@test
+def test_a_model_loaded_too_small_beside_another_is_loaded_again_and_the_packet_says_so(ctx: Ctx):
+    """3.6.0.27 W after the check (C1, C4): qwen3:30b loaded at 2,048 and gpt-oss:20b at 65,536; a task that 2,048
+    does not hold starts (its model is loaded) and its calls carry the cap, so the server loads it again beside the
+    other model: the packet says "loaded again at", never a bare "was loaded"."""
+    goal = ("Summarise this text in one line. " + "lorem ipsum dolor sit amet " * 140)[:3990]
+    with _Home() as home:
+        mock = _answering(**{"qwen3:30b": 2048, "gpt-oss:20b": 65536})
+        try:
+            job, why, _m = _run_job(home.path, {"goal": goal, "mode": "none"}, mock=mock, host={"max_ctx": CAP})
+            sent = [_ctx(b) for b in _bodies(mock)]
+            ctx.check(f"started ({why!r}) and done, its calls at the cap: {sent}",
+                      job is not None and job.state == "done" and sent == [CAP])
+            got = job.packet().get("server") if job else None
+            ctx.check(f"the packet says the server loaded it again: {got}",
+                      got == {"window": CAP, "model_was": "loaded again at 32,768 (was loaded at 2,048) in 1.5 s"})
+        finally:
+            mock.stop()
+
+
+@test
+def test_the_packet_says_a_load_only_from_what_the_server_reported(ctx: Ctx):
+    """3.6.0.27 W after the check (C4, C6, C7): `model_was` from the start's read and the worker's calls (fed here);
+    a warm call's small load time is never told as a load; one name comparison (providers.ollama_names_match)."""
+    from halo_harness.guest import hand_out as H
+
+    def c(n, ms=None):
+        return {"num_ctx_sent": n, "load_ms": ms}
+    cases = [((True, 16384, [c(16384, 1500)]), "was loaded"),
+             ((True, "not known", [c(32768, 1500)]), "was loaded"),
+             ((True, 2048, [c(32768, 1500)]), "loaded again at 32,768 (was loaded at 2,048) in 1.5 s"),
+             ((True, 2048, [c(2048, 20), c(32768, 2000)]), "loaded again at 32,768 (was loaded at 2,048) in 2.0 s"),
+             ((True, 2048, [c(32768)]), "loaded again at 32,768 (was loaded at 2,048)"),
+             ((False, None, [c(32768, 2500)]), "loaded in 2.5 s"),
+             ((False, None, [c(32768, 30)]), "not loaded at the start; not known whether its calls loaded it"),
+             ((False, None, []), "not loaded at the start; not known whether its calls loaded it"),
+             ((None, None, [c(32768, 2500)]), "not known")]
+    for args, want in cases:
+        got = H.model_was(*args)
+        ctx.check(f"{args} -> {got!r}", got == want)
+    ctx.check("one name comparison: no second helper, an empty name never matches",
+              not hasattr(H, "same_model") and H._loaded_now("", [{"model": "", "window": 1}]) is False
+              and H._loaded_now("qwen3", [{"model": "qwen3:latest", "window": 8192}]) == {"window": 8192})
 
 
 def _files(root: Path) -> dict:

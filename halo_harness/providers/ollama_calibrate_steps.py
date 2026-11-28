@@ -101,7 +101,12 @@ def _load_model_at_num_ctx(host, model: str, *, num_ctx: int, keep_alive: Option
     body = {"model": model, "stream": False, "messages": [{"role": "user", "content": "hi"}], "options": options}
     if keep_alive is not None:
         body["keep_alive"] = keep_alive
-    return request_json(host, "/api/chat", method="POST", body=body, timeout=timeout)
+    from halo_harness.providers.ollama_measure_guard import loading
+    loading(host)  # 3.6.0.27 W (C2): a cut-off calibration counts the keep-alive from its last load
+    try:
+        return request_json(host, "/api/chat", method="POST", body=body, timeout=timeout)
+    finally:
+        loading(host)
 
 
 def _ps_entry_for_model(ps: Optional[dict], model: str) -> Optional[dict]:

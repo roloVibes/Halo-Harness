@@ -142,8 +142,10 @@ The tools Claude Code then sees (named `mcp__plugin_halo-guest_halo-guest__<tool
 - `halo_job`: a job's state, step, turns, tokens and minutes.
 - `halo_job_result`: its answer text (in parts of 20,000 characters), its answer to each check (or "not answered"),
   what it was denied, turns, tokens, cost, and `server`: the window the worker's calls carried, whether the model "was
-  loaded" before, was "loaded in N s" (the server's own load time) or "not known", and with `load: true` what was
-  loaded before it.
+  loaded" before, was "loaded again at N (was loaded at M) in X s" (loaded at another window than its calls carried),
+  was "loaded in N s" (the server's own load time), was "not loaded at the start; not known whether its calls loaded
+  it" (the server reported no load of a second or more) or "not known", and with `load: true` what was loaded before
+  it.
 - `halo_job_stop`: stop a job.
 
 **Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has **no key**, in its entry
@@ -160,8 +162,9 @@ included; the worker (which reads no settings file) is given that same address.
 **Its window, and your loaded model**: before a start Halo also reads the host's loaded list once. When the model is
 loaded at a window that holds the task, the worker uses that window: nothing loads again. When it is not loaded, the
 worker asks the window a Halo session of yours asks first on that model and host (for the window rules a worker is a
-session of many turns), so one load serves both, and its reply's room is that window's. When another model is loaded
-there and this one is not, nothing starts: one line says which is loaded (and its window), that loading this one may
+session of many turns), so one load serves both, and its reply's room is that window's. When it is loaded at a window
+too small for the task, it is loaded again at that larger window (even with another model loaded beside it), and the
+result says so. When another model is loaded there and this one is not, nothing starts: one line says which is loaded (and its window), that loading this one may
 unload it (an idle one) or wait behind it (a busy one), and that a session using it then waits for it to load again;
 the ways on are to hand the task to the loaded model (its ref) or to call again with `load: true`, which starts it.
 With no model named and Halo's default not loaded, a loaded model of that host is taken first (the server's order).

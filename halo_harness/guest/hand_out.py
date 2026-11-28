@@ -184,17 +184,38 @@ def loaded_on(host) -> "Optional[list]":
     return out
 
 
-def same_model(a: str, b: str) -> bool:
-    """One model under the name a list gives and the name a ref gives (`x` and `x:latest` are one)."""
-    a, b = str(a or ""), str(b or "")
-    return a == b or a == f"{b}:latest" or b == f"{a}:latest"
-
-
 def _loaded_now(name: str, loaded: "Optional[list]"):
+    from halo_harness.providers.ollama import ollama_names_match
     if loaded is None:
         return "not known"
-    hit = next((e for e in loaded if same_model(e["model"], name)), None)
+    hit = next((e for e in loaded if ollama_names_match(e["model"], name)), None)
     return {"window": hit["window"]} if hit else False
+
+
+QUICK_MS = 1000  # a first call's server load time under this does not show a load of the worker's (a warm call reports a little)
+
+
+def model_was(was_loaded: "Optional[bool]", window, calls: list) -> str:
+    """3.6.0.27 W (ruling 5, after the check): what the packet says of the model's load. `was_loaded` and `window`: the
+    start's read of the loaded list (None: not read); `calls`: the worker's calls in Halo's traffic records
+    (`num_ctx_sent`, `load_ms` = the server's own load time of that call). Loaded at another window than a call
+    carried: the server loaded it again at that call's window."""
+    def ms_of(c):
+        v = c.get("load_ms")
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    if was_loaded is None:
+        return "not known"
+    if was_loaded:
+        other = next((c for c in calls if isinstance(window, int) and isinstance(c.get("num_ctx_sent"), int)
+                      and c["num_ctx_sent"] != window), None)
+        if other is None:
+            return "was loaded"
+        took = f" in {ms_of(other) / 1000.0:.1f} s" if ms_of(other) is not None else ""
+        return f"loaded again at {other['num_ctx_sent']:,} (was loaded at {window:,}){took}"
+    ms = next((ms_of(c) for c in calls if ms_of(c) is not None), None)
+    if ms is not None and ms >= QUICK_MS:
+        return f"loaded in {ms / 1000.0:.1f} s"
+    return "not loaded at the start; not known whether its calls loaded it"
 
 
 def waits_line(model: str, host_name: str, loaded: list, refs: list) -> str:
@@ -222,6 +243,7 @@ def _allowed(ref_raw: str, state_dir, env) -> bool:
 
 def _chats(host, refs: list) -> str:
     """The first of `refs` (the server's order) that is not an embedding-only model by its catalog; '' when none."""
+    from halo_harness.providers.ollama import ollama_names_match
     try:
         from halo_harness.providers.ollama import get_catalog
         caps = {str(e.get("name") or e.get("model") or ""): e.get("capabilities") or []
@@ -230,7 +252,7 @@ def _chats(host, refs: list) -> str:
         caps = {}
     for r in refs:
         name = r[3:].rsplit("@", 1)[0] if "@" in r else r[3:]
-        c = next((v for k, v in caps.items() if same_model(k, name)), [])
+        c = next((v for k, v in caps.items() if ollama_names_match(k, name)), [])
         if not ("embedding" in c and "completion" not in c):
             return r
     return ""
@@ -439,6 +461,7 @@ class Job:
         # the URL a worker on a host made from OLLAMA_HOST is given (env_of), and what the server did (at the end)
         self.before: Optional[list] = None
         self.was_loaded: Optional[bool] = None
+        self.loaded_window = None  # the window the start's read named for this job's model (when it was loaded)
         self.ollama_url: Optional[str] = None
         self.server: Optional[dict] = None
 
@@ -480,20 +503,14 @@ class Job:
     def server_said(self) -> dict:
         """3.6.0.27 W (ruling 5): what happened on the server, from what Halo already has: the windows the worker's
         calls carried (Halo's own traffic records of its session, ollama_steward/ledger), whether the model was loaded
-        before (the start's read of the loaded list; "loaded in N s" is the server's own load time of the first call
-        that loaded it), and with `load: true` what was loaded before it. Not known says so."""
+        before (the start's read of the loaded list and the server's own load times: `model_was`), and with
+        `load: true` what was loaded before it. Not known says so."""
         from halo_harness.ollama_steward.ledger import read_calls
         since = time.monotonic() - self.t0 + 120.0
         calls = [c for c in read_calls(self.owner.state_dir, since=since) if c.get("session") == self.session_id]
         windows = list(dict.fromkeys(c["num_ctx_sent"] for c in calls if isinstance(c.get("num_ctx_sent"), int)))
-        out: dict = {"window": windows[0] if len(windows) == 1 else windows or "not known"}
-        if self.was_loaded is True:
-            out["model_was"] = "was loaded"
-        else:
-            ms = next((c["load_ms"] for c in calls if isinstance(c.get("load_ms"), (int, float))
-                       and not isinstance(c.get("load_ms"), bool)), None)
-            out["model_was"] = f"loaded in {ms / 1000.0:.1f} s" if self.was_loaded is False and ms is not None \
-                else "not known"
+        out: dict = {"window": windows[0] if len(windows) == 1 else windows or "not known",
+                     "model_was": model_was(self.was_loaded, self.loaded_window, calls)}
         if self.task.get("load"):
             out["loaded_before"] = self.before if self.before is not None else "not known"
         return out
@@ -747,7 +764,9 @@ class HandOuts:
         loaded = job.before = loaded_on(host)
         if loaded is None:
             return ""
-        job.was_loaded = any(same_model(e["model"], ref.model) for e in loaded)
+        from halo_harness.providers.ollama import ollama_names_match
+        mine = next((e for e in loaded if ollama_names_match(e["model"], ref.model)), None)
+        job.was_loaded, job.loaded_window = mine is not None, (mine or {}).get("window")
         if job.was_loaded or not loaded or job.task["load"]:
             return ""
         tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
@@ -755,7 +774,8 @@ class HandOuts:
         if default:
             pick = _chats(host, refs)
             if pick:
-                job.model, job.was_loaded = pick, True
+                e = next(e for e in loaded if f"ol:{e['model']}{tail}" == pick)
+                job.model, job.was_loaded, job.loaded_window = pick, True, e["window"]
                 return ""
         return waits_line(ref.model, host.name, loaded, refs)
 

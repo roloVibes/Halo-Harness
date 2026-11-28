@@ -722,7 +722,8 @@ when they'll be fixed:
   server at a time, and leaves the server as it found it. One cut off
   (Halo killed in the middle) cannot put it back: the next `halo doctor
   --local` and the Local host's card say so in one line while the model
-  may still be loaded (`halo local unload` takes it off now; the models it
+  may still be loaded (for the keep-alive its loads asked, counted from
+  the last one; `halo local unload` takes it off now; the models it
   moved off load again on next use, `halo local warm` loads one now).
   Halo loads and unloads nothing on its own.
 - Escalation's "ask" mode is a plain notification, not yet a full

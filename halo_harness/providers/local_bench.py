@@ -121,9 +121,14 @@ def sender(host, model: str, state_dir) -> Callable:
         opts = {"num_ctx": num_ctx, "num_predict": num_predict, "temperature": 0}
         if num_gpu:  # 3.6.0.25 T: the sweep's load asks for every layer on the card
             opts["num_gpu"] = num_gpu
-        r = send_turn(host=host, route=route, profile=profile, decision=d, system_text="", messages=messages,
-                      tools=None, requested_max_tokens=num_predict, state_dir=state_dir,
-                      overrides={"options": opts, "keep_alive": KEEP})
+        from halo_harness.providers.ollama_measure_guard import loading
+        loading(host)  # 3.6.0.27 W (C2): a cut-off sweep counts the keep-alive from its last load
+        try:
+            r = send_turn(host=host, route=route, profile=profile, decision=d, system_text="", messages=messages,
+                          tools=None, requested_max_tokens=num_predict, state_dir=state_dir,
+                          overrides={"options": opts, "keep_alive": KEEP})
+        finally:
+            loading(host)
         return {**(r.timing_ns or {}), "done_reason": "length" if r.stop_reason == "max_tokens" else "stop",
                 "error": r.error, "text": r.text, "thinking": r.thinking}
     return send
