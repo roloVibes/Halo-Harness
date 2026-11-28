@@ -156,21 +156,49 @@ def sweep(folder) -> None:
 GITIGNORE = "*\n"
 
 
-def write_files(w: dict, plan: dict) -> dict:
+def gitignore_due(w: dict) -> bool:
+    """The project's first plan writes `.halo/plans/.gitignore`: none is there and no plan folder is there yet (a
+    plans folder he or a clone made is no plan). Once a plan is there and he deleted the file, it stays deleted."""
+    if not w["in_project"] or (w["plans"] / ".gitignore").exists():
+        return False
+    try:
+        return not any((p / "plan.yaml").exists() for p in w["plans"].iterdir() if p.is_dir())
+    except OSError:
+        return True
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def write_files(w: dict, plan: dict, *, mend: bool = False) -> dict:
     """plan.yaml and plan.md of `plan` (each written whole, only when its bytes change); `.halo/plans/.gitignore` `*`
-    the first time the project's plans folder is made."""
+    with the project's first plan (gitignore_due). `mend` (opening a plan, a read): a file that is gone, or that still
+    holds what Halo wrote last, is written; one he changed by hand is left as he left it (the next answer writes it)."""
     folder = w["plans"] / plan["name"]
-    if w["in_project"] and not w["plans"].exists():
+    if gitignore_due(w):
         store.write_text(w["plans"] / ".gitignore", GITIGNORE)
     sweep(folder)
+    marks_at = w["talk"] / f"{plan['name']}.files.json"
+    try:
+        marks = json.loads(marks_at.read_text(encoding="utf-8"))
+        marks = marks if isinstance(marks, dict) else {}
+    except (OSError, ValueError):
+        marks = {}
+    changed = False
     for file, text in (("plan.yaml", plan_doc.to_yaml(plan)), ("plan.md", plan_md.render(plan))):
-        path = folder / file
+        path, data = folder / file, text.encode("utf-8")
         with lock_of(path):
             try:
-                same = path.read_bytes() == text.encode("utf-8")
+                now = path.read_bytes()
             except OSError:
-                same = False
-            if not same:
+                now = None
+            if now != data and not (mend and now is not None and marks.get(file) != _sha(now)):
                 store.write_text(path, text)
+                now = data
+            if now == data and marks.get(file) != _sha(data):
+                marks[file], changed = _sha(data), True
+    if changed:
+        store.write_text(marks_at, json.dumps(marks, sort_keys=True))
     return {"plan_yaml": shown_path(w, plan["name"], "plan.yaml"), "plan_md": shown_path(w, plan["name"], "plan.md"),
             "in_project": w["in_project"]}

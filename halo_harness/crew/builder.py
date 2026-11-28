@@ -53,12 +53,12 @@ DRAFT = """Write the instructions an AI agent gets, from its name and what it do
 
 
 def _call(model: str, system: str, user: str, *, state_dir=None, **how) -> dict:
-    if CALLER is not None:  # 3.6.0.28 P1 `how`, the planner's calls only (crew/planner_job.py): max_tokens, as_session
+    if CALLER is not None:  # 3.6.0.28 P1 `how`, the planner's calls only (crew/planner_job.py): max_tokens, as_session, cwd
         return CALLER(model, system, user, state_dir=state_dir, **how) or {}
     from pathlib import Path
     from halo_harness import headless
     from halo_harness.model import is_local_model_ref
-    build = headless.build_session(cwd=Path(store.state_dir_of(state_dir)), model_ref_raw=model, bare=True,
+    build = headless.build_session(cwd=Path(how.get("cwd") or store.state_dir_of(state_dir)), model_ref_raw=model, bare=True,
                                    print_mode=True, max_turns=1)
     session = build.session
     session.ledger_by = "builder"

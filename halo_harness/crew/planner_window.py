@@ -31,12 +31,13 @@ def tokens(text: str) -> int:
     return int(math.ceil(len(str(text or "")) / 3.5))  # Halo's raw estimate (agent/ollama_window_truth: chars / 3.5)
 
 
-def _built_window(model: str, state_dir, system: str, user: str, max_tokens: int):
-    """(num_ctx, num_predict) of the planner's first call as builder._call would send it; nothing is sent."""
+def _built_window(model: str, state_dir, system: str, user: str, max_tokens: int, cwd=None):
+    """(num_ctx, num_predict) of the planner's first call as builder._call would send it (its session built in
+    Studio's folder, as planner_job builds it); nothing is sent."""
     from pathlib import Path
     from halo_harness import headless
     from halo_harness.crew import store
-    build = headless.build_session(cwd=Path(store.state_dir_of(state_dir)), model_ref_raw=model, bare=True,
+    build = headless.build_session(cwd=Path(cwd or store.state_dir_of(state_dir)), model_ref_raw=model, bare=True,
                                    print_mode=True, max_turns=1)
     s = build.session
     s.many_turns = True
@@ -80,7 +81,7 @@ def facts(model: str, state_dir, cwd, *, system: str = "", user: str = "", max_t
         from halo_harness.providers.measured import measured_for
         cold = ((measured_for(host, ref.model, state_dir=state_dir) or {}).get("load_s") or {}).get("value")
         out["cold_s"] = float(cold) if isinstance(cold, (int, float)) and not isinstance(cold, bool) else None
-        out["window"], out["room"] = (_int(v) for v in _built_window(model, state_dir, system, user, max_tokens))
+        out["window"], out["room"] = (_int(v) for v in _built_window(model, state_dir, system, user, max_tokens, cwd))
     except Exception as e:
         out["error"] = f"{type(e).__name__}: {str(e)[:120]}"
     _SEEN[key] = (time.monotonic(), out)

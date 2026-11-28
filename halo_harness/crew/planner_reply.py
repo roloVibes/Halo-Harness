@@ -100,7 +100,9 @@ def read(text) -> "tuple[object, list, str]":
 
 
 def key(text) -> str:
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).split())
+    """Its words in any script, case folded, punctuation dropped ('' for a text with no letter or digit: a key of ''
+    is never a match)."""
+    return " ".join(re.sub(r"[\W_]+", " ", str(text or "").casefold()).split())
 
 
 def _line(v, most: int) -> str:
@@ -112,23 +114,25 @@ def questions(obj, asked) -> "tuple[list, list]":
     or twice in this reply, or without 2 to 4 options, is left out and a note says how many."""
     raw = obj.get("questions") if isinstance(obj, dict) else None
     raw = raw if isinstance(raw, list) else []
-    seen, out, again, bad = set(asked or ()), [], 0, 0
+    from halo_harness.crew.plan_doc import is_template
+    seen, out, again, bad = set(asked or ()) - {""}, [], 0, 0
     for q in raw:
         if not isinstance(q, dict):
             bad += 1
             continue
         text = _line(q.get("q") or q.get("question") or q.get("text"), 300)
         opts = [o for o in (_line(x, 160) for x in (q.get("options") or [] if isinstance(q.get("options"), list) else []))
-                if o]
+                if o and not is_template(o)]
         opts = list(dict.fromkeys(opts))[:MAX_OPTIONS]
-        if not text or len(opts) < MIN_OPTIONS:
+        if not text or is_template(text) or len(opts) < MIN_OPTIONS:
             bad += 1
             continue
         k = key(text)
-        if k in seen:
+        if k and k in seen:
             again += 1
             continue
-        seen.add(k)
+        if k:
+            seen.add(k)
         out.append({"text": text, "why": _line(q.get("why"), 240), "options": opts})
     notes = []
     if again:

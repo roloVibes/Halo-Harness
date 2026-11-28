@@ -11,7 +11,7 @@ shows. Its settings are in [Configuration](CONFIG.md); the tab it lives in is [2
 | What | Where | What it is |
 |---|---|---|
 | **Plan a project** (this page) | Studio, Agents -> 2 · Workflows, the list's top line | an interview in rounds that writes a project's plan (`plan.yaml`, `plan.md`) as you answer. You start it; a session never starts it, and what a session's model is sent does not change |
-| plan mode | `/plan` in a session | the session's model plans before it edits; its plan stays in the session ([Slash commands](SLASH-COMMANDS.md)) |
+| plan mode | `/plan` in a session | the session's model plans before it edits; its plan is a file in Claude Code's plans folder (`~/.claude/plans/`) ([Slash commands](SLASH-COMMANDS.md)) |
 | the Map | Agents -> 3 · Map | which agents and workflows your sessions run on and when one hands work on ([Map](STUDIO-map.md)) |
 | Session's plan chip | Session's head, "Plan 3 of 7" | main's own to-do list exactly as main last wrote it ([Session](STUDIO-session.md)) |
 
@@ -39,7 +39,8 @@ The head says, before anything is called, each line as Halo writes it:
 - `Cap: $1.00 a plan (Settings -> Studio -> Planner)`;
 - the depth: `Depth: Standard, at most 5 rounds`;
 - where the files go (below) and, in a project, `.halo/plans/.gitignore keeps plans out of git: delete that file to keep
-  them in git.`;
+  them in git.` while that file is there (or the first plan writes it); once you deleted it, `There is no
+  .halo/plans/.gitignore: git sees the plans in .halo/plans/, and they can be committed.`;
 - `What you type is kept in Halo's home only, never in the project.`;
 - `The planner has not read this project: it asks.` (in this release it reads no file of yours);
 - for a local model, from ONE read of what the server has loaded: it is loaded now at a window, or not loaded (the
@@ -54,10 +55,11 @@ Your press of **Start** is the yes: there is no second question.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `studio.planner.model` | none | the planner's model, picked from your models in the head's **Planner model** field (the same picker as everywhere; local models are free). A pick saves itself. With none picked nothing is called |
-| `studio.planner.cap_usd` | `1.0` | what ONE plan may spend, in dollars, kept per plan. Before each call the estimate is charged and after it the real cost; a call ended in the middle is counted once. At the cap one line says so and nothing more is called for that plan: raise it in Settings -> Studio, or press Enough |
+| `studio.planner.model` | none | the planner's model, picked from your models in the head's **Planner model** field (the same picker as everywhere; local models are free). A pick saves itself. With none picked nothing is called; a decision-only (judge) endpoint is refused at Start with one line |
+| `studio.planner.cap_usd` | `1.0` | what ONE plan may spend, in dollars, kept per plan. Before each call the estimate is charged and after it the real cost; a call ended in the middle is counted once. At the cap one line says so and nothing more is called for that plan: raise it in Settings -> Studio, or press Enough. A paid call whose reply names no price and no tokens counts what it was charged. A local model is free, so no cap (not even 0) stops it |
 
-The builder box's own model and day cap (`studio.builder.*`) are apart and unchanged. A local model is asked at the
+The builder box's own model and day cap (`studio.builder.*`) are apart and unchanged. A local model is asked on the
+server your own session in this folder reaches (its settings' `env` included: the head reads that same server), at the
 window your own session asks it at, the same in every call of the plan, so a plan never makes Ollama load your
 session's model again at another size.
 
@@ -74,10 +76,14 @@ left out and the round's notes say so.
 
 ## A round
 
-Three to five questions, each with two to four options: the recommended one first (marked **recommended**), one line on
+Three to five questions (fewer when the model sent fewer that could be read: repeats, questions without two to four
+options or a reply cut short are left out; more than five are cut to five), each with two to four options: the
+recommended one first (marked **recommended**), one line on
 why the answer matters, **You decide (the recommended answer is kept as an assumption)**, and a box for your own words
 (three lines at least; it grows). One answer a question. **Send the answers** waits until each question has one;
-**Enough: finish the plan** sends what there is and finishes the plan: questions with no answer go to its open list.
+**Enough: finish the plan** sends what there is and finishes the plan: one last call writes it from what is known (its
+cost is on the button's title and, on the depth's last round, in the head's `Next: the plan's last write, ...`);
+questions with no answer go to its open list. Enough on a stopped plan makes no call.
 
 The keys, while the focus is in the round (Agents' own keys `1`-`4`, `W`, `C`, `L` do not fire there):
 
@@ -92,7 +98,9 @@ The keys, while the focus is in the round (Agents' own keys `1`-`4`, `W`, `C`, `
 While the model is asked the line says `Asking the model for round 2...` (or `Writing the plan...`) and **Stop** ends the
 wait: `Stopped: the model's reply is dropped when it comes. A call already billed is counted.` A stopped turn (Stop, a
 refused or failed reply, the cap, Studio closed during the call) keeps the answers you sent and offers **Ask again** (the
-same answers, a new call, its cost in the head) and **Enough**. A reply that came cut, in a code block, wrapped in other
+same answers, a new call, its cost in the head) and **Enough**. Stop ends Halo's wait, not the request: the model
+still finishes the call it was sent (up to two minutes on a local server), and Ask again sends a new one beside it.
+A reply that came cut, in a code block, wrapped in other
 words or twice is read and mended and a note says what Halo did; one that cannot be read leaves the plan as it was.
 
 ## The plan
@@ -102,13 +110,16 @@ scope and out of scope; decisions (the question and what was chosen; a click sho
 each with a mark and a word (`○ to do`, or `! no check`, `! no files`) in a column that keeps its width, more than eight
 scroll in their own box (hover: its files and check; a click: the same unfolded); risks; open questions; assumptions
 (what "you decide" took); done when; **What the plan still lacks** (its own list: `Task t1 (Read the price feed): no
-check.`, `Nothing says when it is done.`); and where its two files are. "TBD", "to be decided" or an empty check never
-counts as content. The same answers give the same bytes.
+check.`, `Nothing says when it is done.`); and where its two files are. "TBD", "to be decided", a field that is only
+"TODO", "Database: TBD", the planner's own template echoed back (`<path in the project>`) or an empty check never counts
+as content; a todo app's own "todo" does. Lines in any script are told apart. The same answers give the same bytes.
+Opening a plan never rewrites a file you changed by hand; the next answer writes both files again from the data.
 
 ## Where it is written
 
 - In a trusted folder that is not your home folder: `<project>/.halo/plans/<name>/plan.yaml` and `plan.md` (made from
-  the data), and the first time `.halo/plans/.gitignore` with `*` (delete it to keep plans in git). `<project>` is the
+  the data), and with the project's first plan `.halo/plans/.gitignore` with `*` (delete it to keep plans in git: it is
+  not written again while a plan is there). `<project>` is the
   git top of Studio's folder. Paths in a plan are project-relative.
 - In your home folder, or a folder you have not trusted: nothing is written into the folder; the files go to
   `<Halo's home>/plans/<folder key>/<name>/` and the head says where and why.

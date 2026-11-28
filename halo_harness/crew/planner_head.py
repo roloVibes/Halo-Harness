@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from halo_harness.crew import planner, planner_cap, planner_window
 from halo_harness.crew import planner_words as W
-from halo_harness.crew.plan_store import shown_path
+from halo_harness.crew.plan_store import gitignore_due, shown_path
 
 TYPICAL_GOAL = 400  # the characters a new plan's goal is reckoned at, for the first call's estimate
 
@@ -25,9 +25,10 @@ def _first_record(goal: str, depth: str, rounds_max: int) -> str:
 
 def _where_lines(w: dict, name: str) -> list:
     folder = shown_path(w, name or "<name>")
-    if w["why"] == "project":
+    if w["why"] == "project":  # the git line says what is true: the .gitignore is there, or this start writes it
+        kept = (w["plans"] / ".gitignore").exists() or gitignore_due(w)
         return [{"key": "where", "text": W.WHERE_PROJECT.format(dir=folder)},
-                {"key": "git", "text": W.GIT.format(gitignore=".halo/plans/.gitignore")}]
+                {"key": "git", "text": W.GIT.format(gitignore=".halo/plans/.gitignore") if kept else W.GIT_SEEN}]
     text = W.WHERE_HOME if w["why"] == "home" else W.WHERE_UNTRUSTED
     return [{"key": "where", "text": text.format(dir=folder.rstrip("/"))}]
 
@@ -55,7 +56,8 @@ def head(w: dict, cwd, state_dir, *, depth: str = "standard", st=None) -> dict:
     elif local:
         out["spent_words"] = W.FREE
     est = planner_cap.estimate(model, planner_window.tokens(text))
-    finishing = ((st or {}).get("turn") or {}).get("kind") == "finish"
+    finishing = ((st or {}).get("turn") or {}).get("kind") == "finish" or bool(  # the depth's last round waits: Send and
+        st and st.get("state") == "answering" and st["rounds"] and st["rounds"][-1]["n"] >= rounds_max)  # Enough write it
     out.update(local=local, next_words=est["words"], at_cap=out["spent_usd"] >= out["cap_usd"] > 0)
     lines = [{"key": "model", "text": (W.MODEL_LOCAL if local else W.MODEL).format(model=model)},
              {"key": "spent", "text": W.SPENT.format(spent=out["spent_words"])},

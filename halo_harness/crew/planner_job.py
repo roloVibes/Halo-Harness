@@ -99,7 +99,7 @@ def _turn(turn: Turn, w, name, cwd, state_dir, publish) -> None:
             say(w, name, planner.final_without_call(st, W.WHY_CAP) if finish else
                 {"e": "stopped", "why": "cap", "line": capped}, publish)
             return
-        got = _call(turn, model, user, spend, est["usd"], state_dir)
+        got = _call(turn, model, user, spend, est["usd"], state_dir, cwd)
         if not _owns(turn):  # the plan's turn is no longer this one (its Studio's record of it is gone): write nothing
             return
         if turn.stop.is_set():
@@ -119,9 +119,10 @@ def _turn(turn: Turn, w, name, cwd, state_dir, publish) -> None:
         release(turn)
 
 
-def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir) -> dict:
+def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir, cwd=None) -> dict:
     """The model call in a thread of its own: charged before, settled after (also when the turn was stopped and the
-    reply is dropped); returns its reply, {"error"}, or {} when the wait was stopped."""
+    reply is dropped); returns its reply, {"error"}, or {} when the wait was stopped. Its session is built in Studio's
+    folder (`cwd`), so it reaches the server his session there reaches, the one the head read (planner_window)."""
     cid = planner_cap.charge(spend, est_usd)
     box: dict = {}
     came = threading.Event()
@@ -129,10 +130,13 @@ def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir) -
     def call() -> None:
         try:
             got = builder._call(model, planner.SYSTEM, user, state_dir=state_dir, max_tokens=planner.MAX_TOKENS,
-                                as_session=True)
+                                as_session=True, cwd=cwd)
             box["got"] = got
             unknown = not isinstance(got.get("cost_usd"), (int, float)) and not got.get("local")
-            planner_cap.settle(spend, cid, builder_cap.cost_of(got), unknown)
+            cost = builder_cap.cost_of(got)
+            if unknown and not (got.get("input_tokens") or got.get("output_tokens")):
+                cost = est_usd  # no price and no usage said: the call counts what it was charged, never $0
+            planner_cap.settle(spend, cid, cost, unknown)
         except Exception as e:
             box["error"] = f"{type(e).__name__}: {str(e)[:160]}"
             planner_cap.settle(spend, cid, 0.0)
@@ -180,7 +184,7 @@ def view(w: dict, name: str, cwd, state_dir) -> Optional[dict]:
         return None
     if st["state"] == "asking" and not running(w, name):  # a call that was running when Studio ended
         st.update(state="stopped", line=W.INTERRUPTED)
-    files = plan_store.write_files(w, st["plan"])
+    files = plan_store.write_files(w, st["plan"], mend=True)  # a read: a file he changed by hand is left as it is
     rnd = st["rounds"][-1] if st["rounds"] else None
     topic_words = planner.topic(st["depth"], rnd["n"])[1] if rnd else ""
     turn = dict(st["turn"], since=st["updated"]) if st["turn"] and st["state"] in ("asking", "stopped") else None

@@ -90,7 +90,7 @@ export function PlanRound({ v }: { v: View }) {
           <Button variant="primary" disabled={!live || left.length > 0} onClick={() => void sendAnswers(false)} data-testid="plan-send"
                   title={left.length ? `Each question needs an answer first (${left.length} left), or press Enough` : "Ctrl+Enter"}>{T.SEND}</Button>
           <Button disabled={!live} onClick={() => void sendAnswers(true)} data-testid="plan-enough"
-                  title="Finish the plan from what is known: questions with no answer go to its open list">{T.ENOUGH}</Button>
+                  title={T.enoughTitle(v.head.next_words)}>{T.ENOUGH}</Button>
         </div>
       )}
     </div>

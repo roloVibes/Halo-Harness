@@ -1311,6 +1311,8 @@ def test_a_local_planner_model_is_asked_the_window_his_session_asks_in_every_cal
             line = next((x["text"] for x in head.get("lines") or [] if x["key"] == "window"), "")
             ctx.check(f"the head before the first call: {line!r}", line == f"qwen3:30b is not loaded on mine: the "
                       f"first question loads it at a {CAP:,} window." and head["window"]["rounds_fit"] >= 1)
+            left = [p.as_posix() for p in (home.path / "proj").rglob("*")]
+            ctx.check(f"the calls' sessions, built in the untrusted folder, wrote nothing into it: {left}", not left)
         finally:
             mock.stop()
     with _Home() as home:
@@ -1325,6 +1327,51 @@ def test_a_local_planner_model_is_asked_the_window_his_session_asks_in_every_cal
             ctx.check(f"the head said so: {line!r}", line.startswith("qwen3:30b is loaded on mine now, at a 16,384 window"))
         finally:
             mock.stop()
+
+
+@test
+def test_a_local_planner_model_is_called_on_the_server_his_session_in_the_project_reaches(ctx: Ctx):
+    """3.6.0.28 P1 after the check (C6): the project's settings `env` names one server, this process's env another.
+    The head reads the project's server, and every call of the plan goes there too, as his session in that project
+    would: never to a second server where the model would be loaded unasked."""
+    import time
+    from tests.helpers.trust_dir import trust
+    with _Home() as home:
+        mock, other = _answering(), _answering()
+        mock.scenarios["qwen3:30b"] = _planner_answer
+        other.scenarios["qwen3:30b"] = _planner_answer
+        try:
+            _write_config(home.path, studio={"planner": {"model": "ol:qwen3:30b"}})
+            project = home.path / "proj"
+            (project / ".claude").mkdir(parents=True)
+            (project / ".claude" / "settings.json").write_text(json.dumps({"env": {"OLLAMA_HOST": mock.base_url}}),
+                                                               encoding="utf-8")
+            with _Env(OLLAMA_HOST=other.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1", CLAUDE_CONFIG_DIR=None):
+                trust(project)
+                from halo_harness.crew import planner_job
+                from halo_harness.studio import planner_api
+                from halo_harness.studio.api import Request
+                state = home.path / ".halo"
+                planner_api.get_index(Request("GET", "planner", {"depth": "quick"}, {}, project, state))
+                st, v = planner_api.post_start(Request("POST", "planner/start", {}, {"goal": "a price list", "depth": "quick"},
+                                                       project, state, owner=True))
+                end = time.monotonic() + 120
+                while any(k.endswith(".jsonl") for k in list(planner_job.RUNNING)) and time.monotonic() < end:
+                    time.sleep(0.05)
+                v = planner_job.view(planner_api._w(Request("GET", "", {}, {}, project, state)), v["name"], project, state)
+            to_mock, to_other = _bodies(mock), _bodies(other)
+            ps_other = [r.get("path") for r in other.requests if "/api/ps" in str(r.get("path"))]
+            ctx.check(f"the plan's call went to his project's server only: {len(to_mock)} there, {len(to_other)} to the "
+                      f"process env's; {v['state']} {v['line'][:80]!r}",
+                      st == 200 and len(to_mock) == 1 and not to_other and v["state"] == "answering")
+            ctx.check(f"the head read the same server: no /api/ps on the other one: {ps_other}", not ps_other)
+            files = sorted(p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file())
+            ctx.check(f"a session built in the project wrote nothing there but the plan's files: {files}",
+                      files == [".claude/settings.json", ".halo/plans/.gitignore", f".halo/plans/{v['name']}/plan.md",
+                                f".halo/plans/{v['name']}/plan.yaml"])
+        finally:
+            mock.stop()
+            other.stop()
 
 
 @test

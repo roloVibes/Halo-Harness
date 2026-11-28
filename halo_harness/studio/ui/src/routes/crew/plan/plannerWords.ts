@@ -29,7 +29,11 @@ export const DECIDE_LABEL = "You decide (the recommended answer is kept as an as
 export const KEYS = "Keys: 1-4 pick · D you decide · O your own words · Up / Down the question · Ctrl+Enter sends";
 export const READING = "reading this project's plans...";
 
-export const roundHead = (n: number, max: number, topic: string): string => `Round ${n} of ${max}: ${topic}`;
+/** Enough's title while a round waits: it starts a call (the plan's last write), at the head's next cost. */
+export const enoughTitle = (cost: string): string =>
+  `Finish the plan: one last call writes it from what is known (${cost}); questions with no answer go to its open list`;
+
+export const roundHead =(n: number, max: number, topic: string): string => `Round ${n} of ${max}: ${topic}`;
 
 /** The plan's sections, in the order the plan is drawn. */
 export const SECTION = {

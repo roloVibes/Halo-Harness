@@ -13,10 +13,14 @@ Every POST is owner-only. The plans are this project's (Studio's folder): crew/p
 
 from __future__ import annotations
 
+import threading
+
 from halo_harness.crew import plan_store, planner, planner_cap, planner_job, planner_window
 from halo_harness.crew import planner_words as W
 from halo_harness.studio.crew_api import dispatch_table
 from halo_harness.studio.owner_proof import owner_only
+
+_START = threading.Lock()  # a plan's name is chosen and its start line written under it
 
 
 def _w(req) -> dict:
@@ -70,18 +74,33 @@ def post_start(req):
     capped = planner_cap.cap_line(w["talk"] / ".new.spend.json", planner_cap.estimate(model, planner_window.tokens(text))["usd"])
     if capped:
         return 429, {"error": capped, "head": h}
-    name = plan_store.new_name(goal, plan_store.names(w) + _folders(w))
-    turn = planner_job.claim(w, name)
-    if turn is None:
-        return 409, {"error": W.E_NOT_ANSWERING.format(state="asking")}
-    try:
-        planner_job.say(w, name, {"e": "start", "v": 1, "name": name, "goal": goal, "depth": depth,
-                                  "rounds_max": rounds_max, "model": model}, _publish(req))
-    except Exception:
-        planner_job.release(turn)
-        raise
+    if _decision_only(model, req.state_dir):  # a session would swap it for another model: the planner never does
+        return 409, {"error": W.DECISION_ONLY.format(model=model), "head": h}
+    with _START:  # the name and its start line together: two Starts of one goal make two plans
+        name = plan_store.new_name(goal, plan_store.names(w) + _folders(w))
+        turn = planner_job.claim(w, name)
+        if turn is None:
+            return 409, {"error": W.E_NOT_ANSWERING.format(state="asking")}
+        try:
+            planner_job.say(w, name, {"e": "start", "v": 1, "name": name, "goal": goal, "depth": depth,
+                                      "rounds_max": rounds_max, "model": model}, _publish(req))
+        except Exception:
+            planner_job.release(turn)
+            raise
     planner_job.run(turn, w, name, req.cwd, req.state_dir, _publish(req))
     return 200, planner_job.view(w, name, req.cwd, req.state_dir)
+
+
+def _decision_only(model: str, state_dir) -> bool:
+    """A decision-only (judge) endpoint: headless.build_session would call the default model in its place."""
+    try:
+        from halo_harness.guest.hand_out import _routes
+        from halo_harness.model import parse_model_ref
+        from halo_harness.providers.profiles import decision_only_notice
+        ref = parse_model_ref(model, _routes(state_dir))
+        return ref.provider == "databricks" and bool(decision_only_notice(ref.model))
+    except Exception:
+        return False
 
 
 def _folders(w: dict) -> list:

@@ -160,21 +160,23 @@ def final_without_call(st: dict, why: str) -> dict:
 
 def answer(st: dict, body: dict) -> "tuple[object, str]":
     """(the record's `answer` line, '') or (None, the error line). `enough` may leave questions out."""
-    enough = bool(body.get("enough"))
+    enough = body.get("enough") is True  # only true finishes: the text "false" is no yes
     if st["state"] == "stopped" and enough:
         return final_without_call(st, W.WHY_STOPPED), ""
     if st["state"] != "answering":
         return None, W.E_NOT_ANSWERING.format(state=st["state"])
     rnd = st["rounds"][-1]
-    if body.get("round") != rnd["n"]:
-        return None, W.E_ROUND.format(n=body.get("round"), m=rnd["n"])
+    n = body.get("round")
+    if not isinstance(n, int) or isinstance(n, bool) or n != rnd["n"]:
+        return None, W.E_ROUND.format(n=n if isinstance(n, int) and not isinstance(n, bool) else json.dumps(n), m=rnd["n"])
     qs = {q["id"]: q for q in rnd["questions"]}
     out = []
     for a in body.get("answers") if isinstance(body.get("answers"), list) else []:
-        q = qs.get(a.get("id")) if isinstance(a, dict) else None
+        aid = a.get("id") if isinstance(a, dict) else None
+        q = qs.get(aid) if isinstance(aid, str) else None
         pick, words = (a or {}).get("pick"), str((a or {}).get("words") or "").strip() if isinstance(a, dict) else ""
         if q is None or any(x["id"] == q["id"] for x in out):
-            return None, W.E_ANSWER.format(id=(a or {}).get("id") if isinstance(a, dict) else a)
+            return None, W.E_ANSWER.format(id=aid if isinstance(a, dict) else a)
         if isinstance(pick, int) and not isinstance(pick, bool) and 0 <= pick < len(q["options"]):
             out.append({"id": q["id"], "pick": pick})
         elif words and len(words) <= 1000:

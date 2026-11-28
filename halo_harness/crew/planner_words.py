@@ -8,6 +8,7 @@ from __future__ import annotations
 
 # -- the head: the facts before any call ----------------------------------------------------------------------------
 MODEL_NONE = "Pick a model for the planner: nothing runs until you pick one."
+DECISION_ONLY = "{model} answers decisions only and cannot plan: pick another model for the planner. Nothing was started."
 MODEL = "Model: {model}"
 MODEL_LOCAL = "Model: {model} (local)"
 SPENT = "Spent on this plan: {spent}"
@@ -17,6 +18,7 @@ CAP = "Cap: ${cap:.2f} a plan (Settings -> Studio -> Planner)"
 DEPTH = "Depth: {words}, at most {n} round{s}"
 WHERE_PROJECT = "Files: {dir}plan.yaml and plan.md, in this project"
 GIT = "{gitignore} keeps plans out of git: delete that file to keep them in git."
+GIT_SEEN = "There is no .halo/plans/.gitignore: git sees the plans in .halo/plans/, and they can be committed."
 WHERE_HOME = "Files: {dir}, in Halo's home: this is your home folder, so nothing is written into it."
 WHERE_UNTRUSTED = "Files: {dir}, in Halo's home: this folder is not trusted, so nothing is written into it."
 TALK = "What you type is kept in Halo's home only, never in the project."

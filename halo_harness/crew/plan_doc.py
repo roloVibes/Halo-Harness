@@ -18,13 +18,20 @@ import copy
 import re
 from pathlib import PurePosixPath, PureWindowsPath
 
+from halo_harness.crew import planner_reply
 from halo_harness.crew import planner_words as W
 
 LISTS = ("principles", "risks", "open", "done_when")
 SPEC = ("in_scope", "out_of_scope")
 MOST_ITEMS, MOST_TASKS, MOST_FILES = 30, 40, 12
-_HOLDER = re.compile(r"\b(tbd|tba|todo|tbc|fixme|xxx)\b|to be (decided|determined|defined|confirmed|done)|"
-                     r"^\s*(n/?a|none|unknown|\?+|-+|\.+|…|handle edge cases|etc\.?)\s*$", re.I)
+# A placeholder is the WHOLE field ("TBD", "todo.", "To be decided"), a label and a marker ("Database: TBD"), or a
+# marker that is no word of a sentence anywhere (tbd, fixme; TODO / XXX in capitals): a todo app's own "todo" is content.
+_PHRASE = r"to be (?:decided|determined|defined|confirmed|done)"
+_HOLDER = re.compile(rf"^\W*(?:tbd|tba|tbc|todo|fixme|xxx|{_PHRASE})\W*$"
+                     rf"|^[^:]{{1,60}}:\s*(?:tbd|tba|tbc|fixme|{_PHRASE}|(?-i:TODO|XXX))\W*$"
+                     r"|\b(?:tbd|fixme)\b|\b(?-i:TODO|XXX)\b"
+                     r"|^\s*(?:n/?a|none|unknown|\?+|-+|\.+|…|handle edge cases|etc\.?)\s*$", re.I)
+_TEMPLATE = re.compile(r"^\s*(?:<[^<>]*>|\.\.\.|…)\s*$")  # SYSTEM's own template ("<path in the project>"), echoed
 
 
 def empty(name: str, goal: str) -> dict:
@@ -35,7 +42,12 @@ def empty(name: str, goal: str) -> dict:
 
 def is_placeholder(text) -> bool:
     s = str(text or "").strip()
-    return not s or bool(_HOLDER.search(s))
+    return not s or bool(_HOLDER.search(s)) or is_template(s)
+
+
+def is_template(text) -> bool:
+    """A text of SYSTEM's template echoed back (crew/planner.py): '<one question>', '<another>', '...'."""
+    return bool(_TEMPLATE.match(str(text or "")))
 
 
 def _text(v, most: int) -> str:
@@ -52,23 +64,24 @@ def _list(v) -> list:
 
 
 def _key(s: str) -> str:
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", s.lower()).split())
+    return planner_reply.key(s)  # words in any script; '' (no letter or digit) never matches
 
 
 def _add(items: list, new, most: int = MOST_ITEMS) -> None:
-    have = {_key(x) for x in items}
+    have = {_key(x) for x in items} - {""}
     for v in new if isinstance(new, list) else [new] if isinstance(new, str) else []:
         s = _content(v, 300)
-        if s and _key(s) not in have and len(items) < most:
+        k = _key(s)
+        if s and (not k or k not in have) and s not in items and len(items) < most:
             items.append(s)
-            have.add(_key(s))
+            have.add(k)
 
 
 def rel_path(p) -> str:
     """A task's file as the project spells it: forward slashes, no `./`; '' for an absolute path or one that leaves
     the project (`..`), so no path of this machine reaches the plan."""
     s = _text(p, 300).replace("\\", "/")
-    if not s or is_placeholder(s) or PureWindowsPath(s).drive or s.startswith(("/", "~")):
+    if not s or is_placeholder(s) or PureWindowsPath(s).drive or s.startswith(("/", "~")) or "<" in s or ">" in s:
         return ""
     parts = [x for x in PurePosixPath(s).parts if x not in (".", "")]
     return "" if not parts or ".." in parts else "/".join(parts)
@@ -81,7 +94,8 @@ def _task(plan: dict, raw: dict) -> None:
     files = [f for f in (rel_path(x) for x in _list(raw.get("files"))) if f]
     check = _content(raw.get("check"), 400)
     needs = [_text(x, 12) for x in _list(raw.get("needs")) if _text(x, 12)]
-    hit = next((t for t in plan["tasks"] if _key(t["title"]) == _key(title)), None)
+    k = _key(title)
+    hit = next((t for t in plan["tasks"] if (_key(t["title"]) == k if k else t["title"] == title)), None)
     if hit is None:
         if len(plan["tasks"]) >= MOST_TASKS:
             return
@@ -109,7 +123,7 @@ def apply(plan: dict, patch, project=None) -> dict:
         _add(out[field], patch.get(field))
     for field in SPEC:
         _add(out["spec"][field], patch.get(field))
-    drop = {_key(_text(x, 200)) for x in _list(patch.get("drop_tasks"))}
+    drop = {_key(_text(x, 200)) for x in _list(patch.get("drop_tasks"))} - {""}
     out["tasks"] = [t for t in out["tasks"] if _key(t["title"]) not in drop]
     for raw in _list(patch.get("tasks")):
         if isinstance(raw, dict):

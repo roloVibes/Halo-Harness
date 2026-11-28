@@ -243,8 +243,10 @@ def test_planner_a_quick_plan_is_one_round_and_you_decide_is_an_assumption(ctx: 
                   plan["assumptions"] == [{"question": q["text"], "took": q["options"][0], "why": q["why"]}])
         ctx.check(f"his own words are a decision: {plan['decisions'][1]}", plan["decisions"][1]["chosen"] == "only the staff")
         ctx.check("the line names nothing that is not a word of the engine", v["line"] == W.DONE.format(known=2, open=0, assumed=1))
-        ctx.check(f"each call on the builder's one path, asked as a session: {fake.calls[0][2]}",
-                  fake.calls[0][2] == {"max_tokens": 3000, "as_session": True})
+        how = dict(fake.calls[0][2])  # after the check (C6): the session is built in Studio's folder, as his is
+        ctx.check(f"each call on the builder's one path, asked as a session, in Studio's folder: {how}",
+                  {k: x for k, x in how.items() if k != "cwd"} == {"max_tokens": 3000, "as_session": True}
+                  and Path(how.get("cwd") or "").resolve() == rig.proj.resolve())
 
 
 @test
@@ -517,6 +519,240 @@ def test_planner_system_text_is_halos_own_and_in_budget(ctx: Ctx):
     size = len(planner.SYSTEM.encode("utf-8"))
     ctx.check(f"the planner's system text is {size:,} bytes (budget 2,300)", 0 < size <= 2300)
     ctx.check("it says it has not read the project", "You have NOT read their project" in planner.SYSTEM)
+    # The words themselves are pinned (the check C11): a change of SYSTEM changes this hash, and then the notes'
+    # verbatim copy of the text (briefs' notes.md, "The planner's system text") is updated with it.
+    import hashlib
+    sha = hashlib.sha256(planner.SYSTEM.encode("utf-8")).hexdigest()
+    ctx.check(f"the text is the one the notes give word for word: sha256 {sha}",
+              sha == "25373e0b9d4624e76956f2bfa457ac74bfda5a2e81c268afcb83a4aa4cc69a3e" and size == 1636)
+
+
+# ---- 3.6.0.28 P1 after the independent check (briefs' check-findings.json C1 to C16) ----------------------------------
+
+def _round_one(questions=None) -> dict:
+    """A standard plan answering round 1 (its questions q1..q3), from its record alone."""
+    from halo_harness.crew import planner
+    qs = questions or [{"id": f"q{i}", "text": t, "why": "w", "options": ["a", "b"]}
+                       for i, t in enumerate(("Who uses it?", "When is it done?", "Where does it run?"), 1)]
+    return planner.replay([{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5},
+                           {"e": "round", "n": 1, "topic": "goal", "questions": qs, "patch": {}}])
+
+
+@test
+def test_planner_tells_questions_and_plan_lines_apart_in_any_script(ctx: Ctx):
+    """C1: questions, list items and tasks written in a script that is not Latin are kept apart (a key of '' never
+    matches); a repeat is still a repeat."""
+    from halo_harness.crew import plan_doc, planner
+    st = planner.replay([{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5}])
+    ja = {"questions": [{"q": "誰が使いますか？", "why": "a", "options": ["店員", "客"]},
+                        {"q": "いつ完成しますか？", "why": "b", "options": ["一週間", "一か月"]},
+                        {"q": "どこで動きますか？", "why": "c", "options": ["クラウド", "社内"]}],
+          "plan": {"principles": ["価格は一度だけ入力する", "検索は速い"], "tasks": [
+              {"title": "価格を読む", "files": ["shop/feed.py"], "check": "pytest"},
+              {"title": "一覧を表示する", "files": ["shop/list.py"], "check": "pytest"}]}}
+    got = planner.take(st, json.dumps(ja, ensure_ascii=False))
+    ctx.check(f"three Japanese questions: three kept, no 'asked again': {len(got.get('questions') or [])} {got.get('notes')}",
+              got["e"] == "round" and len(got["questions"]) == 3 and got["notes"] == [])
+    q = [{"id": f"q{i}", "text": x["text"], "why": x["why"], "options": x["options"]} for i, x in enumerate(got["questions"], 1)]
+    st2 = planner.replay([{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5},
+                          {"e": "round", "n": 1, "topic": "goal", "questions": q, "patch": {}},
+                          {"e": "answer", "n": 1, "answers": [{"id": x["id"], "pick": 0} for x in q], "enough": False}])
+    two = {"questions": [{"q": "誰が使いますか？", "options": ["店員", "客"]}, {"q": "予算はいくらですか？", "options": ["無料", "有料"]},
+                         {"q": "データはどこにありますか？", "options": ["CSV", "DB"]}]}
+    got = planner.take(st2, json.dumps(two, ensure_ascii=False))
+    ctx.check(f"round 2: the repeat left out, the two new kept: {[x['text'] for x in got.get('questions') or []]} {got.get('line')}",
+              got["e"] == "round" and [x["text"] for x in got["questions"]] == ["予算はいくらですか？", "データはどこにありますか？"])
+    p = plan_doc.apply(st["plan"], ja["plan"])
+    ctx.check(f"two principles and two tasks, each with its own files: {p['principles']} {[(t['title'], t['files']) for t in p['tasks']]}",
+              p["principles"] == ja["plan"]["principles"]
+              and [(t["title"], t["files"]) for t in p["tasks"]] == [("価格を読む", ["shop/feed.py"]), ("一覧を表示する", ["shop/list.py"])])
+    p = plan_doc.apply(plan_doc.empty("p", "x"), {"risks": ["???", "!!!"], "principles": ["Café prices", "CAFÉ PRICES"]})
+    ctx.check(f"a line with no letters is no key; a case change is the same line: {p['risks']} {p['principles']}",
+              p["principles"] == ["Café prices"])
+
+
+@test
+def test_planner_a_word_like_todo_in_real_content_is_kept(ctx: Ctx):
+    """C2: a placeholder is the WHOLE field ('TODO', 'TBD', 'to be decided'), or a marker after a label
+    ('Database: TBD'); a todo app's own words are content."""
+    from halo_harness.crew import plan_doc
+    p = plan_doc.apply(plan_doc.empty("p", "x"), {
+        "goal": "A todo list app for my team", "in_scope": ["Todo items with due dates"],
+        "tasks": [{"title": "Model the todo item", "files": ["app/todo.py"], "check": "pytest tests/test_todo.py"},
+                  {"title": "Show the list", "files": ["app/list.py"], "check": "the list shows each todo"}]})
+    ctx.check(f"the todo app's goal, scope, tasks and checks are kept: {p['goal']!r} {p['spec']['in_scope']} "
+              f"{[(t['title'], t['check']) for t in p['tasks']]}",
+              p["goal"] == "A todo list app for my team" and p["spec"]["in_scope"] == ["Todo items with due dates"]
+              and [(t["title"], t["check"]) for t in p["tasks"]] == [("Model the todo item", "pytest tests/test_todo.py"),
+                                                                      ("Show the list", "the list shows each todo")])
+    p = plan_doc.apply(plan_doc.empty("p", "x"), {
+        "principles": ["Database: TBD", "Hosting: to be decided", "todo.", "TBD", "FIXME", "Prices are read"],
+        "tasks": [{"title": "Read the feed", "files": ["a.py"], "check": "To be determined"}]})
+    ctx.check(f"still placeholders: a whole marker, a marker after a label: {p['principles']} {p['tasks'][0]['check']!r}",
+              p["principles"] == ["Prices are read"] and p["tasks"][0]["check"] == "")
+
+
+@test
+def test_planner_the_system_texts_own_template_echoed_back_is_not_content(ctx: Ctx):
+    """C8: a weak model echoes SYSTEM's template: '<path in the project>', '<a command, or what a person sees>',
+    '<one question>' with options '<the one you recommend>' / '<another>' are not content; 'None' as an option is."""
+    from halo_harness.crew import plan_doc, planner, planner_words as W
+    p = plan_doc.apply(plan_doc.empty("p", "x"), {
+        "goal": "...", "principles": ["..."], "done_when": ["..."],
+        "tasks": [{"title": "Read the feed", "files": ["<path in the project>", "a/<b>.py"],
+                   "check": "<a command, or what a person sees>"}]})
+    ctx.check(f"the echoed task has no files and no check, and the plan says so: {p['tasks']} {p['problems']}",
+              p["tasks"][0]["files"] == [] and p["tasks"][0]["check"] == "" and p["goal"] == "x"
+              and "Task t1 (Read the feed): no files." in p["problems"] and "Task t1 (Read the feed): no check." in p["problems"])
+    st = planner.replay([{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5}])
+    got = planner.take(st, json.dumps({"questions": [{"q": "<one question>", "why": "<one line: what the answer changes>",
+                                                      "options": ["<the one you recommend>", "<another>"]}], "plan": {}}))
+    ctx.check(f"an echoed question is no round: {got}", got["e"] == "stopped" and got["line"] == W.REFUSED.format(why=W.WHY_NO_QUESTION))
+    got = planner.take(st, json.dumps({"questions": [{"q": "How do people sign in?", "options": ["Password", "None"]},
+                                                     {"q": "Who pays?", "options": ["n/a", "The shop"]}]}))
+    ctx.check(f"'None' and 'n/a' are options a person may pick: {got.get('questions')}",
+              got["e"] == "round" and [x["options"] for x in got["questions"]] == [["Password", "None"], ["n/a", "The shop"]])
+
+
+@test
+def test_planner_an_answer_of_a_wrong_shape_is_refused_with_its_line(ctx: Ctx):
+    """C12: an id that is a list or a dict is a 422 line, never a crash; 'enough' is only true; 'round' only a number."""
+    from halo_harness.crew import planner, planner_words as W
+    st = _round_one()
+    bad = []
+    for body, want in (({"round": 1, "answers": [{"id": ["q1"], "pick": 0}]}, W.E_ANSWER.format(id=["q1"])),
+                       ({"round": 1, "answers": [{"id": {"a": 1}, "pick": 0}]}, W.E_ANSWER.format(id={"a": 1})),
+                       ({"round": 1, "answers": [], "enough": "false"}, W.E_MISSING.format(ids="q1, q2, q3")),
+                       ({"round": "1", "answers": []}, W.E_ROUND.format(n='"1"', m=1)),
+                       ({"round": True, "answers": []}, W.E_ROUND.format(n="true", m=1))):
+        try:
+            entry, error = planner.answer(st, body)
+        except Exception as e:  # noqa: BLE001 -- the red case
+            entry, error = None, f"RAISED {type(e).__name__}: {e}"
+        if entry is not None or error != want:
+            bad.append((body, entry, error))
+    ctx.check(f"each wrong shape: no answer line, its own error: {bad}", not bad)
+    entry, error = planner.answer(st, {"round": 1, "answers": [], "enough": True})
+    ctx.check(f"enough: true still finishes: {entry} {error!r}", entry is not None and entry["enough"] is True)
+
+
+def _git_line(v) -> str:
+    return next((x["text"] for x in v["head"]["lines"] if x["key"] == "git"), "")
+
+
+@test
+def test_planner_the_gitignore_and_the_heads_git_line_say_what_is_true(ctx: Ctx):
+    """C3, C4, C9: a plans folder that was already there still gets its .gitignore with the first plan; once he
+    deleted it, it is not written again and the head says git sees the plans; opening a plan never rewrites a file he
+    changed by hand."""
+    from halo_harness.crew import planner_words as W
+    from tests.helpers.trust_dir import trust
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig)
+        trust(rig.proj)
+        (rig.proj / ".halo" / "plans").mkdir(parents=True)
+        gi = rig.proj / ".halo" / "plans" / ".gitignore"
+        st, idx = rig.api("GET", "planner")
+        ctx.check(f"before the first plan, the head says the .gitignore it will write: {_git_line(idx)!r}",
+                  _git_line(idx) == W.GIT.format(gitignore=".halo/plans/.gitignore"))
+        st, v = _start(rig)
+        ctx.check(f"the folder was there: the first plan still writes .gitignore `*`: {gi.exists()} {_git_line(v)!r}",
+                  gi.exists() and gi.read_text() == "*\n" and _git_line(v) == W.GIT.format(gitignore=".halo/plans/.gitignore"))
+        gi.unlink()
+        md = rig.proj / ".halo" / "plans" / v["name"] / "plan.md"
+        md.write_text(md.read_text(encoding="utf-8") + "\nMY OWN NOTE\n", encoding="utf-8")
+        v = rig.api("GET", f"planner/plan/{v['name']}")[1]
+        st2, v2 = _start(rig, goal="a second plan")
+        idx = rig.api("GET", "planner")[1]
+        ctx.check(f"deleted: not written again (open, a second plan), and the head says git sees them: {_git_line(v)!r} "
+                  f"{_git_line(idx)!r}", not gi.exists() and _git_line(v) == W.GIT_SEEN and _git_line(v2) == W.GIT_SEEN
+                  and _git_line(idx) == W.GIT_SEEN)
+        ctx.check("opening the plan left his line in plan.md", "MY OWN NOTE" in md.read_text(encoding="utf-8"))
+        (rig.proj / ".halo" / "plans" / v["name"] / "plan.yaml").unlink()
+        rig.api("GET", f"planner/plan/{v['name']}")
+        ctx.check("a plan file that is gone is written again when the plan is opened",
+                  (rig.proj / ".halo" / "plans" / v["name"] / "plan.yaml").exists())
+
+
+@test
+def test_planner_a_paid_call_with_no_price_and_no_usage_counts_its_estimate(ctx: Ctx):
+    """C5: a model Halo has no price for, whose reply says no tokens: the call counts what it was charged before it
+    ran, so the plan's cap binds and the head never says $0 for real calls."""
+    from halo_harness.crew import planner_cap, planner_words as W
+    from halo_harness.theme import set_config_value
+    from tests.helpers.planner_fake import reply
+    calls = []
+
+    def no_usage(model, system, user, *, state_dir=None, **how):
+        calls.append(user)
+        return {"text": json.dumps(reply(user)), "cost_usd": None, "local": False}
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig, no_usage)
+        set_config_value(planner_cap.CAP_KEY, 0.05)
+        st, v = _start(rig, depth="deep")
+        for _ in range(7):
+            if v.get("state") != "answering":
+                break
+            rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": v["round"]["n"], "answers": _answers(v, "pick", "pick", "pick")})
+            v = _settled(rig, v["name"])
+        spent = v["head"]["spent_usd"]
+        ctx.check(f"the cap binds: {len(calls)} calls, {spent} spent, {v['state']} {v['line'][:60]!r}",
+                  len(calls) < 6 and 0 < spent <= 0.05 and v["state"] == "stopped" and v["line"].startswith("The next call (about $"))
+        ctx.check(f"the head names the counted spend: {v['head']['spent_words']!r}",
+                  v["head"]["spent_words"] == W.SPENT_UNKNOWN.format(usd=spent) and spent > 0)
+
+
+@test
+def test_planner_the_head_names_the_last_write_and_two_starts_make_two_plans(ctx: Ctx):
+    """C10: an answering round that is the depth's last says the next call is the plan's last write; Enough's title
+    says a call writes it, at its cost. C13: two Starts of one goal at once make two plans, each with one start line.
+    C15: a decision-only model is refused at the start with one line."""
+    import threading
+    from halo_harness.crew import plan_store, planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig)
+        st, v = _start(rig, depth="quick")
+        nxt = next((x["text"] for x in v["head"]["lines"] if x["key"] == "next"), "")
+        ctx.check(f"quick, round 1 waiting: the next call is the last write: {nxt!r}",
+                  v["state"] == "answering" and nxt.startswith("Next: the plan's last write, "))
+        st, v = _start(rig, goal="a standard plan")
+        nxt = next((x["text"] for x in v["head"]["lines"] if x["key"] == "next"), "")
+        ctx.check(f"standard, round 1 of 5: the next round: {nxt!r}", nxt.startswith("Next round: "))
+        res = []
+        ts = [threading.Thread(target=lambda: res.append(rig.api("POST", "planner/start", {"goal": "twin goal", "depth": "quick"})))
+              for _ in range(2)]
+        [t.start() for t in ts]
+        [t.join(60) for t in ts]
+        names = sorted(r.get("name") or "" for _s, r in res)
+        w = plan_store.where(rig.proj, rig.state)
+        for n in names:
+            _settled(rig, n)
+        starts = [[e["e"] for e in plan_store.read(plan_store.journal(w, n))].count("start") for n in names if n]
+        ctx.check(f"two Starts at once: two plans, one start line each: {[(s, r.get('name'), r.get('error')) for s, r in res]} {starts}",
+                  sorted(s for s, _r in res) == [200, 200] and names == ["twin-goal", "twin-goal-2"] and starts == [1, 1])
+    from halo_harness.providers.profiles import decision_only_notice
+    from halo_harness.studio import planner_api
+    from halo_harness.studio.api import Request
+    from halo_harness.theme import set_config_value
+    judge = "databricks-openjev-qwen35-4b"
+    if not decision_only_notice(judge):
+        ctx.check("a decision-only endpoint name is known to Halo", False)
+        return
+    with CrewRig() as rig:
+        fake = _plan_rig(rig, model=f"dbx:{judge}")
+        set_config_value("studio.planner.model", f"dbx:{judge}")
+        st, r = planner_api.post_start(Request("POST", "planner/start", {}, {"goal": "x", "depth": "quick"}, rig.proj, rig.state,
+                                               owner=True))
+        ctx.check(f"a decision-only model: refused with one line, nothing called: {st} {r.get('error')!r}",
+                  st == 409 and r.get("error") == W.DECISION_ONLY.format(model=f"dbx:{judge}") and not fake.calls)
+    got = _plan_node("out.t = M.enoughTitle('about $0.0300');", "plannerWords.ts")
+    src = (PLAN_UI / "PlanRound.tsx").read_text(encoding="utf-8")
+    ctx.check(f"Enough's title says one last call writes the plan, at its cost: {got.get('t')!r}",
+              got.get("t") == "Finish the plan: one last call writes it from what is known (about $0.0300); questions with no "
+              "answer go to its open list" and "enoughTitle(v.head.next_words)" in src)
 
 
 # ---- 3.6.0.28 P1, builder S: the screen (routes/crew/plan/), pure parts in node, the rest as source facts -----------
