@@ -59,6 +59,8 @@ times": **one preview** -- a create line for the workflow, a line per step, and,
 **proposal card** with **make it** (the agent form, filled in; Save there brings you back and takes that agent's lines
 out of the preview). The steps show as dashed **ghost steps** in the form and in the drawing, and a new workflow as a
 dashed row in the list. One request may touch agents and workflows: one preview, one Apply, one Undo.
+A finished plan's **Make a workflow from this plan** ([Plan a project](PLANNER.md#from-a-plan-to-a-workflow)) hands this
+same preview its rows, made by Halo's code with these tools: drawn in the planner's column, its Apply and Undo the builder's own.
 
 A line that lets an agent do more is amber and never ticked for you, a step's agent included; **a workflow line widens
 nothing by itself** (what its agents may use is in each agent's own file). The tools here are `workflow_make`,

@@ -19,6 +19,8 @@ this tab at 1280 / 1500 / 1920 are tests/test_studio_room.py's (the `flows` view
    built opens in the form on the next visit (a mounted tab, a fresh page), never over an unsaved edit;
 9. 3.6.0.9 V: the workflow open in the form follows its file (a plain write, a Builder card, its own Save, an unsaved
    edit, the file removed), and the list's "on the map" tag follows the maps.
+10. 3.6.0.29 P2: a finished plan's "Make a workflow from this plan": the builder's preview in the planner's column (not
+   in the dock), Apply, the workflow in the list, the receipt's Undo there, Run it with the task filled; nothing moved.
 Run: python -m tests.test_studio_flows
 """
 from __future__ import annotations
@@ -307,6 +309,32 @@ def test_plan_a_project_nothing_moves_while_data_lands_and_a_restart_keeps_the_q
               (d.get("line") or "").startswith("The plan is finished: ") and d.get("round") is False
               and d.get("tasks") and all(x == "○ to do" for x in d.get("tasks")))
     ctx.check(f"plan.yaml, plan.md and .gitignore in the project, no .tmp, got {got.get('files')}", got.get("files") == [True, True, True, []])
+
+
+@test
+def test_plan_a_project_a_finished_plan_becomes_a_workflow_in_the_planners_column(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    got = _plan(ctx)
+    name = got.get("name") or ""
+    o = got.get("offered") or {}
+    ctx.check(f"a finished plan offers one button and its sentence, not made yet, got {o}",
+              o.get("btn") == "Make a workflow from this plan" and "costs nothing and writes nothing until Apply" in (o.get("line") or "")
+              and o.get("made") == "0" and o.get("wf") == f"plan-{name}")
+    p = got.get("preview") or {}
+    ctx.check(f"the press: the builder's own preview in the planner's column and not in the dock, every line ticked, its "
+              f"line the server's, no model called, got {p} {got.get('calls')}",
+              p.get("here") is True and p.get("dock") is False and p.get("lines") == 3 + len((got.get("done") or {}).get("tasks") or []) and p.get("ticked") is True
+              and (p.get("offer") or "").startswith(W.SETUP_LINE.split("{", 1)[0]) and got.get("calls") == 0)
+    a = got.get("applied") or {}
+    ctx.check(f"Apply: the file written, the workflow in the list, made, the receipt's Undo here and not in the dock, got {a}",
+              a.get("file") is True and a.get("made") == "1" and a.get("undo_here") is True and a.get("dock_receipt") is False)
+    r = got.get("run") or {}
+    ctx.check(f"Run it opens the form with the task filled and nothing runs until Run, got {r} {got.get('calls_after')}",
+              r.get("name") == f"plan-{name}" and (r.get("task") or "").startswith(f"Build the plan {name}: ")
+              and (r.get("line") or "").startswith("Starts a new session in ") and got.get("calls_after") == 0)
+    ctx.check(f"Undo: the file gone, the button back, got {got.get('undone')}", got.get("undone") == {"file": False, "button": True})
+    s = got.get("still") or {}
+    ctx.check(f"the row's first button held still while the preview and the made plan landed, got {s}", s.get("moved") == [] and s.get("measured", {}).get("first"))
 
 
 if __name__ == "__main__":

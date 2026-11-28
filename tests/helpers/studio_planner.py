@@ -17,6 +17,9 @@
     restart  round 3 sent, its call held, Studio ended and started again: the page opens on the workflow form (nothing
              opens by itself); the plan from the list shows round 3 with the answers sent and the one line; Ask again
              brings round 4; Enough finishes it; plan.yaml and plan.md in the project, no `.tmp`
+    setup    (3.6.0.29 P2) the finished plan's button: the builder's preview in the planner's column, not in the dock,
+             nothing called; Apply: the workflow in the list, the receipt's Undo here; Run it opens with the task
+             filled; Undo: the file gone, the button back; the row's first button never moved
 
     python -m tests.helpers.studio_planner [DIR]     DIR: also save studio-planner.png
 No model is called: the stand-in answers every call."""
@@ -231,6 +234,58 @@ def restart(c, rig, fake, gate) -> dict:
     return out
 
 
+PL = "document.querySelector('[data-testid=planner]')"
+# the setup row's first button and the row itself: where a person sees them, before and after each landing
+ROW = ("(() => { const r = document.querySelector('[data-testid=planner] [data-testid=plan-setup-row]'); const b = r?.querySelector('button');"
+       " const q = (e) => e ? [e.getBoundingClientRect().x, e.getBoundingClientRect().y].map(Math.round) : null;"
+       " return {row: q(r), first: q(b), wf: document.querySelector('[data-testid=plan-setup]')?.dataset.workflow}; })()")
+
+
+def setup(c, rig, fake) -> dict:
+    """3.6.0.29 P2: the finished plan -> the button -> the builder's preview in the planner's column (not in the dock)
+    -> Apply -> the workflow in the list, the receipt's Undo here -> Run it opens with the task filled; the row's
+    first button measured before the press, once the preview landed, once the plan reads as made."""
+    c.wait(f"!!{t('plan-setup-btn')}", 30)
+    out = {"offered": c.js(f"({{btn: {t('plan-setup-btn')}.innerText, line: {t('plan-setup-line')}.innerText,"
+                           f" made: {t('plan-setup')}.dataset.made, wf: {t('plan-setup')}.dataset.workflow}})")}
+    calls = len(fake.calls)
+    c.js(f"{t('plan-setup-row')}.scrollIntoView({{block: 'start'}}); 1")
+    rows = [c.js(ROW)]
+    click(c, t("plan-setup-btn"))
+    c.wait(f"!!{PL}.querySelector('[data-testid=builder-preview]')", 30)
+    rows.append(c.js(ROW))
+    out["preview"] = c.js(f"({{here: !!{PL}.querySelector('[data-testid=builder-preview]'), lines: {PL}.querySelectorAll('[data-testid=builder-line]').length,"
+                          " ticked: [...document.querySelectorAll('[data-testid=planner] [data-testid=builder-tick]')].every((x) => x.checked),"
+                          " dock: !!document.querySelector('[data-builder-tab=workflows] [data-testid=builder-preview]'),"
+                          f" offer: {PL}.querySelector('[data-testid=builder-offer-line]')?.innerText}})")
+    out["calls"] = len(fake.calls) - calls
+    wf = rows[0].get("wf") or ""
+    click(c, f"{PL}.querySelector('[data-testid=builder-apply]')")
+    c.wait(f"!!{t('plan-run')} && !!{PL}.querySelector('[data-testid=builder-receipt]')", 30)
+    c.wait(f"!!document.querySelector('[data-testid=flow-item][data-name=\"{wf}\"]')", 30)
+    rows.append(c.js(ROW))
+    path = rig.state / "crew" / "workflows" / f"{wf}.yaml"
+    out["applied"] = {"file": path.is_file(), "listed": True, "made": c.js(f"{t('plan-setup')}.dataset.made"),
+                      "undo_here": c.js(f"!!{PL}.querySelector('[data-testid=builder-undo]')"),
+                      "dock_receipt": c.js("!!document.querySelector('[data-builder-tab=workflows] [data-testid=builder-receipt]')")}
+    click(c, t("plan-run"))
+    c.wait(f"!!{PL}.querySelector('[data-testid=run-flow-form]')", 30)
+    out["run"] = c.js(f"({{task: {PL}.querySelector('[data-testid=run-flow-task]')?.value, name: {PL}.querySelector('[data-testid=run-flow-name]')?.innerText,"
+                      f" line: {PL}.querySelector('[data-testid=run-flow-line]')?.innerText}})")
+    out["calls_after"] = len(fake.calls) - calls  # Run it opened its form: nothing ran
+    click(c, f"{PL}.querySelector('[data-testid=run-flow-cancel]')")
+    shot(c, "studio-planner-setup.png")
+    click(c, f"{PL}.querySelector('[data-testid=builder-undo]')")
+    c.wait(f"!!{t('plan-setup-btn')} && !document.querySelector('[data-testid=flow-item][data-name=\"{wf}\"]')", 30)
+    out["undone"] = {"file": path.is_file(), "button": c.js(f"!!{t('plan-setup-btn')}")}
+    moved = []
+    for i, r in enumerate(rows[1:], 1):
+        if r.get("row") != rows[0].get("row") or r.get("first") != rows[0].get("first"):
+            moved.append(f"{['the preview landed', 'made'][i - 1]}: {rows[0]} -> {r}")
+    out["still"] = {"moved": moved, "measured": rows[0]}
+    return out
+
+
 class PlannerDriver(Driver):
     no_chrome = {"skip": "no Chrome found"}
     width, height = 1500, 900
@@ -251,7 +306,7 @@ class PlannerDriver(Driver):
             rig.studio()
             try:
                 yield ((door, (c, rig)), (head, (c, rig, fake)), (clicks, (c, rig, fake)), (keys, (c, rig, fake, gate)),
-                       (still, (c, rig, fake, gate)), (restart, (c, rig, fake, gate)))
+                       (still, (c, rig, fake, gate)), (restart, (c, rig, fake, gate)), (setup, (c, rig, fake)))
             finally:
                 gate.set()
 

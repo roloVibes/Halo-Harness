@@ -10,6 +10,11 @@ calls it (studio/launch.api_call: the token and the owner proof of the private s
   (3) Studio started again: the same plan at the same question (round 1, his answers kept, the line INTERRUPTED),
       the plan's files there, no `.tmp` under the plans or the talk, the killed call counted once (no charge left
       pending), and Ask again brings round 2
+  (4) 3.6.0.29 P2: Enough finishes the plan; its setup (POST planner/plan/<name>/setup) calls no model
+  (5) Apply through builder/apply writes the workflow; `halo workflows list` names it
+  (6) a run of it (POST crew/run, Studio's child session, the fake provider) whose first request names the plan's
+      plan.md ("Read the plan first: <its absolute path>")
+  (7) Undo through builder/undo: the workflow's file is gone; nothing is left running once Studio ends
 Everything it starts ends in its own finally, by pid.
 """
 from __future__ import annotations
@@ -123,6 +128,8 @@ def plan(ctx):
         ev["again"] = (v.get("state"), v.get("round_n"))
         if v.get("state") != "answering" or v.get("round_n") != 2:
             bad.append(f"(3) Ask again did not bring round 2: {v.get('state')} {v.get('line')!r}")
+        else:
+            _setup_run(ctx, h, name, ev, bad)
     finally:
         provider.release()
         for term in (t, t2):
@@ -137,4 +144,54 @@ def plan(ctx):
     if bad:
         raise Fail("; ".join(bad[:6]), ev)
     return (f"a start and one round, Studio killed in the call, started again at the same question; the files there, "
-            f"the call counted once, nothing left, no .tmp; Ask again brought round 2"), ev
+            f"the call counted once, nothing left, no .tmp; Ask again brought round 2; Enough finished it; its workflow "
+            f"set up, applied, listed, run (its first request names plan.md), undone"), ev
+
+
+SETUP_CID = "workflows-realcheck"
+RUN_MARK = "RC-SETUPRUN"  # not "RC-PLAN...": the fake answers those as the planner
+
+
+def _setup_run(ctx, h, name: str, ev: dict, bad: list) -> None:
+    """(4)-(7) 3.6.0.29 P2: Enough finishes the plan; its setup (no call), Apply through builder/apply, `halo workflows
+    list` names it, a run of it on the fake provider whose first request names the plan's plan.md, Undo: the file gone."""
+    import re
+    from pathlib import Path
+    from realcheck.fakes import _text
+    rnd = (_api(h, "GET", f"planner/plan/{name}")[1].get("round") or {}).get("n") or 2
+    _api(h, "POST", f"planner/plan/{name}/answer", {"round": rnd, "answers": [], "enough": True})
+    v = _settled(h, name)
+    ev["finished"] = [v.get("state"), len((v.get("plan") or {}).get("tasks") or []), v.get("setup")]
+    if v.get("state") != "done" or not (v.get("setup") or {}).get("workflow"):
+        bad.append(f"(4) Enough did not finish the plan: {v.get('state')} {v.get('line')!r} {v.get('setup')}")
+        return
+    calls = len(ctx.provider.mock.requests)
+    status, got = _api(h, "POST", f"planner/plan/{name}/setup", {"conversation_id": SETUP_CID})
+    wf = got.get("workflow") or ""
+    ev["setup"] = [status, wf, len(got.get("changes") or []), len(ctx.provider.mock.requests) - calls]
+    if status != 200 or len(ctx.provider.mock.requests) != calls:
+        bad.append(f"(4) the setup answered {status} ({str(got)[:160]}) or called a model")
+        return
+    status, ap = _api(h, "POST", "builder/apply", {"conversation_id": SETUP_CID,
+                                                   "change_ids": [c["id"] for c in got["changes"] if c.get("ticked")]})
+    path = h.state / "crew" / "workflows" / f"{wf}.yaml"
+    if status != 200 or not path.is_file():
+        bad.append(f"(5) builder/apply answered {status} ({str(ap)[:160]}); {path.name} there: {path.is_file()}")
+        return
+    listed = ctx.run(h, "workflows", "list", timeout=60)
+    ev["listed"] = wf in listed.out
+    if not ev["listed"]:
+        bad.append("(5) `halo workflows list` does not name the workflow: " + excerpt(listed.out + listed.err, 200))
+    status, run = _api(h, "POST", "crew/run", {"name": wf, "task": f"{RUN_MARK} build the plan {name}"})
+    first = wait_until(lambda: (ctx.provider.requests_with(RUN_MARK) or [None])[0], 120, 0.2) if status == 202 else None
+    user = "" if not first else next((_text(m.get("content")) for m in (first.get("body") or {}).get("messages") or []
+                                      if isinstance(m, dict) and m.get("role") == "user" and RUN_MARK in _text(m.get("content"))), "")
+    m = re.search(r"Read the plan first: (.+?plan\.md)", user)
+    want = (h.proj / ".halo" / "plans" / name / "plan.md").resolve()
+    ev["run"] = [status, str(run)[:120], bool(first), m.group(1)[-60:] if m else user[:200]]
+    if status != 202 or not m or Path(m.group(1)).resolve() != want:
+        bad.append(f"(6) the run's first request does not name the plan's plan.md: {status} {ev['run']}")
+    status, _u = _api(h, "POST", "builder/undo", {"undo_id": ap.get("undo_id")})
+    ev["undone"] = [status, path.is_file()]
+    if status != 200 or path.is_file():
+        bad.append(f"(7) Undo answered {status}; the workflow's file is still there: {path.is_file()}")

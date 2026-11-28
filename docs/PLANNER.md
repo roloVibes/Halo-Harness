@@ -145,17 +145,54 @@ the reply was dropped. Ask again to send the same answers.` (or `Studio ended du
 press the door and the plan in the list: the same question, with the answers you sent. Nothing of the planner outlives
 Studio.
 
+## From a plan to a workflow
+
+On a finished plan, in a trusted project folder, the talk column offers one button, **Make a workflow from this plan**,
+and one sentence. The press costs nothing and writes nothing: Halo's own code (no model is called) makes the builder's
+preview of ONE new workflow of yours, drawn where the questions were (not in the builder box under it):
+
+- its name is `plan-<the plan's name>`, cut to 48 characters; when a workflow of yours already has that name, `-2`,
+  `-3` ... A plan whose workflow you made already is not made twice: the button gives way to Run it.
+- a step per task of the plan, in the plan's order: the step's name is the task's id and title, the coder that ships
+  with Halo does it, it gets the task's title, its files and its check, and hands on the diff and the result of the
+  check. A task with a check repeats until the check passes, at most 3 times; a task with no check runs once, and its
+  line says so.
+- then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always).
+- its line for every step: "Build the plan <name>: <its goal>. Read the plan first: <plan.md by its full path>", so
+  each step's first request names the plan and tells the agent to read it first.
+- no new agent: the steps use the agents that ship with Halo, on their own settings (Auto picks their model).
+- `own_copy: true`, as the `code` workflow that ships with Halo has it. In this version it is kept in the file and
+  changes nothing: a run's changes land in the files of the project folder Studio runs in, the same folder the plan
+  belongs to.
+- `max_usd: 2.00`: what one run may spend; the run stops there. Change it in the workflow's file (the preview's line
+  names it) or ask the builder.
+
+Each line has its tick, as every builder preview; **Apply** writes the workflow to your workflows
+(`~/.halo/crew/workflows/`), the receipt has **Undo**, which removes the file again. Then the workflow is in the
+Workflows list like any other, and you can box it on a map. The plan's row then offers **Run it**, which opens the page's
+Run it form with the task filled ("Build the plan <name>: <goal>"; nothing starts until you press Run there, and its
+line says what a run does and costs), and **Open its form**. To change the workflow, open it or ask the builder: a
+request in the builder box works on what was applied.
+
+Refused, with one line each: a plan that is not finished, a plan with no task, a plan kept in Halo's home (Studio in
+your home folder or in a folder that is not trusted: there is no project for a run to build in), a plan whose workflow
+is made already.
+
 ## Not in this release
 
-A review of the plan, versions of a plan side by side, agents and workflows proposed from the plan, Run from a plan, a second
-door ("design a workflow"), reading your project, an interview in the terminal (no command or slash command starts one), export.
+A review of the plan, versions of a plan side by side, agents or models proposed from the plan (a model call), map lines
+drawn from it, one preview across the three tabs, a second door ("design a workflow"), reading your project, an
+interview in the terminal (no command or slash command starts one), export.
 
 ## For developers
 
 Routes (owner-only POSTs, `studio/planner_api.py`): `GET planner[?depth=]`, `GET planner/plan/<name>`, `POST
-planner/start`, `POST planner/plan/<name>/answer`, `.../again`, `.../stop`; each change of a plan is also a `crew` feed
-frame `{"plan": {name, state, round_n, line}}`. The engine is `crew/plan_*.py` and `crew/planner*.py` (every line it can
-say is in `crew/planner_words.py`); the page is `studio/ui/src/routes/crew/plan/` and the door in
+planner/start`, `POST planner/plan/<name>/answer`, `.../again`, `.../stop`, `.../setup` (a finished plan's workflow
+as the builder's preview, held for the Workflows tab's builder conversation: `builder/apply` and `builder/undo` write
+it and take it back); each change of a plan is also a `crew` feed frame `{"plan": {name, state, round_n, line}}`. The
+engine is `crew/plan_*.py` (the setup: `crew/plan_setup.py`) and `crew/planner*.py` (every line it can say is in
+`crew/planner_words.py`); the page is `studio/ui/src/routes/crew/plan/` and the door in
 `routes/crew/flows/FlowList.tsx`. Tests: `tests/test_builder_flows.py` (the engine, its routes and the page's pure parts in
-node), `tests/test_studio_flows.py` (the page in headless Chrome: the door, the head, a round by clicks and by keys, a
-restart), `tests/test_studio_hold_still.py` (`planner`), the realcheck `plan` step ([Development](DEVELOPMENT.md)).
+node), `tests/test_builder_workflows.py` (the setup: its rows, Apply, Undo, names, refusals, a run's first request),
+`tests/test_studio_flows.py` (the page in headless Chrome: the door, the head, a round by clicks and by keys, a
+restart, the setup), `tests/test_studio_hold_still.py` (`planner`), the realcheck `plan` step ([Development](DEVELOPMENT.md)).
