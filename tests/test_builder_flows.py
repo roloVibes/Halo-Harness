@@ -466,7 +466,8 @@ def test_planner_routes_refuse_a_missing_or_wrong_token_another_origin_and_no_ow
         rig.studio()
         port, good = rig.server.server_address[1], rig.server.token
         bad = []
-        for path in ("planner/start", "planner/plan/a-plan/answer", "planner/plan/a-plan/again", "planner/plan/a-plan/stop"):
+        for path in ("planner/start", "planner/plan/a-plan/answer", "planner/plan/a-plan/again", "planner/plan/a-plan/stop",
+                     "planner/plan/a-plan/setup"):  # 3.6.0.29 P2: the setup is a write of its own
             body = b"{}"
             base = {"Content-Type": "application/json", HEADER: header_for(rig.server)}
             for why, heads, want in (("no token", base, 401), ("wrong token", {**base, "Authorization": "Bearer nope"}, 401),
@@ -482,7 +483,7 @@ def test_planner_routes_refuse_a_missing_or_wrong_token_another_origin_and_no_ow
     from halo_harness.studio.api import Request
     posts = [(p, fn) for m, p, fn in planner_api.ROUTES if m == "POST"]
     got = [fn(Request("POST", p, {}, {"goal": "x"}, Path("."), Path("."), params={"name": "a-plan"}))[0] for p, fn in posts]
-    ctx.check(f"each write handler refuses a request without the owner's proof itself: {got}", len(posts) == 4 and got == [403] * 4)
+    ctx.check(f"each write handler refuses a request without the owner's proof itself: {got}", len(posts) == 5 and got == [403] * 5)
 
 
 @test

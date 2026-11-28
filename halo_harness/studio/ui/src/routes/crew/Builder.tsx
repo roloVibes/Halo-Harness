@@ -33,20 +33,24 @@ function Card({ c }: { c: Change }) {
   );
 }
 
-function Preview({ tab }: { tab: Tab }) {
+/** The preview, drawn where the store's `at` says (3.6.0.29 P2: "" the dock; an offered one in its own place, once). */
+export function Preview({ tab, at = "" }: { tab: Tab; at?: string }) {
   const pending = useBuilder((s) => s.pending, tab);
   const cost = useBuilder((s) => s.msgs[s.msgs.length - 1]?.cost, tab);
-  if (!pending.length) return null;
+  const here = useBuilder((s) => s.at === at, tab);
+  const line = useBuilder((s) => s.line, tab);
+  if (!pending.length || !here) return null;
   const cards = tab === "workflows" ? pending.filter((c) => c.kind === "create" && c.body && c.target.startsWith("agent:")) : [];
   return (
-    <div className="cw-pv" data-testid="builder-preview">
+    <div className="cw-pv" data-testid="builder-preview" data-at={at || "dock"}>
       <div className="cw-row"><b>It will do this</b><span className="cw-line">untick what you do not want; nothing is written until Apply</span></div>
+      {line && <span className="cw-line" data-testid="builder-offer-line">{line}</span>}
       {cards.map((c) => <Card key={c.id} c={c} />)}
       {pending.map((c) => <Line key={c.id} c={c} tab={tab} />)}
       <div className="cw-row">
         <Button variant="primary" onClick={() => void apply(tab)} data-testid="builder-apply">Apply</Button>
         <Button onClick={() => discardPreview(tab)} data-testid="builder-discard">Discard</Button>
-        {typeof cost === "number" && <span className="cw-line">this reply cost ${cost.toFixed(4)}</span>}
+        {!at && typeof cost === "number" && <span className="cw-line">this reply cost ${cost.toFixed(4)}</span>}
       </div>
     </div>
   );
@@ -88,6 +92,18 @@ function Conversation({ tab }: { tab: Tab }) {
   );
 }
 
+/** The receipt with Undo, drawn where the store's `at` says (the dock, or the place an offered preview was drawn). */
+export function Receipt({ tab, at = "" }: { tab: Tab; at?: string }) {
+  const receipt = useBuilder((s) => (s.at === at ? s.receipt : null), tab);
+  if (!receipt) return null;
+  return (
+    <div className="cw-receipt" data-testid="builder-receipt" data-at={at || "dock"}>
+      <span className="cw-line">{receipt.line}</span>
+      <Button onClick={() => void undo(tab)} data-testid="builder-undo">Undo</Button>
+    </div>
+  );
+}
+
 function MetaLine({ tab }: { tab: Tab }) {
   const m = useBuilder((s) => s.meta, tab);
   if (!m) return <span className="cw-line">reading the builder's model...</span>;
@@ -103,7 +119,6 @@ export function BuilderBox({ tab = "agents" }: { tab?: Tab }) {
   const sending = useBuilder((s) => s.sending, tab);
   const open = useBuilder((s) => s.open, tab);
   const n = useBuilder((s) => s.msgs.length, tab);
-  const receipt = useBuilder((s) => s.receipt, tab);
   const agent = useCrew((s) => s.form?.name || "");
   const flow = useFlows((s) => s.form?.name || "");
   useEffect(() => void loadMeta(tab), [tab]);
@@ -113,12 +128,7 @@ export function BuilderBox({ tab = "agents" }: { tab?: Tab }) {
   return (
     <section className="cw-bld" aria-label="The builder" data-testid="builder" data-builder-tab={tab}>
       <Conversation tab={tab} />
-      {receipt && (
-        <div className="cw-receipt" data-testid="builder-receipt">
-          <span className="cw-line">{receipt.line}</span>
-          <Button onClick={() => void undo(tab)} data-testid="builder-undo">Undo</Button>
-        </div>
-      )}
+      <Receipt tab={tab} />
       <div className="cw-bld-in">
         <b className="mono cw-bld-name">BUILDER</b>
         <input className="input cw-bld-input" value={text} placeholder={hint} title={hint} aria-label="Ask the builder" data-testid="builder-input"

@@ -163,3 +163,4 @@ owner POST ^planner/start$
 owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/answer$
 owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/again$
 owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/stop$
+owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/setup$

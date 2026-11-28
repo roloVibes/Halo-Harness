@@ -9,6 +9,7 @@ import { Button } from "../../../lib/ui";
 import { HeadFold, HeadLines, ModelRow, NewPlan } from "./PlanHead";
 import { PlanDoc } from "./PlanDoc";
 import { PlanRound, TurnLine } from "./PlanRound";
+import { PlanSetup } from "./PlanSetup";
 import * as T from "./plannerWords";
 import { closePlanner, loadIndex, newPlan, openPlan, usePlanner, wirePlanFeed } from "./planStore";
 
@@ -42,6 +43,7 @@ function Talk() {
       {view ? <TurnLine v={view} /> : <NewPlan head={head} />}
       {error && <div className="cw-line" data-tone="bad" data-testid="plan-error">{error}</div>}
       {view?.round && view.state !== "done" && <PlanRound v={view} />}
+      {view?.state === "done" && <PlanSetup v={view} />}
     </>
   );
 }

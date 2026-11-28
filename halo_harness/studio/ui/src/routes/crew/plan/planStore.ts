@@ -106,6 +106,12 @@ async function reload(name: string): Promise<void> {
   }
 }
 
+/** 3.6.0.29 P2: the open plan read again (after an Apply or an Undo of its workflow, its `setup` follows). */
+export function rereadPlan(): Promise<void> {
+  const v = planner.get().view;
+  return v ? reload(v.name) : Promise.resolve();
+}
+
 /** A plan of the list opens (a click; nothing opens by itself). */
 export async function openPlan(name: string): Promise<void> {
   planner.update(() => ({ busy: "open", error: "", view: null, drafts: {} }));

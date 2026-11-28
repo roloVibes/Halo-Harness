@@ -23,6 +23,10 @@ export type BuilderState = {
   meta: Meta | null;
   receipt: { line: string; undo: string; touched: string[] } | null;
   error: string;
+  /** 3.6.0.29 P2: where the preview and its receipt are drawn: "" the dock; "plan" the planner's column (offer). */
+  at: string;
+  /** the one line an offered preview came with (what it makes, what it costs). */
+  line: string;
 };
 
 type Hooks = { selection: () => object; after: (targets: string[]) => Promise<void>; show: (rec: TryRec) => Promise<void> };
@@ -66,7 +70,7 @@ function keep(tab: Tab, cid: string, msgs: Msg[]): void {
   }
 }
 
-const make = (tab: Tab) => createStore<BuilderState>({ ...kept(tab), open: false, text: "", sending: false, pending: [], meta: null, receipt: null, error: "" });
+const make = (tab: Tab) => createStore<BuilderState>({ ...kept(tab), open: false, text: "", sending: false, pending: [], meta: null, receipt: null, error: "", at: "", line: "" });
 export const builders: Record<Tab, Store<BuilderState>> = { agents: make("agents"), workflows: make("workflows"), map: make("map") };
 export const builder = builders.agents;
 export const useBuilder = <T,>(pick: (s: BuilderState) => T, tab: Tab = "agents"): T => useStore(builders[tab], pick);
@@ -106,7 +110,7 @@ export async function send(textIn?: string, tab: Tab = "agents"): Promise<void> 
   const selection = HOOKS[tab].selection();
   const history = s.msgs.slice(-8).map((m) => ({ me: !!m.me, text: m.text }));
   say(tab, { me: true, text });
-  b.update(() => ({ text: textIn === undefined ? "" : s.text, sending: true, open: true, pending: [], error: "" }));
+  b.update(() => ({ text: textIn === undefined ? "" : s.text, sending: true, open: true, pending: [], error: "", at: "", line: "" }));
   try {
     const r = await api.post<{ reply: string; question?: Msg["question"]; changes: Change[]; cost_usd: number; meta: Meta; tries?: TryRec[] }>(
       "builder/ask", { tab, selection, text, conversation_id: s.cid, history });
@@ -125,7 +129,7 @@ export function tick(id: string, on: boolean, tab: Tab = "agents"): void {
 }
 
 export function discardPreview(tab: Tab = "agents"): void {
-  builders[tab].update(() => ({ pending: [] }));
+  builders[tab].update(() => ({ pending: [], at: "", line: "" }));
   say(tab, { text: "Discarded: nothing changed." });
 }
 
@@ -143,7 +147,7 @@ export async function apply(tab: Tab = "agents"): Promise<void> {
     const line = n ? `The builder wrote ${n} file${n > 1 ? "s" : ""}.` : r.filled?.length ? "Put into the form: read it, then Save." : "Nothing to write.";
     // what the Apply-time recheck left out (a switch of new sessions that would widen now), each line as the server says it
     say(tab, { text: line + (r.skipped?.length ? ` ${r.skipped.join(" ")}` : ""), left: (r.left || []).map(String) });
-    b.update(() => ({ pending: [], receipt: n ? { line, undo: r.undo_id, touched } : null }));
+    b.update(() => ({ pending: [], line: "", receipt: n ? { line, undo: r.undo_id, touched } : null, ...(n ? {} : { at: "" }) }));
     await HOOKS[tab].after(touched);
   } catch (e) {
     say(tab, { text: msg(e) });
@@ -156,7 +160,7 @@ export async function undo(tab: Tab = "agents"): Promise<void> {
   if (!r) return;
   try {
     const got = await api.post<{ restored: string[] }>("builder/undo", { undo_id: r.undo });
-    b.update(() => ({ receipt: null }));
+    b.update(() => ({ receipt: null, at: "" }));
     say(tab, { text: `Undone: ${got.restored.length} file${got.restored.length === 1 ? "" : "s"} as before.` });
     await HOOKS[tab].after(r.touched);
   } catch (e) {
@@ -167,6 +171,13 @@ export async function undo(tab: Tab = "agents"): Promise<void> {
 /** 3.6.0.0 R2: a proposal's "make it" takes its lines out of the preview (the agent form makes it instead). */
 export function untickTarget(target: string, tab: Tab = "workflows"): void {
   builders[tab].update((s) => ({ pending: s.pending.map((c) => (c.target === target ? { ...c, ticked: false } : c)) }));
+}
+
+/** 3.6.0.29 P2: a preview another place of the page asked the server for (the planner's "Make a workflow from this
+ *  plan": the rows held for this tab's conversation, so Apply and Undo are this store's own), drawn at `at` and not in
+ *  the dock meanwhile. A later request in the box brings the dock's preview back. */
+export function offer(tab: Tab, changes: Change[], line: string, at: string): void {
+  builders[tab].update(() => ({ pending: changes, line, at, receipt: null, error: "" }));
 }
 
 export function newConversation(tab: Tab = "agents"): void {

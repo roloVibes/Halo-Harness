@@ -199,7 +199,12 @@ def view(w: dict, name: str, cwd, state_dir) -> Optional[dict]:
             "round": None if rnd is None else {**rnd, "topic_words": topic_words,
                                                "questions": [{**q, "recommended": 0} for q in rnd["questions"]],
                                                "given": st["given"] if st["state"] != "answering" else {}},
-            "head": head(w, cwd, state_dir, st=st)}
+            "head": head(w, cwd, state_dir, st=st), "setup": _setup(w, name, cwd, state_dir)}
+
+
+def _setup(w: dict, name: str, cwd, state_dir) -> dict:
+    from halo_harness.crew.plan_setup import status  # 3.6.0.29 P2: the workflow this plan makes, made or not
+    return status(w, name, cwd, state_dir)
 
 
 def row(w: dict, name: str) -> Optional[dict]:

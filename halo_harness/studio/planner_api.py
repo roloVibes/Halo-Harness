@@ -6,6 +6,8 @@
     POST planner/plan/<name>/answer {round, answers, enough}     VIEW (the next round's call, or the plan's last write)
     POST planner/plan/<name>/again           VIEW (the stopped turn once more)
     POST planner/plan/<name>/stop            VIEW (the wait ended; the reply is dropped when it comes)
+    POST planner/plan/<name>/setup {conversation_id}   {changes, line, workflow} (3.6.0.29 P2: the builder's preview
+                                             of a finished plan's workflow, held for that builder conversation)
 
 The exact JSON, every state and every line: the contract builder S draws from (crew/planner_words.py is its words).
 Every POST is owner-only. The plans are this project's (Studio's folder): crew/plan_store.where.
@@ -158,6 +160,27 @@ def post_stop(req):
     return 200, planner_job.view(w, name, req.cwd, req.state_dir)
 
 
+def post_setup(req):
+    """3.6.0.29 P2: the builder's rows for this finished plan's workflow, held for the Workflows tab's builder
+    conversation the page names: `builder/apply` writes them, `builder/undo` takes them back. Nothing is called."""
+    from halo_harness.crew import builder, plan_setup
+    from halo_harness.studio.builder_api import _CID
+    cid = str((req.body or {}).get("conversation_id") or "")
+    if not _CID.match(cid):
+        return 400, {"error": W.E_CID}
+    w, name = _w(req), req.params["name"]
+    st = planner.replay(plan_store.read(plan_store.journal(w, name)))
+    if st["plan"] is None:
+        return 404, {"error": W.E_NO_PLAN}
+    if st["state"] == "asking" and not planner_job.running(w, name):  # as its view says it: a call Studio's end cut
+        st["state"] = "stopped"
+    got = plan_setup.offer(w, name, st, req.cwd, req.state_dir)
+    if "error" in got:
+        return 409, {"error": got["error"]}
+    builder.hold(req.state_dir, cid, got.pop("rows"))
+    return 200, got
+
+
 _N = r"(?P<name>[a-z0-9][a-z0-9-]{0,47})"
 ROUTES: list = [
     ("GET", r"^planner$", get_index),
@@ -166,6 +189,7 @@ ROUTES: list = [
     ("POST", rf"^planner/plan/{_N}/answer$", owner_only(post_answer)),
     ("POST", rf"^planner/plan/{_N}/again$", owner_only(post_again)),
     ("POST", rf"^planner/plan/{_N}/stop$", owner_only(post_stop)),
+    ("POST", rf"^planner/plan/{_N}/setup$", owner_only(post_setup)),
 ]
 
 

@@ -69,6 +69,15 @@ export function taskState(t: { files: string[]; check: string }): { mark: string
   return { mark: "○", word: "to do", whole: true };
 }
 
+/** 3.6.0.29 P2: a finished plan becomes a workflow of his (crew/plan_setup.py; the preview's own line is the server's). */
+export const SETUP = "Make a workflow from this plan";
+export const SETUP_LINE = "It makes one workflow of yours: a step per task of the plan, then review and test. You see it here first as a preview to tick; this costs nothing and writes nothing until Apply.";
+export const OPEN_FLOW = "Open its form";
+export const madeLine = (wf: string): string =>
+  `${wf} is in your workflows. Run it opens its form here with the task filled; nothing runs until you press Run there.`;
+/** Run it's task, filled in: build the plan, its goal (the workflow's own line tells each step where plan.md is). */
+export const runTask = (name: string, goal: string): string => `Build the plan ${name}: ${goal}`;
+
 /** A task on hover (hover = summary): its id, its title, its files and its check in one card. */
 export const taskHover = (t: { id: string; title: string; files: string[]; check: string; needs?: string[] }): string =>
   `${t.id}: ${t.title}\nfiles: ${t.files.join(", ") || "none"}\ncheck: ${t.check || "none"}${t.needs?.length ? `\nafter: ${t.needs.join(", ")}` : ""}`;

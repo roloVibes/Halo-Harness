@@ -90,3 +90,8 @@
 .pl-task-title { min-width: 0; overflow-wrap: anywhere; }
 .pl-detail { margin: 2px 0 var(--s-1) 8px; padding: 4px 8px; border-left: 2px solid var(--line-strong); font-size: var(--ts-data); line-height: 18px;
   display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+/* 3.6.0.29 P2: from a finished plan to a workflow. The row's buttons come first, at its top, in a kept room: nothing
+   moves when the preview, the receipt or a reread view lands (tests/helpers/studio_planner.py `setup`). */
+.pl-setup { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.pl-setup-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); min-width: 0; min-height: var(--ctl-h); }
+.pl-setup-line { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }

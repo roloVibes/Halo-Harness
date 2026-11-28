@@ -110,6 +110,27 @@ E_MISSING = "every question of this round needs an answer, or press Enough: {ids
 E_NOT_RUNNING = "nothing to stop: no call is running for this plan"
 E_NOT_STOPPED = "nothing to ask again: the plan is {state}"
 
+# -- 3.6.0.29 P2: from a finished plan to a workflow (crew/plan_setup.py, POST planner/plan/<name>/setup) ---------------
+SETUP_FOR = "Build the plan {name}: {goal}"
+SETUP_READ = " Read the plan first: {path}"
+SETUP_GETS = "the task {id}: {title}; its files: {files}; its check: {check}"
+SETUP_NO_FILES = "none named"
+SETUP_NO_CHECK_WORDS = "none named"
+SETUP_HANDS = "the diff and the result of the check"
+SETUP_UNTIL = "{check} passes"
+SETUP_ONCE = " · the plan names no check for this task: it runs once"
+SETUP_LINE = ("Makes the workflow {workflow}: a step per task of the plan ({n}), then review and test, by the coder, "
+              "reviewer and tester that ship with Halo; each step is told to read plan.md first. Its runs change the "
+              "files of this project itself (own_copy is kept in the file and changes nothing yet). A run may spend "
+              "at most ${usd:.2f} (max_usd in {file}: ask the builder to change it). This preview cost nothing; nothing "
+              "is written until Apply, and Undo removes it.")
+SETUP_NOT_DONE = "This plan is not finished yet ({state}): a workflow is made from a finished plan."
+SETUP_NO_TASK = "This plan has no task: a workflow needs a step per task."
+SETUP_HOME = ("This plan is kept in Halo's home (its folder is your home folder or not trusted): there is no project "
+              "for a run to build in. Open Studio in a trusted project folder and plan there.")
+SETUP_MADE = "The workflow {workflow} is made from this plan already: open it in your workflows, or Run it."
+E_CID = "the body needs the conversation_id of the Workflows tab's builder (letters, digits, - and _)"
+
 
 def plural(n: int) -> dict:
     """{s, were, are}: the words that follow a count."""

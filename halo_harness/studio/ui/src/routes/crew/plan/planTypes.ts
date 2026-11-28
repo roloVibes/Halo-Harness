@@ -44,4 +44,6 @@ export type View = {
   counts: { known: number; open: number; assumed: number; tasks: number; problems: number };
   files: { plan_yaml: string; plan_md: string; in_project: boolean };
   head: Head;
+  /** 3.6.0.29 P2: the workflow this plan makes (`plan-<name>`, or -2 past a name of his) and whether it is in his workflows. */
+  setup: { workflow: string; made: boolean };
 };

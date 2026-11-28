@@ -159,6 +159,171 @@ def test_try_workflow_writes_nothing_and_the_cap(ctx: Ctx):
         ctx.check(f"past the cap: 429 and the one line, got {st} {r.get('error', '')[:60]!r}", st == 429 and "cap" in r.get("error", ""))
 
 
+# ---- 3.6.0.29 P2: a finished plan becomes a workflow through the builder's own preview (crew/plan_setup.py) ---------
+
+TASKS = [{"title": "Read the price feed", "files": ["shop/feed.py"], "check": "python -m pytest tests/test_feed.py"},
+         {"title": "Show the list", "files": ["shop/list.py"], "check": ""}]
+
+
+def _plan(rig, name="shop-price-list", goal="a price list for the shop", tasks=TASKS, done=True, trusted=True):
+    """A plan's record as the interview leaves it (a start, then its last write) in this project."""
+    from halo_harness.crew import plan_store
+    from tests.helpers.trust_dir import trust
+    if trusted:
+        trust(rig.proj)
+    w = plan_store.where(rig.proj, rig.state)
+    path = plan_store.journal(w, name)
+    plan_store.append(path, {"e": "start", "v": 1, "name": name, "goal": goal, "depth": "quick", "rounds_max": 1,
+                             "model": "or:mock/crew-try", "at": 1.0})
+    if done:
+        plan_store.append(path, {"e": "final", "patch": {"tasks": tasks}, "line": "The plan is finished.", "at": 2.0})
+    return w
+
+
+def _setup(rig, name="shop-price-list", cid="workflows-plan1"):
+    return rig.api("POST", f"planner/plan/{name}/setup", {"conversation_id": cid})
+
+
+def _wanted(w, name: str, wf: str, goal: str) -> dict:
+    """The workflow workflow_make + a step_add per step write for the fixture plan: the shape, pinned."""
+    from halo_harness.crew import plan_setup
+    md = plan_setup.plan_md(w, name)
+    steps = [{"name": "t1 Read the price feed", "agents": ["coder"],
+              "gets": "the task t1: Read the price feed; its files: shop/feed.py; its check: python -m pytest tests/test_feed.py",
+              "hands": "the diff and the result of the check",
+              "repeat": {"until": "python -m pytest tests/test_feed.py passes", "max": 3}},
+             {"name": "t2 Show the list", "agents": ["coder"],
+              "gets": "the task t2: Show the list; its files: shop/list.py; its check: none named",
+              "hands": "the diff and the result of the check"},
+             {"name": "Review", "agents": ["reviewer"], "gets": "the diff", "hands": "the problems"},
+             {"name": "Test", "agents": ["tester"], "gets": "the diff", "hands": "the failures", "when": "always"}]
+    return {"format": "workflow/1", "name": wf, "for": f"Build the plan {name}: {goal}. Read the plan first: {md}",
+            "steps": steps, "own_copy": True, "max_usd": 2.0}
+
+
+@test
+def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply_and_undo(ctx: Ctx):
+    from halo_harness.crew import builder, store
+    from halo_harness.crew import planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        w = _plan(rig)
+        st, v = rig.api("GET", "planner/plan/shop-price-list")
+        ctx.check(f"the view says where it stands: {v.get('setup')}", st == 200 and v.get("setup") == {"workflow": "plan-shop-price-list", "made": False})
+        before = _files(rig)
+        st, r = _setup(rig)
+        rows = r.get("changes") or []
+        kinds = [(c["kind"], c["target"], c["widen"], c["ticked"]) for c in rows]
+        ctx.check(f"200: one create, a step per task in order, then review and test, every line ticked, none widens: {st} {kinds}",
+                  st == 200 and r.get("workflow") == "plan-shop-price-list" and kinds[0][:2] == ("create", "workflow:plan-shop-price-list")
+                  and len(rows) == 5 and all(k[1] == "workflow:plan-shop-price-list" and not k[2] and k[3] for k in kinds)
+                  and [c["ghost"]["step"]["agents"] for c in rows[1:]] == [["coder"], ["coder"], ["reviewer"], ["tester"]])
+        ctx.check(f"a task with no check repeats nothing and its line says so: {rows[2]['summary'] if len(rows) > 2 else rows}",
+                  len(rows) > 2 and rows[2]["summary"].endswith(W.SETUP_ONCE) and "repeat" not in rows[2]["ghost"]["step"]
+                  and "repeat until python -m pytest tests/test_feed.py passes, at most 3 times" in rows[1]["summary"])
+        shown = "~/" + __import__("halo_harness.crew.plan_store", fromlist=["x"])._home_rel(
+            store.path_for("workflow", "plan-shop-price-list", state_dir=rig.state))
+        ctx.check(f"the preview's line: {r.get('line')!r}", r.get("line") == W.SETUP_LINE.format(
+            workflow="plan-shop-price-list", n=2, usd=2.0, file=shown) and "$2.00" in r["line"])
+        ctx.check("nothing written, nothing called: the rows are held for that builder conversation",
+                  _files(rig) == before and [x["id"] for x in builder.pending(rig.state, "workflows-plan1")] == [c["id"] for c in rows])
+        st, got = rig.api("POST", "builder/apply", {"conversation_id": "workflows-plan1", "change_ids": [c["id"] for c in rows]})
+        path = store.path_for("workflow", "plan-shop-price-list", state_dir=rig.state)
+        want = store.dump(_wanted(w, "shop-price-list", "plan-shop-price-list", "a price list for the shop")).encode("utf-8")
+        ctx.check(f"Apply through builder/apply writes the bytes workflow_make + step_add would: {st} {got.get('wrote')}",
+                  st == 200 and path.read_bytes() == want)
+        st, v = rig.api("GET", "planner/plan/shop-price-list")
+        st2, listed = rig.api("GET", "crew/workflows")
+        ctx.check(f"made: the view says so, and it is in his workflows: {v.get('setup')}",
+                  v.get("setup") == {"workflow": "plan-shop-price-list", "made": True}
+                  and "plan-shop-price-list" in [x.get("name") for x in listed.get("workflows") or []])
+        st, r2 = _setup(rig)
+        ctx.check(f"a second setup of a made plan is refused with its line: {st} {r2}",
+                  st == 409 and r2.get("error") == W.SETUP_MADE.format(workflow="plan-shop-price-list"))
+        st, u = rig.api("POST", "builder/undo", {"undo_id": got.get("undo_id")})
+        st3, v = rig.api("GET", "planner/plan/shop-price-list")
+        ctx.check(f"Undo removes the file; the plan can make it again: {st} {v.get('setup')}",
+                  st == 200 and not path.exists() and v.get("setup", {}).get("made") is False)
+
+
+@test
+def test_the_setup_names_a_valid_workflow_and_never_takes_one_of_his(ctx: Ctx):
+    from halo_harness.crew.formats import name_problem
+    with CrewRig() as rig:
+        rig.studio()
+        long = "a" + "-long-plan-name" * 3 + "-x"  # 48 characters
+        for name in ("3d-shop", long):
+            _plan(rig, name=name)
+        st, r = _setup(rig, "3d-shop")
+        ctx.check(f"a plan that starts with a digit: plan-3d-shop, {st} {r.get('workflow')}", st == 200 and r.get("workflow") == "plan-3d-shop")
+        st, r = _setup(rig, long)
+        wf = r.get("workflow") or ""
+        ctx.check(f"a long plan name is cut to a valid workflow name: {st} {wf!r} ({len(wf)})",
+                  st == 200 and len(long) == 48 and wf.startswith("plan-a-long") and len(wf) <= 48 and not name_problem(wf))
+        _save(rig, "workflow", {"format": "workflow/1", "name": "plan-3d-shop", "for": "His own.", "steps": [{"name": "A", "agents": ["coder"]}]})
+        _save(rig, "workflow", {"format": "workflow/1", "name": wf, "for": "His own.", "steps": [{"name": "A", "agents": ["coder"]}]})
+        st, r = _setup(rig, "3d-shop")
+        st2, r2 = _setup(rig, long)
+        ctx.check(f"a name of his that is taken gets -2: {r.get('workflow')} {r2.get('workflow')}",
+                  st == st2 == 200 and r.get("workflow") == "plan-3d-shop-2" and r2.get("workflow", "").endswith("-2")
+                  and len(r2["workflow"]) <= 48 and not name_problem(r2["workflow"]))
+        st, v = rig.api("GET", "planner/plan/3d-shop")
+        ctx.check(f"his own workflow of that name is not the plan's: {v.get('setup')}", v.get("setup") == {"workflow": "plan-3d-shop-2", "made": False})
+
+
+@test
+def test_the_setup_is_refused_with_one_line_and_holds_nothing(ctx: Ctx):
+    from halo_harness.crew import builder
+    from halo_harness.crew import planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        _plan(rig, name="half-done", done=False)
+        _plan(rig, name="no-task", tasks=[])
+        got = {n: _setup(rig, n, cid=f"workflows-{n}") for n in ("half-done", "no-task")}
+        ctx.check(f"an unfinished plan and a plan with no task: 409 with the line: {got}",
+                  got["half-done"] == (409, {"error": W.SETUP_NOT_DONE.format(state="stopped")})
+                  and got["no-task"] == (409, {"error": W.SETUP_NO_TASK}))
+        st, r = rig.api("POST", "planner/plan/no-task/setup", {"conversation_id": "a b"})
+        st2, r2 = rig.api("POST", "planner/plan/nothing-here/setup", {"conversation_id": "workflows-x"})
+        ctx.check(f"no conversation id: 400; no such plan: 404: {st} {r} {st2} {r2}",
+                  (st, r.get("error")) == (400, W.E_CID) and (st2, r2.get("error")) == (404, W.E_NO_PLAN))
+        ctx.check("nothing held for any of them", not any(builder.pending(rig.state, f"workflows-{n}") for n in ("half-done", "no-task")))
+    with CrewRig() as rig:  # not trusted: the plan is kept in Halo's home
+        rig.studio()
+        _plan(rig, trusted=False)
+        st, r = _setup(rig)
+        ctx.check(f"a plan under Halo's home: 409 with the line: {st} {r}", (st, r.get("error")) == (409, W.SETUP_HOME)
+                  and not builder.pending(rig.state, "workflows-plan1"))
+
+
+@test
+def test_the_made_workflows_first_request_holds_the_plan_and_another_is_unchanged(ctx: Ctx):
+    from halo_harness.crew import runner, store
+    from tests.test_step_runner import Fake
+    with CrewRig() as rig:
+        rig.studio()
+        w = _plan(rig)
+        st, r = _setup(rig)
+        rig.api("POST", "builder/apply", {"conversation_id": "workflows-plan1", "change_ids": [c["id"] for c in r["changes"]]})
+        wf = store.load("workflow", "plan-shop-price-list", state_dir=rig.state)
+        resolve = lambda n: store.load("agent", n, cwd=rig.proj, state_dir=rig.state)  # noqa: E731
+        fake = Fake()
+        res = runner.run(wf, "Build the plan shop-price-list: a price list for the shop.", resolve=resolve, backend=fake)
+        first = fake.calls[0][1] if fake.calls else ""
+        md = __import__("halo_harness.crew.plan_setup", fromlist=["x"]).plan_md(w, "shop-price-list")
+        ctx.check(f"the run's first request names the plan and says read it first: {first[:300]!r}",
+                  fake.calls[0][0] == "coder" and f"Read the plan first: {md}" in first and "step 1 \"t1 Read the price feed\"" in first)
+        ctx.check(f"every step ran, the reviewer and the tester last: {res.state} {[n for n, _p in fake.calls][-2:]}",
+                  [n for n, _p in fake.calls][-2:] == ["reviewer", "tester"])
+        code = store.load("workflow", "code", state_dir=rig.state, scope="starter")
+        fake = Fake()
+        runner.run(code, "fix the discount", resolve=resolve, backend=fake)
+        ctx.check(f"another workflow's first request is unchanged byte for byte: {fake.calls[0][1]!r}", fake.calls[0][1] == (
+            "You are coder, working on step 1 \"Make the change\" of the workflow code (Make a change in its own copy, test it,"
+            " hand back the report.).\n\nThe request:\nfix the discount\n\nYou get: the task (from the request above).\n\n"
+            "Hand on the diff and the test result: end your reply with it, plainly."))
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

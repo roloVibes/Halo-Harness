@@ -209,6 +209,12 @@ def pending(state_dir, conversation_id: str) -> list:
         return list(PENDING.get((str(store.state_dir_of(state_dir)), conversation_id)) or [])
 
 
+def hold(state_dir, conversation_id: str, rows: list) -> None:
+    """3.6.0.29 P2: rows another caller made through tools.run (crew/plan_setup.py) held where Apply looks."""
+    with _LOCK:
+        PENDING[(str(store.state_dir_of(state_dir)), conversation_id)] = list(rows)
+
+
 def forget(state_dir, conversation_id: str) -> None:
     with _LOCK:
         PENDING.pop((str(store.state_dir_of(state_dir)), conversation_id), None)
