@@ -11,6 +11,9 @@ the repo's fake provider (the mock upstream) to show the real call path.
 5. the cap: a turn stops at it, the next request answers 429 with the one line, the meta says so; apply knows only its
    preview's ids and needs the owner's proof;
 6. one turn through the mock upstream (no CALLER): its reply, its cost added to the day.
+7. 3.6.0.28 P1, Plan a project (crew/planner*.py, studio/planner_api.py) on the same call path with the planner's
+   stand-in (tests/helpers/planner_fake.py): replies read and mended, rounds, you decide, never twice, the cap, a
+   call killed in flight, the record cut at any byte, where it writes, .tmp, same bytes, no model, the routes.
 Run: python -m tests.test_builder_flows
 """
 from __future__ import annotations
