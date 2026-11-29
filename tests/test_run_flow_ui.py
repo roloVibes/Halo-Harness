@@ -243,6 +243,42 @@ console.log(JSON.stringify(out));""")
 
 
 @test
+def test_the_drawers_head_for_a_runs_box_says_the_runs_end_words(ctx: Ctx):
+    """3.6.0.33 R-S5 (the review's S5): the drawer's head for a clicked box (crew/map/BoxHead.tsx) prints `<name> ·
+    <state>`; for a workflow run's node that ended it prints the run's end words (nowWords.ts headState, through the
+    endWords helper Live and Cost use), so it never says "failed" for a run that ran to its end; any other agent keeps
+    its state word. The Dismiss button is left exactly as it was. A stopped Try it's head (runTruth.ts runWord) says
+    the record's whole words (R-S3). Red on 9c42af84: nowWords.ts has no headState; BoxHead printed the row's state."""
+    from tests.helpers import node_ts
+    uri = lambda p: json.dumps((SRC / "routes" / p).resolve().as_uri())  # noqa: E731
+    got = node_ts.run(f"""const N = await import({uri("crew/live/nowWords.ts")});
+const R = await import({uri("crew/flows/runTruth.ts")});
+const cases = {json.dumps(WORDS_ABC)};
+const out = {{}};
+for (const [k, [state, life, success, end]] of Object.entries(cases)) {{
+  const row = {{agent_id: 'sq-1', parent: 'main', name: 'ship', kind: 'square', state, last_text: end,
+               square: {{name: 'ship', engine: 'steps', end, life, success}}}};
+  out[k] = N.headState({{state, row}}, 'waits on you');
+}}
+const plain = (state) => N.headState({{state, row: {{state}}}}, 'waits on you');
+out.others = [plain('failed'), plain('running'), plain('paused'), plain('waiting'), plain('')];
+out.running_run = N.headState({{state: 'running', row: {{state: 'running', square: {{end: 'x'}}}}}}, 'waits on you');
+const sw = 'stopped by you · task: no check · verified: none · not a success';
+out.tryit = R.runWord({{state: 'stopped', words: sw}}) === sw;
+console.log(JSON.stringify(out));""")
+    for k, (_state, _life, _success, end) in WORDS_ABC.items():
+        ctx.check(f"({k}) the head says {end!r}, got {got.get(k)!r}", got.get(k) == end)
+    ctx.check(f"another agent keeps its state word, got {got.get('others')}",
+              got.get("others") == ["failed", "running", "paused", "waits on you", "not started"])
+    ctx.check(f"a run under way says its state, got {got.get('running_run')!r}", got.get("running_run") == "running")
+    ctx.check("a stopped Try it's head says the record's whole words", got.get("tryit") is True)
+    src = (SRC / "routes" / "crew" / "map" / "BoxHead.tsx").read_text(encoding="utf-8")
+    ctx.check("BoxHead takes its state words from headState, and Dismiss stays as it was",
+              "headState(a, STATE_WORDS.waiting)" in src and '{a.state === "failed" && !gone && (' in src
+              and 'data-testid="map-feed-dismiss"' in src and "title={`Seen: ${a.name} failed; this hides it here`}>Dismiss</Button>" in src)
+
+
+@test
 def test_the_workflows_form_draws_with_its_band(ctx: Ctx):
     """Batch 2 repair (the checker's second finding): the band ("What it costs and writes" above Try it, and the estimate
     beside it) came 0.3 s after the form, and its lines pushed Try it and Run it down by about 90 px. A saved workflow is

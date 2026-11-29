@@ -170,22 +170,19 @@ def _stop_try(rec: dict, tid: str, state_dir, poll: float) -> dict:
     return {**rec, "state": "stopped", "error": f"stopped; its end was not written within {int(STOP_WAIT_S)} s"}
 
 
-def stopped_words(rec: dict) -> str:
-    """P1: a stopped workflow's Try it in the words of every other end (crew/run_truth.end_words): the task not known
-    unless each of its steps had settled it before the stop."""
-    from halo_harness.crew.run_truth import end_words, run_outcome
-    steps = [s for s in rec.get("steps") or [] if isinstance(s, dict)] or [{}]
-    outs = ["no check" if s.get("state") == "skipped" else str(s.get("outcome") or "not known") for s in steps]
-    how = "self-reported" if any(s.get("verification") == "self-reported" for s in steps) else "none"
-    return end_words("stopped", run_outcome(outs), how, False, [s["unchecked"] for s in steps if s.get("unchecked")])
+def stopped_words(rec: dict, wf=None) -> str:
+    """P1: a stopped workflow's Try it in the words of every other end. 3.6.0.33 R-S3: from the one function the
+    runner's facts give (crew/run_truth.stopped_words), with the workflow the Try it was started with."""
+    from halo_harness.crew.run_truth import stopped_words as words
+    return words(rec.get("steps"), (wf or {}).get("steps"))
 
 
-def say_try(rec: dict) -> int:
+def say_try(rec: dict, wf=None) -> int:
     cost = rec.get("cost_usd")
     money = f", ${cost:.4f}" if isinstance(cost, (int, float)) else ""
     print(f"Try it {rec.get('state')}: {rec.get('agent')}{money} on {rec.get('model') or 'each agent its own model'}")
     if rec.get("state") == "stopped" and rec.get("kind") == "workflow":  # P1 (F7): the words of every other end
-        print(stopped_words(rec))
+        print(stopped_words(rec, wf))
     for s in rec.get("steps") or []:
         print(f"  step {s.get('n', '?')}: {s.get('name', '')} -- {s.get('state', '')}")
     text = str(rec.get("reply") or rec.get("error") or "").strip()

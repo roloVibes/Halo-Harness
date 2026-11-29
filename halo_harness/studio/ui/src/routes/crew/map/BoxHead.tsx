@@ -14,6 +14,7 @@ import { agentCost, watchWhy } from "../../fleet/watchOnly";
 import { ackFailed } from "../live/glow";
 import type { LiveAgent } from "../models/types";
 import { dismiss, useDismissed } from "../live/now";
+import { headState } from "../live/nowWords";
 import { secsWords } from "../live/waits";
 import { useMap } from "./mapStore";
 import { STATE_WORDS } from "./LitBits";
@@ -42,7 +43,7 @@ export function BoxHead({ L, a, box }: { L: Lit; a: RecordAgent; box: string }) 
   const ran = secsWords(t0, (a.ended || L.now) * 1000);
   const live = LIVE.includes(a.state);
   const tin = Number(r.tokens_in || 0), tout = Number(r.tokens_out || 0);
-  const state = a.state === "paused" ? "paused" : a.state === "waiting" ? STATE_WORDS.waiting : a.state || "not started";
+  const state = headState(a, STATE_WORDS.waiting); // 3.6.0.33 R-S5: a run's box says the run's end words, never "failed"
   const set = pauseSet({ state: a.state, pause_set: r.pause_set }); // F3: what a press of Pause / Resume does
   const watch = watchWhy(L.rec, r); // 3.6.0.25 G: a Claude Code session: cost not known, Pause and Take over off
   return (

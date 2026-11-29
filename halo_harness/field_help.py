@@ -51,7 +51,7 @@ BIO = {
     "limits.concurrency": "how many copies may run at once",
     "output.handoff": "how the result returns: a summary, the full text, or structured",
     "output.report_to": "which position its results go back to",
-    "environment.worktree": "run in its own git worktree (isolated edits)",
+    "environment.worktree": "run in its own git worktree (a second checkout, not isolation)",
     "environment.offline": "never touch the network",
     "acceptance.prompt": "the one-line smoke prompt `halo doctor --agents` runs",
     "acceptance.expect": "what a passing answer looks like (a substring, or non-empty)",

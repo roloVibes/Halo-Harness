@@ -11,10 +11,14 @@ These are built and tested on stand-ins (a fake model, server, client or launche
 for this release:
 
 - anything on a real Mac (macOS is checked by CI only);
+- Claude Code handing work to a local model through the plugin: it was run for real on 3.6.0.30 only, not on
+  3.6.0.32 or this release;
 - `halo mcp serve` with a real client, Claude Code or another;
 - a host of yours that needs a key, marked for hand-outs;
 - the documented installer, from nothing, on any system;
-- a real installed copy on Windows after the fix that finds a hand-out's worker by its session.
+- a real installed copy on Windows after the fix that finds a hand-out's worker by its session;
+- what 3.6.0.31's shorter request (each request sent once) saves: no record of the runs that measured it is kept with
+  the evidence.
 
 **Every check of a workflow is an agent's own word, on the run's own model.** No check is a command Halo runs and
 reads by its exit code. The builder answers its own check; the tester's check, where a workflow has one, is another
@@ -41,6 +45,10 @@ yourself.
   even when the second did not do what the first was for.
 - **A step whose check cannot be met repeats up to its limit** (three rounds by default in a workflow made from a
   plan). A run without the consent its checks need takes longer before it ends.
+- **A workflow has built working code from a folder with no code once**: one small project, on one cloud model, on
+  Windows. One run shows that it can, not how often it does.
+- **No person has used the planner at the page.** In the real runs its interview, its review and the rulings were
+  driven by a script.
 - **A second run in the same folder starts from what the first left.** It finds the first run's files and may only
   check them. To see a workflow build from nothing, run it in a new, empty folder.
 - **The exit codes of `halo workflows run` are tested on stand-ins.** No real run has recorded them yet.
@@ -88,6 +96,8 @@ yourself.
   the measured window has not been shown.
 - **The Claude Code plugin, after uninstall**: Claude Code keeps a `declinedPlugins` entry and a cache folder of its
   own, and a `studio.json` file can stay behind. What these do to a later install is not known.
+- **The Claude Code plugin's scope**: in the one real run, enabling it printed `scope: project`, yet a second folder
+  listed it as enabled; how that run's installed copy was made was not recorded.
 - **`halo mcp serve --old-tools`** (the raw tools) is there for this one release only.
 
 ## Installing and systems

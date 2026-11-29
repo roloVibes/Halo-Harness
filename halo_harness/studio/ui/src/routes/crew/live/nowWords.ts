@@ -12,6 +12,12 @@ const ENDED = ["done", "failed", "stopped"];
 export const endWords = (a: Pick<AgentRow, "state" | "square">): string =>
   ENDED.includes(String(a.state || "")) ? String(a.square?.end || "") : "";
 
+/** The drawer's head for a clicked box (map/BoxHead.tsx, 3.6.0.33 R-S5): a workflow run's node that ended says the
+ * run's end words; any other agent its state word (paused, `waiting`'s word, its state, else "not started"). */
+export function headState(a: { state?: string; row: Pick<AgentRow, "state" | "square"> }, waiting: string): string {
+  return endWords(a.row) || (a.state === "paused" ? "paused" : a.state === "waiting" ? waiting : a.state || "not started");
+}
+
 /** One line: what the agent does now (waits on you, paused, queued, its tool, how it ended, else its task). */
 export function nowText(a: AgentRow): string {
   if (a.state === "waiting") return "waits on you";

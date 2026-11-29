@@ -13,8 +13,8 @@ Code through the plugin was run for real on 3.6.0.30; other MCP clients are test
 Halo has one MCP server for another harness. It talks over its input and output and ends when its client ends it. It
 opens no network port: with hand-outs off it opens no socket; with them on, its one listening socket is the loopback
 control socket every Halo session opens (Studio reads the session through it), and each worker opens its own. Two ways
-start it, and both give the same six tools, the same jobs and the same sealed worker (tested on stand-ins; not yet run
-with a real client):
+start it, and both give the same six tools, the same jobs and the same worker (what it is given and refused: "A sealed
+run", below; tested on stand-ins; not yet run with a real client):
 
 - **Claude Code's plugin** (`halo guest install`, below). It starts the server for each Claude Code session and adds
   what only the plugin can: Studio shows that Claude Code session's own agents, their tools, its plan and objective.

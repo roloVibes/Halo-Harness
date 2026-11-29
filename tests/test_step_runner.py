@@ -358,9 +358,10 @@ def test_every_outcome_of_the_closed_list_on_a_real_run(ctx: Ctx):
         ("no check", _wf([{"name": "Do it", "agents": ["implementer"], "gets": "the task", "hands": "the diff"}]),
          Scripted(_answers()), "done", ["no check"], "no check", "none", True, 0),
         ("stopped in a step", _check_wf(), Scripted(_answers(), stop_at=1), "stopped", ["not known"], "not known", "none", False, 1),
+        # 3.6.0.33 R-S2 (rewritten to the truth: it read "self-reported"): a run whose outcome is not known is known by none
         ("capped", _check_wf(extra=[{"name": "Then", "agents": ["tester"], "gets": "the diff", "hands": "x",
                                      "repeat": {"until": "it holds", "max": 3}}], max_usd=0.015),
-         Scripted(_answers(yes_at=1)), "capped", ["met", "not known"], "not known", "self-reported", False, 1),
+         Scripted(_answers(yes_at=1)), "capped", ["met", "not known"], "not known", "none", False, 1),
         ("a failed first step", _check_wf(), Scripted(_answers(step_ok=False)), "failed", ["not known"], "not known", "none", False, 1),
     ]
     for name, wf, fake, state, steps, out, ver, ok, code in cases:
@@ -408,15 +409,19 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
         # task not known (rewritten from exit 3: its yes is not met), so these three exit 2
         ("only a change ran after a refused command", 1, lambda n, c: [no("Bash"), ran("Edit")] if not c else [],
          [(1, "Bash", "blocking")], False, 2),
+        # 3.6.0.33 R-M2 (rewritten to the truth: it gave 2): a command of the answering agent ran to its end in the deciding
+        # round, so its check ran; the answer stands (met) and the refusal stays blocking: exit 3
         ("nothing ran after it", 1, lambda n, c: [ran("Bash"), no("Bash", "a rule refuses it")] if not c else [],
-         [(1, "Bash", "blocking")], False, 2),
+         [(1, "Bash", "blocking")], False, 3),
         ("a refused change, a change after it", 1, lambda n, c: [no("Write"), ran("Edit")] if not c else [],
          [(1, "Write", "recovered")], True, 0),
-        # the repair after the check (R-N2): a later round that ran nothing of the kind does not recover it
+        # the repair after the check (R-N2): a later round that ran nothing of the kind does not recover it.
+        # 3.6.0.33 R-S1 (rewritten to the truth: these gave 3): the answering agent's command refused in round 1 stays
+        # blocking and no command of it ran in the deciding round, so its check could not run: not known, exit 2
         ("a later round ran nothing, its check said yes", 2, lambda n, c: [no("Bash")] if n == 1 and not c else [],
-         [(1, "Bash", "blocking")], False, 3),
+         [(1, "Bash", "blocking")], False, 2),
         ("a later round ran only a change", 2, lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Edit")] if not c else [],
-         [(1, "Bash", "blocking")], False, 3),
+         [(1, "Bash", "blocking")], False, 2),
         ("a command ran in a later round's check", 2, lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash")] if c and n == 4 else [],
          [(1, "Bash", "recovered")], True, 0),
         # the second check (R2-M3): a command that runs in every mode (read-only) is not the refused thing happening
@@ -424,7 +429,8 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
          [(1, "Bash", "blocking")], False, 2),
         ("only a read-only command ran in a later round", 2,
          lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash", ro=True)] if not c else [],
-         [(1, "Bash", "blocking")], False, 3),        # a command after a refused CHANGE recovers nothing: Halo cannot know the command made that change. (For one
+         [(1, "Bash", "blocking")], False, 2),  # 3.6.0.33 R-S1 (rewritten to the truth: it gave 3)
+        # a command after a refused CHANGE recovers nothing: Halo cannot know the command made that change. (For one
         # commit it did count; a real run then said "a success" with three edits refused, one command run, the check
         # answered yes and no file changed, while the tester's own run of the reproduction still failed.)
         ("a refused change, a command that is not read-only ran after it", 1,
@@ -545,8 +551,15 @@ def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx)
     many commands), the answer still shown as given; the run exits 2 (a yes used to give 3, a no read `not met`).
     Wrong builds caught: only a no turned not known; a refused CHANGE turning it (a change is not a check); a refusal
     of ANOTHER agent of the step turning it; a refusal in an earlier round turning it; a recovered refusal turning it;
-    a refusal counted in the check call itself missed."""
+    a refusal counted in the check call itself missed.
+    3.6.0.33 R-M2 with R-S1 (the review's cases A and B, its probe p2), the rule as it now is: not known when BOTH hold:
+    (a) the answering agent has a blocking refused command anywhere in the step (any round), and (b) no command of that
+    agent that is not read-only ran to its end in the deciding round. Tests that ran, then one refused command: the
+    answer stands (met or not met) and the refusal stays blocking (exit 3 for a met). Refused in round 1 and blocking, a
+    yes in round 2 with no command run: not known. The count is that agent's blocking refused commands in the step.
+    Red on 9c42af84: A read "not known" (exit 2), B read "met" (exit 3)."""
     from halo_harness.crew import run_truth as T
+    from halo_harness.crew.runner import Call, Result
     cases = [  # (name, workflow, facts, yes, outcome, verification, unchecked, exit)
         ("the tester said no, its unittest refused four times", _two(),
          {("tester", 1, False): [no("Bash")] * 4}, False, "not known", "none",
@@ -561,8 +574,24 @@ def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx)
          "self-reported", None, 3),
         ("the refused command recovered by its own later command", _two(),
          {("tester", 1, False): [no("Bash"), ran("Bash")]}, True, "met", "self-reported", None, 0),
+        # R-S1 (rewritten to the truth: it read met, exit 3): its round-1 refusal stays blocking, round 2 ran no command
         ("refused in round 1, the deciding round 2 clean", _two(most=2), {("tester", 1, False): [no("Bash")]}, None,
-         "met", "self-reported", None, 3),
+         "not known", "none", {"agent": "tester", "answer": "yes", "refused": 1}, 2),
+        ("refused in round 1, the deciding round 2 ran its tests", _two(most=2),
+         {("tester", 1, False): [no("Bash")], ("tester", 2, False): [ran("Bash")]}, None, "met", "self-reported", None, 0),
+        ("refused twice in round 1 and once in round 2, its yes after round 2", _two(most=2),
+         {("tester", 1, False): [no("Bash"), no("Bash")], ("tester", 2, False): [no("Bash")]}, None, "not known", "none",
+         {"agent": "tester", "answer": "yes", "refused": 3}, 2),
+        # R-M2 (case A): its tests ran to their end in the deciding round, then one command was refused
+        ("the tester's tests ran, then one command refused, yes", _two(),
+         {("tester", 1, False): [ran("Bash"), no("Bash")]}, True, "met", "self-reported", None, 3),
+        ("the tester's tests ran, then one command refused, no", _two(),
+         {("tester", 1, False): [ran("Bash"), no("Bash")]}, False, "not met", "self-reported", None, 2),
+        ("the tester's tests ran in its check call, a command refused before", _two(),
+         {("tester", 1, False): [no("Bash")], ("tester", 1, True): [ran("Bash")]}, True, "met", "self-reported", None, 0),
+        ("only a read-only command of the tester ran, then one refused", _two(),
+         {("tester", 1, False): [ran("Bash", ro=True), no("Bash")]}, True, "not known", "none",
+         {"agent": "tester", "answer": "yes", "refused": 1}, 2),
     ]
     for name, wf, facts, yes, out, ver, why, code in cases:
         if yes is None:  # round 1's check says no, round 2's yes
@@ -587,6 +616,24 @@ def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx)
             ctx.check(f"{name}: the run's words say its check could not run, never as if checked: {T.words(res)!r}",
                       T.words(res) == f"ran to its end · task: not known · verified: none (its check could not run: "
                                       f"{why['refused']} command{'s' if why['refused'] != 1 else ''} refused) · not a success")
+    # the review's probe p2, cases A and B, on hand-made facts (the shapes child_facts returns), word for word
+    RAN, REF = ran("Bash"), no("Bash")
+    for label, rounds, want in (
+            ("A tests ran, then one command refused, yes", {1: [("tester", Call(ok=True, facts=[RAN, REF])),
+                                                                ("tester", Call(ok=True, text="Yes"))]},
+             ("ran to its end · task: met · verified: self-reported · not a success", 3)),
+            ("B refused in round 1 (blocking), round 2 yes with no command",
+             {1: [("tester", Call(ok=True, facts=[REF])), ("tester", Call(ok=True, text="No"))],
+              2: [("tester", Call(ok=True, facts=[])), ("tester", Call(ok=True, text="Yes"))]},
+             ("ran to its end · task: not known · verified: none (its check could not run: 1 command refused) · "
+              "not a success", 2))):
+        rec = {"n": 1, "name": "s1", "state": "done"}
+        T.settle(rec, rounds, "met", True)
+        r = Result(state="done")
+        r.steps = [rec]
+        T.finish(r, [])
+        ctx.check(f"{label}: want {want}, got {(T.words(r), T.exit_code(r))}; refused {r.refused}",
+                  (T.words(r), T.exit_code(r)) == want and [d["kind"] for d in r.refused] == ["blocking"])
     ctx.check("two checks that could not run are counted together",
               T.known_words("none", [{"refused": 1}, {"refused": 3}]) == "none (2 checks could not run: 4 commands refused)")
 
@@ -694,6 +741,114 @@ def test_a_checks_answer_is_a_no_only_when_it_says_no(ctx: Ctx):
     ctx.check(f"neither, three rounds: asked three times, then not known, got {res.steps[0]['rounds']} {res.outcome} "
               f"{res.steps[0]['stop']!r}", res.steps[0]["rounds"] == 3 and res.outcome == "not known"
               and "at most 3 times" in res.steps[0]["stop"] and "is not a yes or a no" in res.steps[0]["stop"])
+
+
+@test
+def test_the_runs_how_it_is_known_follows_its_outcome(ctx: Ctx):
+    """3.6.0.33 R-S2 (the review's case C, its probe p2): the run's "how that is known" follows the run's outcome: `none`
+    when it is not known or has no check, `self-reported` only when it is met or not met; "(its check could not run: N
+    commands refused)" stays beside `none` when that is why. The receipt's head and the last line say it. Red on
+    9c42af84: case C read "verified: self-reported (its check could not run: 1 command refused)"."""
+    from halo_harness.crew import run_truth as T
+    from halo_harness.crew.runner import Call, Result
+    RAN, REF = ran("Bash"), no("Bash")
+    recs = []
+    for n, facts in ((1, [REF]), (2, [RAN])):  # step 1: its check could not run; step 2: met by its tester's own word
+        rec = {"n": n, "name": f"s{n}", "state": "done"}
+        T.settle(rec, {1: [("tester", Call(ok=True, facts=facts)), ("tester", Call(ok=True, text="Yes"))]}, "met", True)
+        recs.append(rec)
+    r = Result(state="done", line="w: 2 step(s) ran to their end")
+    r.steps = recs
+    T.finish(r, [])
+    want = "ran to its end · task: not known · verified: none (its check could not run: 1 command refused) · not a success"
+    shown = {"words": T.words(r), "head": T.head("w", r), "last line": T.last_line(r)}
+    ctx.check(f"C step 1 unchecked + step 2 met: verification none, got {r.verification!r}; {shown}",
+              r.outcome == "not known" and r.verification == "none" and T.last_line(r) == f"{want} · exit 2"
+              and f" · {want} · " in T.head("w", r) and "self-reported" not in T.head("w", r))
+    for name, steps, out, ver in (("met", ["met"], "met", "self-reported"), ("not met", ["met", "not met"], "not met", "self-reported"),
+                                  ("not known", ["met", "not known"], "not known", "none"),
+                                  ("no check", ["no check"], "no check", "none")):
+        r = Result(state="done")
+        r.steps = [{"n": i, "outcome": o, "verification": "self-reported" if o in ("met", "not met") else "none",
+                    "commands": 0, "consented": 0, "refused": []} for i, o in enumerate(steps, 1)]
+        T.finish(r, [])
+        ctx.check(f"{name}: verified {ver}, got {(r.outcome, r.verification)}", (r.outcome, r.verification) == (out, ver))
+
+
+@test
+def test_a_usage_error_of_run_or_try_exits_1(ctx: Ctx):
+    """3.6.0.33 R-S4 (the review's probe p5): a usage error of `halo workflows run` or `try` (no request) could not
+    start, so it exits 1 (the written meaning of 1), never 2; `--help` still exits 0. Halo's own start-up exits 2 before
+    the command is reached: that one sentence is under the four meanings in EXIT_CODES (`--help`'s epilog) and on both
+    docs pages. Red on 9c42af84: exit 2."""
+    import contextlib
+    import io
+    from halo_harness import workflows_cli
+    from halo_harness.crew import run_truth as T
+    for argv, want in ((["run", "some-workflow"], 1), (["try", "some-workflow"], 1), (["run"], 1),
+                       (["run", "--help"], 0), (["try", "--help"], 0)):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = workflows_cli.cmd_workflows(argv)
+        ctx.check(f"halo workflows {' '.join(argv)}: exit {want}, got {rc} ({err.getvalue().strip()[-120:]!r})", rc == want)
+    ctx.check("--help's epilog carries the sentence on Halo's own start-up", T.EXIT_BEFORE in workflows_cli.EXIT_CODES
+              and "2" in T.EXIT_BEFORE and "no run" in T.EXIT_BEFORE)
+    root = Path(__file__).resolve().parent.parent
+    for page in ("docs/COMMANDS-workflows.md", "docs/STUDIO-workflows.md"):
+        text = " ".join((root / page).read_text(encoding="utf-8").split())
+        ctx.check(f"{page} carries it word for word", T.EXIT_BEFORE in text)
+
+
+@test
+def test_a_cost_cap_is_not_a_persons_stop(ctx: Ctx):
+    """3.6.0.33 R-M1 (the review's probe p1): the cap's watcher (crew/runner_session.py `_watch`) cuts a call through the
+    shared `abort` (every foreground child shares its parent's); the backend remembers that ITS watcher cut it, so
+    `stopped()` is false for that cut and the run ends by the path it took on 3.6.0.32 ("... failed: stopped at the cap:
+    its cost passed the $... left"). A person's stop that arrives while the cap also trips is a stop. The watcher itself
+    runs here, with a shared Event and a cost over the share. Red on 9c42af84: "stopped by you during step 1"."""
+    from types import SimpleNamespace
+    from halo_harness.agent import agent_registry
+    from halo_harness.crew import run_truth as T, runner, runner_session
+    saved = (runner_session.WATCH_S, agent_registry.tree_for)
+    costs = {"implementer": 5.0, "tester": 0.0}  # the implementer's cost passed what is left; the tester's did not
+
+    class Rows:
+        def row(self, aid):
+            return {"cost_usd": costs.get(aid, 0.0), "model": "stand-in"}
+
+    def spawn_for(parent, person_stops: bool):
+        def spawn(runtime, tool_id, tool_input, tool_name, on_child):
+            child = SimpleNamespace(agent_id=tool_input["subagent_type"], abort=parent.abort, log=None, permission_denials=[])
+            on_child(child)
+            if person_stops:  # the person's Stop, as the cost passes the cap: the watcher wakes to both
+                parent.abort.set()
+                time.sleep(runner_session.WATCH_S * 6)
+            t0 = time.time()
+            while not child.abort.is_set() and time.time() - t0 < 60:  # the model call is cut by the abort
+                time.sleep(0.01)
+            return [], SimpleNamespace(content="interrupted", is_error=True)
+        return spawn
+
+    try:
+        runner_session.WATCH_S = 0.05
+        agent_registry.tree_for = lambda session: Rows()
+        for name, agents, person, state, said in (
+                ("the cap alone", ["implementer"], False, "failed",
+                 "step 1 (Do it): implementer failed: stopped at the cap: its cost passed the $1.0000 left"),
+                ("the cap of one of two side by side (both share the abort)", ["implementer", "tester"], False, "failed",
+                 "stopped at the cap: its cost passed the $0.5000 left"),
+                ("a person's stop while the cap also trips", ["implementer"], True, "stopped", "stopped by you during step 1")):
+            parent = SimpleNamespace(abort=threading.Event())
+            backend = runner_session.SessionBackend(SimpleNamespace(parent=parent, agents={}), "t", "capwf",
+                                                    spawn=spawn_for(parent, person))
+            backend.session_left = lambda: None
+            wf = _wf([{"name": "Do it", "agents": agents, "gets": "the task", "hands": "what it did"}], max_usd=1.0)
+            res = runner.run(wf, "x", resolve=AGENTS.get, backend=backend)
+            ctx.check(f"{name}: {state}, {said!r}; got {res.state} {res.line!r} ({T.words(res)})",
+                      res.state == state and said in res.line and (state == "stopped") == ("stopped by you" in T.words(res))
+                      and T.exit_code(res) == 1)
+    finally:
+        runner_session.WATCH_S, agent_registry.tree_for = saved
 
 
 if __name__ == "__main__":

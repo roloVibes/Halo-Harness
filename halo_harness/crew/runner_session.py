@@ -37,6 +37,7 @@ class SessionBackend:
         self._n = 0
         self._lock = threading.Lock()
         self._specs: dict = {}
+        self._capped = False  # R-M1: this backend's own watcher cut a call (the cap), never a person's stop
 
     def session_left(self) -> "Optional[float]":
         try:
@@ -49,8 +50,11 @@ class SessionBackend:
         return list(self.consent.names) if self.consent is not None else []
 
     def stopped(self) -> bool:
+        """A person's stop: the session's `abort` is set. 3.6.0.33 R-M1: not when THIS backend's cap watcher set it (it
+        cuts the call through the same `abort`, which every foreground child shares): the run then ends by the cap's
+        own path. A stop already set when the watcher looked is a person's stop (the watcher leaves it alone)."""
         ab = getattr(self.parent, "abort", None)
-        return bool(ab is not None and getattr(ab, "is_set", lambda: False)())
+        return bool(ab is not None and getattr(ab, "is_set", lambda: False)()) and not self._capped
 
     def _runtime_for(self, raw: dict):
         """The session's runtime with this agent's crew spec under its name (the workflow's agent, as its file says)."""
@@ -97,6 +101,9 @@ class SessionBackend:
                                     tool_name="Agent", on_child=_child)
         finally:
             done.set()
+            watch.join(max(1.0, WATCH_S * 4))  # R-M1: a cut it made is known before the runner asks stopped()
+        if stop.get("cut"):
+            self._capped = True
         row = (box.get("row") or (lambda: {}))() or {}
         text = unwrap(str(getattr(result, "content", "") or ""))
         err = bool(getattr(result, "is_error", False))
@@ -132,8 +139,12 @@ def _watch(box: dict, done: threading.Event, limit: "Optional[float]", stop: dic
     while not done.wait(WATCH_S):
         r = (box.get("row") or (lambda: {}))() or {}
         if float(r.get("cost_usd") or 0.0) > max(0.0, limit) and box.get("child") is not None:
+            abort = getattr(box["child"], "abort")
+            if abort.is_set():  # R-M1: a stop came first (a person's, or another watcher's cut): not this cap's cut
+                return
             stop["why"] = f"stopped at the cap: its cost passed the ${max(0.0, limit):.4f} left"
-            getattr(box["child"], "abort").set()
+            stop["cut"] = True
+            abort.set()
             return
 
 

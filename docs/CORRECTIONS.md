@@ -209,9 +209,11 @@ a fake server or a fake client, and no real run of it is recorded for the releas
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/GUEST.md:15`**
   - Was: "both give the same six tools, the same jobs and the same sealed worker:"
-  - Now: "both give the same six tools, the same jobs and the same sealed worker (tested on stand-ins; not yet run
-    with a real client):"
-  - The evidence: tests with stand-ins only.
+  - Now: "both give the same six tools, the same jobs and the same worker (what it is given and refused: "A sealed
+    run", below; tested on stand-ins; not yet run with a real client):"
+  - The evidence: tests with stand-ins only. "Sealed", said of the worker before the page says what that means, read
+    as isolation; the worker is a process with your own rights ("A sealed run" says what it is given and refused, and
+    that it is not isolated), so the word stays only where the page explains it.
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/GUEST.md:19`**
   - Was: "**`halo mcp serve`**, for any MCP client: add it the way that client adds a stdio server ..."
@@ -271,6 +273,11 @@ a fake server or a fake client, and no real run of it is recorded for the releas
     the machine)."
   - The evidence: a worktree is a second checkout of the repository; nothing stops a command from reaching outside it
     (`docs/ARCHITECTURE-permissions.md`, "What these rules decide, and what they do not").
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`halo_harness/field_help.py:54`** (Studio's field help for `environment.worktree`)
+  - Was: "run in its own git worktree (isolated edits)"
+  - Now: "run in its own git worktree (a second checkout, not isolation)"
+  - The evidence: as for `docs/COMMANDS-main-misc.md:232` above.
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/GUEST.md:165`**
   - Was: "With it on, the client (Claude Code, or any client of `halo mcp serve`), as main, can hand ..."

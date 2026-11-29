@@ -122,13 +122,18 @@ end; only a success is drawn done (green).
   kind a workflow has today) or `none`. The list also names `separate execution`, `cross-model`, `mechanical` and
   `human`; no run makes them yet.
 
-**A check that could not run** (3.6.0.33). When the agent that answered a step's check had a command refused in the
-round that decided the step, and no command of its own ran after that refusal (one that only reads does not count:
-the refusal stays blocking), its answer rests on nothing it could
-run: the step's task is `not known` and how that is known reads `none (its check could not run: N commands
-refused)`, whatever the answer was. A yes given that way is not `met`, and a no given that way is not `not met`: a
-refusal alone does not show that the work failed. The answer is still shown as it was given (`tester said no to the
-check`). A refused change (Edit, Write) does not do this: a change is not a check, and it stays a blocking refusal.
+**A check that could not run** (3.6.0.33). A step whose check was answered yes or no leaves its task `not known` when
+both hold: the agent that answered the check has a refused command that stays blocking anywhere in the step (in any
+round), and no command of that agent ran to its end in the round that decided the step (one that only reads does not
+count). Its answer then rests on nothing it could run: how that is known reads `none (its check could not run: N
+commands refused)`, N being that agent's blocking refused commands in the step, whatever the answer was. A yes given
+that way is not `met`, and a no given that way is not `not met`: a refusal alone does not show that the work failed.
+The answer is still shown as it was given (`tester said no to the check`). When a command of that agent did run to its
+end in the deciding round (its tests ran, then another command was refused), its answer stands (`met` or `not met`)
+and the refusal stays listed as blocking, so a met run exits 3. Halo counts kinds, not commands: any command of that
+agent that ran to its end there counts, whether or not it was the check's own. A refused change (Edit, Write) does not
+do this: a change is not a check, and it stays a blocking refusal. The run's how-it-is-known is `self-reported` only
+when its task is met or not met; a run whose task is not known, or has no check, reads `none`.
 
 **One model is one assessment.** The receipt names, per step, the agent that answered its check and the model it ran
 on (when Halo knows it), and the run's record keeps the models its agents ran on. When every agent of a run ran on
@@ -157,6 +162,9 @@ Only a success is drawn done (green). `halo workflows run` exits with one of fou
 - **2** it ran to its end and its task was not met or is not known; a check that could not run (the commands of the
   agent that answered it were refused) leaves the task not known, so it gives 2
 - **3** it ran to its end and its task was met or it has no check, but a refused call blocked a step
+
+Before the command is reached, Halo's own start-up exits 2 with one line when Halo's own folder cannot be read,
+written or made: no run existed then.
 
 A stop from the keyboard (Ctrl+C; Ctrl+Break too on Windows) while `halo workflows run` runs ends the run as `stopped by
 you`, which did not run to its end and gives **1**, with its receipt written and printed in the same words as every other

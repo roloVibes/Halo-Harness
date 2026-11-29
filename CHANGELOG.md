@@ -15,11 +15,14 @@ two faults found by running Halo for real. No new capability.
 
 ### Changed
 
-- **A check that could not run leaves the task `not known`.** A step's check is answered by an agent. When that
-  agent's own commands were refused and none of its commands ran afterwards, it could not look: its answer is still
-  shown as it gave it, and the task now reads `not known`, whether it said yes or no. A refusal alone does not show
-  that the work failed, and a yes given that way is not `met`. `halo workflows run` then exits 2 (a yes used to
-  give 3; a no used to read `not met`). A refused change (an Edit, a Write) is not a check: it is counted as before.
+- **A check that could not run leaves the task `not known`.** A step's check is answered by an agent. When a
+  command of that agent was refused anywhere in the step and stayed refused, and no command of its own ran to its end
+  in the round that decided the step, it could not look: its answer is still shown as it gave it, and the task now
+  reads `not known`, whether it said yes or no. A refusal alone does not show that the work failed, and a yes given
+  that way is not `met`. `halo workflows run` then exits 2 (a yes used to give 3; a no used to read `not met`). When
+  its commands did run in that round and a later one was refused, its answer stands and the refusal is listed as
+  blocking. Halo counts kinds, not commands: any command of that agent that ran there counts, whether or not it was
+  the check's own. A refused change (an Edit, a Write) is not a check: it is counted as before.
 - **A run's end reads the same everywhere.** How it ended, the task, how that is known, and whether it is a success:
   one line, in the same words, in the receipt, the last line `halo workflows run` prints (with the exit code), the
   Workflow tool's result, Run it's notification, the Feed, Live and Try it; Cost's row says a success or not a

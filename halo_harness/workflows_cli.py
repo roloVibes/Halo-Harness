@@ -107,8 +107,8 @@ def cmd_workflows(argv) -> int:
     from halo_harness import crew_cli_parts as P
     try:
         args = _parser().parse_args(list(argv))
-    except SystemExit as e:
-        return int(e.code or 0)
+    except SystemExit as e:  # R-S4: a usage error of `run` or `try` could not start: 1, its written meaning; --help 0
+        return 1 if e.code and list(argv)[:1] in (["run"], ["try"]) else int(e.code or 0)
     cwd = Path.cwd()
     if args.cmd in (None, "list"):
         return P.print_list("workflow", cwd, extra=lambda r: f"{len(r.get('steps') or [])} step{'' if len(r.get('steps') or []) == 1 else 's'}")
@@ -135,4 +135,4 @@ def cmd_workflows(argv) -> int:
         return _run_here(wf, args.request, cwd, allow)
     from halo_harness.crew import trial_flow
     print(f"Trying {args.name} on a throwaway copy, step by step...")
-    return P.say_try(P.wait_try(trial_flow.start_flow(wf, agents, args.request, cwd=cwd)))
+    return P.say_try(P.wait_try(trial_flow.start_flow(wf, agents, args.request, cwd=cwd)), wf)

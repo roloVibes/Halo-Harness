@@ -355,6 +355,65 @@ def test_the_try_it_record_of_a_run_that_is_not_a_success(ctx: Ctx):
 
 
 @test
+def test_a_stopped_try_it_says_the_words_of_a_stopped_run(ctx: Ctx):
+    """3.6.0.33 R-S3 (the review's probe p4): one function gives the end words of a run stopped before its end, from
+    the facts the runner uses (a step not reached counts `not known` only when it has a check; a workflow with no check
+    anywhere reads `no check`); `halo workflows try` and the Try it record that Studio's Try it head reads (its `words`)
+    say what the runner and the receipt say for the same stop. Red on 9c42af84: [no check anywhere] `halo workflows try`
+    said "task: not known" where the runner said "task: no check", and the record had no words (the head said only
+    "stopped by you")."""
+    import contextlib
+    import io
+    import json
+    from halo_harness import crew_cli_parts as P
+    from halo_harness.crew import run_truth, runner, trial_flow
+    from halo_harness.crew.runner import Call
+
+    class StopInStep1:
+        """Step 1's call is cut by a stop (the abort set while it ran)."""
+        def __init__(self):
+            self.stop = False
+
+        def stopped(self):
+            return self.stop
+
+        def session_left(self):
+            return None
+
+        def consent_names(self):
+            return []
+
+        def agent(self, raw, prompt, *, step, limit_usd=None):
+            self.stop = True
+            return Call(ok=False, error="interrupted")
+
+    agents = {"coder": _agent("coder", "or:x/y")}
+    one = {"agents": ["coder"], "gets": "the task", "hands": "what it did"}
+    for label, steps, task in (("no check anywhere", [{"name": "Do it", **one}, {"name": "Tidy", **one}], "no check"),
+                               ("a check in step 2 only", [{"name": "Do it", **one}, {"name": "Test", **one, "repeat": {
+                                   "until": "tests pass", "max": 2}}], "not known")):
+        wf = {"format": "workflow/1", "name": "w", "for": "a probe", "steps": steps}
+        frames: list = []
+        res = runner.run(wf, "x", resolve=agents.get, backend=StopInStep1(), emit=lambda k, d: frames.append((k, d)))
+        rec = {"kind": "workflow", "agent": "w", "steps": [], "checks": [], "used": {}, "state": "stopping", "error": ""}
+        for k, d in frames:
+            if k != "end":  # a Try it stopped by Try it's own Stop is killed: no end frame reaches its record
+                trial_flow.fold(json.dumps({"crew": k, **d}), rec)
+        trial_flow.end_state(rec, 1, True, "", steps)
+        want = f"stopped by you · task: {task} · verified: none · not a success"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            P.say_try(rec, wf)
+        shown = {"runner/receipt": run_truth.words(res), "halo workflows try": P.stopped_words(rec, wf),
+                 "the record's words (Studio's head)": rec.get("words")}
+        ctx.check(f"[{label}] every one says {want!r}: {shown}", all(v == want for v in shown.values()))
+        ctx.check(f"[{label}] `halo workflows try` prints them: {out.getvalue()!r}", want in out.getvalue())
+        bare = {**rec, "steps": []}  # a second stop ended the wait at once: the record's steps never came
+        ctx.check(f"[{label}] with no step recorded, the workflow's own steps say it: {P.stopped_words(bare, wf)!r}",
+                  P.stopped_words(bare, wf) == want)
+
+
+@test
 def test_the_workflow_tools_result_and_the_notification_say_when_a_run_is_not_a_success(ctx: Ctx):
     """Package R ruling 4: a run whose check never says yes ran to its end and is not a success: the Workflow tool's
     result main reads is an error and its first line says the three things apart; the session's record holds them;

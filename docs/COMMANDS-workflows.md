@@ -37,6 +37,9 @@ sentences as `halo workflows run --help` and Studio's page:
   agent that answered it were refused) leaves the task not known, so it gives 2
 - **3** it ran to its end and its task was met or it has no check, but a refused call blocked a step
 
+Before the command is reached, Halo's own start-up exits 2 with one line when Halo's own folder cannot be read,
+written or made: no run existed then.
+
 A stop from the keyboard (Ctrl+C; Ctrl+Break too on Windows) while `halo workflows run` runs ends the run as `stopped
 by you`, so it did not run to its end and gives **1**: what it started is ended, its receipt is written and printed with
 the same words (`stopped by you · task: not known · verified: none · not a success · exit 1` when no check had settled

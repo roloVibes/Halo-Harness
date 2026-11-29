@@ -97,12 +97,17 @@ def fold(line: str, rec: dict) -> bool:
     return True
 
 
-def end_state(rec: dict, code: int, stopped: bool, err: str = "") -> None:
+def end_state(rec: dict, code: int, stopped: bool, err: str = "", steps=None) -> None:
     """The record's state once the run's process ended: done (drawn green) ONLY for a success (3.6.0.32 R,
-    crew/run_truth.py); a run that ran to its end without one is failed, its error saying why it is not one."""
+    crew/run_truth.py); a run that ran to its end without one is failed, its error saying why it is not one.
+    3.6.0.33 R-S3: a workflow stopped by Try it's Stop (killed: no end frame came) gets the end words of a stopped run
+    from the one function (run_truth.stopped_words, `steps` = the workflow's own), which Studio's Try it head shows."""
     flow = rec.get("flow_state")
     ok = code == 0 and flow == "done" and rec.get("success") is True
     rec["state"] = "stopped" if stopped else ("done" if ok else "failed")
+    if stopped and rec.get("kind") == "workflow" and not flow:
+        from halo_harness.crew.run_truth import stopped_words
+        rec["words"] = stopped_words(rec.get("steps"), steps)
     if rec["state"] == "failed" and flow != "done" and rec.get("words") and rec.get("line"):
         rec["error"] = rec.get("error") or f"{rec['words']} -- {rec['line']}"  # O2: the end's words, then why
     if rec["state"] == "failed" and flow == "done" and rec.get("line"):  # it ran to its end: say why it is not one
@@ -132,7 +137,7 @@ def _run(rec: dict, wf: dict, agents: dict, request: str, cwd, state_dir, publis
                 trial._emit(rec, state_dir, publish)
         err = proc.stderr.read() if proc.stderr else ""
         code = proc.wait()
-        end_state(rec, code, rec.get("state") == "stopping", err)
+        end_state(rec, code, rec.get("state") == "stopping", err, wf.get("steps"))
     except Exception as e:
         rec["state"], rec["error"] = "failed", f"{type(e).__name__}: {e}"
     finally:
