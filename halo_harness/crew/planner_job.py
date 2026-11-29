@@ -219,7 +219,8 @@ def _setup(w: dict, name: str, cwd, state_dir, st: dict) -> dict:
     from halo_harness.crew import plan_setup
     got = plan_setup.status(w, name, cwd, state_dir, plan=st.get("plan"))
     why = plan_setup.refusal(w, st, got) if st.get("state") == "done" and not got["made"] else ""
-    return {**got, "why": why}
+    # W-C5: a setup now would get no review and test steps (the shipped review not read): the row beside the button says so
+    return {**got, "why": why, **({} if plan_setup._review(cwd, state_dir) else {"review": False})}
 
 
 def row(w: dict, name: str) -> Optional[dict]:

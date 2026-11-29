@@ -131,9 +131,10 @@ def test_a_task_that_starts_with_a_dash_reaches_the_session_whole(ctx: Ctx):
 # (workflows_cli._run_here: a session on the fake provider, crew/runner_session.run_workflow, crew/runner.run, each agent
 # a child through agent/subagent.py) -- the path a person's run takes; the Workflows tab's Run it reaches the same
 # run_workflow. The stand-in answers every model request: a check (crew/runner_text.check_prompt) "no" until the round
-# the case says, every step its first line back. The worst case in model calls is COUNTED from the never-yes run.
+# the case says, every step its first line back. The worst case in agent calls (a step's or a check's whole turn: on the
+# stand-in, which answers at once with no tool call, one request each) is COUNTED from the never-yes run.
 
-SHAPES = {"test-first": 8, "bug-fix": 8, "idea-check": 2}  # the worst case of each, in model calls (counted below)
+SHAPES = {"test-first": 8, "bug-fix": 8, "idea-check": 2}  # the most steps and checks of each (agent calls, counted below)
 
 
 def _said(msg) -> str:
@@ -230,7 +231,7 @@ def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(c
                       rc == 0 and [w for _a, w in got].count("check") == 3 and got[-1] == (three, s[2])
                       and f'3 round(s), at most 3 times: {two} never said yes to the check ("{steps[1]["repeat"]["until"]}")' in out
                       and f"step 3 {steps[2]['name']}: done · {three}" in out)
-            ctx.check(f"{name}: its worst case is {SHAPES[name]} model calls, counted from the run: {len(seen)}", len(seen) == SHAPES[name])
+            ctx.check(f"{name}: its worst case is {SHAPES[name]} agent calls, counted from the run: {len(seen)}", len(seen) == SHAPES[name])
 
 
 @test
@@ -247,8 +248,21 @@ def test_idea_check_looks_then_gives_a_verdict_in_two_calls(ctx: Ctx):
         ctx.check(f"the reviewer gets what the researcher handed on, got {seen[-1][1][:600] if seen else seen!r}",
                   len(seen) == 2 and "What the step before handed on:\ndone: You are researcher" in seen[1][1]
                   and "starts with go, needs clarification or stop" in seen[1][1])
-        ctx.check(f"done, its worst case is {SHAPES['idea-check']} model calls, counted: {len(seen)}",
+        ctx.check(f"done, its worst case is {SHAPES['idea-check']} agent calls, counted: {len(seen)}",
                   rc == 0 and len(seen) == SHAPES["idea-check"])
+
+
+@test
+def test_the_docs_table_counts_steps_and_checks_not_model_calls(ctx: Ctx):
+    """W-C2: docs/STUDIO-workflows.md's table of what ships with Halo gives SHAPES as the most steps and checks (agent
+    calls), never as model calls: a step's tool rounds, or a second ask after an empty reply, are more requests."""
+    page = (Path(__file__).resolve().parent.parent / "docs" / "STUDIO-workflows.md").read_text(encoding="utf-8")
+    sec = page.split("## What ships with Halo", 1)[-1].split("\n## ", 1)[0]
+    ctx.check(f"the section claims no number of model calls: {sec[:400]!r}", "most model calls" not in sec.lower()
+              and "| Workflow | Its steps | Most steps and checks |" in sec)
+    rows = {ln.split("|")[1].strip().split()[0].strip("`"): ln.split("|")[3].strip() for ln in sec.splitlines()
+            if ln.startswith("| `")}
+    ctx.check(f"each new row's number is the counted one: {rows}", all(rows.get(n) == str(v) for n, v in SHAPES.items()))
 
 
 if __name__ == "__main__":

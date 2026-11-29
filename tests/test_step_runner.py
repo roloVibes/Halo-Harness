@@ -139,6 +139,26 @@ def test_repeat_until_yes_and_never(ctx: Ctx):
 
 
 @test
+def test_a_check_that_was_never_answered_says_so_and_names_the_error(ctx: Ctx):
+    """W-C3: when the check call itself fails (an HTTP error, an empty reply twice), the line does not say the agent
+    never said yes (it never answered): it says the agent did not answer the check, and why. Rounds and caps as before."""
+    from halo_harness.crew.runner import Call
+
+    class CheckFails(Fake):
+        def agent(self, raw, prompt, *, step, limit_usd=None):
+            if prompt.startswith("A check"):
+                self.calls.append((raw["name"], prompt))
+                return Call(ok=False, error="upstream returned HTTP 400")
+            return super().agent(raw, prompt, step=step, limit_usd=limit_usd)
+    fails = CheckFails()
+    res, _ = _run(_wf([{"name": "Loop", "agents": ["implementer"], "repeat": {"until": "the tests pass", "max": 3}}]), fails)
+    s = res.steps[0]
+    ctx.check(f"3 rounds as before, then the line says the check was not answered and why, got {s['rounds']} {s.get('stop')!r}",
+              res.state == "done" and s["rounds"] == 3 and len(fails.calls) == 6
+              and s["stop"] == "at most 3 times: implementer did not answer the check (upstream returned HTTP 400)")
+
+
+@test
 def test_when_always_is_what_no_when_is(ctx: Ctx):
     """3.6.0.32 W ruling 2: what `when: always` does TODAY, as the shipped review, test-first and bug-fix use it (and no
     `for:` line may claim more): the step runs after the step before it ended, a capped loop too, exactly as a step with

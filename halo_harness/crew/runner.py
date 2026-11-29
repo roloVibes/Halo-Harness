@@ -165,8 +165,9 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             if yes:
                 rec["stop"] = f'{asked} said yes to the check after round {rnd} ("{until}")'
                 break
-            if rnd == most:
-                rec["stop"] = f"at most {most} times: {asked} never said yes to the check (\"{until}\")"
+            if rnd == most:  # W-C3: a check call that failed was never answered: say so, and why
+                rec["stop"] = (f"at most {most} times: {asked} never said yes to the check (\"{until}\")" if got.ok
+                               else f"at most {most} times: {asked} did not answer the check ({got.error or 'no reply'})")
             prev = hand
         rec["state"] = "done"
         say("step", dict(rec))

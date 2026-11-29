@@ -46,7 +46,7 @@ export type View = {
   head: Head;
   /** 3.6.0.29 P2: the workflow this plan makes (`plan-<name>`, or -2 past a name of his) and whether it is in his workflows. */
   /** `why`: the one line when this finished plan cannot become a workflow (no task; kept in Halo's home), else "". */
-  setup: { workflow: string; made: boolean; why: string; note: string };
+  setup: { workflow: string; made: boolean; why: string; note: string; review?: boolean };
   /** 3.6.0.30 P3: the readers' review of a finished plan (crew/plan_review.py). */
   review: Review;
 };

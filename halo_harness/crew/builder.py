@@ -103,10 +103,17 @@ def _agents_text(cwd, state_dir) -> str:
     return "\n".join(lines) or "(none yet)"
 
 
+# 3.6.0.32 W-C1 (ruling 7: no request grows): the box lists the workflows that shipped before 3.6.0.32; the ones that
+# ship since it reaches through studio_show lists and copies by name.
+_LISTED_SHIPPED = ("code", "plan", "review", "research", "media")
+
+
 def _workflows_text(cwd, state_dir) -> str:
     from halo_harness.crew.tools_flow import step_line
     lines = []
     for r in store.rows("workflow", cwd=cwd, state_dir=state_dir):
+        if r["_scope"] == "starter" and r["name"] not in _LISTED_SHIPPED:
+            continue
         steps = "; ".join(f"{i}. {step_line(s)}" for i, s in enumerate(r.get("steps") or [], 1) if isinstance(s, dict))
         lines.append(f"- {r['name']} ({store.scope_words(r['_scope'])}): for: {str(r.get('for') or '')[:160]} | steps: {steps[:600] or 'none'}")
     return "\n".join(lines) or "(none yet)"

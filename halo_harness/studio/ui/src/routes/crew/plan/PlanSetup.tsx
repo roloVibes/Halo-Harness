@@ -45,7 +45,7 @@ export function PlanSetup({ v }: { v: View }) {
         ) : (
           <>
             <Button variant="primary" disabled={!!busy || waiting} onClick={() => void makeSetup(v.name)} data-testid="plan-setup-btn">{T.SETUP}</Button>
-            <span className="cw-line pl-setup-line" data-testid="plan-setup-line">{T.SETUP_LINE}</span>
+            <span className="cw-line pl-setup-line" data-testid="plan-setup-line">{T.setupLine(v.setup.review !== false)}</span>
           </>
         )}
       </div>

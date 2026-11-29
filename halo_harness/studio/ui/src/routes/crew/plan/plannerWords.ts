@@ -77,6 +77,9 @@ export function taskState(t: { files: string[]; check: string }): { mark: string
 /** 3.6.0.29 P2: a finished plan becomes a workflow of his (crew/plan_setup.py; the preview's own line is the server's). */
 export const SETUP = "Make a workflow from this plan";
 export const SETUP_LINE = "It makes one workflow of yours: a step per task of the plan, then review and test. You see it here first as a preview to tick; this costs nothing and writes nothing until Apply.";
+/** 3.6.0.32 W-C5: the review workflow that ships with Halo could not be read (the view's setup.review false) */
+export const SETUP_LINE_NO_REVIEW = "It makes one workflow of yours: a step per task of the plan, and its review and test steps are missing: the review workflow that ships with Halo could not be read. You see it here first as a preview to tick; this costs nothing and writes nothing until Apply.";
+export const setupLine = (review: boolean): string => (review ? SETUP_LINE : SETUP_LINE_NO_REVIEW);
 export const OPEN_FLOW = "Open its form";
 /** the press while the builder box under the planner holds a preview of its own (3.6.0.29 after the check, K6) */
 export const SETUP_BUSY = "The builder box below is waiting for its reply: press this again when it has answered.";

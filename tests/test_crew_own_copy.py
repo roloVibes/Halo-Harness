@@ -125,8 +125,8 @@ def test_a_packs_map_copy_says_where_it_came_from_and_when_its_agents_are_gone(c
         ctx.check(f"halo doctor says it, got {doctor._dangling_maps(h.repo)}", doctor._dangling_maps(h.repo) == [("my-base", line)])
 
 
-GONE_FLOW = ("map my-flows names workflow my-gone, which no longer exists (a copy of starter ship-it): its boxes for "
-             "them do nothing")
+GONE_FLOW = ("map my-flows names workflow my-gone, which no longer exists (a copy of ship-it, which ships with Halo): its "
+             "boxes for them do nothing")  # W-C4: never the word "starter" where he reads
 
 
 def _gone_flow_map(h) -> None:
@@ -158,8 +158,8 @@ def test_a_map_naming_a_workflow_that_is_gone_says_so_in_one_line(ctx: Ctx):
         both = {**store.clean(mine), "boxes": [*mine["boxes"], {"id": "x", "agent": "nobody-here"}]}
         ctx.check(f"an agent and a workflow gone: both in the one line, got {store.dangling_line(both, cwd=h.repo, state_dir=h.state)!r}",
                   store.dangling_line(both, cwd=h.repo, state_dir=h.state) ==
-                  "map my-flows names agent nobody-here and workflow my-gone, which no longer exist (a copy of starter "
-                  "ship-it): its boxes for them do nothing")
+                  "map my-flows names agent nobody-here and workflow my-gone, which no longer exist (a copy of ship-it, "
+                  "which ships with Halo): its boxes for them do nothing")
         ship = store.load("map", "ship-it", cwd=h.repo, state_dir=h.state)
         ctx.check("the shipped map names no gone workflow", store.dangling_line(ship, cwd=h.repo, state_dir=h.state) == "")
 

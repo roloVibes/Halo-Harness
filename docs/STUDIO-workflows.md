@@ -83,7 +83,8 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 - **Repeat until**: after the step, ONE yes/no call by the step's last agent ("Is this true now: <until>?"); its first
   word decides. No: the step runs again with what it handed on, up to `max` rounds (default 3, never more than 10).
   The receipt says how many rounds and why it stopped, and names the agent the check was asked of ("coder said yes
-  to the check after round 2", "at most 3 times: coder never said yes to the check"). The agent that made the
+  to the check after round 2", "at most 3 times: coder never said yes to the check"; when the check call itself
+  failed: "at most 3 times: coder did not answer the check (<the error>)"). The agent that made the
   change says whether its check holds; the review and test steps after it are in the report and send nothing back.
   **What a repeat costs**: up to `max` times the step, plus one
   check per round -- the band's high end counts them.
@@ -103,10 +104,11 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 ## What ships with Halo
 
 Eight workflows ship with Halo, read-only: Copy (or `halo workflows copy <name>`) makes one yours; `halo workflows run
-<name> "<request>"` runs one as it is. Each uses only agents that ship with Halo. The most model calls a run makes counts
-every round of a repeat and its check.
+<name> "<request>"` runs one as it is. Each uses only agents that ship with Halo. The most steps and checks a run makes
+counts every round of a repeat and its check; each is one agent's whole turn, and its own tool calls, or a second ask
+after an empty reply, are more model calls.
 
-| Workflow | Its steps | Most calls |
+| Workflow | Its steps | Most steps and checks |
 |---|---|---|
 | `code` | coder makes the change, repeat until the tests that cover it pass (at most 3) | 6 |
 | `plan` | planner turns the ask into numbered steps | 1 |

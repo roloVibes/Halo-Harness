@@ -262,9 +262,25 @@ def test_a_setup_whose_shipped_review_cannot_be_read_says_its_review_and_test_st
         _plan(rig)
         store.load = load
         try:
+            vst, v = rig.api("GET", "planner/plan/shop-price-list")
             st, r = _setup(rig)
         finally:
             store.load = real
+        # W-C5: the panel's own row beside the button follows the view, so it never says "then review and test" then
+        ctx.check(f"the view says the shipped review is not read: {v.get('setup')}", vst == 200 and (v.get("setup") or {}).get("review") is False)
+        import json
+        from tests.helpers import node_ts
+        plan_ui = Path(__file__).resolve().parent.parent / "halo_harness" / "studio" / "ui" / "src" / "routes" / "crew" / "plan"
+        got = node_ts.run(f"const M = await import({json.dumps((plan_ui / 'plannerWords.ts').resolve().as_uri())});\n"
+                          "console.log(JSON.stringify({yes: M.setupLine(true), no: M.setupLine(false)}));")
+        ctx.check(f"the row's line: the normal one with review, the missing one without: {got}",
+                  got.get("yes") == "It makes one workflow of yours: a step per task of the plan, then review and test. You see it "
+                  "here first as a preview to tick; this costs nothing and writes nothing until Apply."
+                  and got.get("no") == "It makes one workflow of yours: a step per task of the plan, and its review and test steps "
+                  "are missing: the review workflow that ships with Halo could not be read. You see it here first as a preview "
+                  "to tick; this costs nothing and writes nothing until Apply.")
+        src = (plan_ui / "PlanSetup.tsx").read_text(encoding="utf-8")
+        ctx.check("PlanSetup draws the line the view chose", "T.setupLine(v.setup.review !== false)" in src and "{T.SETUP_LINE}" not in src)
         rows = r.get("changes") or []
         ctx.check(f"200, a step per task and nothing after them: {st} {[c['ghost']['step']['agents'] for c in rows[1:]]}",
                   st == 200 and [c["ghost"]["step"]["agents"] for c in rows[1:]] == [["coder"], ["coder"]])
@@ -453,6 +469,25 @@ def test_the_made_workflows_first_request_holds_the_plan_and_another_is_unchange
             "You are coder, working on step 1 \"Make the change\" of the workflow code (Make a change, test it,"  # 3.6.0.32 W ruling 5
             " hand back the report.).\n\nThe request:\nfix the discount\n\nYou get: the task (from the request above).\n\n"
             "Hand on the diff and the test result: end your reply with it, plainly."))
+
+
+# 3.6.0.32 W-C1 (ruling 7: no request grows): the Builder box's context in a fresh home is the base's (561da9bc), byte
+# for byte, but for code's shorter `for` (ruling 5). The three workflows of 3.6.0.32 are not in it.
+BASE_CONTEXT = {"len": 3049, "sha256_16": "8eb6dceb65f832ed"}
+
+
+@test
+def test_the_builder_box_context_in_a_fresh_home_is_the_bases_byte_for_byte(ctx: Ctx):
+    import hashlib
+    with CrewRig() as rig:
+        from halo_harness.crew import builder
+        text = builder.context(rig.proj, None, {}, "", [])
+    named = [n for n in ("test-first", "bug-fix", "idea-check") if n in text]
+    ctx.check(f"none of the three new workflows is in the Builder box's context, got {named}", named == [])
+    base = text.replace("for: Make a change, test it, hand back the report.",
+                        "for: Make a change in its own copy, test it, hand back the report.").encode("utf-8")
+    got = {"len": len(base), "sha256_16": hashlib.sha256(base).hexdigest()[:16]}
+    ctx.check(f"with code's old `for`, the context is the base's byte for byte: {got} vs {BASE_CONTEXT}", got == BASE_CONTEXT)
 
 
 if __name__ == "__main__":

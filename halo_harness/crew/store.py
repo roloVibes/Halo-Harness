@@ -390,6 +390,7 @@ def dangling_line(raw: dict, *, cwd=None, state_dir=None) -> str:
         return ""
     src = from_note(raw)
     why = (f" (a copy of {src.split(' ', 1)[1]}: is that pack still enabled? halo pack list)" if src.startswith("pack ")
+           else f" (a copy of {src.split(' ', 1)[1]}, which ships with Halo)" if src.startswith("starter ")  # W-C4
            else f" (a copy of {src})" if src else "")
     what = " and ".join(_named(k, n) for k, n in (("agent", gone), ("workflow", flows)) if n)
     return (f"map {raw.get('name')} names {what}, which no longer "
