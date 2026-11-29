@@ -22,6 +22,8 @@
              filled; Undo: the file gone, the button back; the row's first button never moved. After the check: the
              dock's conversation open meanwhile (so "not in the dock" can fail); another plan opened while the preview
              is held draws none of it; the preview gone on the server -> Apply -> its line in the plan's row
+    review   (3.6.0.30 P3, tests/helpers/studio_planner_review.py) the row and its cost; the list; accept by a click,
+             reject and accept by keys; the plan beside it changed; ready; nothing moved; another plan shows its own
 
     python -m tests.helpers.studio_planner [DIR]     DIR: also save studio-planner.png
 No model is called: the stand-in answers every call."""
@@ -343,6 +345,7 @@ class PlannerDriver(Driver):
         from halo_harness.crew import builder
         from tests.helpers.crew_rig import CrewRig
         from tests.helpers.planner_fake import Fake
+        from tests.helpers.studio_planner_review import review  # 3.6.0.30 P3: review before ready
         from tests.helpers.trust_dir import trust
         SHOTS[:] = self.argv[:1]
         with CrewRig() as rig:
@@ -354,7 +357,8 @@ class PlannerDriver(Driver):
             rig.studio()
             try:
                 yield ((door, (c, rig)), (head, (c, rig, fake)), (clicks, (c, rig, fake)), (keys, (c, rig, fake, gate)),
-                       (still, (c, rig, fake, gate)), (restart, (c, rig, fake, gate)), (setup, (c, rig, fake)))
+                       (still, (c, rig, fake, gate)), (restart, (c, rig, fake, gate)), (setup, (c, rig, fake)),
+                       (review, (c, rig, fake, gate)))
             finally:
                 gate.set()
 

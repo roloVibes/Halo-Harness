@@ -343,6 +343,50 @@ def test_plan_a_project_a_finished_plan_becomes_a_workflow_in_the_planners_colum
     ctx.check(f"the row's first button held still while the preview and the made plan landed, got {s}", s.get("moved") == [] and s.get("measured", {}).get("first"))
 
 
+@test
+def test_plan_a_project_review_before_ready_by_clicks_and_keys(ctx: Ctx):
+    """3.6.0.30 P3 ruling 7, driven by tests/helpers/studio_planner_review.py."""
+    from halo_harness.crew import planner_words as W
+    from tests.helpers.planner_fake import ARCHITECT_SAYS, CRITIC_SAYS, SHARED
+    r = (_plan(ctx).get("review") or {})
+    row = r.get("row") or {}
+    ctx.check(f"the row before the press: its button, its sentence with the two calls' cost, no list, above the workflow's row; "
+              f"nothing called, got {row} {r.get('cost')!r} {r.get('calls_before_press')}",
+              row.get("btn") == "Review this plan" and row.get("off") is False and f"two calls, {r.get('cost')}." in (row.get("line") or "")
+              and r.get("cost") and "$0.0000" not in r["cost"] and row.get("list") is False and row.get("above") is True
+              and r.get("calls_before_press") == 0)
+    a = r.get("asking") or {}
+    ctx.check(f"while it runs: the turn line and Stop, no round drawn, the button off, got {a}",
+              a.get("line") == W.REVIEWING.format(n=1) and a.get("stop") is True and a.get("round") is False and a.get("off") is True)
+    cards = r.get("cards") or []
+    ctx.check(f"two calls, ONE list of three: a mark and a word for who raised it, what about, the problem, Proposed, "
+              f"Accept and Reject, got {r.get('calls')} {cards}",
+              r.get("calls") == 2 and [(x["id"], x["by"], x["about"]) for x in cards] == [
+                  ("o1", "◇ architect", "t1"), ("o2", "◇△ architect and critic", "t2"), ("o3", "△ critic", "risks")]
+              and cards[1]["problem"] == SHARED and cards[0]["say"] == "Proposed: " + ARCHITECT_SAYS[0]["say"]
+              and cards[2]["say"] == "Proposed: " + CRITIC_SAYS[1]["say"] and all(x["acts"] for x in cards))
+    ctx.check(f"the line over the list counts them, got {r.get('head')!r}", r.get("head") == "3 objections: 3 to rule · 0 accepted · 0 rejected")
+    ctx.check(f"accept by a click: the plan beside it gains the task, got {r.get('plan_after_accept')!r}",
+              "Write down the feed's format" in (r.get("plan_after_accept") or ""))
+    ctx.check(f"reject by R with the focus in the list: the focus moved to the next one, no Agents tab key fired, got "
+              f"{r.get('focus_after_r')!r} {r.get('view_after_keys')!r}", r.get("focus_after_r") == "o3" and r.get("view_after_keys") == "workflows")
+    d = r.get("ready") or {}
+    ctx.check(f"every one ruled (A for the last): ready; each says how it was ruled; Review again (2 of 3); the workflow's row "
+              f"still there, got {d}",
+              d.get("head") == "3 objections: 0 to rule · 2 accepted · 1 rejected · ready" and d.get("btn") == "Review again (2 of 3)"
+              and [x.split(":")[0] for x in d.get("ruled") or []] == ["✓ accepted", "✕ rejected", "✓ accepted"] and d.get("setup") is True)
+    s = r.get("review_still") or {}
+    ctx.check(f"the review row, Back and the head's line held still while the call was held, the list landed and it was "
+              f"ruled, got {s}", s.get("moved") == [] and {"plan-review-btn", "plan-review-row", "plan-back"} <= set(s.get("measured") or []))
+    o = r.get("other") or {}
+    ctx.check(f"another plan opened while this one's second review runs: its own review, none of this one's, got {o}",
+              o.get("plan") == "second-plan" and o.get("n") == "0" and o.get("cards") == 0 and o.get("head") is False
+              and o.get("btn") == "Review this plan")
+    b = r.get("back") or {}
+    ctx.check(f"back on the plan: its second review came back with nothing new to object, still ready, got {b}",
+              (b.get("head") or "").endswith("· ready") and b.get("cards") == 3 and b.get("btn") == "Review again (3 of 3)")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
