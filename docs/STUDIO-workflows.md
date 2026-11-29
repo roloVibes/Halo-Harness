@@ -123,7 +123,8 @@ end; only a success is drawn done (green).
   `human`; no run makes them yet.
 
 **A check that could not run** (3.6.0.33). When the agent that answered a step's check had a command refused in the
-round that decided the step, and no command of its own ran after that refusal, its answer rests on nothing it could
+round that decided the step, and no command of its own ran after that refusal (one that only reads does not count:
+the refusal stays blocking), its answer rests on nothing it could
 run: the step's task is `not known` and how that is known reads `none (its check could not run: N commands
 refused)`, whatever the answer was. A yes given that way is not `met`, and a no given that way is not `not met`: a
 refusal alone does not show that the work failed. The answer is still shown as it was given (`tester said no to the
