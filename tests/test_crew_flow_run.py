@@ -616,7 +616,10 @@ def test_consent_changes_only_an_ask_of_the_agents_own_careful_mode(ctx: Ctx):
             if ended:
                 c.end()
             d = child.decide(tool, dict(ti))
+            env, rules = dict(os.environ), [len(x) for x in (child.deny_rules, child.ask_rules, child.allow_rules)]
             got = lift(SimpleNamespace(_run_consent=g, permission_engine=child), tool, ti, None, d)
+            # credentials and the environment, and the person's rules: untouched by consent, whatever it answered
+            assert dict(os.environ) == env and rules == [len(x) for x in (child.deny_rules, child.ask_rules, child.allow_rules)]
             return d, got, child.mode, (g.used if g else 0)
 
         echo = {"command": "echo hi > out.txt"}

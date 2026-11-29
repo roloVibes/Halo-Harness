@@ -171,8 +171,12 @@ def try_it(c, rig) -> dict:
     out = {"estimate": c.wait(f"{t('flow-try-estimate')}?.innerText.includes('It costs one run: ') && !{t('flow-try-estimate')}.innerText.includes('reading') && {t('flow-try-estimate')}.innerText", 20)}
     type_in(c, "flow-try-text", "Review the basket")
     click(c, "flow-try-send")
-    c.wait(f"{t('flow-try-state')}?.textContent === 'done' || {t('flow-try-state')}?.textContent === 'failed'", 180)
-    out["state"] = c.js(f"{t('flow-try-state')}.textContent")
+    c.wait(f"['done', 'failed', 'stopped'].includes({t('flow-try-result')}?.dataset.state)", 180)  # 3.6.0.32 R: the record's state
+    out["state"] = c.js(f"{t('flow-try-result')}.dataset.state")
+    out["head"] = c.js(f"{t('flow-try-state')}.textContent")
+    out["step_words"] = c.js(f"{qa('[data-testid=flow-try-step-state]')}.map((e) => e.textContent)")
+    out["truth"] = c.js(f"{qa('[data-testid=flow-try-truth]')}.map((e) => e.textContent)")
+    out["error"] = c.js(f"{t('flow-try-error')}?.textContent || ''")
     out["steps"] = c.js(f"{qa('[data-testid=flow-try-step]')}.map((s) => [s.dataset.n, s.dataset.state, [...s.querySelectorAll('[data-testid=flow-try-agent]')].map((a) => a.dataset.name)])")
     out["checks"] = c.js(f"{qa('[data-testid=flow-try-check]')}.length")
     out["why"] = c.js(f"{t('flow-try-stop-why')}?.innerText")

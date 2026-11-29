@@ -60,6 +60,26 @@ def test_run_it_beside_try_it_runs_the_packs_workflow_and_live_draws_it(ctx: Ctx
     ctx.check(f"Watch it in Live, got {f.get('watch')!r}", f.get("watch") == "Watch it in Live")
 
 
+CONSENT = ("A tick lets that agent run its commands without asking you, in this run only. A command can reach outside the "
+           "folder it runs in.")
+
+
+@test
+def test_run_its_ticks_are_off_say_what_they_mean_and_send_the_list(ctx: Ctx):
+    """Package R ruling 6 in Chrome: in every view the form opens with one tick for the agent of the pack's workflow
+    that asks before commands (the reviewer; the writer has no command tool), not ticked, and the one line; Run sends
+    an empty list, and on Workflows (where the driver ticks it) exactly that agent."""
+    own = _got(ctx).get("own") or {}
+    for where in VIEWS:
+        v = own.get(where) or {}
+        if where == "palette" and not v.get("ticks"):
+            continue  # the palette's dock form is driven by its own steps (no ticks read there)
+        ctx.check(f"{where}: one tick, off at its first draw, and the line, got {v.get('ticks')} {v.get('consent_line')!r}",
+                  v.get("ticks") == [["doc-review--reviewer", False]] and v.get("consent_line") == CONSENT)
+        want = ["doc-review--reviewer"] if where == "flows" else []
+        ctx.check(f"{where}: Run sends {want}, got {v.get('sent')}", v.get("sent") == want)
+
+
 @test
 def test_watch_it_in_live_draws_the_workflows_group(ctx: Ctx):
     f = (_got(ctx).get("own") or {}).get("flows") or {}

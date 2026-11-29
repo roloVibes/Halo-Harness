@@ -92,7 +92,10 @@ def into_sight(c, sel: str) -> None:
         c.js(TWO_FRAMES)
 
 
-def run_in(c, where: str, form: str, task: str = "Review notes.md") -> dict:
+BODIES = "window.__runBodies = window.__runBodies || []; 1"  # 3.6.0.32 R: filled by studio_owner_tab.WATCH's fetch (the shell's own)
+
+
+def run_in(c, where: str, form: str, task: str = "Review notes.md", tick: bool = False) -> dict:
     """Press Run it in `where` (a selector holding the button), type the task in `form`, press Run: what it saw."""
     btn = f"{where} [data-testid=run-flow-open]"
     c.wait(f"!!{q(btn)} && !{q(btn)}.disabled", 40)
@@ -108,11 +111,19 @@ def run_in(c, where: str, form: str, task: str = "Review notes.md") -> dict:
         raise TimeoutError(f"no form after Run it in {where}: the button's rect, the window, what is under it, forms: {hit}")
     out = {"name": c.js(f"{q(form + ' [data-testid=run-flow-name]')}.textContent"),
            "line": c.js(f"{q(form + ' [data-testid=run-flow-line]')}.textContent"),
+           # 3.6.0.32 R: the ticks at the form's first draw (name, ticked) and the one line under them
+           "ticks": c.js(f"[...{q(form)}.querySelectorAll('[data-testid=run-flow-tick]')].map((e) => [e.dataset.name, e.checked])"),
+           "consent_line": c.js(f"{q(form + ' [data-testid=run-flow-consent-line]')}?.textContent || ''"),
            "buttons": c.js(f"[...{q(form)}.querySelectorAll('button')].map((b) => b.textContent)"),
            "button_held": c.js(f"{q(btn)}.getBoundingClientRect().top") == top0,
            "rows": c.js(f"{q(form + ' [data-testid=run-flow-task]')}.rows || 0"),
            "task_height": c.js(f"{q(form + ' [data-testid=run-flow-task]')}.getBoundingClientRect().height")}
     type_task(c, form, task)
+    if tick:  # 3.6.0.32 R: tick the first agent, as a person does, before Run
+        into_sight(c, form + " [data-testid=run-flow-tick]")
+        c.click_on(q(form + " [data-testid=run-flow-tick]"))
+        c.wait(f"{q(form + ' [data-testid=run-flow-tick]')}.checked", 10)
+    c.js(BODIES)
     h0 = c.js(f"{q(form)}.getBoundingClientRect().height")
     into_sight(c, form + " [data-testid=run-flow-run]")
     c.click_on(q(form + " [data-testid=run-flow-run]"))
@@ -131,6 +142,7 @@ def run_in(c, where: str, form: str, task: str = "Review notes.md") -> dict:
         raise TimeoutError(f"no POST crew/run after Run: {c.js(STATE)}; the Run button [l, t, r, b, window w, h, disabled, "
                            f"on top, what is on it, the last requests]: {hit}") from None
     out["posted"] = c.js("(window.__w || []).filter((w) => w.startsWith('POST crew/run ')).pop()")
+    out["sent"] = c.js("((window.__runBodies || []).slice(-1)[0] || {}).allow_commands || null")
     if out["posted"].endswith(" 202"):
         c.wait(f"!!{q('[data-testid=run-flow-receipt]')}", 20)
         out["receipt"] = c.js(f"{q('[data-testid=run-flow-receipt]')}.textContent")
@@ -156,7 +168,7 @@ def flows(c, rig, own=True) -> dict:
     c.js(f"{q('[data-testid=run-flow-open]')}.scrollIntoView({{block: 'center'}}); 1")
     rel = f"({send}.getBoundingClientRect().top - {q(form)}.getBoundingClientRect().top)"  # in the form: a scroll of the page is not a move
     try0 = c.js(f"(window.__tryFirst || {{}})[{FLOW!r}] ?? null")  # its first draw (FIRST), not a moment after it
-    got = run_in(c, "[data-testid=flow-try]", "[data-testid=flow-try] [data-testid=run-flow-form]")
+    got = run_in(c, "[data-testid=flow-try]", "[data-testid=flow-try] [data-testid=run-flow-form]", tick=own)
     if own:  # its band read (the owner's page reads it; a view-only tab cannot): what came after the first draw is in
         c.wait(f"!!{q('[data-testid=flow-cost-line]')} && !{q('[data-testid=flow-cost-line]')}.textContent.includes('reading the prices')", 60)
     held = c.js(f"!!{send} && {rel} === {try0} && {send}.textContent === 'Try it'")

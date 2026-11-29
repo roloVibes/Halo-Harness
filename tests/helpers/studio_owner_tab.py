@@ -43,6 +43,7 @@ WATCH = """(() => {
     const r = await f.apply(this, arguments);
     const m = (init && init.method) || 'GET';
     if (m !== 'GET') window.__w.push(m + ' ' + new URL(String(u), location.href).pathname.replace('/api/', '') + ' ' + r.status);
+    if (m === 'POST' && String(u).endsWith('crew/run')) (window.__runBodies = window.__runBodies || []).push(JSON.parse(init.body));  // 3.6.0.32 R
     return r;
   };
   const look = () => {
