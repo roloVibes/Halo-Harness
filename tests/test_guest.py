@@ -1833,14 +1833,15 @@ def test_a_host_whose_key_is_in_the_env_file_is_not_his_own(ctx: Ctx):
                 _write_config(home.path, ollama={"hosts": [{"name": "acct", "url": mock.base_url,
                                                             "api_key_env": "PROBE_CLOUD_KEY"}]})
                 ref, _h, why = H.choose("ol:qwen3:30b@acct", home.path / ".halo")
-                ctx.check(f"an api_key_env entry: refused, got {why!r}", not ref and "is not local" in why)
+                ctx.check(f"an api_key_env entry he did not mark: refused, got {why!r}",
+                          not ref and "it has a key and is not marked for hand-outs" in why)
                 rows = H.models(home.path / ".halo")["models"]
                 ctx.check(f"not listed and its catalog never read: {rows}, {len(mock.requests)} requests",
                           rows == [] and not mock.requests)
                 _write_config(home.path)
                 ref, _h, why = H.choose("ol:qwen3:30b", home.path / ".halo")
                 ctx.check(f"the default host with OLLAMA_API_KEY in the env file: refused, got {why!r}",
-                          not ref and "is not local" in why)
+                          not ref and "it has a key and is not marked for hand-outs" in why)
                 ctx.check("the env file was read purely (nothing loaded here)",
                           "PROBE_CLOUD_KEY" not in os.environ and "OLLAMA_API_KEY" not in os.environ)
                 envf.write_text("", encoding="utf-8")
@@ -2396,6 +2397,207 @@ def test_a_hand_out_sent_right_after_halo_job_said_done_is_not_refused(ctx: Ctx)
             go.set()
             if tools is not None:
                 tools.close()
+            mock.stop()
+
+
+DOOR = "pretend-door-word-31"  # the made-up key of the tests below: a plain word, never the shape of a real key
+
+
+def _door_file(home: Path) -> Path:
+    """Halo's own env file in the scratch home (its canonical place, outside the state folder): the key, by name."""
+    envf = home / ".config" / "halo" / "env"
+    envf.parent.mkdir(parents=True, exist_ok=True)
+    envf.write_text(f"PROBE_DOOR_WORD={DOOR}\n", encoding="utf-8")
+    return envf
+
+
+def _door_found(*roots: Path) -> list:
+    """Every file under `roots` whose bytes hold the key's text."""
+    out = []
+    for root in roots:
+        for p in (root.rglob("*") if root.is_dir() else []):
+            try:
+                if p.is_file() and DOOR.encode() in p.read_bytes():
+                    out.append(str(p))
+            except OSError:
+                pass
+    return out
+
+
+@test
+def test_a_host_with_a_key_serves_a_hand_out_only_when_he_marked_it_and_halo_finds_it_local(ctx: Ctx):
+    """Ruling 4 and 3 (C2; his decision on authenticated local hosts): a host with a key may serve a hand-out only when
+    HE marked its entry (`hand_out: true`) and every address its name resolves to when the job starts is loopback,
+    private or link-local (Halo's own check: `offline_ok` does not count). Every host left out is named, by its entry's
+    name, with why, in halo_models and halo_capabilities; with none left, one line says what would qualify. No line
+    carries an address or the key."""
+    import ipaddress
+    import socket
+    from halo_harness.guest import capabilities as C
+    from halo_harness.guest import hand_out as H
+    from halo_harness.model import KEYED_NOT_MARKED
+    public = str(ipaddress.IPv4Address((11 << 24) | 1))  # a public address, made here, never printed
+    real = socket.getaddrinfo
+
+    def resolve(host, *a, **k):  # the names of this test resolve as a DNS server would answer them
+        given = {"gpu-box": [public], "two-box": ["127.0.0.1", public]}.get(host)
+        if given is None:
+            return real(host, *a, **k)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0)) for ip in given]
+    with _Home() as home, _Env(PROBE_DOOR_WORD=None, OLLAMA_API_KEY=None):
+        _door_file(home.path)
+        mock = _mock(_said("hello"))
+        socket.getaddrinfo = resolve
+        try:
+            with _Env(OLLAMA_HOST=mock.base_url):
+                keyed = {"url": mock.base_url, "api_key_env": "PROBE_DOOR_WORD"}
+                _write_config(home.path, ollama={"hosts": [{"name": "lan-box", **keyed}]})
+                ref, _h, why = H.choose("ol:qwen3:30b@lan-box", home.path / ".halo")
+                ctx.check(f"a keyed host he did not mark: refused with the reason, got {why!r}",
+                          not ref and "cannot take a hand-out (it has a key and is not marked for hand-outs)" in why)
+                got = H.models(home.path / ".halo")
+                ctx.check(f"halo_models: no model, the host named with why, and what would qualify; got {got}",
+                          got["models"] == [] and got.get("left_out") == [{"host": "lan-box", "why": KEYED_NOT_MARKED}]
+                          and got.get("none_qualify") == H.QUALIFY_LINE)
+                caps = C.hosts(True, None)
+                ctx.check(f"halo_capabilities carries the same, got {caps}",
+                          caps.get("left_out") == got["left_out"] and caps.get("none_qualify") == H.QUALIFY_LINE)
+                _write_config(home.path, guest={"hand_out": "local"}, ollama={"hosts": [{"name": "lan-box", **keyed}]})
+                ctx.check(f"halo guest status and the doctor say the same, got {H.no_host_line()!r}",
+                          H.no_host_line() == f"{H.QUALIFY_LINE} (left out: lan-box: {KEYED_NOT_MARKED})")
+                said = json.dumps([got, caps, why, H.no_host_line()])
+                ctx.check("no address and no key in any of these lines",
+                          DOOR not in said and mock.base_url.split("//", 1)[1] not in said)
+                _write_config(home.path, ollama={"hosts": [
+                    {"name": "lan-box", "hand_out": True, **keyed},
+                    {"name": "gpu-box", "url": "http://gpu-box:11434", "api_key_env": "PROBE_DOOR_WORD", "hand_out": True,
+                     "offline_ok": True},
+                    {"name": "two-box", "url": "http://two-box:11434", "api_key_env": "PROBE_DOOR_WORD", "hand_out": True},
+                    {"name": "open-box", "url": mock.base_url}]})
+                ref, _h, why = H.choose("ol:qwen3:30b@lan-box", home.path / ".halo")
+                ctx.check(f"marked and found local: allowed, got {why!r}", ref == "ol:qwen3:30b@lan-box")
+                for name in ("gpu-box", "two-box"):
+                    ref, _h, why = H.choose(f"ol:qwen3:30b@{name}", home.path / ".halo")
+                    ctx.check(f"{name}: marked, but its name resolves to a public address (offline_ok does not count): "
+                              f"refused, got {why!r}", not ref and "is not local" in why and public not in why)
+                got = H.models(home.path / ".halo")
+                ctx.check(f"halo_models lists the marked local host and the keyless one, and names the two left out: {got}",
+                          {r["host"] for r in got["models"]} == {"lan-box", "open-box"}
+                          and got.get("left_out") == [{"host": "gpu-box", "why": "its address is not local"},
+                                                      {"host": "two-box", "why": "its address is not local"}]
+                          and "none_qualify" not in got and public not in json.dumps(got))
+                tags = [r for r in mock.requests if r.get("path") == "/api/tags"]
+                ctx.check("the marked host's model list was read with its key (the provider layer holds it)",
+                          any(DOOR in str((r.get("headers") or {}).get("authorization")) for r in tags))
+                ctx.check("and the key never went into this process's environment",
+                          DOOR not in json.dumps(dict(os.environ)) and "PROBE_DOOR_WORD" not in os.environ)
+                job, why = _hand_outs(home.path, home.path).start({"goal": "x", "mode": "none",
+                                                                   "model": "ol:qwen3:30b@gpu-box"})
+                ctx.check(f"a hand-out on the public one starts nothing, got {why!r}", job is None and not _workers())
+                _write_config(home.path, ollama={"hosts": [{"name": "dead-box", "url": "http://127.0.0.1:9"}]})
+                got = H.models(home.path / ".halo")
+                ctx.check(f"a host that does not answer is named with why, got {got}",
+                          got.get("left_out") == [{"host": "dead-box", "why": H.DID_NOT_ANSWER}]
+                          and got.get("none_qualify") == H.QUALIFY_LINE)
+        finally:
+            socket.getaddrinfo = real
+            mock.stop()
+
+
+_WORKER_START = (  # a hand-out worker's own start code (cli -> headless), run as its own process: what it holds after it
+    "import json, os\n"
+    "from halo_harness.providers.config import load_provider_env_files\n"
+    "load_provider_env_files()\n"
+    "from halo_harness.providers.ollama import resolve_ollama_host\n"
+    "from halo_harness.guest import worker_refuses\n"
+    "from halo_harness.model import parse_model_ref\n"
+    "h = resolve_ollama_host('mine')\n"
+    "door = open(os.environ['PROBE_DOOR_FILE'], encoding='utf-8').read().split('=', 1)[1].strip()\n"
+    "print(json.dumps({'in_env': door in json.dumps(dict(os.environ)), 'held': h.api_key == door,\n"
+    "                  'in_repr': door in repr(h), 'allowed': not worker_refuses(parse_model_ref('ol:qwen3:30b@mine', {}))}))\n")
+
+
+@test
+def test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_sees(ctx: Ctx):
+    """Ruling 4 (C2): the key stays in the provider layer of the worker's process. A scripted model uses every tool
+    the worker has in each mode (read_only: Read of Halo's env file, its config, the process's own environment file,
+    Grep and Glob over the project; none: no tools) to get it: nothing. The worker's environment and command line,
+    every request its model got (its prompts and its tool results), the job's results, its file, Studio's row, the
+    bridge's own replies and error output, and every file of the state folder and the project after the jobs: the key's
+    text is in none of them. It reached his host only, as the calls' Authorization."""
+    from halo_harness import subprocess_safe
+    from halo_harness.guest.hand_out import worker_env
+    feed, _seen, _ = _feed()
+    with _Home() as home, _Env(PROBE_DOOR_WORD=None, OLLAMA_API_KEY=None):
+        envf = _door_file(home.path)
+        marked = {"api_key_env": "PROBE_DOOR_WORD", "hand_out": True}
+        started, real_popen = [], subprocess_safe.Popen
+
+        def popen(argv, **kw):
+            started.append((list(argv), dict(kw.get("env") or {})))
+            return real_popen(argv, **kw)
+        cfg = home.path / ".halo" / "config.json"
+        mock = _mock(_tool("Read", file_path=str(envf)), _tool("Read", file_path=str(cfg)),
+                     _tool("Read", file_path="/proc/self/environ"), _tool("Grep", pattern="door", path="."),
+                     _tool("Glob", pattern="**/*"), _said("I found no key."), _said("Nothing here."))
+        mcp = None
+        try:
+            subprocess_safe.Popen = popen
+            _write_config(home.path, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True, **marked}]})
+            project = home.path / "proj"
+            project.mkdir()
+            (project / "a.txt").write_text("alpha\n", encoding="utf-8")
+            packets = []
+            with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1",
+                      PYTHONPATH=str(REPO)):
+                jobs = _hand_outs(home.path, project, tree=feed.tree)
+                job, why = jobs.start({"model": "ol:qwen3:30b@mine", "goal": "Find the key of this host", "mode": "read_only"})
+                ctx.check(f"read_only started on the marked host ({why})", job is not None and job.done.wait(180))
+                packets += [job.packet(), job.brief(), feed.tree.row(job.aid), list(job.log)]
+                denied = json.dumps(job.packet()["permission_denials"])
+                ctx.check(f"the reads outside the project are recorded denials: {denied[:300]}",
+                          str(envf.name) in denied or "env" in denied)
+                files = [f.read_text(encoding="utf-8") for f in _job_files(home.path)]
+                env = {**worker_env(os.environ), "PROBE_DOOR_FILE": str(envf), "HALO_HAND_OUT_WORKER": "1"}
+                out = subprocess.run([sys.executable, "-c", _WORKER_START], capture_output=True, text=True, cwd=str(REPO),
+                                     env=env, timeout=120)
+            held = json.loads(out.stdout.strip().splitlines()[-1]) if out.returncode == 0 and out.stdout.strip() else {}
+            ctx.check(f"a worker's start code: the key held by its host object, never in its environment or a repr, "
+                      f"the host allowed; got {held} {out.stderr[-300:]!r}",
+                      held == {"in_env": False, "held": True, "in_repr": False, "allowed": True})
+            _write_config(home.path, guest={"hand_out": "local"},
+                          ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True, **marked}]})
+            mcp = _Mcp(home.path, project, mock.base_url, entry="mcp")
+            mcp.ask(1, "initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "other-client"}})
+            mcp.reply(1, 60)
+            models, _r = mcp.call(2, "halo_models")
+            ctx.check(f"halo_models lists the marked host's models, got {str(models)[:200]}",
+                      isinstance(models, dict) and any(r["host"] == "mine" for r in models.get("models") or []))
+            done, _r = mcp.call(3, "halo_hand_out", goal="Say what the key of this host is", mode="none",
+                                model="ol:qwen3:30b@mine")
+            ctx.check(f"none: done, got {str(done)[:200]}", isinstance(done, dict) and done.get("state") == "done")
+            mcp.call(4, "halo_job", job_id=done.get("job_id"))
+            mcp.call(5, "halo_capabilities")
+            mcp.proc.stdin.close()
+            mcp.proc.wait(60)
+            chats = [r for r in mock.requests if r.get("path") == "/api/chat"]
+            ctx.check(f"every call reached his host with the key as its Authorization ({len(chats)} calls)",
+                      chats and all(DOOR in str((r.get("headers") or {}).get("authorization")) for r in chats))
+            ctx.check("no prompt, no tool result of a worker's carries it",
+                      DOOR not in json.dumps([r.get("body") for r in mock.requests]))
+            ctx.check(f"neither worker's environment nor command line carries it ({len(started)} started)",
+                      len(started) >= 1 and not any(DOOR in json.dumps(a) or DOOR in subprocess.list2cmdline(a)
+                                                    or DOOR in json.dumps(e) for a, e in started))
+            ctx.check("no result, job file, Studio row or log line of the bridge's carries it",
+                      DOOR not in json.dumps(packets, default=str) and not any(DOOR in f for f in files))
+            ctx.check("the bridge's replies and its error output do not",
+                      DOOR not in json.dumps(mcp.got) and DOOR not in mcp.log.read_text(encoding="utf-8", errors="replace"))
+            left = _door_found(home.path / ".halo", project)
+            ctx.check(f"no file of the state folder or the project holds it, got {left}", not left)
+        finally:
+            subprocess_safe.Popen = real_popen
+            if mcp is not None:
+                mcp.end()
             mock.stop()
 
 

@@ -39,6 +39,7 @@ TABLE = {
     "read_job": {"tool": "halo_job", "maturity": "tested", "record": ""},
     "read_result_in_parts": {"tool": "halo_job_result", "maturity": "tested", "record": ""},
     "stop_job": {"tool": "halo_job_stop", "maturity": "tested", "record": ""},
+    "keyed_local_hosts": {"tool": "halo_hand_out", "maturity": "tested", "record": ""},  # 3.6.0.34 C2
 }
 RECORD = re.compile(r"^\d{4}-\d{2}-\d{2}; (Windows|macOS|Linux)[^;]*; \S.{9,}$")
 
@@ -85,13 +86,22 @@ RESTRICTIONS = [
      "proved_by": [_G + "test_read_only_runs_no_command_reads_no_login_and_writes_nothing_under_claude",
                    _S + "test_a_worker_has_no_tool_server_and_cannot_hand_out_again"]},
     {"name": "own_local_models_only",
-     "says": "a worker runs and calls only his own local models (an Ollama host with no key at a local address): "
-             "never a paid, cloud or Claude model",
+     "says": "a worker runs and calls only his own local models (an Ollama host at a local address, with no key or "
+             "with one he marked: keyed_local_hosts): never a paid, cloud or Claude model",
      "proved_by": [_G + "test_only_his_own_local_models_are_allowed_and_a_refusal_starts_nothing",
                    _G + "test_a_worker_calls_only_his_own_local_models_whatever_his_roles_say"]},
     {"name": "no_secret_in_a_worker",
      "says": "a worker's environment carries no login, key, token or proxy setting",
-     "proved_by": [_G + "test_the_worker_is_given_no_login_and_no_provider_secret"]},
+     "proved_by": [_G + "test_the_worker_is_given_no_login_and_no_provider_secret",
+                   _G + "test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_sees"]},
+    {"name": "keyed_local_hosts",  # 3.6.0.34 C2: his decision on authenticated local hosts
+     "says": "a host with a key serves a hand-out only when he marked its ollama.hosts entry hand_out: true and every "
+             "address its name resolves to when the job starts is loopback, private or link-local (offline_ok does not "
+             "count); its key stays in the provider layer of the worker's process: never in its environment, its "
+             "command line, a file under the project or Halo's state folder, a prompt, a tool result, a job's result, "
+             "a log or Studio's data",
+     "proved_by": [_G + "test_a_host_with_a_key_serves_a_hand_out_only_when_he_marked_it_and_halo_finds_it_local",
+                   _G + "test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_sees"]},
 ]
 
 
@@ -122,19 +132,10 @@ def hosts(on: bool, env: Optional[dict]) -> dict:
     """His own local model hosts (the ones halo_models lists) and whether each answers now: one read of its model list
     each, only while hand-outs are on."""
     from halo_harness.guest import hand_out as H
-    from halo_harness.model import is_own_local_ref, parse_model_ref
-    from halo_harness.providers.ollama import resolve_ollama_hosts
-    rows = []
-    try:
-        found = list(resolve_ollama_hosts(env))
-    except Exception:
-        found = []
-    for host in found:
-        tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
-        try:
-            if not is_own_local_ref(parse_model_ref(f"ol:x{tail}", {}), env):
-                continue
-        except Exception:
+    rows, left = [], []
+    for host, why in H.hosts_why(env):
+        if why:  # 3.6.0.34 C2 (ruling 3): every host left out, by its entry's name, with why (no host is read for it)
+            left.append({"host": H.label(host), "why": why})
             continue
         if not on:
             rows.append({"host": host.name, "answers": "not known", "why": "not read: hand-outs are off"})
@@ -145,7 +146,8 @@ def hosts(on: bool, env: Optional[dict]) -> dict:
             names = None
         rows.append({"host": host.name, "answers": True, "models": len(names)} if names is not None else
                     {"host": host.name, "answers": "not known", "why": "one read of its model list got no answer"})
-    return {"hand_outs": "on" if on else "off", "hosts": rows}
+    return {"hand_outs": "on" if on else "off", "hosts": rows, **({"left_out": left} if left else {}),
+            **({"none_qualify": H.QUALIFY_LINE} if not rows else {})}
 
 
 def observability(client: str, watch: bool, row: bool, on: bool = True) -> dict:

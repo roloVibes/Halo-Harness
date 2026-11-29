@@ -206,8 +206,18 @@ Not known: a job that ended hard (no end record) keeps its last reading for `tur
 in `ollama.hosts` or in Halo's env file (a host with a key is an account somewhere, such as Ollama Cloud, not your
 machine), **and** whose address is local by the same test `--offline` applies (loopback, a private address, a
 single-label or `.local` name, or an entry you marked `offline_ok`).
+**A host of yours with a key** (an Ollama behind a gateway that wants one) serves a hand-out only when you mark its
+entry yourself with `"hand_out": true` (absent means off; no tool and no model can set it) **and** Halo finds it local
+itself when the job starts: every address its name resolves to then must be loopback, private or link-local
+(`offline_ok` does not count here). Keep its key in Halo's env file under the entry's `api_key_env`. The key stays in
+Halo's provider layer: the worker's own process reads it from the env file into its host's settings in memory, and it
+is never in the worker's environment, its command line, a file under the project or `~/.halo`, a prompt, a tool
+result, a job's result, a log or Studio's data.
 Anything else (an `hf:`, `or:`, `ant:`, `dbx:`, `local:` or `oai:` model, a Claude model, a keyless host on a public
-address) is refused with one line that names the allowed ones.
+address, a host with a key you did not mark) is refused with one line that says why and names the allowed ones.
+`halo_models` names every host it left out, by its entry's name, with why ("it has a key and is not marked for
+hand-outs", "its address is not local", "it did not answer"), and when none qualifies one line says what would;
+`halo_capabilities`, `halo guest status` and `halo doctor` say the same.
 With no model named, Halo's default model is taken when it is one of these. Before a start Halo reads the host's
 model list once: "does not answer" and "is not on <host>" are said before anything starts. The host is the one your
 own session in that folder would call: with no `ollama.hosts` entry, `OLLAMA_HOST` from a settings `env` block

@@ -53,8 +53,13 @@ LOG_LINES = 20
 TOOL = "halo_hand_out"  # its hook line names it mcp__plugin_halo-guest_halo-guest__halo_hand_out
 COST = "free (local)"
 READ_ONLY_TOOLS = "Read,Grep,Glob"  # read_only's whole tool set: no Bash, PowerShell, Agent, Workflow or web
-ALLOWED = ("allowed: ol:<model> or ol:<model>@<host> on an Ollama host with no key at a local address (your own "
-           "machine or network)")
+ALLOWED = ("allowed: ol:<model> or ol:<model>@<host> on an Ollama host at a local address (your own machine or "
+           "network) with no key, or with a key and `hand_out: true` on its entry in ollama.hosts")
+# 3.6.0.34 C2 (ruling 3): what halo_models, halo_capabilities, `halo guest status` and the doctor say when no host qualifies
+QUALIFY_LINE = ("no host qualifies: a hand-out runs on an Ollama host in ollama.hosts whose address is local, with no key, "
+                "or with a key and `hand_out: true` on its entry (Halo then checks that its name resolves to local "
+                "addresses only)")
+DID_NOT_ANSWER = "it did not answer"
 OFF_LINE = "hand-outs are off: `halo config set guest.hand_out local` turns them on (then reconnect this server)"
 POLICIES = ("local",)  # 3.6.0.34 C: the execution policies of this build (guest/capabilities.py); no other name is read
 
@@ -105,7 +110,7 @@ def env_of(project) -> dict:
 
 def choose(model, state_dir, env=None) -> "tuple[str, object, str]":
     """(the ref the worker runs, its parsed ModelRef, '') or ('', None, the one line said)."""
-    from halo_harness.model import is_own_local_ref, parse_model_ref, resolve_default_model_raw
+    from halo_harness.model import NOT_LOCAL, own_local_why, parse_model_ref, resolve_default_model_raw
     routes = _routes(state_dir)
     given = " ".join(str(model or "").split())[:200]
     default = not given
@@ -120,11 +125,12 @@ def choose(model, state_dir, env=None) -> "tuple[str, object, str]":
         return "", None, f"{given} is not a model ref; {ALLOWED}"
     try:
         ref = parse_model_ref(given, routes)
-        mine = is_own_local_ref(ref, env)
+        why = own_local_why(ref, env) if ref.provider == "ollama" else NOT_LOCAL
     except Exception:
-        ref, mine = None, False
-    if not mine:
-        head = f"no model given and Halo's default model {given} is not local" if default else f"{given} is not local"
+        ref, why = None, NOT_LOCAL
+    if why:
+        head = f"no model given and Halo's default model {given}" if default else given
+        head += " is not local" if why == NOT_LOCAL else f" cannot take a hand-out ({why})"
         return "", None, f"{head}; {ALLOWED}"
     return given, ref, ""
 
@@ -273,23 +279,72 @@ def _known(m: dict, key: str):
     return v if v is not None else "not known"
 
 
-def models(state_dir, env=None) -> dict:
-    """{models: [...], more?, hosts}: the models of his keyless Ollama hosts, each with what Halo knows of it and
-    whether the server has it loaded now (`loaded_now`); each host's block names everything loaded there."""
-    from halo_harness.model import is_own_local_ref, parse_model_ref
-    from halo_harness.providers.measured import measured_for
-    from halo_harness.providers.ollama import get_catalog, resolve_ollama_hosts
-    from halo_harness.ollama_steward.tuner_notes import by_line, read as read_notes
-    rows, hosts = [], []
-    for host in resolve_ollama_hosts(env):
-        ref_tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
+def label(host) -> str:
+    """A host as a line names it: its entry's name, never its address (an entry with no name is named by its url)."""
+    name = str(getattr(host, "name", "") or "")
+    try:
+        import ipaddress
+        ipaddress.ip_address(name.strip("[]"))
+        return "an ollama.hosts entry with no name"
+    except ValueError:
+        pass
+    return "an ollama.hosts entry with no name" if not name or any(c in name for c in ":/") else name
+
+
+def hosts_why(env=None) -> list:
+    """3.6.0.34 C2 (ruling 3): [(host, why)] for every host Halo has (`ollama.hosts`, or the one made from
+    OLLAMA_HOST); why '' = a hand-out may use it (model.own_local_why: no host is read, a name may be resolved)."""
+    from halo_harness.model import own_local_why, parse_model_ref
+    from halo_harness.providers.ollama import resolve_ollama_hosts
+    try:
+        found = list(resolve_ollama_hosts(env))
+    except Exception:
+        found = []
+    out = []
+    for host in found:
+        tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
         try:
-            if not is_own_local_ref(parse_model_ref(f"ol:x{ref_tail}", {}), env):
-                continue
+            why = own_local_why(parse_model_ref(f"ol:x{tail}", {}), env)
+        except Exception:
+            why = "its entry could not be read"
+        out.append((host, why))
+    return out
+
+
+def no_host_line(env=None) -> str:
+    """`halo guest status`' and the doctor's words when hand-outs are on and no host qualifies ('' otherwise): each host
+    left out by its entry's name with why, and what would qualify. It reads no host."""
+    if setting()[0] != "local":
+        return ""
+    rows = hosts_why(env)
+    if any(not why for _h, why in rows):
+        return ""
+    left = "; ".join(f"{label(h)}: {why}" for h, why in rows)
+    return QUALIFY_LINE + (f" (left out: {left})" if left else "")
+
+
+def models(state_dir, env=None) -> dict:
+    """{models: [...], more?, hosts, left_out?, none_qualify?}: the models of the Ollama hosts a hand-out may use, each
+    with what Halo knows of it and whether the server has it loaded now (`loaded_now`); each host's block names
+    everything loaded there. 3.6.0.34 C2 (ruling 3): every host left out, by its entry's name, with why; when none
+    qualifies, QUALIFY_LINE."""
+    from halo_harness.providers.measured import measured_for
+    from halo_harness.providers.ollama import get_catalog
+    from halo_harness.ollama_steward.tuner_notes import by_line, read as read_notes
+    rows, hosts, left = [], [], []
+    for host, why in hosts_why(env):
+        ref_tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
+        if why:
+            left.append({"host": label(host), "why": why})
+            continue
+        try:
             catalog = get_catalog(host)
         except Exception:
-            continue
+            catalog = {}
         loaded = loaded_on(host)
+        if not (catalog.get("models") or []) and loaded is None:
+            left.append({"host": label(host), "why": DID_NOT_ANSWER})
+            continue
         hosts.append({"host": host.name, "loaded_now": loaded if loaded is not None else "not known"})
         for entry in catalog.get("models") or []:
             name = str((entry or {}).get("name") or (entry or {}).get("model") or "")
@@ -310,7 +365,8 @@ def models(state_dir, env=None) -> dict:
             if guide and guide.get("text"):
                 row["tuner_guide"] = f"the tuner's guide ({by_line(guide)}): {str(guide['text'])[:300]}"
             rows.append(row)
-    out = {"models": rows[:MAX_ROWS], "hosts": hosts}
+    out = {"models": rows[:MAX_ROWS], "hosts": hosts, **({"left_out": left} if left else {}),
+           **({"none_qualify": QUALIFY_LINE} if not hosts else {})}
     if len(rows) > MAX_ROWS:
         out["more"] = len(rows) - MAX_ROWS
     while out["models"] and len(json.dumps(out)) > MAX_BYTES:

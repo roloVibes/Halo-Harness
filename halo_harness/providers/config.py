@@ -125,7 +125,29 @@ def load_provider_env_files() -> dict[str, str]:
     paths.env_file_has_import_marker` stay defined -- the import-marker
     logic they drove is now a no-op kept only for the test seams, since
     nothing in this function calls either one any more."""
-    return dict(load_env_file(_resolve_env_file_path()))
+    path = _resolve_env_file_path()
+    if os.environ.get("HALO_HAND_OUT_WORKER") == "1":  # guest.WORKER_MARK (3.6.0.34 C2)
+        return _load_for_a_worker(path)
+    return dict(load_env_file(path))
+
+
+def _load_for_a_worker(path: Path) -> dict:
+    """3.6.0.34 C2: a hand-out worker takes NO secret into its environment from the env file: no login-shaped name
+    (`_login_name`, child_env_without_login's words) and no name an `ollama.hosts` entry keeps its key under
+    (`api_key_env`, whatever the name). A host he marked for hand-outs gets its key in the provider layer only
+    (providers.ollama._marked_key: read purely, held in that host's object, never in os.environ)."""
+    named = set()
+    try:
+        from halo_harness.theme import get_config_value
+        raw = get_config_value("ollama.hosts", default=None)
+        named = {e["api_key_env"] for e in (raw if isinstance(raw, list) else [])
+                 if isinstance(e, dict) and isinstance(e.get("api_key_env"), str)}
+    except Exception:
+        pass
+    loaded = {k: v for k, v in _parse_env_file(path).items() if not _login_name(k) and k not in named}
+    for key, value in loaded.items():
+        os.environ.setdefault(key, value)
+    return loaded
 
 
 # finding 10: the harness's OWN provider-credential env vars -- never
@@ -170,6 +192,13 @@ _HARNESS_SECRET_ENV_KEYS = frozenset({
 _LOGIN_WORDS = ("TOKEN", "KEY", "SECRET", "CREDENTIAL", "PASSWORD")
 
 
+def _login_name(k: str) -> bool:
+    """A name a hand-out worker never carries (child_env_without_login, _load_for_a_worker)."""
+    k = k.upper()
+    return (k.startswith(("ANTHROPIC_", "AWS_")) or k == "GOOGLE_APPLICATION_CREDENTIALS"
+            or any(w in k for w in _LOGIN_WORDS))
+
+
 def child_env_without_login(env: dict, *, config_folder=None) -> dict:
     """3.6.0.26 H (a Claude Code hand-out's worker, guest/hand_out.worker_env): `tool_child_env(env)` minus Claude
     Code's own login and keys too -- every `ANTHROPIC_*` and every `CLAUDE_*` whose name says token, key, secret,
@@ -178,11 +207,7 @@ def child_env_without_login(env: dict, *, config_folder=None) -> dict:
     password in it, every `AWS_*` (Bedrock: keys, session tokens, profiles) and GOOGLE_APPLICATION_CREDENTIALS
     (Vertex): such a child calls only keyless hosts of his own. CLAUDE_CONFIG_DIR never goes on: with `config_folder`
     it names that (the job's own empty folder), so nothing of the person's `~/.claude` is read or written by it."""
-    def login(k: str) -> bool:
-        k = k.upper()
-        return (k.startswith(("ANTHROPIC_", "AWS_")) or k == "GOOGLE_APPLICATION_CREDENTIALS"
-                or any(w in k for w in _LOGIN_WORDS))
-    out = {k: v for k, v in tool_child_env(env).items() if not login(k) and k.upper() != "CLAUDE_CONFIG_DIR"}
+    out = {k: v for k, v in tool_child_env(env).items() if not _login_name(k) and k.upper() != "CLAUDE_CONFIG_DIR"}
     if config_folder is not None:  # Claude Code's config folder: the child's own empty one, never the person's
         out["CLAUDE_CONFIG_DIR"] = str(config_folder)
     return out

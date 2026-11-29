@@ -110,13 +110,16 @@ def doctor_line() -> str:
     """`halo doctor`'s one row: the plugin folder, and how many Claude Code sessions are shown now."""
     from halo_harness.guest import sweep_dead
     sweep_dead()
-    from halo_harness.guest.hand_out import setting_line
+    from halo_harness.guest.hand_out import no_host_line, setting_line
     root = plugin_root()
+    none = no_host_line()  # 3.6.0.34 C2: hand-outs on and no host qualifies: which were left out, and why
     if not root.is_dir():
-        return f"Claude Code in Studio: off (`halo guest install` shows a Claude Code session, watch only); {setting_line()}"
+        return (f"Claude Code in Studio: off (`halo guest install` shows a Claude Code session, watch only); "
+                f"{setting_line()}" + (f"; {none}" if none else ""))
     up = len([r for r in bridges() if of_claude_code(r)])
     return (f"Claude Code in Studio: the plugin folder is written ({root}); "
-            + (f"{up} session{'' if up == 1 else 's'} shown now" if up else "no session shown now") + f"; {setting_line()}")
+            + (f"{up} session{'' if up == 1 else 's'} shown now" if up else "no session shown now") + f"; {setting_line()}"
+            + (f"; {none}" if none else ""))
 
 
 def cmd_install(argv: list) -> int:
@@ -180,9 +183,12 @@ def jobs_line(got: Optional[dict]) -> str:
 def cmd_status(_argv: list) -> int:
     from halo_harness.guest import sweep_dead
     sweep_dead()
-    from halo_harness.guest.hand_out import setting_line
+    from halo_harness.guest.hand_out import no_host_line, setting_line
     rows = bridges()
     print(f"The setting: {setting_line()} (a session reads it when it starts)")
+    none = no_host_line()
+    if none:
+        print(f"Hosts: {none}")
     if not rows:
         print("No Claude Code session is shown in Studio now (no bridge is up).")
         return 0

@@ -94,7 +94,7 @@ class OllamaHost:
     keep_alive: Optional[str] = None
     max_ctx: Optional[int] = None
     num_parallel_hint: Optional[int] = None
-    api_key: Optional[str] = None
+    api_key: Optional[str] = field(default=None, repr=False)  # 3.6.0.34 C2: never in a repr (a log line, an error)
     # Round 5b: a hint for this host's `OLLAMA_KV_CACHE_TYPE` server flag
     # (docs.ollama.com/faq.md: "f16" (default), "q8_0", "q4_0" -- Ollama
     # exposes no per-model readback of what's actually running, so this is
@@ -221,6 +221,22 @@ def _resolve_secret_field(d: dict, *, plain_key: str, env_key: str) -> Optional[
     return plain if isinstance(plain, str) and plain else None
 
 
+def _marked_key(d: dict) -> Optional[str]:
+    """3.6.0.34 C2 (his decision: authenticated local hosts): an entry HE marked for hand-outs (`hand_out: true`) whose
+    key name (`api_key_env`) is not loaded into this process -- a hand-out worker loads no key into its environment
+    (providers.config._load_for_a_worker) -- gets its key read purely from Halo's env file, held only in this host's
+    object (the provider layer): never in os.environ, a command line, a file Halo writes, a prompt or a log."""
+    name = d.get("api_key_env")
+    if d.get("hand_out") is not True or not isinstance(name, str) or not name:
+        return None
+    try:
+        from halo_harness.providers.config import _parse_env_file
+        from halo_harness.config.paths import env_file_path
+        return _parse_env_file(env_file_path()).get(name) or None
+    except Exception:
+        return None
+
+
 # jf-connect: a saved 0.0.0.0 / [::] host url is read as 127.0.0.1 on Windows only. There a connect to it never
 # worked (WinError 10049), so nothing was ever recorded under it. On Linux and macOS it reaches the local server,
 # so 3.6.0.0 used it and keyed its calibrations (learned window, prompt speed) by that exact url: it is read as
@@ -248,7 +264,7 @@ def _host_from_dict(d: dict) -> Optional[OllamaHost]:
         num_parallel_hint=(int(num_parallel_hint)
                            if isinstance(num_parallel_hint, (int, float)) and not isinstance(num_parallel_hint, bool)
                            else None),
-        api_key=_resolve_secret_field(d, plain_key="api_key", env_key="api_key_env"),
+        api_key=_resolve_secret_field(d, plain_key="api_key", env_key="api_key_env") or _marked_key(d),
         kv_cache_type=d.get("kv_cache_type") if isinstance(d.get("kv_cache_type"), str) and d.get("kv_cache_type")
         else None,
         ssh=d.get("ssh") if isinstance(d.get("ssh"), str) and d.get("ssh") else None,

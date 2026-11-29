@@ -351,7 +351,10 @@ def test_capabilities_say_what_this_installation_can_do_now(ctx: Ctx):
             ctx.check(f"the restrictions the code enforces, got {names}",
                       names == ["one_level_of_delegation", "no_tool_servers_in_a_worker", "workers_end_with_their_server",
                                 "no_network_listener", "no_write_into_the_callers_folder", "no_command_by_a_worker",
-                                "own_local_models_only", "no_secret_in_a_worker"])
+                                "own_local_models_only", "no_secret_in_a_worker", "keyed_local_hosts"])
+            keyed = next((c for c in on["capabilities"] if c["name"] == "keyed_local_hosts"), {})
+            ctx.check(f"3.6.0.34 C2: the policy for hosts with a key has its row, tested, never validated: {keyed}",
+                      keyed.get("tool") == "halo_hand_out" and keyed.get("maturity") == "tested")
             ctx.check(f"what Studio shows of a client without the plugin, and what it does not: {on['observability']}",
                       on["observability"]["client"] == "other-client" and on["observability"]["watch"] is False
                       and any("own agents" in s and "Claude Code plugin" in s for s in on["observability"]["not_shown"]))

@@ -40,7 +40,8 @@ WORDS = {
         "It starts nothing."),
     "halo_models": (
         "Lists the local models this person's Halo may hand a task to: the models on his own Ollama hosts (his machine "
-        "or his network; never an account with a key). Each row says only what Halo knows: the trained and verified "
+        "or his network; a host with a key only when he marked it), and each host left out with why. Each row says "
+        "only what Halo knows: the trained and verified "
         "window, the measured speed and cold load, whether it calls tools, loaded_now (the window the server has it "
         "loaded at now; false: not loaded) and the tuner's guide line marked as the tuner's; each host block names "
         "what is loaded there. What is not known says so. It starts nothing."),
