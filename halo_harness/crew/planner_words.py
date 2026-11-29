@@ -133,6 +133,36 @@ SETUP_LONG = ("This plan's folder has too long a path to name in a workflow (its
 SETUP_MADE = "The workflow {workflow} is made from this plan already: open it in your workflows, or Run it."
 E_CID = "the body needs the conversation_id of the Workflows tab's builder (letters, digits, - and _)"
 
+# -- 3.6.0.30 P3: two readers review a finished plan (crew/plan_review.py, POST planner/plan/<name>/review and /rule) ---
+BY_WORDS = {"architect": "the architect", "critic": "the critic", "both": "the architect and the critic"}
+REVIEWING = "Two readers are reading the plan, one after the other (review {n} of 3)..."
+REVIEW_BACK = "Review {n} is back: {k} objection{s} to rule."
+REVIEW_EMPTY = "Review {n} is back: neither reader objects to anything."
+REVIEW_REFUSED = ("Neither reader's reply could be read ({why}): the plan is as it was. Ask again, or press Enough to "
+                  "keep the plan as it is.")
+REVIEW_CAP = ("This review's two calls (about ${est:.4f}) would pass this plan's cap (${cap:.2f}, ${spent:.4f} spent): "
+              "nothing was called. Raise the planner's cap in Settings -> Studio -> Planner.")
+REVIEW_TOO_BIG = "The plan no longer fits this model's {window:,} window for a review: nothing was sent."
+REVIEW_NOT_DONE = "This plan is not finished yet ({state}): a review reads a finished plan."
+REVIEW_WAITING = "{n} objection{s} of the last review {are} waiting: rule on each first."
+REVIEW_MAX = "This plan has had its three reviews: no more are run."
+REVIEW_NO_TASK = "This plan has no task: a review reads a plan with tasks."
+READY = "Ready: reviewed, every objection ruled, and the plan lacks nothing."
+NOT_READY = "Not ready: {what}."
+OPEN_NO_REVIEW = "no review yet"
+OPEN_TO_RULE = "{n} objection{s} to rule"
+OPEN_LACKS = "the plan still lacks {n} thing{s} ({first})"
+WHY_NO_OBJECTIONS = "no list of objections in it"
+NOTE_READER_LEFT ="The {by}'s reply could not be read ({why}): its part is left out."
+NOTE_READER_FAILED = "The {by} did not answer ({error}): its part is left out."
+NOTE_READER_MORE = "The {by} sent more than five objections: Halo kept the first five."
+NOTE_OBJ_EMPTY = "{n} objection{s} with no problem or no real change {were} left out."
+NOTE_OBJ_REJECTED = "{n} objection{s} you rejected before {were} left out."
+NOTE_OBJ_SAME = "{n} point{s} both readers raised {are} listed once."
+NOTE_OBJ_MORE = "The readers sent more than eight objections: Halo kept the first eight."
+E_RULE = "the body needs the objection's id and accept: true or false"
+E_NOT_WAITING = "nothing to rule: {id} is not an objection waiting for your ruling"
+
 
 def plural(n: int) -> dict:
     """{s, were, are}: the words that follow a count."""

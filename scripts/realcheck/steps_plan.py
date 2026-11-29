@@ -15,6 +15,11 @@ calls it (studio/launch.api_call: the token and the owner proof of the private s
   (6) a run of it (POST crew/run, Studio's child session, the fake provider) whose first request names the plan's
       plan.md ("Read the plan first: <its absolute path>")
   (7) Undo through builder/undo: the workflow's file is gone; nothing is left running once Studio ends
+  (8) 3.6.0.30 P3: Review this plan (POST planner/plan/<name>/review): the stand-in sees two requests (the architect's
+      and the critic's system text), neither holding the other's reply; one list of three
+  (9) accept one, reject one (POST .../rule), the third accepted: the plan reads ready
+  (10) a second review's call held, Studio killed hard in it: nothing left running; started again, the plan is
+      stopped with Ask again (INTERRUPTED), the killed call counted once; Ask again ends the review
 Everything it starts ends in its own finally, by pid.
 """
 from __future__ import annotations
@@ -72,7 +77,7 @@ def plan(ctx):
         raise Fail("`halo config set studio.planner.model` failed: " + excerpt(ran.out + ran.err, 200))
     ev: dict = {}
     bad: list = []
-    t = t2 = None
+    t = t2 = t3 = None
     provider = ctx.provider
     try:
         t = _studio(ctx, h)
@@ -130,9 +135,10 @@ def plan(ctx):
             bad.append(f"(3) Ask again did not bring round 2: {v.get('state')} {v.get('line')!r}")
         else:
             _setup_run(ctx, h, name, ev, bad)
+            t2, t3 = None, _review_run(ctx, h, name, ev, bad, t2)
     finally:
         provider.release()
-        for term in (t, t2):
+        for term in (t, t2, t3):
             if term is not None:
                 screen.quit_with_ctrl_c(term)
                 term.cleanup()
@@ -145,7 +151,69 @@ def plan(ctx):
         raise Fail("; ".join(bad[:6]), ev)
     return (f"a start and one round, Studio killed in the call, started again at the same question; the files there, "
             f"the call counted once, nothing left, no .tmp; Ask again brought round 2; Enough finished it; its workflow "
-            f"set up, applied, listed, run (its first request names plan.md), undone"), ev
+            f"set up, applied, listed, run (its first request names plan.md), undone; reviewed by two readers (two "
+            f"requests, neither holding the other's reply), one accepted, one rejected, ready; Studio killed in a review's "
+            f"call came back stopped with Ask again, the call counted once"), ev
+
+
+def _review_run(ctx, h, name: str, ev: dict, bad: list, term):
+    """(8)-(10) 3.6.0.30 P3: a review (the stand-in sees two requests, neither holding the other's reply), accept one,
+    reject one, the rest ruled, the plan reads ready; a second review's call held and Studio killed in it: started
+    again, the plan is stopped with Ask again, the call counted once, nothing left running; Ask again ends it. Returns
+    the Studio that runs at the end (the caller's finally ends it)."""
+    from realcheck.fakes import _text
+    from tests.helpers.planner_fake import ARCHITECT_SAYS
+    provider = ctx.provider
+    seen = len(provider.mock.requests)
+    status, v = _api(h, "POST", f"planner/plan/{name}/review", {})
+    v = _settled(h, name) if status == 200 else v
+    said = [o[k] for o in ARCHITECT_SAYS for k in ("problem", "say")]
+    users = [" ".join(_text(m.get("content")) for m in (r.get("body") or {}).get("messages") or [] if isinstance(m, dict))
+             for r in provider.mock.requests[seen:] if r.get("method") == "POST"]
+    # the readers' calls, by their system text (the workflow run of (6) may still be talking to the stand-in)
+    reqs = users = [u for u in users if "You are the architect" in u or "You are the critic" in u]
+    obs = (v.get("review") or {}).get("objections") or []
+    ev["review"] = [status, v.get("state"), len(reqs), [(o.get("id"), o.get("by")) for o in obs]]
+    if status != 200 or len(reqs) != 2 or any(x in u for x in said for u in users) or len(obs) != 3:
+        bad.append(f"(8) the review is not two requests apart, or no list of three: {ev['review']}")
+        return term
+    for o, accept in zip(obs, (True, False, True)):
+        status, v = _api(h, "POST", f"planner/plan/{name}/rule", {"id": o["id"], "accept": accept})
+    r = v.get("review") or {}
+    ev["ruled"] = [o.get("ruled") for o in r.get("objections") or []] + [r.get("ready"), r.get("line")]
+    if status != 200 or not r.get("ready") or [o.get("ruled") for o in r["objections"]] != ["accepted", "rejected", "accepted"]:
+        bad.append(f"(9) accept one, reject one: the plan does not read ready: {ev['ruled']}")
+        return term
+    spend = next((h.state / "crew" / ".planner").glob(f"*/{name}.spend.json"))
+    calls = json.loads(spend.read_text(encoding="utf-8")).get("calls")
+    provider.rearm()
+    status, _v = _api(h, "POST", f"planner/plan/{name}/review", {})
+    held = wait_until(lambda: "RC-PLANHOLD" in provider.hung, 30, 0.1)
+    if status != 200 or not held:
+        bad.append(f"(10) the second review's call did not reach the provider ({status})")
+        return term
+    term.hard_kill()
+    left = ctx.left_after(h, 5.0)
+    if left:
+        bad.append("(10) Studio killed in a review's call left running: " + "; ".join(p.short(90) for p in left[:3]))
+        ctx.end_leftovers(h)
+    term.cleanup()
+    provider.release()
+    t3 = _studio(ctx, h)
+    status, v = _api(h, "GET", f"planner/plan/{name}")
+    rec = json.loads(spend.read_text(encoding="utf-8"))
+    from halo_harness.crew import planner_words as W
+    ev["after_review_kill"] = [v.get("state"), v.get("line"), (v.get("turn") or {}).get("kind"), rec.get("calls"), rec.get("pending")]
+    if v.get("state") != "stopped" or v.get("line") != W.INTERRUPTED or (v.get("turn") or {}).get("kind") != "review":
+        bad.append(f"(10) started again, the review is not stopped with Ask again: {ev['after_review_kill']}")
+    if rec.get("pending") or rec.get("calls") != calls + 1:
+        bad.append(f"(10) the killed review call is not counted once: {calls} before, {rec}")
+    status, _v = _api(h, "POST", f"planner/plan/{name}/again", {})
+    v = _settled(h, name)
+    ev["review_again"] = [status, v.get("state"), (v.get("review") or {}).get("n"), (v.get("review") or {}).get("ready")]
+    if status != 200 or v.get("state") != "done" or (v.get("review") or {}).get("n") != 2:
+        bad.append(f"(10) Ask again did not end the review: {ev['review_again']}")
+    return t3
 
 
 SETUP_CID = "workflows-realcheck"

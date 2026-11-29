@@ -1250,14 +1250,17 @@ def test_a_worker_asks_the_window_his_session_would_so_his_model_loads_once(ctx:
 def _planner_answer(handler, body):
     """The planner's stand-in model on the mock (tests/helpers/planner_fake.reply), by what its record asks."""
     from tests.helpers.mock_ollama import _finish_chat
-    from tests.helpers.planner_fake import reply
-    users = [m for m in (body or {}).get("messages") or [] if m.get("role") == "user"]
-    c = users[-1].get("content") if users else ""
-    text = c if isinstance(c, str) else " ".join(str(p.get("text") or "") for p in c or [] if isinstance(p, dict))
-    _finish_chat(handler, _said(json.dumps(reply(text))))
+    from tests.helpers.planner_fake import answer
+
+    def said(role: str) -> str:
+        ms = [m for m in (body or {}).get("messages") or [] if m.get("role") == role]
+        c = ms[-1].get("content") if ms else ""
+        return c if isinstance(c, str) else " ".join(str(p.get("text") or "") for p in c or [] if isinstance(p, dict))
+    # 3.6.0.30 P3: a review's reader is told apart by its system text (the architect's, the critic's)
+    _finish_chat(handler, _said(json.dumps(answer(said("system"), said("user")))))
 
 
-def _planner_run(home: Path, mock, unload: bool = False) -> "tuple[list, dict]":
+def _planner_run(home: Path, mock, unload: bool = False, review: bool = False) -> "tuple[list, dict]":
     """3.6.0.28 P1: a quick plan through the planner's own routes (in this process, the real builder._call: no stand-in
     CALLER) on the mock: its start and its one answer. The `num_ctx` of each of its calls, and the head it showed."""
     import time
@@ -1291,6 +1294,9 @@ def _planner_run(home: Path, mock, unload: bool = False) -> "tuple[list, dict]":
         planner_api.post_answer(Request("POST", "x", {}, {"round": 1, "answers": answers}, project, state,
                                         params={"name": v["name"]}, owner=True))
         wait(v["name"])
+        if review:  # 3.6.0.30 P3: the finished plan reviewed: its two readers' calls
+            planner_api.post_review(Request("POST", "x", {}, {}, project, state, params={"name": v["name"]}, owner=True))
+            wait(v["name"])
     return [_ctx(b) for b in _bodies(mock, seen)], head["head"]
 
 
@@ -1325,6 +1331,27 @@ def test_a_local_planner_model_is_asked_the_window_his_session_asks_in_every_cal
                       len(calls) == 2 and session == 16384 and all(c == 16384 for c in calls))
             line = next((x["text"] for x in head.get("lines") or [] if x["key"] == "window"), "")
             ctx.check(f"the head said so: {line!r}", line.startswith("qwen3:30b is loaded on mine now, at a 16,384 window"))
+        finally:
+            mock.stop()
+
+
+@test
+def test_a_local_planner_model_is_asked_the_window_his_session_asks_in_each_review_call(ctx: Ctx):
+    """3.6.0.30 P3 ruling 2: a review of a plan on a local model is two calls (the architect's, the critic's system
+    text), each at the window a session of more turns asks on the same mock and home."""
+    with _Home() as home:
+        mock = _answering(**{"qwen3:30b": 16384})
+        mock.scenarios["qwen3:30b"] = _planner_answer
+        try:
+            seen = len(mock.requests)
+            calls, _head = _planner_run(home.path, mock, review=True)
+            systems = [" ".join(str(m.get("content")) for m in b.get("messages") or [] if m.get("role") == "system")
+                       for b in _bodies(mock, seen)]
+            session = _session_first_ctx(home.path, mock)
+            ctx.check(f"a round, the last write, then the two readers: {[s[:30] for s in systems]}",
+                      len(systems) == 4 and "You are the architect" in systems[2] and "You are the critic" in systems[3])
+            ctx.check(f"loaded at 16,384: both readers' calls at the session's window: {calls} vs {session}",
+                      len(calls) == 4 and session == 16384 and all(c == 16384 for c in calls))
         finally:
             mock.stop()
 

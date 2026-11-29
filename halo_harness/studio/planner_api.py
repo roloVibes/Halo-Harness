@@ -8,6 +8,8 @@
     POST planner/plan/<name>/stop            VIEW (the wait ended; the reply is dropped when it comes)
     POST planner/plan/<name>/setup {conversation_id}   {changes, line, workflow} (3.6.0.29 P2: the builder's preview
                                              of a finished plan's workflow, held for that builder conversation)
+    POST planner/plan/<name>/review          VIEW (3.6.0.30 P3: two readers review the finished plan, one call each)
+    POST planner/plan/<name>/rule {id, accept}   VIEW (an objection accepted: its change in the plan; or rejected)
 
 The exact JSON, every state and every line: the contract builder S draws from (crew/planner_words.py is its words).
 Every POST is owner-only. The plans are this project's (Studio's folder): crew/plan_store.where.
@@ -181,6 +183,36 @@ def post_setup(req):
     return 200, got
 
 
+def post_review(req):
+    """3.6.0.30 P3: two readers review this finished plan (crew/plan_review.py): his press is the yes. Each refusal is
+    one line, and nothing is written or called for it."""
+    from halo_harness.crew import plan_review
+    w, name = _w(req), req.params["name"]
+    st = planner.replay(plan_store.read(plan_store.journal(w, name)))
+    if st["plan"] is None:
+        return 404, {"error": W.E_NO_PLAN}
+    if st["state"] == "asking" and not planner_job.running(w, name):  # as its view says it: a call Studio's end cut
+        st["state"] = "stopped"
+    why = plan_review.refusal(st)
+    if why:
+        return 409, {"error": why}
+    model = st["model"] or planner_cap.model()
+    if not model:
+        return 409, {"error": W.MODEL_NONE}
+    status, line = plan_review.costs(st, model, planner_cap.path_of(w, name), req.state_dir, req.cwd)
+    if status:
+        return status, {"error": line}
+    return _with_turn(req, lambda now: ({"e": "reviewing", "n": len(now["reviews"]) + 1}, "") if not
+                      plan_review.refusal(now) else (None, "nothing to review: " + plan_review.refusal(now)))
+
+
+def post_rule(req):
+    """3.6.0.30 P3: {id, accept}: accept applies that objection's change to the plan (plan_doc.apply) and writes its
+    files; reject changes nothing. An id that is not waiting: 409 with its line."""
+    from halo_harness.crew import plan_review
+    return _with_turn(req, lambda st: plan_review.rule(st, req.body or {}))
+
+
 _N = r"(?P<name>[a-z0-9][a-z0-9-]{0,47})"
 ROUTES: list = [
     ("GET", r"^planner$", get_index),
@@ -190,6 +222,8 @@ ROUTES: list = [
     ("POST", rf"^planner/plan/{_N}/again$", owner_only(post_again)),
     ("POST", rf"^planner/plan/{_N}/stop$", owner_only(post_stop)),
     ("POST", rf"^planner/plan/{_N}/setup$", owner_only(post_setup)),
+    ("POST", rf"^planner/plan/{_N}/review$", owner_only(post_review)),
+    ("POST", rf"^planner/plan/{_N}/rule$", owner_only(post_rule)),
 ]
 
 

@@ -467,7 +467,8 @@ def test_planner_routes_refuse_a_missing_or_wrong_token_another_origin_and_no_ow
         port, good = rig.server.server_address[1], rig.server.token
         bad = []
         for path in ("planner/start", "planner/plan/a-plan/answer", "planner/plan/a-plan/again", "planner/plan/a-plan/stop",
-                     "planner/plan/a-plan/setup"):  # 3.6.0.29 P2: the setup is a write of its own
+                     "planner/plan/a-plan/setup",  # 3.6.0.29 P2: the setup is a write of its own
+                     "planner/plan/a-plan/review", "planner/plan/a-plan/rule"):  # 3.6.0.30 P3: the review and a ruling
             body = b"{}"
             base = {"Content-Type": "application/json", HEADER: header_for(rig.server)}
             for why, heads, want in (("no token", base, 401), ("wrong token", {**base, "Authorization": "Bearer nope"}, 401),
@@ -483,7 +484,7 @@ def test_planner_routes_refuse_a_missing_or_wrong_token_another_origin_and_no_ow
     from halo_harness.studio.api import Request
     posts = [(p, fn) for m, p, fn in planner_api.ROUTES if m == "POST"]
     got = [fn(Request("POST", p, {}, {"goal": "x"}, Path("."), Path("."), params={"name": "a-plan"}))[0] for p, fn in posts]
-    ctx.check(f"each write handler refuses a request without the owner's proof itself: {got}", len(posts) == 5 and got == [403] * 5)
+    ctx.check(f"each write handler refuses a request without the owner's proof itself: {got}", len(posts) == 7 and got == [403] * 7)
 
 
 @test
@@ -1229,6 +1230,316 @@ console.log(JSON.stringify(out));"""
               "const here = placeOf(v.name);" in setup and '<Preview tab="workflows" at={here} />' in setup
               and '<Receipt tab="workflows" at={here} />' in setup and 'if (v.setup.why) return <div className="cw-line pl-setup-why"' in setup
               and "s.receipt?.at === at" in bld and 'data-testid="builder-said"' in bld)
+
+
+# ---- 3.6.0.30 P3: two readers review a finished plan (crew/plan_review.py, POST .../review and .../rule) ---------------
+
+def _finished(rig, fake=None):
+    """A quick plan, answered and finished (two calls of the interview): its view, the stand-in."""
+    fake = _plan_rig(rig, fake)
+    st, v = _start(rig, depth="quick")
+    rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": _answers(v, "pick", "pick", "pick")})
+    return _settled(rig, v["name"]), fake
+
+
+def _reviewed(rig, name: str):
+    st, v = rig.api("POST", f"planner/plan/{name}/review", {})
+    return st, (_settled(rig, name) if st == 200 else v)
+
+
+def _done_record(rig, name: str, tasks: list) -> None:
+    """A finished plan written as the interview leaves one (its start, then its last write)."""
+    from halo_harness.crew import plan_store
+    path = plan_store.journal(plan_store.where(rig.proj, rig.state), name)
+    plan_store.append(path, {"e": "start", "v": 1, "name": name, "goal": "a second plan", "depth": "quick", "rounds_max": 1,
+                             "model": "or:mock/crew-try", "at": 1.0})
+    plan_store.append(path, {"e": "final", "patch": {"tasks": tasks, "for_whom": "the staff", "done_when": ["it shows"]},
+                             "line": "The plan is finished.", "at": 2.0})
+
+
+@test
+def test_planner_review_is_two_calls_with_two_texts_and_one_record_neither_holding_the_others_reply(ctx: Ctx):
+    from halo_harness.crew import plan_review, planner_words as W
+    from tests.helpers.planner_fake import ARCHITECT_SAYS, CRITIC_SAYS, SHARED
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name, base = v["name"], len(fake.calls)
+        r = v.get("review") or {}
+        ctx.check(f"a finished plan: no review yet, one can start, its cost said for two calls, never $0: {r}",
+                  r.get("n") == 0 and r.get("max") == 3 and r.get("can") is True and r.get("objections") == []
+                  and r.get("cost_words") and "$0.0000" not in r["cost_words"] and r.get("line") == W.NOT_READY.format(what=W.OPEN_NO_REVIEW))
+        st, v = rig.api("POST", f"planner/plan/{name}/review", {})
+        ctx.check(f"the press: a turn of kind review, asking, its line: {st} {v.get('state')} {v.get('turn')} {v.get('line')!r}",
+                  st == 200 and v["state"] == "asking" and (v.get("turn") or {}).get("kind") == "review" and v["line"] == W.REVIEWING.format(n=1))
+        v = _settled(rig, name)
+        calls = fake.calls[base:]
+        ctx.check(f"two calls, the architect's text then the critic's: {[c[0][:22] for c in calls]}",
+                  [c[0] for c in calls] == [plan_review.ARCHITECT, plan_review.CRITIC])
+        ctx.check("both are sent the same record", len(calls) == 2 and calls[0][1] == calls[1][1])
+        said = [o[k] for o in ARCHITECT_SAYS for k in ("problem", "say")] + [CRITIC_SAYS[1]["problem"]]
+        ctx.check("neither request holds a reply of a reader (the critic's holds nothing of the architect's)",
+                  not any(x in c[1] for x in said for c in calls))
+        how = dict(calls[1][2]) if len(calls) > 1 else {}
+        ctx.check(f"each on the planner's call path, as a session, in Studio's folder: {how}",
+                  {k: x for k, x in how.items() if k != "cwd"} == {"max_tokens": 3000, "as_session": True}
+                  and Path(how.get("cwd") or "").resolve() == rig.proj.resolve())
+        r = v.get("review") or {}
+        got = [(o["id"], o["by"], o["about"], o["ruled"]) for o in r.get("objections") or []]
+        ctx.check(f"ONE list: the shared point once, as both's, ids o1..: {got}",
+                  got == [("o1", "architect", "t1", ""), ("o2", "both", "t2", ""), ("o3", "critic", "risks", "")]
+                  and r["objections"][1]["problem"] == SHARED and v["state"] == "done")
+        ctx.check(f"the line and the review's own line: {v['line']!r} {r.get('line')!r} {v['notes']}",
+                  v["line"] == W.REVIEW_BACK.format(n=1, k=3, s="s") and r["line"] == W.NOT_READY.format(what="3 objections to rule")
+                  and r["waiting"] == 3 and r["ready"] is False and r["can"] is False
+                  and W.NOTE_OBJ_SAME.format(n=1, s="", are="is") in v["notes"])
+        ctx.check(f"a finished plan's head still names no next call: {v['head']['next_words']!r}",
+                  v["head"]["next_words"] == "" and not any(x["key"] == "next" for x in v["head"]["lines"]))
+
+
+@test
+def test_planner_review_merges_one_short_list(ctx: Ctx):
+    from halo_harness.crew import plan_review, planner, planner_words as W
+    from tests.helpers.planner_fake import ARCHITECT_SAYS, shaped
+    st = planner.replay([{"e": "start", "name": "p", "goal": "a price list", "depth": "quick", "rounds_max": 1},
+                         {"e": "final", "patch": {"tasks": [{"title": "Read the feed", "files": ["a.py"], "check": "pytest"}],
+                                                  "risks": ["The feed is late."]}, "line": "x"}])
+
+    def o(i, by="architect", change=None, problem=None):
+        return {"by": by, "about": f"t{i}", "problem": problem or f"Problem number {i} is real.", "say": f"Fix number {i}.",
+                "change": change if change is not None else {"risks": [f"Risk number {i}."]}}
+    a = [o(1), o(2, change={"tasks": [{"title": "TBD"}]}), o(3, change={"risks": ["..."]}),
+         o(4, change={"risks": ["The feed is late."]}), o(5)]
+    c = [o(i, by="critic") for i in range(5, 12)]
+    got, notes = plan_review.merge(st, [a, c])
+    ctx.check(f"a placeholder, the template echoed and what is there already left out; the shared point once as both's; "
+              f"at most eight, ids o1..o8: {[(x['id'], x['by'], x['about']) for x in got]} {notes}",
+              [x["about"] for x in got] == ["t1", "t5", "t6", "t7", "t8", "t9", "t10", "t11"] and got[1]["by"] == "both"
+              and [x["id"] for x in got] == [f"o{i}" for i in range(1, 9)]
+              and notes == [W.NOTE_OBJ_EMPTY.format(n=3, s="s", were="were"), W.NOTE_OBJ_SAME.format(n=1, s="", are="is")])
+    st["reviews"] = [{"n": 1, "objections": [{**got[0], "ruled": "rejected"}, {**got[1], "ruled": "accepted"}]}]
+    again, notes = plan_review.merge(st, [[o(1, problem="PROBLEM number 1 is real!")], [o(12, by="critic")]])
+    ctx.check(f"one he rejected before (the same words, any case) never again; the ids go on: {again} {notes}",
+              [(x["id"], x["about"]) for x in again] == [("o3", "t12")] and notes == [W.NOTE_OBJ_REJECTED.format(n=1, s="", were="was")])
+    rec = plan_review.record(st)
+    ctx.check("the next record lists the rejected one, never the accepted one, and says review 2",
+              "REJECTED BEFORE" in rec and "Problem number 1 is real." in rec and "Problem number 5" not in rec
+              and "NOW: review 2 of at most 3." in rec and rec.index("--------------------") < rec.index("THE PERSON'S GOAL"))
+    six = {"objections": [{"about": "x", "problem": f"P {i}.", "say": f"S {i}.", "change": {"risks": [f"R {i}."]}} for i in range(6)]
+           + [{"about": "x", "problem": "", "say": "s", "change": {"risks": ["r"]}}, {"about": "x", "problem": "p", "say": "s"},
+              {"about": "<a task's id or a part of the plan>", "problem": "<what is wrong, in a sentence or two>",
+               "say": "<the change you propose, in plain words>", "change": {"risks": ["..."]}}]}
+    obs, notes, why, left = plan_review.read(json.dumps(six), "critic")
+    ctx.check(f"a reader: at most five; no problem, no change, the template echoed: left out and counted: {len(obs)} {notes} {left}",
+              len(obs) == 5 and notes == [W.NOTE_READER_MORE.format(by="critic")] and left == 3 and why == "")
+    whole = {"objections": ARCHITECT_SAYS}
+    for shape, note, n in (("cut", W.NOTE_CUT, 1), ("fenced", W.NOTE_FENCED, 2), ("wrapped", W.NOTE_WRAPPED, 2)):
+        obs, notes, why, _l = plan_review.read(shaped(whole, shape), "architect")
+        ctx.check(f"{shape}: read and mended as a round's reply: {len(obs or [])} {notes}", len(obs or []) == n and note in notes)
+    obs, notes, why, _l = plan_review.read(shaped(whole, "junk"), "architect")
+    ctx.check(f"junk: unreadable, with why: {obs} {why!r}", obs is None and why == W.WHY_NO_JSON)
+    obs, notes, why, _l = plan_review.read('{"questions": []}', "architect")
+    ctx.check(f"no list of objections: unreadable: {why!r}", obs is None and why == W.WHY_NO_OBJECTIONS)
+
+
+@test
+def test_planner_review_one_reader_junk_keeps_the_others_both_junk_stop_with_the_plan_as_it_was(ctx: Ctx):
+    from halo_harness.crew import planner_words as W
+    from tests.helpers.planner_fake import Fake
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig, Fake(shapes={"critic": "junk"}))
+        st, v = _reviewed(rig, v["name"])
+        got = [(o["id"], o["by"]) for o in (v.get("review") or {}).get("objections") or []]
+        ctx.check(f"the critic's reply junk: the architect's objections and a note: {got} {v.get('notes')}",
+                  got == [("o1", "architect"), ("o2", "architect")] and v["state"] == "done"
+                  and W.NOTE_READER_LEFT.format(by="critic", why=W.WHY_NO_JSON) in v["notes"])
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig, Fake(shapes={"critic": "junk", "architect": "junk"}))
+        before = v["plan"]
+        st, v = _reviewed(rig, v["name"])
+        ctx.check(f"both junk: stopped with one line, the plan as it was, no review counted: {v.get('state')} {v.get('line')!r}",
+                  v.get("state") == "stopped" and v["line"] == W.REVIEW_REFUSED.format(why=W.WHY_NO_JSON) and v["plan"] == before
+                  and v["review"]["n"] == 0 and (v.get("turn") or {}).get("kind") == "review")
+        st, v = rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": [], "enough": True})
+        ctx.check(f"Enough keeps the plan as it is, finished, with no call: {st} {v.get('state')} {v.get('line')!r}",
+                  st == 200 and v["state"] == "done" and v["plan"] == before and v["review"]["can"] is True
+                  and v["line"] == W.DONE_NO_CALL.format(why=W.WHY_STOPPED) and len(fake.calls) == 4)
+
+
+@test
+def test_planner_review_accept_changes_the_plan_and_its_files_reject_nothing_ready_and_three_at_most(ctx: Ctx):
+    from halo_harness.crew import plan_store, planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name = v["name"]
+        st, r = rig.api("POST", f"planner/plan/{name}/rule", {"id": "o1", "accept": True})
+        ctx.check(f"before any review nothing waits: 409 with its line: {st} {r}", st == 409 and r.get("error") == W.E_NOT_WAITING.format(id="o1"))
+        st, v = _reviewed(rig, name)
+        yaml = plan_store.where(rig.proj, rig.state)["plans"] / name / "plan.yaml"
+        st, v = rig.api("POST", f"planner/plan/{name}/rule", {"id": "o1", "accept": True})
+        titles = [t["title"] for t in v["plan"]["tasks"]]
+        ctx.check(f"accept: its change in the plan and in plan.yaml: {st} {titles}",
+                  st == 200 and "Write down the feed's format" in titles and b"Write down the feed's format" in yaml.read_bytes()
+                  and v["review"]["objections"][0]["ruled"] == "accepted")
+        before, data = v["plan"], yaml.read_bytes()
+        st, v = rig.api("POST", f"planner/plan/{name}/rule", {"id": "o2", "accept": False})
+        ctx.check(f"reject: nothing changes: {st} {v['review']['objections'][1]['ruled']}",
+                  st == 200 and v["plan"] == before and yaml.read_bytes() == data and v["review"]["objections"][1]["ruled"] == "rejected")
+        bad = [rig.api("POST", f"planner/plan/{name}/rule", b) for b in ({"id": "o2", "accept": True}, {"id": "o9", "accept": True},
+                                                                          {"id": "o3", "accept": "yes"}, {"id": 3, "accept": True})]
+        ctx.check(f"a ruled one, an unknown id: 409 with its line; a wrong shape: 422: {bad}",
+                  [x[0] for x in bad] == [409, 409, 422, 422] and bad[0][1]["error"] == W.E_NOT_WAITING.format(id="o2")
+                  and bad[2][1]["error"] == W.E_RULE)
+        st, r = rig.api("POST", f"planner/plan/{name}/review", {})
+        v = rig.api("GET", f"planner/plan/{name}")[1]
+        ctx.check(f"one waiting: no review, not ready, the line counts it: {st} {r} {v['review']['line']!r}",
+                  st == 409 and r["error"] == W.REVIEW_WAITING.format(n=1, s="", are="is") and v["review"]["ready"] is False
+                  and v["review"]["line"] == W.NOT_READY.format(what="1 objection to rule"))
+        st, v = rig.api("POST", f"planner/plan/{name}/rule", {"id": "o3", "accept": True})
+        ctx.check(f"every one ruled and nothing lacking: ready: {v['review']['ready']} {v['review']['line']!r}",
+                  v["review"]["ready"] is True and v["review"]["line"] == W.READY and v["review"]["can"] is True
+                  and "A price of zero reaches the shop's page." in v["plan"]["risks"])
+        lines = []
+        for _k in (2, 3):
+            st, v = _reviewed(rig, name)
+            lines.append((st, v["line"], len(v["review"]["objections"])))
+        ctx.check(f"reviews 2 and 3: what was ruled is never raised again: {lines}",
+                  lines == [(200, W.REVIEW_EMPTY.format(n=2), 3), (200, W.REVIEW_EMPTY.format(n=3), 3)] and v["review"]["ready"] is True)
+        calls = len(fake.calls)
+        st, r = rig.api("POST", f"planner/plan/{name}/review", {})
+        ctx.check(f"a fourth: 409 with its line, nothing called: {st} {r} {calls}", st == 409 and r["error"] == W.REVIEW_MAX
+                  and len(fake.calls) == calls == 8 and v["review"]["can"] is False)
+        _done_record(rig, "no-task", [])
+        _done_record(rig, "lacks", [{"title": "Write the page", "files": ["shop/page.py"], "check": ""}])
+        st, r = rig.api("POST", "planner/plan/no-task/review", {})
+        ctx.check(f"no task: 409 with its line: {st} {r}", st == 409 and r["error"] == W.REVIEW_NO_TASK)
+        st, v = _reviewed(rig, "lacks")
+        for o in v["review"]["objections"]:
+            st, v = rig.api("POST", "planner/plan/lacks/rule", {"id": o["id"], "accept": False})
+        ctx.check(f"every one ruled but the plan lacks a check: not ready, the line says what: {v['review']['line']!r}",
+                  v["review"]["ready"] is False and v["review"]["line"] == W.NOT_READY.format(
+                      what=W.OPEN_LACKS.format(n=1, s="", first=W.PROBLEM_CHECK.format(id="t1", title="Write the page"))))
+        st, v = _start(rig)
+        st, r = rig.api("POST", f"planner/plan/{v['name']}/review", {})
+        ctx.check(f"a plan in its interview: 409 with its line: {st} {r}", st == 409 and r["error"] == W.REVIEW_NOT_DONE.format(state="answering"))
+
+
+@test
+def test_planner_review_the_cap_stops_it_with_one_line_and_nothing_called(ctx: Ctx):
+    from halo_harness.crew import plan_store, planner_cap
+    from halo_harness.theme import set_config_value
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        path = plan_store.journal(plan_store.where(rig.proj, rig.state), v["name"])
+        data, calls = path.read_bytes(), len(fake.calls)
+        set_config_value(planner_cap.CAP_KEY, 0.04)  # what the interview's two calls cost: the cap is reached
+        st, r = rig.api("POST", f"planner/plan/{v['name']}/review", {})
+        ctx.check(f"at the cap: 429, one line, nothing called, nothing written: {st} {r.get('error')!r}",
+                  st == 429 and r["error"].startswith("This review's two calls (about $") and r["error"].endswith(
+                      "nothing was called. Raise the planner's cap in Settings -> Studio -> Planner.")
+                  and len(fake.calls) == calls and path.read_bytes() == data)
+        set_config_value(planner_cap.CAP_KEY, 1.0)
+        st, v = _reviewed(rig, v["name"])
+        ctx.check(f"the cap raised: the review runs, each call charged and settled: {st} {v['head']['spent_usd']}",
+                  st == 200 and v["state"] == "done" and abs(v["head"]["spent_usd"] - 0.08) < 1e-9)
+
+
+@test
+def test_planner_review_a_stop_between_its_calls_sends_no_second_and_a_kill_counts_once(ctx: Ctx):
+    import threading
+    import time
+    from halo_harness.crew import plan_store, planner_cap, planner_job, planner_words as W
+    from tests.helpers.planner_fake import CALL_USD
+
+    def quiet(spend) -> dict:
+        end = time.monotonic() + 30
+        while planner_cap._read(spend)["pending"] and time.monotonic() < end:  # noqa: SLF001
+            time.sleep(0.05)
+        time.sleep(0.5)  # the turn's thread has ended: it would have sent the second call by now
+        return planner_cap._read(spend)  # noqa: SLF001
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name, base = v["name"], len(fake.calls)
+        spend = planner_cap.path_of(plan_store.where(rig.proj, rig.state), name)
+        gate = threading.Event()
+        fake.hold, fake.entered = gate, threading.Event()
+        rig.api("POST", f"planner/plan/{name}/review", {})
+        fake.entered.wait(30)
+        st, v = rig.api("POST", f"planner/plan/{name}/stop", {})
+        ctx.check(f"Stop in the architect's call: stopped, one line: {st} {v.get('state')} {v.get('line')!r}",
+                  st == 200 and v["state"] == "stopped" and v["line"] == W.STOPPED and (v.get("turn") or {}).get("kind") == "review")
+        gate.set()
+        rec = quiet(spend)
+        ctx.check(f"the critic's call was never sent; the billed one counted once: {len(fake.calls) - base} {rec}",
+                  len(fake.calls) - base == 1 and rec["calls"] == 3 and abs(rec["settled"] - 3 * CALL_USD) < 1e-9)
+        st, v = rig.api("POST", f"planner/plan/{name}/again", {})
+        v = _settled(rig, name)
+        ctx.check(f"Ask again: the review once more, two calls: {st} {v['state']} {len(fake.calls) - base}",
+                  st == 200 and v["state"] == "done" and len(v["review"]["objections"]) == 3 and len(fake.calls) - base == 3)
+        for o in v["review"]["objections"]:
+            rig.api("POST", f"planner/plan/{name}/rule", {"id": o["id"], "accept": o["id"] != "o2"})
+        gate.clear()
+        fake.entered = threading.Event()
+        rig.api("POST", f"planner/plan/{name}/review", {})
+        fake.entered.wait(30)
+        planner_job.RUNNING.clear()  # as after a hard kill: the record is all that is left
+        v = rig.api("GET", f"planner/plan/{name}")[1]
+        ctx.check(f"Studio ended in a review's call: stopped, Ask again, the review its turn: {v['state']} {v['line']!r}",
+                  v["state"] == "stopped" and v["line"] == W.INTERRUPTED and (v.get("turn") or {}).get("kind") == "review"
+                  and v["review"]["n"] == 1)
+        gate.set()
+        rec = quiet(spend)
+        ctx.check(f"the killed call counted once, its turn wrote nothing and sent no second call: {rec} {len(fake.calls) - base}",
+                  rec["calls"] == 6 and not rec["pending"] and len(fake.calls) - base == 4
+                  and rig.api("GET", f"planner/plan/{name}")[1]["state"] == "stopped")
+
+
+@test
+def test_planner_review_the_record_cut_at_any_byte_reads_back_the_same_plan_and_list(ctx: Ctx):
+    from halo_harness.crew import plan_store, planner
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name = v["name"]
+        _reviewed(rig, name)
+        rig.api("POST", f"planner/plan/{name}/rule", {"id": "o1", "accept": True})
+        rig.api("POST", f"planner/plan/{name}/rule", {"id": "o2", "accept": False})
+        path = plan_store.journal(plan_store.where(rig.proj, rig.state), name)
+        data, whole = path.read_bytes(), plan_store.read(path)
+        cut, bad, memo = path.with_name("cut.jsonl"), [], {}
+        for k in range(len(data) + 1):
+            cut.write_bytes(data[:k])
+            got, n = plan_store.read(cut), data[:k].count(b"\n")
+            if n not in memo:
+                memo[n] = planner.replay(whole[:n])
+            st = planner.replay(got) if got == whole[:n] else None
+            if st is None or (st["plan"], st["reviews"], st["state"]) != (memo[n]["plan"], memo[n]["reviews"], memo[n]["state"]):
+                bad.append(k)
+        last = memo.get(len(whole)) or {"reviews": []}
+        ctx.check(f"{len(data) + 1} cuts, each reads back to its last whole line, the same plan and list: bad at {bad[:5]}",
+                  not bad and [e["e"] for e in whole][-4:] == ["reviewing", "review", "ruling", "ruling"]
+                  and [o["ruled"] for r in last["reviews"] for o in r["objections"]] == ["accepted", "rejected", ""])
+
+
+@test
+def test_planner_review_system_texts_are_halos_own_pinned_and_in_budget(ctx: Ctx):
+    import hashlib
+    from halo_harness.crew import plan_review
+    # The words are pinned: a change of either text changes its hash, and the notes' verbatim copy (the briefs' planner3
+    # notes.md, "The two system texts") is updated with it.
+    for name, sha, size in (("ARCHITECT", "d0b72ffa273dc21f7b92bd6206550477f8923dda4974179b2195890c2e1a9cc1", 1390),
+                            ("CRITIC", "29277b0e0f6daa48cd6292f77d26c2fc707d4604bf6a7d0a03ccfcfdc5c97d8c", 1428)):
+        text = getattr(plan_review, name, "")
+        got = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        n = len(text.encode("utf-8"))
+        ctx.check(f"{name}: {n:,} bytes (at most 1,500), sha256 {got}", 0 < n <= 1500 and got == sha and n == size)
+        ctx.check(f"{name} says it has not read the project and never sees the other's answer",
+                  "You have NOT read the project" in text and "neither of you sees the other's answer" in text)
 
 
 if __name__ == "__main__":

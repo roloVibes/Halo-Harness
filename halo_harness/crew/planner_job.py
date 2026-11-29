@@ -85,6 +85,12 @@ def run(turn: Turn, w: dict, name: str, cwd, state_dir, publish=None) -> None:
 def _turn(turn: Turn, w, name, cwd, state_dir, publish) -> None:
     try:
         st = planner.replay(plan_store.read(turn.path))
+        if (st.get("turn") or {}).get("kind") == "review":  # 3.6.0.30 P3: the two readers' calls (crew/plan_review.py)
+            from halo_harness.crew import plan_review
+            entry = plan_review.turn(turn, st, w, name, cwd, state_dir, keep=planner._unanswered(st))  # noqa: SLF001
+            if entry is not None and _owns(turn):
+                say(w, name, entry, publish)
+            return
         finish = (st.get("turn") or {}).get("kind") == "finish"
         model, user = st["model"], planner.record(st)
         text = planner.SYSTEM + user
@@ -120,10 +126,11 @@ def _turn(turn: Turn, w, name, cwd, state_dir, publish) -> None:
         release(turn)
 
 
-def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir, cwd=None) -> dict:
+def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir, cwd=None, system=None) -> dict:
     """The model call in a thread of its own: charged before, settled after (also when the turn was stopped and the
     reply is dropped); returns its reply, {"error"}, or {} when the wait was stopped. Its session is built in Studio's
-    folder (`cwd`), so it reaches the server his session there reaches, the one the head read (planner_window)."""
+    folder (`cwd`), so it reaches the server his session there reaches, the one the head read (planner_window).
+    `system`: a reader's own text for a review's call (crew/plan_review_text.py); else the interview's SYSTEM."""
     if turn.stop.is_set():  # Stop, or Studio's end, while the turn still read the server: nothing is sent or charged
         return {}
     cid = planner_cap.charge(spend, est_usd)
@@ -132,7 +139,7 @@ def _call(turn: Turn, model: str, user: str, spend, est_usd: float, state_dir, c
 
     def call() -> None:
         try:
-            got = builder._call(model, planner.SYSTEM, user, state_dir=state_dir, max_tokens=planner.MAX_TOKENS,
+            got = builder._call(model, system or planner.SYSTEM, user, state_dir=state_dir, max_tokens=planner.MAX_TOKENS,
                                 as_session=True, cwd=cwd)
             box["got"] = got
             # an `ol:` model on a host with a key is an account somewhere, not his machine: its call is not free
@@ -180,6 +187,7 @@ def stop_all(why: str = "closed", wait_s: float = 3.0) -> None:
 
 
 def view(w: dict, name: str, cwd, state_dir) -> Optional[dict]:
+    from halo_harness.crew import plan_review
     from halo_harness.crew.planner_head import head
     if not plan_store.name_ok(name):
         return None
@@ -199,7 +207,8 @@ def view(w: dict, name: str, cwd, state_dir) -> Optional[dict]:
             "round": None if rnd is None else {**rnd, "topic_words": topic_words,
                                                "questions": [{**q, "recommended": 0} for q in rnd["questions"]],
                                                "given": st["given"] if st["state"] != "answering" else {}},
-            "head": head(w, cwd, state_dir, st=st), "setup": _setup(w, name, cwd, state_dir, st)}
+            "head": head(w, cwd, state_dir, st=st), "setup": _setup(w, name, cwd, state_dir, st),
+            "review": plan_review.part(st)}
 
 
 def _setup(w: dict, name: str, cwd, state_dir, st: dict) -> dict:

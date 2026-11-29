@@ -63,7 +63,8 @@ def topic(depth: str, n: int) -> "tuple[str, str]":
 
 def replay(entries: list) -> dict:
     st = {"name": "", "goal": "", "depth": "standard", "rounds_max": 1, "model": "", "plan": None, "rounds": [],
-          "asked": [], "talk": [], "state": "", "line": "", "notes": [], "turn": None, "given": {}, "updated": 0.0}
+          "asked": [], "talk": [], "state": "", "line": "", "notes": [], "turn": None, "given": {}, "updated": 0.0,
+          "reviews": []}
     for e in entries:
         kind = e.get("e")
         st["updated"] = float(e.get("at") or st["updated"])
@@ -88,6 +89,9 @@ def replay(entries: list) -> dict:
         elif kind == "final":
             st["plan"] = plan_doc.finished(plan_doc.apply(st["plan"], e.get("patch"), keep=_unanswered(st)))
             st.update(state="done", turn=None, line=e.get("line") or "", notes=list(e.get("notes") or []))
+        elif kind in ("reviewing", "review", "ruling"):  # 3.6.0.30 P3: two readers review the finished plan
+            from halo_harness.crew import plan_review
+            plan_review.step(st, e, keep=_unanswered(st))
     return st
 
 
@@ -98,6 +102,8 @@ def _unanswered(st: dict) -> list:
 
 def _asking_line(st: dict) -> str:
     t = st.get("turn") or {}
+    if t.get("kind") == "review":
+        return W.REVIEWING.format(n=t.get("n") or 1)
     return W.FINISHING if t.get("kind") == "finish" else W.ASKING.format(n=t.get("n") or 1)
 
 

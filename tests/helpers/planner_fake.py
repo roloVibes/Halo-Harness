@@ -8,7 +8,9 @@ for "NOW: finish" no question and the plan's last changes (every task with its f
 
 `Fake()` is a builder.CALLER: `shape` turns each reply the way real models send them -- "cut" (cut off in the middle
 of its second question), "fenced" (a ```json block), "wrapped" (words before and after), "repeated" (the object
-twice), "same" (round 1's questions again, whatever is asked), "junk" (no JSON); `hold` (an Event) holds every call
+twice), "same" (round 1's questions again, whatever is asked), "junk" (no JSON); `shapes` a shape for one reader of a
+review alone ({"critic": "junk"}); a reader of a review (3.6.0.30 P3) is answered by its system text (`answer`, the
+architect's and the critic's objections, overlapping in one point); `hold` (an Event) holds every call
 until it is set; `calls` keeps (system, user, how) of each call; each call costs CALL_USD (`local=True`: 0, local).
 """
 from __future__ import annotations
@@ -54,10 +56,44 @@ def reply(user: str, *, same: bool = False) -> dict:
     return {"questions": qs, "plan": plan}
 
 
+# 3.6.0.30 P3: the two readers of a finished plan (crew/plan_review_text.py), told apart by their system text. Their
+# objections overlap in ONE point (the list page's check, the same words), so the merged list holds three.
+SHARED = "The list page's check is a person looking, so nothing proves it still works after a change."
+ARCHITECT_SAYS = [
+    {"about": "t1", "problem": "The feed's format is never written down, so reading it rests on a guess.",
+     "say": "Add a task that writes the feed's format down, with a test.",
+     "change": {"tasks": [{"title": "Write down the feed's format", "files": ["docs/feed.md"],
+                           "check": "python -m pytest tests/test_feed_format.py"}]}},
+    {"about": "t2", "problem": SHARED, "say": "Check the list page with a test that loads it.",
+     "change": {"tasks": [{"title": "Show the list", "check": "python -m pytest tests/test_list_page.py"}]}},
+]
+CRITIC_SAYS = [
+    {"about": "t2", "problem": SHARED, "say": "Give the list page a test a machine runs.",
+     "change": {"tasks": [{"title": "Show the list", "check": "python -m pytest tests/test_list_page.py -k shows"}]}},
+    {"about": "risks", "problem": "Nothing says what happens when the feed sends a price of zero.",
+     "say": "Name the risk of a zero price.", "change": {"risks": ["A price of zero reaches the shop's page."]}},
+]
+
+
+def reader(system: str) -> str:
+    """'architect', 'critic', or '' (the interview's own call)."""
+    s = str(system or "")
+    return "architect" if "You are the architect" in s else "critic" if "You are the critic" in s else ""
+
+
+def answer(system: str, user: str, *, same: bool = False) -> dict:
+    """What a model following `system` sends to `user`: a reader's objections, or the interview's reply."""
+    who = reader(system)
+    if who:
+        return {"objections": [dict(o) for o in (ARCHITECT_SAYS if who == "architect" else CRITIC_SAYS)]}
+    return reply(user, same=same)
+
+
 def shaped(obj: dict, shape: str) -> str:
     text = json.dumps(obj)
     if shape == "cut":
-        second = text.find('{"q"', text.find('{"q"') + 1)
+        mark = '{"q"' if '{"q"' in text else '{"about"'  # in its second question, or a reader's second objection
+        second = text.find(mark, text.find(mark) + 1)
         return text[:second + 40]
     if shape == "fenced":
         return "```json\n" + json.dumps(obj, indent=1) + "\n```"
@@ -71,8 +107,9 @@ def shaped(obj: dict, shape: str) -> str:
 
 
 class Fake:
-    def __init__(self, shape: str = "", local: bool = False, hold=None) -> None:
+    def __init__(self, shape: str = "", local: bool = False, hold=None, shapes=None) -> None:
         self.shape, self.local, self.hold = shape, local, hold
+        self.shapes = dict(shapes or {})  # 3.6.0.30 P3: a shape for one reader alone ({"critic": "junk"})
         self.calls: list = []
         self._lock = threading.Lock()
         self.entered = threading.Event()
@@ -83,7 +120,8 @@ class Fake:
         self.entered.set()
         if self.hold is not None:
             self.hold.wait(60)
-        obj = reply(user, same=self.shape == "same")
-        text = shaped(obj, self.shape if self.shape != "same" else "")
+        obj = answer(system, user, same=self.shape == "same")
+        shape = (self.shapes.get(reader(system)) if self.shapes else None) or self.shape
+        text = shaped(obj, shape if shape != "same" else "")
         return {"text": text, "input_tokens": len(system + user) // 4, "output_tokens": len(text) // 4,
                 "cost_usd": None if self.local else CALL_USD, "local": self.local}

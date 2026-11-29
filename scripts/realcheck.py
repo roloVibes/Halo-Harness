@@ -85,7 +85,8 @@ def _steps() -> list:
          "and a hard end", W.browser),
         ("plan", 240 if sys.platform == "win32" else 150, "Plan a project through Studio's routes, no browser: a start "
          "and one round, Studio killed in the call and started again: the same question, the plan's files there, "
-         "the call counted once, nothing left running, no .tmp", N.plan),
+         "the call counted once, nothing left running, no .tmp; reviewed by two readers, ruled, ready; killed in a "
+         "review's call: stopped with Ask again, counted once", N.plan),
         ("packs", 120, "the shipped doc-review pack installs, is listed, and its agent takes work by name", C.packs),
         ("local", 120, "`halo local ps|warm|unload` on another machine's Ollama; one load per one-shot", C.local),
         ("update", 90, "`halo update --check` online and offline, in plain words", C.update),

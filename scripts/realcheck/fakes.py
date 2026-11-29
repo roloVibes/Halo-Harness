@@ -37,7 +37,8 @@ never by model name, so a sub-agent or a workflow step on another model is answe
                          general-purpose helper is given it), then SUB_DONE once
                          `release_last()` opened the third gate
   RC-SUBWAIT             SUB_DONE after SUBWAIT_S seconds (a fresh wait: `release()` never shortens it)
-  RC-PLAN                3.6.0.28 P1 (the `plan` step): a planner call (its record carries his goal): the reply
+  RC-PLAN                3.6.0.28 P1 (the `plan` step; 3.6.0.30 P3: a review's reader by its system text,
+                         tests/helpers/planner_fake.answer): a planner call (its record carries his goal): the reply
                          tests/helpers/planner_fake.reply makes for that record; RC-PLANHOLD in it (an answer's
                          words) holds the call until `release()`
   RC-SUB / anything else  SUB_DONE / ANSWER
@@ -310,11 +311,13 @@ class Provider:
         with self._lock:
             self.calls.append((last[:40], len(json.dumps(body or {}))))
         turn, done_here, result = _this_turn(body)
-        if "RC-PLAN" in last:  # 3.6.0.28 P1: the planner's one kind of call
-            from tests.helpers.planner_fake import reply
+        if "RC-PLAN" in last:  # 3.6.0.28 P1: the planner's calls (3.6.0.30 P3: a review's two readers, by their system text)
+            from tests.helpers.planner_fake import answer
             if "RC-PLANHOLD" in last:
                 self._hold("RC-PLANHOLD")
-            return _finish(h, text_step(json.dumps(reply(last))))
+            system = str((body or {}).get("system") or "") + " ".join(
+                _text(m.get("content")) for m in (body or {}).get("messages") or [] if isinstance(m, dict) and m.get("role") == "system")
+            return _finish(h, text_step(json.dumps(answer(system, last))))
         if "RC-COPYONE" in turn or "RC-COPYTWO" in turn:
             return _finish(h, text_step(COPY_ONE if "RC-COPYONE" in turn else COPY_TWO))
         if "RC-MAPASK" in turn:

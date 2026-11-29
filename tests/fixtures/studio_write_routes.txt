@@ -164,3 +164,5 @@ owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/answer$
 owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/again$
 owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/stop$
 owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/setup$
+owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/review$
+owner POST ^planner/plan/(?P<name>[a-z0-9][a-z0-9-]{0,47})/rule$

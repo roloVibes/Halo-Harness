@@ -58,7 +58,8 @@ def head(w: dict, cwd, state_dir, *, depth: str = "standard", st=None) -> dict:
     est = planner_cap.estimate(model, planner_window.tokens(text))
     finishing = ((st or {}).get("turn") or {}).get("kind") == "finish" or bool(  # the depth's last round waits: Send and
         st and st.get("state") == "answering" and st["rounds"] and st["rounds"][-1]["n"] >= rounds_max)  # Enough write it
-    over = (st or {}).get("state") == "done"  # a finished plan: nothing more is called, so no next call is named
+    # a finished plan (done, or a review of it: 3.6.0.30 P3, whose row says its own cost): no next call is named here
+    over = (st or {}).get("state") == "done" or ((st or {}).get("plan") or {}).get("state") == "finished"
     out.update(local=local, next_words="" if over else est["words"], at_cap=out["spent_usd"] >= out["cap_usd"] > 0)
     lines = [{"key": "model", "text": (W.MODEL_LOCAL if local else W.MODEL).format(model=model)},
              {"key": "spent", "text": W.SPENT.format(spent=out["spent_words"])},
