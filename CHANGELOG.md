@@ -8,6 +8,33 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.31] - unreleased
+
+Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less in every call.
+
+### Changed
+
+- **A cloud session's request is about a quarter smaller.** Three things went out twice, or for nothing: every
+  tool's first line was copied into the system text beside the tool's own description; the Agent tool was
+  sent a second time under its old name Task; two tools for reading a tool server's resources were sent in a
+  home with no tool server. Each is now sent once, or not at all. Measured on the checks' own home: a first
+  request on a 200k cloud model went from about 17,580 tokens to about 13,830 (the system text from about
+  4,200 to about 1,580); a one-line ask from about 53,000 bytes to about 38,200. Every later call main makes
+  in the session is smaller by the same amount. Nothing was added to any request.
+- **What a local model is sent does not change**: local sessions already sent each thing once. (A local model
+  run with `prompt.lean off` is sent what it was, less two stale phrases: 39 bytes.)
+- A call by the old name Task still runs, and an older session with Task calls in it still reads and resumes.
+  When you add a tool server in the middle of a session, its resource tools are offered from the next request.
+- `halo local prompt <a cloud model>` shows the new numbers: its Task row says "the same tool as Agent (sent
+  once)", and the resource tools are counted only when a tool server is configured.
+- The checks hold the saving: the budget of a cloud session's first request and the real-use check's budget
+  for a one-line ask were lowered to the new sizes, so the old size cannot come back unseen.
+
+### Not verified in the making
+
+- No real cloud model was called: that a model uses its tools the same way with the shorter text is unchecked
+  (local models have run this way since the lean form shipped). macOS was run by CI only.
+
 ## [3.6.0.30] - 2026-11-28
 
 Review before ready: two independent readers read a finished plan, and you accept or reject what they object to.
