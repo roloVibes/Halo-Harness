@@ -80,9 +80,11 @@ def _mcp_lines(harness: str, counts: "Optional[dict]" = None) -> list:
             + lines + ([SEARCH_LINE] if counts else []))
 
 
-def _a_worker() -> bool:
-    from halo_harness.agent.mode_notice import in_a_worker  # 3.6.0.34 C2: a hand-out worker is told what is true for it
-    return in_a_worker()
+def _a_worker(session=None) -> bool:
+    """3.6.0.34 C2: a read_only hand-out worker (plan mode) is told what is true for it; a `none` worker, which is not
+    in plan mode, keeps the base's line (the check's C2-4)."""
+    from halo_harness.agent.mode_notice import in_a_worker
+    return in_a_worker() and getattr(getattr(session, "permission_engine", None), "mode", None) == "plan"
 
 
 def rules(session, harness: str, counts: "Optional[dict]" = None) -> str:
@@ -94,7 +96,7 @@ def rules(session, harness: str, counts: "Optional[dict]" = None) -> str:
            (f"- {'Read a file before you edit it, ' if has_write else ''}use absolute paths, verify your work "
             f"({verify}) and never report a tool result you did not get back."),
            (("- Plan mode: read and search only; you change no file, run no command and present no plan: answer in "
-             "plain text.") if _a_worker() else
+             "plain text.") if _a_worker(session) else
             ("- Plan mode: investigate and propose a plan without changing anything, then present it for approval "
              "(ExitPlanMode) before acting. A tool in your list may still be refused by the permission mode.")),
            ("- To remember something for next time, write it only inside the memory directory your context names."

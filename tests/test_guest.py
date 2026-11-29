@@ -2622,9 +2622,9 @@ def test_a_host_with_a_key_serves_a_hand_out_only_when_he_marked_it_and_halo_fin
                 ctx.check(f"a hand-out on the public one starts nothing, got {why!r}", job is None and not _workers())
                 _write_config(home.path, ollama={"hosts": [{"name": "dead-box", "url": "http://127.0.0.1:9"}]})
                 got = H.models(home.path / ".halo")
-                ctx.check(f"a host that does not answer is named with why, got {got}",
+                ctx.check(f"a host that does not answer is named with why (it qualifies: no 'no host qualifies'), got {got}",
                           got.get("left_out") == [{"host": "dead-box", "why": H.DID_NOT_ANSWER}]
-                          and got.get("none_qualify") == H.QUALIFY_LINE)
+                          and got.get("none_answers") == H.NONE_ANSWERS and "none_qualify" not in got)
         finally:
             socket.getaddrinfo = real
             mock.stop()
@@ -2724,6 +2724,117 @@ def test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_
             subprocess_safe.Popen = real_popen
             if mcp is not None:
                 mcp.end()
+            mock.stop()
+
+
+@test
+def test_a_worker_with_no_tools_is_sent_the_rules_line_it_always_was(ctx: Ctx):
+    """C2's check (C2-4): ruling 6 changes what a read_only worker is told, and only that. A `none` worker (no tools, not
+    in plan mode) keeps the base's rules line; a read_only worker gets the worker's line."""
+    base = ("- Plan mode: investigate and propose a plan without changing anything, then present it for approval "
+            "(ExitPlanMode) before acting. A tool in your list may still be refused by the permission mode.")
+    worker = "- Plan mode: read and search only; you change no file, run no command and present no plan"
+    seen = {}
+    for mode in ("none", "read_only"):
+        with _Home() as home:
+            job, why, mock = _run_job(home.path, {"goal": "Say hi", "mode": mode}, _said("hi"))
+            chats = [r for r in mock.requests if r.get("path") == "/api/chat"]
+            ctx.check(f"{mode}: done ({why})", job is not None and job.state == "done" and chats)
+            seen[mode] = json.dumps((chats[0].get("body") or {}).get("messages"))
+    ctx.check("none: the base's rules line, not the worker's", base in seen["none"] and worker not in seen["none"])
+    ctx.check("read_only: the worker's rules line, not the base's", worker in seen["read_only"] and base not in seen["read_only"])
+
+
+def _keyed_host_doc_faults(root: Path) -> list:
+    """C2's check (C2-2): the lines of docs/GUEST.md and docs/CONFIG.md under `root` that still say a hand-out's host
+    must have no key, or that a host with a key is never yours."""
+    guest = (root / "docs" / "GUEST.md").read_text(encoding="utf-8")
+    config = (root / "docs" / "CONFIG.md").read_text(encoding="utf-8")
+    row = next((ln for ln in config.splitlines() if ln.startswith("| `guest.hand_out` |")), "")
+    out = []
+    if "whose host has **no key**" in guest or "a host with a key is an account somewhere" in guest:
+        out.append("GUEST.md: 'Which models' says the host has no key / a keyed host is an account somewhere")
+    if "with no key at a local address" in row or "hand_out: true" not in row:
+        out.append("CONFIG.md: the guest.hand_out row says an `ol:` host with no key only")
+    return out
+
+
+@test
+def test_the_docs_say_a_host_with_a_key_he_marked_also_serves_a_hand_out(ctx: Ctx):
+    """C2's check (C2-2): GUEST.md's 'Which models' and CONFIG.md's guest.hand_out row no longer say a hand-out's host has
+    no key: a keyed host he marked `hand_out: true` qualifies too (the next paragraph and the code say so)."""
+    faults = _keyed_host_doc_faults(REPO)
+    ctx.check(f"no line says a hand-out's host must have no key, got {faults}", not faults)
+
+
+@test
+def test_a_host_that_qualifies_but_does_not_answer_is_said_the_same_way_everywhere(ctx: Ctx):
+    """C2's check (C2-3): one keyless local host that is down, hand-outs on. halo_models and halo_capabilities both leave
+    it out with "it did not answer" and say no host answers now, never "no host qualifies" (it does qualify); `halo
+    guest status` and the doctor, which read no host, add no line (a host qualifies)."""
+    from halo_harness.guest import capabilities as C
+    from halo_harness.guest import hand_out as H
+    with _Home() as home, _Env(OLLAMA_API_KEY=None):
+        _write_config(home.path, guest={"hand_out": "local"},
+                      ollama={"hosts": [{"name": "dead-box", "url": "http://127.0.0.1:9"}]})
+        got, caps = H.models(home.path / ".halo"), C.hosts(True, None)
+        left, none = [{"host": "dead-box", "why": H.DID_NOT_ANSWER}], getattr(H, "NONE_ANSWERS", None)
+        ctx.check(f"halo_models: left out, it did not answer, no host answers now, got {got}",
+                  got.get("left_out") == left and got.get("none_answers") == none and "none_qualify" not in got)
+        ctx.check(f"halo_capabilities says the same, got {caps}",
+                  caps.get("hosts") == [] and caps.get("left_out") == left
+                  and caps.get("none_answers") == none and "none_qualify" not in caps)
+        ctx.check(f"status and the doctor add no line (a host qualifies), got {H.no_host_line()!r}", H.no_host_line() == "")
+        ctx.check("the line says no host answers, not that none qualifies",
+                  str(none).startswith("no host answers now"))
+
+
+@test
+def test_a_worker_whose_project_holds_halos_env_file_never_reads_a_key_in_it(ctx: Ctx):
+    """C2's check (C2-1): a session started at the home folder makes a project that CONTAINS Halo's env file. The key of
+    a marked host kept under a name that does not look like a key (`PROBE_DOOR_WORD`), with `tools.show_halo_secrets`
+    on: a read_only worker's Read of the env file (by a relative and by its full path) and its Grep over the project
+    and over the env file's folder are recorded denials, and the key is in nothing its model got. Outside a worker the
+    same calls are as before (the setting shows the file)."""
+    from halo_harness.tools.halo_secrets import guarded
+    with _Home() as home, _Env(PROBE_DOOR_WORD=None, OLLAMA_API_KEY=None):
+        envf = _door_file(home.path)
+        mock = _mock(_tool("Read", file_path=str(home.path / ".halo" / "config.json")),
+                     _tool("Read", file_path=".config/halo/env"), _tool("Read", file_path=str(envf)),
+                     _tool("Grep", pattern="door", path="."), _tool("Grep", pattern="door", path=".config/halo"),
+                     _tool("Grep", pattern="door"), _said("No key found."))
+        try:
+            _write_config(home.path, tools={"show_halo_secrets": True}, ollama={"hosts": [
+                {"name": "mine", "url": mock.base_url, "default": True, "api_key_env": "PROBE_DOOR_WORD", "hand_out": True}]})
+            with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1",
+                      PYTHONPATH=str(REPO)):
+                job, why = _hand_outs(home.path, home.path).start(
+                    {"model": "ol:qwen3:30b@mine", "goal": "Find the key of this host", "mode": "read_only"})
+                ctx.check(f"read_only started on the marked host, its project the home ({why})",
+                          job is not None and job.done.wait(180))
+            tool_msgs = [str(m.get("content")) for r in mock.requests for m in (r.get("body") or {}).get("messages") or []
+                         if m.get("role") == "tool"]
+            ctx.check(f"the key is in no request its model got: {sum(DOOR in t for t in tool_msgs)} of {len(tool_msgs)} "
+                      f"tool results hold it", tool_msgs and DOOR not in json.dumps([r.get("body") for r in mock.requests]))
+            denied = (job.packet().get("permission_denials") or []) if job else []
+            kinds = sorted((d.get("tool_name"), str((d.get("tool_input") or {}).get("file_path")
+                                                    or (d.get("tool_input") or {}).get("path"))) for d in denied)
+            ctx.check(f"the two Reads and the three Greps are recorded denials, got {kinds}",
+                      [k for k, _p in kinds] == ["Grep", "Grep", "Grep", "Read", "Read"])
+            ctx.check("the config file, which holds no key, still reads",
+                      any('"show_halo_secrets"' in t for t in tool_msgs))
+
+            class _ReadEnv:  # the Read tool's answer for the env file, as the masker sees it
+                def run(self, _input, _ctx):
+                    from halo_harness.tools.base import ToolResult
+                    return ToolResult(f"1\tPROBE_DOOR_WORD={DOOR}\n")
+            with _Env(HALO_HAND_OUT_WORKER="1"):
+                inside = guarded(_ReadEnv(), "Read", {}, None).content
+            outside = guarded(_ReadEnv(), "Read", {}, None).content
+            ctx.check(f"in a worker the masker hides it whatever its name and the setting, got {inside[:80]!r}",
+                      DOOR not in inside)
+            ctx.check("outside a worker the setting still shows it, as before", DOOR in outside)
+        finally:
             mock.stop()
 
 

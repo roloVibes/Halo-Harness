@@ -60,6 +60,9 @@ QUALIFY_LINE = ("no host qualifies: a hand-out runs on an Ollama host in ollama.
                 "or with a key and `hand_out: true` on its entry (Halo then checks that its name resolves to local "
                 "addresses only)")
 DID_NOT_ANSWER = "it did not answer"
+# 3.6.0.34 C2 (check C2-3): every host that qualifies was read once and none answered (it qualifies: not QUALIFY_LINE)
+NONE_ANSWERS = ("no host answers now: the hosts that qualify for a hand-out (left_out names them) did not answer one "
+                "read of their model list; is Ollama running there?")
 OFF_LINE = "hand-outs are off: `halo config set guest.hand_out local` turns them on (then reconnect this server)"
 POLICIES = ("local",)  # 3.6.0.34 C: the execution policies of this build (guest/capabilities.py); no other name is read
 
@@ -323,6 +326,16 @@ def no_host_line(env=None) -> str:
     return QUALIFY_LINE + (f" (left out: {left})" if left else "")
 
 
+def why_empty(hosts: list, left: list) -> dict:
+    """With no host listed: {none_answers: NONE_ANSWERS} when a host that qualifies got no answer, else
+    {none_qualify: QUALIFY_LINE}; {} when a host is listed (halo_models and halo_capabilities say the same)."""
+    if hosts:
+        return {}
+    if any(r.get("why") == DID_NOT_ANSWER for r in left):
+        return {"none_answers": NONE_ANSWERS}
+    return {"none_qualify": QUALIFY_LINE}
+
+
 def models(state_dir, env=None) -> dict:
     """{models: [...], more?, hosts, left_out?, none_qualify?}: the models of the Ollama hosts a hand-out may use, each
     with what Halo knows of it and whether the server has it loaded now (`loaded_now`); each host's block names
@@ -365,8 +378,7 @@ def models(state_dir, env=None) -> dict:
             if guide and guide.get("text"):
                 row["tuner_guide"] = f"the tuner's guide ({by_line(guide)}): {str(guide['text'])[:300]}"
             rows.append(row)
-    out = {"models": rows[:MAX_ROWS], "hosts": hosts, **({"left_out": left} if left else {}),
-           **({"none_qualify": QUALIFY_LINE} if not hosts else {})}
+    out = {"models": rows[:MAX_ROWS], "hosts": hosts, **({"left_out": left} if left else {}), **why_empty(hosts, left)}
     if len(rows) > MAX_ROWS:
         out["more"] = len(rows) - MAX_ROWS
     while out["models"] and len(json.dumps(out)) > MAX_BYTES:

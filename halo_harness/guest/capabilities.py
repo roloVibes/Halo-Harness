@@ -144,10 +144,12 @@ def hosts(on: bool, env: Optional[dict]) -> dict:
             names = H._names(host)  # noqa: SLF001  (the read a hand-out's start makes)
         except Exception:
             names = None
-        rows.append({"host": host.name, "answers": True, "models": len(names)} if names is not None else
-                    {"host": host.name, "answers": "not known", "why": "one read of its model list got no answer"})
+        if names is None:  # 3.6.0.34 C2 (check C2-3): left out with why, as halo_models says it
+            left.append({"host": H.label(host), "why": H.DID_NOT_ANSWER})
+            continue
+        rows.append({"host": host.name, "answers": True, "models": len(names)})
     return {"hand_outs": "on" if on else "off", "hosts": rows, **({"left_out": left} if left else {}),
-            **({"none_qualify": H.QUALIFY_LINE} if not rows else {})}
+            **H.why_empty(rows, left)}
 
 
 def observability(client: str, watch: bool, row: bool, on: bool = True) -> dict:

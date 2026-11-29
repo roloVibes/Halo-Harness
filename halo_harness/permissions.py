@@ -2401,6 +2401,13 @@ class PermissionEngine:
                     if rewritten != raw_path:
                         ti["file_path"] = rewritten
             decision = self._decide(tool_name, ti, tool)
+            if decision.action != "deny" and tool_name in ("Read", "Grep"):  # 3.6.0.34 C2: a worker, Halo's secrets
+                from halo_harness.tools.halo_secrets import worker_refusal
+                raw = _str_field(ti, "file_path" if tool_name == "Read" else "path")
+                why = worker_refusal(tool_name, self._resolve_target_path(raw) if raw else
+                                     (self.cwd if tool_name == "Grep" else None))
+                if why:
+                    decision = Decision("deny", why, source="worker")
         except (ValueError, OSError) as e:
             decision = Decision("deny", f"could not resolve a path for this {tool_name} call: {e}", source="error")
         except (TypeError, AttributeError) as e:

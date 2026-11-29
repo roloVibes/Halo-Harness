@@ -13,6 +13,10 @@ The files, each named by the code that writes it with the private-file helper:
         PowerShell has each secret value those files hold replaced by [hidden], with one line saying so and naming
         the setting that shows them: `halo config set tools.show_halo_secrets true`. Nothing is refused: a file
         still reads (its names, its port, its shape), only the secret values are hidden.
+    worker_refusal(tool, target) -> str | None
+        3.6.0.34 C2: in a hand-out worker (guest.WORKER_MARK) a Read or Grep that reaches one of these files is a
+        recorded denial (permissions.PermissionEngine.decide), every value of the files is hidden whatever its name,
+        and the setting above does not count.
 """
 from __future__ import annotations
 
@@ -64,7 +68,32 @@ def _values(path: Path) -> "list[str]":
     except ValueError:
         pass
     pairs = re.findall(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", text, re.M)
-    return [v.strip().strip("'\"") for k, v in pairs if KEYISH.search(k)] if pairs else [text.strip()]
+    every = in_a_worker()  # 3.6.0.34 C2 (check C2-1): in a hand-out worker every value of the file, whatever its name
+    return [v.strip().strip("'\"") for k, v in pairs if every or KEYISH.search(k)] if pairs else [text.strip()]
+
+
+def in_a_worker() -> bool:
+    import os
+    from halo_harness.guest import WORKER_MARK
+    return os.environ.get(WORKER_MARK) == "1"
+
+
+WORKER_DENIED = ("denied: a file of Halo's own secrets (keys, tokens): a hand-out worker never reads or searches it; "
+                 "search a folder that does not hold it")
+
+
+def worker_refusal(tool_name: str, target) -> "str | None":
+    """3.6.0.34 C2 (check C2-1): in a hand-out worker, a Read of one of Halo's secret files, or a Grep of one or of a
+    folder that holds one (a project at the home folder holds the env file), is refused: WORKER_DENIED. None
+    otherwise, and always outside a worker."""
+    if not in_a_worker() or target is None or tool_name not in ("Read", "Grep"):
+        return None
+    t = Path(target).resolve()
+    for f in secret_files():
+        f = f.resolve()
+        if f == t or (tool_name == "Grep" and t in f.parents):
+            return WORKER_DENIED
+    return None
 
 
 def mask(text: str) -> "tuple[str, int]":
@@ -79,6 +108,8 @@ def mask(text: str) -> "tuple[str, int]":
 
 
 def _shown() -> bool:
+    if in_a_worker():  # 3.6.0.34 C2 (check C2-1): the setting never shows them to a hand-out worker
+        return False
     from halo_harness.theme import get_config_value
     try:
         return get_config_value(SETTING, default=False) is True

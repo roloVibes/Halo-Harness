@@ -204,22 +204,29 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
 
 Not known: a job that ended hard (no end record) keeps its last reading for `turns` and `tokens`.
 
-**Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has **no key**, in its entry
-in `ollama.hosts` or in Halo's env file (a host with a key is an account somewhere, such as Ollama Cloud, not your
-machine), **and** whose address is local by the same test `--offline` applies (loopback, a private address, a
-single-label or `.local` name, or an entry you marked `offline_ok`).
+**Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has no key (in its entry in
+`ollama.hosts` or in Halo's env file), or a key you marked (below), **and** whose address is local by the same test
+`--offline` applies (loopback, a private address, a single-label or `.local` name, or an entry you marked
+`offline_ok`).
 **A host of yours with a key** (an Ollama behind a gateway that wants one) serves a hand-out only when you mark its
 entry yourself with `"hand_out": true` (absent means off; no tool and no model can set it) **and** Halo finds it local
 itself when the job starts: every address its name resolves to then must be loopback, private or link-local
 (`offline_ok` does not count here). Keep its key in Halo's env file under the entry's `api_key_env`. The key stays in
 Halo's provider layer: the worker's own process reads it from the env file into its host's settings in memory, and it
 is never in the worker's environment, its command line, a file under the project or `~/.halo`, a prompt, a tool
-result, a job's result, a log or Studio's data.
+result, a job's result, a log or Studio's data. When the project holds Halo's env file (a session started at your
+home folder), a worker's Read of that file or of Halo's other secret files, and its Grep of a folder that holds one,
+are refused and recorded; `tools.show_halo_secrets` does not count for a worker. Halo checks the name when the job
+starts and again when the worker picks its host; the connection then looks the name up once more, so a name whose
+answer changes in between (DNS rebinding) is not caught: mark only a name you control.
 Anything else (an `hf:`, `or:`, `ant:`, `dbx:`, `local:` or `oai:` model, a Claude model, a keyless host on a public
 address, a host with a key you did not mark) is refused with one line that says why and names the allowed ones.
 `halo_models` names every host it left out, by its entry's name, with why ("it has a key and is not marked for
-hand-outs", "its address is not local", "it did not answer"), and when none qualifies one line says what would;
-`halo_capabilities`, `halo guest status` and `halo doctor` say the same.
+hand-outs", "its address is not local", "it did not answer"), and when none qualifies one line says what would
+(`none_qualify`); `halo_capabilities`, `halo guest status` and `halo doctor` say the same. A host that qualifies but
+did not answer is left out with "it did not answer" in `halo_models` and `halo_capabilities`, and with no host left
+they say "no host answers now" (`none_answers`), not that none qualifies; status and the doctor read no host and add
+no line then.
 With no model named, Halo's default model is taken when it is one of these. Before a start Halo reads the host's
 model list once: "does not answer" and "is not on <host>" are said before anything starts. The host is the one your
 own session in that folder would call: with no `ollama.hosts` entry, `OLLAMA_HOST` from a settings `env` block
