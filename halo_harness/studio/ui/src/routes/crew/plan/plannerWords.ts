@@ -20,6 +20,11 @@ export const MODEL = "Planner model";
 export const START = "Start";
 export const STOP = "Stop";
 export const AGAIN = "Ask again";
+/** Ask again's hover: a review that stopped runs its two calls again (their cost is in the review row); a round sends
+ *  the same answers once more. */
+export const againTitle = (kind?: string): string =>
+  kind === "review" ? "The review once more: two calls, their cost said in the review row"
+    : "The same answers once more: a new call, its cost said above";
 export const SEND = "Send the answers";
 export const ENOUGH = "Enough: finish the plan";
 export const OWN = "Or your own words";

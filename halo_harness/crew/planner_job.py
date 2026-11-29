@@ -196,7 +196,8 @@ def view(w: dict, name: str, cwd, state_dir) -> Optional[dict]:
     if st["plan"] is None:
         return None
     if st["state"] == "asking" and not running(w, name):  # a call that was running when Studio ended
-        st.update(state="stopped", line=W.INTERRUPTED)
+        review = (st["turn"] or {}).get("kind") == "review"  # 3.6.0.30 P3: a review's own way on (two calls)
+        st.update(state="stopped", line=W.REVIEW_INTERRUPTED if review else W.INTERRUPTED)
     files = plan_store.write_files(w, st["plan"], mend=True)  # a read: a file he changed by hand is left as it is
     rnd = st["rounds"][-1] if st["rounds"] else None
     topic_words = planner.topic(st["depth"], rnd["n"])[1] if rnd else ""

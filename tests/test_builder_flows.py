@@ -1490,13 +1490,255 @@ def test_planner_review_a_stop_between_its_calls_sends_no_second_and_a_kill_coun
         planner_job.RUNNING.clear()  # as after a hard kill: the record is all that is left
         v = rig.api("GET", f"planner/plan/{name}")[1]
         ctx.check(f"Studio ended in a review's call: stopped, Ask again, the review its turn: {v['state']} {v['line']!r}",
-                  v["state"] == "stopped" and v["line"] == W.INTERRUPTED and (v.get("turn") or {}).get("kind") == "review"
-                  and v["review"]["n"] == 1)
+                  v["state"] == "stopped" and v["line"] == W.REVIEW_INTERRUPTED and (v.get("turn") or {}).get("kind") == "review"
+                  and v["review"]["n"] == 1 and v["review"]["ready"] is False)
         gate.set()
         rec = quiet(spend)
         ctx.check(f"the killed call counted once, its turn wrote nothing and sent no second call: {rec} {len(fake.calls) - base}",
                   rec["calls"] == 6 and not rec["pending"] and len(fake.calls) - base == 4
                   and rig.api("GET", f"planner/plan/{name}")[1]["state"] == "stopped")
+
+
+def _quiet(spend) -> dict:
+    """The plan's money once no charge is pending (a held call settled), and its turn's thread had time to end."""
+    import time
+    from halo_harness.crew import planner_cap
+    end = time.monotonic() + 30
+    while planner_cap._read(spend)["pending"] and time.monotonic() < end:  # noqa: SLF001
+        time.sleep(0.05)
+    time.sleep(0.5)
+    return planner_cap._read(spend)  # noqa: SLF001
+
+
+@test
+def test_planner_review_a_stop_after_the_architects_reply_and_studios_end_say_a_reviews_own_way_on(ctx: Ctx):
+    """Checker M1 / S6 (3.6.0.30 P3): a Stop that lands after the architect's reply and before the critic's call sends
+    nothing more; a review that Studio's end stopped says a review's own way on (two calls, not "the same answers"),
+    and Ask again's hover says so on the page."""
+    import threading
+    from halo_harness.crew import plan_review, plan_store, planner_cap, planner_job, planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name, base = v["name"], len(fake.calls)
+        spend = planner_cap.path_of(plan_store.where(rig.proj, rig.state), name)
+        real = planner_job._call  # noqa: SLF001
+
+        def call(job, model, user, spend_, est, state_dir, cwd=None, system=None):
+            got = real(job, model, user, spend_, est, state_dir, cwd, system=system)
+            if system == plan_review.ARCHITECT:  # the architect's reply is in: Stop before the critic's call is looked at
+                job.why = "stop"
+                job.stop.set()
+            return got
+        planner_job._call = call  # noqa: SLF001
+        try:
+            st, v = _reviewed(rig, name)
+        finally:
+            planner_job._call = real  # noqa: SLF001
+        rec = _quiet(spend)
+        ctx.check(f"a Stop between the calls: stopped, one line, the critic never called, one charge: {st} {v.get('state')} "
+                  f"{v.get('line')!r} {len(fake.calls) - base} {rec}",
+                  st == 200 and v["state"] == "stopped" and v["line"] == W.STOPPED and len(fake.calls) - base == 1
+                  and rec["calls"] == 3 and not rec["pending"] and v["review"]["n"] == 0)
+        gate = threading.Event()
+        fake.hold, fake.entered = gate, threading.Event()
+        rig.api("POST", f"planner/plan/{name}/again", {})
+        fake.entered.wait(30)
+        planner_job.stop_all("closed", 5.0)
+        v = rig.api("GET", f"planner/plan/{name}")[1]
+        ctx.check(f"Studio closed in a review's call: a review's own words, never 'the same answers': {v['line']!r}",
+                  v["state"] == "stopped" and v["line"] == W.REVIEW_CLOSED and "same answers" not in v["line"]
+                  and "Ask again to run the review once more" in v["line"] and v["review"]["ready"] is False)
+        gate.set()
+        _quiet(spend)
+    ctx.check("the review's stopped words: none says 'the same answers', both name its two calls and the review row",
+              all("same answers" not in x and "two calls" in x and "review row" in x for x in (W.REVIEW_CLOSED, W.REVIEW_INTERRUPTED)))
+
+
+@test
+def test_planner_review_a_reader_that_fails_the_cap_or_the_window_at_the_critics_call_keeps_what_was_paid(ctx: Ctx):
+    """Checker S2 / S6 (3.6.0.30 P3): the architect's reply, paid for, is kept when the critic's call cannot be made
+    (the cap reached by the architect's call, the record no longer fitting) or fails; the window refusal before the
+    press (422) and at the turn's first call (stopped, nothing sent)."""
+    import threading
+    from halo_harness.crew import plan_review, plan_store, planner, planner_cap, planner_window, planner_words as W
+    from halo_harness.theme import set_config_value
+    from tests.helpers.planner_fake import Fake
+
+    class Dear(Fake):  # the architect's call costs $0.50: it takes the plan to its cap
+        def __call__(self, model, system, user, **how):
+            got = super().__call__(model, system, user, **how)
+            return {**got, "cost_usd": 0.5} if system == plan_review.ARCHITECT else got
+
+    class Failing(Fake):  # the critic's call raises
+        def __call__(self, model, system, user, **how):
+            got = super().__call__(model, system, user, **how)
+            if system == plan_review.CRITIC:
+                raise RuntimeError("the critic's host is down")
+            return got
+
+    def arch_only(v):
+        return [(o["id"], o["by"]) for o in (v.get("review") or {}).get("objections") or []] == [("o1", "architect"), ("o2", "architect")]
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig, Dear())
+        name, base = v["name"], len(fake.calls)
+        spend = planner_cap.path_of(plan_store.where(rig.proj, rig.state), name)
+        st = planner.replay(plan_store.read(plan_store.journal(plan_store.where(rig.proj, rig.state), name)))
+        set_config_value(planner_cap.CAP_KEY, round(planner_cap.spent(spend) + plan_review.estimate(st, st["model"])["usd"] + 0.01, 4))
+        st, v = _reviewed(rig, name)
+        ctx.check(f"the cap reached by the architect's call: its objections kept, the critic's part a note, no second call: "
+                  f"{st} {v.get('state')} {v.get('line')!r} {v.get('notes')} {len(fake.calls) - base}",
+                  st == 200 and v["state"] == "done" and arch_only(v) and v["review"]["n"] == 1 and len(fake.calls) - base == 1
+                  and W.NOTE_READER_FAILED.format(by="critic", error=W.WHY_CAP) in v["notes"])
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig, Failing())
+        st, v = _reviewed(rig, v["name"])
+        ctx.check(f"the critic's call failed: the architect's objections and a note: {v.get('state')} {v.get('notes')}",
+                  v["state"] == "done" and arch_only(v)
+                  and W.NOTE_READER_FAILED.format(by="critic", error="RuntimeError: the critic's host is down") in v["notes"])
+    real = planner_window.facts
+    small = {"window": 512, "room": 0}
+
+    def in_turn(only=None):
+        def facts(model, state_dir, cwd, **k):
+            if threading.current_thread().name.startswith("crew-plan-") and (only is None or k.get("system") == only):
+                return small
+            return real(model, state_dir, cwd, **k)
+        return facts
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name, base = v["name"], len(fake.calls)
+        path = plan_store.journal(plan_store.where(rig.proj, rig.state), name)
+        data = path.read_bytes()
+        try:
+            planner_window.facts = lambda *a, **k: small
+            st, r = rig.api("POST", f"planner/plan/{name}/review", {})
+            ctx.check(f"the record does not fit the window: 422, one line, nothing written or called: {st} {r}",
+                      st == 422 and r.get("error") == W.REVIEW_TOO_BIG.format(window=512) and path.read_bytes() == data
+                      and len(fake.calls) == base)
+            planner_window.facts = in_turn()
+            st, v = _reviewed(rig, name)
+            ctx.check(f"no longer fitting at the turn's first call: stopped with that line, nothing sent: {v.get('state')} "
+                      f"{v.get('line')!r}", st == 200 and v["state"] == "stopped" and v["line"] == W.REVIEW_TOO_BIG.format(window=512)
+                      and len(fake.calls) == base)
+            planner_window.facts = in_turn(only=plan_review.CRITIC)
+            st, v = rig.api("POST", f"planner/plan/{name}/again", {})
+            v = _settled(rig, name)
+            ctx.check(f"no longer fitting at the critic's call: the architect's objections kept, a note: {v.get('state')} "
+                      f"{v.get('notes')}", v["state"] == "done" and arch_only(v) and len(fake.calls) - base == 1
+                      and W.NOTE_READER_FAILED.format(by="critic", error=W.WHY_WINDOW) in v["notes"])
+        finally:
+            planner_window.facts = real
+
+
+@test
+def test_planner_review_is_not_ready_while_a_review_runs_or_stopped_and_a_change_never_rewrites_his_goal(ctx: Ctx):
+    """Checker S3 / S4 (3.6.0.30 P3): ready needs no review turn (running or stopped); a reader's change may not carry
+    his goal or for whom (his words stand; a reader doubts them through open or risks)."""
+    import json as _json
+    import threading
+    from halo_harness.crew import plan_review, plan_store, planner_cap, planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name = v["name"]
+        v = _reviewed(rig, name)[1]
+        for o in v["review"]["objections"]:
+            v = rig.api("POST", f"planner/plan/{name}/rule", {"id": o["id"], "accept": True})[1]
+        ctx.check(f"every objection ruled: ready: {v['review']['line']!r}", v["review"]["ready"] is True)
+        gate = threading.Event()
+        fake.hold, fake.entered = gate, threading.Event()
+        rig.api("POST", f"planner/plan/{name}/review", {})
+        fake.entered.wait(30)
+        v = rig.api("GET", f"planner/plan/{name}")[1]
+        want = W.NOT_READY.format(what=W.OPEN_REVIEW_TURN.format(n=2))
+        ctx.check(f"while review 2 runs: not ready, the line says it is not back: {v['state']} {v['review']['ready']} "
+                  f"{v['review']['line']!r}", v["state"] == "asking" and v["review"]["ready"] is False and v["review"]["line"] == want)
+        st, v = rig.api("POST", f"planner/plan/{name}/stop", {})
+        ctx.check(f"review 2 stopped: still not ready: {v['state']} {v['review']['ready']} {v['review']['line']!r}",
+                  v["state"] == "stopped" and v["review"]["ready"] is False and v["review"]["line"] == want)
+        gate.set()
+        _quiet(planner_cap.path_of(plan_store.where(rig.proj, rig.state), name))
+    reply = {"objections": [{"about": "the goal", "problem": "The goal is too small.", "say": "Make it a shoe shop.",
+                             "change": {"goal": "Something else entirely: a shop for shoes", "for_whom": "nobody"}},
+                            {"about": "t1", "problem": "The feed may be late.", "say": "Name the risk.",
+                             "change": {"goal": "Something else entirely: a shop for shoes", "risks": ["The feed is late."]}}]}
+    obs, notes, why, left = plan_review.read(_json.dumps(reply), "critic")
+    ctx.check(f"a change of his goal or for whom is never taken: {[o['change'] for o in obs or []]} {left}",
+              [o["change"] for o in obs or []] == [{"risks": ["The feed is late."]}] and left == 1
+              and not {"goal", "for_whom"} & set(plan_review.CHANGE_KEYS))
+
+
+@test
+def test_planner_review_two_rulings_or_two_presses_at_once_decide_on_what_the_last_writer_wrote(ctx: Ctx):
+    """Checker S1 (3.6.0.30 P3): both requests read the record before either claims the plan's turn (made to happen on
+    purpose); the second decides on the record as the first left it: one ruling line, one review."""
+    import threading
+    import time
+    from halo_harness.crew import plan_store, planner_job, planner_words as W
+
+    def stale_claim(rig, name):
+        """Both callers past their first read before either claims; the second claims once the first's turn is over."""
+        real, bar, order, lock = planner_job.claim, threading.Barrier(2), {"k": 0}, threading.Lock()
+        path = plan_store.journal(plan_store.where(rig.proj, rig.state), name)
+        size = len(path.read_bytes())
+
+        def claim(w, n):
+            bar.wait(30)
+            with lock:
+                k, order["k"] = order["k"], order["k"] + 1
+            end = time.monotonic() + 60
+            while k and (len(path.read_bytes()) == size or planner_job.running(w, n)) and time.monotonic() < end:
+                time.sleep(0.05)
+            return real(w, n)
+        return real, claim
+
+    def both(rig, route, bodies):
+        out = [None] * len(bodies)
+
+        def go(i):
+            out[i] = rig.api("POST", route, bodies[i])
+        ts = [threading.Thread(target=go, args=(i,), daemon=True) for i in range(len(bodies))]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(90)
+        return out
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name = v["name"]
+        _reviewed(rig, name)
+        real, planner_job.claim = stale_claim(rig, name)
+        try:
+            got = both(rig, f"planner/plan/{name}/rule", [{"id": "o1", "accept": True}, {"id": "o1", "accept": False}])
+        finally:
+            planner_job.claim = real
+        rec = plan_store.read(plan_store.journal(plan_store.where(rig.proj, rig.state), name))
+        lines = [e for e in rec if e["e"] == "ruling"]
+        ok = [g for g in got if g and g[0] == 200]
+        ctx.check(f"two rulings of o1 at once: one 200, one 409 with its line, one ruling line: {[g and g[0] for g in got]} {lines}",
+                  sorted(g[0] for g in got if g) == [200, 409] and len(lines) == 1
+                  and any(g[1].get("error") == W.E_NOT_WAITING.format(id="o1") for g in got if g and g[0] == 409)
+                  and ok and ok[0][1]["review"]["objections"][0]["ruled"] == ("accepted" if lines[0]["accept"] else "rejected"))
+    with CrewRig() as rig:
+        rig.studio()
+        v, fake = _finished(rig)
+        name, base = v["name"], len(fake.calls)
+        real, planner_job.claim = stale_claim(rig, name)
+        try:
+            got = both(rig, f"planner/plan/{name}/review", [{}, {}])
+        finally:
+            planner_job.claim = real
+        v = _settled(rig, name)
+        rec = plan_store.read(plan_store.journal(plan_store.where(rig.proj, rig.state), name))
+        kinds = [(e["e"], e.get("n")) for e in rec if e["e"] in ("reviewing", "review")]
+        ctx.check(f"two presses at once: one review of two calls, the second refused: {[g and g[0] for g in got]} {kinds} "
+                  f"{len(fake.calls) - base}", sorted(g[0] for g in got if g) == [200, 409] and kinds == [("reviewing", 1), ("review", 1)]
+                  and len(fake.calls) - base == 2 and v["review"]["n"] == 1 and v["review"]["waiting"] == 3)
 
 
 @test
@@ -1543,7 +1785,13 @@ out.head = [W.listHead({objections: obs, waiting: 2, ready: false, line: 'Not re
             W.listHead({objections: obs.slice(0, 1), waiting: 0, ready: true, line: 'Ready'}),
             W.listHead({objections: obs.slice(0, 1), waiting: 0, ready: false, line: 'Not ready: the plan still lacks 1 thing (x).'})];
 out.by = Object.keys(W.BY).map((k) => W.BY[k].mark && W.BY[k].word ? k : '');
+out.again = typeof W.againTitle === 'function' ? [W.againTitle('review'), W.againTitle('ask'), W.againTitle(undefined)] : null;
 """ % json.dumps((PLAN_UI / "plannerWords.ts").resolve().as_uri()), module="reviewList.ts")
+    again = got.get("again") or ["", "", ""]
+    ctx.check(f"Ask again's hover: a review's says its two calls and the review row; a round's the same answers: {again}",
+              again[0] == "The review once more: two calls, their cost said in the review row" and again[0] != again[1]
+              and again[1] == again[2] == "The same answers once more: a new call, its cost said above"
+              and "title={T.againTitle(v.turn?.kind)}" in (PLAN_UI / "PlanRound.tsx").read_text(encoding="utf-8"))
     ctx.check(f"keys: A accepts, R rejects, Up / Down move, other letters and digits swallowed, Enter and Ctrl left: {got}",
               got.get("key") == ["accept", "reject", "next", "prev", "swallow", "swallow", None] and got.get("ctrl") is None)
     ctx.check(f"after a ruling the focus goes to the next waiting one: {got.get('next')}", got.get("next") == [3, 1, 0])

@@ -108,7 +108,7 @@ export function TurnLine({ v }: { v: View }) {
       {v.state === "asking" && <Button onClick={() => void stopTurn()} disabled={!!busy} data-testid="plan-stop">{T.STOP}</Button>}
       {v.state === "stopped" && (
         <Button variant="primary" onClick={() => void askAgain()} disabled={!!busy} data-testid="plan-again"
-                title="The same answers once more: a new call, its cost said above">{T.AGAIN}</Button>
+                title={T.againTitle(v.turn?.kind)}>{T.AGAIN}</Button>
       )}
       {v.state === "stopped" && canEnough(v) && (
         <Button onClick={() => void sendAnswers(true)} disabled={!!busy} data-testid="plan-enough"

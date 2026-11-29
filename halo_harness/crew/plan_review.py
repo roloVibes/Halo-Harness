@@ -25,8 +25,8 @@ from halo_harness.crew.plan_review_text import (ARCHITECT, CRITIC, MAX_EACH, MAX
                                                 record, waiting)
 
 MAX_LIST = 8
-CHANGE_KEYS = ("goal", "for_whom", "principles", "in_scope", "out_of_scope", "tasks", "risks", "open", "done_when",
-               "drop", "drop_tasks")
+# never his goal or for whom: his words stand (a reader doubts them through "open" or "risks", as its system text says)
+CHANGE_KEYS = ("principles", "in_scope", "out_of_scope", "tasks", "risks", "open", "done_when", "drop", "drop_tasks")
 
 def _words(v, most: int) -> str:
     s = " ".join(str(v).split())[:most] if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
@@ -158,24 +158,26 @@ def costs(st: dict, model: str, spend, state_dir, cwd) -> "tuple[int, str]":
 
 
 def turn(job, st: dict, w: dict, name: str, cwd, state_dir, keep=()) -> Optional[dict]:
-    """The two calls, one after the other; a Stop or Studio's end between them sends nothing more."""
+    """The two calls, one after the other; a Stop or Studio's end between them sends nothing more; the cap or the
+    window at the second call keeps the first reader's part (it was paid for) and notes the second's."""
     from halo_harness.crew import planner_job
     model, user, spend, got = st["model"], record(st), planner_cap.path_of(w, name), {}
     for by, system in READERS:
         if job.stop.is_set():
             break
         line = _window_line(model, system, user, state_dir, cwd)
-        if line:
-            return {"e": "stopped", "why": "window", "line": line}
         est = planner_cap.estimate(model, planner_window.tokens(system + user))["usd"]
-        capped = planner_cap.cap_line(spend, est)
-        if capped:
-            return {"e": "stopped", "why": "cap", "line": capped}
-        got[by] = planner_job._call(job, model, user, spend, est, state_dir, cwd, system=system)  # noqa: SLF001
+        why, line = ("window", line) if line else ("cap", planner_cap.cap_line(spend, est))
+        if line and not got:  # nothing paid for yet: the turn stops with that one line
+            return {"e": "stopped", "why": why, "line": line}
+        if line:  # a reader answered, paid for: its part is kept, this one's is a note (crew/plan_review.entry)
+            got[by] = {"error": W.WHY_WINDOW if why == "window" else W.WHY_CAP}
+            continue
+        got[by] =planner_job._call(job, model, user, spend, est, state_dir, cwd, system=system)  # noqa: SLF001
         if not planner_job._owns(job):  # noqa: SLF001
             return None
     if job.stop.is_set():
-        return {"e": "stopped", "why": job.why, "line": W.CLOSED if job.why == "closed" else W.STOPPED}
+        return {"e": "stopped", "why": job.why, "line": W.REVIEW_CLOSED if job.why == "closed" else W.STOPPED}
     return entry(st, got, keep)
 
 
@@ -207,9 +209,11 @@ def rule(st: dict, body: dict) -> "tuple[object, str]":
 
 def part(st: dict) -> dict:
     obs, lacks, n = _all(st), (st["plan"] or {}).get("problems") or [], len(st.get("reviews") or [])
-    k = waiting(st)
-    ready = n >= 1 and not k and not lacks
-    what = ([W.OPEN_NO_REVIEW] if not n else []) + ([W.OPEN_TO_RULE.format(n=k, **W.plural(k))] if k else []) + (
+    k, t = waiting(st), st.get("turn") or {}
+    running = st["state"] != "done" and t.get("kind") == "review"  # a review he pressed, running or stopped: not back
+    ready = n >= 1 and not k and not lacks and not running
+    what = ([W.OPEN_REVIEW_TURN.format(n=t.get("n") or n + 1)] if running else [W.OPEN_NO_REVIEW] if not n else []) + (
+        [W.OPEN_TO_RULE.format(n=k, **W.plural(k))] if k else []) + (
         [W.OPEN_LACKS.format(n=len(lacks), first=lacks[0], **W.plural(len(lacks)))] if lacks else [])
     model = st.get("model") or ""
     return {"n": n, "max": MAX_REVIEWS, "objections": [{x: o[x] for x in ("id", "by", "about", "problem", "say", "ruled")}

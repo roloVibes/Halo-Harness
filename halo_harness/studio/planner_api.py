@@ -117,13 +117,13 @@ def _folders(w: dict) -> list:
 def _with_turn(req, entry_of):
     """Claim the plan's one turn, write `entry_of(state)`'s line, start the call when the line asks for one."""
     w, name = _w(req), req.params["name"]
-    st = planner.replay(plan_store.read(plan_store.journal(w, name)))
-    if st["plan"] is None:
+    if planner.replay(plan_store.read(plan_store.journal(w, name)))["plan"] is None:
         return 404, {"error": W.E_NO_PLAN}
     turn = planner_job.claim(w, name)
     if turn is None:
         return 409, {"error": W.E_NOT_ANSWERING.format(state="asking")}
     try:
+        st = planner.replay(plan_store.read(plan_store.journal(w, name)))  # under the claim: what the last writer wrote
         if st["state"] == "asking":  # a call that was running when Studio ended: no turn is running now
             st.update(state="stopped")
         entry, error = entry_of(st)

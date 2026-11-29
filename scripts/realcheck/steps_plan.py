@@ -17,9 +17,10 @@ calls it (studio/launch.api_call: the token and the owner proof of the private s
   (7) Undo through builder/undo: the workflow's file is gone; nothing is left running once Studio ends
   (8) 3.6.0.30 P3: Review this plan (POST planner/plan/<name>/review): the stand-in sees two requests (the architect's
       and the critic's system text), neither holding the other's reply; one list of three
-  (9) accept one, reject one (POST .../rule), the third accepted: the plan reads ready
+  (9) accept one, reject one (POST .../rule), the third accepted: the accepted change is in the plan and its plan.yaml,
+      the rejected one changes nothing, the plan reads ready
   (10) a second review's call held, Studio killed hard in it: nothing left running; started again, the plan is
-      stopped with Ask again (INTERRUPTED), the killed call counted once; Ask again ends the review
+      stopped with Ask again (REVIEW_INTERRUPTED), the killed call counted once; Ask again ends the review
 Everything it starts ends in its own finally, by pid.
 """
 from __future__ import annotations
@@ -177,8 +178,15 @@ def _review_run(ctx, h, name: str, ev: dict, bad: list, term):
     if status != 200 or len(reqs) != 2 or any(x in u for x in said for u in users) or len(obs) != 3:
         bad.append(f"(8) the review is not two requests apart, or no list of three: {ev['review']}")
         return term
+    yaml, after = h.proj / ".halo" / "plans" / name / "plan.yaml", []
     for o, accept in zip(obs, (True, False, True)):
         status, v = _api(h, "POST", f"planner/plan/{name}/rule", {"id": o["id"], "accept": accept})
+        after.append((_api(h, "GET", f"planner/plan/{name}")[1].get("plan"), yaml.read_bytes() if yaml.is_file() else b""))
+    titles = [t.get("title") for t in (after[0][0] or {}).get("tasks") or []]
+    ev["accepted"] = titles
+    if "Write down the feed's format" not in titles or b"Write down the feed's format" not in after[0][1] or after[1] != after[0]:
+        bad.append(f"(9) Accept did not put its task in the plan and plan.yaml, or Reject changed the plan: {titles}")
+        return term
     r = v.get("review") or {}
     ev["ruled"] = [o.get("ruled") for o in r.get("objections") or []] + [r.get("ready"), r.get("line")]
     if status != 200 or not r.get("ready") or [o.get("ruled") for o in r["objections"]] != ["accepted", "rejected", "accepted"]:
@@ -204,7 +212,7 @@ def _review_run(ctx, h, name: str, ev: dict, bad: list, term):
     rec = json.loads(spend.read_text(encoding="utf-8"))
     from halo_harness.crew import planner_words as W
     ev["after_review_kill"] = [v.get("state"), v.get("line"), (v.get("turn") or {}).get("kind"), rec.get("calls"), rec.get("pending")]
-    if v.get("state") != "stopped" or v.get("line") != W.INTERRUPTED or (v.get("turn") or {}).get("kind") != "review":
+    if v.get("state") != "stopped" or v.get("line") != W.REVIEW_INTERRUPTED or (v.get("turn") or {}).get("kind") != "review":
         bad.append(f"(10) started again, the review is not stopped with Ask again: {ev['after_review_kill']}")
     if rec.get("pending") or rec.get("calls") != calls + 1:
         bad.append(f"(10) the killed review call is not counted once: {calls} before, {rec}")

@@ -152,6 +152,11 @@ NOT_READY = "Not ready: {what}."
 OPEN_NO_REVIEW = "no review yet"
 OPEN_TO_RULE = "{n} objection{s} to rule"
 OPEN_LACKS = "the plan still lacks {n} thing{s} ({first})"
+OPEN_REVIEW_TURN = "review {n} is not back yet"
+REVIEW_CLOSED = ("Studio was closed during the review: its replies were dropped. Ask again to run the review once more "
+                 "(two calls, their cost said in the review row).")
+REVIEW_INTERRUPTED = ("Studio ended during the review: no reply was kept. Ask again to run the review once more (two "
+                      "calls, their cost said in the review row).")
 WHY_NO_OBJECTIONS = "no list of objections in it"
 NOTE_READER_LEFT ="The {by}'s reply could not be read ({why}): its part is left out."
 NOTE_READER_FAILED = "The {by} did not answer ({error}): its part is left out."

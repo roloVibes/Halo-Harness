@@ -192,22 +192,27 @@ what it costs: two calls on the plan's own model (the one it was started with), 
 "unknown", by the same estimate the head uses. Your press is the yes; nothing starts by itself.
 
 - The two calls run one after the other, each with its own system text (Halo's words) and the same record: the plan,
-  what you decided, what was assumed, what the plan still lacks, and the objections you rejected before (never raised
-  again). Neither reader sees the other's answer. Each call is charged before and settled after against the plan's own
-  cap; at the cap the press answers one line and nothing is called. On a local model each call is sent at the window
-  your session asks, and a record that does not fit is never sent.
+  what you decided, what was assumed, what the plan still lacks, and the objections you rejected before (one raised
+  again in the same words is left out). Neither reader sees the other's answer. Each call is charged before and settled
+  after against the plan's own cap; at the cap the press answers one line and nothing is called. On a local model each
+  call is sent at the window your session asks, and a record that does not fit is never sent. When the architect's
+  call takes the plan to its cap, or the record no longer fits, before the critic's call, the architect's objections
+  (paid for) are kept and a note says why the critic's part is missing.
 - While it runs, the turn line says so and there is a **Stop** (after a Stop, or Studio's end, **Ask again** runs the
-  review once more; **Enough** keeps the plan as it is with no call). A Stop between the two calls sends nothing more.
+  review once more: two calls, their cost in the review row; **Enough** keeps the plan as it is with no call). A Stop
+  between the two calls sends nothing more.
 - Then ONE short list (at most eight): each objection a card with who raised it (a mark and the word: architect,
-  critic, or both when they raised the same point), what it is about, the problem and "Proposed: ..." in plain words.
-  **Accept** applies its change to the plan (drawn beside it at once, and written to `plan.yaml` and `plan.md`; a
-  question you left unanswered stays open); **Reject** leaves the plan as it is. With the focus in the list: `A`
+  critic, or both when they raised the same point in the same words), what it is about, the problem and "Proposed:
+  ..." in plain words. **Accept** applies its change to the plan (drawn beside it at once, and written to `plan.yaml`
+  and `plan.md`; a question you left unanswered stays open; your goal and who it is for are never changed by one: a
+  reader doubts them as an open question or a risk); **Reject** leaves the plan as it is. With the focus in the list: `A`
   accepts, `R` rejects, Up / Down moves between objections. A ruled objection keeps its place and says how it was ruled.
 - A reply that cannot be read leaves that reader's part out with a note; when neither can be read the review stops
   with one line and the plan is as it was. An objection with no problem or no real change (a placeholder, the
   system text's own example echoed back, what the plan holds already) is left out.
 - The line over the list counts them (to rule, accepted, rejected) and says **ready** when there was at least one
-  review, every objection is ruled and the plan lacks nothing; otherwise it says what is still open. **Review again
+  review, every objection is ruled, the plan lacks nothing and no review you pressed is running or stopped; otherwise it
+  says what is still open. **Review again
   (2 of 3)** reads the plan once more while no objection waits: at most three reviews a plan.
 - The talk keeps every review and ruling (one whole line each), so Studio closed or killed at any moment comes back
   with the same plan and the same list. Making a workflow from the plan is as it was, reviewed or not.
