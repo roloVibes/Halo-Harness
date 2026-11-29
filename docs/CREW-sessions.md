@@ -20,7 +20,7 @@ write does. Each session row (Studio's sessions, `GET fleet`) carries `map`: the
 **What main is told on Auto (3.6.0.10).** A top session on Auto tells main the kinds of helper it can start
 (`crew/kinds.py`): your own agents first, then Auto's seven, then other agents, then the built-ins not already covered.
 A local model reads them in its system text, made once at the first request (`agent/helpers_words.py`); a cloud model
-reads them at the end of the Agent and Task tools' words, set at the start (`crew/session_start.py`). When the list does
+reads them at the end of the Agent tool's words, set at the start (`crew/session_start.py`). When the list does
 not fit its room, main reads the first names and "and {n} more (a wrong name lists them all)". The Map tab's "Main can
 hand work to" comes from the same list and holds every name (`hand_to` on `GET crew/map/auto`; the tab writes twelve,
 then "and {n} more"). The session's status row says what main read: `kinds_told` (the names) and `kinds_more` (how many

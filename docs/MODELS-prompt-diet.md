@@ -51,8 +51,8 @@ trim recovery (`squeezed_cut`); one that stops at its own room ends the turn
 as a max_tokens stop, as before.
 
 **An alias goes on the wire once** (`agent/prompt_diet.py`, `ALIASES`).
-`Task` and `Agent` are one tool: the lean wire carries `Agent`, and a call
-named `Task` still resolves and runs. Bios and rules that name `Task` keep
+`Task` and `Agent` are one tool: the lean wire carries `Agent` (since 3.6.0.31
+a cloud main's wire too), and a call named `Task` still resolves and runs. Bios and rules that name `Task` keep
 working. A test fails when two registry tools share a definition and are not
 in `ALIASES`.
 
@@ -100,7 +100,8 @@ off), the MCP servers when any are configured, the family notation, the
 working directory and your appended prompt. Out: the per-tool list (each tool
 carries its own description) and the prose that explains rather than
 instructs. The log keeps the full prompt; a cloud model with a window of
-128k or more gets byte for byte what it got before (a hash test pins it).
+128k or more gets the full prompt, which since 3.6.0.31 copies no tool list
+either (below); the lean text is byte for byte what it was (a hash test pins it).
 
 **On Auto main knows what it can hand out (3.6.0.10).** In a top session on
 Auto the delegation rule becomes two lines: when to hand work out, and the
@@ -112,7 +113,7 @@ tool's workflows and one the Builder, only when that request sends them. The
 whole is held to 300 tokens: past it the few words after each name leave
 first, then names from the end, and main reads "and {n} more (a wrong name
 lists them all)". A cloud model reads the same kinds at the end of the Agent
-and Task tools' words. Studio's Map tab ("Main can hand work to") lists every
+tool's words. Studio's Map tab ("Main can hand work to") lists every
 name of the same list, and the session's status row says what main read
 (`kinds_told`, `kinds_more`); those fields never reach a model.
 
@@ -139,6 +140,41 @@ while the body sent is Ollama-shaped, about 0.5 % apart. It is now the
 estimate of the body that is sent, so a request is never on the wrong side of
 a power of two by the difference.
 
+## Sent once on a cloud model (3.6.0.31)
+
+A cloud main (the full prompt: a window of 65,536 or more) used to be sent
+some things twice. Now each is sent once, and nothing was added:
+
+- the system text no longer has "## Tools available in this session", a
+  copy of every tool's first line beside the request's own tool list (the
+  lean form never had it; it is still built from the full text, and a hash
+  test pins it byte for byte);
+- the Agent tool goes out once: `Task` is the same tool and stays callable by
+  that name; an older session's `Task` calls read and resume as before;
+- the two MCP resource tools (`ListMcpResourcesTool`, `ReadMcpResourceTool`)
+  are sent only when a tool server is configured; they stay registered, so a
+  helper's own tools are what they were;
+- two phrases say only what Halo does: the vendor API is no longer named as
+  "OpenRouter or Databricks", and the Agent tool's `role` names no fixed five
+  roles (its description lists the live ones).
+
+Measured on 3.6.0.30 and 3.6.0.31, Halo's own tokens (chars / 3.5), the
+budget test's home (a 250-line MEMORY.md):
+
+| Case (Windows / Linux tools) | 3.6.0.30 | 3.6.0.31 |
+|---|---|---|
+| a 200k cloud model, nobody answers (`-p`) | 17,582 / 17,233 | 13,827 / 13,496 |
+| the same on Auto with the Builder | 18,882 / 18,533 | 14,868 / 14,538 |
+| its system text | 4,203 / 4,184 | 1,576 / 1,576 |
+| every local / lean case | as before | the same, to the token |
+
+The bytes of a one-line `halo -p` ask on a cloud model in a fresh home (the
+realcheck `question` step): Windows 52,965 -> 38,234, Linux 51,683 -> 37,017.
+An ask handed to one helper is three calls (main, the helper, main again):
+Windows 52,974 + 28,316 + 53,403 -> 38,243 + 28,316 + 38,672; the helper's
+call is byte for byte the same. What a helper, the Builder and every local
+model are sent did not change. Not measured on a real cloud model.
+
 ## `halo local prompt`
 
 ```
@@ -151,7 +187,10 @@ it would go out at, then the lines a turn's start sends, a row each with
 its tokens and its words: `mode line` (the permission mode a new session in
 this folder starts in) and, for a local main on Auto, `reminder`; the total
 includes them. Then one row per tool (its tokens, offered as core, the
-lineup's square or built-in, or left out and why). Nothing is sent to the
+lineup's square or built-in, or left out and why; `Task` says "the same tool
+as Agent (sent once)", and the two MCP resource tools have rows only where a
+tool server is configured; WebSearch has one where a session has it, an
+OpenRouter model with its key). Nothing is sent to the
 model; an `ol:` model's window is resolved as a call would (its catalog row,
 the host, a steward profile). `/status` and `halo doctor`'s default-model row
 say the same line for a local model, and Studio's Local -> a model's card

@@ -13,7 +13,10 @@ from realcheck.core import Fail, excerpt, http_get, split_url, wait_address, wai
 # 3.6.0.0 R11, measured on the day (bd984ce6): the bytes of the one request `halo -p "<one line>"` sends in a fresh
 # home (Windows carries the PowerShell tool). The budget is that + 10%; a change that makes a one-line ask cost more
 # fails here and says by how much. macOS was not measured: it takes the Linux number until a run says otherwise.
-REQUEST_BYTES = {"win32": 49847, "linux": 48565, "darwin": 48565}
+# 3.6.0.31 S1 ("sent once"), measured 2026-11-28 in this step's fresh home: no copied tool list in the system text, the
+# Agent tool once, no MCP resource tools without a tool server: Windows 52,965 -> 38,234, Linux 51,683 -> 37,017 (the
+# budget went DOWN, so the saving cannot come back unseen). macOS still borrows the Linux number (not measured there).
+REQUEST_BYTES = {"win32": 38234, "linux": 37017, "darwin": 37017}
 # how long `halo init` has, after its address, to hand the page to the browser it was given (BROWSER)
 # 3.6.0.21: 10 s ran out once on a hosted Windows runner (the start goes through a helper there: three cold process
 # starts) with the product right; the wait ends as soon as the browser is asked, so a slow runner's budget costs nothing
