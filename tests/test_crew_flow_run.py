@@ -1239,20 +1239,23 @@ def test_consent_never_lifts_a_command_that_writes_where_your_own_ask_rule_for_c
 # call (signal.raise_signal: what the terminal's key does to the process, Windows and POSIX alike). On 3.6.0.32 it came
 # out of the command as a KeyboardInterrupt (a traceback) with no receipt and no exit code of the command's own.
 
-def _stop_responder(seen: list, at: int = 1):
-    """Each request recorded; the `at`-th one raises SIGINT in this process (the key typed while that call runs), then
-    every request is answered as _responder answers it (a check says no)."""
+def _stop_responder(seen: list, at: int = 1, hold=None):
+    """Each request recorded; the `at`-th one raises SIGINT in this process (the key typed while that call runs) and,
+    with `hold` (an Event), keeps that call open until it is set (at most 30 s); every request is answered as
+    _responder answers it (a check says no)."""
     import signal
     inner = _responder(seen, yes_at=0)
 
     def respond(h, body):
         if len(seen) + 1 == at:
             signal.raise_signal(signal.SIGINT)
+            if hold is not None:
+                hold.wait(30)
         inner(h, body)
     return respond
 
 
-def _keyed_run(rig, argv: list, seen: list, at: int = 1) -> dict:
+def _keyed_run(rig, argv: list, seen: list, at: int = 1, hold=None) -> dict:
     """`halo workflows <argv>` in this process with the stop at request `at`: what it returned and printed, or what
     escaped it; SIGINT's handler as it was before and after."""
     import signal
@@ -1260,7 +1263,7 @@ def _keyed_run(rig, argv: list, seen: list, at: int = 1) -> dict:
     from halo_harness.workflows_cli import cmd_workflows
     from tests.helpers.mock_openai import SCENARIOS
     from tests.test_crew_own_copy import _cli
-    SCENARIOS["crew-try"] = _stop_responder(seen, at)
+    SCENARIOS["crew-try"] = _stop_responder(seen, at, hold)
     before = signal.getsignal(signal.SIGINT)
     got: dict = {"rc": None, "out": "", "err": "", "escaped": ""}
     try:
@@ -1293,28 +1296,32 @@ STOPPED_LAST = "stopped by you · task: not known · verified: none · not a suc
 
 @test
 def test_a_stop_from_the_keyboard_ends_the_run_as_stopped_with_its_receipt_and_exit_1(ctx: Ctx):
-    """Bug fix, the key typed while step 1's call runs: the run ends as stopped by the runner's own path ("stopped by
-    you during step 1"), no later step or check is asked, the receipt is in the session's record (status stopped, the
+    """Bug fix, the key typed while step 1's call runs, and again (a second run) while step 2's check call runs: the
+    run ends as stopped by the runner's own path ("stopped by you during step N"; a cut check call is never read as
+    its answer), no later step or check is asked, the receipt is in the session's record (status stopped, the
     end words) and printed, the last line is the end words with exit 1, the command returns 1, nothing escapes it, and
     SIGINT's handler is put back. Wrong builds caught: a KeyboardInterrupt out of the command (3.6.0.32), the run read
     as ran to its end or failed, the stop seen only at the next step (a later call asked), the handler left changed."""
     from tests.helpers.crew_rig import CrewRig
-    with CrewRig() as rig:
-        seen: list = []
-        got = _keyed_run(rig, ["run", "bug-fix", "Make the basket total apply the discount before tax."], seen)
-        out = got["out"]
-        ctx.check(f"nothing escapes the command (no traceback), got {got['escaped'][-600:]!r}", not got["escaped"])
-        ctx.check(f"exit 1, the last line {STOPPED_LAST!r}, got {got['rc']} {out[-400:]!r}",
-                  got["rc"] == 1 and out.rstrip().splitlines()[-1:] == [STOPPED_LAST])
-        ctx.check(f"the receipt printed says how it ended: stopped by you during step 1, got {out[:400]!r}",
-                  "crew workflow bug-fix · ran on the step runner · stopped by you · task: not known" in out
-                  and "-- stopped by you during step 1" in out)
-        ctx.check(f"no later step or check was asked: one model request, got {len(seen)}", len(seen) == 1)
-        rows = _receipts(rig)
-        ctx.check(f"the session's record holds the receipt: status stopped, the end words, got {rows[-1:]}",
-                  len(rows) == 1 and rows[0].get("status") == "stopped"
-                  and rows[0].get("words") == "stopped by you · task: not known · verified: none · not a success")
-        ctx.check("SIGINT's handler is put back as it was", got["handler_after"])
+    # at request 1: step 1's call; at request 3: step 2's check call (bug-fix: tester's step 1, coder's step 2, its check)
+    for at, step in ((1, 1), (3, 2)):
+        with CrewRig() as rig:
+            seen: list = []
+            got = _keyed_run(rig, ["run", "bug-fix", "Make the basket total apply the discount before tax."], seen, at)
+            out = got["out"]
+            ctx.check(f"request {at}: nothing escapes the command (no traceback), got {got['escaped'][-600:]!r}",
+                      not got["escaped"])
+            ctx.check(f"request {at}: exit 1, the last line {STOPPED_LAST!r}, got {got['rc']} {out[-400:]!r}",
+                      got["rc"] == 1 and out.rstrip().splitlines()[-1:] == [STOPPED_LAST])
+            ctx.check(f"request {at}: the receipt printed says how it ended: stopped by you during step {step}, got "
+                      f"{out[:400]!r}", "crew workflow bug-fix · ran on the step runner · stopped by you · task: not known"
+                      in out and f"-- stopped by you during step {step}" in out)
+            ctx.check(f"request {at}: nothing asked after the stop: {at} model request(s), got {len(seen)}", len(seen) == at)
+            rows = _receipts(rig)
+            ctx.check(f"request {at}: the session's record holds the receipt: status stopped, the end words, got "
+                      f"{rows[-1:]}", len(rows) == 1 and rows[0].get("status") == "stopped"
+                      and rows[0].get("words") == "stopped by you · task: not known · verified: none · not a success")
+            ctx.check(f"request {at}: SIGINT's handler is put back as it was", got["handler_after"])
 
 
 @test
@@ -1377,13 +1384,23 @@ def test_a_stop_from_the_keyboard_stops_a_try_it_run_by_its_own_stop(ctx: Ctx):
     does (crew/trial.py stop): its process ended, its throwaway copy dropped, its record stopped; the command prints
     "Try it stopped" and the end words (stopped by you · task: not known · ... · not a success) and returns 1. On
     3.6.0.32 it said "cut short" and left the run going."""
+    import threading
     from halo_harness.crew import trial
     from tests.helpers.crew_rig import CrewRig
+    real_stop, stopped = trial.stop, threading.Event()
+
+    def stop(*a, **kw):  # the run's first call is held open until the key's Stop came (on Linux a signal raised on
+        stopped.set()    # another thread reaches the main thread only after its sleep: the run must not end first)
+        return real_stop(*a, **kw)
     with CrewRig() as rig:
         seen: list = []
+        trial.stop = stop
         try:
-            got = _keyed_run(rig, ["try", "bug-fix", "Make the basket total apply the discount before tax."], seen)
+            got = _keyed_run(rig, ["try", "bug-fix", "Make the basket total apply the discount before tax."], seen,
+                             hold=stopped)
         finally:
+            trial.stop = real_stop
+            stopped.set()
             with trial._LOCK:
                 left = list(trial.RUNNING.values())
             for proc, _rec in left:  # the base left it going: ended here by its handle
