@@ -46,14 +46,15 @@ export type View = {
   head: Head;
   /** 3.6.0.29 P2: the workflow this plan makes (`plan-<name>`, or -2 past a name of his) and whether it is in his workflows. */
   /** `why`: the one line when this finished plan cannot become a workflow (no task; kept in Halo's home), else "". */
-  setup: { workflow: string; made: boolean; why: string };
+  setup: { workflow: string; made: boolean; why: string; note: string };
   /** 3.6.0.30 P3: the readers' review of a finished plan (crew/plan_review.py). */
   review: Review;
 };
 
 export type ObjectionBy = "architect" | "critic" | "both";
 /** One objection of a review: who raised it, what it is about, the problem, the change in plain words, how he ruled. */
-export type Objection = { id: string; by: ObjectionBy; about: string; problem: string; say: string; ruled: "" | "accepted" | "rejected" };
+/** `does`: what Accept would change now, in the engine's words made from the change itself (empty once ruled). */
+export type Objection = { id: string; by: ObjectionBy; about: string; problem: string; say: string; ruled: "" | "accepted" | "rejected"; does: string[] };
 /** `line`: ready, or what is still open (the engine's words); `cost_words`: the next review's two calls; `can`: one may start. */
 export type Review = {
   n: number; max: number; objections: Objection[]; waiting: number; ready: boolean;

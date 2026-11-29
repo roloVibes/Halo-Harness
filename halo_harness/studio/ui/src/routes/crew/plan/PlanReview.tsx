@@ -27,6 +27,12 @@ function Card({ o, i, live }: { o: Objection; i: number; live: boolean }) {
       </div>
       <div className="pl-obj-problem" data-testid="plan-objection-problem">{o.problem}</div>
       <div className="pl-obj-say" data-testid="plan-objection-say"><b>{T.PROPOSED}</b> {o.say}</div>
+      {!ruled && o.does?.length > 0 && (
+        <div className="pl-obj-does" data-testid="plan-objection-does">
+          <span className="pl-obj-does-head">{T.IF_ACCEPTED}</span>
+          <ul>{o.does.map((d, k) => <li key={k}>{d}</li>)}</ul>
+        </div>
+      )}
       <div className="pl-obj-acts">
         {ruled ? (
           <span className="pl-obj-ruled" data-testid="plan-objection-ruled" data-tone={o.ruled === "accepted" ? "good" : undefined}>

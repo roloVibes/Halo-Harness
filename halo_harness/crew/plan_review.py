@@ -26,7 +26,7 @@ from halo_harness.crew.plan_review_text import (ARCHITECT, CRITIC, MAX_EACH, MAX
 
 MAX_LIST = 8
 # never his goal or for whom: his words stand (a reader doubts them through "open" or "risks", as its system text says)
-CHANGE_KEYS = ("principles", "in_scope", "out_of_scope", "tasks", "risks", "open", "done_when", "drop", "drop_tasks")
+CHANGE_KEYS = ("principles", "in_scope", "out_of_scope", "tasks", "risks", "open", "done_when", "drop")
 
 def _words(v, most: int) -> str:
     s = " ".join(str(v).split())[:most] if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
@@ -123,8 +123,9 @@ def estimate(st: dict, model: str) -> dict:
 
 
 def refusal(st: dict) -> str:
-    if st["state"] != "done":
-        return W.REVIEW_NOT_DONE.format(state=st["state"])
+    if st["state"] != "done":  # a review of his that stopped is no unfinished plan: it says its own way on
+        held = st["state"] == "stopped" and (st.get("turn") or {}).get("kind") == "review"
+        return W.REVIEW_HELD if held else W.REVIEW_NOT_DONE.format(state=st["state"])
     k = waiting(st)
     if k:
         return W.REVIEW_WAITING.format(n=k, **W.plural(k))
@@ -194,6 +195,7 @@ def step(st: dict, e: dict, keep=()) -> None:
         o = next((x for x in _all(st) if x["id"] == e.get("id") and not x["ruled"]), None)
         if o is not None:
             o["ruled"] = "accepted" if e.get("accept") is True else "rejected"
+            st["line"] = (W.RULED_ACCEPTED if o["ruled"] == "accepted" else W.RULED_REJECTED).format(id=o["id"])
             if o["ruled"] == "accepted":
                 st["plan"] = plan_doc.apply(st["plan"], o.get("change"), keep=keep)
 
@@ -216,7 +218,11 @@ def part(st: dict) -> dict:
         [W.OPEN_TO_RULE.format(n=k, **W.plural(k))] if k else []) + (
         [W.OPEN_LACKS.format(n=len(lacks), first=lacks[0], **W.plural(len(lacks)))] if lacks else [])
     model = st.get("model") or ""
-    return {"n": n, "max": MAX_REVIEWS, "objections": [{x: o[x] for x in ("id", "by", "about", "problem", "say", "ruled")}
-                                                       for o in obs],
+    from halo_harness.crew import plan_effects
+    keep = planner._unanswered(st)  # noqa: SLF001
+    return {"n": n, "max": MAX_REVIEWS, "objections": [
+        # `does`: what Accept would change NOW, in Halo's words from the change itself (the card's other words are the reader's)
+        {**{x: o[x] for x in ("id", "by", "about", "problem", "say", "ruled")},
+         "does": [] if o["ruled"] else plan_effects.effects(st["plan"], o.get("change"), keep)} for o in obs],
             "waiting": k, "ready": ready, "line": W.READY if ready else W.NOT_READY.format(what="; ".join(what)),
             "cost_words": estimate(st, model)["words"] if model else "", "can": not refusal(st) and bool(model)}

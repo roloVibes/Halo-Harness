@@ -64,10 +64,11 @@ def release(turn: Turn) -> None:
 
 def say(w: dict, name: str, entry: dict, publish: Optional[Callable] = None) -> dict:
     """One whole line onto the record, the plan's files after it, the feed told; the state after it."""
+    was = planner.replay(plan_store.read(plan_store.journal(w, name)))["plan"]
     plan_store.append(plan_store.journal(w, name), {**entry, "at": round(time.time(), 3)})
     st = planner.replay(plan_store.read(plan_store.journal(w, name)))
-    if st["plan"] is not None:
-        plan_store.write_files(w, st["plan"])
+    if st["plan"] is not None:  # a line that leaves the plan as it was (a stop, a review's press, a Reject) mends only:
+        plan_store.write_files(w, st["plan"], mend=st["plan"] == was)  # a file he changed by hand stays as he left it
     if publish is not None:
         try:
             publish({"session_id": "studio", "event": "crew", "data": {"plan": {
@@ -216,7 +217,7 @@ def _setup(w: dict, name: str, cwd, state_dir, st: dict) -> dict:
     """3.6.0.29 P2: the workflow this plan makes, made or not, and for a finished plan that cannot become one (no task;
     kept in Halo's home) the one line why, which the page draws where the button would be."""
     from halo_harness.crew import plan_setup
-    got = plan_setup.status(w, name, cwd, state_dir)
+    got = plan_setup.status(w, name, cwd, state_dir, plan=st.get("plan"))
     why = plan_setup.refusal(w, st, got) if st.get("state") == "done" and not got["made"] else ""
     return {**got, "why": why}
 

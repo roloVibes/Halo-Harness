@@ -1861,6 +1861,86 @@ out.again = typeof W.againTitle === 'function' ? [W.againTitle('review'), W.agai
 
 
 @test
+def test_planner_review_a_card_says_what_accepting_changes_whatever_the_readers_words_say(ctx: Ctx):
+    """The one review (M1, M3, S5). A card showed the reader's words only, and Accept applied the change behind them:
+    words about a risk could take out every task. Halo says what the change does, from the change itself; a ruling
+    says what it did; a review of his that stopped is no unfinished plan."""
+    from halo_harness.crew import plan_review, planner, planner_words as W
+    rec = [{"e": "start", "name": "p", "goal": "a price list", "depth": "quick", "rounds_max": 1, "model": "or:mock/crew-try"},
+           {"e": "final", "line": "x", "patch": {
+               "for_whom": "staff", "done_when": ["It loads."], "risks": ["A late feed."],
+               "tasks": [{"title": "Read the feed", "files": ["shop/feed.py"], "check": "pytest"},
+                         {"title": "Show the list", "files": ["shop/list.py"], "check": "pytest"}]}},
+           {"e": "review", "n": 1, "line": "back", "objections": [
+               {"id": "o1", "by": "critic", "about": "risks", "problem": "p1", "say": "Add a risk line about a broken feed.",
+                "change": {"risks": ["A broken feed."], "drop": ["Read the feed", "Show the list"]}},
+               {"id": "o2", "by": "architect", "about": "t2", "problem": "p2", "say": "Give it a real check.",
+                "change": {"tasks": [{"title": "Show the list", "check": "python -m pytest tests/test_list.py"}],
+                           "drop": ["A late feed."], "done_when": ["The tests pass."]}}]}]
+    does = {o["id"]: o["does"] for o in plan_review.part(planner.replay(rec))["objections"]}
+    ctx.check(f"words about a risk, a change that takes out both tasks: the card says so: {does.get('o1')}",
+              does.get("o1") == ['takes out the task t1 "Read the feed"', 'takes out the task t2 "Show the list"',
+                                 'adds to the risks: "A broken feed."'])
+    ctx.check(f"a task changed, a line out, a line in: {does.get('o2')}",
+              does.get("o2") == ['changes t2 "Show the list": its check', 'takes out of the risks: "A late feed."',
+                                 'adds to what done means: "The tests pass."'])
+    st = planner.replay(rec + [{"e": "ruling", "id": "o2", "accept": True}])
+    part = plan_review.part(st)
+    ctx.check(f"accepted: the line says what the ruling did, and a ruled card lists nothing more: {st['line']!r}",
+              st["line"] == W.RULED_ACCEPTED.format(id="o2") and part["objections"][1]["does"] == []
+              and "Review 1 is back" not in st["line"])
+    st = planner.replay(rec + [{"e": "ruling", "id": "o2", "accept": True}, {"e": "ruling", "id": "o2", "accept": True},
+                               {"e": "ruling", "id": "o1", "accept": False}])
+    ctx.check(f"rejected: its own line, both tasks still there, ready: {st['line']!r} {len(st['plan']['tasks'])}",
+              st["line"] == W.RULED_REJECTED.format(id="o1") and len(st["plan"]["tasks"]) == 2
+              and plan_review.part(st)["ready"] is True)
+    again = {"id": "o3", "by": "critic", "about": "t2", "problem": "p3", "say": "The same check once more.",
+             "change": {"tasks": [{"title": "Show the list", "check": "python -m pytest tests/test_list.py"}]}}
+    st = planner.replay(rec + [{"e": "ruling", "id": "o2", "accept": True}, {"e": "ruling", "id": "o1", "accept": False},
+                               {"e": "review", "n": 2, "line": "back", "objections": [again]}])
+    ctx.check(f"a change the plan already has says so: {plan_review.part(st)['objections'][2]['does']}",
+              plan_review.part(st)["objections"][2]["does"] == [W.DOES_NOTHING])
+    st = planner.replay(rec + [{"e": "ruling", "id": "o2", "accept": True}, {"e": "ruling", "id": "o1", "accept": False},
+                               {"e": "reviewing", "n": 2}, {"e": "stopped", "why": "stop", "line": "Stopped."}])
+    ctx.check(f"a review that stopped: another review says its own way on, not 'not finished': {plan_review.refusal(st)!r}",
+              plan_review.refusal(st) == W.REVIEW_HELD and "not finished" not in plan_review.refusal(st))
+    ctx.check("a reader's change has one way to take something out", "drop_tasks" not in plan_review.CHANGE_KEYS)
+    card = (PLAN_UI / "PlanReview.tsx").read_text(encoding="utf-8")
+    ctx.check("the card draws the engine's list under the reader's proposal, for an objection not yet ruled",
+              'data-testid="plan-objection-does"' in card and "o.does.map(" in card and "{T.IF_ACCEPTED}" in card)
+
+
+@test
+def test_planner_review_a_press_and_a_reject_leave_a_plan_file_he_changed(ctx: Ctx):
+    """The one review (M2). A review's press, its coming back and a Reject wrote plan.md again from the data: an edit of
+    his in a finished plan was lost while the row said "Nothing in the plan changes until you accept an objection".
+    A line that leaves the plan as it was writes no file he changed; an accepted objection changes the plan and writes
+    both. And plan.md no longer tells him to edit plan.yaml, which Halo never read back."""
+    from halo_harness.crew import planner_words as W
+    from tests.helpers.trust_dir import trust
+    with CrewRig() as rig:
+        rig.studio()
+        trust(rig.proj)
+        v, fake = _finished(rig)
+        name = v["name"]
+        md = rig.proj / ".halo" / "plans" / name / "plan.md"
+        head = md.read_text(encoding="utf-8").splitlines()[2] if md.is_file() else ""
+        ctx.check(f"plan.md says what is true of a hand edit, and not to edit plan.yaml: {head[:80]!r}",
+                  "change that file" not in head and "stays until the plan next changes" in head)
+        md.write_text(md.read_text(encoding="utf-8") + "\nMY OWN NOTE\n", encoding="utf-8")
+        st, v = _reviewed(rig, name)
+        obs = (v.get("review") or {}).get("objections") or []
+        kept = ["MY OWN NOTE" in md.read_text(encoding="utf-8")]
+        v = rig.api("POST", f"planner/plan/{name}/rule", {"id": obs[0]["id"], "accept": False})[1]
+        kept.append("MY OWN NOTE" in md.read_text(encoding="utf-8"))
+        ctx.check(f"the press, the review coming back and a Reject left his line in plan.md: {st} {len(obs)} {kept}",
+                  st == 200 and len(obs) >= 2 and kept == [True, True] and v["line"] == W.RULED_REJECTED.format(id=obs[0]["id"]))
+        v = rig.api("POST", f"planner/plan/{name}/rule", {"id": obs[1]["id"], "accept": True})[1]
+        ctx.check(f"Accept changes the plan: both files are written from it: {v['line']!r}",
+                  "MY OWN NOTE" not in md.read_text(encoding="utf-8") and v["line"] == W.RULED_ACCEPTED.format(id=obs[1]["id"]))
+
+
+@test
 def test_planner_review_system_texts_are_halos_own_pinned_and_in_budget(ctx: Ctx):
     import hashlib
     from halo_harness.crew import plan_review

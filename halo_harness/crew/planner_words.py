@@ -130,6 +130,8 @@ SETUP_HOME = ("This plan is kept in Halo's home (its folder is your home folder 
               "for a run to build in. Open Studio in a trusted project folder and plan there.")
 SETUP_LONG = ("This plan's folder has too long a path to name in a workflow (its line holds 600 characters): plan in a "
               "project folder with a shorter path.")
+SETUP_STALE = ("The plan changed since the workflow {workflow} was made (or the workflow was edited): its steps are not "
+               "the plan's tasks now. To make it again from the plan, delete it in your workflows first.")
 SETUP_MADE = "The workflow {workflow} is made from this plan already: open it in your workflows, or Run it."
 E_CID = "the body needs the conversation_id of the Workflows tab's builder (letters, digits, - and _)"
 
@@ -144,6 +146,19 @@ REVIEW_CAP = ("This review's two calls (about ${est:.4f}) would pass this plan's
               "nothing was called. Raise the planner's cap in Settings -> Studio -> Planner.")
 REVIEW_TOO_BIG = "The plan no longer fits this model's {window:,} window for a review: nothing was sent."
 REVIEW_NOT_DONE = "This plan is not finished yet ({state}): a review reads a finished plan."
+REVIEW_HELD = "A review of this plan stopped: Ask again, or Enough, before another review."
+RULED_ACCEPTED = "{id} accepted: the plan has its change."
+RULED_REJECTED = "{id} rejected: the plan is as it was."
+# what accepting an objection's change does, said by Halo from the change itself (crew/plan_effects.py)
+DOES_ADD_TASK = 'adds the task "{title}"'
+DOES_CHANGE_TASK = 'changes {id} "{title}": {what}'
+DOES_DROP_TASK = 'takes out the task {id} "{title}"'
+DOES_ADD_LINE = 'adds to {list}: "{text}"'
+DOES_DROP_LINE = 'takes out of {list}: "{text}"'
+DOES_NOTHING = "changes nothing now: the plan already has it"
+DOES_PART = {"files": "its files", "check": "its check", "needs": "what it needs first", "title": "its words"}
+DOES_LIST = {"principles": "the principles", "in_scope": "what is in scope", "out_of_scope": "what is out of scope",
+             "risks": "the risks", "open": "the open questions", "done_when": "what done means"}
 REVIEW_WAITING = "{n} objection{s} of the last review {are} waiting: rule on each first."
 REVIEW_MAX = "This plan has had its three reviews: no more are run."
 REVIEW_NO_TASK = "This plan has no task: a review reads a plan with tasks."

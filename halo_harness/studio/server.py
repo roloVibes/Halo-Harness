@@ -163,7 +163,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """Read the request's body before a refusal is sent: a 401 / 403 sent with the body unread aborts the client's
         connection on Windows (it sees a reset, not the answer), and a kept connection reads the body as its next request."""
         try:
-            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4_000_000))
+            n = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            n = 0
+        try:  # a length that is no length (negative) reads nothing: read(-1) would wait for the connection's end
+            self.rfile.read(max(0, min(n, 4_000_000)))
         except Exception:
             pass
 

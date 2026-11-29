@@ -209,7 +209,7 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
         rig.studio()
         w = _plan(rig)
         st, v = rig.api("GET", "planner/plan/shop-price-list")
-        ctx.check(f"the view says where it stands: {v.get('setup')}", st == 200 and v.get("setup") == {"workflow": "plan-shop-price-list", "made": False, "why": ""})
+        ctx.check(f"the view says where it stands: {v.get('setup')}", st == 200 and v.get("setup") == {"workflow": "plan-shop-price-list", "made": False, "note": "", "why": ""})
         before = _files(rig)
         st, r = _setup(rig)
         rows = r.get("changes") or []
@@ -233,7 +233,7 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
         st, v = rig.api("GET", "planner/plan/shop-price-list")
         st2, listed = rig.api("GET", "crew/workflows")
         ctx.check(f"made: the view says so, and it is in his workflows: {v.get('setup')}",
-                  v.get("setup") == {"workflow": "plan-shop-price-list", "made": True, "why": ""}
+                  v.get("setup") == {"workflow": "plan-shop-price-list", "made": True, "note": "", "why": ""}
                   and "plan-shop-price-list" in [x.get("name") for x in listed.get("workflows") or []])
         st, r2 = _setup(rig)
         ctx.check(f"a second setup of a made plan is refused with its line: {st} {r2}",
@@ -281,6 +281,32 @@ def test_a_plan_that_cannot_become_a_workflow_says_why_and_its_line_is_never_ove
 
 
 @test
+def test_a_made_workflow_says_when_the_plan_moved_on(ctx: Ctx):
+    """The one review of 3.6.0.30 (S1): a workflow made from a plan keeps its steps when an accepted objection changes
+    the plan afterwards; `made` stays true and making it again is refused. The plan's view says that the workflow's
+    steps are no longer the plan's tasks, and how to make it again."""
+    from halo_harness.crew import plan_store
+    from halo_harness.crew import planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        w = _plan(rig)
+        st, r = _setup(rig)
+        rig.api("POST", "builder/apply", {"conversation_id": "workflows-plan1", "change_ids": [c["id"] for c in r.get("changes") or []]})
+        v = rig.api("GET", "planner/plan/shop-price-list")[1]
+        ctx.check(f"made, and its steps are the plan's tasks: no note: {v.get('setup')}",
+                  v.get("setup") == {"workflow": "plan-shop-price-list", "made": True, "note": "", "why": ""})
+        path = plan_store.journal(w, "shop-price-list")
+        plan_store.append(path, {"e": "review", "n": 1, "line": "back", "at": 3.0, "objections": [
+            {"id": "o1", "by": "critic", "about": "t2", "problem": "No check.", "say": "Give it one.",
+             "change": {"tasks": [{"title": "Show the list", "check": "python -m pytest tests/test_list.py"}]}}]})
+        plan_store.append(path, {"e": "ruling", "id": "o1", "accept": True, "at": 4.0})
+        v = rig.api("GET", "planner/plan/shop-price-list")[1]
+        ctx.check(f"an accepted objection changed a task: the made workflow's note says so: {v.get('setup')}",
+                  (v.get("setup") or {}).get("made") is True
+                  and (v.get("setup") or {}).get("note") == W.SETUP_STALE.format(workflow="plan-shop-price-list"))
+
+
+@test
 def test_the_setup_names_a_valid_workflow_and_never_takes_one_of_his(ctx: Ctx):
     from halo_harness.crew.formats import name_problem
     with CrewRig() as rig:
@@ -302,7 +328,7 @@ def test_the_setup_names_a_valid_workflow_and_never_takes_one_of_his(ctx: Ctx):
                   st == st2 == 200 and r.get("workflow") == "plan-3d-shop-2" and r2.get("workflow", "").endswith("-2")
                   and len(r2["workflow"]) <= 48 and not name_problem(r2["workflow"]))
         st, v = rig.api("GET", "planner/plan/3d-shop")
-        ctx.check(f"his own workflow of that name is not the plan's: {v.get('setup')}", v.get("setup") == {"workflow": "plan-3d-shop-2", "made": False, "why": ""})
+        ctx.check(f"his own workflow of that name is not the plan's: {v.get('setup')}", v.get("setup") == {"workflow": "plan-3d-shop-2", "made": False, "note": "", "why": ""})
 
 
 @test
@@ -321,7 +347,7 @@ def test_a_made_workflow_stays_made_when_a_name_before_it_is_freed(ctx: Ctx):
         st, v = rig.api("GET", "planner/plan/x")
         st2, r2 = _setup(rig, "x")
         ctx.check(f"made as plan-x-2; his plan-x deleted: still made, a second setup refused: {r.get('workflow')} {v.get('setup')} {st2} {r2}",
-                  r.get("workflow") == "plan-x-2" and v.get("setup") == {"workflow": "plan-x-2", "made": True, "why": ""}
+                  r.get("workflow") == "plan-x-2" and v.get("setup") == {"workflow": "plan-x-2", "made": True, "note": "", "why": ""}
                   and (st2, r2.get("error")) == (409, W.SETUP_MADE.format(workflow="plan-x-2")))
 
 

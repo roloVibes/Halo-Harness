@@ -22,7 +22,9 @@ Review before ready: two independent readers read a finished plan, and you accep
 - **One short list of objections** (at most eight; a point both raised is listed once). Each says who raised
   it, what it is about, the problem, and the change proposed in plain words. **Accept** changes the plan (it
   is drawn beside, and its files are written); **Reject** leaves it as it was. By clicks, or by keys while the
-  focus is in the list: `A` accept, `R` reject, Up / Down the objection.
+  focus is in the list: `A` accept, `R` reject, Up / Down the objection. Each card also lists what accepting
+  would change (a task added, changed or taken out; a line added or taken out), said by Halo from the change
+  itself, so Accept is a yes to exactly what you see.
 - **Ready.** The plan reads "ready" when it was reviewed, every objection is ruled and the plan lacks nothing.
   You may review again, at most three reviews a plan; what you rejected is not raised again in the same
   words. Your goal and your decisions stay yours: a reader's change cannot rewrite them, and a question you
@@ -35,14 +37,17 @@ Review before ready: two independent readers read a finished plan, and you accep
 
 ### Fixed
 
+- `plan.md` no longer tells you to edit `plan.yaml` (Halo never read it back). It says what is true: what you
+  change in the plan's files by hand stays until the plan next changes. A review's press and a Reject leave such
+  a file as you left it. When the plan changed after its workflow was made, the plan's row says so.
 - Studio now reads a refused request's body before it answers, for a wrong token and another origin too. On
   Windows the refusal could arrive as a reset connection instead of its 401 / 403.
 
 ### Not in this release
 
 - A second model for the readers, talking an objection through, versions of a plan, a setup proposed by a
-  model. Making a workflow from the plan stays as it is, reviewed or not. What an ordinary session's model is
-  sent does not change.
+  model. Making a workflow from the plan stays as it is, reviewed or not (its row is not shown while a review
+  runs or has stopped). What an ordinary session's model is sent does not change.
 
 ### Not verified in the making
 

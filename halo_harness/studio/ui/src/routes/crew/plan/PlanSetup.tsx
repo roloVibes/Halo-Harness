@@ -49,6 +49,7 @@ export function PlanSetup({ v }: { v: View }) {
           </>
         )}
       </div>
+      {made && v.setup.note && <div className="cw-line" data-tone="warn" data-testid="plan-setup-note">{v.setup.note}</div>}
       <Preview tab="workflows" at={here} />
       <Receipt tab="workflows" at={here} />
       {made && <RunItForm name={wf} where={here} />}

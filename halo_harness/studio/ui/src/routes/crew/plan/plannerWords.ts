@@ -101,6 +101,8 @@ export const BY: Record<string, { mark: string; word: string }> = {
   architect: { mark: "◇", word: "architect" }, critic: { mark: "△", word: "critic" }, both: { mark: "◇△", word: "architect and critic" },
 };
 export const PROPOSED = "Proposed:";
+/** Over the engine's own list of what the change does (made from the change itself, not from the reader's words). */
+export const IF_ACCEPTED = "If you accept, it:";
 export const ACCEPT = "Accept";
 export const REJECT = "Reject";
 export const RULED: Record<string, { mark: string; word: string }> = {

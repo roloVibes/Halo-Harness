@@ -109,6 +109,9 @@
 .pl-obj[data-ruled] { background: none; }
 .pl-obj-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); font-size: var(--ts-data); color: var(--muted); }
 .pl-obj-by { color: var(--text); font-weight: 600; }
+.pl-obj-does { font-size: var(--ts-data); line-height: 18px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.pl-obj-does-head { color: var(--text); }
+.pl-obj-does ul { margin: 2px 0 0; padding-left: 18px; }
 .pl-obj-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: var(--ctl-h); }
 .pl-obj-ruled { font-size: var(--ts-data); color: var(--muted); }
 .pl-obj-ruled[data-tone="good"] { color: var(--ok); }

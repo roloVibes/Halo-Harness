@@ -19,8 +19,9 @@ def _items(lines: list, items, empty: str = "") -> None:
 def render(plan: dict) -> str:
     p = plan or {}
     state = "finished" if p.get("state") == "finished" else "being planned (the interview goes on)"
-    lines = [f"# Plan: {p.get('name', '')}", "", f"Made by Halo's planner from your answers; {state}. This file is made "
-             "from plan.yaml: change that file, not this one.", "", "## Goal", "", p.get("goal") or "_missing_", "",
+    lines = [f"# Plan: {p.get('name', '')}", "", f"Made by Halo's planner from your answers; {state}. Halo writes this file "
+             "and plan.yaml from the plan it keeps: what you change here by hand stays until the plan next changes (an answer, "
+             "an accepted objection), which writes both again.", "", "## Goal", "", p.get("goal") or "_missing_", "",
              "## Who it is for", "", p.get("for_whom") or "_missing_", "", "## Principles", ""]
     _items(lines, p.get("principles"), "none yet")
     spec = p.get("spec") or {}

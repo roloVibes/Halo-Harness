@@ -122,7 +122,8 @@ check.`, `Nothing says when it is done.`); and where its two files are. "TBD", "
 as content; a todo app's own "todo" does. Lines in any script are told apart. The same answers give the same bytes.
 The model may take a line or a task out again (an open point your answer settled, a line it now says better), one
 line at a time; a question you left unanswered stays in the open list whatever the model sends.
-Opening a plan never rewrites a file you changed by hand; the next answer writes both files again from the data.
+Opening a plan never rewrites a file you changed by hand; the next change of the plan (an answer, an accepted objection)
+writes both files again from the data. Halo does not read your edits back: the plan it keeps is the record of your answers.
 
 ## Where it is written
 
@@ -216,6 +217,13 @@ what it costs: two calls on the plan's own model (the one it was started with), 
   (2 of 3)** reads the plan once more while no objection waits: at most three reviews a plan.
 - The talk keeps every review and ruling (one whole line each), so Studio closed or killed at any moment comes back
   with the same plan and the same list. Making a workflow from the plan is as it was, reviewed or not.
+
+Each card also says, in Halo's own words made from the change itself, what accepting would do: the task it adds, changes
+or takes out, the line it adds to a list or takes out of it. Accept is a yes to exactly that. A press of Review, the
+review coming back and a Reject write no plan file you changed by hand; an accepted objection changes the plan, and both
+files are written again from it. While a review runs or has stopped, the row that makes a workflow is not shown (Ask again
+or Enough brings it back). When the plan changed after its workflow was made, the plan's row says that the workflow's
+steps are no longer the plan's tasks.
 
 ## Not in this release
 

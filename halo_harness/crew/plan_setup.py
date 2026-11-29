@@ -60,7 +60,16 @@ def _named(base: str, n: int) -> str:
     return base[: NAME_MOST - len(sfx)].rstrip("-") + sfx
 
 
-def status(w: dict, name: str, cwd, state_dir) -> dict:
+def _stale(wf: dict, plan, name: str) -> str:
+    """'' while the made workflow's task steps are the plan's tasks as a setup would make them now; else the one line."""
+    if not isinstance(plan, dict):
+        return ""
+    want = [(s["name"], (s.get("repeat") or {}).get("until")) for s in (_step(t) for t in plan.get("tasks") or [] if isinstance(t, dict))]
+    have = [(s.get("name"), (s.get("repeat") or {}).get("until")) for s in wf.get("steps") or [] if isinstance(s, dict)]
+    return "" if have[:len(want)] == want and len(have) >= len(want) else W.SETUP_STALE.format(workflow=name)
+
+
+def status(w: dict, name: str, cwd, state_dir, plan=None) -> dict:
     """The workflow this plan makes: `plan-<name>` cut to a valid name; a name of his that is taken by another workflow
     gets -2, -3; a workflow of his whose `for` names this plan's plan.md IS this plan's (`made`), looked for among every
     name of the row before the first free one is taken (a name before it freed later does not unmake it)."""
@@ -71,8 +80,8 @@ def status(w: dict, name: str, cwd, state_dir) -> dict:
     for cand in (c for c in names if c in have):
         got = store.load("workflow", cand, cwd=cwd, state_dir=state_dir, scope="yours") or {}
         if mark in str(got.get("for") or ""):
-            return {"workflow": cand, "made": True}
-    return {"workflow": next((c for c in names if c not in have), _named(base, 100)), "made": False}
+            return {"workflow": cand, "made": True, "note": _stale(got, plan, cand)}
+    return {"workflow": next((c for c in names if c not in have), _named(base, 100)), "made": False, "note": ""}
 
 
 def _step(t: dict) -> dict:
