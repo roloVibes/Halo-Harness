@@ -121,13 +121,15 @@ SETUP_UNTIL = "{check}"  # the check in its own words (its last full stop off)
 SETUP_ONCE = " · the plan names no check for this task: it runs once"
 SETUP_LINE = ("One workflow, {workflow}: a step per task of the plan ({n}), then review and test. Its steps are done by "
               "the agents named coder, reviewer and tester (this project's or yours when there is one of that name, else "
-              "the ones that ship with Halo), and each is told to read plan.md first. A run changes this project's files "
-              "and may spend at most ${usd:.2f} (ask the builder to change that). Nothing is written until Apply; Undo "
-              "removes it.")
+              "the ones that ship with Halo), and each is told to read plan.md first. A run changes the files of the folder "
+              "it runs in (Run it here: this project) and may spend at most ${usd:.2f} (ask the builder to change that). "
+              "Nothing is written until Apply; Undo removes it.")
 SETUP_NOT_DONE = "This plan is not finished yet ({state}): a workflow is made from a finished plan."
 SETUP_NO_TASK = "This plan has no task: a workflow needs a step per task."
 SETUP_HOME = ("This plan is kept in Halo's home (its folder is your home folder or not trusted): there is no project "
               "for a run to build in. Open Studio in a trusted project folder and plan there.")
+SETUP_LONG = ("This plan's folder has too long a path to name in a workflow (its line holds 600 characters): plan in a "
+              "project folder with a shorter path.")
 SETUP_MADE = "The workflow {workflow} is made from this plan already: open it in your workflows, or Run it."
 E_CID = "the body needs the conversation_id of the Workflows tab's builder (letters, digits, - and _)"
 

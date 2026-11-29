@@ -118,7 +118,8 @@ export async function send(textIn?: string, tab: Tab = "agents"): Promise<void> 
     const r = await api.post<{ reply: string; question?: Msg["question"]; changes: Change[]; cost_usd: number; meta: Meta; tries?: TryRec[] }>(
       "builder/ask", { tab, selection, text, conversation_id: s.cid, history });
     say(tab, { text: r.reply, question: r.question, cost: r.cost_usd });
-    b.update(() => ({ sending: false, pending: r.changes || [], meta: r.meta || b.get().meta }));
+    // the reply's preview is the box's own, drawn in the box: never at a place an offer set meanwhile (3.6.0.29)
+    b.update(() => ({ sending: false, pending: r.changes || [], meta: r.meta || b.get().meta, at: "", line: "" }));
     for (const t of r.tries || []) void HOOKS[tab].show(t);
   } catch (e) {
     const data = e instanceof ApiError ? (e.data as { meta?: Meta } | undefined) : undefined;

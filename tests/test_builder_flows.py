@@ -1184,6 +1184,15 @@ await S.makeSetup('a'); out.made = pick(w.get());
 P.closePlanner(); out.closed = pick(w.get());
 w.update(() => ({{ pending: [row('d3')], at: '' }}));
 P.closePlanner(); out.dockKept = pick(w.get());
+// the review (R1): the box is sending: the press asks nothing and says so; a reply that lands is the box's own preview
+w.update(() => ({{ pending: [], at: '', line: '', sending: true }}));
+posts.length = 0; P.planner.update(() => ({{ error: '' }}));
+await S.makeSetup('a');
+out.busy = {{ posts: [...posts], error: P.planner.get().error, words: T.SETUP_BUSY || null, at: w.get().at }};
+w.update(() => ({{ sending: false, pending: [row('c6')], at: 'plan:a', line: 'the line' }}));  // an offer that slipped in before
+answer = {{ reply: 'ok', changes: [row('d9')], cost_usd: 0, meta: null }};
+await B.send('make me a workflow', 'workflows');
+out.sent = {{ at: w.get().at, line: w.get().line, pending: w.get().pending.map((c) => c.id) }};
 console.log(JSON.stringify(out));"""
     got = node_ts.run(js)
     ctx.check(f"the plan's place names the plan: {got.get('place')!r}", got.get("place") == "plan:a")
@@ -1208,12 +1217,17 @@ console.log(JSON.stringify(out));"""
     ctx.check(f"leaving the planner discards the offered preview; a dock preview stays: {got.get('closed')} {got.get('dockKept')}",
               (got.get("closed") or {}).get("pending") == 0 and (got.get("closed") or {}).get("at") == ""
               and (got.get("dockKept") or {}).get("pending") == 1)
+    busy = got.get("busy") or {}
+    ctx.check(f"the box is sending: the press asks nothing and says so: {busy}",
+              busy.get("posts") == [] and busy.get("words") and busy.get("error") == busy.get("words") and busy.get("at") == "")
+    ctx.check(f"a reply of the box is drawn in the box, never at a plan's row: {got.get('sent')}",
+              got.get("sent") == {"at": "", "line": "", "pending": ["d9"]})
     setup = (PLAN_UI / "PlanSetup.tsx").read_text(encoding="utf-8")
     bld = (crew_ui / "Builder.tsx").read_text(encoding="utf-8")
     ctx.check("PlanSetup draws the preview, the receipt and Run it at the plan's own place, and the button only on a plan of"
               " a trusted project with a task; Receipt draws the receipt by its own place and the said line",
               "const here = placeOf(v.name);" in setup and '<Preview tab="workflows" at={here} />' in setup
-              and '<Receipt tab="workflows" at={here} />' in setup and "if (!v.setup || !v.files?.in_project || !v.counts?.tasks) return null;" in setup
+              and '<Receipt tab="workflows" at={here} />' in setup and 'if (v.setup.why) return <div className="cw-line pl-setup-why"' in setup
               and "s.receipt?.at === at" in bld and 'data-testid="builder-said"' in bld)
 
 

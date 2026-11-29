@@ -24,7 +24,7 @@ From a finished plan to a workflow: Plan a project now makes the workflow that b
   at most three times (a task with no check runs once, and its line says so). Then the two steps of the
   `review` workflow that ships with Halo. No new agent is made: a step uses this project's or your agent of
   that name when there is one, else the one that ships with Halo. One run may spend at most $2.00 (ask the
-  builder to change that), and a run changes this project's files.
+  builder to change that), and a run changes the files of the folder it runs in (with Run it: this project).
 - **A run knows the plan.** The workflow's own line names the plan and where its `plan.md` is, and that line
   reaches every step's first request: each agent is told to read the plan first, wherever the workflow runs
   (Run it, a box on a map). Once the workflow is made, the plan offers **Run it**, which opens the page's Run it
@@ -32,8 +32,9 @@ From a finished plan to a workflow: Plan a project now makes the workflow that b
 - A plan's workflow is not made twice: when it exists the button gives way to Run it. What Apply answers (a
   preview that is gone after Studio started again, a line that was skipped) is said under the plan's own
   preview. Another plan opened meanwhile shows nothing of this one's preview.
-- Refused with one line each: a plan that is not finished, a plan with no task, a plan kept in Halo's home
-  (Studio in your home folder or a folder you have not trusted: there is no project for a run to build in).
+- A finished plan that cannot become a workflow says why in one line where the button would be: it has no
+  task, or it is kept in Halo's home (Studio in your home folder or a folder you have not trusted: there is no
+  project for a run to build in).
 - `docs/PLANNER.md` gained "From a plan to a workflow"; the real-use check's `plan` step now goes on to the
   setup, Apply, a run whose first request names the plan, and Undo.
 

@@ -209,7 +209,7 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
         rig.studio()
         w = _plan(rig)
         st, v = rig.api("GET", "planner/plan/shop-price-list")
-        ctx.check(f"the view says where it stands: {v.get('setup')}", st == 200 and v.get("setup") == {"workflow": "plan-shop-price-list", "made": False})
+        ctx.check(f"the view says where it stands: {v.get('setup')}", st == 200 and v.get("setup") == {"workflow": "plan-shop-price-list", "made": False, "why": ""})
         before = _files(rig)
         st, r = _setup(rig)
         rows = r.get("changes") or []
@@ -233,7 +233,7 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
         st, v = rig.api("GET", "planner/plan/shop-price-list")
         st2, listed = rig.api("GET", "crew/workflows")
         ctx.check(f"made: the view says so, and it is in his workflows: {v.get('setup')}",
-                  v.get("setup") == {"workflow": "plan-shop-price-list", "made": True}
+                  v.get("setup") == {"workflow": "plan-shop-price-list", "made": True, "why": ""}
                   and "plan-shop-price-list" in [x.get("name") for x in listed.get("workflows") or []])
         st, r2 = _setup(rig)
         ctx.check(f"a second setup of a made plan is refused with its line: {st} {r2}",
@@ -242,6 +242,42 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
         st3, v = rig.api("GET", "planner/plan/shop-price-list")
         ctx.check(f"Undo removes the file; the plan can make it again: {st} {v.get('setup')}",
                   st == 200 and not path.exists() and v.get("setup", {}).get("made") is False)
+
+
+@test
+def test_a_plan_that_cannot_become_a_workflow_says_why_and_its_line_is_never_over_600(ctx: Ctx):
+    """The review (R2, R3). A finished plan with no task, or kept in Halo's home, says why in its view (the page draws
+    that line where the button would be: before, the page drew nothing and the docs promised a line). The workflow's own
+    line is at most 600 characters whatever the plan's path: the path is never cut (the plan's workflow is known by it),
+    the goal and then the plan's name give way, and a path that cannot fit is refused with its line, before Apply."""
+    from halo_harness.crew import plan_setup
+    from halo_harness.crew import planner_words as W
+    with CrewRig() as rig:
+        rig.studio()
+        _plan(rig, name="no-tasks", tasks=[])
+        _plan(rig, name="open-plan", done=False)
+        v = rig.api("GET", "planner/plan/no-tasks")[1]
+        ctx.check(f"finished with no task: the view says why: {v.get('setup')}", (v.get("setup") or {}).get("why") == W.SETUP_NO_TASK)
+        v = rig.api("GET", "planner/plan/open-plan")[1]
+        ctx.check(f"not finished: no line (the page offers nothing yet): {v.get('setup')}", (v.get("setup") or {}).get("why") == "")
+    with CrewRig() as rig:
+        rig.studio()
+        _plan(rig, trusted=False)
+        v = rig.api("GET", "planner/plan/shop-price-list")[1]
+        ctx.check(f"kept in Halo's home (the folder is not trusted): the view says why: {v.get('setup')}",
+                  (v.get("setup") or {}).get("why") == W.SETUP_HOME)
+    goal = "a price list " * 80
+    for extra, want in ((0, "whole"), (520, "path alone"), (640, "refused")):
+        w = {"plans": Path("/srv") / ("p" * extra) / ".halo" / "plans"}
+        text = plan_setup.for_text(w, "shop-price-list", goal)
+        mark = W.SETUP_READ.format(path=plan_setup.plan_md(w, "shop-price-list")).strip()
+        if want == "refused":
+            ctx.check(f"a path that cannot fit: no line at all (the setup is refused): {len(text)}", text == "")
+        else:
+            ctx.check(f"{want}: at most 600 with the path whole: {len(text)}", 0 < len(text) <= 600 and text.endswith(mark)
+                      and (text.startswith("Build the plan shop-price-list: a price list") if want == "whole" else text == mark))
+    ctx.check(f"a cut never runs over its room: {[len(plan_setup._cut('abcdefgh', n)) for n in range(6)]}",
+              [len(plan_setup._cut("abcdefgh", n)) for n in range(6)] == [0, 1, 2, 3, 4, 5])
 
 
 @test
@@ -266,7 +302,7 @@ def test_the_setup_names_a_valid_workflow_and_never_takes_one_of_his(ctx: Ctx):
                   st == st2 == 200 and r.get("workflow") == "plan-3d-shop-2" and r2.get("workflow", "").endswith("-2")
                   and len(r2["workflow"]) <= 48 and not name_problem(r2["workflow"]))
         st, v = rig.api("GET", "planner/plan/3d-shop")
-        ctx.check(f"his own workflow of that name is not the plan's: {v.get('setup')}", v.get("setup") == {"workflow": "plan-3d-shop-2", "made": False})
+        ctx.check(f"his own workflow of that name is not the plan's: {v.get('setup')}", v.get("setup") == {"workflow": "plan-3d-shop-2", "made": False, "why": ""})
 
 
 @test
@@ -285,7 +321,7 @@ def test_a_made_workflow_stays_made_when_a_name_before_it_is_freed(ctx: Ctx):
         st, v = rig.api("GET", "planner/plan/x")
         st2, r2 = _setup(rig, "x")
         ctx.check(f"made as plan-x-2; his plan-x deleted: still made, a second setup refused: {r.get('workflow')} {v.get('setup')} {st2} {r2}",
-                  r.get("workflow") == "plan-x-2" and v.get("setup") == {"workflow": "plan-x-2", "made": True}
+                  r.get("workflow") == "plan-x-2" and v.get("setup") == {"workflow": "plan-x-2", "made": True, "why": ""}
                   and (st2, r2.get("error")) == (409, W.SETUP_MADE.format(workflow="plan-x-2")))
 
 

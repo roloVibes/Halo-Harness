@@ -163,7 +163,8 @@ preview of ONE new workflow of yours, drawn where the questions were (not in the
   each step's first request names the plan and tells the agent to read it first.
 - no new agent: each step names an agent (coder, reviewer, tester), and a run takes yours of that name when you have
   one (this project's first), else the one that ships with Halo, on its own settings (Auto picks the model of one that ships with Halo).
-- a run's changes land in the files of the project folder Studio runs in, the same folder the plan belongs to.
+- a run changes the files of the folder it runs in: with Run it here, the project folder Studio runs in, the same
+  folder the plan belongs to; from a box on a map, the folder of the session that runs the map.
 - `max_usd: 2.00`: what one run may spend; the run stops there. Ask the builder to change it, or change it in the
   workflow's file.
 
@@ -174,9 +175,10 @@ Run it form with the task filled ("Build the plan <name>: <goal>"; nothing start
 line says what a run does and costs), and **Open its form**. To change the workflow, open it or ask the builder: a
 request in the builder box works on what was applied.
 
-Refused, with one line each: a plan that is not finished, a plan with no task, a plan kept in Halo's home (Studio in
-your home folder or in a folder that is not trusted: there is no project for a run to build in), a plan whose workflow
-is made already. What Apply answers there (the preview gone after Studio started again, a line skipped) is said under
+A finished plan that cannot become a workflow shows one line where the button would be: it has no task, or it is
+kept in Halo's home (Studio in your home folder or in a folder that is not trusted: there is no project for a run to
+build in), or its folder's path is too long to name in a workflow's line. While the builder box below waits for a
+reply, the press asks nothing and says so. What Apply answers there (the preview gone after Studio started again, a line skipped) is said under
 the plan's own preview. While the builder box below holds a preview of its own, the press asks nothing and says so:
 Apply or Discard that one first. Leaving the planner discards the plan's preview (it cost nothing; press again).
 

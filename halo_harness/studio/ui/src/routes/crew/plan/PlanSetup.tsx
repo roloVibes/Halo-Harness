@@ -29,8 +29,9 @@ export function PlanSetup({ v }: { v: View }) {
     if (receipt !== seen.current) void rereadPlan();
     seen.current = receipt;
   }, [receipt]);
-  // the button is offered on a plan of a trusted project with a task only (the route's other refusals cannot come then)
-  if (!v.setup || !v.files?.in_project || !v.counts?.tasks) return null;
+  // a finished plan that cannot become a workflow (no task; kept in Halo's home) says why, in the server's words: no button
+  if (!v.setup) return null;
+  if (v.setup.why) return <div className="cw-line pl-setup-why" data-testid="plan-setup-why">{v.setup.why}</div>;
   const made = v.setup.made;
   return (
     <div className="pl-setup" data-testid="plan-setup" data-made={made ? "1" : "0"} data-workflow={wf}>

@@ -34,15 +34,22 @@ def plan_md(w: dict, name: str) -> str:
 
 def _cut(text: str, most: int) -> str:
     t = " ".join(str(text or "").split())
-    return t if len(t) <= most else t[: max(0, most - 3)].rstrip() + "..."
+    if len(t) <= most:
+        return t
+    return t[: most - 3].rstrip() + "..." if most > 3 else t[: max(0, most)]
 
 
 def for_text(w: dict, name: str, goal: str) -> str:
-    """`Build the plan <name>: <goal>` (the goal cut to fit) and `Read the plan first: <plan.md>`, at most 600."""
+    """`Build the plan <name>: <goal>` (the goal cut to fit) and `Read the plan first: <plan.md>`, at most 600. The
+    path is never cut (it is how the plan's workflow is known again, `status`): where it leaves no room for the plan's
+    name the line is the path's sentence alone, and '' where even that is over 600 (the setup is refused: SETUP_LONG)."""
     head, tail = W.SETUP_FOR.format(name=name, goal=""), W.SETUP_READ.format(path=plan_md(w, name))
-    goal = _cut(goal, FOR_MOST - len(head) - len(tail))
+    room = FOR_MOST - len(head) - len(tail)
+    if room < 0:
+        return tail.strip() if len(tail.strip()) <= FOR_MOST else ""
+    goal = _cut(goal, room)
     if goal and goal[-1] not in ".!?":
-        goal = _cut(goal + ".", FOR_MOST - len(head) - len(tail))
+        goal = _cut(goal + ".", room)
     return head + goal + tail
 
 
@@ -106,9 +113,12 @@ def offer(w: dict, name: str, st: dict, cwd, state_dir) -> dict:
     if why:
         return {"error": why}
     wf, plan = made["workflow"], st["plan"]
+    its_for = for_text(w, name, plan.get("goal") or st.get("goal"))
+    if not its_for:
+        return {"error": W.SETUP_LONG}
     rows: list = []
     ctx = {"cwd": cwd, "state_dir": state_dir, "selection": {}, "draft": None, "publish": None, "made": rows}
-    res = tools.run("workflow_make", {"name": wf, "for": for_text(w, name, plan.get("goal") or st.get("goal")),
+    res = tools.run("workflow_make", {"name": wf, "for": its_for,
                                       "steps": [], "max_usd": MAX_USD}, ctx)  # no own_copy: no run reads it yet
     if not res["rows"]:
         return {"error": res["text"]}

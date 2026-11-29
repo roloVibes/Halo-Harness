@@ -199,12 +199,16 @@ def view(w: dict, name: str, cwd, state_dir) -> Optional[dict]:
             "round": None if rnd is None else {**rnd, "topic_words": topic_words,
                                                "questions": [{**q, "recommended": 0} for q in rnd["questions"]],
                                                "given": st["given"] if st["state"] != "answering" else {}},
-            "head": head(w, cwd, state_dir, st=st), "setup": _setup(w, name, cwd, state_dir)}
+            "head": head(w, cwd, state_dir, st=st), "setup": _setup(w, name, cwd, state_dir, st)}
 
 
-def _setup(w: dict, name: str, cwd, state_dir) -> dict:
-    from halo_harness.crew.plan_setup import status  # 3.6.0.29 P2: the workflow this plan makes, made or not
-    return status(w, name, cwd, state_dir)
+def _setup(w: dict, name: str, cwd, state_dir, st: dict) -> dict:
+    """3.6.0.29 P2: the workflow this plan makes, made or not, and for a finished plan that cannot become one (no task;
+    kept in Halo's home) the one line why, which the page draws where the button would be."""
+    from halo_harness.crew import plan_setup
+    got = plan_setup.status(w, name, cwd, state_dir)
+    why = plan_setup.refusal(w, st, got) if st.get("state") == "done" and not got["made"] else ""
+    return {**got, "why": why}
 
 
 def row(w: dict, name: str) -> Optional[dict]:
