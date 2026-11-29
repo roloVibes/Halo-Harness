@@ -78,6 +78,7 @@ def build_result_object(
     prompt_suggestion: Optional[str] = None,
     escalations: Optional[list] = None,
     cost_complete: Optional[bool] = None,
+    model_calls: Optional[int] = None,
 ) -> dict:
     """The `-p --output-format json` result object -- a subset of plan
     D-TUI's full shape. H2 scope D: `permission_denials` is a list of
@@ -137,7 +138,21 @@ def build_result_object(
         # 3.6.0.26 H: present ONLY when a cap ended the run ("max_turns": the wrap-up call after the cap may still
         # end cleanly, so `stop_reason` cannot say it); a caller that bounds a run reads this
         **({"capped": capped} if capped else {}),
+        # 3.6.0.34 C2: a hand-out worker's run only (guest.WORKER_MARK): the model's calls that could use tools, what
+        # --max-turns counts (a run the cap ended also had one closing call without tools, not counted); its bridge
+        # reads it as the job's final `turns` (docs/GUEST.md "The numbers")
+        **({"model_calls": model_calls} if model_calls is not None else {}),
     }
+
+
+def _worker_model_calls(calls: int, capped: Optional[str]) -> Optional[int]:
+    """3.6.0.34 C2: in a hand-out worker only, the model calls --max-turns counts (the closing call after the cap is not
+    one of them); None everywhere else, so no other run's result changes."""
+    import os
+    from halo_harness.guest import WORKER_MARK
+    if os.environ.get(WORKER_MARK) != "1":
+        return None
+    return max(0, calls - (1 if capped else 0))
 
 
 def _escalation_dicts(decisions: Optional[list]) -> list:
@@ -211,6 +226,7 @@ class PrintModeSink:
         self._total_cost_usd: Optional[float] = None
         self._cost_complete: Optional[bool] = None
         self._num_turns = 0
+        self._model_calls = 0  # 3.6.0.34 C2: the main agent's model calls (message_end), for a hand-out worker's record
         self._saw_any_message = False
         # W4a: `duration_ms`/`uuid` on the eventual result object -- see
         # `build_result_object`'s own docstring.
@@ -361,6 +377,7 @@ class PrintModeSink:
             if self.verbose and self.output_format == "text":
                 self.stream.write("\x1b[2m[steering: restarting the model call]\x1b[0m\n")
         elif event.kind == "message_end":
+            self._model_calls += 1
             self._stop_reason = event.data.get("stop_reason")
             _merge_usage(self._usage, event.data.get("usage") or {})
             cost = event.data.get("cost_usd")
@@ -468,6 +485,7 @@ class PrintModeSink:
                 uuid=str(uuid_module.uuid4()),
                 prompt_suggestion=self._prompt_suggestion,
                 escalations=_escalation_dicts(self._escalation_decisions),
+                model_calls=_worker_model_calls(self._model_calls, self._capped),
             )
             # write to self.stream (defaults to sys.stdout, same as a bare
             # print() would have -- but this way a caller that passed its

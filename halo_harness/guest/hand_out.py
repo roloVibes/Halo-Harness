@@ -480,10 +480,25 @@ class Job:
     def minutes(self) -> float:
         return round(((self.t1 or time.monotonic()) - self.t0) / 60.0, 2)
 
+    def counts(self) -> "tuple[int, int, int]":
+        """(turns, tokens in, tokens out): ONE meaning each, the same in the tool's results and in Studio's row
+        (3.6.0.34 C2; docs/GUEST.md "The numbers"). turns: the model's calls that could use tools, what the turn cap
+        counts; tokens: every call's prompt and answer tokens. While the job runs: the last reading of the worker's own
+        socket; after its end: the FINAL counts from the worker's own end record (`model_calls`, `usage`), the last
+        reading only where the record has none (a job ended hard has no record)."""
+        r = self.result or {}
+        usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
+
+        def num(v, fallback) -> int:
+            return v if isinstance(v, int) and not isinstance(v, bool) else int(fallback or 0)
+        return (num(r.get("model_calls"), self.live.get("turns")), num(usage.get("input_tokens"), self.live.get("tokens_in")),
+                num(usage.get("output_tokens"), self.live.get("tokens_out")))
+
     def brief(self) -> dict:
+        turns, t_in, t_out = self.counts()
         return {"job_id": self.id, "state": self.state, "model": self.model, "mode": self.task["mode"],
-                "goal": self.task["goal"][:200], "step": self.live.get("current") or "", "turns": self.live.get("turns") or 0,
-                "tokens": {"in": self.live.get("tokens_in") or 0, "out": self.live.get("tokens_out") or 0},
+                "goal": self.task["goal"][:200], "step": self.live.get("current") or "", "turns": turns,
+                "tokens": {"in": t_in, "out": t_out},
                 "minutes": self.minutes(), **({"stopped_by": self.why} if self.why else {})}
 
     def text(self) -> str:
@@ -497,7 +512,7 @@ class Job:
         usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
         out = {**self.brief(), "summary": text[(part - 1) * PART:part * PART], "part": part, "parts": parts,
                "acceptance": answers(text, self.task["acceptance"]) if self.done.is_set() else [],
-               "permission_denials": r.get("permission_denials") or [], "num_turns": r.get("num_turns", self.live.get("turns")),
+               "permission_denials": r.get("permission_denials") or [], "num_turns": r.get("num_turns"),
                "usage": usage, "total_cost_usd": r.get("total_cost_usd"), "cost_complete": r.get("cost_complete"),
                "cost": COST, "stop_reason": r.get("stop_reason"), "subtype": r.get("subtype")}
         if self.server is not None:
@@ -843,11 +858,9 @@ class HandOuts:
         self.save(job)
         if self.tree is not None:
             r = job.result or {}
-            usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
+            turns, t_in, t_out = job.counts()  # 3.6.0.34 C2: the numbers halo_job and halo_job_result give, the same
             self.tree.update(job.aid, state=job.state, current="", ended=time.time(), last_text=job.text()[-2048:],
-                             turns=r.get("num_turns", job.live.get("turns")),
-                             tokens_in=usage.get("input_tokens", job.live.get("tokens_in")),
-                             tokens_out=usage.get("output_tokens", job.live.get("tokens_out")),
+                             turns=turns, tokens_in=t_in, tokens_out=t_out,
                              **({"cost_usd": r["total_cost_usd"]} if isinstance(r.get("total_cost_usd"), (int, float)) else {}))
 
     def saw_call(self, agent: str, given: dict, ts: int) -> None:

@@ -190,6 +190,18 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   it.
 - `halo_job_stop`: stop a job.
 
+**The numbers** (one meaning each, the same in `halo_job`, `halo_job_result` and the worker's row in Studio):
+
+| Number | What it counts | When it is final |
+|---|---|---|
+| `turns` | the model's calls that could use tools: what the turn cap counts (a job the cap stopped also had one closing call without tools, not counted) | at the job's end, from the worker's own end record; while it runs, the last reading of the worker (at most a second old) |
+| `tokens` `in` / `out` | every call's prompt and answer tokens, the closing call's included | the same |
+| `minutes` | wall clock since the job started | at the job's end |
+| `num_turns`, `usage` | the worker's own end record as `halo -p --output-format json` writes it: `num_turns` counts the prompts it was given (one for a hand-out), `usage` sums every call | at the end; `num_turns` is `null` and `usage` empty when the job ended with no record |
+| `total_cost_usd`, `cost` | what the worker's calls cost: your own models are free (`cost` says "free (local)") | at the end |
+
+Not known: a job that ended hard (no end record) keeps its last reading for `turns` and `tokens`.
+
 **Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has **no key**, in its entry
 in `ollama.hosts` or in Halo's env file (a host with a key is an account somewhere, such as Ollama Cloud, not your
 machine), **and** whose address is local by the same test `--offline` applies (loopback, a private address, a

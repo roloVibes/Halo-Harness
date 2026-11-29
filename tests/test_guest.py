@@ -2302,6 +2302,53 @@ def test_a_worker_started_through_a_launcher_is_read_and_stopped_by_its_session(
 
 
 @test
+def test_a_finished_jobs_numbers_are_the_final_ones_and_the_same_in_the_tools_result_and_in_studio(ctx: Ctx):
+    """Ruling 2 (C2): after a job's end `turns` and `tokens` are the final counts from the worker's own end record (the
+    live reading is stale by then), the same in halo_job, halo_job_result and Studio's row; `turns` is what the turn
+    cap counts, and the cap's line says the same word and number."""
+    feed, _seen, _ = _feed()
+    for steps, cap, want_turns, want_state in (
+            ([_tool("Read", file_path="a.txt"), _tool("Read", file_path="a.txt"), _said("It says alpha.")], 12, 3, "done"),
+            ([_tool("Read", file_path="a.txt")] * 6, 2, 2, "stopped")):
+        with _Home() as home:
+            mock = _mock(*steps)
+            job = None
+            try:
+                _write_config(home.path, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}]})
+                project = home.path / "proj"
+                project.mkdir()
+                (project / "a.txt").write_text("alpha\n", encoding="utf-8")
+                with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1",
+                          PYTHONPATH=str(REPO)):
+                    jobs = _hand_outs(home.path, project, tree=feed.tree)
+                    job, why = jobs.start({"model": "ol:qwen3:30b@mine", "goal": "Read a.txt", "mode": "read_only",
+                                           "max_turns": cap})
+                    ctx.check(f"started ({why})", job is not None and job.done.wait(120))
+                job.live.update(turns=0, tokens_in=0, tokens_out=0)  # a stale last reading, as the real run had
+                brief, packet, row = job.brief(), job.packet(), feed.tree.row(job.aid)
+                usage = (job.result or {}).get("usage") or {}
+                chats = [r for r in mock.requests if r.get("path") == "/api/chat"]
+                ctx.check(f"{want_state}: turns = the model calls the cap counts ({want_turns}); halo_job {brief['turns']}, "
+                          f"halo_job_result {packet['turns']}, Studio {row.get('turns')}, the mock's calls {len(chats)}",
+                          brief["state"] == want_state and brief["turns"] == packet["turns"] == row.get("turns") == want_turns
+                          and len(chats) >= want_turns)
+                ctx.check(f"tokens: the final count, the same everywhere: {brief['tokens']} {packet['tokens']} "
+                          f"{row.get('tokens_in')}/{row.get('tokens_out')} usage {usage}",
+                          brief["tokens"] == packet["tokens"] == {"in": row.get("tokens_in"), "out": row.get("tokens_out")}
+                          == {"in": usage.get("input_tokens"), "out": usage.get("output_tokens")}
+                          and brief["tokens"]["in"] > 0)
+                ctx.check(f"num_turns and usage stay the worker's own record: {packet['num_turns']}, {packet['usage']}",
+                          packet["num_turns"] == job.result.get("num_turns") and packet["usage"] == usage)
+                if want_state == "stopped":
+                    ctx.check(f"the cap's line says the same word and number, got {brief.get('stopped_by')!r}",
+                              brief.get("stopped_by") == f"the turn cap ({cap} turns)")
+            finally:
+                if job is not None and not job.done.is_set():
+                    job.end_hard()
+                mock.stop()
+
+
+@test
 def test_a_hand_out_sent_right_after_halo_job_said_done_is_not_refused(ctx: Ctx):
     """Ruling 5 (C2; the CI report's part A): halo_job says "done" when the job's state is set, while the job still
     ends (its ledger row, its folder, its file); a hand-out on that host sent in that moment was refused as "a hand-out
