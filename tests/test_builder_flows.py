@@ -488,6 +488,48 @@ def test_planner_routes_refuse_a_missing_or_wrong_token_another_origin_and_no_ow
 
 
 @test
+def test_studio_reads_a_refused_posts_body_before_it_answers(ctx: Ctx):
+    """A POST refused for its token or its origin was answered, and the connection closed, with its body unread. On
+    Windows a close with unread bytes aborts the client's connection: now and then it reads a reset where the 401
+    should be (the routes test above met it). The body is read first, as the owner-proof refusal always did: while a
+    part of the body is still to come the server does not answer; once it came, the refusal arrives whole."""
+    import socket
+    from halo_harness.studio.owner_proof import HEADER, header_for
+    nl = "\r\n"
+    with CrewRig() as rig:
+        rig.studio()
+        port, good = rig.server.server_address[1], rig.server.token
+        got = []
+        for why, heads, want in (("wrong token", ["Authorization: Bearer nope"], b"HTTP/1.1 401"),
+                                 ("another origin", ["Authorization: Bearer " + good, "Origin: http://evil.example"], b"HTTP/1.1 403")):
+            lines = ["POST /api/planner/start HTTP/1.1", f"Host: 127.0.0.1:{port}", *heads, f"{HEADER}: {header_for(rig.server)}",
+                     "Content-Type: application/json", "Content-Length: 12", "", ""]
+            s = socket.create_connection(("127.0.0.1", port), timeout=20)
+            try:
+                s.sendall(nl.join(lines).encode("ascii") + b'{"goal"')  # 7 of the 12 bytes of the body
+                s.settimeout(0.7)
+                try:
+                    early = s.recv(4096)  # the old server answered here, the rest of the body never read
+                except socket.timeout:
+                    early = b""
+                s.settimeout(20)
+                s.sendall(b": 1} ")  # the other 5
+                late = b""
+                while True:
+                    chunk = s.recv(65536)
+                    if not chunk:
+                        break
+                    late += chunk
+                got.append((why, early[:12], (early + late)[:12] == want))
+            except OSError as e:
+                got.append((why, type(e).__name__, False))
+            finally:
+                s.close()
+        ctx.check(f"no answer while the body is still to come; then the refusal, whole: {got}",
+                  got == [("wrong token", b"", True), ("another origin", b"", True)])
+
+
+@test
 def test_planner_studio_ended_in_a_call_gives_the_same_question_again(ctx: Ctx):
     import threading
     from halo_harness.crew import planner_job, planner_words as W
@@ -1804,7 +1846,7 @@ out.again = typeof W.againTitle === 'function' ? [W.againTitle('review'), W.agai
     ctx.check(f"the button: the first review, then Review again (2 of 3): {got.get('word')}",
               got.get("word") == ["Review this plan", "Review again (2 of 3)"])
     ctx.check(f"the row's sentence says what runs and its cost: {got.get('line')!r}",
-              "two calls, about $0.0123." in got.get("line", "") and "an architect and a critic" in got.get("line", ""))
+              "two calls; cost: about $0.0123." in got.get("line", "") and "an architect and a critic" in got.get("line", ""))
     ctx.check(f"the list's head counts them and says ready, or what is open: {got.get('head')}",
               got.get("head") == ["4 objections: 2 to rule · 1 accepted · 1 rejected", "1 objection: 0 to rule · 1 accepted · 0 rejected · ready",
                                   "1 objection: 0 to rule · 1 accepted · 0 rejected · Not ready: the plan still lacks 1 thing (x)."]

@@ -159,6 +159,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return False
         return True
 
+    def _drain(self) -> None:
+        """Read the request's body before a refusal is sent: a 401 / 403 sent with the body unread aborts the client's
+        connection on Windows (it sees a reset, not the answer), and a kept connection reads the body as its next request."""
+        try:
+            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4_000_000))
+        except Exception:
+            pass
+
     def _guard(self, query_token: bool = False) -> bool:
         """Loopback peer and Host, own Origin (when one is sent), the launch token. `query_token` (3.3.13.0 R2, a
         GET of a pack's routes: an iframe or an image sends no header) takes that pack's key from `?k=` instead
@@ -167,6 +175,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return False
         origin = self.headers.get("Origin")
         if origin and origin not in self._own_origin():
+            self._drain()
             self._json(403, {"error": "foreign origin"})
             return False
         auth = self.headers.get("Authorization", "")
@@ -176,6 +185,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if raw_key_ok(self.path, self.server.token, self.command):
                 return True
         if not presented or not hmac.compare_digest(presented, self.server.token):
+            self._drain()
             self._json(401, {"error": "missing or wrong studio token: open the URL `halo studio` printed"})
             return False
         return True
@@ -203,10 +213,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = unquote(parts.path)[len("/api/"):]
         from halo_harness.studio.owner_proof import NEEDS_OWNER, owner_ok, refused  # 3.3.14.0 R1 (#4); 3.4.1.2: every write
         if refused(self, method, path):  # but a running pack's own routes (studio/owner_proof.py PACK_PAGE)
-            try:  # read the body first: a 403 sent with the body unread aborts the client's connection on Windows
-                self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4_000_000))
-            except Exception:
-                pass
+            self._drain()
             return self._json(403, {"error": NEEDS_OWNER})
         if method == "POST" and path == "shutdown" and owner_ok(self):  # `halo studio --stop` (launch.cli_headers)
             self._json(200, {"ok": True})
