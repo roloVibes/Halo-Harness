@@ -319,9 +319,12 @@ def test_capabilities_say_what_this_installation_can_do_now(ctx: Ctx):
             tags = [r for r in mock.requests[before:] if r.get("path") == "/api/tags"]
             ctx.check(f"on: one read of the model list per host that answers (the mock), got {len(tags)}", len(tags) == 1)
             hosts = {h["host"]: h for h in on["hosts"]["hosts"]}
-            ctx.check(f"on: mine answers, gpu-box (a dead port) is not known; got {hosts}",
-                      hosts["mine"]["answers"] is True and hosts["gpu-box"]["answers"] == "not known"
-                      and on["hosts"]["hand_outs"] == "on")
+            ctx.check(f"on: mine answers, gpu-box (a dead port) is left out with why, as halo_models says (C2-3); "
+                      f"got {hosts} {on['hosts'].get('left_out')}",
+                      hosts["mine"]["answers"] is True and "gpu-box" not in hosts
+                      and on["hosts"].get("left_out") == [{"host": "gpu-box", "why": "it did not answer"}]
+                      and on["hosts"]["hand_outs"] == "on" and "none_qualify" not in on["hosts"]
+                      and "none_answers" not in on["hosts"])
             ctx.check(f"on: the policy local on, got {on['execution_policies']}",
                       on["execution_policies"] == [{"name": "local", "enabled": True}])
             ctx.check(f"the modes that work, each with what a worker may do: {on['modes']}",
