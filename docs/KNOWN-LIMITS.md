@@ -27,6 +27,8 @@ yourself.
 
 ## Workflows and their runs
 
+- **A stop in the instant after a cost cap cut a call is reported as the cap.** The run ends either way and is not a
+  success either way; only the reason it gives is the cap's, not "stopped by you".
 - **A step's agent cannot ask you anything during a run.** A command it would ask about is refused. The only way to
   allow commands is command consent, given before the run (`--allow-commands`, or the ticks in Studio's Run it).
   Studio has no permission prompts for a running workflow.

@@ -163,8 +163,10 @@ Only a success is drawn done (green). `halo workflows run` exits with one of fou
   agent that answered it were refused) leaves the task not known, so it gives 2
 - **3** it ran to its end and its task was met or it has no check, but a refused call blocked a step
 
-Before the command is reached, Halo's own start-up exits 2 with one line when Halo's own folder cannot be read,
-written or made: no run existed then.
+Halo's own errors also exit 2, each with one line and without a run's end words: before the command is reached,
+when Halo's own folder cannot be read, written or made (no run existed then); and while a command runs, when a file
+of Halo's own cannot be read or written or a setting cannot be saved. A run that ran to its end always prints its
+end words as its last line.
 
 A stop from the keyboard (Ctrl+C; Ctrl+Break too on Windows) while `halo workflows run` runs ends the run as `stopped by
 you`, which did not run to its end and gives **1**, with its receipt written and printed in the same words as every other

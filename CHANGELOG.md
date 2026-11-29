@@ -50,10 +50,15 @@ two faults found by running Halo for real. No new capability.
   exit code and no receipt (seen on 3.6.0.32 in a real terminal on Windows). Now what the run started is ended, its
   receipt is written and printed in the same words as every other end (`stopped by you`), and it exits 1, as the
   exit codes say. A second Ctrl+C while it ends ends it at once, still with 1 and no traceback. Ctrl+Break on
-  Windows is taken the same way. `halo workflows try` stops its throwaway run the way Studio's Stop does.
+  Windows is taken the same way. `halo workflows try` stops its throwaway run the way Studio's Stop does, and a
+  stopped Try it says the same end words, in the terminal and in Studio's head.
 - **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
-  answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction.
-- The exit codes of `halo workflows run` are written in one place and printed and documented from it, word for word.
+  answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
+  cost cap ended still says the cap, as before.
+- **A usage error of `halo workflows run` or `try` exits 1** (it could not start). It gave 2, the code of a run that
+  ran to its end with its task not met.
+- The exit codes of `halo workflows run` are written in one place and printed and documented from it, word for word,
+  with one sentence on when Halo's own errors (its folder, a file of its own) give 2 without a run's end words.
 
 ### Corrected in the README, the docs and the earlier notes
 

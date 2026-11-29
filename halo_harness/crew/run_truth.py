@@ -222,8 +222,10 @@ EXIT_MEANINGS = (
     (3, "it ran to its end and its task was met or it has no check, but a refused call blocked a step"),
 )
 # R-S4: the one code Halo's own start-up gives before the command is reached (cli.py main: state_home.problem)
-EXIT_BEFORE = ("Before the command is reached, Halo's own start-up exits 2 with one line when Halo's own folder cannot "
-               "be read, written or made: no run existed then.")
+EXIT_BEFORE = ("Halo's own errors also exit 2, each with one line and without a run's end words: before the command is "
+               "reached, when Halo's own folder cannot be read, written or made (no run existed then); and while a "
+               "command runs, when a file of Halo's own cannot be read or written or a setting cannot be saved. A run "
+               "that ran to its end always prints its end words as its last line.")
 EXIT_CODES = "exit codes: " + "; ".join(f"{c} {m}" for c, m in EXIT_MEANINGS) + ". " + EXIT_BEFORE
 
 
