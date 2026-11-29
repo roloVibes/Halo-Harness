@@ -8,6 +8,45 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.29] - unreleased
+
+From a finished plan to a workflow: Plan a project now makes the workflow that builds the plan, for you to apply.
+
+### Added
+
+- **Make a workflow from this plan** (Studio, Agents -> 2 · Workflows, on a finished plan in a trusted project).
+  One press shows one preview where the questions were: a new workflow of yours named `plan-<the plan's name>`,
+  a step per task of the plan in the plan's order, then review and test. The press costs nothing (no model is
+  called) and writes nothing. It is the builder's own preview: a tick per line, **Apply** writes the workflow
+  to your workflows, the receipt has **Undo**, which removes it again.
+- **The shape of that workflow.** Each task's step is done by the agent named coder, gets the task's title,
+  its files and its check, hands on the diff and the result of the check, and repeats until that check holds,
+  at most three times (a task with no check runs once, and its line says so). Then the two steps of the
+  `review` workflow that ships with Halo. No new agent is made: a step uses this project's or your agent of
+  that name when there is one, else the one that ships with Halo. One run may spend at most $2.00 (ask the
+  builder to change that), and a run changes this project's files.
+- **A run knows the plan.** The workflow's own line names the plan and where its `plan.md` is, and that line
+  reaches every step's first request: each agent is told to read the plan first, wherever the workflow runs
+  (Run it, a box on a map). Once the workflow is made, the plan offers **Run it**, which opens the page's Run it
+  form with the task filled; nothing starts until you press Run there. **Open its form** opens the workflow.
+- A plan's workflow is not made twice: when it exists the button gives way to Run it. What Apply answers (a
+  preview that is gone after Studio started again, a line that was skipped) is said under the plan's own
+  preview. Another plan opened meanwhile shows nothing of this one's preview.
+- Refused with one line each: a plan that is not finished, a plan with no task, a plan kept in Halo's home
+  (Studio in your home folder or a folder you have not trusted: there is no project for a run to build in).
+- `docs/PLANNER.md` gained "From a plan to a workflow"; the real-use check's `plan` step now goes on to the
+  setup, Apply, a run whose first request names the plan, and Undo.
+
+### Not in this release
+
+- The plan's review by two independent readers before it reads "ready", roles and a model per role proposed by
+  a model, lines on a map, reading your project. What an ordinary session's model is sent does not change.
+
+### Not verified in the making
+
+- No run of a made workflow on a real model (the checks use the stand-in provider); no planner turn on a real
+  LOCAL model (the build machine's Ollama was not running). The page was driven in headless Chrome on Linux only.
+
 ## [3.6.0.28] - 2026-11-28
 
 Plan a project: Studio asks you about a project a few questions at a time and writes the plan beside the talk.
