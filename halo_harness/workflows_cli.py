@@ -120,7 +120,8 @@ def cmd_workflows(argv) -> int:
     if args.cmd == "run":
         from halo_harness.crew import run_consent
         allow = run_consent.split(getattr(args, "allow_commands", None))
-        bad = run_consent.problems(allow, wf, agents)
+        bad = ([run_consent.NO_NAMES] if getattr(args, "allow_commands", None) is not None and not allow
+               else run_consent.problems(allow, wf, agents))
         if bad:  # before anything runs
             print(f"halo workflows run: --allow-commands: {bad[0]}", file=sys.stderr)
             return 1

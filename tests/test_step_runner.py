@@ -359,10 +359,12 @@ def test_the_runs_outcome_rule(ctx: Ctx):
 @test
 def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
     """Ruling 3: every refused call is recorded (step, round, agent, tool, why) from the facts, whatever the agent
-    said (the fake's replies never mention one); recovered when a later round ran, or a call of the same kind ran to
-    its end after it in the deciding round (also in its check); else blocking. Wrong builds caught: any refusal made
-    fatal, a refusal recovered by a call of another kind, a later round not counted, a refusal the agent never named
-    not counted."""
+    said (the fake's replies never mention one); recovered ONLY when, later in the same step (the same round after it,
+    or a later round, its check included), a call of the same kind ran to its end; else blocking -- a later round that
+    ran nothing of that kind does not recover it (the coordinator's ruling after the check: "recovered means the
+    refused thing later HAPPENED"). Wrong builds caught: any refusal made fatal, a refusal recovered by a call of
+    another kind, recovered because a later round merely ran, a later round's command not counted, a refusal the agent
+    never named not counted."""
     from halo_harness.crew import run_truth as T
     shapes = [  # (name, yes_at, facts(n, is_check), want [(round, tool, kind)], success, exit)
         ("a later round of the step ran", 2, lambda n, c: [no("Bash")] if n == 1 else [ran("Bash")] if not c else [],
@@ -377,6 +379,13 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
          [(1, "Bash", "blocking")], False, 3),
         ("a refused change, a change after it", 1, lambda n, c: [no("Write"), ran("Edit")] if not c else [],
          [(1, "Write", "recovered")], True, 0),
+        # the repair after the check (R-N2): a later round that ran nothing of the kind does not recover it
+        ("a later round ran nothing, its check said yes", 2, lambda n, c: [no("Bash")] if n == 1 and not c else [],
+         [(1, "Bash", "blocking")], False, 3),
+        ("a later round ran only a change", 2, lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Edit")] if not c else [],
+         [(1, "Bash", "blocking")], False, 3),
+        ("a command ran in a later round's check", 2, lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash")] if c and n == 4 else [],
+         [(1, "Bash", "recovered")], True, 0),
     ]
     for name, yes_at, facts, want, ok, code in shapes:
         res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=yes_at, facts=facts)))

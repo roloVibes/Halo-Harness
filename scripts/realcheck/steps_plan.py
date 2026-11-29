@@ -16,7 +16,7 @@ calls it (studio/launch.api_call: the token and the owner proof of the private s
       plan.md ("Read the plan first: <its absolute path>"); 3.6.0.32 R: its steps' coder is sent the coder's own
       instructions (never the lineup's planner card), each step's Bash call (fakes.py SETUP_CMD) is refused, and the
       session's record says it ran to its end, its task met (self-reported), NOT a success (the refusals block); a
-      second run with every asking agent ticked (POST crew/run allow_commands, the session at auto) runs the command
+      second run with every asking agent ticked (POST crew/run allow_commands, the home's own mode) runs the command
       (its file is made) and is a success
   (7) Undo through builder/undo: the workflow's file is gone; nothing is left running once Studio ends
   (8) 3.6.0.30 P3: Review this plan (POST planner/plan/<name>/review): the stand-in sees two requests (the architect's
@@ -268,20 +268,12 @@ def _truth_runs(ctx, h, wf: str, name: str, first, sid: str, ev: dict, bad: list
     made = h.proj / "rc-setuprun.txt"
     if made.exists():
         bad.append("(6) a refused command ran: rc-setuprun.txt was made")
-    cfg = h.state / "config.json"
-    was = cfg.read_text(encoding="utf-8") if cfg.is_file() else None
-    try:
-        conf = json.loads(was) if was else {}
-        cfg.write_text(json.dumps({**conf, "permission_mode": "auto"}), encoding="utf-8")  # the owner's boxes run auto
-        asks = (_api(h, "GET", f"crew/run-asks/{wf}")[1] or {}).get("asks") or []
-        status, run = _api(h, "POST", "crew/run", {"name": wf, "task": f"{RUN_MARK} build the plan {name} again",
-                                                   "allow_commands": asks})
-        row = _receipt(h, str(run.get("session_id") or "")) if status == 202 else {}
-    finally:
-        if was is None:
-            cfg.unlink(missing_ok=True)
-        else:
-            cfg.write_text(was, encoding="utf-8")
+    # the repair after the coordinator's run: at the home's own mode (no permission setting: `default`, where the
+    # session itself asks before commands), never a wider one written for the test
+    asks = (_api(h, "GET", f"crew/run-asks/{wf}")[1] or {}).get("asks") or []
+    status, run = _api(h, "POST", "crew/run", {"name": wf, "task": f"{RUN_MARK} build the plan {name} again",
+                                               "allow_commands": asks})
+    row = _receipt(h, str(run.get("session_id") or "")) if status == 202 else {}
     steps = row.get("steps") or []
     ev["consent"] = [status, asks, row.get("success"), row.get("consent"), row.get("commands"),
                      sum(int(s.get("consented") or 0) for s in steps), made.exists()]

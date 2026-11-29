@@ -30,7 +30,8 @@ halo workflows run my-review "review it" --allow-commands tester   # tester runs
 and exits **0** for a success, **1** when it did not run to its end, **2** when it ran to its end and its task is not
 met or not known, **3** when its task is met (or it has no check) but a refused call blocked a step.
 `--allow-commands` names agents of this workflow that run commands without asking you, for this run only (off by
-default; a name not of the workflow, or an agent with no command tool, is an error before anything runs); a deny rule,
+default; a name not of the workflow, an agent with no command tool, or the option with no name at all, is an error
+before anything runs); a deny rule,
 an ask rule of yours and every other limit still hold, and a command can reach outside the folder it runs in
 ([what it allows](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
 

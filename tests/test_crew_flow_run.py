@@ -591,9 +591,10 @@ def test_a_models_workflow_call_cannot_grant_consent(ctx: Ctx):
 @test
 def test_consent_changes_only_an_ask_of_the_agents_own_careful_mode(ctx: Ctx):
     """Ruling 7, at the ask point (crew/run_consent.lift) with the real permission engine: a child at acceptEdits (the
-    agent's ask-commands) under a session at auto. Lifted: a plain command call the session's mode allows. Unchanged
-    (each is a restriction in notes-R.md's table): a deny rule, an explicit ask rule, a Read-denied path a command
-    reaches, an Edit-denied path a redirect writes, a session whose own mode asks (default), plan mode, a change of an
+    agent's ask-commands) under a session at auto. Lifted: a plain command call asked about by a mode (the agent's, or
+    the session's own: a child at default under a session at default). Unchanged (each is a restriction in notes-R.md's
+    table): a deny rule, an explicit ask rule, a Read-denied path a command reaches, an Edit-denied path a redirect
+    writes, plan mode, a change of an
     agent that asks before changes, WebFetch (the network: not a command), a call with no grant or after the run, and
     the engine's mode is never widened. Wrong builds caught: lifting by mode alone (bypassPermissions/auto for the
     child), lifting any ask, lifting a rule's ask."""
@@ -630,13 +631,16 @@ def test_consent_changes_only_an_ask_of_the_agents_own_careful_mode(ctx: Ctx):
         d, got, _m, _u = case("acceptEdits", "auto", "Bash", echo, print_mode=False)
         ctx.check(f"lifted in a session that would show the ask (not print mode) too, got {d.action} -> {got.action}",
                   d.action == "ask" and got.action == "allow")
+        d, got, mode, used = case("default", "default", "Bash", echo)
+        ctx.check(f"lifted in a session whose own mode asks (default; the repair after the coordinator's run), got "
+                  f"{d.action}/{d.mode_ask} -> {got.action}; the child's mode stays {mode}",
+                  d.mode_ask and got.action == "allow" and used == 1 and mode == "default")
         (tmp / "secret.txt").write_text("s", encoding="utf-8")
         for name, args, kw in (
                 ("a deny rule", ("acceptEdits", "auto", "Bash", {"command": "echo hi"}), {"deny": ["Bash(echo:*)"]}),
                 ("an explicit ask rule of the person's", ("acceptEdits", "auto", "Bash", {"command": "echo hi"}), {"ask": ["Bash(echo:*)"]}),
                 ("a Read-denied path a command reaches", ("acceptEdits", "auto", "Bash", {"command": "cat secret.txt"}), {"deny": ["Read(secret.txt)"]}),
                 ("an Edit-denied path a redirect writes", ("acceptEdits", "auto", "Bash", {"command": "echo x > locked.txt"}), {"deny": ["Edit(locked.txt)"]}),
-                ("a session whose own mode asks", ("acceptEdits", "default", "Bash", echo), {}),
                 ("plan mode", ("acceptEdits", "plan", "Bash", echo), {}),
                 ("a change of an agent that asks before changes", ("default", "auto", "Write", {"file_path": str(tmp / "a.txt"), "content": "x"}), {}),
                 ("the network (WebFetch is not a command)", ("acceptEdits", "auto", "WebFetch", {"url": "https://example.com", "prompt": "x"}), {}),

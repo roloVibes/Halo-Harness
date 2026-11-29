@@ -9,8 +9,10 @@ owner's priority 1; docs/STUDIO-workflows.md "How a run ended, and whether it di
 
 With them, FACTS read from each child's own record (its session log, `permission_denials` when the log cannot be read),
 never from an agent's words: the commands that ran to their end in the round that decided each step (its last round),
-and every refused call -- `recovered` when a later round of its step ran, or a call of the same kind (a command for a
-command, a change for a change) by the same agent ran to its end after it in the deciding round; else `blocking`.
+and every refused call -- `recovered` ONLY when the refused thing later happened in its step: a call of the same kind (a
+command for a command, a change for a change) ran to its end after it, by the same agent in the same round or by any
+agent of the step in a later round (its check included); else `blocking`. A later round that ran nothing of that kind
+recovers nothing.
 
 A run is a success ONLY when it ran to its end, its outcome is met or no check, and no blocking refusal stands (the
 owner: "Determine success from satisfied acceptance criteria, required verification and unresolved blocking
@@ -86,6 +88,7 @@ def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
     rec["verification"] = "self-reported" if rec["outcome"] in ("met", "not met") else "none"
     last = max(rounds) if rounds else 0
     refused: list = []
+    ran_in = {rnd: {e["kind"] for _a, c in rounds[rnd] for e in getattr(c, "facts", None) or [] if e["ran"]} for rnd in rounds}
     for rnd in sorted(rounds):
         by_agent: dict = {}
         for agent, call in rounds[rnd]:
@@ -94,9 +97,12 @@ def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
             for j, e in enumerate(events):
                 if e["ran"]:
                     continue
-                later = any(x["ran"] and x["kind"] == e["kind"] for x in events[j + 1:])
+                # recovered ONLY when the refused thing later happened in this step: a call of its kind ran to its end
+                # after it (the same agent, same round: parallel agents have no order) or in any later round
+                later = (any(x["ran"] and x["kind"] == e["kind"] for x in events[j + 1:])
+                         or any(e["kind"] in ran_in[r] for r in rounds if r > rnd))
                 refused.append({"round": rnd, "agent": agent, "tool": e["tool"], "why": e["why"],
-                                "kind": "recovered" if rnd != last or later else "blocking"})
+                                "kind": "recovered" if later else "blocking"})
     calls = rounds.get(last) or []
     rec["commands"] = sum(1 for _a, c in calls for e in getattr(c, "facts", None) or [] if e["ran"] and e["kind"] == "command")
     rec["consented"] = sum(int(getattr(c, "consented", 0) or 0) for _a, c in calls)

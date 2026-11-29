@@ -159,7 +159,7 @@ def _run_target(inner, runtime, mc, h: dict, task: str, files, tool_id: str, pro
         from halo_harness.crew.runner_session import run_workflow
         res, text = run_workflow(runtime, wf, prompt, cwd=getattr(runtime.parent, "cwd", None), tool_id=tool_id, files=files,
                                  spawn=inner, emit=map_events.step_emit(runtime, mc, h["box"], h["name"]), crew=(mc, h["box"]))
-        return text, res.state == "failed"
+        return text, not res.success  # R: an error for main and the map unless it is a success (crew/run_truth.py)
     named = copy.copy(runtime)  # R ruling 1: the map's own hop to a saved agent is that agent, never routed by words
     named.named_agent = h["name"]
     _ev, tr = inner(runtime=named, tool_id=tool_id, tool_input={"subagent_type": h["name"], "description": f"{h['name']}: {task[:40]}",

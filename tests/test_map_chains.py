@@ -139,6 +139,44 @@ def test_the_session_cap_stops_hand_offs(ctx: Ctx):
         ctx.check("the next hand-off is one plain line", again.is_error and "no more hand-offs this session" in str(again.content))
 
 
+CHECKED = """format: map/1
+name: chain
+boxes:
+- {id: chk, workflow: chk}
+- {id: code, agent: coder}
+lines:
+- {from: main, to: chk, when: always}
+- {from: chk, to: code, when: always}
+caps: {session_usd: 1.0}
+"""
+
+
+@test
+def test_a_workflow_box_whose_run_is_not_a_success_is_an_error_and_the_chain_stops(ctx: Ctx):
+    """R-S1 (package R's repair): a workflow box the map's own chain runs, whose run ran to its end but is NOT a success
+    (its check never said yes: task not met), is an error for main and the map: the tool result is an error, its hop
+    ends with error true, and the chain does not follow to the next box as if it ran fine. Red on c2c24a75: is_error
+    False (only a FAILED run was an error) and coder ran. Wrong build caught: "failed" read as the only bad end."""
+    import yaml
+    from halo_harness.crew import store
+    with PacksHome() as h:
+        p = store.path_for("workflow", "chk")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(yaml.safe_dump({"format": "workflow/1", "name": "chk", "for": "Make it, checked.", "steps": [
+            {"name": "Make", "agents": ["coder"], "gets": "the task", "hands": "the diff",
+             "repeat": {"until": "the tests pass", "max": 1}}]}, sort_keys=False), encoding="utf-8")
+        rt, calls = runtime(h, CHECKED), []
+        res = flow(rt, fake(calls), "fix the retry in client.py")
+        text = str(res.content)
+        ends = [d for k, _a, d in rt.frames if k == "map_hop" and d.get("state") == "end"]
+        ctx.check(f"the run is not a success and says so: {text[:400]!r}",
+                  "crew workflow chk · ran on the step runner · ran to its end · task: not met" in text and "not a success" in text)
+        ctx.check(f"an error for main, and the hop ends as an error: {res.is_error} {[(d.get('to'), d.get('error')) for d in ends]}",
+                  res.is_error is True and ends and ends[0].get("to") == "chk" and ends[0].get("error") is True)
+        ctx.check(f"the chain did not follow to the next box: {[c['who'] for c in calls]} {rt.team_control.fired}",
+                  [f["line"] for f in rt.team_control.fired] == ["main -> chk"] and "line chk -> code" not in text)
+
+
 def spawning(calls: list, rt):
     """A fake spawn that adds the child's row and hands the child to `on_child` (as run_agent_call does)."""
     from halo_harness.agent.agent_registry import tree_for

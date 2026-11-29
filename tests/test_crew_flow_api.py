@@ -294,6 +294,21 @@ def test_run_its_consent_fields_and_the_routes_list(ctx: Ctx):
         lines = [str((getattr(e, "data", None) or {}).get("text")) for e in said if getattr(e, "kind", "") == "notification"]
         ctx.check(f"the line before step 1 is a notification first, got {lines[:1]}",
                   lines and lines[0].startswith("Consent for this run: maker may run commands without asking."))
+        # R-N3: the session's own --workflow-allow-commands checks the names as `halo workflows run` does: a name not of
+        # the workflow, or one with no command tool -- the run does not start, one plain line (red on c2c24a75: it ran)
+        for allow, want in ((["nobody"], "workflow ship did not run: --workflow-allow-commands: nobody is not an agent of the workflow ship"),
+                            (["looker"], "workflow ship did not run: --workflow-allow-commands: looker has no command tool")):
+            held.clear()
+            said = []
+            old, W.SPAWN = W.SPAWN, spawn
+            try:
+                flow_run.pump(sess, {"name": "ship", "task": "fix it", "allow": allow}, said.append)
+            finally:
+                W.SPAWN = old
+            lines = [(str((getattr(e, "data", None) or {}).get("text")), (getattr(e, "data", None) or {}).get("level"))
+                     for e in said if getattr(e, "kind", "") == "notification"]
+            ctx.check(f"the session's {allow}: one error line, nothing ran; got {lines} {held}",
+                      held == [] and len(lines) == 1 and lines[0][0].startswith(want) and lines[0][1] == "error")
 
 
 @test

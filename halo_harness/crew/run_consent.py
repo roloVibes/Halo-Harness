@@ -13,13 +13,13 @@ calls, a map's own call, Try it and a pack's run never do (a model cannot grant 
     Grant                   what ONE child of a consented agent holds (`child._run_consent`, set when the step runner
                             starts it): a helper that child starts is a new session and holds none
     lift(session, name, tool_input, tool, decision) -> Decision
-                            the ONLY thing consent changes: at the ask point of that child's call, a COMMAND call
-                            (Bash, PowerShell) that the permission engine asked about ONLY because of the agent's own
-                            careful mode (a mode-table ask, `Decision.mode_ask`) is allowed when the session's own mode
-                            would allow the very same call (an engine copy at the session's mode decides it, with every
-                            rule, path rule and guard of the child's). Anything else comes back unchanged: a deny rule,
-                            an explicit ask rule (asked, so in a run refused), a Read/Edit path rule a command reaches,
-                            plan mode, a session whose own mode asks, a change (Edit/Write) of an agent that asks before
+                            the ONLY thing consent changes: the person's own answer, given before the run, to the ask a
+                            command of that agent raises in it. At the ask point of that child's call, a COMMAND call
+                            (Bash, PowerShell) whose decision is an ask MADE BY A PERMISSION MODE (the agent's careful
+                            mode or the session's own, whichever the child runs at: `Decision.mode_ask`, no rule
+                            matched) is allowed, whatever the session's mode is. Anything else comes back unchanged: a
+                            deny rule, an explicit ask rule (asked, so in a run refused), a Read/Edit path rule a command
+                            reaches, plan mode (a deny of its own), a change (Edit/Write) of an agent that asks before
                             changes, a tool the agent does not have (never reaches here). No wider mode is ever given.
     problems(names, wf, agents) -> [line]   a name not of this workflow, or an agent with no command tool
     line(consented, asking) -> str          the one plain line said before the first step
@@ -27,7 +27,6 @@ calls, a map's own call, Try it and a pack's run never do (a model cannot grant 
 
 from __future__ import annotations
 
-import copy
 import threading
 from typing import Optional
 
@@ -67,19 +66,6 @@ def lift(session, name: str, tool_input, tool, decision):
     if (grant is None or not grant.live() or name not in COMMAND_TOOLS or not getattr(decision, "mode_ask", False)
             or getattr(decision, "matched_rule", None) is not None):
         return decision
-    engine = getattr(session, "permission_engine", None)
-    ref = getattr(engine, "_parent_engine", None)
-    parent = ref() if ref is not None else None
-    if engine is None or parent is None:
-        return decision
-    probe = copy.copy(engine)  # the child's own rules, paths and guards, at the session's own mode
-    probe.mode = parent.mode
-    try:
-        again = probe.decide(name, dict(tool_input or {}), tool)
-    except Exception:
-        return decision
-    if again.action != "allow":
-        return decision
     from halo_harness.permissions import Decision
     grant.count()
     return Decision("allow", f"you let {grant.agent} run commands without asking, for this run only", source="consent")
@@ -88,6 +74,21 @@ def lift(session, name: str, tool_input, tool, decision):
 def has_commands(raw: dict) -> bool:
     from halo_harness.crew.spec import tools_of
     return any(t in COMMAND_TOOLS for t in tools_of(raw)[0])
+
+
+NO_NAMES = "it names no agent (name them, comma-separated: --allow-commands coder,tester)"
+
+
+def session_problems(name: str, names, cwd) -> "list[str]":
+    """A session's own `--workflow-allow-commands` (crew/flow_run.py): the names checked as `halo workflows run` checks
+    them, against the workflow the session would run; [] when it has no such workflow (the run says so itself)."""
+    from halo_harness.crew import flow_door, store
+    wf = flow_door.named(name, cwd)
+    if wf is None:
+        return []
+    wf = store.clean(wf)
+    mine = {a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []}
+    return problems(names, wf, {n: store.clean(store.load("agent", n, cwd=cwd) or {}) for n in mine})
 
 
 def problems(names, wf: dict, agents: dict) -> "list[str]":
