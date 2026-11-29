@@ -336,10 +336,10 @@ def test_plan_a_project_a_finished_plan_becomes_a_workflow_in_the_planners_colum
     o2 = got.get("other") or {}
     ctx.check(f"another plan opened while this one's preview is held: none of it there, its own button pressable, got {o2}",
               o2.get("preview") is False and o2.get("receipt") is False and o2.get("off") is False and o2.get("wf") == "plan-second-plan"
-              and got.get("back") is True)
+              and got.get("setup_back") is True)
     ctx.check(f"the preview gone on the server: Apply's line in the plan's row, the preview kept to Discard, got {got.get('gone')!r}",
               (got.get("gone") or "").startswith("nothing to apply") and got.get("gone_preview") is True)
-    s = got.get("still") or {}
+    s = got.get("setup_still") or {}
     ctx.check(f"the row's first button held still while the preview and the made plan landed, got {s}", s.get("moved") == [] and s.get("measured", {}).get("first"))
 
 

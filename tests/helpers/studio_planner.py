@@ -318,7 +318,7 @@ def setup(c, rig, fake) -> dict:
                         f" off: {t('plan-setup-btn')}.disabled, wf: {t('plan-setup')}.dataset.workflow}})")
     click(c, f"document.querySelector('[data-testid=plan-row][data-name=\"{name}\"]')")
     c.wait(f"{PL}?.dataset.plan === '{name}' && !!{PL}.querySelector('[data-testid=builder-preview]')", 30)
-    out["back"] = True
+    out["setup_back"] = True
     from halo_harness.crew import builder
     builder.forget(rig.state, CID)  # what a Studio started again holds for it: nothing
     click(c, f"{PL}.querySelector('[data-testid=builder-apply]')")
@@ -330,7 +330,7 @@ def setup(c, rig, fake) -> dict:
     for i, r in enumerate(rows[1:], 1):
         if r.get("row") != rows[0].get("row") or r.get("first") != rows[0].get("first"):
             moved.append(f"{['the preview landed', 'made'][i - 1]}: {rows[0]} -> {r}")
-    out["still"] = {"moved": moved, "measured": rows[0]}
+    out["setup_still"] = {"moved": moved, "measured": rows[0]}
     return out
 
 
