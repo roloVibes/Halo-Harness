@@ -306,6 +306,10 @@ class AgentRuntime:
     # changes for them. Copied onto every descendant's own nested
     # AgentRuntime by `_build_child_session`, same as role_table above.
     team_control: Optional[object] = None
+    # 3.6.0.32 R ruling 1: the saved agent the caller names for THIS call (the step runner, a map's own hop): a call
+    # for it is that agent, never routed by a lineup's words. Set only on the runtime copy such a caller makes (a
+    # model's Agent call cannot set it); never copied onto a child's own runtime.
+    named_agent: Optional[str] = None
     tasks: dict = field(default_factory=dict)        # task_id -> {"child_session_id", "spec_name", "cwd"}
     lock: "threading.Lock" = field(default_factory=threading.Lock)
     # H9 whole-tree review finding 27 (task-map persistence half): flips
@@ -1890,7 +1894,8 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
     team_stage = None
     routed = None  # 3.6.0.15 OP2 O2-1: (word, card) when the team routed this call; the child's row says so
     if team_control is not None:
-        team_kind, team_target = team_control.route_call(tool_input, description)
+        team_kind, team_target = ((None, None) if getattr(runtime, "named_agent", None) == subagent_type  # R ruling 1
+                                  else team_control.route_call(tool_input, description))
         if team_target and not role_override:
             routed = (team_kind, team_target)
             # The routed target is one of THIS team's aliases/roles (the

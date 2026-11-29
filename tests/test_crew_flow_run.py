@@ -265,6 +265,72 @@ def test_the_docs_table_counts_steps_and_checks_not_model_calls(ctx: Ctx):
     ctx.check(f"each new row's number is the counted one: {rows}", all(rows.get(n) == str(v) for n, v in SHAPES.items()))
 
 
+# --- package R ruling 1: the agent the workflow names. A session's lineup (every session has one: the plain lineup of
+# templates/crew/plain/session.yaml routes the word "plan" to its planner card) never routes a call the step runner
+# makes for a saved agent, whatever the words of its request: demonstration 3's `plan-<name>` workflow ran its coder as
+# the planner ("my role here is planner") in 17 of 19 rounds.
+
+PLAN_X = {"format": "workflow/1", "name": "plan-x", "for": "Build the plan.",
+          "steps": [{"name": "Build", "agents": ["coder"], "gets": "the task", "hands": "what it changed"}]}
+PLANNER_CARD = "You are the planner of Halo's auto lineup"
+
+
+def put(rig, kind: str, body: dict) -> Path:
+    """One file of yours in the rig's home (~/.halo/crew/<kind>s/<name>.yaml)."""
+    import yaml
+    folder = rig.state / "crew" / f"{kind}s"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{body['name']}.yaml"
+    path.write_text(yaml.safe_dump(body, sort_keys=False), encoding="utf-8")
+    return path
+
+
+@test
+def test_a_steps_coder_runs_as_the_coder_whatever_the_words_of_its_request(ctx: Ctx):
+    """Ruling 1: `plan-x` (a coder step, its request "Build the plan. Read the plan first.") run with `halo workflows
+    run`: the coder is SENT the coder's own instructions and never the planner card's text or the lineup's role; the
+    lineup routed nothing (its mark is never set). A wrong build that turns it green: none that still routes by words."""
+    from halo_harness.agent import subagent
+    from halo_harness.workflows_cli import cmd_workflows
+    from tests.helpers.crew_rig import CrewRig
+    from tests.helpers.mock_openai import SCENARIOS
+    from tests.test_crew_own_copy import _cli
+    routed: list = []
+    real = subagent._agent_tree.mark_routed
+    subagent._agent_tree.mark_routed = lambda parent, aid, word, card: routed.append((word, card))
+    try:
+        with CrewRig() as rig:
+            put(rig, "workflow", PLAN_X)
+            seen: list = []
+            SCENARIOS["crew-try"] = _responder(seen, 0)
+            rc, out, err = _cli(cmd_workflows, ["run", "plan-x", "Build the plan. Read the plan first."], rig.proj)
+            step = [s for s in seen if 'working on step 1 "Build"' in s[1]]
+            system = step[0][0] if step else ""
+            ctx.check(f"the step's coder was asked, got {len(step)} request(s), rc {rc}\n{out[-600:]}\n{err[-400:]}", len(step) == 1)
+            ctx.check(f"it is sent the coder's instructions, not the planner card's: {system[-700:]!r}",
+                      _who(system) == "coder" and PLANNER_CARD not in system and "## How this team works" not in system)
+            ctx.check(f"the lineup routed nothing: {routed}", routed == [])
+    finally:
+        subagent._agent_tree.mark_routed = real
+
+
+@test
+def test_mains_own_agent_call_is_still_routed_by_its_words(ctx: Ctx):
+    """MUST NOT CHANGE: main's own Agent call naming coder with "plan" in its words is routed as today (the planner
+    card), and a step runner's runtime copy names its agent only on that copy (the session's runtime names none)."""
+    import copy
+    from halo_harness.agent.subagent import AgentRuntime
+    from halo_harness.crew.plain import load
+    plain = load()
+    ctx.check("the plain lineup routes 'plan' to planner (the words main's call is routed by)",
+              plain.route_call({"prompt": "Build the plan."}, "plan-x step 1: coder") == ("plan", "planner"))
+    rt = AgentRuntime(parent=None)
+    named = copy.copy(rt)
+    named.named_agent = "coder"
+    ctx.check(f"the session's runtime names no agent, its copy does: {rt.named_agent!r} {named.named_agent!r}",
+              rt.named_agent is None and named.named_agent == "coder")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

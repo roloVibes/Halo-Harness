@@ -55,6 +55,7 @@ class SessionBackend:
             self._specs[name] = agent_spec({k: v for k, v in raw.items() if not str(k).startswith("_")}, source="crew:workflow")
             rt = copy.copy(self.runtime)
             rt.agents = {**(getattr(self.runtime, "agents", None) or {}), **self._specs}
+            rt.named_agent = name  # R ruling 1: the agent the workflow names, never routed by the request's words
             self._n += 1
             n = self._n
         return rt, n
