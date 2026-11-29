@@ -32,9 +32,11 @@ def pump(session, data: dict, out) -> None:
     session._busy.set()  # noqa: SLF001  (as /compact's pump: Studio and the terminal see the session busy)
     out(session.status_event())
     try:
-        from halo_harness.crew.run_consent import Consent, session_problems, split
+        from halo_harness.crew.run_consent import NO_NAMES, Consent, session_problems, split
         allow = split(data.get("allow"))  # R: Studio's Run it ticks, from the session's argv; in this run's memory only
         bad = session_problems(name, allow, getattr(session, "cwd", None)) if allow else []
+        if data.get("allow") is not None and not allow:  # R2-S2: the option given with no name, as the terminal's
+            bad = [NO_NAMES.replace("--allow-commands", "--workflow-allow-commands")]
         if bad:  # R-N3: checked as `halo workflows run` checks them; a bad name: the run does not start
             out(events.notification(f"workflow {name} did not run: --workflow-allow-commands: {bad[0]}", level="error"))
             return

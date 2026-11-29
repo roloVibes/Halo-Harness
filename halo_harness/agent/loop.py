@@ -6647,6 +6647,7 @@ class Session:
                 decision = _policy_gate.decide(self, item, name, tool_input, tool)
             if pre_outcome.blocked:
                 item["text"] = f"Blocked by a PreToolUse hook: {pre_outcome.block_reason or 'blocked'}"
+                item["denied_by"] = "hook"
                 item["permission_denial"] = {"tool_name": name, "tool_input": tool_input,
                                               "reason": pre_outcome.block_reason or "blocked by a PreToolUse hook",
                                               "suggested_rule": None}
@@ -6658,10 +6659,10 @@ class Session:
                     decision = Decision(pre_outcome.permission_decision, reason, source="hook")
                 # "defer": leave `decision` exactly as decide() computed it.
 
-        if getattr(self, "_run_consent", None) is not None:  # 3.6.0.32 R: a workflow run's command consent (only here)
-            from halo_harness.crew.run_consent import lift as _consent_lift
-            decision = _consent_lift(self, name, tool_input, tool, decision)
+        if decision.source == "consent" and decision.action == "allow":  # 3.6.0.32 R: lifted in policy_gate, none refused it
+            self._run_consent.count()
         if decision.action == "deny":
+            item["denied_by"] = decision.source  # R2-S3: a mode, a hook or a rule (crew/run_truth.py `why_of`)
             text = _policy_gate.text(decision) or f"Permission denied: {decision.reason}"  # a pack's: its own line
             if decision.suggested_rule:
                 text += f" (suggested rule: {decision.suggested_rule})"
@@ -7094,7 +7095,7 @@ class Session:
             self.log.append_tool_result(tool_use_id=tool_id, content=text, is_error=True,
                                          tool=name, error_class=error_class,
                                          num_bytes=len(text.encode("utf-8", errors="replace")) if isinstance(text, str) else None,
-                                         policy=_policy_gate.fields(item).get("policy"))
+                                         policy=_policy_gate.fields(item).get("policy"), denied_by=item.get("denied_by"))
             yield events.Event("tool_result", {"id": tool_id, "ok": False, "summary": text, **_policy_gate.fields(item)},
                                turn=turn_no)
             if item.get("permission_denial") is not None:

@@ -257,9 +257,9 @@ def test_a_run_keeps_its_steps_and_the_next_run_takes_the_change(ctx: Ctx):
 # --- package R rulings 2 to 4: lifecycle, outcome and verification apart; refused calls recovered or blocking; success
 # and the exit codes. The facts ride on each Call as the session backend reads them from the child's own record.
 
-def ran(tool: str) -> dict:
+def ran(tool: str, ro: bool = False) -> dict:
     from halo_harness.crew.run_truth import kind_of
-    return {"kind": kind_of(tool), "tool": tool, "ran": True, "why": ""}
+    return {"kind": kind_of(tool), "tool": tool, "ran": True, "why": "", **({"ro": True} if ro else {})}
 
 
 def no(tool: str, why: str = "nobody could be asked") -> dict:
@@ -386,6 +386,12 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
          [(1, "Bash", "blocking")], False, 3),
         ("a command ran in a later round's check", 2, lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash")] if c and n == 4 else [],
          [(1, "Bash", "recovered")], True, 0),
+        # the second check (R2-M3): a command that runs in every mode (read-only) is not the refused thing happening
+        ("only a read-only command ran after it", 1, lambda n, c: [no("Bash"), ran("Bash", ro=True)] if not c else [],
+         [(1, "Bash", "blocking")], False, 3),
+        ("only a read-only command ran in a later round", 2,
+         lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash", ro=True)] if not c else [],
+         [(1, "Bash", "blocking")], False, 3),
     ]
     for name, yes_at, facts, want, ok, code in shapes:
         res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=yes_at, facts=facts)))
@@ -397,6 +403,42 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
     res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=1, facts=lambda n, c: [ran("Bash"), ran("Bash"), no("Bash")] if not c else [ran("Bash")])))
     ctx.check(f"commands that ran are counted in the deciding round (step and check), got {res.commands} {res.steps[0]['commands']}",
               res.commands == 3 and res.steps[0]["commands"] == 3)
+
+
+@test
+def test_a_childs_record_marks_read_only_and_background_commands(ctx: Ctx):
+    """R2-M3, R2-S1: the facts read from a child's session log join each result to its call's input: a Bash command the
+    engine runs in every mode (`git status`) ran but is marked read-only (it recovers no refused command); a Bash call
+    sent to the background only STARTED a shell, so it is not a command that ran to its end; a refusal says why from
+    the decision's source (a mode, a hook, a rule). Red on 011a2f82: no `ro`, the background start read as ran, every
+    refusal not asked of anybody "a rule refuses it"."""
+    import json
+    import tempfile
+    from pathlib import Path
+    from halo_harness.crew import run_truth as T
+    calls = [("c1", "Bash", {"command": "git status"}), ("c2", "Bash", {"command": "echo x > a.txt"}),
+             ("c3", "Bash", {"command": "sleep 20", "run_in_background": True}), ("c4", "Bash", {"command": "rm a.txt"}),
+             ("c5", "Bash", {"command": "rm b.txt"}), ("c6", "Bash", {"command": "rm c.txt"})]
+    rows = [{"type": "assistant", "content": [{"type": "tool_use", "id": i, "name": n, "input": a} for i, n, a in calls]},
+            {"type": "tool_result", "tool_use_id": "c1", "tool": "Bash", "content": "clean", "ms": 3},
+            {"type": "tool_result", "tool_use_id": "c2", "tool": "Bash", "content": "", "ms": 3},
+            {"type": "tool_result", "tool_use_id": "c3", "tool": "Bash", "content": "started b1", "ms": 1},
+            {"type": "tool_result", "tool_use_id": "c4", "tool": "Bash", "error_class": "denied_by_rule", "denied_by": "mode",
+             "content": "Permission denied: plan mode: this Bash command writes"},
+            {"type": "tool_result", "tool_use_id": "c5", "tool": "Bash", "error_class": "denied_by_rule", "denied_by": "hook",
+             "content": "Permission denied: the person's hook refuses every command"},
+            {"type": "tool_result", "tool_use_id": "c6", "tool": "Bash", "error_class": "denied_by_rule",
+             "denied_by": "userSettings", "content": "Permission denied: matched deny rule 'Bash(rm:*)'"}]
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "child.jsonl"
+        p.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        got = T.facts_from_log(p)
+    want = [{"kind": "command", "tool": "Bash", "ran": True, "why": "", "ro": True},
+            {"kind": "command", "tool": "Bash", "ran": True, "why": ""},
+            {"kind": "command", "tool": "Bash", "ran": False, "why": T.BY_THE_MODE},
+            {"kind": "command", "tool": "Bash", "ran": False, "why": T.BY_A_HOOK},
+            {"kind": "command", "tool": "Bash", "ran": False, "why": T.BY_A_RULE}]
+    ctx.check(f"read-only marked, the background start left out, each refusal's why; got {got}", got == want)
 
 
 @test

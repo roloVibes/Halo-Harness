@@ -168,7 +168,8 @@ class SessionLog:
     def append_tool_result(self, *, tool_use_id: str, content, is_error: bool = False,
                             tool: Optional[str] = None, error_class: Optional[str] = None,
                             ms: Optional[float] = None, num_bytes: Optional[int] = None,
-                            spilled: Optional[bool] = None, policy: Optional[dict] = None) -> dict:
+                            spilled: Optional[bool] = None, policy: Optional[dict] = None,
+                            denied_by: Optional[str] = None) -> dict:
         """H10 Part A: `tool`/`error_class`/`ms`/`num_bytes`/`spilled` are
         non-wire telemetry -- `derive_request` reconstructs a `tool_result`
         wire block from ONLY `tool_use_id`/`content`/`is_error` (see its own
@@ -191,6 +192,8 @@ class SessionLog:
             node["spilled"] = spilled
         if policy:  # 3.3.10.0 R2: the packs' verdicts on this call, `{line, verdicts}` (agent/policy_gate.py)
             node["policy"] = policy
+        if denied_by:  # 3.6.0.32 R: a refused call's decision source (mode, hook, a rule's layer); non-wire
+            node["denied_by"] = denied_by
         return self._append(node)
 
     def append_usage(self, usage: dict, cost_usd=None, *, agent_id: Optional[str] = None,

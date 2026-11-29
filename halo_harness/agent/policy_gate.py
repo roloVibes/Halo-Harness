@@ -142,6 +142,17 @@ def decide(session, item: dict, name, tool_input, tool):
     return d
 
 
+def _engine(session, engine, name, tool_input, tool):
+    """The engine's decision; under a workflow run's command consent (3.6.0.32 R, crew/run_consent.py) its mode's ask
+    answered by that consent HERE, before a pack's verdict and the person's PreToolUse hook act on it: their deny or ask
+    stands over a consented command as over any allowed call."""
+    d = engine.decide(name, tool_input, tool=tool)
+    if getattr(session, "_run_consent", None) is not None:
+        from halo_harness.crew.run_consent import lift
+        d = lift(session, name, tool_input, tool, d)
+    return d
+
+
 def _decide(session, item: dict, name, tool_input, tool):
     from halo_harness.permissions import Decision
     engine = session.permission_engine
@@ -151,7 +162,7 @@ def _decide(session, item: dict, name, tool_input, tool):
                    permission_mode=str(getattr(engine, "mode", "default"))) if pols else []
     if not asked:
         item.pop("policy", None)
-        return engine.decide(name, tool_input, tool=tool)
+        return _engine(session, engine, name, tool_input, tool)
     w, rows = _record(asked, "before")
     _keep(item, "before", rows)
     words = said(w)
@@ -159,7 +170,7 @@ def _decide(session, item: dict, name, tool_input, tool):
         return Decision("deny", words, source=w.source, permission_denial={
             "tool_name": name, "tool_input": tool_input, "reason": words, "suggested_rule": None,
             "pack": w.pack, "policy": w.policy, "rule": w.rule})
-    d = engine.decide(name, tool_input, tool=tool)
+    d = _engine(session, engine, name, tool_input, tool)
     if w.action == "ask" and d.action != "deny":
         return Decision("ask", words, source=w.source)
     return d

@@ -12,7 +12,8 @@ never from an agent's words: the commands that ran to their end in the round tha
 and every refused call -- `recovered` ONLY when the refused thing later happened in its step: a call of the same kind (a
 command for a command, a change for a change) ran to its end after it, by the same agent in the same round or by any
 agent of the step in a later round (its check included); else `blocking`. A later round that ran nothing of that kind
-recovers nothing.
+recovers nothing, and neither does a read-only command (one the engine runs in every mode: `git status` after refused
+tests is not the tests). A command sent to the background only started: it is not one that ran to its end.
 
 A run is a success ONLY when it ran to its end, its outcome is met or no check, and no blocking refusal stands (the
 owner: "Determine success from satisfied acceptance criteria, required verification and unresolved blocking
@@ -33,6 +34,8 @@ LIFE = {"done": "ran to its end", "failed": "failed", "capped": "stopped at a ca
         "skipped": "skipped", "running": "running"}
 ASKED_NOBODY = "nobody could be asked"
 BY_A_RULE = "a rule refuses it"
+BY_THE_MODE = "your session's mode refuses it"  # plan mode's ban, dontAsk's deny: no rule of the person's matched
+BY_A_HOOK = "a hook refuses it"  # the person's PreToolUse hook
 SHOWN = 3  # refused calls listed under a step; the rest are counted
 
 
@@ -40,9 +43,13 @@ def kind_of(tool: str) -> str:
     return "command" if tool in COMMAND_TOOLS else "change" if tool in CHANGE_TOOLS else str(tool or "?")
 
 
-def why_of(text: str) -> str:
+def why_of(text: str, by: str = "") -> str:
+    """Why a call was refused: nobody could be asked (an ask in a run), else by the decision's source (`by`, the
+    child's record: `denied_by`): the session's mode, a hook, or a rule (a rule's layer, a pack's policy)."""
     t = str(text or "")
-    return ASKED_NOBODY if ("interactive approval" in t or "no interactive prompt" in t) else BY_A_RULE
+    if "interactive approval" in t or "no interactive prompt" in t:
+        return ASKED_NOBODY
+    return BY_THE_MODE if by == "mode" else BY_A_HOOK if by == "hook" else BY_A_RULE
 
 
 def _text(content) -> str:
@@ -59,20 +66,36 @@ def facts_from_log(path) -> "list | None":
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
     except (OSError, TypeError, ValueError):
         return None
-    out = []
+    out, inputs = [], {}
     for ln in lines:
         try:
             row = json.loads(ln)
         except ValueError:
             continue
+        if isinstance(row, dict) and row.get("type") == "assistant" and isinstance(row.get("content"), list):
+            inputs.update({b.get("id"): b.get("input") for b in row["content"]
+                           if isinstance(b, dict) and b.get("type") == "tool_use"})
         if not isinstance(row, dict) or row.get("type") != "tool_result" or not row.get("tool"):
             continue
         tool = str(row["tool"])
+        given = inputs.get(row.get("tool_use_id"))
+        given = given if isinstance(given, dict) else {}
         if row.get("error_class") == "denied_by_rule":
-            out.append({"kind": kind_of(tool), "tool": tool, "ran": False, "why": why_of(_text(row.get("content")))})
-        elif row.get("ms") is not None:
-            out.append({"kind": kind_of(tool), "tool": tool, "ran": True, "why": ""})
+            out.append({"kind": kind_of(tool), "tool": tool, "ran": False,
+                        "why": why_of(_text(row.get("content")), str(row.get("denied_by") or ""))})
+        elif row.get("ms") is not None and not (tool in COMMAND_TOOLS and given.get("run_in_background")):
+            # a call sent to the background only started its shell: not a command that ran to its end
+            fact = {"kind": kind_of(tool), "tool": tool, "ran": True, "why": ""}
+            if tool == "Bash" and _reads_only(given.get("command")):
+                fact["ro"] = True  # runs in every mode: never the refused thing happening (settle)
+            out.append(fact)
     return out
+
+
+def _reads_only(command) -> bool:
+    """A Bash command the permission engine runs in every mode (its mode table's read-only category)."""
+    from halo_harness.permissions import _bash_command_all_segments_readonly
+    return isinstance(command, str) and bool(command.strip()) and _bash_command_all_segments_readonly(command)
 
 
 def facts_from_denials(denials) -> list:
@@ -88,7 +111,8 @@ def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
     rec["verification"] = "self-reported" if rec["outcome"] in ("met", "not met") else "none"
     last = max(rounds) if rounds else 0
     refused: list = []
-    ran_in = {rnd: {e["kind"] for _a, c in rounds[rnd] for e in getattr(c, "facts", None) or [] if e["ran"]} for rnd in rounds}
+    ran_in = {rnd: {e["kind"] for _a, c in rounds[rnd] for e in getattr(c, "facts", None) or [] if e["ran"] and not e.get("ro")}
+              for rnd in rounds}
     for rnd in sorted(rounds):
         by_agent: dict = {}
         for agent, call in rounds[rnd]:
@@ -98,8 +122,9 @@ def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
                 if e["ran"]:
                     continue
                 # recovered ONLY when the refused thing later happened in this step: a call of its kind ran to its end
-                # after it (the same agent, same round: parallel agents have no order) or in any later round
-                later = (any(x["ran"] and x["kind"] == e["kind"] for x in events[j + 1:])
+                # after it (the same agent, same round: parallel agents have no order) or in any later round; a
+                # command that runs in every mode (read-only) never counts as the refused thing happening
+                later = (any(x["ran"] and not x.get("ro") and x["kind"] == e["kind"] for x in events[j + 1:])
                          or any(e["kind"] in ran_in[r] for r in rounds if r > rnd))
                 refused.append({"round": rnd, "agent": agent, "tool": e["tool"], "why": e["why"],
                                 "kind": "recovered" if later else "blocking"})

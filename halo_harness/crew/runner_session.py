@@ -190,7 +190,7 @@ def consent_line(runtime, wf: dict, resolve, consent) -> str:
         names = [a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []]
         agents = {n: (resolve(n) or {}) for n in dict.fromkeys(names)}
         given = list(consent.names) if consent is not None else []
-        return run_consent.line(given, run_consent.asking(wf, agents, mode, given))
+        return run_consent.line(given, run_consent.asking(wf, agents, mode, given), str(mode or ""))
     except Exception:
         return ""
 

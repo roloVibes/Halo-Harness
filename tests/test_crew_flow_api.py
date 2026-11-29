@@ -297,7 +297,11 @@ def test_run_its_consent_fields_and_the_routes_list(ctx: Ctx):
         # R-N3: the session's own --workflow-allow-commands checks the names as `halo workflows run` does: a name not of
         # the workflow, or one with no command tool -- the run does not start, one plain line (red on c2c24a75: it ran)
         for allow, want in ((["nobody"], "workflow ship did not run: --workflow-allow-commands: nobody is not an agent of the workflow ship"),
-                            (["looker"], "workflow ship did not run: --workflow-allow-commands: looker has no command tool")):
+                            (["looker"], "workflow ship did not run: --workflow-allow-commands: looker has no command tool"),
+                            # R2-S2: the option given with no name (the session's argv `--workflow-allow-commands=` or
+                            # " , ": run_consent.given -> []) is an error too; red on 011a2f82: it ran with no consent
+                            ([], "workflow ship did not run: --workflow-allow-commands: it names no agent (name them, "
+                                 "comma-separated: --workflow-allow-commands coder,tester)")):
             held.clear()
             said = []
             old, W.SPAWN = W.SPAWN, spawn
@@ -309,6 +313,9 @@ def test_run_its_consent_fields_and_the_routes_list(ctx: Ctx):
                      for e in said if getattr(e, "kind", "") == "notification"]
             ctx.check(f"the session's {allow}: one error line, nothing ran; got {lines} {held}",
                       held == [] and len(lines) == 1 and lines[0][0].startswith(want) and lines[0][1] == "error")
+        from halo_harness.crew.run_consent import given
+        ctx.check("the session's option as given: absent None, empty or only separators [], names kept",
+                  given(None) is None and given("") == [] and given(" , ") == [] and given("maker, b") == ["maker", "b"])
 
 
 @test

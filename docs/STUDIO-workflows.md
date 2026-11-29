@@ -117,10 +117,12 @@ notification, Live's row, the Try it record, the Map's box, `halo workflows run`
 
 Beside them, facts read from each agent's own record, never from its words: the commands that ran to their end in the
 round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
-be asked, or a rule refuses it). A refusal is **recovered** only when the refused thing later happened in its step: a
-call of the same kind (a command for a command, a change for a change) ran to its end after it, by the same agent in
-the same round or in a later round of the step. A later round that ran nothing of that kind recovers nothing; that
-refusal, like any other, is **blocking**. Recovered ones are listed and change nothing.
+be asked, your session's mode refuses it, a hook refuses it, or a rule refuses it). A refusal is **recovered** only when
+the refused thing later happened in its step: a call of the same kind (a command for a command, a change for a change)
+ran to its end after it, by the same agent in the same round or in a later round of the step. A later round that ran
+nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
+`git status` after refused tests); that refusal, like any other, is **blocking**. A command sent to the background only
+started, so it is not counted as one that ran. Recovered ones are listed and change nothing.
 
 A run is **a success** only when it ran to its end, its task is met or it has no check, and no blocking refusal stands.
 Only a success is drawn done (green). `halo workflows run` exits 0 for a success, 1 when the run did not run to its
@@ -133,14 +135,16 @@ An agent whose careful setting asks before commands cannot be asked during a run
 is refused. For one run you can let named agents of the workflow run commands without being asked: `halo workflows run
 <name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all
 off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a
-pack's run. Before the first step one line says who has it and whose asks will be refused; each step line counts the
-commands that ran under it.
+pack's run. Before the first step one line says who has it and whose asks will be refused (in a session whose own mode
+is `plan` or `dontAsk` it says that consent takes no effect: those modes refuse commands without asking); each step line
+counts the commands that ran under it.
 
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
 rule refuses, a call an ask rule of yours names (asked, so refused), a command reaching a path a Read or Edit rule
-denies, plan mode, `--restricted`, a tool the agent does not have, a change by an agent that asks before changes, or
-any other agent of the run, a helper, a later run or main. It never gives a wider mode. The consent is not kept as a
+denies, a command your own PreToolUse hook refuses or an enabled pack's policy refuses or asks about, a command sent to
+the background (its shell would outlive the run), plan mode, `--restricted`, a tool the agent does not have, a change by
+an agent that asks before changes, or any other agent of the run, a helper, a later run or main. It never gives a wider mode. The consent is not kept as a
 setting anywhere and gives nothing to a later run; the record of the run says who had it (its receipt names them, its
 step lines count the commands that ran under it). A command can reach outside the folder it runs in: the folder is not
 a boundary.

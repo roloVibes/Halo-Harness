@@ -14,15 +14,19 @@ calls, a map's own call, Try it and a pack's run never do (a model cannot grant 
                             starts it): a helper that child starts is a new session and holds none
     lift(session, name, tool_input, tool, decision) -> Decision
                             the ONLY thing consent changes: the person's own answer, given before the run, to the ask a
-                            command of that agent raises in it. At the ask point of that child's call, a COMMAND call
-                            (Bash, PowerShell) whose decision is an ask MADE BY A PERMISSION MODE (the agent's careful
-                            mode or the session's own, whichever the child runs at: `Decision.mode_ask`, no rule
+                            command of that agent raises in it. Applied to the ENGINE's decision only
+                            (agent/policy_gate.py `_engine`), so a pack's verdict and the person's PreToolUse hook act on
+                            its answer as on any allowed call: their deny or ask still refuses the command. A COMMAND
+                            call (Bash, PowerShell) whose decision is an ask MADE BY A PERMISSION MODE (the agent's
+                            careful mode or the session's own, whichever the child runs at: `Decision.mode_ask`, no rule
                             matched) is allowed, whatever the session's mode is. Anything else comes back unchanged: a
                             deny rule, an explicit ask rule (asked, so in a run refused), a Read/Edit path rule a command
-                            reaches, plan mode (a deny of its own), a change (Edit/Write) of an agent that asks before
-                            changes, a tool the agent does not have (never reaches here). No wider mode is ever given.
+                            reaches, plan mode (a deny of its own), a call sent to the background (its shell would
+                            outlive the call, and the run), a change (Edit/Write) of an agent that asks before changes,
+                            a tool the agent does not have (never reaches here). No wider mode is ever given. A call it
+                            let through is counted (`Grant.count`) by agent/loop.py when nothing on top refused it.
     problems(names, wf, agents) -> [line]   a name not of this workflow, or an agent with no command tool
-    line(consented, asking) -> str          the one plain line said before the first step
+    line(consented, asking, mode) -> str    the one plain line said before the first step
 """
 
 from __future__ import annotations
@@ -64,10 +68,10 @@ class Grant:
 def lift(session, name: str, tool_input, tool, decision):
     grant = getattr(session, "_run_consent", None)
     if (grant is None or not grant.live() or name not in COMMAND_TOOLS or not getattr(decision, "mode_ask", False)
-            or getattr(decision, "matched_rule", None) is not None):
+            or getattr(decision, "matched_rule", None) is not None
+            or (isinstance(tool_input, dict) and tool_input.get("run_in_background"))):  # R2-S1: nothing that outlives the run
         return decision
     from halo_harness.permissions import Decision
-    grant.count()
     return Decision("allow", f"you let {grant.agent} run commands without asking, for this run only", source="consent")
 
 
@@ -103,6 +107,12 @@ def problems(names, wf: dict, agents: dict) -> "list[str]":
     return out
 
 
+def given(raw) -> "Optional[list[str]]":
+    """A door's option as it was given: None when it was not given at all, else its names ([] when it names none:
+    an error the run reports, R2-S2)."""
+    return None if raw is None else split(raw)
+
+
 def split(text) -> "list[str]":
     if isinstance(text, (list, tuple)):
         return [str(t).strip() for t in text if str(t).strip()]
@@ -130,9 +140,15 @@ def asking(wf: dict, agents: dict, session_mode: str, consented) -> "list[str]":
     return out
 
 
-def line(consented, asks) -> str:
-    """The one plain line before the first step: who has consent for this run, whose asks will be refused."""
+REFUSING_MODES = ("plan", "dontAsk")  # a session's mode whose refusal of a command is no ask: consent lifts nothing
+
+
+def line(consented, asks, session_mode: str = "") -> str:
+    """The one plain line before the first step: who has consent for this run, whose asks will be refused; in a session
+    whose own mode refuses commands (plan, dontAsk), that consent takes no effect (R2-M4)."""
     consented, asks = list(consented or ()), list(asks or ())
+    if consented and session_mode in REFUSING_MODES:
+        return f"Consent for this run: none takes effect: your session's mode ({session_mode}) refuses commands."
     if not consented and not asks:
         return ""
     head = (f"Consent for this run: {_and(consented)} may run commands without asking." if consented

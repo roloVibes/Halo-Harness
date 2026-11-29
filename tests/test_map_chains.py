@@ -177,6 +177,48 @@ def test_a_workflow_box_whose_run_is_not_a_success_is_an_error_and_the_chain_sto
                   [f["line"] for f in rt.team_control.fired] == ["main -> chk"] and "line chk -> code" not in text)
 
 
+@test
+def test_a_workflow_box_whose_task_is_met_but_a_refusal_blocks_is_an_error(ctx: Ctx):
+    """R2-S5 (the second check): the box's run ran to its end and its check said yes (task: met), but its agent's command
+    was refused and nothing of that kind ran after it (a blocking refusal): not a success, so an error for main and the
+    map, and the chain does not follow. The test above drives only a "not met" run; a build that read only the outcome
+    (`res.outcome in ("not met", "not known")`) would pass it and read this run as "ran fine"."""
+    import yaml
+    from halo_harness.crew import store
+    from halo_harness.tools.base import ToolResult
+    from tests.helpers.workflow_fakes import FakeChild
+
+    def refused_then_yes(calls: list):
+        def inner(*, runtime, tool_id, tool_input, tool_name, on_event=None, on_child=None):
+            who, prompt = tool_input.get("subagent_type"), tool_input.get("prompt") or ""
+            calls.append({"who": who, "prompt": prompt})
+            if 'A check after the step "' in prompt:
+                return [], ToolResult("<task_result>yes: the tests pass</task_result>")
+            child = FakeChild(f"a{len(calls)}")
+            child.permission_denials = [{"tool_name": "Bash", "reason": "mode 'default' would ask for this Bash call "
+                                                                         "-- no interactive prompt in print mode"}]
+            if on_child is not None:
+                on_child(child)
+            return [], ToolResult(f"<task_result>{who} did its part</task_result>")
+        return inner
+    with PacksHome() as h:
+        p = store.path_for("workflow", "chk")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(yaml.safe_dump({"format": "workflow/1", "name": "chk", "for": "Make it, checked.", "steps": [
+            {"name": "Make", "agents": ["coder"], "gets": "the task", "hands": "the diff",
+             "repeat": {"until": "the tests pass", "max": 1}}]}, sort_keys=False), encoding="utf-8")
+        rt, calls = runtime(h, CHECKED), []
+        res = flow(rt, refused_then_yes(calls), "fix the retry in client.py")
+        text = str(res.content)
+        ends = [d for k, _a, d in rt.frames if k == "map_hop" and d.get("state") == "end"]
+        ctx.check(f"met, a blocking refusal, not a success: {text[:500]!r}",
+                  "task: met · verified: self-reported · not a success" in text and "1 blocking" in text)
+        ctx.check(f"an error for main, the hop ends as an error: {res.is_error} {[(d.get('to'), d.get('error')) for d in ends]}",
+                  res.is_error is True and ends and ends[0].get("to") == "chk" and ends[0].get("error") is True)
+        ctx.check(f"the chain did not follow: {[c['who'] for c in calls]} {rt.team_control.fired}",
+                  [f["line"] for f in rt.team_control.fired] == ["main -> chk"] and "line chk -> code" not in text)
+
+
 def spawning(calls: list, rt):
     """A fake spawn that adds the child's row and hands the child to `on_child` (as run_agent_call does)."""
     from halo_harness.agent.agent_registry import tree_for
