@@ -569,6 +569,36 @@ def test_any_mcp_client_uses_halo_mcp_serve_end_to_end_and_studio_says_what_it_i
 
 
 @test
+def test_halo_guest_status_and_doctor_never_call_another_clients_session_claude_code(ctx: Ctx):
+    """A row of `halo mcp serve` (parent `mcp-client:`) is printed by its client's name, and the doctor's Claude Code
+    row counts only the plugin's sessions; the plugin's lines are as they were."""
+    import contextlib
+    import io
+    from tests.test_guest import _Home
+    from halo_harness.guest import install
+    rows = [{"kind": "guest", "title": "other-client", "parent": "mcp-client:7", "cwd": "/w/a", "endpoint": "x"},
+            {"kind": "guest", "title": "Claude Code", "parent": "claude-code:8", "cwd": "/w/b", "endpoint": "y"}]
+    real = install.bridges, install.guest_status
+    with _Home() as home:
+        try:
+            install.bridges = lambda: rows
+            install.guest_status = lambda r: {"dropped": 0, "hand_out": "local", "jobs": []}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                install.cmd_status([])
+            text = out.getvalue()
+            ctx.check(f"the other client by its name, the plugin's as before; got {text!r}",
+                      "other-client session shown, watch only (halo mcp serve): /w/a" in text
+                      and "Claude Code session shown, watch only: /w/b (claude-code:8)" in text
+                      and "Claude Code session shown, watch only: /w/a" not in text)
+            install.plugin_root().mkdir(parents=True, exist_ok=True)
+            line = install.doctor_line()
+            ctx.check(f"doctor: one Claude Code session (the plugin's), got {line!r}", "1 session shown now" in line)
+        finally:
+            install.bridges, install.guest_status = real
+
+
+@test
 def test_a_client_is_named_by_what_it_says_and_only_claude_code_is_claude_code(ctx: Ctx):
     from halo_harness.guest.server import CLIENT, client_of
     cases = [({"name": "claude-code", "version": "2"}, "Claude Code"), ({"name": "x", "title": "Claude Code"}, "Claude Code"),

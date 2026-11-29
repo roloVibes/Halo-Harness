@@ -96,9 +96,14 @@ def uninstall(root: Optional[Path] = None) -> bool:
 
 
 def bridges() -> list:
-    """The registry's live guest rows."""
+    """The registry's live guest rows (3.6.0.34 C: the plugin's, and `halo mcp serve`'s for another client)."""
     from halo_harness.remote import registry
     return [r for r in registry.list_live() if isinstance(r, dict) and r.get("kind") == KIND]
+
+
+def of_claude_code(row: dict) -> bool:
+    """A row of the plugin's bridge (its parent is Claude Code's process), not of `halo mcp serve`."""
+    return str(row.get("parent") or "").startswith("claude-code:")
 
 
 def doctor_line() -> str:
@@ -109,7 +114,7 @@ def doctor_line() -> str:
     root = plugin_root()
     if not root.is_dir():
         return f"Claude Code in Studio: off (`halo guest install` shows a Claude Code session, watch only); {setting_line()}"
-    up = len(bridges())
+    up = len([r for r in bridges() if of_claude_code(r)])
     return (f"Claude Code in Studio: the plugin folder is written ({root}); "
             + (f"{up} session{'' if up == 1 else 's'} shown now" if up else "no session shown now") + f"; {setting_line()}")
 
@@ -185,8 +190,11 @@ def cmd_status(_argv: list) -> int:
         got = guest_status(r)
         n = (got or {}).get("dropped")
         n = n if isinstance(n, int) and not isinstance(n, bool) else None
-        print(f"Claude Code session shown, watch only: {r.get('cwd')} ({r.get('parent')}); lines dropped (another "
-              f"folder or another session): {'not known' if n is None else n}")
+        if not of_claude_code(r):  # 3.6.0.34 C: `halo mcp serve` for another client: named as it names itself
+            print(f"{r.get('title') or 'MCP client'} session shown, watch only (halo mcp serve): {r.get('cwd')}")
+        else:
+            print(f"Claude Code session shown, watch only: {r.get('cwd')} ({r.get('parent')}); lines dropped (another "
+                  f"folder or another session): {'not known' if n is None else n}")
         print(f"  {jobs_line(got)}")
     return 0
 
