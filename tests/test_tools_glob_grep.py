@@ -226,6 +226,33 @@ def test_grep_glob_filter_handles_braces_and_double_star(ctx: Ctx):
 
 
 @test
+def test_grep_double_star_glob_also_matches_the_searched_folders_own_files(ctx: Ctx):
+    """3.6.0.32, found by a real model's search: with no ripgrep installed, `glob: "**/*.py"` found nothing in the
+    files of the searched folder itself (only in folders below it), and the model reported "0 TODO comments" where
+    there were three. A `**/` matches no folder too, as ripgrep and gitignore read it."""
+    import re
+    import shutil
+    from halo_harness.tools.grep_tool import _translate_glob_pattern
+    for pattern, yes, no in (("**/*.py", ["a.py", "src/a.py", "src/deep/a.py"], ["a.pyc", "a.txt"]),
+                             ("src/**/x.py", ["src/x.py", "src/a/b/x.py"], ["x.py", "other/x.py"]),
+                             ("**/src/*.py", ["src/a.py", "pkg/src/a.py"], ["mysrc/a.py", "src/deep/a.py"]),
+                             ("*.py", ["a.py"], ["src/a.py"])):
+        rx = re.compile(_translate_glob_pattern(pattern))
+        ctx.check(f"{pattern} matches {yes}", all(rx.match(p) for p in yes))
+        ctx.check(f"{pattern} does not match {no}", not any(rx.match(p) for p in no))
+    d = _build_tree()
+    (d / "top.py").write_text("# TODO: here\n", encoding="utf-8")
+    real = shutil.which
+    shutil.which = lambda name, *a, **k: None if name == "rg" else real(name, *a, **k)  # as on a machine with no ripgrep
+    try:
+        r = GrepTool().run({"pattern": "TODO", "path": str(d), "glob": "**/*.py", "output_mode": "content"}, ToolContext(cwd=d))
+    finally:
+        shutil.which = real
+    ctx.check(f"the built-in search with **/*.py finds the line in the folder's own file, got {r.content!r}",
+              "top.py" in r.content and "TODO: here" in r.content)
+
+
+@test
 def test_grep_unknown_type_is_error(ctx: Ctx):
     d = _build_tree()
     result = GrepTool().run({"pattern": "foo", "path": str(d), "type": "typescript"}, ToolContext(cwd=d))

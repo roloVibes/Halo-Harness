@@ -71,12 +71,17 @@ def _translate_glob_pattern(pattern: str) -> str:
     """gitignore-ish glob -> an ANCHORED regex (finding 8: fnmatch treats
     `?`/`[...]` as wildcards too and has no `**`/`{a,b}` support at all,
     silently missing `glob: "*.{ts,tsx}"` and `glob: "**/*.ts"`): `**` ->
-    any depth (crosses `/`), `*` -> one path segment, `?` -> one char
+    any depth (crosses `/`; a leading `**/`, or one after a `/`, is zero or
+    more folders, as ripgrep and gitignore read it), `*` -> one path segment, `?` -> one char
     (never `/`), `{a,b,...}` -> alternation; everything else literal."""
     i, n = 0, len(pattern)
     out = []
     while i < n:
         c = pattern[i]
+        if pattern[i:i + 3] == "**/" and (i == 0 or pattern[i - 1] == "/"):
+            out.append("(?:.*/)?")  # 3.6.0.32: any number of folders, NONE too (`**/*.py` is also the folder's own files)
+            i += 3
+            continue
         if pattern[i:i + 2] == "**":
             out.append(".*")
             i += 2
