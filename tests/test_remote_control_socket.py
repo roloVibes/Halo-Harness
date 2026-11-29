@@ -175,6 +175,83 @@ def test_posix_socket_file_modes(ctx: Ctx):
     del server
 
 
+@test
+def test_a_dry_model_says_what_a_switch_changes_and_moves_nothing(ctx: Ctx):
+    """3.6.0.33 M: `model` with `dry: true` answers model_switch.plan's report for this session and that model and
+    moves nothing: no queued swap, no log node, no status event, nothing saved; refused while a turn runs. A local
+    target is answered from facts already held: with the model server's port closed, no connection is tried."""
+    import socket as _socket
+    from tests.helpers.model_switch_rig import Rig as SwitchRig, fill
+    from halo_harness.controller import Controller
+    from halo_harness.remote.control_socket import ControlServer
+    from halo_harness.remote.handle import ControllerHandle
+    with SwitchRig() as srig:
+        session = srig.session("ol:big:30b@lan")
+        fill(session, 40)
+        from halo_harness.providers.ollama import get_catalog, resolve_ollama_host
+        host = resolve_ollama_host("lan")
+        get_catalog(host)  # the catalog this process holds, as a session that ran has; then an hour old, past its TTL
+        from halo_harness.providers import ollama as _ollama
+        with _ollama._CATALOG_LOCK:
+            _ollama._CATALOG_CACHE[host.url] = (time.monotonic() - 3600, _ollama._CATALOG_CACHE[host.url][1])
+        port = int(srig.mock.base_url.rsplit(":", 1)[1].strip("/"))
+        srig.mock.stop()  # the model server's port is closed from here on
+        controller = Controller(session=session, cwd=srig.fh["proj"], registry=None)
+        handle = ControllerHandle(controller)
+        handle.attach()
+        server = ControlServer(handle).start()
+        from halo_harness.remote.client import ControlClient
+        client = ControlClient(server.endpoint, server.token)
+        tried: list = []
+        real_connect, real_cc = _socket.socket.connect, _socket.create_connection
+
+        def _watch(sock, addr, *a):
+            if isinstance(addr, tuple) and len(addr) >= 2 and addr[1] in (port, 9):
+                tried.append(addr)
+            return real_connect(sock, addr, *a)
+
+        def _watch_cc(addr, *a, **kw):
+            if isinstance(addr, tuple) and len(addr) >= 2 and int(addr[1]) in (port, 9):
+                tried.append(addr)
+            return real_cc(addr, *a, **kw)
+        try:
+            nodes = len(list(session.log.nodes()))
+            _drain_kinds(controller.events)
+            _socket.socket.connect, _socket.create_connection = _watch, _watch_cc
+            r = client.call("model", ref="ol:small:9b@lan", dry=True)
+            _socket.socket.connect, _socket.create_connection = real_connect, real_cc
+            rep = r.get("result") or {}
+            ctx.check(f"the report: window, its source, compaction, converted, tools, effort, load, both lines, got {r}",
+                      r.get("ok") is True and rep.get("from") == "ol:big:30b@lan" and rep.get("to") == "ol:small:9b@lan"
+                      and rep.get("window") == 32768 and rep.get("source") == "learned cap"
+                      and rep.get("needs_compaction") is True and "caps" not in rep
+                      and {"converted", "tools_max", "effort", "load_s", "reserve", "prompt_tokens"} <= set(rep)
+                      and str(rep.get("line") or "").startswith("switching to ol:small:9b@lan: window 32,768 (learned cap)")
+                      and "compacting to fit" in str(rep.get("line"))
+                      and str(rep.get("after_line") or "").startswith("on ol:small:9b@lan: compacts before the first call"))
+            ctx.check(f"no connection to the model server was tried, got {tried}", tried == [])
+            ctx.check("the session is still on its model", session.model_ref.raw == "ol:big:30b@lan")
+            ctx.check("nothing queued for the worker", controller.commands.empty())
+            ctx.check("no log node written", len(list(session.log.nodes())) == nodes)
+            went = _drain_kinds(controller.events)
+            ctx.check(f"no event went out, got {went}", went == [])
+            from halo_harness import launch_state
+            ctx.check("nothing saved for the next launch", launch_state.resolve_last_model(srig.fh["proj"]) is None)
+            session._busy.set()
+            try:
+                busy = client.call("model", ref="ol:small:9b@lan", dry=True)
+            finally:
+                session._busy.clear()
+            ctx.check(f"refused with a plain line while a turn runs, got {busy}", busy.get("ok") is False
+                      and busy.get("error") == "A turn is running: what a switch would change is read between turns.")
+            ctx.check("still nothing queued", controller.commands.empty())
+        finally:
+            _socket.socket.connect, _socket.create_connection = real_connect, real_cc
+            client.close()
+            server.close()
+            handle.detach()
+
+
 def _deep_home() -> Path:
     """A home far past the 104 bytes macOS allows a socket path (and Linux's 108), as a deep home or project is."""
     deep = Path(tempfile.mkdtemp(prefix="remote-deep-")) / ("d" * 50) / ("e" * 50) / ("f" * 50)

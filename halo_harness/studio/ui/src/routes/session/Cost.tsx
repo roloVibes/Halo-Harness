@@ -19,6 +19,7 @@
 // 3.3.7.0 R3: LOADING, the loading tax -- the session's loads and their seconds (LoadingTax.tsx).
 // 3.6.0.11: the watched session ended while another runs: "The session you watched ended; <folder> is running." with
 // Change session, in place of "No session here yet" (ChangeSession.tsx useWatched).
+// 3.6.0.33 M: the Model row (CostModel.tsx): the model now and THE picker; resting on a row says what a switch changes.
 import { useEffect } from "react";
 import type { MotionState } from "../../lib/motion";
 import { Empty } from "../../lib/ui";
@@ -38,6 +39,7 @@ import { EffortMenu } from "./EffortMenu"; // 3.3.5.0 R0b (c): the effort contro
 import { CompositionBar } from "./CostComposition"; // 3.3.5.0 R4: what the last request was made of
 import { LoadingTax } from "./LoadingTax"; // 3.3.7.0 R3 (G5): the loads and their seconds, beside the dollars
 import { shortModel } from "../../lib/modelName";
+import { CostModel } from "./CostModel";
 
 /** 45s, 12m 03s, 2h 05m since a unix time in seconds. */
 function since(ts: number | null | undefined, now: number): string {
@@ -115,6 +117,7 @@ export function CostDetail() {
         <span title="since the session started"> · <span data-testid="session-cost-elapsed">{since(ss.started, now)}</span></span>
         <span> · <span data-testid="session-cost-agents">{`${live} live of ${agents.length}`}</span></span>
       </div>
+      <CostModel ss={ss} />
       {squares.length > 0 && (
         <div className="sco-sub mono" data-testid="session-cost-squares" title="the squares main handed work to; their cost is in the total">
           squares · {squares.length} hand-off{squares.length === 1 ? "" : "s"} · {cost(squares.reduce((t, a) => t + (own.get(a.agent_id) || 0), 0))}

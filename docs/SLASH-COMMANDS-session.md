@@ -129,6 +129,15 @@ tokens; tools 64; reply reserve 8,192"); see
 says how many models it lists ("312 models", "12 of 312 models" while the
 filter narrows it) and never cuts the list. Bare `/model` (print mode) names
 the effort word and the window.
+Halo 3.6.0.33: `/model <ref>` is one switch wherever the line comes from -- typed
+in the terminal, picked in its picker, or sent from Studio's Prompt panel to a
+session Studio started (no terminal) or to a one-shot run. Before, those last two
+switched nothing and answered "Current model: <the old one>". The line is the
+terminal's: "Model set to <ref> -- saved as the default for next launch" (a
+one-shot run saves nothing: "Model set to <ref> -- for this run only; a one-shot
+run saves no default"). While a turn runs, the switch waits for the turn's end and
+the line says so: "Model set to <ref> -- the turn running now finishes on <old>;
+the new model counts from the next call -- saved as the default for next launch".
 Halo 3.3.5.0 R0b: `/model <ref>` prints the model's card first -- the `how`
 lines, the exact way Halo will call it ("no think field (the model does not
 think)", "no tools: answers only", "images as captions (no vision)", the

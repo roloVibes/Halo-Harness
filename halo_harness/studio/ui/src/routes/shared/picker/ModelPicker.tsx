@@ -8,7 +8,7 @@
 // value the catalog lacks shows as it is, marked "not in your catalog", and stays selectable. No model: why, in one
 // line, with Refresh or Setup -- never an empty list or a bare text box. The last row, always: "use a reference that is
 // not listed" (NotListed.tsx). `tid` prefixes the test ids (model-*, setup-model-*, settings-model-*).
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { WindowedRows } from "../../../lib/ui";
 import { TestButton } from "../../crew/models/TestButton";
 import { learnedKinds } from "../../crew/models/LearnedChips";
@@ -19,6 +19,7 @@ import { CardDetail, ModelCardPanel } from "../ModelCard";
 import { NotListed } from "./NotListed";
 import { Detail, EmptyLine, GroupHead, NotHereLine, pointed, Row } from "./PickerParts";
 import { fits, groupRows, notHere, type Sort } from "./rows";
+import { useRest } from "./rest";
 import { readFolds, saveFolds, useStatusOnce } from "./state";
 
 export type PickerProps = {
@@ -44,9 +45,13 @@ export type PickerProps = {
   /** No "picked:" line and Test under the list (the field around it has its own). */
   bare?: boolean;
   foldKey?: string;
+  /** 3.6.0.33 M: the pointer rested on a row (rest.ts): `onRest(ref)` asks, `rested(ref)` draws what it answered in a
+   *  slot under the list that is there, at its height, from the first draw (undefined: no row rested on yet). */
+  onRest?: (ref: string) => void;
+  rested?: (ref: string | undefined) => ReactNode;
 };
 
-export function ModelPicker({ value, onPick, forMain, needs = [], only, onlyWhat = "model this field takes", rows, inherit, tid = "model", autoFocus, seed = "", onClose, embedded, bare, foldKey }: PickerProps) {
+export function ModelPicker({ value, onPick, forMain, needs = [], only, onlyWhat = "model this field takes", rows, inherit, tid = "model", autoFocus, seed = "", onClose, embedded, bare, foldKey, onRest, rested }: PickerProps) {
   const catalog = useCatalog();
   const all = rows ?? catalog.models;
   const loaded = rows ? true : catalog.loaded;
@@ -100,6 +105,7 @@ export function ModelPicker({ value, onPick, forMain, needs = [], only, onlyWhat
   };
   const hotRef = hot !== null && flat.includes(hot) ? hot : undefined;
   const shown = models.find((m) => m.ref === hotRef) || models.find((m) => m.ref === value);
+  const rest = useRest(hotRef || undefined, onRest);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -145,7 +151,7 @@ export function ModelPicker({ value, onPick, forMain, needs = [], only, onlyWhat
       ) : (
         <>
           <div className="muted mono rm-count" data-testid={`${tid}-count`}>{q.trim() ? `${count} of ${models.length} models` : `${models.length} models`}</div>
-          <div ref={list} className="rm-table" role="listbox" aria-label="Models" onScroll={onScroll}>
+          <div ref={list} className="rm-table" role="listbox" aria-label="Models" onScroll={onScroll} onMouseMove={onRest ? rest.moved : undefined}>
             <div className="rm-row rm-head mono" aria-hidden="true"><span>model</span><span className="rm-price">in / out</span><span className="rm-ctx">ctx</span><span>takes</span><span className="rm-gym">gym</span></div>
             {inherit && (
               <button type="button" className="rm-row mpk-special" role="option" aria-selected={!value} data-hot={hotRef === "" || undefined} tabIndex={-1}
@@ -178,6 +184,7 @@ export function ModelPicker({ value, onPick, forMain, needs = [], only, onlyWhat
             <NotHereLine {...gone} />
           </div>
           {models.length > 0 && <Detail m={shown} kinds={shown ? kindsOf(shown) : []} />}
+          {onRest && <div className="mpk-rest mono" data-testid={`${tid}-rest`} data-ref={rest.rested}>{rested?.(rest.rested)}</div>}
         </>
       )}
       {!bare && !embedded && (

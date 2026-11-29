@@ -22,6 +22,9 @@ session figures (tests/helpers/studio_live_rig.py):
    its "calls";
 8. (3.3.5.0 R4) the last prompt's parts as one stacked bar in token colours, and the Live
    composer's preflight: the line, Compact / Bigger window / Send anyway posting the answer.
+9. (3.6.0.33 M) the Model row: the model now and its price words, THE picker beside it; a moving pointer asks
+   nothing, resting 400 ms on a row asks the preview once (kept per model) and nothing moves while it lands; a click
+   switches main at once and its line says so (tests/helpers/studio_session_model.py).
 Run: python -m tests.test_studio_session_cost_map
 """
 from __future__ import annotations
@@ -175,6 +178,33 @@ def test_v3350_r4_the_composition_bar_and_the_preflight_buttons(ctx: Ctx):
               and '"kind":"approval"' in posted[1] and '"action":"send"' in posted[1] and '"request_id":"preflight-r4test"' in posted[1])
     ctx.check(f"no bigger-window model: the switch is disabled, got {got.get('pf_no_switch')!r}", got.get("pf_no_switch") == "disabled")
     ctx.check(f"answered (no card waiting): the bar goes, got {got.get('pf_gone')!r}", got.get("pf_gone") == "gone")
+
+
+@test
+def test_the_model_row_says_what_a_switch_changes_before_the_pick(ctx: Ctx):
+    r, got = _driver("costmap")
+    _ran(ctx, r, got)
+    ctx.check(f"main is between turns, got {got.get('idle')}", got.get("idle") is True)
+    facts = str(got.get("facts") or "")
+    ctx.check(f"the row: MODEL, the model now, its price words, got {facts!r}",
+              facts.startswith("MODEL") and str(got.get("now") or "?").rsplit("/", 1)[-1] in facts
+              and any(w in facts for w in (" · price not known", " in / out per M", " · local: no API cost")))
+    ctx.check(f"the preview slot is there from the first draw, three lines high, got {got.get('slot_first')}",
+              bool(got.get("slot_first")) and got["slot_first"][1] >= 54 and "rest the pointer on a model" in got["slot_first"][0])
+    t = (got.get("targets") or [""])[0]
+    ctx.check(f"two models to switch to, got {got.get('targets')} of {got.get('rows')} rows", len(got.get("targets") or []) == 2)
+    ctx.check(f"a moving pointer asks nothing, got {got.get('moving_asked')}", got.get("moving_asked") == 0)
+    pv = str(got.get("preview") or "")
+    ctx.check(f"resting on a row: what the switch changes and the price beside today's, got {pv!r}",
+              pv.startswith(f"switching to {t}: ") and f"on {t}: " in pv and "price: " in pv and " · now: " in pv)
+    ctx.check(f"one request for it, got {got.get('rest_asked')}", got.get("rest_asked") == 1)
+    ctx.check("no row moved while it landed, and the slot kept its room",
+              got.get("rows_held") is True and (got.get("slot_after") or 0) >= got["slot_first"][1])
+    ctx.check(f"kept per model: resting on it again asks nothing more, got {got.get('kept_asked')}", got.get("kept_asked") == 2)
+    ctx.check(f"a pick switches at once and says what it did, got {got.get('said')!r}",
+              got.get("said") == f"Switched main to {t} for this session; not saved for your next launch.")  # no terminal here
+    ctx.check(f"the drawer names the new model, the session runs on it, got {got.get('switched')} {got.get('session_model')}",
+              got.get("switched") == "yes" and got.get("session_model") == t)
 
 
 if __name__ == "__main__":

@@ -35,3 +35,7 @@
 .su-model { grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) 236px 72px 96px; }
 .su-model-takes { display: flex; align-items: center; }
 .su-model-detail { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 3.6.0.33 M: what a pick would change, under the list; three lines of room from the first draw (rest.ts) */
+.mpk-rest { min-height: calc(3 * 18px + 4px); padding: 2px 8px; font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.mpk-rest .sco-rest-line { display: block; }

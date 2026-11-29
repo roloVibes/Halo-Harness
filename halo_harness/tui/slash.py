@@ -409,21 +409,14 @@ def _apply_model(app, ref) -> None:
             return
     if not ref:
         return
-    err = app.controller.set_model(ref)
-    if err:
-        app.notify(err, severity="error", title="/model")
+    # 3.6.0.33 M: the one switch (controller.pick): set_model, the next launch's default recorded (2.0.1 W3a), and the
+    # line -- which says so when a turn is running and finishes on the old model
+    from halo_harness.controller import pick
+    ok, line = pick(app.controller, ref, app.cwd)
+    if not ok:
+        app.notify(line, severity="error", title="/model")
     else:
-        # 2.0.1 W3a ("launch with the last session's model and effort"):
-        # every successful /model change persists -- the NEXT launch (in
-        # this cwd, then globally; headless.build_session's own precedence
-        # chain) starts from it instead of always falling back to the
-        # provider default.
-        from halo_harness import launch_state
-        launch_state.record_last_model(ref, cwd=app.cwd)
-        from halo_harness.model_takes import confirm_suffix  # 3.3.15.0 R2: the line ends with what the model takes
-        now = getattr(getattr(getattr(app.controller, "session", None), "model_ref", None), "raw", None)
-        takes = confirm_suffix([ref, now], getattr(app.controller, "state_dir", None))
-        app.notify(f"Model set to {ref} -- saved as the default for next launch{takes}", title="/model")
+        app.notify(line, title="/model")
 
 
 # ============================================================================

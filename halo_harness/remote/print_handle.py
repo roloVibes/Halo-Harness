@@ -89,17 +89,33 @@ class PrintModeHandle(_BaseHandle):
         self.hub.publish(self.session.status_event())
         return {"mode": mode}
 
+    def _resolve(self, ref: str):
+        from halo_harness.controller import _default_model_resolver
+        try:
+            return _default_model_resolver(ref, state_dir=self.state_dir, routes=self.routes, settings=self.settings)
+        except Exception as e:
+            raise HandleError(f"{e}")
+
+    def preview_model(self, ref: str) -> dict:
+        """3.6.0.33 M: `model` with `dry: true` (agent/model_switch_dry.py): nothing moves."""
+        from halo_harness.agent.model_switch_dry import BUSY_LINE, preview
+        if not ref:
+            raise HandleError("model ref required")
+        if self.session.busy:
+            raise HandleError(BUSY_LINE)
+        mref, profile, _creds = self._resolve(ref)
+        try:
+            return preview(self.session, mref, profile)
+        except Exception as e:
+            raise HandleError(f"{e}")
+
     def set_model(self, ref: str) -> dict:
-        from halo_harness.controller import _default_model_resolver, _not_configured_message
+        from halo_harness.controller import _not_configured_message
         if not ref:
             raise HandleError("model ref required")
         if self.session.busy:
             raise HandleError("a turn is running; change the model between turns")
-        try:
-            mref, profile, creds = _default_model_resolver(
-                ref, state_dir=self.state_dir, routes=self.routes, settings=self.settings)
-        except Exception as e:
-            raise HandleError(f"{e}")
+        mref, profile, creds = self._resolve(ref)
         if creds is None:
             raise HandleError(_not_configured_message(mref))
         # Halo 3.3.5.0 R0: the switch step (the line, the fit, the move), its lines to the attached clients
@@ -129,6 +145,18 @@ class PrintModeHandle(_BaseHandle):
             raise HandleError("slash command name required")
         if self.registry is None or self.facade is None:
             raise HandleError("no command registry in this run")
+        cmd = self.registry.resolve(name)
+        if name == "model" and (args or "").strip() and getattr(cmd, "source", "") == "builtin" \
+                and not self.disable_slash_commands:
+            # 3.6.0.33 M: a one-shot run switches at once (set_model above) and says the line; it saves no default
+            ref = args.strip()
+            now = getattr(getattr(self.session, "model_ref", None), "raw", None)
+            try:
+                self.set_model(ref)
+            except HandleError as e:
+                return str(e)
+            from halo_harness.controller import switch_line
+            return switch_line(ref, now, self.state_dir, queued=False, saved=False)
         final_prompt, direct = _maybe_run_slash_command(
             f"/{name} {args or ''}".strip(), registry=self.registry, facade=self.facade,
             disable_slash_commands=self.disable_slash_commands)

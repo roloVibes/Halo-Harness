@@ -95,7 +95,7 @@ export function VerifyBits({ row }: { row: LibRow }) {
           <span className="mono">{job.offer.line}</span>
           {job.offer.ok && !assigned?.ok && (
             <Button size="sm" variant="primary" onClick={() => void assignRole(job)} data-testid="local-library-assign"
-                    title={`roles.${job.offer.role} = ${job.offer.ref} (as halo roles point; nothing else is written)`}>Assign</Button>
+                    title={`roles.${job.offer.role} = ${job.offer.ref}: counts from your next session (as halo roles point; nothing else is written)`}>Assign</Button>
           )}
           {assigned && <span className="mono lc-said" data-ok={assigned.ok || undefined} data-testid="local-library-assigned">{assigned.text}</span>}
         </span>

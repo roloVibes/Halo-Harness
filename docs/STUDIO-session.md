@@ -163,7 +163,9 @@ the start or the end, then through the prompts you sent, as in the terminal). `/
 session's project and user commands and skills, each with its arguments and one line of help (`GET
 /api/sessions/<sid>/slash`) -- filtered as you type: `Up` / `Down` move in it, `Tab` (or `Enter` on a name not yet
 complete) completes, `Esc` closes it. A `/` line runs in the session through the control socket's `slash` and its
-output lands in the panel as the lines the terminal would print. A line that starts with ! runs that command in the
+output lands in the panel as the lines the terminal would print. (3.6.0.33: `/model <ref>` switches in every session,
+one Studio started with no terminal too, and the answer is the terminal's line, "Model set to <ref> -- saved as the
+default for next launch"; before, such a session switched nothing.) A line that starts with ! runs that command in the
 session at once, as in the terminal: no model turn; its output shows here and in the Feed (3.6.0.12: a one-line `!`
 goes through the same `slash` door, also while a turn runs, and an image chip beside it waits for the next prompt,
 as in the terminal; with a second line it is a prompt; 3.6.0.17: a `!` or `/` line typed after a space or a blank

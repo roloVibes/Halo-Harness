@@ -105,6 +105,36 @@ def _default_model_resolver(raw: str, *, state_dir: Path, routes: dict, settings
     return ref, profile, _resolve_creds(ref, settings)
 
 
+QUEUED_TAIL = " -- the turn running now finishes on {old}; the new model counts from the next call"
+SAVED_TAIL = " -- saved as the default for next launch"
+RUN_ONLY_TAIL = " -- for this run only; a one-shot run saves no default"
+
+
+def switch_line(ref: str, now, state_dir, *, queued: bool, saved: bool) -> str:
+    """The terminal's line for a switch to `ref` from `now`; `queued`: a turn is running and finishes on `now`."""
+    from halo_harness.model_takes import confirm_suffix  # 3.3.15.0 R2: the line ends with what the model takes
+    takes = confirm_suffix([ref, now], state_dir)
+    wait = QUEUED_TAIL.format(old=now) if queued and now and now != ref else ""
+    return f"Model set to {ref}{wait}{SAVED_TAIL if saved else RUN_ONLY_TAIL}{takes}"
+
+
+def pick(controller, ref: str, cwd) -> "tuple[bool, str]":
+    """3.6.0.33 M: the ONE switch for a typed or sent `/model <ref>` -- the terminal's handler (tui/slash.py
+    `_apply_model`), the built-in `model` given an argument (`Controller.run_slash`: Studio's Prompt panel in a
+    session with no terminal) and the suite's stand-in (testing/fake_controller.py). `set_model` queues the swap
+    (the worker takes it between turns) and the next launch's default is recorded, as the terminal's switch always
+    has (2.0.1 W3a). Returns (ok, the terminal's line, or the refusal)."""
+    session = getattr(controller, "session", None)
+    now = getattr(getattr(session, "model_ref", None), "raw", None)
+    busy = bool(getattr(session, "busy", False))
+    err = controller.set_model(ref)
+    if err:
+        return False, err
+    from halo_harness import launch_state
+    launch_state.record_last_model(ref, cwd=cwd)
+    return True, switch_line(ref, now, getattr(controller, "state_dir", None), queued=busy, saved=True)
+
+
 def _not_configured_message(ref) -> str:
     """The provider's own "not configured" sentence for `ref`, matching
     providers/stream.py's phase-1 `ProviderNotConfigured` wording exactly
@@ -466,6 +496,15 @@ class Controller:
         self.commands.put(events.Command("set_model", {"model_ref": ref, "model_profile": profile, "creds": creds}))
         return None
 
+    def preview_model(self, ref: str) -> dict:
+        """3.6.0.33 M: what `set_model(ref)` would change (agent/model_switch_dry.py); nothing moves. Raises
+        ValueError (its line) while a turn runs, and the resolver's error for a bad ref."""
+        from halo_harness.agent.model_switch_dry import BUSY_LINE, preview
+        if self.session.busy:
+            raise ValueError(BUSY_LINE)
+        ref_, profile, _creds = self.model_resolver(ref)
+        return preview(self.session, ref_, profile)
+
     def add_permission_rule(self, rule: str, scope: str = "session") -> Optional[Path]:
         """`session` -> in-memory only (the engine learns it now); anything
         else writes `<dest>/settings[.local].json` through
@@ -713,6 +752,8 @@ class Controller:
             return f"Unknown command: /{name} (try /help)"
         if name == "compact" and cmd.source == "builtin":
             return self.run_compact(args)
+        if name == "model" and cmd.source == "builtin" and (args or "").strip():  # 3.6.0.33 M: the terminal's switch
+            return pick(self, args.strip(), self.cwd)[1]
         if cmd.kind == "prompt" and cmd.run is not None:
             from halo_harness.commands.registry import expand_command_body, read_at_mention_snapshots
 

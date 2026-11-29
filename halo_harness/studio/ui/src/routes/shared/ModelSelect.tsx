@@ -7,7 +7,7 @@
 // folded in place with `inline`, else a dialog -- and a pick closes it. Test runs the one-token probe beside it; what
 // the model takes shows under it; with no live list the field says why in one line with Refresh. Every label's line is
 // field_help.py's (the `model_select` group).
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useHelpGroup } from "../../lib/fieldHelp";
 import { Button, Dialog } from "../../lib/ui";
@@ -51,9 +51,12 @@ type Props = {
   noTest?: boolean;
   /** The picker's test-id prefix (model-* by default). */
   tid?: string;
+  /** 3.6.0.33 M: what a pick would change, said while the pointer rests on a row (picker/rest.ts). */
+  onRest?: (ref: string) => void;
+  rested?: (ref: string | undefined) => ReactNode;
 };
 
-export function ModelSelect({ value, onPick, label, hint, inherit, testid, inline, focus, onFocused, busy, compact, bare, forMain, needs, only, onlyWhat, noTest, tid }: Props) {
+export function ModelSelect({ value, onPick, label, hint, inherit, testid, inline, focus, onFocused, busy, compact, bare, forMain, needs, only, onlyWhat, noTest, tid, onRest, rested }: Props) {
   const id = useId();
   const h = useHelpGroup("model_select");
   const { models, loaded } = useCatalog();
@@ -93,7 +96,7 @@ export function ModelSelect({ value, onPick, label, hint, inherit, testid, inlin
     else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) (e.preventDefault(), show(e.key));
   };
   const shownText = value ? shortRef(value) : inherit ? inherit.text ?? `${inherit.label} (${inherit.model ? shortRef(inherit.model) : "none resolves"})` : "(none)";
-  const table = <ModelPicker value={value} onPick={pick} forMain={forMain} inherit={inherit} needs={needs} only={only} onlyWhat={onlyWhat} autoFocus seed={seed} onClose={close} tid={tid} bare />;
+  const table = <ModelPicker value={value} onPick={pick} forMain={forMain} inherit={inherit} needs={needs} only={only} onlyWhat={onlyWhat} autoFocus seed={seed} onClose={close} tid={tid} bare onRest={onRest} rested={rested} />;
   return (
     <div className="field re-field msel" data-testid={testid} data-value={value} data-empty={empty || undefined}>
       <label className={"field-label mono" + (bare ? " msel-bare" : "")} htmlFor={id} title={hint}>{label}</label>

@@ -1125,10 +1125,16 @@ def test_socket_slash_runs_terminal_table_model_switches(ctx: Ctx):
         ctx.check(f"a session with the hook runs it, never run_slash, got {r} {seen}",
                   r["ok"] and r["result"] == {"output": "done", "ran": True, "terminal": True}  # 3.6.0.15 OP2 O2-3
                   and seen == [("model", "other-model")])
+        r = c.call("slash", line="/model other-model", terminal_only=True)
+        ctx.check(f"terminal_only with a terminal: its table runs it, got {r} {seen}",
+                  r["ok"] and r["result"]["terminal"] is True and seen[-1] == ("model", "other-model"))
         rig.controller.slash_hook = None
         r = c.call("slash", line="/help me")
         ctx.check(f"no hook: run_slash as today, a plain string ran, got {r}",
                   r["ok"] and r["result"] == {"output": "ran /help me", "ran": True})
+        r = c.call("slash", line="/model other-model", terminal_only=True)  # 3.6.0.33 M: Live's card's door
+        ctx.check(f"terminal_only with no terminal: nothing runs, nothing resolves, got {r} {rig.models}",
+                  r["ok"] and r["result"] == {"output": "", "ran": False} and rig.models == [])
         notes = [e.data["text"] for e in _drain(rig) if e.kind == "system_note"]
         ctx.check(f"no `(remote) /<name>` note, got {notes}", not [t for t in notes if t.startswith("(remote) /")])
 
@@ -1143,6 +1149,31 @@ def test_socket_slash_runs_terminal_table_model_switches(ctx: Ctx):
                       fake.model == "other-model" and r["ran"] is True and "Model set to other-model" in r["output"])
             ctx.check("Controller.run_slash never ran", fake.slash_calls == [])
     asyncio.run(body())
+
+
+@test
+def test_a_switch_while_a_turn_runs_says_it_counts_from_the_next_call(ctx: Ctx):
+    """3.6.0.33 M (ruling 3): "Model set to X" was said when the swap was only queued behind a running turn (the
+    worker takes it between turns, so the turn finishes on the old model). Idle: the line is letter for letter the
+    old one. In a turn: it says the turn finishes on the old model and the new one counts from the next call."""
+    from types import SimpleNamespace
+    from halo_harness.tui.slash import _apply_model
+    notes, sets = [], []
+    session = SimpleNamespace(busy=False, model_ref=SimpleNamespace(raw="or:v/old"))
+    app = SimpleNamespace(cwd=str(REPO_DIR), notify=lambda msg, **kw: notes.append((msg, kw.get("severity"))),
+                          controller=SimpleNamespace(set_model=lambda ref: sets.append(ref) or None, session=session,
+                                                     state_dir=None))
+    _apply_model(app, "or:v/new")
+    ctx.check(f"idle: the terminal's line, letter for letter, got {notes}",
+              notes[-1][0].startswith("Model set to or:v/new -- saved as the default for next launch") and sets == ["or:v/new"])
+    session.busy = True
+    _apply_model(app, "or:v/newer")
+    ctx.check(f"in a turn: it says the turn finishes on the old model, got {notes[-1]}", notes[-1][0].startswith(
+        "Model set to or:v/newer -- the turn running now finishes on or:v/old; the new model counts from the next call"
+        " -- saved as the default for next launch") and notes[-1][1] is None)
+    app.controller.set_model = lambda ref: "unknown model: or:v/none"
+    _apply_model(app, "or:v/none")
+    ctx.check(f"a refused ref: the error, as an error, got {notes[-1]}", notes[-1] == ("unknown model: or:v/none", "error"))
 
 
 @test

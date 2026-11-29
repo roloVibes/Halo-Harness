@@ -30,6 +30,8 @@ export type CardView = {
   vision?: boolean | null;
   vision_truth?: string | null;
   embedding_only?: boolean;
+  /** 3.6.0.33 M: the card's words for what it is ("a coding model", "an embedding model"; model_card_words.what_words). */
+  what?: string;
   /** 3.6.0.25 T: the guide a tuner model wrote (ollama_steward/tuner_notes.py): its text, never Halo's measurement. */
   guide?: { text?: string; best_at?: string[]; avoid?: string[]; by?: string; by_line: string };
   sources?: Record<string, string>;

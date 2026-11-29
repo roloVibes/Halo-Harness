@@ -122,6 +122,11 @@ def _slash_answer(result, conn) -> dict:
     return out
 
 
+def _has_terminal(handle) -> bool:
+    """3.6.0.33 M: a terminal's own table answers this session's slash lines (the TUI's `slash_hook`, 3.6.0.2 P8)."""
+    return callable(getattr(getattr(handle, "controller", None), "slash_hook", None))
+
+
 def _images(handle, req: dict):
     """`image_path` (a file Studio wrote in the session's images folder) or `image` {media_type, data_b64} -> the
     WIRE block list the TUI's paste builds (agent/image_attach); `eyes_choice` rides on it to the offer."""
@@ -181,6 +186,11 @@ def run_cmd(handle, req: dict, conn) -> Any:
         from halo_harness.remote.receipt_seams import rows
         return {"receipts": rows(handle.session, handle.cwd)}
     if cmd == "model":
+        if req.get("dry") is True:  # 3.6.0.33 M: what a switch would change; nothing moves
+            dry = getattr(handle, "preview_model", None)
+            if not callable(dry):
+                raise HandleError("this session cannot say what a switch would change")
+            return dry(_str(req, "ref", "model"))
         return handle.set_model(_str(req, "ref", "model"))
     if cmd == "effort":
         return handle.set_effort(_str(req, "level", "effort"))
@@ -197,6 +207,8 @@ def run_cmd(handle, req: dict, conn) -> Any:
             return handle.run_bang(f"{name.strip()[1:]} {args}".strip())
         if line.startswith("/") and not name:
             name, _, args = line[1:].partition(" ")
+        if req.get("terminal_only") is True and not _has_terminal(handle):  # 3.6.0.33 M: Live's card asks a terminal only
+            return {"output": "", "ran": False}
         return _slash_answer(handle.run_slash(name, args), conn)
     if cmd == "tail":
         n = req.get("n", TAIL_DEFAULT)

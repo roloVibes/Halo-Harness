@@ -89,7 +89,28 @@ def test_run_slash_recorded_and_returns_text(ctx: Ctx):
     fc = FakeController()
     out = fc.run_slash("model", "or:x/y")
     ctx.check("call recorded", fc.slash_calls == [("model", "or:x/y")])
-    ctx.check(f"returns a non-empty string, got {out!r}", isinstance(out, str) and out)
+    # 3.6.0.33 M: it answered "(fake) ran /model or:x/y" and switched nothing; it switches as the real one now does
+    ctx.check(f"/model <ref> switches the stand-in and says the terminal's line, got {fc.model} {out!r}",
+              fc.model == "or:x/y" and out.startswith("Model set to or:x/y -- saved as the default for next launch"))
+    ctx.check("another command still answers the canned line", fc.run_slash("cost") == "(fake) ran /cost")
+
+
+@test
+def test_a_dry_model_on_the_stand_in_has_the_real_keys_and_moves_nothing(ctx: Ctx):
+    """3.6.0.33 M: the stand-in's dry `model` answers a report with exactly the real preview's keys."""
+    from halo_harness.agent.model_switch_dry import REPORT_KEYS
+    from tests.helpers.model_switch_rig import Rig, fill
+    fc = FakeController()
+    rep = fc.preview_model("or:x/z")
+    ctx.check(f"the stand-in: the same keys, the model unchanged, got {sorted(rep)}",
+              tuple(rep) == REPORT_KEYS and fc.model != "or:x/z" and rep["to"] == "or:x/z")
+    with Rig() as rig:
+        session = rig.session("ol:big:30b@lan")
+        fill(session, 2)
+        from halo_harness.agent.model_switch_dry import preview
+        ref, profile, _creds = rig.resolve("ol:mid:14b@lan")
+        real = preview(session, ref, profile)
+    ctx.check(f"the real preview answers the same keys, got {sorted(real)}", set(real) == set(REPORT_KEYS))
 
 
 @test

@@ -110,6 +110,8 @@ def test_halo_dash_p_serves_its_control_socket(ctx: Ctx):
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text(json.dumps({"remote": {"enabled": True}}), encoding="utf-8")
     mock = MockUpstream().start()
+    from tests.helpers.mock_openai import SCENARIOS
+    SCENARIOS["model2"] = SCENARIOS["model"]  # 3.6.0.33 M: the model a slash line switches to answers as the first
     env = dict(os.environ)
     env.pop("BRIDGE_STATE_DIR", None)
     for k in [k for k in env if k.startswith("HALO_")]:
@@ -143,6 +145,24 @@ def test_halo_dash_p_serves_its_control_socket(ctx: Ctx):
         ctx.check("a turn driven by the socket reached the mock upstream", len(mock.requests) >= 1)
         ctx.check("tail shows the socket-driven turn", "pong" in client.call("tail", n=4)["result"]["markdown"])
         ctx.check("mode over the socket", client.call("mode", mode="plan")["result"]["mode"] == "plan")
+        # 3.6.0.33 M: Studio's Prompt panel sends `/model <ref>` as a slash line; a one-shot run switched nothing and
+        # answered "Current model: <old>". Now it switches that run, says the line, and saves no default.
+        dry = client.call("model", ref="or:mock/model2", dry=True)
+        ctx.check(f"a dry model answers the report and moves nothing, got {dry}",
+                  dry.get("ok") is True and (dry.get("result") or {}).get("to") == "or:mock/model2"
+                  and "after_line" in (dry.get("result") or {}) and client.call("status")["result"]["model"] == "or:mock/model")
+        r = client.call("slash", line="/model or:mock/model2")
+        out_line = str((r.get("result") or {}).get("output") or "")
+        ctx.check(f"the slash line switches this run and says so, got {r}",
+                  out_line.startswith("Model set to or:mock/model2 -- for this run only; a one-shot run saves no default")
+                  and client.call("status")["result"]["model"] == "or:mock/model2")
+        r = client.call("submit", text="a turn on the new model")
+        ctx.check("the next turn ran", r.get("ok") is True and client.wait_event("turn_done", 25) is not None)
+        wire = [(q.get("body") or {}).get("model") for q in mock.requests if q.get("method") == "POST"]
+        ctx.check(f"its call went to the new model, got {wire[-1:]}", wire[-1:] == ["mock/model2"])
+        state = home / ".halo" / "state.json"
+        saved = json.loads(state.read_text("utf-8")).get("last_model") if state.is_file() else None
+        ctx.check(f"no default saved, got {saved}", not saved)
         client.close()
         client = None
         out, err = proc.communicate(timeout=30)  # closes stdin itself (EOF ends the run)
@@ -159,6 +179,7 @@ def test_halo_dash_p_serves_its_control_socket(ctx: Ctx):
         except Exception:
             pass
         mock.stop()
+        SCENARIOS.pop("model2", None)
 
 
 if __name__ == "__main__":

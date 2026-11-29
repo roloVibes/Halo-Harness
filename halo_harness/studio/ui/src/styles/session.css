@@ -80,3 +80,9 @@
 .sco-comp [data-part="tools_schema"] { --pc: var(--accent); }
 .sco-comp [data-part="history"] { --pc: var(--faint); }
 .sco-comp [data-part="user"] { --pc: var(--ok); }
+
+/* -- session-cost-model-row (3.6.0.33 M): the model now, THE picker, what a pick did; the line's room is kept ------ */
+.sco-model { display: grid; gap: 4px; }
+.sco-model-facts { font-size: 12px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sco-model-facts b { color: var(--accent); margin-left: 6px; }
+.sco-model-said { min-height: 18px; font-size: 12px; overflow-wrap: anywhere; }

@@ -14,7 +14,7 @@ import type { Group } from "./rows";
 
 const money = (v: number | null) => (typeof v === "number" ? "$" + (v < 1 ? v.toFixed(2) : v.toFixed(v < 10 ? 2 : 0)) : "?");
 
-const priceOf = (m: ModelRow) => m.price_note || (m.price_in === null && m.price_out === null && m.price && m.price !== "?" ? m.price
+export const priceOf = (m: ModelRow) => m.price_note || (m.price_in === null && m.price_out === null && m.price && m.price !== "?" ? m.price
   : `${money(m.price_in)} / ${money(m.price_out)}`);
 
 /** 3.6.0.0 R5e: only a pointer that moves takes the highlight. When the keyboard scrolls the list under a resting

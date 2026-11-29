@@ -210,7 +210,19 @@ class FakeController:
 
     def run_slash(self, name: str, args: str = "") -> str:
         self.slash_calls.append((name, args))
+        if name == "model" and args.strip():  # 3.6.0.33 M: switches, as Controller.run_slash does (controller.pick)
+            from halo_harness.controller import pick
+            return pick(self, args.strip(), getattr(self, "cwd", None) or ".")[1]
         return f"(fake) ran /{name} {args}".rstrip()
+
+    def preview_model(self, ref: str) -> dict:
+        """3.6.0.33 M: a dry `model` (Controller.preview_model): a report of the same keys; nothing moves."""
+        from halo_harness.agent.model_switch_dry import REPORT_KEYS
+        out = {k: None for k in REPORT_KEYS}
+        out.update({"from": self.model, "to": ref, "why": "/model", "converted": {"images": 0, "thinking": 0, "tools": 0},
+                    "needs_compaction": False, "compacted": False, "line": f"switching to {ref}: window unknown; "
+                    "this conversation is 0 tokens", "after_line": f"on {ref}: no tools (answers only); reply reserve 2,048"})
+        return out
 
     def list_models(self) -> list:
         return [self.model]

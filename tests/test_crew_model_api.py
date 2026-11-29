@@ -483,15 +483,29 @@ def test_undo_reads_no_path_it_is_sent(ctx: Ctx):
 class _Door:
     """`studio.live_agents_api.forward` stood in: a session whose model moves when the door or `model` switches it."""
 
-    def __init__(self, *, terminal: bool, refuse: str = "", busy: bool = False):
+    def __init__(self, *, terminal: bool, refuse: str = "", busy: bool = False, now: bool = False):
         self.terminal, self.refuse, self.busy, self.model, self.cmds = terminal, refuse, busy, MAIN_MODEL, []
+        self.now, self.sent = now, []  # 3.6.0.33 M: `now`: a session that switches on a sent /model line itself
 
     def __call__(self, sid, cmd, fields):
         self.cmds.append(cmd)
         if cmd == "status":
             return 200, {"busy": self.busy, "model": self.model}
+        if cmd == "model" and fields.get("dry") is True:  # 3.6.0.33 M: a dry look moves nothing
+            from halo_harness.agent.model_switch_dry import BUSY_LINE
+            if self.busy:
+                return 502, {"error": BUSY_LINE}
+            if self.refuse:
+                return 502, {"error": self.refuse}
+            return 200, {"from": self.model, "to": fields["ref"], "window": 200000, "line": f"switching to {fields['ref']}"}
         if cmd == "slash":
+            self.sent.append(dict(fields))
             ref = fields["line"].split(" ", 1)[1]
+            if not self.terminal and self.now and fields.get("terminal_only") is not True:  # it would switch, and save
+                self.model = ref
+                return 200, {"output": f"Model set to {ref} -- saved as the default for next launch", "ran": True}
+            if not self.terminal and self.now:  # a terminal only: the session has none, so it ran nothing
+                return 200, {"output": "", "ran": False}
             if not self.terminal:
                 return 200, {"output": f"Current model: {self.model}", "ran": True}
             if self.refuse:
@@ -549,6 +563,44 @@ def test_mains_pick_runs_the_door(ctx: Ctx):
                     "line": "Not switched: main is in a turn: pick again when it ends.", "undo": None, "terminal": None,
                     "model": MAIN_MODEL})
                 ctx.check(f"nothing sent but the status, got {door.cmds}", door.cmds == ["status"])
+            # 3.6.0.33 M: a session with no terminal switches on a sent /model line now, and saves the default: the door
+            # asks a terminal only, so this pick still does what it says there (this session only, not saved)
+            with _Door(terminal=False, now=True) as door:
+                st, got = _pick(rig, "main")
+                ctx.check(f"no terminal, today's session: still this session only, got {st} {got}",
+                          st == 200 and got["line"] == "Switched main to or:vendor/fast for this session; not saved for "
+                          "your next launch." and got["terminal"] is False)
+                ctx.check(f"the door asked a terminal only, then the socket's model, got {door.sent} {door.cmds}",
+                          door.sent == [{"line": "/model or:vendor/fast", "terminal_only": True}]
+                          and door.cmds[:3] == ["status", "slash", "model"])
+
+
+def _preview(rig, ref: str = RUN):
+    return rig.api("GET", f"crew/agent-model/preview?session={SID}&ref={ref}")
+
+
+@test
+def test_the_preview_says_what_a_switch_changes_and_moves_nothing(ctx: Ctx):
+    """3.6.0.33 M: GET crew/agent-model/preview is the session's own dry `model`: one request, the report back, the
+    session's model unchanged; 409 with the session's line while main is in a turn; a bad ref is its error."""
+    from tests.helpers.crew_rig import CrewRig
+    with CrewRig() as rig:
+        rig.studio()
+        with _Rows(_row(rig)):
+            with _Door(terminal=True) as door:
+                st, got = _preview(rig)
+                ctx.check(f"the report, got {st} {got}", st == 200 and got.get("to") == RUN and got.get("from") == MAIN_MODEL)
+                ctx.check(f"one dry model request and nothing else, got {door.cmds}", door.cmds == ["model"])
+                ctx.check("main's model is unchanged", door.model == MAIN_MODEL)
+            with _Door(terminal=True, busy=True) as door:
+                st, got = _preview(rig)
+                ctx.check(f"main in a turn: 409 with the line, got {st} {got}", st == 409 and got.get("line") ==
+                          "A turn is running: what a switch would change is read between turns.")
+            with _Door(terminal=True, refuse="unknown model: or:vendor/none") as door:
+                st, got = _preview(rig, "or:vendor/none")
+                ctx.check(f"a bad ref: its error, got {st} {got}", st == 502 and got.get("line") == "unknown model: or:vendor/none")
+            st, got = rig.api("GET", f"crew/agent-model/preview?session={SID}")
+            ctx.check(f"no ref: 422, got {st}", st == 422)
 
 
 @test

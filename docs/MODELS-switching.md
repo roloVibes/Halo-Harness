@@ -13,8 +13,10 @@ did not fit was compacted on its way out, silently, with the old model's
 images, thinking blocks and tool calls still in the history. Now a model
 change is one explicit step, `agent/model_switch.py`, run by:
 
-- `/model <ref>` (the TUI, the picker, a remote `set_model`): the step runs
-  in the session's worker between turns;
+- `/model <ref>` (the TUI, the picker, a remote `set_model`; since 3.6.0.33
+  also a `/model <ref>` line Studio's Prompt panel sends to a session with no
+  terminal or to a one-shot run): the step runs in the session's worker
+  between turns;
 - `halo -p --model X --resume` (or `--continue`) on a session that last ran
   on another model: the step runs when the session starts and says its line
   before the first call;
@@ -147,3 +149,13 @@ thinking model it lists the real options; `/effort on`, `/effort off` or
 that model as `models.think.<ref>` ([CONFIG.md](CONFIG.md)), which wins over
 the level from then on. Studio's session header, the model pickers' rows
 (`think on/off`, `effort n/a`) and the switch line carry the same word.
+
+## What a switch would change, before it (3.6.0.33)
+
+The control socket's `model` with `dry: true` (Studio's Cost drawer asks it while the pointer rests on a model,
+`GET crew/agent-model/preview`) answers the step's own report for this session and that model -- the window and its
+source, whether this conversation fits or is compacted, what is converted, tools, effort, a local model's load time,
+the line the switch would print first and the line it prints after -- and moves nothing: nothing queued, no log line,
+no status event, nothing saved. A local model is answered from what the session already holds (the catalog it last
+read, the steward profile, the learned cap on disk): no connection to its server. While a turn runs it says "A turn
+is running: what a switch would change is read between turns." (`agent/model_switch_dry.py`)

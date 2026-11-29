@@ -292,6 +292,54 @@ def test_a_caller_that_closed_still_ends_the_session_without_the_bound(ctx: Ctx)
             control_socket.SHUTDOWN_REPLY_BOUND_S = saved
 
 
+@test
+def test_a_sent_model_line_switches_a_session_with_no_terminal(ctx: Ctx):
+    """3.6.0.33 M: Studio's Prompt panel sends `/model <ref>` as a `slash` line. In a session Studio started (no
+    terminal) it switched nothing and answered "Current model: <old>" as if it had run. Now it is the terminal's own
+    switch (controller.pick): the status, the next call's wire model, the terminal's line and the next launch's
+    default all move. A dry `model` first moves nothing."""
+    from tests.helpers.session_rig import wait_for
+    from tests.helpers.headless_rig import HeadlessRig, scenario
+    from tests.helpers.mock_openai import SCENARIOS
+    other = "or:mock/headless2"
+    with HeadlessRig() as rig:
+        SCENARIOS["headless2"] = scenario(rig.proj)
+        try:
+            rig.start()
+            entry = rig.entry()
+            ctx.check(f"the child registered\n{rig.child_log()}", entry is not None)
+            if entry is None:
+                return
+            c = rig.client(entry)
+            rig.idle(c)
+            dry = c.call("model", ref=other, dry=True)
+            rep = dry.get("result") or {}
+            ctx.check(f"a dry model answers what the switch would change, got {dry}",
+                      dry.get("ok") is True and rep.get("to") == other and rep.get("from") == "or:mock/headless"
+                      and str(rep.get("line") or "").startswith(f"switching to {other}: ")
+                      and str(rep.get("after_line") or "").startswith(f"on {other}: ")
+                      and {"window", "source", "needs_compaction", "converted", "tools_max", "effort", "load_s"} <= set(rep))
+            ctx.check("and moved nothing", c.call("status")["result"].get("model") == "or:mock/headless")
+            r = c.call("slash", line=f"/model {other}")
+            out = str((r.get("result") or {}).get("output") or "")
+            ctx.check(f"the answer is the terminal's line, got {r}",
+                      r.get("ok") is True and out.startswith(f"Model set to {other} -- saved as the default for next launch"))
+            moved = wait_for(lambda: c.call("status")["result"].get("model") == other, 10)
+            ctx.check(f"the status shows the new model, got {c.call('status')['result'].get('model')}", moved is True)
+            c.call("subscribe")
+            c.call("submit", text="hello after the switch", when_busy="refuse")
+            ctx.check("the turn ran", c.wait_event("turn_done", 40) is not None)
+            wire = [(q.get("body") or {}).get("model") for q in rig.mock.requests if q.get("method") == "POST"]
+            ctx.check(f"the next call went to the new model, got {wire[-1:]}", wire[-1:] == ["mock/headless2"])
+            from halo_harness import launch_state
+            ctx.check(f"saved as the next launch's default, as the terminal's switch saves it, got "
+                      f"{launch_state.resolve_last_model(rig.proj)}", launch_state.resolve_last_model(rig.proj) == other)
+            rig.idle(c)
+            c.call("shutdown", by="test", via="test", reason="the end")
+        finally:
+            SCENARIOS.pop("headless2", None)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

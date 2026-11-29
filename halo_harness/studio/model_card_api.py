@@ -33,7 +33,7 @@ log = logging.getLogger("bridge")
 
 
 def view(card: dict, meter: Optional[dict]) -> dict:
-    from halo_harness.providers.model_card_words import chips
+    from halo_harness.providers.model_card_words import chips, what_words
     w = card.get("window") or {}
     from halo_harness.agent.prompt_measure import card_line  # 3.3.16.1: Halo's own first turn, a row of its own
     first = card_line(str(card.get("ref") or ""), w.get("tokens"))
@@ -43,6 +43,7 @@ def view(card: dict, meter: Optional[dict]) -> dict:
                      "thinks": card.get("thinks"), "tools": card.get("tools"), "vision": card.get("vision"),
                      "vision_truth": card.get("vision_truth"),  # 3.3.6.0 R6: True | False | None, its truth
                      "kind": card.get("kind"), "embedding_only": bool(card.get("embedding_only")),
+                     "what": what_words(card),  # 3.6.0.33 M: the card's own words for what it is (Session's Cost drawer)
                      "window": {"tokens": w.get("tokens"), "source": w.get("source")},
                      "quirks": list(card.get("quirks") or []), "blocks": card.get("blocks") or {},  # 3.3.6.0 R1
                      "fit_source": dict(card.get("fit_source") or {}), "system_role": card.get("system_role"),

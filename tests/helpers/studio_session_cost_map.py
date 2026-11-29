@@ -19,7 +19,8 @@ tests/test_studio_session_cost_map.py runs it as a subprocess:
                                                               and main's line saying "no price" (`partial`); then
                                                               (3.3.5.0 R4) the last prompt's composition bar and the
                                                               Live composer's preflight buttons
-                                                              (studio_cost_composition.py)
+                                                              (studio_cost_composition.py); then (3.6.0.33 M) the
+                                                              Model row (studio_session_model.py)
 
 The last stdout line is a JSON object of what it saw (exit 2: no Chrome).
 No model is called."""
@@ -153,7 +154,9 @@ class CostMapDriver(Driver):
         from tests.helpers.studio_session_rig import StudioSessionRig
         with StudioSessionRig() as rig:
             from tests.helpers.studio_cost_composition import composition  # 3.3.5.0 R4: the prompt budget
-            yield ((costmap, (c, rig)), (figures, (c, rig)), (partial, (c, rig)), (composition, (c, rig)))
+            from tests.helpers.studio_session_model import model_row  # 3.6.0.33 M: the Model row, last (main let go)
+            yield ((costmap, (c, rig)), (figures, (c, rig)), (partial, (c, rig)), (composition, (c, rig)),
+                   (model_row, (c, rig)))
 
 
 if __name__ == "__main__":

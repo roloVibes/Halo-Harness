@@ -173,6 +173,16 @@ class ControllerHandle(_BaseHandle):
         self._note(f"model {ref}")
         return {"model": ref, "queued": True}
 
+    def preview_model(self, ref: str) -> dict:
+        """3.6.0.33 M: `model` with `dry: true` -- what the switch would change (agent/model_switch_dry.py); nothing
+        is queued, noted, logged or saved, and no status event goes out. Refused while a turn runs."""
+        if not ref:
+            raise HandleError("model ref required")
+        try:
+            return self.controller.preview_model(ref)
+        except Exception as e:  # a bad ref, or a turn running
+            raise HandleError(f"{e}")
+
     def set_effort(self, level: str) -> dict:
         self._check_effort(level)
         text = self.controller.run_slash("effort", level)

@@ -170,7 +170,14 @@ list of more than 30 steps shows the first ones and the step in progress, and sa
 steps not shown") where they are left out. Map (`session-map`): your
 sessions on this machine as cards, each one's agents as a tree -- since 3.3.11.0 R2 the thumbnail of the tree Roles Live draws full size (**Open in Roles Live** on its bar). Cost
 (`session-cost`): the chosen session's spend and sparkline, the context bar, the tokens, your turns and cost
-per turn, elapsed, the model, each agent's own share, tokens and calls, moving with the terminal; under the context
+per turn, elapsed, the model, each agent's own share, tokens and calls, moving with the terminal. Its Model row
+(3.6.0.33, `session-cost-model-row`): MODEL, the model now, what it is (its card's words: "a coding model", "an
+embedding model"), the session's window and its price in / out per million tokens ("local: no API cost" for a local
+model), and beside it the one model picker, **Switch to**. Rest the pointer on a model for a moment and the line
+under the list says what switching to it changes, before you pick: the new window and whether this conversation fits
+or is compacted, what is converted, a local model's load time, its price next to today's. A pick switches main at
+once, as Live's card does (no Apply), and the line under the row says what it did ("Switched main to <model> for this
+session; not saved for your next launch.", or "Not switched: main is in a turn: pick again when it ends."); under the context
 bar (Halo 3.3.5.0 R4, `session-cost-composition`) the last request's parts as one stacked bar in tokens -- system,
 memory, topics, tools, history, you -- each in its own token colour with its count, the same line `/cost` prints
 ([MODELS-prompt-budget.md](MODELS-prompt-budget.md#the-composition)). When the session holds a local request that
