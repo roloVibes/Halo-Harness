@@ -26,6 +26,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from tests.helpers.provider_env_defaults import ensure_default_provider_credentials, ensure_scoped_state_dir_once  # noqa: E402
+
+# 3.6.0.32: `halo mcp serve` is the hand-out server now and makes its run folder (<home>/.halo/run/guest) on every
+# start. This module started it with no scratch home (the old raw-tools server kept no state), so the suite's guard
+# found the REAL ~/.halo made on every CI system. The module's own scratch home, as every other module has:
+ensure_default_provider_credentials()
+ensure_scoped_state_dir_once()
+
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
 from tests.helpers.fake_mcp_server import running_manager  # noqa: E402
 from halo_harness.mcp.manager import McpServerConfig  # noqa: E402

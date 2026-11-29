@@ -328,7 +328,13 @@ def _held(c, rig, rows: Rows, a: str, b: str) -> dict:
                  "'wait for the tests'); t.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()")
         rows.set(b, started=time.time() + 180)
         _reload(c, rows, 2)
-        out[f"held_{case}"] = _feed(c)
+        got = _feed(c)
+        # 3.6.0.32: seen once on Windows CI (the "row" case: the page had moved to B; cause not known). What was holding
+        # the page when it was read, so the next red says more than the session's id: this is not a fix.
+        got["held_by"] = c.js(f"(() => ({{ target_rows: {FEED_LINES}.filter((l) => l.dataset.target).length, "
+                              f"lines: {FEED_LINES}.length, "
+                              f"steer_box: (() => {{ try {{ return !!{AREA}; }} catch (e) {{ return false; }} }})() }}))()")
+        out[f"held_{case}"] = got
     c.js(f"(() => {{ const t = {AREA}; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); "
          "t.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()")
     rows.refresh()
