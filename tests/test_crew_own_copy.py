@@ -183,6 +183,8 @@ def test_own_copy_true_in_his_file_says_what_a_run_does_and_stays_his(ctx: Ctx):
         ctx.check(f"halo workflows list: the line under his row, none under code's, got {out!r}",
                   rc == 0 and out.count(f"    {line}") == 1 and out.index("my-code") < out.index(line)
                   and "Make a change, test it, hand back the report." in out)
+        whole = [" ".join(str(store.load("workflow", n, scope="starter")["for"]).split()) for n in ("test-first", "bug-fix", "idea-check")]
+        ctx.check(f"ruling 3: each new one's two sentences whole in the list, got {[w in out for w in whole]}", all(w in out for w in whole))
         rc, out, _err = _cli(cmd_workflows, ["show", "my-code"], h.repo)
         ctx.check(f"halo workflows show: the line, got {out[-300:]!r}", rc == 0 and out.rstrip().endswith(f"# {line}"))
         rc, out, _err = _cli(cmd_workflows, ["show", "code"], h.repo)
