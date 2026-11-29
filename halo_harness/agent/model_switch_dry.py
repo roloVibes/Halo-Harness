@@ -44,7 +44,10 @@ def held_facts(session, ref) -> dict:
     from halo_harness.agent.model_switch import _env
     from halo_harness.providers.ollama import resolve_ollama_host
     from halo_harness.providers.ollama_hw import catalog_row
-    host = resolve_ollama_host(ref.host, _env(session))
+    try:
+        host = resolve_ollama_host(ref.host, _env(session))
+    except Exception:  # a host the config cannot name: the report says the window is unknown
+        host = None
     state_dir = getattr(session, "state_dir", None)
 
     def _learned(h, model, row=None):

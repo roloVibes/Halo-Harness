@@ -19,7 +19,14 @@ import { tok } from "./CostParts";
 type Report = { line?: string; after_line?: string; error?: string; /** 409: main was in a turn; a rest asks again */ again?: boolean };
 
 export const NO_API_COST = "local: no API cost";
-const priceWords = (m?: ModelRow) => (!m ? "price not known" : m.local ? NO_API_COST : `${priceOf(m)} in / out per M`);
+/** The row's own price facts in words: per million tokens in / out; a local model has no API cost (no new word list). */
+function priceWords(m?: ModelRow): string {
+  if (!m) return "price not known";
+  if (m.local) return NO_API_COST;
+  if (m.price_note) return m.price_note;
+  if (m.price_in === null && m.price_out === null) return m.price && m.price !== "?" ? m.price : "price not known";
+  return `${priceOf(m)} in / out per M`;
+}
 const mainOf = (ss: SessionRow) =>
   (ss.agents || []).find((a) => a.agent_id === "main" || (!a.parent && String(a.kind || "") === "main"))?.agent_id || "main";
 const said = (e: unknown) =>
