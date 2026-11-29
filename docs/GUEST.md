@@ -211,7 +211,9 @@ Not known: a job that ended hard (no end record) keeps its last reading for `tur
 **A host of yours with a key** (an Ollama behind a gateway that wants one) serves a hand-out only when you mark its
 entry yourself with `"hand_out": true` (absent means off; no tool and no model can set it) **and** Halo finds it local
 itself when the job starts: every address its name resolves to then must be loopback, private or link-local
-(`offline_ok` does not count here). Keep its key in Halo's env file under the entry's `api_key_env`. The key stays in
+(`offline_ok` does not count here). Keep its key in Halo's env file under the entry's `api_key_env`: a key that is only in the environment of the shell
+that started the client leaves the host out, with that reason, and no name an entry keeps a key under is ever in a
+worker's environment. The key stays in
 Halo's provider layer: the worker's own process reads it from the env file into its host's settings in memory, and it
 is never in the worker's environment, its command line, a file under the project or `~/.halo`, a prompt, a tool
 result, a job's result, a log or Studio's data. When the project holds Halo's env file (a session started at your

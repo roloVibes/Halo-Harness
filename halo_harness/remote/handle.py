@@ -174,7 +174,7 @@ class ControllerHandle(_BaseHandle):
         return {"model": ref, "queued": True}
 
     def preview_model(self, ref: str) -> dict:
-        """3.6.0.33 M: `model` with `dry: true` -- what the switch would change (agent/model_switch_dry.py); nothing
+        """3.6.0.32 M: `model` with `dry: true` -- what the switch would change (agent/model_switch_dry.py); nothing
         is queued, noted, logged or saved, and no status event goes out. Refused while a turn runs."""
         if not ref:
             raise HandleError("model ref required")

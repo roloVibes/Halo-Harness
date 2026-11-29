@@ -355,7 +355,7 @@ Workflow tool's words for each rule), `workflows/blocks_show.py` (the squares on
 teams`, the `halo workflows` square verbs and the composing routes (their one line: cli.py
 `GONE_VERBS`).
 
-Halo for another harness (`halo_harness/guest`, [GUEST.md](GUEST.md)). 3.6.0.34 C: one MCP server, client-independent:
+Halo for another harness (`halo_harness/guest`, [GUEST.md](GUEST.md)). 3.6.0.32 C: one MCP server, client-independent:
 `guest/server.py` the server (`halo mcp serve`, and the plugin's), its row and the sweep, `guest/tools.py` the six MCP
 tools, `guest/hand_out.py` a hand-out's model check, worker and packet, `guest/capabilities.py` `halo_capabilities`. The
 Claude-specific side, which builds on it: `guest/note.py` the hook, `guest/feed.py` the spool's lines as tree rows,

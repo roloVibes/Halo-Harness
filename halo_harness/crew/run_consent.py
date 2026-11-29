@@ -71,8 +71,28 @@ def lift(session, name: str, tool_input, tool, decision):
             or getattr(decision, "matched_rule", None) is not None
             or (isinstance(tool_input, dict) and tool_input.get("run_in_background"))):  # R2-S1: nothing that outlives the run
         return decision
+    if _writes_where_an_ask_rule_points(session, name, tool_input):
+        return decision
     from halo_harness.permissions import Decision
     return Decision("allow", f"you let {grant.agent} run commands without asking, for this run only", source="consent")
+
+
+def _writes_where_an_ask_rule_points(session, name: str, tool_input) -> bool:
+    """True when the command writes to a path one of the person's own ASK rules for Edit names (`echo x >
+    secret/k` under `ask Edit(secret/**)`): the engine checks a command's write targets against deny rules only, so
+    no rule has matched and the ask reads as the mode's. Consent lifts nothing then: the rule is the person's, and it
+    asks (found by the reviewer of 3.6.0.32). Cannot tell: True (nothing is lifted)."""
+    engine = getattr(session, "permission_engine", None)
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if engine is None or not isinstance(command, str):
+        return True
+    try:
+        if name == "Bash":
+            return engine._bash_write_deny_hit(command, action="ask") is not None  # noqa: SLF001
+        from halo_harness import permissions_ps
+        return permissions_ps.write_hit(engine, command, action="ask") is not None
+    except Exception:
+        return True
 
 
 def has_commands(raw: dict) -> bool:

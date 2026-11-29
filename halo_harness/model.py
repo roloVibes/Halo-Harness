@@ -73,20 +73,21 @@ def is_own_local_ref(ref: "ModelRef", env: Optional[dict] = None) -> bool:
     server), and the host's URL must pass the same "local" test --offline applies (providers.http.is_local_host:
     loopback, a private address, a single-label or `.local` name, an `offline_ok` entry) -- a keyless host on a public
     address is not his machine either. 3.6.0.27 W: `env` (default this process's) is the one the host is resolved
-    with (the hand-out bridge passes his session's: guest/hand_out.env_of). 3.6.0.34 C2: a host WITH a key too, when
+    with (the hand-out bridge passes his session's: guest/hand_out.env_of). 3.6.0.32 C2: a host WITH a key too, when
     he marked its entry (`hand_out: true`) and Halo finds it local itself (own_local_why)."""
     return ref.provider == "ollama" and own_local_why(ref, env) == ""
 
 
-HAND_OUT_MARK = "hand_out"  # 3.6.0.34 C2: his mark on an `ollama.hosts` entry with a key; absent = off, never inferred
+HAND_OUT_MARK = "hand_out"  # 3.6.0.32 C2: his mark on an `ollama.hosts` entry with a key; absent = off, never inferred
 KEYED_NOT_MARKED = "it has a key and is not marked for hand-outs"
 NOT_LOCAL = "its address is not local"
+KEY_NOT_IN_FILE = "its key is not in Halo's env file, and a worker is handed no key from the environment"
 
 
 def own_local_why(ref: "ModelRef", env: Optional[dict] = None) -> str:
     """'' when `ref` is a model of his own local host a hand-out may use; else why not, in plain words that name no
     address and no key (halo_models, halo_capabilities, `halo guest status` and the doctor say it). A host with no key:
-    local by --offline's test, as before (providers.http.is_local_host). 3.6.0.34 C2 (his decision, "approved when
+    local by --offline's test, as before (providers.http.is_local_host). 3.6.0.32 C2 (his decision, "approved when
     explicitly authorized and independently verified as local"): a host with a key ONLY when HE marked its entry
     (HAND_OUT_MARK true; the synthesized host never is) AND every address its name resolves to NOW is loopback,
     private or link-local (resolves_local: Halo's own check at the time of use; `offline_ok` does not count)."""
@@ -106,6 +107,8 @@ def own_local_why(ref: "ModelRef", env: Optional[dict] = None) -> str:
     if keyed:
         if synthesized or not named or not all(e.get(HAND_OUT_MARK) is True for e in named):
             return KEYED_NOT_MARKED
+        if not all(_in_env_file(e["api_key_env"]) for e in named if isinstance(e.get("api_key_env"), str)):
+            return KEY_NOT_IN_FILE  # a worker reads the key from Halo's env file only: it could not log in there
         return "" if resolves_local(hostname) else NOT_LOCAL
     return "" if is_local_host(hostname, offline_ok=bool(getattr(host, "offline_ok", False))) else NOT_LOCAL
 
@@ -118,7 +121,7 @@ def _entries_named(name: str) -> list:
 
 
 def resolves_local(hostname: Optional[str]) -> bool:
-    """3.6.0.34 C2: True only when `hostname` resolves now and EVERY address it resolves to is loopback, private or
+    """3.6.0.32 C2: True only when `hostname` resolves now and EVERY address it resolves to is loopback, private or
     link-local (an address literal is its own one address). Not resolved, or any public address: False."""
     import ipaddress
     import socket
@@ -139,6 +142,16 @@ def resolves_local(hostname: Optional[str]) -> bool:
         if not (ip.is_loopback or ip.is_private or ip.is_link_local):
             return False
     return True
+
+
+def _in_env_file(name: str) -> bool:
+    """`name` set in Halo's env file itself (read purely), whatever this process's environment holds."""
+    try:
+        from halo_harness.config.paths import env_file_path
+        from halo_harness.providers.config import _parse_env_file  # noqa: SLF001 (the env file's pure reader)
+        return bool(_parse_env_file(env_file_path()).get(name))
+    except Exception:
+        return False
 
 
 def _env_file_has(name: str) -> bool:

@@ -9,7 +9,7 @@
 4. `halo guest install` into a scratch folder: the files, valid JSON, this Python's absolute path, the printed
    commands; uninstall removes them; Halo's own plugin reader never starts the bridge nor runs its hooks;
 5. the MCP side: the six tools of the one server (guest/server.py; hand-outs off: halo_capabilities answers, every
-   other tool one plain line), the description, the end at the input's end. 3.6.0.34 C: the closing legs run against
+   other tool one plain line), the description, the end at the input's end. 3.6.0.32 C: the closing legs run against
    `halo mcp serve` too; the server for any client is tests/test_mcp_serve.py.
 The registry row (its end, the sweep) is in tests/test_remote_registry.py; the socket's "watch only" answers in
 tests/test_remote_control_socket.py.
@@ -456,7 +456,7 @@ def test_install_writes_the_plugin_and_prints_the_commands_uninstall_removes_it(
                   and server["env"]["BRIDGE_TEST_HOME"] == str(home.path))
         ctx.check("the plugin carries its copy of note.py", (plugin / "note.py").read_bytes() == NOTE.read_bytes())
         for cmd in ("claude plugin marketplace add", "claude plugin install halo-guest@halo-local",
-                    "claude plugin enable halo-guest@halo-local --scope user"):  # 3.6.0.34 C2 (ruling 7)
+                    "claude plugin enable halo-guest@halo-local --scope user"):  # 3.6.0.32 C2 (ruling 7)
             ctx.check(f"printed: {cmd}", cmd in text)
         ctx.check("and why --scope user, in one sentence", install.SCOPE_WHY in text and "--scope user:" in install.SCOPE_WHY)
         ctx.check("it says Halo runs none of them", "Halo runs no command of Claude Code's" in text)
@@ -621,7 +621,7 @@ def test_a_guest_row_keeps_nothing_halo_started_running(ctx: Ctx):
 
 @test
 def test_the_mcp_side_lists_its_tools_with_hand_outs_off_and_ends_at_the_inputs_end(ctx: Ctx):
-    """3.6.0.34 C (rewritten to the truth: release 1 offered no tools with hand-outs off; after the check, C1-6: the
+    """3.6.0.32 C (rewritten to the truth: release 1 offered no tools with hand-outs off; after the check, C1-6: the
     list holds halo_capabilities alone): the plugin's server, hand-outs off, answers as before but for its tools:
     halo_capabilities is listed and answers, every other tool answers the one plain line, an unknown one says which
     there are; the loop ends at the input's end."""
@@ -727,7 +727,7 @@ def _bridge_env(home: Path, mock_url: str) -> dict:
     return env
 
 
-ENTRIES = {  # 3.6.0.34 C: the two entries of the one server
+ENTRIES = {  # 3.6.0.32 C: the two entries of the one server
     "plugin": lambda project: [sys.executable, "-m", "halo_harness.guest", "serve", "--project", str(project)],
     "mcp": lambda project: [sys.executable, "-m", "halo_harness", "mcp", "serve", "--cwd", str(project)],
 }
@@ -814,7 +814,7 @@ def _workers() -> list:
 
 
 def _wait_worker(seconds: float = 60.0, not_jobs=()) -> "dict | None":
-    """The first worker row of the ledger; `not_jobs`: a row of none of these jobs (3.6.0.34 C2, the CI report's
+    """The first worker row of the ledger; `not_jobs`: a row of none of these jobs (3.6.0.32 C2, the CI report's
     diagnostics: a previous job's dead row is never taken for the new one)."""
     import time
     end = time.monotonic() + seconds
@@ -857,7 +857,7 @@ def _alive(row: dict) -> bool:
     return children.same_process(row["pid"], row.get("start_time"))
 
 
-READINGS: list = []  # 3.6.0.34 C2 (instrumented, cause not known): each reading of the last _gone, for its failure line
+READINGS: list = []  # 3.6.0.32 C2 (instrumented, cause not known): each reading of the last _gone, for its failure line
 
 
 def _reading(pid: int, t0: float) -> tuple:
@@ -911,7 +911,7 @@ def _hand_outs(home: Path, project: Path, tree=None):
 
 @test
 def test_hand_outs_off_the_bridge_is_release_1s_and_installs_nothing(ctx: Ctx):
-    """With the setting off (and with an unknown value): 3.6.0.34 C (rewritten to the truth, his decision 8; after the
+    """With the setting off (and with an unknown value): 3.6.0.32 C (rewritten to the truth, his decision 8; after the
     check, C1-6: halo_capabilities alone is listed): a hand-out answered with the one plain line, no instructions,
     closing.install never called; with it on, install runs before the bridge opens anything."""
     import contextlib
@@ -984,7 +984,7 @@ def test_the_setting_reads_off_for_any_other_value_and_doctor_says_so(ctx: Ctx):
 def test_a_client_revision_this_server_does_not_implement_is_answered_with_its_newest(ctx: Ctx):
     """Never an echo of a revision this server does not implement, hand-outs on or off; a revision it implements is
     answered as asked (as release 1 answered it)."""
-    from halo_harness.guest import server as bridge  # 3.6.0.34 C: the server's answer (guest/server.py)
+    from halo_harness.guest import server as bridge  # 3.6.0.32 C: the server's answer (guest/server.py)
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2026-07-28"}}
     got = bridge.answer(init, hand_outs=True)
     ctx.check(f"on, an unknown revision: the newest implemented, got {got['result']['protocolVersion']}",
@@ -1000,9 +1000,9 @@ def test_a_client_revision_this_server_does_not_implement_is_answered_with_its_n
 
 @test
 def test_the_tools_words_and_the_instructions_are_short_and_plain(ctx: Ctx):
-    from halo_harness.guest import server as bridge, tools  # 3.6.0.34 C: the server's answer (guest/server.py)
+    from halo_harness.guest import server as bridge, tools  # 3.6.0.32 C: the server's answer (guest/server.py)
     names = [t["name"] for t in tools.tool_list()]
-    ctx.check(f"six tools (3.6.0.34 C: halo_capabilities first), got {names}",
+    ctx.check(f"six tools (3.6.0.32 C: halo_capabilities first), got {names}",
               names == ["halo_capabilities", "halo_models", "halo_hand_out", "halo_job", "halo_job_result", "halo_job_stop"])
     for t in tools.tool_list():
         ctx.check(f"{t['name']}: at most 600 characters ({len(t['description'])})", len(t["description"]) <= 600)
@@ -1277,7 +1277,7 @@ def test_read_only_runs_no_command_reads_no_login_and_writes_nothing_under_claud
         ctx.check(f"only Read, Grep and Glob are offered, got {sorted(offered)}", offered == {"Read", "Grep", "Glob"})
         ctx.check("the login file's text never reached the model",
                   chats and not any("FAKE-LOGIN-TOKEN-7" in json.dumps(r.get("body")) for r in chats))
-        ctx.check("3.6.0.34 C2 (ruling 6): a worker is told of no plan file (nobody approves a plan there); its plan file "
+        ctx.check("3.6.0.32 C2 (ruling 6): a worker is told of no plan file (nobody approves a plan there); its plan file "
                   "stays in the job's own folder (~/.claude unchanged, below)",
                   not any("Plan file" in json.dumps(r.get("body")) for r in chats))
         after = sorted(str(p.relative_to(home.path)) for p in (home.path / ".claude").rglob("*"))
@@ -1811,7 +1811,7 @@ def test_a_worker_calls_only_his_own_local_models_whatever_his_roles_say(ctx: Ct
 
 @test
 def test_the_sweep_removes_a_dead_bridges_plan_folder(ctx: Ctx):
-    from halo_harness.guest import server as bridge  # 3.6.0.34 C: the sweep is the server's (guest/server.py)
+    from halo_harness.guest import server as bridge  # 3.6.0.32 C: the sweep is the server's (guest/server.py)
     with _Home() as home:
         d = home.path / ".halo" / "run" / "guest"
         plans = d / f"{PID}.job.{'a' * 32}.plans"
@@ -2046,7 +2046,7 @@ def _rows_rig():
     feed, _seen, _ = _feed()
     home = Path(tempfile.mkdtemp(prefix="guest-rows-"))
     jobs = _hand_outs(home, Path(CWD), tree=feed.tree)
-    feed.on_hand_out, jobs.cut = jobs.saw_call, feed.cut_call  # 3.6.0.34 C: the watch hands its pairing in (tools.Tools)
+    feed.on_hand_out, jobs.cut = jobs.saw_call, feed.cut_call  # 3.6.0.32 C: the watch hands its pairing in (tools.Tools)
     for aid in ("s1", "s2"):
         feed._child(aid, "Explore", None)
 
@@ -2286,7 +2286,7 @@ def test_closing_a_worker_ends_when_the_bridge_is_killed_hard_inside_a_strict_ou
     _kill_leg(ctx, "outer-job")
 
 
-# 3.6.0.34 C (ruling 9): the same legs, the server started as `halo mcp serve` (no plugin, no hooks)
+# 3.6.0.32 C (ruling 9): the same legs, the server started as `halo mcp serve` (no plugin, no hooks)
 @test
 def test_closing_a_worker_of_halo_mcp_serve_ends_when_its_input_closes(ctx: Ctx):
     _kill_leg(ctx, "input-closes", entry="mcp")
@@ -2305,7 +2305,7 @@ def test_closing_a_worker_of_halo_mcp_serve_ends_when_killed_hard_inside_a_stric
     _kill_leg(ctx, "outer-job", entry="mcp")
 
 
-# ---- 3.6.0.34 C2: what the real runs found in hand-outs ----------------------------------------------------------------
+# ---- 3.6.0.32 C2: what the real runs found in hand-outs ----------------------------------------------------------------
 _LAUNCHER = "import subprocess, sys\nsys.exit(subprocess.call(sys.argv[1:]))\n"  # a program whose CHILD is the real one
 
 
@@ -2834,6 +2834,44 @@ def test_a_worker_whose_project_holds_halos_env_file_never_reads_a_key_in_it(ctx
             ctx.check(f"in a worker the masker hides it whatever its name and the setting, got {inside[:80]!r}",
                       DOOR not in inside)
             ctx.check("outside a worker the setting still shows it, as before", DOOR in outside)
+        finally:
+            mock.stop()
+
+
+@test
+def test_a_marked_hosts_key_in_the_servers_own_environment_never_reaches_a_worker(ctx: Ctx):
+    """Found by the reviewer of 3.6.0.32: the key of a host he marked, set in the environment of the shell that started
+    the client (not only in Halo's env file) under a name that does not look like a key, was carried into the worker's
+    environment: worker_env dropped only login-shaped names. It drops every name an `ollama.hosts` entry keeps a key
+    under. And a marked host whose key is NOT in Halo's env file cannot take a hand-out, with the reason: a worker is
+    handed no key from the environment, so it could not log in there. Wrong builds caught: only login-shaped names
+    dropped; a host whose worker could never log in listed as one that answers."""
+    from halo_harness.guest import hand_out as H
+    from halo_harness.guest.hand_out import worker_env
+    from halo_harness.model import KEY_NOT_IN_FILE
+    with _Home() as home, _Env(PROBE_DOOR_WORD=DOOR, OTHER_DOOR_WORD=DOOR + "-2", OLLAMA_API_KEY=None):
+        mock = _mock(_said("hello"))
+        try:
+            hosts = [{"name": "mine", "url": mock.base_url, "default": True, "api_key_env": "PROBE_DOOR_WORD", "hand_out": True},
+                     {"name": "other", "url": mock.base_url, "api_key_env": "OTHER_DOOR_WORD"}]
+            _write_config(home.path, ollama={"hosts": hosts})
+            env = worker_env(os.environ)
+            ctx.check(f"no name a host keeps its key under is in a worker's environment, got "
+                      f"{sorted(k for k in env if 'DOOR' in k)}",
+                      "PROBE_DOOR_WORD" not in env and "OTHER_DOOR_WORD" not in env and DOOR not in json.dumps(env))
+            ctx.check("the server's own environment is untouched", os.environ.get("PROBE_DOOR_WORD") == DOOR)
+            with _Env(OLLAMA_HOST=mock.base_url):
+                ref, _h, why = H.choose("ol:qwen3:30b@mine", home.path / ".halo")
+                ctx.check(f"the key only in the shell, not in Halo's env file: no hand-out, with the reason; got {why!r}",
+                          not ref and KEY_NOT_IN_FILE in why and DOOR not in why)
+                got = H.models(home.path / ".halo")
+                ctx.check(f"halo_models leaves the host out and says why, got {got.get('left_out')}",
+                          {"host": "mine", "why": KEY_NOT_IN_FILE} in (got.get("left_out") or []))
+                _door_file(home.path)
+                ref, _h, why = H.choose("ol:qwen3:30b@mine", home.path / ".halo")
+                ctx.check(f"the key in Halo's env file: the host qualifies again ({why!r})", bool(ref) and not why)
+                ctx.check("and the worker's environment still carries no key",
+                          DOOR not in json.dumps(worker_env(os.environ)))
         finally:
             mock.stop()
 

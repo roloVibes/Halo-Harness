@@ -1,6 +1,6 @@
 """halo_harness.guest -- a Claude Code session shown in Studio, WATCH ONLY (Halo 3.6.0.25, package G).
 
-How it fits together (docs/GUEST.md is the page for people). 3.6.0.34 C: ONE server, client-independent
+How it fits together (docs/GUEST.md is the page for people). 3.6.0.32 C: ONE server, client-independent
 (server.py, tools.py, hand_out.py, capabilities.py: they import nothing of the Claude-specific side), started by
 `halo mcp serve` for any MCP client and by the Claude Code plugin; the Claude-specific side is the plugin install
 (install.py), its hook (note.py) and the Claude Code session watch (bridge.py, feed.py), which builds on the server.
@@ -10,7 +10,7 @@ How it fits together (docs/GUEST.md is the page for people). 3.6.0.34 C: ONE ser
 * Claude Code starts the plugin's hooks: each is `note.py` (stdlib only), which appends one line, cut to size, to
   the spool of the bridge of ITS Claude Code process, and exits 0 printing nothing (no bridge up: it writes nothing).
 * Claude Code starts the plugin's MCP server as its own child: the bridge (bridge.py, `halo guest serve`). It offers
-  the model halo_capabilities alone while hand-outs are off (3.6.0.34 C), opens a control socket and a registry row (`kind: guest`) exactly as every Halo session does,
+  the model halo_capabilities alone while hand-outs are off (3.6.0.32 C), opens a control socket and a registry row (`kind: guest`) exactly as every Halo session does,
   turns the spool's lines into rows of an agent tree and frames of its feed (feed.py), and ends when its input closes.
 
 The rules, in the code's own words (they bind every file of this package; tests/test_guest.py reads them):
@@ -32,7 +32,7 @@ PLUGIN = "halo-guest"  # the Claude Code plugin's name (no "claude" in it: Claud
 MARKETPLACE = "halo-local"  # the local marketplace the plugin folder is
 WATCH_ONLY = "watch only"
 def watch_only_line(client: str = TITLE) -> str:
-    """The line every command that would send into a guest session answers, naming its client (3.6.0.34 C, after the
+    """The line every command that would send into a guest session answers, naming its client (3.6.0.32 C, after the
     check: never "Claude Code" for another client)."""
     return f"watch only: Halo shows this {client or TITLE} session and sends nothing into it"
 

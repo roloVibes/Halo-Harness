@@ -1,4 +1,4 @@
-"""halo_harness.guest.server -- Halo's ONE MCP server for another harness (3.6.0.34 C, HH-MCP release 1; docs/GUEST.md).
+"""halo_harness.guest.server -- Halo's ONE MCP server for another harness (3.6.0.32 C, HH-MCP release 1; docs/GUEST.md).
 
 Two entries start this same server: `halo mcp serve` (any MCP client: `serve()` as it is) and the Claude Code
 plugin's `python -m halo_harness.guest serve` (guest/bridge.py's `serve`, which hands in the Claude Code session
@@ -40,7 +40,7 @@ PROTOCOL = "2025-06-18"
 REVISIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")  # the MCP revisions this server implements
 CLIENT = "MCP client"  # the name of a client that names itself nothing in `initialize`
 CLIENT_MAX = 40  # characters of a client's own name
-# 3.6.0.34 C: `halo mcp serve`'s words for itself (the plugin's are DESCRIPTION / HAND_OUT_DESCRIPTION, unchanged)
+# 3.6.0.32 C: `halo mcp serve`'s words for itself (the plugin's are DESCRIPTION / HAND_OUT_DESCRIPTION, unchanged)
 ANY_TITLE_ON, ANY_TITLE_OFF = "Halo (local hand-outs)", "Halo (hand-outs off)"
 ANY_DESCRIPTION = ("Halo: hands bounded tasks to the person's own local models once he turns hand-outs on; Studio "
                    "shows each one")

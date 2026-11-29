@@ -51,7 +51,7 @@ type Props = {
   noTest?: boolean;
   /** The picker's test-id prefix (model-* by default). */
   tid?: string;
-  /** 3.6.0.33 M: what a pick would change, said while the pointer rests on a row (picker/rest.ts). */
+  /** 3.6.0.32 M: what a pick would change, said while the pointer rests on a row (picker/rest.ts). */
   onRest?: (ref: string) => void;
   rested?: (ref: string | undefined) => ReactNode;
 };

@@ -117,7 +117,7 @@ class GuestFeed:
 
     @staticmethod
     def cut_call(args) -> dict:
-        """3.6.0.34 C: a hand-out call's arguments as the plugin's hook line carries them (the server's jobs pair a
+        """3.6.0.32 C: a hand-out call's arguments as the plugin's hook line carries them (the server's jobs pair a
         worker's row with that line: hand_out.HandOuts.cut)."""
         from halo_harness.guest.hand_out import TOOL
         from halo_harness.guest.note import cut_input

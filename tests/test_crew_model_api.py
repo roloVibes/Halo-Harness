@@ -485,13 +485,13 @@ class _Door:
 
     def __init__(self, *, terminal: bool, refuse: str = "", busy: bool = False, now: bool = False):
         self.terminal, self.refuse, self.busy, self.model, self.cmds = terminal, refuse, busy, MAIN_MODEL, []
-        self.now, self.sent = now, []  # 3.6.0.33 M: `now`: a session that switches on a sent /model line itself
+        self.now, self.sent = now, []  # 3.6.0.32 M: `now`: a session that switches on a sent /model line itself
 
     def __call__(self, sid, cmd, fields):
         self.cmds.append(cmd)
         if cmd == "status":
             return 200, {"busy": self.busy, "model": self.model}
-        if cmd == "model" and fields.get("dry") is True:  # 3.6.0.33 M: a dry look moves nothing
+        if cmd == "model" and fields.get("dry") is True:  # 3.6.0.32 M: a dry look moves nothing
             from halo_harness.agent.model_switch_dry import BUSY_LINE
             if self.busy:
                 return 502, {"error": BUSY_LINE}
@@ -563,7 +563,7 @@ def test_mains_pick_runs_the_door(ctx: Ctx):
                     "line": "Not switched: main is in a turn: pick again when it ends.", "undo": None, "terminal": None,
                     "model": MAIN_MODEL})
                 ctx.check(f"nothing sent but the status, got {door.cmds}", door.cmds == ["status"])
-            # 3.6.0.33 M: a session with no terminal switches on a sent /model line now, and saves the default: the door
+            # 3.6.0.32 M: a session with no terminal switches on a sent /model line now, and saves the default: the door
             # asks a terminal only, so this pick still does what it says there (this session only, not saved)
             with _Door(terminal=False, now=True) as door:
                 st, got = _pick(rig, "main")
@@ -581,7 +581,7 @@ def _preview(rig, ref: str = RUN):
 
 @test
 def test_the_preview_says_what_a_switch_changes_and_moves_nothing(ctx: Ctx):
-    """3.6.0.33 M: GET crew/agent-model/preview is the session's own dry `model`: one request, the report back, the
+    """3.6.0.32 M: GET crew/agent-model/preview is the session's own dry `model`: one request, the report back, the
     session's model unchanged; 409 with the session's line while main is in a turn; a bad ref is its error."""
     from tests.helpers.crew_rig import CrewRig
     with CrewRig() as rig:

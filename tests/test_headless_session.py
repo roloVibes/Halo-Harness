@@ -294,7 +294,7 @@ def test_a_caller_that_closed_still_ends_the_session_without_the_bound(ctx: Ctx)
 
 @test
 def test_a_sent_model_line_switches_a_session_with_no_terminal(ctx: Ctx):
-    """3.6.0.33 M: Studio's Prompt panel sends `/model <ref>` as a `slash` line. In a session Studio started (no
+    """3.6.0.32 M: Studio's Prompt panel sends `/model <ref>` as a `slash` line. In a session Studio started (no
     terminal) it switched nothing and answered "Current model: <old>" as if it had run. Now it is the terminal's own
     switch (controller.pick): the status, the next call's wire model, the terminal's line and the next launch's
     default all move. A dry `model` first moves nothing."""
@@ -360,7 +360,7 @@ def _slow(handler, body) -> None:
 
 
 def _a_switch_while_a_turn_runs(ctx: Ctx, rig, c, wait_for) -> None:
-    """3.6.0.33 M, after the check: a REAL turn runs while `/model` is sent. The line says the turn finishes on the old
+    """3.6.0.32 M, after the check: a REAL turn runs while `/model` is sent. The line says the turn finishes on the old
     model; the status stays on it; that turn's call went to the old model and the next turn's to the new one."""
     from tests.helpers.mock_openai import SCENARIOS
     slow, back = "or:mock/slowx", "or:mock/headless"

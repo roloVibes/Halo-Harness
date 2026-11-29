@@ -111,7 +111,7 @@ def test_halo_dash_p_serves_its_control_socket(ctx: Ctx):
     cfg.write_text(json.dumps({"remote": {"enabled": True}}), encoding="utf-8")
     mock = MockUpstream().start()
     from tests.helpers.mock_openai import SCENARIOS
-    SCENARIOS["model2"] = SCENARIOS["model"]  # 3.6.0.33 M: the model a slash line switches to answers as the first
+    SCENARIOS["model2"] = SCENARIOS["model"]  # 3.6.0.32 M: the model a slash line switches to answers as the first
     env = dict(os.environ)
     env.pop("BRIDGE_STATE_DIR", None)
     for k in [k for k in env if k.startswith(("HALO_", "ANTHROPIC_"))]:  # ANTHROPIC_: the dry look's "not configured"
@@ -145,7 +145,7 @@ def test_halo_dash_p_serves_its_control_socket(ctx: Ctx):
         ctx.check("a turn driven by the socket reached the mock upstream", len(mock.requests) >= 1)
         ctx.check("tail shows the socket-driven turn", "pong" in client.call("tail", n=4)["result"]["markdown"])
         ctx.check("mode over the socket", client.call("mode", mode="plan")["result"]["mode"] == "plan")
-        # 3.6.0.33 M: Studio's Prompt panel sends `/model <ref>` as a slash line; a one-shot run switched nothing and
+        # 3.6.0.32 M: Studio's Prompt panel sends `/model <ref>` as a slash line; a one-shot run switched nothing and
         # answered "Current model: <old>". Now it switches that run, says the line, and saves no default.
         dry = client.call("model", ref="or:mock/model2", dry=True)
         ctx.check(f"a dry model answers the report and moves nothing, got {dry}",

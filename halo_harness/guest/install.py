@@ -68,7 +68,7 @@ def files(root: Path) -> dict:
     }
 
 
-# 3.6.0.34 C2: the enable, disable and uninstall lines name the user scope
+# 3.6.0.32 C2: the enable, disable and uninstall lines name the user scope
 SCOPE_WHY = ("--scope user: without it Claude Code takes the scope from the folder the command is run in, so the plugin would be on only there.")
 
 
@@ -101,7 +101,7 @@ def uninstall(root: Optional[Path] = None) -> bool:
 
 
 def bridges() -> list:
-    """The registry's live guest rows (3.6.0.34 C: the plugin's, and `halo mcp serve`'s for another client)."""
+    """The registry's live guest rows (3.6.0.32 C: the plugin's, and `halo mcp serve`'s for another client)."""
     from halo_harness.remote import registry
     return [r for r in registry.list_live() if isinstance(r, dict) and r.get("kind") == KIND]
 
@@ -117,7 +117,7 @@ def doctor_line() -> str:
     sweep_dead()
     from halo_harness.guest.hand_out import no_host_line, setting_line
     root = plugin_root()
-    none = no_host_line()  # 3.6.0.34 C2: hand-outs on and no host qualifies: which were left out, and why
+    none = no_host_line()  # 3.6.0.32 C2: hand-outs on and no host qualifies: which were left out, and why
     if not root.is_dir():
         return (f"Claude Code in Studio: off (`halo guest install` shows a Claude Code session, watch only); "
                 f"{setting_line()}" + (f"; {none}" if none else ""))
@@ -203,7 +203,7 @@ def cmd_status(_argv: list) -> int:
         got = guest_status(r)
         n = (got or {}).get("dropped")
         n = n if isinstance(n, int) and not isinstance(n, bool) else None
-        if not of_claude_code(r):  # 3.6.0.34 C: `halo mcp serve` for another client: named as it names itself
+        if not of_claude_code(r):  # 3.6.0.32 C: `halo mcp serve` for another client: named as it names itself
             print(f"{r.get('title') or 'MCP client'} session shown, watch only (halo mcp serve): {r.get('cwd')}")
         else:
             print(f"Claude Code session shown, watch only: {r.get('cwd')} ({r.get('parent')}); lines dropped (another "

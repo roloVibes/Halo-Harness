@@ -934,7 +934,7 @@ def _cmd_reset_project_choices(rest: list) -> int:
     return 0
 
 
-# 3.6.0.34 C (HH-MCP release 1, his decision 1): the old raw tools, only behind this one option, for one release
+# 3.6.0.32 C (HH-MCP release 1, his decision 1): the old raw tools, only behind this one option, for one release
 OLD_TOOLS_LINE = ("halo mcp serve --old-tools: deprecated; these tools go with the next release. They hand the client a "
                   "shell (Bash, PowerShell) and file writes (Write, Edit, NotebookEdit) with no question from Halo, keep "
                   "no state and show nothing in Studio. Without --old-tools, halo mcp serve is Halo's hand-out server "

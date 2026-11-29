@@ -53,7 +53,7 @@ _HELD = threading.local()
 
 
 class held_only:
-    """3.6.0.33 M: `with held_only():` -- on this thread, a local server is answered from what this process already
+    """3.6.0.32 M: `with held_only():` -- on this thread, a local server is answered from what this process already
     holds and is never asked: the auto-detect's last answer whatever its age, no GET (a dry look at a switch,
     agent/model_switch_dry.py, opens no connection to a model server). Nothing a probe would store is stored."""
 

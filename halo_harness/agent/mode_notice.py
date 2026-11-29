@@ -23,7 +23,7 @@ from typing import Optional
 from halo_harness.agent.planmode import PLAN_MODE_NOTE, ensure_plan_file
 
 PLAN_OFF_NOTE = "Plan mode is off: implement the plan."
-# 3.6.0.34 C2: a hand-out worker in read_only runs in plan mode with only Read, Grep and Glob and nobody to approve a
+# 3.6.0.32 C2: a hand-out worker in read_only runs in plan mode with only Read, Grep and Glob and nobody to approve a
 # plan; it is told only what is true for it (every restriction of plan mode stays as it is)
 WORKER_PLAN_NOTE = ("You may read and search files in the project folder (Read, Grep, Glob). You may not change files "
                     "or run commands. Nobody approves a plan here: when you have the answer, give it in plain text.")

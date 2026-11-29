@@ -1,5 +1,5 @@
 """halo_harness.guest.capabilities -- `halo_capabilities`: the authoritative, versioned, machine-readable description of
-THIS installation of Halo now, for any MCP client (3.6.0.34 C, HH-MCP release 1; the owner's section 3).
+THIS installation of Halo now, for any MCP client (3.6.0.32 C, HH-MCP release 1; the owner's section 3).
 
     answer(on, state_dir, env, client, watch, row) -> one short JSON answer (<= MAX_BYTES); it starts nothing
 
@@ -39,7 +39,7 @@ TABLE = {
     "read_job": {"tool": "halo_job", "maturity": "tested", "record": ""},
     "read_result_in_parts": {"tool": "halo_job_result", "maturity": "tested", "record": ""},
     "stop_job": {"tool": "halo_job_stop", "maturity": "tested", "record": ""},
-    "keyed_local_hosts": {"tool": "halo_hand_out", "maturity": "tested", "record": ""},  # 3.6.0.34 C2
+    "keyed_local_hosts": {"tool": "halo_hand_out", "maturity": "tested", "record": ""},  # 3.6.0.32 C2
 }
 RECORD = re.compile(r"^\d{4}-\d{2}-\d{2}; (Windows|macOS|Linux)[^;]*; \S.{9,}$")
 
@@ -94,7 +94,7 @@ RESTRICTIONS = [
      "says": "a worker's environment carries no login, key, token or proxy setting",
      "proved_by": [_G + "test_the_worker_is_given_no_login_and_no_provider_secret",
                    _G + "test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_sees"]},
-    {"name": "keyed_local_hosts",  # 3.6.0.34 C2: his decision on authenticated local hosts
+    {"name": "keyed_local_hosts",  # 3.6.0.32 C2: his decision on authenticated local hosts
      "says": "a host with a key serves a hand-out only when he marked its ollama.hosts entry hand_out: true and every "
              "address its name resolves to when the job starts is loopback, private or link-local (offline_ok does not "
              "count); its key stays in the provider layer of the worker's process: never in its environment, its "
@@ -134,7 +134,7 @@ def hosts(on: bool, env: Optional[dict]) -> dict:
     from halo_harness.guest import hand_out as H
     rows, left = [], []
     for host, why in H.hosts_why(env):
-        if why:  # 3.6.0.34 C2 (ruling 3): every host left out, by its entry's name, with why (no host is read for it)
+        if why:  # 3.6.0.32 C2 (ruling 3): every host left out, by its entry's name, with why (no host is read for it)
             left.append({"host": H.label(host), "why": why})
             continue
         if not on:
@@ -144,7 +144,7 @@ def hosts(on: bool, env: Optional[dict]) -> dict:
             names = H._names(host)  # noqa: SLF001  (the read a hand-out's start makes)
         except Exception:
             names = None
-        if names is None:  # 3.6.0.34 C2 (check C2-3): left out with why, as halo_models says it
+        if names is None:  # 3.6.0.32 C2 (check C2-3): left out with why, as halo_models says it
             left.append({"host": H.label(host), "why": H.DID_NOT_ANSWER})
             continue
         rows.append({"host": host.name, "answers": True, "models": len(names)})

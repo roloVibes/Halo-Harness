@@ -16,6 +16,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from tests.helpers.provider_env_defaults import ensure_default_provider_credentials  # noqa: E402
+
+# The suite's defaults, as under tests/run_all.py: the model roster off. Run alone without them, a load's fit plan
+# (ollama_steward/fit.floor_window measures Halo's first turn) built the roster, whose catalog rebuild runs on a
+# background thread and asked the rig's placeholder host: "a request tried to leave 127.0.0.1" in every PC gate
+# from 3.6.0.29 on, green under run_all on every system.
+ensure_default_provider_credentials()
+
 from tests.helpers.host_act_rig import BIG, CODER, GIB, SMALL, ActRig  # noqa: E402
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
 

@@ -409,7 +409,7 @@ def _apply_model(app, ref) -> None:
             return
     if not ref:
         return
-    # 3.6.0.33 M: the one switch (controller.pick): set_model, the next launch's default recorded (2.0.1 W3a), and the
+    # 3.6.0.32 M: the one switch (controller.pick): set_model, the next launch's default recorded (2.0.1 W3a), and the
     # line -- which says so when a turn is running and finishes on the old model
     from halo_harness.controller import pick
     ok, line = pick(app.controller, ref, app.cwd)

@@ -29,8 +29,8 @@ import sys
 from pathlib import Path
 
 EXIT_CODES = ("exit codes: 0 a success (it ran to its end, its task was met or it has no check, and no refused call "
-              "blocked a step); 1 it did not run to its end; 2 it ran to its end and its task was not met or is not "
-              "known; 3 its task was met or it has no check, but a refused call blocked a step")
+              "blocked a step); 1 it did not run to its end, or could not start; 2 it ran to its end and its task was "
+              "not met or is not known; 3 its task was met or it has no check, but a refused call blocked a step")
 BLANK = {"format": "workflow/1", "for": "Say in one sentence what it is for.",
          "steps": [{"name": "Do it", "agents": ["coder"], "gets": "the task", "hands": "what it did"}]}
 

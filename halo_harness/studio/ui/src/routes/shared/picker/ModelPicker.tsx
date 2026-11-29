@@ -45,7 +45,7 @@ export type PickerProps = {
   /** No "picked:" line and Test under the list (the field around it has its own). */
   bare?: boolean;
   foldKey?: string;
-  /** 3.6.0.33 M: the pointer rested on a row (rest.ts): `onRest(ref)` asks, `rested(ref)` draws what it answered in a
+  /** 3.6.0.32 M: the pointer rested on a row (rest.ts): `onRest(ref)` asks, `rested(ref)` draws what it answered in a
    *  slot under the list that is there, at its height, from the first draw (undefined: no row rested on yet). */
   onRest?: (ref: string) => void;
   rested?: (ref: string | undefined) => ReactNode;

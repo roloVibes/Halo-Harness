@@ -1,4 +1,4 @@
-// session-cost-model-row (3.6.0.33 M, "the model you pick is the model you get"; the owner, 2026-11-14: switch a
+// session-cost-model-row (3.6.0.32 M, "the model you pick is the model you get"; the owner, 2026-11-14: switch a
 // session's model and SEE what he switches to and what the switch costs him). Session's Cost drawer: the model now,
 // what it is (the card's own words), the session's window and the row's price in / out (a local model: no API cost),
 // and beside it THE model picker. Resting the pointer on a row for 400 ms (shared/picker/rest.ts) asks, once per model,

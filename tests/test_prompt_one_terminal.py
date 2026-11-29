@@ -1132,7 +1132,7 @@ def test_socket_slash_runs_terminal_table_model_switches(ctx: Ctx):
         r = c.call("slash", line="/help me")
         ctx.check(f"no hook: run_slash as today, a plain string ran, got {r}",
                   r["ok"] and r["result"] == {"output": "ran /help me", "ran": True})
-        r = c.call("slash", line="/model other-model", terminal_only=True)  # 3.6.0.33 M: Live's card's door
+        r = c.call("slash", line="/model other-model", terminal_only=True)  # 3.6.0.32 M: Live's card's door
         ctx.check(f"terminal_only with no terminal: nothing runs, nothing resolves, got {r} {rig.models}",
                   r["ok"] and r["result"] == {"output": "", "ran": False} and rig.models == [])
         notes = [e.data["text"] for e in _drain(rig) if e.kind == "system_note"]
@@ -1153,7 +1153,7 @@ def test_socket_slash_runs_terminal_table_model_switches(ctx: Ctx):
 
 @test
 def test_a_switch_while_a_turn_runs_says_it_counts_from_the_next_call(ctx: Ctx):
-    """3.6.0.33 M (ruling 3): "Model set to X" was said when the swap was only queued behind a running turn (the
+    """3.6.0.32 M (ruling 3): "Model set to X" was said when the swap was only queued behind a running turn (the
     worker takes it between turns, so the turn finishes on the old model). Idle: the line is letter for letter the
     old one. In a turn: it says the turn finishes on the old model and the new one counts from the next call."""
     from types import SimpleNamespace

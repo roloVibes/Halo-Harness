@@ -1155,10 +1155,45 @@ def test_consent_does_not_lift_a_command_sent_to_the_background(ctx: Ctx):
                       rc == 3 and "(1 under consent)" not in out
                       and "  refused (blocking): round 1, coder, Bash: nobody could be asked" in out)
     asked = Decision("deny", "mode 'default' would ask -- no interactive prompt in print mode", source="mode", mode_ask=True)
-    s = SimpleNamespace(_run_consent=Consent(["coder"]).grant("coder"))
+    from halo_harness.permissions import PermissionEngine  # a real session always holds its engine (lift asks it)
+    s = SimpleNamespace(_run_consent=Consent(["coder"]).grant("coder"),
+                        permission_engine=PermissionEngine(mode="default", cwd=Path.cwd(), print_mode=True))
     ctx.check("lift: a foreground command is lifted, a background one comes back unchanged",
               lift(s, "Bash", {"command": "echo x"}, None, asked).action == "allow"
               and lift(s, "Bash", {"command": "echo x", "run_in_background": True}, None, asked) is asked)
+
+
+@test
+def test_consent_never_lifts_a_command_that_writes_where_your_own_ask_rule_for_changes_points(ctx: Ctx):
+    """Found by the reviewer of 3.6.0.32, at the ask point with the real engine: with your own rule `ask Edit(secret/**)`
+    a consented agent's `echo x > secret/k` was allowed: the engine checked a command's write targets against DENY rules
+    only, so no rule had matched and consent answered the mode's ask. Consent lifts nothing for a command whose write
+    target (a redirect, cp, mv, tee ...; PowerShell's writers too) one of your ask rules for Edit names; a command that
+    writes elsewhere is still lifted; a deny rule denies as before. Wrong builds caught: consent over an ask rule's
+    path; every command refused once an ask rule exists."""
+    import tempfile
+    from types import SimpleNamespace
+    from halo_harness.crew.run_consent import Consent, lift
+    from halo_harness.permissions import PermissionEngine, parse_rule
+    cwd = Path(tempfile.mkdtemp(prefix="halo-consent-ask-"))
+    try:
+        for kind in ("ask", "deny"):
+            rule = [parse_rule("Edit(secret/**)", source="user", base_dir=cwd)]
+            engine = PermissionEngine(mode="default", cwd=cwd, print_mode=True,
+                                      **{"ask_rules" if kind == "ask" else "deny_rules": rule})
+            session = SimpleNamespace(_run_consent=Consent(["coder"]).grant("coder"), permission_engine=engine)
+            for tool, command, lifted in (("Bash", "echo x > secret/k", False), ("Bash", "cp a.txt secret/k", False),
+                                          ("Bash", "echo x | tee secret/k", False), ("Bash", "echo x > open.txt", True),
+                                          ("Bash", "pytest -q", True),
+                                          ("PowerShell", "Set-Content -Path secret/k -Value x", False),
+                                          ("PowerShell", "Set-Content -Path open.txt -Value x", True)):
+                d = engine.decide(tool, {"command": command})
+                got = lift(session, tool, {"command": command}, None, d)
+                ctx.check(f"{kind} Edit(secret/**), {tool} {command!r}: {'lifted' if lifted else 'not lifted'}, got "
+                          f"{d.action} -> {got.action}/{got.source}",
+                          (got.action == "allow" and got.source == "consent") if lifted else got.action != "allow")
+    finally:
+        shutil.rmtree(cwd, ignore_errors=True)
 
 
 

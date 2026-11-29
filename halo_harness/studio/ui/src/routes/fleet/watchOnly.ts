@@ -9,7 +9,7 @@ import { clientOf, guestLine, isGuest, NOT_KNOWN } from "../session/promptWords"
 type Kinded = { kind?: string | null; title?: string | null } | null | undefined;
 
 export const WORKER_LINE = "a hand-out takes Stop only: Halo runs it for this Claude Code session";
-/** 3.6.0.34 C: a worker's line names the client it runs for (another MCP client's: `halo mcp serve`). */
+/** 3.6.0.32 C: a worker's line names the client it runs for (another MCP client's: `halo mcp serve`). */
 const workerLine = (session: Kinded): string => {
   const c = clientOf(session);
   return !c || c === "Claude Code" ? WORKER_LINE : `a hand-out takes Stop only: Halo runs it for ${c}`;

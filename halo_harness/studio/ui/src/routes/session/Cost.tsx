@@ -19,7 +19,7 @@
 // 3.3.7.0 R3: LOADING, the loading tax -- the session's loads and their seconds (LoadingTax.tsx).
 // 3.6.0.11: the watched session ended while another runs: "The session you watched ended; <folder> is running." with
 // Change session, in place of "No session here yet" (ChangeSession.tsx useWatched).
-// 3.6.0.33 M: the Model row (CostModel.tsx): the model now and THE picker; resting on a row says what a switch changes.
+// 3.6.0.32 M: the Model row (CostModel.tsx): the model now and THE picker; resting on a row says what a switch changes.
 import { useEffect } from "react";
 import type { MotionState } from "../../lib/motion";
 import { Empty } from "../../lib/ui";
@@ -89,7 +89,7 @@ export function CostDetail() {
     return <Empty title={w.ended} testid="session-cost-ended"
                   action={<div className="sco-change"><ChangeSession rows={w.rows} pick={w.pick} testid="session-cost-change" /></div>} />;
   if (!ss) return <Empty title="No session here yet" body="Start one in a terminal (halo): what it spends, its tokens and its turns show here as it works." testid="session-cost-empty" />;
-  if (isGuest(ss)) // 3.6.0.25 G: the client keeps its own count; Halo does not read it (3.6.0.34 C: named by guestCost)
+  if (isGuest(ss)) // 3.6.0.25 G: the client keeps its own count; Halo does not read it (3.6.0.32 C: named by guestCost)
     return <Empty title={`Cost and tokens: ${NOT_KNOWN}`} body={guestCost(ss).body} testid="session-cost-guest" />;
   const usd = Number(ss.cost_usd) || 0;
   const own = ownCosts(ss);

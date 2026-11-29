@@ -27,7 +27,7 @@ halo workflows run my-review "review it" --allow-commands tester   # tester runs
 
 `halo workflows run` says how the run ended, whether its task was done and how that is known
 ([STUDIO-workflows.md](STUDIO-workflows.md#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)),
-and exits **0** for a success, **1** when it did not run to its end, **2** when it ran to its end and its task is not
+and exits **0** for a success, **1** when it did not run to its end or could not start, **2** when it ran to its end and its task is not
 met or not known, **3** when its task is met (or it has no check) but a refused call blocked a step.
 `--allow-commands` names agents of this workflow that run commands without asking you, for this run only (off by
 default; a name not of the workflow, an agent with no command tool, or the option with no name at all, is an error

@@ -257,8 +257,18 @@ def test_run_its_consent_fields_and_the_routes_list(ctx: Ctx):
         _save(rig, "agent", {**_agent("looker", "auto"), "uses": ["read"]})
         _save(rig, "workflow", {**_wf(), "steps": _wf()["steps"] + [{"name": "Look", "agents": ["looker"], "gets": "x", "hands": "y"}]})
         st, r = rig.api("GET", "crew/run-asks/ship")
-        ctx.check(f"the ticks: maker asks before commands; checker runs its own; looker has no command tool: {st} {r}",
-                  st == 200 and r.get("asks") == ["maker"])
+        ctx.check(f"a home at default: maker asks before commands, and so does checker (careful own, but an agent never "
+                  f"runs in a wider mode than its session: the line before the run says its asks are refused); looker "
+                  f"has no command tool: {st} {r}", st == 200 and r.get("asks") == ["maker", "checker"])
+        import json as _json
+        cfg_file = rig.state / "config.json"
+        before = cfg_file.read_text(encoding="utf-8")
+        for mode, want in (("auto", ["maker"]), ("acceptEdits", ["maker", "checker"]), ("plan", [])):
+            cfg_file.write_text(_json.dumps({**_json.loads(before), "permission_mode": mode}), encoding="utf-8")
+            st, r = rig.api("GET", "crew/run-asks/ship")
+            ctx.check(f"a home at {mode}: the ticks are {want} (who the run itself says asks there), got {st} {r}",
+                      st == 200 and r.get("asks") == want)
+        cfg_file.write_text(before, encoding="utf-8")
         started: list = []
         real = N.start
         N.start = lambda req, cwd, model, extra=(): (started.append(tuple(extra)), (202, {"session_id": "s" * 32, "cwd": str(cwd)}))[1]

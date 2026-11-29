@@ -123,7 +123,7 @@ def _slash_answer(result, conn) -> dict:
 
 
 def _has_terminal(handle) -> bool:
-    """3.6.0.33 M: a terminal's own table answers this session's slash lines (the TUI's `slash_hook`, 3.6.0.2 P8)."""
+    """3.6.0.32 M: a terminal's own table answers this session's slash lines (the TUI's `slash_hook`, 3.6.0.2 P8)."""
     return callable(getattr(getattr(handle, "controller", None), "slash_hook", None))
 
 
@@ -165,7 +165,7 @@ def run_cmd(handle, req: dict, conn) -> Any:
             own = getattr(handle, "serve_own", None)  # 3.6.0.26 H: a hand-out worker's row is Halo's (its Stop)
             got = own(cmd, req) if callable(own) else None
             if got is None:
-                line = getattr(handle, "watch_only_line", None)  # 3.6.0.34 C: it names its client
+                line = getattr(handle, "watch_only_line", None)  # 3.6.0.32 C: it names its client
                 raise HandleError(line() if callable(line) else WATCH_ONLY_LINE)
             return got
     if cmd == "ping":
@@ -186,7 +186,7 @@ def run_cmd(handle, req: dict, conn) -> Any:
         from halo_harness.remote.receipt_seams import rows
         return {"receipts": rows(handle.session, handle.cwd)}
     if cmd == "model":
-        if req.get("dry") is True:  # 3.6.0.33 M: what a switch would change; nothing moves
+        if req.get("dry") is True:  # 3.6.0.32 M: what a switch would change; nothing moves
             dry = getattr(handle, "preview_model", None)
             if not callable(dry):
                 raise HandleError("this session cannot say what a switch would change")
@@ -207,7 +207,7 @@ def run_cmd(handle, req: dict, conn) -> Any:
             return handle.run_bang(f"{name.strip()[1:]} {args}".strip())
         if line.startswith("/") and not name:
             name, _, args = line[1:].partition(" ")
-        if req.get("terminal_only") is True and not _has_terminal(handle):  # 3.6.0.33 M: Live's card asks a terminal only
+        if req.get("terminal_only") is True and not _has_terminal(handle):  # 3.6.0.32 M: Live's card asks a terminal only
             return {"output": "", "ran": False}
         return _slash_answer(handle.run_slash(name, args), conn)
     if cmd == "tail":

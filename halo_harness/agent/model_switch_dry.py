@@ -1,4 +1,4 @@
-"""halo_harness.agent.model_switch_dry -- 3.6.0.33 M ("the model you pick is the model you get"): what a switch would
+"""halo_harness.agent.model_switch_dry -- 3.6.0.32 M ("the model you pick is the model you get"): what a switch would
 change, before anything moves. The control socket's `model` with `dry: true` answers it (remote/handle.py,
 remote/print_handle.py); Studio's Cost drawer asks it while the pointer rests on a model (GET
 crew/agent-model/preview).

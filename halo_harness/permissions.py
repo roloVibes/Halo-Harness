@@ -1872,11 +1872,12 @@ class PermissionEngine:
                 return hit
         return None
 
-    def _bash_write_deny_hit(self, command: str) -> Optional[Rule]:
+    def _bash_write_deny_hit(self, command: str, action: str = "deny") -> Optional[Rule]:
         """finding 54 (3.3.11.0 M2): a redirect-OUT target (> file, &> file, >> file) is gated by Edit/Write path
         deny rules like a redirect-IN target by Read rules; 3.4.1.2 (ENGINE-4) adds what cp, mv, install, ln, tee,
         rm, unlink, shred, truncate and dd write or remove (permissions_bash_io.write_targets)."""
-        if not any(r.kind == "path" and r.tool == "Edit" for r in self.deny_rules):
+        rules = self.deny_rules if action == "deny" else self.ask_rules  # "ask": crew/run_consent.lift only
+        if not any(r.kind == "path" and r.tool == "Edit" for r in rules):
             return None
         for seg, cwd in self._bash_read_units(command, self.cwd):
             for m in self._REDIRECT_OUT_RE.findall(seg) + _bash_io.write_targets(_deny_tokens(seg)):
@@ -1888,7 +1889,7 @@ class PermissionEngine:
                     if not rooted and cwd is None:
                         continue
                     target = Path(tok) if (Path(tok).is_absolute() or rooted) else (cwd / tok)
-                    hit = self._path_rule_hit(self.deny_rules, "Edit", {"file_path": str(target)}, None, action="deny")
+                    hit = self._path_rule_hit(rules, "Edit", {"file_path": str(target)}, None, action=action)
                     if hit is not None:
                         return hit
         return None
@@ -2404,7 +2405,7 @@ class PermissionEngine:
                     if rewritten != raw_path:
                         ti["file_path"] = rewritten
             decision = self._decide(tool_name, ti, tool)
-            if decision.action != "deny" and tool_name in ("Read", "Grep"):  # 3.6.0.34 C2: a worker, Halo's secrets
+            if decision.action != "deny" and tool_name in ("Read", "Grep"):  # 3.6.0.32 C2: a worker, Halo's secrets
                 from halo_harness.tools.halo_secrets import worker_refusal
                 raw = _str_field(ti, "file_path" if tool_name == "Read" else "path")
                 why = worker_refusal(tool_name, self._resolve_target_path(raw) if raw else

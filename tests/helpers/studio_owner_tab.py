@@ -116,7 +116,10 @@ def press(c, rig) -> dict:
     landed(c)
     out = {"pressed": notice(c)}
     try_it(c, "Review notes.md")
-    c.wait(f"{Q}('[data-testid=\"flow-try-state\"]')?.textContent === 'done' || {Q}('[data-testid=\"flow-try-state\"]')?.textContent === 'failed'", 180)
+    # 3.6.0.32 R: a finished run's head says how it ended ("ran to its end · a success", "... not a success", "failed"),
+    # no longer "done" (routes/crew/flows/runTruth.ts runWord): this helper waited 180 s for the old word
+    state = f"({Q}('[data-testid=\"flow-try-state\"]')?.textContent || '')"
+    c.wait(f"{state}.startsWith('ran to its end') || {state} === 'failed'", 180)
     out["pressed_try"] = writes(c, "crew/try")
     out["pressed_state"] = c.js(f"{Q}('[data-testid=\"flow-try-state\"]').textContent")
     return out

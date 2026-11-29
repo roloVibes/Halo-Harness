@@ -1,7 +1,7 @@
 """halo_harness.guest.bridge -- the Claude Code session watch: `halo guest serve`, the plugin's stdio MCP server, a
 CHILD of Claude Code (never of Halo: Halo's own plugin reader skips this plugin, config/plugins.py).
 
-CLAUDE-SPECIFIC (3.6.0.34 C). The server itself is guest/server.py, the one `halo mcp serve` starts too: the same
+CLAUDE-SPECIFIC (3.6.0.32 C). The server itself is guest/server.py, the one `halo mcp serve` starts too: the same
 tools, jobs, worker and closing. This module adds what only the plugin gives, on top of the server's door:
 
 * the row is Claude Code's (`parent: claude-code:<pid>`, title "Claude Code"), and the server's files are named by

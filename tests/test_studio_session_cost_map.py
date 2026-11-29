@@ -22,7 +22,7 @@ session figures (tests/helpers/studio_live_rig.py):
    its "calls";
 8. (3.3.5.0 R4) the last prompt's parts as one stacked bar in token colours, and the Live
    composer's preflight: the line, Compact / Bigger window / Send anyway posting the answer.
-9. (3.6.0.33 M) the Model row: the model now and its price words, THE picker beside it; a moving pointer asks
+9. (3.6.0.32 M) the Model row: the model now and its price words, THE picker beside it; a moving pointer asks
    nothing, resting 400 ms on a row asks the preview once (kept per model) and nothing moves while it lands; a click
    switches main at once and its line says so (tests/helpers/studio_session_model.py).
 Run: python -m tests.test_studio_session_cost_map

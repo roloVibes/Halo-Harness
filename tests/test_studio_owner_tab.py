@@ -67,7 +67,8 @@ def test_the_press_makes_the_tab_his_and_try_it_runs(ctx: Ctx):
     p = got.get("pressed") or {}
     ctx.check(f"after the press: no row, no VIEW ONLY, got {p}", p.get("row") is None and p.get("cell") is None)
     ctx.check(f"Try it answers 200, got {got.get('pressed_try')}", any(w.startswith("POST crew/try 200") for w in got.get("pressed_try") or []))
-    ctx.check(f"with its result, got {got.get('pressed_state')!r}", got.get("pressed_state") in ("done", "failed"))
+    state = str(got.get("pressed_state") or "")  # 3.6.0.32 R: the head says how the run ended, never a bare "done"
+    ctx.check(f"with its result, got {state!r}", state.startswith("ran to its end") or state == "failed")
 
 
 @test

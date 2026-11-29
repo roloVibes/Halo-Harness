@@ -1,5 +1,5 @@
 """halo_harness.guest.hand_out -- a client (Claude Code through its plugin, or any MCP client through `halo mcp serve`),
-as main, hands one bounded task to an agent Halo runs on the person's OWN local model (Halo 3.6.0.26 H; 3.6.0.34 C;
+as main, hands one bounded task to an agent Halo runs on the person's OWN local model (Halo 3.6.0.26 H; 3.6.0.32 C;
 docs/GUEST.md "Hand-outs"). OFF until he sets `guest.hand_out local`. CLIENT-INDEPENDENT: nothing of the Claude Code
 plugin, its hooks or its session watch is imported here (the watch hands in its pairing: HandOuts.cut).
 
@@ -55,16 +55,16 @@ COST = "free (local)"
 READ_ONLY_TOOLS = "Read,Grep,Glob"  # read_only's whole tool set: no Bash, PowerShell, Agent, Workflow or web
 ALLOWED = ("allowed: ol:<model> or ol:<model>@<host> on an Ollama host at a local address (your own machine or "
            "network) with no key, or with a key and `hand_out: true` on its entry in ollama.hosts")
-# 3.6.0.34 C2 (ruling 3): what halo_models, halo_capabilities, `halo guest status` and the doctor say when no host qualifies
+# 3.6.0.32 C2 (ruling 3): what halo_models, halo_capabilities, `halo guest status` and the doctor say when no host qualifies
 QUALIFY_LINE = ("no host qualifies: a hand-out runs on an Ollama host in ollama.hosts whose address is local, with no key, "
                 "or with a key and `hand_out: true` on its entry (Halo then checks that its name resolves to local "
                 "addresses only)")
 DID_NOT_ANSWER = "it did not answer"
-# 3.6.0.34 C2 (check C2-3): every host that qualifies was read once and none answered (it qualifies: not QUALIFY_LINE)
+# 3.6.0.32 C2 (check C2-3): every host that qualifies was read once and none answered (it qualifies: not QUALIFY_LINE)
 NONE_ANSWERS = ("no host answers now: the hosts that qualify for a hand-out (left_out names them) did not answer one "
                 "read of their model list; is Ollama running there?")
 OFF_LINE = "hand-outs are off: `halo config set guest.hand_out local` turns them on (then reconnect this server)"
-POLICIES = ("local",)  # 3.6.0.34 C: the execution policies of this build (guest/capabilities.py); no other name is read
+POLICIES = ("local",)  # 3.6.0.32 C: the execution policies of this build (guest/capabilities.py); no other name is read
 
 
 def setting() -> "tuple[str, object]":
@@ -295,7 +295,7 @@ def label(host) -> str:
 
 
 def hosts_why(env=None) -> list:
-    """3.6.0.34 C2 (ruling 3): [(host, why)] for every host Halo has (`ollama.hosts`, or the one made from
+    """3.6.0.32 C2 (ruling 3): [(host, why)] for every host Halo has (`ollama.hosts`, or the one made from
     OLLAMA_HOST); why '' = a hand-out may use it (model.own_local_why: no host is read, a name may be resolved)."""
     from halo_harness.model import own_local_why, parse_model_ref
     from halo_harness.providers.ollama import resolve_ollama_hosts
@@ -339,7 +339,7 @@ def why_empty(hosts: list, left: list) -> dict:
 def models(state_dir, env=None) -> dict:
     """{models: [...], more?, hosts, left_out?, none_qualify?}: the models of the Ollama hosts a hand-out may use, each
     with what Halo knows of it and whether the server has it loaded now (`loaded_now`); each host's block names
-    everything loaded there. 3.6.0.34 C2 (ruling 3): every host left out, by its entry's name, with why; when none
+    everything loaded there. 3.6.0.32 C2 (ruling 3): every host left out, by its entry's name, with why; when none
     qualifies, QUALIFY_LINE."""
     from halo_harness.providers.measured import measured_for
     from halo_harness.providers.ollama import get_catalog
@@ -389,7 +389,7 @@ def models(state_dir, env=None) -> dict:
 
 # ---- what the worker is sent ----------------------------------------------------------------------------------------
 def handed_by(client: Optional[str]) -> str:
-    """3.6.0.34 C2 (ruling 11): who handed the task, as the worker is told it: Claude Code's words as they always were;
+    """3.6.0.32 C2 (ruling 11): who handed the task, as the worker is told it: Claude Code's words as they always were;
     another client by the name it gave itself; "another program" when it gave none."""
     from halo_harness.guest import TITLE
     from halo_harness.guest.server import CLIENT
@@ -471,7 +471,11 @@ def worker_env(environ, folder=None, ollama_url: Optional[str] = None) -> dict:
     from halo_harness.remote.session_identity import PARENT_ENV
     env = child_env_without_login(dict(environ), config_folder=folder)
     from halo_harness.guest import BESIDE_MARK
+    from halo_harness.providers.config import host_key_names
     drop = {"HALO_ORCHESTRA_RUN", PARENT_ENV, "HALO_MODEL", "HALO_MODEL_SMALL", BESIDE_MARK}
+    # the name a host keeps its key under need not look like a key: a key set in the shell that started the client
+    # never rides into a worker (found by the reviewer of 3.6.0.32); the provider layer reads it from Halo's env file
+    drop |= host_key_names()
     env = {k: v for k, v in env.items() if k not in drop and k.upper() not in PROXY_NAMES}
     env[WORKER_MARK] = "1"
     if ollama_url:
@@ -561,7 +565,7 @@ class Job:
 
     def counts(self) -> "tuple[int, int, int]":
         """(turns, tokens in, tokens out): ONE meaning each, the same in the tool's results and in Studio's row
-        (3.6.0.34 C2; docs/GUEST.md "The numbers"). turns: the model's calls that could use tools, what the turn cap
+        (3.6.0.32 C2; docs/GUEST.md "The numbers"). turns: the model's calls that could use tools, what the turn cap
         counts; tokens: every call's prompt and answer tokens. While the job runs: the last reading of the worker's own
         socket; after its end: the FINAL counts from the worker's own end record (`model_calls`, `usage`), the last
         reading only where the record has none (a job ended hard has no record)."""
@@ -693,7 +697,7 @@ class Job:
     def _read_socket(self) -> None:
         """The worker's main row from its own socket's `agents` (its tool now, turns, tokens, last words). The socket is
         found by the session the bridge gave the worker (`--session-id`), never by the pid it started: an installed
-        Halo's python can be a launcher whose CHILD is the real program, registered under another pid (3.6.0.34 C2)."""
+        Halo's python can be a launcher whose CHILD is the real program, registered under another pid (3.6.0.32 C2)."""
         try:
             if self._client is None:
                 from halo_harness.remote import registry
@@ -817,7 +821,7 @@ class HandOuts:
         # the plugin's session watch: (the call's arguments) -> the input its hook line carries (feed.GuestFeed.cut_call);
         # None without the watch (`halo mcp serve`): no hook line comes, a worker's row stays under main
         self.cut: Optional[Callable] = None
-        self.client: Optional[str] = None  # 3.6.0.34 C2: the client's own name (guest/tools.Tools); None: Claude Code's words
+        self.client: Optional[str] = None  # 3.6.0.32 C2: the client's own name (guest/tools.Tools); None: Claude Code's words
         self._lock = threading.RLock()
 
     def running(self) -> list:
@@ -852,7 +856,7 @@ class HandOuts:
             return None, why
         key = host_key(ref, env)
         with self._lock:
-            # 3.6.0.34 C2 (the CI report's part A): only a job whose state is running counts here. halo_job says "done"
+            # 3.6.0.32 C2 (the CI report's part A): only a job whose state is running counts here. halo_job says "done"
             # the moment the state is set, while the job still ends (its row, its folder, its file); close() still
             # waits on `done` (finding 8)
             live = [j for j in self.running() if j.state == "running"]
@@ -939,7 +943,7 @@ class HandOuts:
         self.save(job)
         if self.tree is not None:
             r = job.result or {}
-            turns, t_in, t_out = job.counts()  # 3.6.0.34 C2: the numbers halo_job and halo_job_result give, the same
+            turns, t_in, t_out = job.counts()  # 3.6.0.32 C2: the numbers halo_job and halo_job_result give, the same
             self.tree.update(job.aid, state=job.state, current="", ended=time.time(), last_text=job.text()[-2048:],
                              turns=turns, tokens_in=t_in, tokens_out=t_out,
                              **({"cost_usd": r["total_cost_usd"]} if isinstance(r.get("total_cost_usd"), (int, float)) else {}))

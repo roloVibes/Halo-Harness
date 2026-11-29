@@ -138,7 +138,7 @@ def build_result_object(
         # 3.6.0.26 H: present ONLY when a cap ended the run ("max_turns": the wrap-up call after the cap may still
         # end cleanly, so `stop_reason` cannot say it); a caller that bounds a run reads this
         **({"capped": capped} if capped else {}),
-        # 3.6.0.34 C2: a hand-out worker's run only (guest.WORKER_MARK): the model's calls that could use tools, what
+        # 3.6.0.32 C2: a hand-out worker's run only (guest.WORKER_MARK): the model's calls that could use tools, what
         # --max-turns counts (a run the cap ended also had one closing call without tools, not counted); its bridge
         # reads it as the job's final `turns` (docs/GUEST.md "The numbers")
         **({"model_calls": model_calls} if model_calls is not None else {}),
@@ -146,7 +146,7 @@ def build_result_object(
 
 
 def _worker_model_calls(calls: int, capped: Optional[str]) -> Optional[int]:
-    """3.6.0.34 C2: in a hand-out worker only, the model calls --max-turns counts (the closing call after the cap is not
+    """3.6.0.32 C2: in a hand-out worker only, the model calls --max-turns counts (the closing call after the cap is not
     one of them); None everywhere else, so no other run's result changes."""
     import os
     from halo_harness.guest import WORKER_MARK
@@ -226,7 +226,7 @@ class PrintModeSink:
         self._total_cost_usd: Optional[float] = None
         self._cost_complete: Optional[bool] = None
         self._num_turns = 0
-        self._model_calls = 0  # 3.6.0.34 C2: the main agent's model calls (message_end), for a hand-out worker's record
+        self._model_calls = 0  # 3.6.0.32 C2: the main agent's model calls (message_end), for a hand-out worker's record
         self._saw_any_message = False
         # W4a: `duration_ms`/`uuid` on the eventual result object -- see
         # `build_result_object`'s own docstring.

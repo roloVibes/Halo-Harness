@@ -34,7 +34,7 @@ LABELS = {"studio": ("Studio", "Studios"), "bg": ("background run", "background 
           "rpc": ("rpc-server", "rpc-servers"), "pack": ("pack helper", "pack helpers"),
           "shell": ("shell command", "shell commands"),
           "browser": ("browser", "browsers"), "guest": ("Claude Code bridge", "Claude Code bridges"),
-          "guest-worker": ("hand-out worker", "hand-out workers")}  # 3.6.0.34 C: any MCP client's, not only Claude Code's
+          "guest-worker": ("hand-out worker", "hand-out workers")}  # 3.6.0.32 C: any MCP client's, not only Claude Code's
 
 
 def _state(state_dir=None) -> Path:

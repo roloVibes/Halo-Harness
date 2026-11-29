@@ -185,6 +185,7 @@ def read_hit(engine, command: str, action: str = "deny"):
     return _hit(engine, command, rules, "Read", action, True) if rules else None
 
 
-def write_hit(engine, command: str):
-    rules = [r for r in engine.deny_rules if r.kind == "path" and r.tool in ("Edit", "Write")]
-    return _hit(engine, command, rules, "Edit", "deny", False) if rules else None
+def write_hit(engine, command: str, action: str = "deny"):
+    rules = [r for r in (engine.deny_rules if action == "deny" else engine.ask_rules) if r.kind == "path"
+             and r.tool in ("Edit", "Write")]
+    return _hit(engine, command, rules, "Edit", action, False) if rules else None

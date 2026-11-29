@@ -13,7 +13,7 @@ did not fit was compacted on its way out, silently, with the old model's
 images, thinking blocks and tool calls still in the history. Now a model
 change is one explicit step, `agent/model_switch.py`, run by:
 
-- `/model <ref>` (the TUI, the picker, a remote `set_model`; since 3.6.0.33
+- `/model <ref>` (the TUI, the picker, a remote `set_model`; since 3.6.0.32
   also a `/model <ref>` line Studio's Prompt panel sends to a session with no
   terminal or to a one-shot run): the step runs in the session's worker
   between turns;
@@ -150,7 +150,7 @@ that model as `models.think.<ref>` ([CONFIG.md](CONFIG.md)), which wins over
 the level from then on. Studio's session header, the model pickers' rows
 (`think on/off`, `effort n/a`) and the switch line carry the same word.
 
-## What a switch would change, before it (3.6.0.33)
+## What a switch would change, before it (3.6.0.32)
 
 The control socket's `model` with `dry: true` (Studio's Cost drawer asks it while the pointer rests on a model,
 `GET crew/agent-model/preview`) answers the step's own report for this session and that model -- the window and its

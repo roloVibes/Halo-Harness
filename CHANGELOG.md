@@ -24,11 +24,13 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   would ask about was refused. Now you can name the agents of a workflow that may run commands without asking, for
   that one run: `halo workflows run NAME REQUEST --allow-commands coder,tester`, or the ticks in Studio's Run it.
   It answers only the ask that a permission mode makes for a command of a named agent. A deny rule, an ask rule
-  of yours, your own hook, a pack's policy, restricted mode, plan mode and a tool the agent does not have refuse
-  as before; an agent that asks before changes still asks before them; no agent gets a wider mode; a model
-  cannot grant it; it is not kept anywhere as a setting and ends with the run. A command can reach outside the
-  folder it runs in: the folder is not a boundary. In a session at plan or don't-ask mode it has no effect, and
-  the line before the run says so.
+  of yours, a command that writes where an ask rule of yours for changes points, your own hook, a pack's policy,
+  restricted mode, plan mode and a tool the agent does not have refuse as before; no agent gets a wider mode; a
+  model cannot grant it; it is not kept anywhere as a setting and ends with the run. Know what you allow: a
+  command can change files, so an agent that may not edit can still write one with a command; a path rule holds
+  for a command only where Halo can read the path in it; and a command can reach outside the folder it runs in.
+  Studio offers a tick for each agent whose commands the run would ask about. In a session at plan or don't-ask
+  mode consent has no effect, and the line before the run says so.
 - **`halo_capabilities`**, for a tool that uses Halo through `halo mcp serve`: what this installation can do
   right now, in a form a program reads (a versioned contract, the one execution policy `local`, the modes, the
   restrictions, the limits, the hosts that answer). Every row of its table says `tested`; a row says `validated`
@@ -36,7 +38,8 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 - **A host of yours with a key can take hand-outs when you mark it** (`"hand_out": true` on its entry in
   `ollama.hosts`). Halo itself checks, each time a job starts, that every address its name resolves to is this
   machine or your own network; a mark does not make a public address local. The key is not put in a worker's
-  environment, its command line, a file it may read, a prompt, a result or a log.
+  environment, its command line, a file it may read, a prompt, a result or a log. Keep it in Halo's env file: a
+  key that is only in your shell's environment leaves the host out, with that reason.
 - **Session's Cost drawer has a Model row**: the model now, its kind, window and price, and beside it the one model
   picker. Resting on a row shows what a switch would change before you pick; a pick switches at once and says so.
   A preview asks no model server; where Halo does not hold a fact it says "not known yet".
@@ -110,8 +113,10 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 - Nothing on macOS but CI. Three macOS CI failures seen once each have no known cause; their tests now print more
   when they fail, which is not a fix.
 - Known limits: a step's agent cannot ask you during a run (only consent, before it); in a home that refuses
-  changes a step's agent cannot change files, and consent does not lift that; outside the tester's own check a
-  step's check is the answer of the agent that did the work.
+  changes a step's Edit and Write calls are refused, consent does not lift that, and a run that made its change by
+  commands there still lists the refused changes and is not a success; "recovered" is counted by kind, so a
+  refused command followed by a different command reads as recovered; outside the tester's own check a step's
+  check is the answer of the agent that did the work, and every check is an agent's word, not a mechanical one.
 
 ## [3.6.0.31] - 2026-11-29
 

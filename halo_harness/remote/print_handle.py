@@ -97,7 +97,7 @@ class PrintModeHandle(_BaseHandle):
             raise HandleError(f"{e}")
 
     def preview_model(self, ref: str) -> dict:
-        """3.6.0.33 M: `model` with `dry: true` (agent/model_switch_dry.py): nothing moves."""
+        """3.6.0.32 M: `model` with `dry: true` (agent/model_switch_dry.py): nothing moves."""
         from halo_harness.agent.model_switch_dry import look
         if not ref:
             raise HandleError("model ref required")
@@ -147,7 +147,7 @@ class PrintModeHandle(_BaseHandle):
         cmd = self.registry.resolve(name)
         if name == "model" and (args or "").strip() and getattr(cmd, "source", "") == "builtin" \
                 and not self.disable_slash_commands:
-            # 3.6.0.33 M: a one-shot run switches at once (set_model above) and says the line; it saves no default
+            # 3.6.0.32 M: a one-shot run switches at once (set_model above) and says the line; it saves no default
             ref = args.strip()
             now = getattr(getattr(self.session, "model_ref", None), "raw", None)
             try:

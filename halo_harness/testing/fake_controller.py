@@ -9,7 +9,7 @@ the same method surface D-Contract gives the real `halo_harness.controller`
 can assert on what the caller actually did (`.model`, `.interrupts`,
 `.quit_called`, ...).
 
-3.6.0.33 M: `/model <ref>` goes through `controller.pick` as the real one does, with two differences: the stand-in
+3.6.0.32 M: `/model <ref>` goes through `controller.pick` as the real one does, with two differences: the stand-in
 has no session, so its line never carries the queued words (no turn runs on a worker), and its `set_model` switches
 at once (the real one queues the swap for the worker). The default it saves is real: a scoped home in the suite, the
 real home under `halo --demo` (as the terminal app's own switch already saved it there).
@@ -215,13 +215,13 @@ class FakeController:
 
     def run_slash(self, name: str, args: str = "") -> str:
         self.slash_calls.append((name, args))
-        if name == "model" and args.strip():  # 3.6.0.33 M: switches, as Controller.run_slash does (controller.pick)
+        if name == "model" and args.strip():  # 3.6.0.32 M: switches, as Controller.run_slash does (controller.pick)
             from halo_harness.controller import pick
             return pick(self, args.strip(), getattr(self, "cwd", None) or ".")[1]
         return f"(fake) ran /{name} {args}".rstrip()
 
     def preview_model(self, ref: str) -> dict:
-        """3.6.0.33 M: a dry `model` (Controller.preview_model): a report of the same keys; nothing moves."""
+        """3.6.0.32 M: a dry `model` (Controller.preview_model): a report of the same keys; nothing moves."""
         from halo_harness.agent.model_switch_dry import REPORT_KEYS
         out = {k: None for k in REPORT_KEYS}
         out.update({"from": self.model, "to": ref, "why": "/model", "converted": {"images": 0, "thinking": 0, "tools": 0},

@@ -503,7 +503,7 @@ console.log(JSON.stringify({ head: w.headLine(g, now), line: w.guestLine(g), cla
 
 @test
 def test_a_session_of_another_mcp_client_never_reads_claude_code(ctx: Ctx):
-    """3.6.0.34 C (ruling 6): a guest row of `halo mcp serve` carries the client's own name as its title: its header,
+    """3.6.0.32 C (ruling 6): a guest row of `halo mcp serve` carries the client's own name as its title: its header,
     its watch-only line and its worker's line name that client and never "Claude Code", and the line says what Studio
     does not see of it; Claude Code's own (the plugin's) lines are as they were, word for word."""
     from tests.helpers import node_ts

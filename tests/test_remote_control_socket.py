@@ -177,7 +177,7 @@ def test_posix_socket_file_modes(ctx: Ctx):
 
 @test
 def test_a_dry_model_says_what_a_switch_changes_and_moves_nothing(ctx: Ctx):
-    """3.6.0.33 M: `model` with `dry: true` answers model_switch.plan's report for this session and that model and
+    """3.6.0.32 M: `model` with `dry: true` answers model_switch.plan's report for this session and that model and
     moves nothing: no queued swap, no log node, no status event, nothing saved; refused while a turn runs. A local
     target is answered from facts already held: with the model server's port closed, no connection is tried."""
     import socket as _socket
@@ -254,7 +254,7 @@ def test_a_dry_model_says_what_a_switch_changes_and_moves_nothing(ctx: Ctx):
 
 @test
 def test_a_dry_look_tries_no_connection_and_claims_no_window_it_does_not_hold(ctx: Ctx):
-    """3.6.0.33 M, after the check: with the local auto-detect ALLOWED (BRIDGE_TEST_NO_BACKGROUND_NET unset) and
+    """3.6.0.32 M, after the check: with the local auto-detect ALLOWED (BRIDGE_TEST_NO_BACKGROUND_NET unset) and
     EVERY connection refused and recorded, a dry look at an `hf:mlx/` repo, an `hf:local/` model on a configured
     server and an Ollama model whose host's list this session never read tries no connection at all. The Ollama
     answer claims no window and no compaction that the switch itself (which reads the list) would contradict."""
@@ -329,7 +329,7 @@ def test_a_dry_look_tries_no_connection_and_claims_no_window_it_does_not_hold(ct
 
 @test
 def test_a_dry_look_refuses_what_the_switch_refuses(ctx: Ctx):
-    """3.6.0.33 M, after the check: a model whose provider is not set up is answered with the switch's own "not
+    """3.6.0.32 M, after the check: a model whose provider is not set up is answered with the switch's own "not
     configured" sentence, never "switching to ...: fits"; a decision-only Databricks endpoint (the switch routes it to
     the judge role) says so; nothing moves, no role is set."""
     from tests.helpers.model_switch_rig import Rig as SwitchRig, fill

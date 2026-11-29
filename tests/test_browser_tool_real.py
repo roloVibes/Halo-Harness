@@ -35,7 +35,7 @@ def _gone(needle: str, seconds: float = SCAN_S) -> list:
 
 
 def _chrome_facts(path) -> str:
-    """3.6.0.34 C2 (the macOS red C, instrumented, cause not known): on a failed start, Chrome's version and the
+    """3.6.0.32 C2 (the macOS red C, instrumented, cause not known): on a failed start, Chrome's version and the
     updater processes seen now (macOS only: on Windows nothing is run, a browser window never opens)."""
     import subprocess
     if sys.platform != "darwin" or not path:

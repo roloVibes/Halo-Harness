@@ -81,7 +81,7 @@ def _mcp_lines(harness: str, counts: "Optional[dict]" = None) -> list:
 
 
 def _a_worker(session=None) -> bool:
-    """3.6.0.34 C2: a read_only hand-out worker (plan mode) is told what is true for it; a `none` worker, which is not
+    """3.6.0.32 C2: a read_only hand-out worker (plan mode) is told what is true for it; a `none` worker, which is not
     in plan mode, keeps the base's line (the check's C2-4)."""
     from halo_harness.agent.mode_notice import in_a_worker
     return in_a_worker() and getattr(getattr(session, "permission_engine", None), "mode", None) == "plan"

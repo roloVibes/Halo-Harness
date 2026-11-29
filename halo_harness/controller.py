@@ -119,7 +119,7 @@ def switch_line(ref: str, now, state_dir, *, queued: bool, saved: bool) -> str:
 
 
 def pick(controller, ref: str, cwd) -> "tuple[bool, str]":
-    """3.6.0.33 M: the ONE switch for a typed or sent `/model <ref>` -- the terminal's handler (tui/slash.py
+    """3.6.0.32 M: the ONE switch for a typed or sent `/model <ref>` -- the terminal's handler (tui/slash.py
     `_apply_model`), the built-in `model` given an argument (`Controller.run_slash`: Studio's Prompt panel in a
     session with no terminal) and the suite's stand-in (testing/fake_controller.py). `set_model` queues the swap
     (the worker takes it between turns) and the next launch's default is recorded, as the terminal's switch always
@@ -497,7 +497,7 @@ class Controller:
         return None
 
     def preview_model(self, ref: str) -> dict:
-        """3.6.0.33 M: what `set_model(ref)` would change (agent/model_switch_dry.py); nothing moves. Raises
+        """3.6.0.32 M: what `set_model(ref)` would change (agent/model_switch_dry.py); nothing moves. Raises
         ValueError (its line) while a turn runs, and the resolver's error for a bad ref."""
         from halo_harness.agent.model_switch_dry import look
         return look(self.session, ref, self.model_resolver)
@@ -752,7 +752,7 @@ class Controller:
             return f"Unknown command: /{name} (try /help)"
         if name == "compact" and cmd.source == "builtin":
             return self.run_compact(args)
-        if name == "model" and cmd.source == "builtin" and (args or "").strip():  # 3.6.0.33 M: the terminal's switch
+        if name == "model" and cmd.source == "builtin" and (args or "").strip():  # 3.6.0.32 M: the terminal's switch
             return pick(self, args.strip(), self.cwd)[1]
         if cmd.kind == "prompt" and cmd.run is not None:
             from halo_harness.commands.registry import expand_command_body, read_at_mention_snapshots

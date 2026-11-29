@@ -4,13 +4,13 @@ rules O2-2 and O2-3; docs/STUDIO-live.md).
     GET crew/agent-model?session=&agent=  -> {kind, name, model, first, line, can, now}
     POST crew/agent-model {session, agent, model} -> {line, undo, terminal?, model?}   (O2-3, owner-only)
     POST crew/agent-model/undo {undo}             -> {line}                            (O2-3, owner-only)
-    GET crew/agent-model/preview?session=&ref=    -> the switch's report (3.6.0.33 M; 409 while main is in a turn)
+    GET crew/agent-model/preview?session=&ref=    -> the switch's report (3.6.0.32 M; 409 while main is in a turn)
 
 O2-3: a pick saves HIS agent with the Agents form's own PUT (MINE) or makes one with its POST (SHIPPED, ROUTED,
 BUILT-IN, MADE-UP; the body from crew_live_api.body_for, the builder crew/from-live shares), so package UN's push is
 what makes it count in the running session; never a second path into a session. MAIN runs "/model {ref}" through the
 session's door (or the socket's own `model` with no terminal), refused before the door while main is in a turn (R7).
-3.6.0.33 M: the preview is a read (the socket's `model` with `dry: true`, agent/model_switch_dry.py): what a switch of
+3.6.0.32 M: the preview is a read (the socket's `model` with `dry: true`, agent/model_switch_dry.py): what a switch of
 main to `ref` would change, and nothing moves; main's pick above stays the only Studio door that switches main.
 PACK, CLAUDE and GONE: 409. Undo carries no path: it finds the file by name and acts only while its sha256 holds.
 
@@ -250,7 +250,7 @@ def _main_pick(sid: str, ref: str):
                     "undo": None, "terminal": None, "model": None}
     if status.get("busy"):  # the swap would wait for the turn's end: nothing is sent
         return 409, {"line": IN_A_TURN, "undo": None, "terminal": None, "model": status.get("model")}
-    # 3.6.0.33 M: `terminal_only`: a session with no terminal switches on a sent `/model` line now (and saves the
+    # 3.6.0.32 M: `terminal_only`: a session with no terminal switches on a sent `/model` line now (and saves the
     # default, as the terminal's does), so the door runs only a terminal's own table; there, this pick keeps doing what
     # it says -- this session only -- through the socket's `model` below
     st, got = lv.forward(sid, "slash", {"line": f"/model {ref}", "terminal_only": True})
@@ -365,7 +365,7 @@ def post_agent_model_undo(req):
 
 
 def get_agent_model_preview(req):
-    """3.6.0.33 M: what switching main to `ref` would change, before the pick (Session's Cost drawer asks it once a
+    """3.6.0.32 M: what switching main to `ref` would change, before the pick (Session's Cost drawer asks it once a
     pointer rests on a model): the session's own dry `model`. 409 with its line while main is in a turn."""
     from halo_harness.agent.model_switch_dry import BUSY_LINE
     from halo_harness.studio import live_agents_api as lv

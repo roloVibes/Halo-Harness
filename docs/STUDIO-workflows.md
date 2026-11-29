@@ -111,9 +111,10 @@ notification, Live's row, the Try it record, the Map's box, `halo workflows run`
 
 - **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
   end is never a success by itself.
-- **the task**, per step and for the run: `met` (its check said yes), `not met` (never yes within its rounds), `not
-  known` (the check was never answered, or the step never reached it), `no check` (the step has none; a skipped step
-  too). The run: not met when any step is; else not known when any step is; else met when a step had a check.
+- **the task**, per step and for the run: `met` (its check said yes), `not met` (its last answer was a no), `not
+  known` (the check was never answered, its answer was neither a yes nor a no, or the step never reached it), `no
+  check` (the step has none; a skipped step too). The run: not met when any step is; else not known when any step
+  is; else met when a step had a check.
 - **how that is known**: `self-reported` (the step's own agent answered its check: the only kind a workflow has today)
   or `none`. The list also names `separate execution`, `cross-model`, `mechanical` and `human`; no run makes them yet.
 
@@ -121,8 +122,9 @@ Beside them, facts read from each agent's own record, never from its words: the 
 round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
 be asked, your session's mode refuses it, a hook refuses it, or a rule refuses it). A refusal is **recovered** only when
 the refused thing later happened in its step: a call of the same kind (a command for a command, a change for a change)
-ran to its end after it, by the same agent in the same round or in a later round of the step. A later round that ran
-nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
+ran to its end after it, by the same agent in the same round or in a later round of the step. Halo counts kinds, not
+commands: a refused test run followed by a different command reads as recovered, so it is the checks (the builder's,
+and the tester's own) that say whether the task was done. A later round that ran nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
 `git status` after refused tests); that refusal, like any other, is **blocking**. A command that ran after a refused
 change recovers nothing either: Halo cannot know that the command made that change, so the run lists the refused
 changes and is not counted a success (in a home that refuses changes, give the session a mode that lets them run:
@@ -146,17 +148,25 @@ counts the commands that ran under it.
 
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
-rule refuses, a call an ask rule of yours names (asked, so refused), a command reaching a path a Read or Edit rule
-denies, a command your own PreToolUse hook refuses or an enabled pack's policy refuses or asks about, a command sent to
-the background (its shell would outlive the run), plan mode, `--restricted`, a tool the agent does not have, a change by
-an agent that asks before changes, or any other agent of the run, a helper, a later run or main. It never gives a wider mode. The consent is not kept as a
-setting anywhere and gives nothing to a later run; the record of the run says who had it (its receipt names them, its
-step lines count the commands that ran under it). A command can reach outside the folder it runs in: the folder is not
-a boundary.
+rule refuses, a call an ask rule of yours names (asked, so refused), a command that writes where an ask rule of yours
+for changes points, a command reaching a path a Read or Edit rule denies, a command your own PreToolUse hook refuses or
+an enabled pack's policy refuses or asks about, a command sent to the background (its shell would outlive the run),
+plan mode, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later run or
+main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write calls,
+so those are refused.
+
+**A command can change files.** Consent for an agent's commands is consent for what those commands do: an agent that
+may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only
+where Halo can read the path in it (a redirect, `cp`, `mv`, `tee` and the like), not inside a program the command
+starts (`python -c "..."`). A command can reach outside the folder it runs in: the folder is not a boundary. Name an
+agent only when you would let it run any command your rules do not name.
+
+The consent is not kept as a setting anywhere and gives nothing to a later run; the record of the run says who had it
+(its receipt names them, its step lines count the commands that ran under it).
 
 A home with no `permission_mode` runs its sessions in `default`, and there a run refuses its agents' changes and
 their commands (an agent never runs in a wider mode than its session); consent lifts only the named agents' commands,
-and your own `permission_mode` setting decides about changes.
+and your own `permission_mode` setting decides about their Edit and Write calls.
 
 ## What ships with Halo
 

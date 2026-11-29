@@ -1,4 +1,4 @@
-"""halo_harness.guest.tools -- the server's tools (Halo 3.6.0.26 H; 3.6.0.34 C: the one server, guest/server.py).
+"""halo_harness.guest.tools -- the server's tools (Halo 3.6.0.26 H; 3.6.0.32 C: the one server, guest/server.py).
 CLIENT-INDEPENDENT: nothing of the Claude Code plugin, its hooks or its session watch is imported here.
 
 Six tools (as Claude Code's plugin shows them: `mcp__plugin_halo-guest_halo-guest__<name>`; another client names them
@@ -27,7 +27,7 @@ INSTRUCTIONS = ("Halo shows this Claude Code session in Studio; the person turne
                 "and what is loaded now (a hand-out does not start on a model that is not loaded while another model is "
                 "loaded there, unless load is true or that list cannot be read).\n"
                 "A hand-out agent reads at most: it never edits, runs no command and never uses a paid or cloud model.")
-# 3.6.0.34 C: `halo mcp serve`'s, for any client: no Claude Code session is watched there (lines 2 and 3 as above)
+# 3.6.0.32 C: `halo mcp serve`'s, for any client: no Claude Code session is watched there (lines 2 and 3 as above)
 INSTRUCTIONS_ANY = "\n".join(["Halo shows this session's hand-outs in Studio; the person turned hand-outs on.",
                               *INSTRUCTIONS.splitlines()[1:]])
 WORDS = {

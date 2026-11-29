@@ -120,7 +120,7 @@ function SteerToggle() {
   const open = useSession((s) => s.steer);
   const t = useSteerTarget();
   const chosen = useFleet(chosenSession);
-  const watch = isGuest(chosen); // 3.6.0.25 G: a Claude Code session takes no steer (3.6.0.34 C: nor any MCP client's)
+  const watch = isGuest(chosen); // 3.6.0.25 G: a Claude Code session takes no steer (3.6.0.32 C: nor any MCP client's)
   return (
     <Button size="sm" variant={open ? "primary" : "ghost"} icon={<Icon name="edit" />} aria-pressed={open} disabled={!t.key || watch} data-testid="session-live-steer-open"
             onClick={() => (open ? closeSteer() : openSteer())} title={watch ? guestLine(chosen) : `Steer ${targetName(t)}: the picked row's agent, else main`}>

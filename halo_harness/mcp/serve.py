@@ -1,4 +1,4 @@
-"""halo_harness.mcp.serve -- `halo mcp serve --old-tools` (deprecated, 3.6.0.34 C; gone with the next
+"""halo_harness.mcp.serve -- `halo mcp serve --old-tools` (deprecated, 3.6.0.32 C; gone with the next
 release): Halo's own built-in tools as a standalone stdio MCP server (Halo 2.0.1 gap-list brief, W4b item 2:
 "expose Halo's built-in tools as an MCP server"). The
 `mcp.server.lowlevel.Server` + `mcp.server.stdio.stdio_server()` pattern --
@@ -91,7 +91,7 @@ MOVED_LINE = ("python -m halo_harness.mcp.serve serves nothing now: `halo mcp se
 
 
 def main(argv=None) -> int:
-    """`python -m halo_harness.mcp.serve`: no door of its own (3.6.0.34 C, his decision 1: the raw tools only behind
+    """`python -m halo_harness.mcp.serve`: no door of its own (3.6.0.32 C, his decision 1: the raw tools only behind
     ONE explicitly enabled, deprecated option). It says where they went and ends; `halo mcp serve --old-tools`
     (mcp_cli._cmd_serve) is the one way to `run_server`."""
     print(MOVED_LINE, file=sys.stderr)

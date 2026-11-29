@@ -126,24 +126,30 @@ def load_provider_env_files() -> dict[str, str]:
     logic they drove is now a no-op kept only for the test seams, since
     nothing in this function calls either one any more."""
     path = _resolve_env_file_path()
-    if os.environ.get("HALO_HAND_OUT_WORKER") == "1":  # guest.WORKER_MARK (3.6.0.34 C2)
+    if os.environ.get("HALO_HAND_OUT_WORKER") == "1":  # guest.WORKER_MARK (3.6.0.32 C2)
         return _load_for_a_worker(path)
     return dict(load_env_file(path))
 
 
-def _load_for_a_worker(path: Path) -> dict:
-    """3.6.0.34 C2: a hand-out worker takes NO secret into its environment from the env file: no login-shaped name
-    (`_login_name`, child_env_without_login's words) and no name an `ollama.hosts` entry keeps its key under
-    (`api_key_env`, whatever the name). A host he marked for hand-outs gets its key in the provider layer only
-    (providers.ollama._marked_key: read purely, held in that host's object, never in os.environ)."""
-    named = set()
+def host_key_names() -> set:
+    """Every name an `ollama.hosts` entry keeps its key under (`api_key_env`), whatever the name looks like. A
+    hand-out worker carries none of them: not from the env file (_load_for_a_worker) and not from the environment of
+    the shell that started the client (guest.hand_out.worker_env). Never raises."""
     try:
         from halo_harness.theme import get_config_value
         raw = get_config_value("ollama.hosts", default=None)
-        named = {e["api_key_env"] for e in (raw if isinstance(raw, list) else [])
-                 if isinstance(e, dict) and isinstance(e.get("api_key_env"), str)}
+        return {e["api_key_env"] for e in (raw if isinstance(raw, list) else [])
+                if isinstance(e, dict) and isinstance(e.get("api_key_env"), str) and e["api_key_env"]}
     except Exception:
-        pass
+        return set()
+
+
+def _load_for_a_worker(path: Path) -> dict:
+    """3.6.0.32 C2: a hand-out worker takes NO secret into its environment from the env file: no login-shaped name
+    (`_login_name`, child_env_without_login's words) and no name an `ollama.hosts` entry keeps its key under
+    (`api_key_env`, whatever the name). A host he marked for hand-outs gets its key in the provider layer only
+    (providers.ollama._marked_key: read purely, held in that host's object, never in os.environ)."""
+    named = host_key_names()
     loaded = {k: v for k, v in _parse_env_file(path).items() if not _login_name(k) and k not in named}
     for key, value in loaded.items():
         os.environ.setdefault(key, value)

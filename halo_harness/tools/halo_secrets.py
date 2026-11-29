@@ -14,7 +14,7 @@ The files, each named by the code that writes it with the private-file helper:
         the setting that shows them: `halo config set tools.show_halo_secrets true`. Nothing is refused: a file
         still reads (its names, its port, its shape), only the secret values are hidden.
     worker_refusal(tool, target) -> str | None
-        3.6.0.34 C2: in a hand-out worker (guest.WORKER_MARK) a Read or Grep that reaches one of these files is a
+        3.6.0.32 C2: in a hand-out worker (guest.WORKER_MARK) a Read or Grep that reaches one of these files is a
         recorded denial (permissions.PermissionEngine.decide), every value of the files is hidden whatever its name,
         and the setting above does not count.
 """
@@ -68,7 +68,7 @@ def _values(path: Path) -> "list[str]":
     except ValueError:
         pass
     pairs = re.findall(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", text, re.M)
-    every = in_a_worker()  # 3.6.0.34 C2 (check C2-1): in a hand-out worker every value of the file, whatever its name
+    every = in_a_worker()  # 3.6.0.32 C2 (check C2-1): in a hand-out worker every value of the file, whatever its name
     return [v.strip().strip("'\"") for k, v in pairs if every or KEYISH.search(k)] if pairs else [text.strip()]
 
 
@@ -83,7 +83,7 @@ WORKER_DENIED = ("denied: a file of Halo's own secrets (keys, tokens): a hand-ou
 
 
 def worker_refusal(tool_name: str, target) -> "str | None":
-    """3.6.0.34 C2 (check C2-1): in a hand-out worker, a Read of one of Halo's secret files, or a Grep of one or of a
+    """3.6.0.32 C2 (check C2-1): in a hand-out worker, a Read of one of Halo's secret files, or a Grep of one or of a
     folder that holds one (a project at the home folder holds the env file), is refused: WORKER_DENIED. None
     otherwise, and always outside a worker."""
     if not in_a_worker() or target is None or tool_name not in ("Read", "Grep"):
@@ -108,7 +108,7 @@ def mask(text: str) -> "tuple[str, int]":
 
 
 def _shown() -> bool:
-    if in_a_worker():  # 3.6.0.34 C2 (check C2-1): the setting never shows them to a hand-out worker
+    if in_a_worker():  # 3.6.0.32 C2 (check C2-1): the setting never shows them to a hand-out worker
         return False
     from halo_harness.theme import get_config_value
     try:

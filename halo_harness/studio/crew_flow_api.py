@@ -163,16 +163,16 @@ def run_argv(name: str, task: str, allow=()) -> tuple:
     return ("--run-workflow", name, "--workflow-task=" + task) + (("--workflow-allow-commands=" + ",".join(allow),) if allow else ())
 
 
-def asks_of(wf: dict, resolve) -> list:
-    """R ruling 6: the agents of `wf` that have a command tool and ask before commands (careful ask-changes or
-    ask-commands): the ticks Run it's form offers, in step order."""
-    from halo_harness.crew.run_consent import has_commands
-    out = []
-    for n in dict.fromkeys(a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []):
-        raw = resolve(n) or {}
-        if has_commands(raw) and raw.get("careful") in ("ask-changes", "ask-commands", None):
-            out.append(n)
-    return out
+def asks_of(wf: dict, resolve, session_mode: str = "default") -> list:
+    """R ruling 6: the ticks Run it's form offers, in step order: the agents of `wf` that have a command tool and whose
+    commands this run would ask about, by the run's own rule (crew/run_consent.asking: the agent's careful mode under
+    the session's, so an agent with careful "own" asks too in a home at default). None in a home whose mode refuses
+    commands without asking (plan, dontAsk): consent has no effect there."""
+    from halo_harness.crew.run_consent import asking, has_commands
+    names = list(dict.fromkeys(a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []))
+    agents = {n: resolve(n) or {} for n in names}
+    ask = set(asking(wf, agents, session_mode, ()))
+    return [n for n in names if n in ask and has_commands(agents[n])]
 
 
 def get_run_asks(req):
@@ -182,7 +182,9 @@ def get_run_asks(req):
     wf = flow_door.named(name, req.cwd, req.state_dir)
     if wf is None:
         return 404, {"error": f"no workflow named {name!r} that a session runs (yours, this project's or an enabled pack's)"}
-    return 200, {"workflow": str(wf.get("name") or name), "asks": asks_of(store.clean(wf), _resolve(req))}
+    from halo_harness.crew.map_session import configured_mode  # the mode the session Run it starts will have
+    return 200, {"workflow": str(wf.get("name") or name),
+                 "asks": asks_of(store.clean(wf), _resolve(req), configured_mode(req.cwd))}
 
 
 def post_run(req):

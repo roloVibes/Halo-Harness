@@ -1,4 +1,4 @@
-"""tests.helpers.studio_session_model -- Session's Cost drawer, its Model row (Halo 3.6.0.33 M, "the model you pick is
+"""tests.helpers.studio_session_model -- Session's Cost drawer, its Model row (Halo 3.6.0.32 M, "the model you pick is
 the model you get"), a step of tests/helpers/studio_session_cost_map.py's `costmap` run over this harness's real
 session (tests/helpers/studio_session_rig.py; its gated helpers released first, so main is between turns):
 
