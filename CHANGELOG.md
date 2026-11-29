@@ -99,15 +99,21 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 - 3.6.0.31's shorter request was checked after its release on three real cloud models: the same outcome on every
   one of ten one-line asks, the same kinds of tools, and 22 to 26 percent fewer prompt tokens for an ask. Its own
   notes say no real cloud model was called: that was true when they were written.
-- `halo workflows run bug-fix` on a real cloud model, this release's code: without consent every command is
-  refused and the run says so and is not a success; with consent the named agents' commands run and are counted.
+- `halo workflows run bug-fix` on a real cloud model, this release's code, three ways. In a home that lets
+  changes run, with consent: the coder fixed the bug, the tester ran the reproduction and the tests and said yes;
+  a success, exit 0. The same home without consent: every command refused, the tester said no; exit 2. A home at
+  default with consent: the agent made its change with commands, its refused Edit calls stand; exit 3.
+- A plan, its two reviewers, the workflow made from it and its run, through Studio's own routes on a real cloud
+  model, this release's code: without consent the run said "task: not met, not a success" (seven refused
+  commands; the coder had said yes to its own checks, the tester said no); with consent it said "a success", and
+  the agents' own records hold the test runs ("Ran 4 tests ... OK").
 - On the release before this one: the window sweep on a real graphics card, and a real Claude Code session
   handing a read-only task to a local model with Studio showing the session and its worker.
 
 ### Not verified in the making
 
-- A plan, its review, its workflow and its run, end to end on a real model, on THIS release: on the release before,
-  the run did not do the task and said done, which is what this release changes; it has not been run again yet.
+- The runs above were driven through Studio's routes, not by a person at the page: how the page shows a run's
+  end on this release has been seen in the browser tests only, with a stand-in model.
 - `halo mcp serve` with a real Claude Code or another real client; a real host with a key; a real installed copy on
   Windows after the worker fix (it was shown with a stand-in launcher).
 - Nothing on macOS but CI. Three macOS CI failures seen once each have no known cause; their tests now print more

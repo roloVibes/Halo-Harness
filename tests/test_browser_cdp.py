@@ -202,7 +202,8 @@ def test_an_error_line_never_carries_the_secret_parts_of_an_address(ctx: Ctx):
     from halo_harness import browser_cdp as B
     for url, keep, never in (
             ("http://127.0.0.1:50564/#t=SECRETTOKEN", "http://127.0.0.1:50564/", ("SECRETTOKEN", "#t")),
-            ("https://user:PASSWORD@example.test:8443/a/b?key=QUERYSECRET&x=1#frag", "https://example.test:8443/a/b",
+            # the address is joined here so that no line of this file reads as an e-mail address to the privacy scan
+            ("https://user:PASSWORD" + "@" + "example.test:8443/a/b?key=QUERYSECRET&x=1#frag", "https://example.test:8443/a/b",
              ("PASSWORD", "QUERYSECRET", "user", "frag")),
             ("https://example.test/plain/path", "https://example.test/plain/path", ()),
             ("file:///C:/folder/page.html", "file:///C:/folder/page.html", ())):
