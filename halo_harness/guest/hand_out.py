@@ -756,7 +756,10 @@ class HandOuts:
             return None, why
         key = host_key(ref, env)
         with self._lock:
-            live = self.running()
+            # 3.6.0.34 C2 (the CI report's part A): only a job whose state is running counts here. halo_job says "done"
+            # the moment the state is set, while the job still ends (its row, its folder, its file); close() still
+            # waits on `done` (finding 8)
+            live = [j for j in self.running() if j.state == "running"]
             if len(live) >= JOBS_CAP:
                 return None, f"{JOBS_CAP} hand-outs run now: wait for one to end (halo_job), or stop one (halo_job_stop)"
             if sum(j.key == key for j in live) >= HOST_CAP:

@@ -1090,11 +1090,11 @@ def test_a_third_job_and_a_second_on_one_host_are_refused_with_one_line(ctx: Ctx
             _write_config(home.path, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True},
                                                         {"name": "gpu-box", "url": mock.base_url}]})
             jobs = _hand_outs(home.path, home.path)
-            busy = SimpleNamespace(done=threading.Event(), key="ollama:mine")
+            busy = SimpleNamespace(done=threading.Event(), key="ollama:mine", state="running")
             jobs.jobs["a"] = busy
             job, why = jobs.start({"goal": "x", "mode": "none", "model": "ol:qwen3:30b@mine"})
             ctx.check(f"one job per host, got {why!r}", job is None and why == "a hand-out runs on mine now: one job per host at a time")
-            jobs.jobs["b"] = SimpleNamespace(done=threading.Event(), key="ollama:gpu-box")
+            jobs.jobs["b"] = SimpleNamespace(done=threading.Event(), key="ollama:gpu-box", state="running")
             job, why = jobs.start({"goal": "x", "mode": "none", "model": "ol:qwen3:30b@gpu-box"})
             ctx.check(f"a third job: refused, no queue; got {why!r}",
                       job is None and why.startswith("2 hand-outs run now: wait for one to end"))
@@ -2298,6 +2298,57 @@ def test_a_worker_started_through_a_launcher_is_read_and_stopped_by_its_session(
                 job.end_hard()
                 job.done.wait(30)
             _end_pid(real)
+            mock.stop()
+
+
+@test
+def test_a_hand_out_sent_right_after_halo_job_said_done_is_not_refused(ctx: Ctx):
+    """Ruling 5 (C2; the CI report's part A): halo_job says "done" when the job's state is set, while the job still
+    ends (its ledger row, its folder, its file); a hand-out on that host sent in that moment was refused as "a hand-out
+    runs on mine now". The moment is held on purpose here: the job's end waits in `forget` until the test lets it go."""
+    import threading
+    from halo_harness.guest.tools import Tools
+    with _Home() as home:
+        mock = _mock(_said("first"), _said("second"))
+        held, go = threading.Event(), threading.Event()
+        tools = jobs = None
+        try:
+            _write_config(home.path, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}]})
+            project = home.path / "proj"
+            project.mkdir()
+            d = home.path / ".halo" / "run" / "guest"
+            d.mkdir(parents=True, exist_ok=True)
+            with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1",
+                      PYTHONPATH=str(REPO)):
+                tools = Tools(None, project, claude_pid=PID, directory=d, state_dir=home.path / ".halo", on=True)
+                jobs = tools.jobs
+                forget = jobs.forget
+
+                def holding(job):
+                    held.set()
+                    go.wait(120)
+                    forget(job)
+                jobs.forget = holding
+                first = json.loads(tools.call("halo_hand_out", {"goal": "Say first", "mode": "none", "wait": False,
+                                                               "model": "ol:qwen3:30b@mine"}, 1)["content"][0]["text"])
+                ctx.check(f"the first job started, got {first}", isinstance(first, dict) and "job_id" in first)
+                ctx.check("its end is held in the moment the CI run met", held.wait(120))
+                said = json.loads(tools.call("halo_job", {"job_id": first["job_id"]}, 2)["content"][0]["text"])
+                ctx.check(f"halo_job says done, got {said.get('state')}", said.get("state") == "done")
+                jobs.forget = forget
+                reply = tools.call("halo_hand_out", {"goal": "Say second", "mode": "none", "wait": False,
+                                                     "model": "ol:qwen3:30b@mine"}, 3)
+                text = reply["content"][0]["text"]
+                ctx.check(f"the next hand-out on that host starts, its reply: {text[:200]!r}",
+                          not reply["isError"] and "job_id" in text and "runs on mine now" not in text)
+                go.set()
+                second = jobs.get(json.loads(text)["job_id"]) if not reply["isError"] else None
+                ctx.check("and both end", second is not None and second.done.wait(120)
+                          and jobs.get(first["job_id"]).done.wait(60))
+        finally:
+            go.set()
+            if tools is not None:
+                tools.close()
             mock.stop()
 
 
