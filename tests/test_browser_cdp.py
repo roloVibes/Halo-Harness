@@ -196,6 +196,34 @@ def test_key_names_parse_to_real_key_events(ctx: Ctx):
 
 
 @test
+def test_an_error_line_never_carries_the_secret_parts_of_an_address(ctx: Ctx):
+    """An address can carry a token in its sign-in part, its query or its fragment (Studio's own page does: #t=...).
+    The line "The page did not open" goes to logs and to whoever reads the error: it shows where, never those parts."""
+    from halo_harness import browser_cdp as B
+    for url, keep, never in (
+            ("http://127.0.0.1:50564/#t=SECRETTOKEN", "http://127.0.0.1:50564/", ("SECRETTOKEN", "#t")),
+            ("https://user:PASSWORD@example.test:8443/a/b?key=QUERYSECRET&x=1#frag", "https://example.test:8443/a/b",
+             ("PASSWORD", "QUERYSECRET", "user", "frag")),
+            ("https://example.test/plain/path", "https://example.test/plain/path", ()),
+            ("file:///C:/folder/page.html", "file:///C:/folder/page.html", ())):
+        got = B.plain_address(url)
+        ctx.check(f"{keep} is shown, got {got!r}", got.startswith(keep))
+        ctx.check(f"nothing secret of it is shown, got {got!r}", not any(x in got for x in never))
+    ctx.check("a plain address is shown whole, with no note", B.plain_address("https://example.test/a") == "https://example.test/a")
+    ctx.check("an address that lost a part says so", "left out" in B.plain_address("https://example.test/a?b=c"))
+    b = B.Browser("clean")
+    b.call = lambda *a, **k: {"errorText": "net::ERR_CONNECTION_REFUSED"}  # the page's own answer: it did not open
+    try:
+        b.open("http://127.0.0.1:9/page?key=QUERYSECRET#t=SECRETTOKEN", wait_s=1.0)
+        said = "(no error)"
+    except B.BrowserError as e:
+        said = str(e)
+    ctx.check(f"open's own error names the place and none of the secret parts, got {said!r}",
+              "did not open" in said and "http://127.0.0.1:9/page" in said and "SECRETTOKEN" not in said
+              and "QUERYSECRET" not in said)
+
+
+@test
 def test_the_profile_is_matched_whole_never_by_a_prefix(ctx: Ctx):
     from halo_harness.browser_cdp import _carries
     ctx.check("its own profile", _carries(["chrome", "--type=renderer", "--user-data-dir=/h/browser/profile"],

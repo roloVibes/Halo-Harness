@@ -107,6 +107,23 @@ WINDOWS = ("hidden", "shown")
 CONTROL_WAIT_S = 5.0
 
 
+def plain_address(url: str) -> str:
+    """An address as an error line may show it: where it points, without its sign-in part, its query and its
+    fragment (a token rides in any of the three: Studio's own page carries one after `#`). Says so when a part is
+    left out."""
+    import urllib.parse
+    try:
+        u = urllib.parse.urlsplit(str(url or ""))
+        host = u.hostname or ""
+        port = f":{u.port}" if u.port else ""
+    except ValueError:
+        return "the address (it does not parse)"
+    host = f"[{host}]" if ":" in host else host
+    shown = f"{u.scheme}://{host}{port}{u.path}"[:300]
+    left = bool(u.username or u.password or u.query or u.fragment)
+    return shown + (" (the rest of the address is left out of this line)" if left else "")
+
+
 def box_line(message: str) -> str:
     """What an action's answer says for a page's alert, confirm or prompt box Halo answered at once."""
     return f"The page showed a box: '{' '.join(str(message or '').split())}' (accepted)."
@@ -1001,7 +1018,7 @@ class Browser:
             with self._nmu:
                 began = any(not d["said"] for d in self._downloads.values())
             if not began:
-                raise BrowserError(f"The page did not open: {r['errorText']} ({url}).")
+                raise BrowserError(f"The page did not open: {r['errorText']} ({plain_address(url)}).")
         self.loaded = self.wait_loaded(max(0.5, until - time.monotonic()))
         self._finish_downloads(until)
         return self.loaded
