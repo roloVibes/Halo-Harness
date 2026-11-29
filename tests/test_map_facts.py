@@ -112,6 +112,35 @@ def normalise(text: str, home: Path, cwd: Path) -> str:
     return text.replace(f"{platform.system()} {platform.release()}", "<os>")
 
 
+_R_WORDS = (  # 3.6.0.32 R: what a run's receipt says beside W's words (crew/run_truth.py); taken out, W's words remain
+    (r" · ran to its end · task: [^·]+ · verified: [^·]+ · (?:a success|not a success) · ", " · done · "),
+    (r"ran to their end", "done"), (r": ran to its end · ", ": done · "), (r"\\ncommands that ran: [^\\]*", ""),
+    (r" · task: [^·]+(?= · )", ""), (r" · commands that ran: \d+(?: \(\d+ under consent\))?", ""), (r" · refused: [^·]+(?= · )", ""))
+
+
+def receipt_as_recorded(got: list, want: list) -> "tuple[list, int | None]":
+    """(the requests with the workflow receipt in them put back in its recorded words, how many bytes R added). The
+    receipt is the tool result main asked for (ruling 12: it may grow by its new lines); every other byte of every
+    request is compared as recorded. None: the receipt's old words are not all kept (or it was not found)."""
+    import re
+    out, grew = [], 0
+    for g, w in zip(got, want):
+        i, j = g.find('"content": "crew workflow '), w.find('"content": "crew workflow ')
+        if i < 0 or j < 0:
+            out.append(g)
+            continue
+        new_s, end_g = json.JSONDecoder().raw_decode(g, i + len('"content": '))
+        old_s, _end_w = json.JSONDecoder().raw_decode(w, j + len('"content": '))
+        back = json.dumps(new_s, ensure_ascii=False)
+        for pat, rep in _R_WORDS:
+            back = re.sub(pat, rep, back)
+        if json.loads(back) != old_s:
+            return got, None
+        grew = max(grew, len(new_s.encode("utf-8")) - len(old_s.encode("utf-8")))
+        out.append(g[:i + len('"content": ')] + back + g[end_g:])
+    return out + got[len(out):], grew
+
+
 def plain_requests() -> "tuple[list, dict]":
     """(main's request bodies, normalised JSON text each; facts about the run) for the two turns."""
     from halo_harness.crew import store
@@ -165,9 +194,12 @@ def test_plain_session_request_unchanged(ctx: Ctx):
         FIXTURE.write_text(json.dumps(got, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     ctx.check(f"the session runs on the default map (Auto), got {facts['map']!r}", facts["map"] == "auto")
     ctx.check(f"the Workflow call ran the crew workflow on the step runner, got {facts['result'][:160]!r}",
-              "crew workflow review · ran on the step runner · done" in facts["result"])
+              "crew workflow review · ran on the step runner · ran to its end · task: no check · verified: none · a success" in facts["result"])
     ctx.check(f"three requests: turn 1, turn 2's call, turn 2 after the result, got {len(got)}", len(got) == 3)
     want = json.loads(FIXTURE.read_text(encoding="utf-8")) if FIXTURE.is_file() else []
+    raw, (got, grew) = got, receipt_as_recorded(got, want)  # 3.6.0.32 R ruling 12: only the run's own receipt grew
+    ctx.check(f"only the workflow run's own receipt grew, by its new words ({grew} bytes), its old words kept: "
+              f"{facts['result'][:400]!r}", grew is not None and 0 < grew <= 400)
     first = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), None)
     where = ""
     if first is not None:
@@ -177,7 +209,7 @@ def test_plain_session_request_unchanged(ctx: Ctx):
     ctx.check(f"every request body byte-equal to the recorded plain session's ({len(want)} recorded){where}",
               len(got) == len(want) and first is None)
     again, _f = plain_requests()
-    ctx.check("the same both times (no time or ordering left in)", again == got)
+    ctx.check("the same both times (no time or ordering left in)", again == raw)
 
 
 # ---- 3.6.0.2 P2 batch 3 (R40 R21 R24 R41 R46): the facts of a session's map, the status row ------------------------

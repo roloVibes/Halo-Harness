@@ -109,14 +109,14 @@ def run(runtime, name: str, task: str, *, cwd, tool_id: str = "", files=(), spaw
     mc = control(runtime)
     if mc is None:
         res, text = run_workflow(runtime, body, task, cwd=cwd, tool_id=tool_id, files=files, spawn=spawn)
-        return (f"{said}\n{text}" if said else text), res.state in ("failed",)
+        return (f"{said}\n{text}" if said else text), not res.success  # R: an error unless it is a success
     w, by = str(body.get("name") or name), map_events.caller_box(runtime)
     h, why, bad = {"box": "workflow:" + w, "name": w, "kind": "workflow"}, f"named by {by}", True
     t0 = map_events.hop(runtime, mc, h, why, task, "start", workflow=w)["t"]
     try:
         res, text = run_workflow(runtime, body, task, cwd=cwd, tool_id=tool_id, files=files, spawn=spawn,
                                  emit=map_events.step_emit(runtime, mc, h["box"], w), crew=(mc, by))
-        bad = res.state in ("failed",)
+        bad = not res.success  # R: never drawn as done unless it is a success (crew/run_truth.py)
         return (f"{said}\n{text}" if said else text), bad
     finally:
         map_events.hop(runtime, mc, h, why, task, "end", t0=t0, workflow=w, error=bad)

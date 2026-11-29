@@ -8,8 +8,8 @@ import type { TryRec, Workflow } from "../types";
 import { costNow, useFlows } from "./flowStore";
 import { markFlowSeen, running, setFlowTryText, startFlowTry, stopFlowTry, useFlowTry } from "./flowRun";
 import { RunItButton, RunItForm } from "./RunFlow";
+import { refusedLines, runWord, stepState, truthLine } from "./runTruth";
 
-const STATE: Record<string, string> = { running: "running", stopping: "stopping", done: "done", stopped: "stopped by you", failed: "failed" };
 const NONE: string[] = [];
 const money = (v: number | null | undefined) => (typeof v === "number" ? `$${v.toFixed(4)}` : "cost unknown");
 
@@ -18,7 +18,7 @@ function Steps({ r }: { r: TryRec }) {
     <ol className="fl-try-steps" data-testid="flow-try-steps">
       {(r.steps || []).map((s) => (
         <li key={s.n} className="fl-try-step" data-state={s.state} data-testid="flow-try-step" data-n={s.n}>
-          <div className="cw-row"><b>{s.n} · {s.name}</b><span className="cw-line mono" data-testid="flow-try-step-state">{s.state}</span>
+          <div className="cw-row"><b>{s.n} · {s.name}</b><span className="cw-line mono" data-testid="flow-try-step-state">{stepState(s.state)}</span>
             {s.state !== "waiting" && s.state !== "skipped" && <span className="cw-line">{money(s.cost_usd)}</span>}</div>
           {s.state === "skipped" && <div className="cw-line">{s.why}</div>}
           {s.agents.map((a) => (
@@ -32,6 +32,8 @@ function Steps({ r }: { r: TryRec }) {
             <div key={c.round} className="cw-line" data-testid="flow-try-check">round {c.round}: the check said {c.yes ? "yes" : "no"}{c.line ? ` -- ${c.line}` : ""}</div>
           ))}
           {s.stop && <div className="cw-line" data-testid="flow-try-stop-why">{s.rounds} round{s.rounds === 1 ? "" : "s"}: {s.stop}</div>}
+          {truthLine(s) && <div className="cw-line" data-testid="flow-try-truth">{truthLine(s)}</div>}
+          {refusedLines(s).map((t) => <div key={t} className="cw-line" data-testid="flow-try-refused">{t}</div>)}
         </li>
       ))}
     </ol>
@@ -42,7 +44,7 @@ function Result({ r }: { r: TryRec }) {
   const live = running(r);
   return (
     <div className="cw-reply" data-state={r.state} data-testid="flow-try-result" aria-live="polite">
-      <div className="cw-reply-head mono"><span data-testid="flow-try-state">{STATE[r.state] || r.state}</span>
+      <div className="cw-reply-head mono"><span data-testid="flow-try-state">{runWord(r)}</span>
         <span className="cw-line">{live ? r.now || "starting..." : r.line || ""}</span></div>
       <Steps r={r} />
       {r.error && <div className="cw-line" data-tone="bad" data-testid="flow-try-error">{r.error}</div>}

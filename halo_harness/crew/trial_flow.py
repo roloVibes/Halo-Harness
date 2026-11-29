@@ -71,7 +71,8 @@ def fold(line: str, rec: dict) -> bool:
         rec["now"] = "running"
     elif kind == "step":
         s = _step(rec, int(ev.get("n") or 0))
-        s.update({k: ev[k] for k in ("name", "state", "why", "rounds", "stop", "cost_usd") if k in ev})
+        s.update({k: ev[k] for k in ("name", "state", "why", "rounds", "stop", "cost_usd", "outcome", "verification",
+                                     "commands", "consented", "refused") if k in ev})
         rec["now"] = f"step {s['n']}: {s['name']} ({s['state']})"
     elif kind == "agent":
         s = _step(rec, int(ev.get("n") or 0))
@@ -86,11 +87,29 @@ def fold(line: str, rec: dict) -> bool:
         rec["reply"] = str(ev.get("text") or "")
         rec["cost_usd"] = ev.get("cost_usd")
         rec["flow_state"] = ev.get("state")
+        for k in ("outcome", "verification", "success", "refused", "commands", "consent"):  # R: the three things apart
+            if k in ev:
+                rec[k] = ev[k]
         if ev.get("problems"):
             rec["error"] = "; ".join(ev["problems"][:3])
     else:
         return False
     return True
+
+
+def end_state(rec: dict, code: int, stopped: bool, err: str = "") -> None:
+    """The record's state once the run's process ended: done (drawn green) ONLY for a success (3.6.0.32 R,
+    crew/run_truth.py); a run that ran to its end without one is failed, its error saying why it is not one."""
+    flow = rec.get("flow_state")
+    ok = code == 0 and flow == "done" and rec.get("success") is True
+    rec["state"] = "stopped" if stopped else ("done" if ok else "failed")
+    if rec["state"] == "failed" and flow == "done" and rec.get("line"):  # it ran to its end: say why it is not one
+        from halo_harness.crew.run_truth import try_line
+        rec["error"] = rec.get("error") or try_line(rec)
+    if rec["state"] == "failed" and not rec.get("line"):
+        rec["error"] = rec.get("error") or " ".join(err.split())[-600:] or f"the run ended with {code}"
+    elif rec["state"] == "failed":
+        rec["error"] = rec.get("error") or rec["line"]
 
 
 def _run(rec: dict, wf: dict, agents: dict, request: str, cwd, state_dir, publish, model: str) -> None:
@@ -111,13 +130,7 @@ def _run(rec: dict, wf: dict, agents: dict, request: str, cwd, state_dir, publis
                 trial._emit(rec, state_dir, publish)
         err = proc.stderr.read() if proc.stderr else ""
         code = proc.wait()
-        stopped = rec.get("state") == "stopping"
-        flow = rec.get("flow_state")
-        rec["state"] = "stopped" if stopped else ("done" if code == 0 and flow == "done" else "failed")
-        if rec["state"] == "failed" and not rec.get("line"):
-            rec["error"] = rec.get("error") or " ".join(err.split())[-600:] or f"the run ended with {code}"
-        elif rec["state"] == "failed":
-            rec["error"] = rec.get("error") or rec["line"]
+        end_state(rec, code, rec.get("state") == "stopping", err)
     except Exception as e:
         rec["state"], rec["error"] = "failed", f"{type(e).__name__}: {e}"
     finally:

@@ -332,7 +332,7 @@ def ended(rig) -> dict:
     from halo_harness.bg_run import pid_alive
     from halo_harness.studio import sessions_new_api as N
     from tests.helpers.session_rig import wait_for
-    receipt = f"crew workflow {FLOW} · ran on the step runner · done"
+    receipt = f"crew workflow {FLOW} · ran on the step runner · ran to its end · task: no check · verified: none · a success"
 
     def log(sid):
         found = list((rig.state / "sessions").rglob(f"{sid}.jsonl"))

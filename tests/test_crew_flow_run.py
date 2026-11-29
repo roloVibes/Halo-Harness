@@ -9,7 +9,8 @@ with Halo (doc-review) installed and enabled in the scratch home:
 
 1. without the proof: 403 NEEDS_OWNER; an unknown name and an empty task: a plain refusal, and no session starts;
 2. the pack's workflow: 202 naming the session, the workflow and the folder; the session's record holds the receipt
-   "crew workflow doc-review--review-docs · ran on the step runner · done", each step ran as a child, main had no turn;
+   "crew workflow doc-review--review-docs · ran on the step runner · ran to its end · task: no check · verified:
+   none · a success", each step ran as a child, main had no turn;
 3. Studio ending ends that session (end_started), nothing survives.
 Run: python -m tests.test_crew_flow_run
 """
@@ -26,7 +27,7 @@ from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # no
 
 test, TESTS = new_registry()
 FLOW = "doc-review--review-docs"
-RECEIPT = f"crew workflow {FLOW} · ran on the step runner · done"
+RECEIPT = f"crew workflow {FLOW} · ran on the step runner · ran to its end · task: no check · verified: none · a success"
 
 
 def with_pack(rig, name: str = "doc-review") -> None:
@@ -221,16 +222,18 @@ def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(c
                               f"Hand on {st['hands']}: end your reply with it, plainly." in ask and (st["gets"] in ask))
             ctx.check(f"{name}: round 2 is told the check said no, got {seen[3][1][:500] if len(seen) > 3 else seen!r}",
                       len(seen) > 3 and f'Round 2: after the last round the check "{steps[1]["repeat"]["until"]}" said no.' in seen[3][1])
-            ctx.check(f"{name}: done, the loop ended at round 2 and the receipt names who answered, got {rc} {out[:900]!r}",
+            ctx.check(f"{name}: a success (exit 0), the loop ended at round 2 and the receipt names who answered, got {rc} {out[:900]!r}",
                       rc == 0 and f"2 round(s), {two} said yes to the check after round 2" in out
-                      and f"step 3 {steps[2]['name']}: done · {three}" in out)
+                      and f"step 3 {steps[2]['name']}: ran to its end · {three}" in out)
         with CrewRig() as rig:
             rc, out, seen = _shape_run(rig, name, yes_at=0)
             got = _asked(seen)
-            ctx.check(f"{name}: a check that never says yes stops after 3 rounds with its line, the tester after it, got {got}\n{out[:900]}",
-                      rc == 0 and [w for _a, w in got].count("check") == 3 and got[-1] == (three, s[2])
+            ctx.check(f"{name}: a check that never says yes stops after 3 rounds with its line, the tester after it; "
+                      f"the run ran to its end, its task not met: exit 2 (package R), got {rc} {got}\n{out[:900]}",
+                      rc == 2 and [w for _a, w in got].count("check") == 3 and got[-1] == (three, s[2])
                       and f'3 round(s), at most 3 times: {two} never said yes to the check ("{steps[1]["repeat"]["until"]}")' in out
-                      and f"step 3 {steps[2]['name']}: done · {three}" in out)
+                      and f"step 3 {steps[2]['name']}: ran to its end · {three}" in out
+                      and "ran to its end · task: not met · verified: self-reported · not a success" in out)
             ctx.check(f"{name}: its worst case is {SHAPES[name]} agent calls, counted from the run: {len(seen)}", len(seen) == SHAPES[name])
 
 
@@ -312,6 +315,56 @@ def test_a_steps_coder_runs_as_the_coder_whatever_the_words_of_its_request(ctx: 
             ctx.check(f"the lineup routed nothing: {routed}", routed == [])
     finally:
         subagent._agent_tree.mark_routed = real
+
+
+def _commander(seen: list, command: str, yes: bool = True):
+    """Every step's agent first calls Bash with `command`, then (its result back) says it made the change -- never a
+    word of a refusal; a check says yes (or no). Each request recorded as (system, last user text, last role)."""
+    from tests.helpers.mock_openai import _finish
+    from tests.helpers.session_rig import text_step, tool_step
+
+    def respond(h, body):
+        msgs = (body or {}).get("messages") or []
+        users = [_said(m) for m in msgs if m.get("role") == "user"]
+        ask = users[-1] if users else ""
+        last = msgs[-1].get("role") if msgs else ""
+        seen.append(("\n".join(_said(m) for m in msgs if m.get("role") == "system"), ask, last, _said(msgs[-1]) if msgs else ""))
+        if last == "tool":
+            _finish(h, text_step("done: I made the change.\nHanded on: what it changed."))
+        elif 'A check after the step "' in ask:
+            _finish(h, text_step("yes: it holds" if yes else "no: not yet"))
+        else:
+            _finish(h, tool_step(("Bash", {"command": command, "description": "make a file"}, f"call_c{len(seen)}")))
+    return respond
+
+
+def run_plan_x(rig, argv_extra=(), command: str = "echo made > made.txt", yes: bool = True, wf: "dict | None" = None):
+    from halo_harness.workflows_cli import cmd_workflows
+    from tests.helpers.mock_openai import SCENARIOS
+    from tests.test_crew_own_copy import _cli
+    put(rig, "workflow", wf or PLAN_X)
+    seen: list = []
+    SCENARIOS["crew-try"] = _commander(seen, command, yes=yes)
+    rc, out, err = _cli(cmd_workflows, ["run", (wf or PLAN_X)["name"], "Build the plan.", *argv_extra], rig.proj)
+    return rc, out, err, seen
+
+
+@test
+def test_a_refused_command_the_agent_never_mentions_is_counted_from_its_record_and_blocks(ctx: Ctx):
+    """Ruling 3 + 4 on a real run: the coder (careful: ask-commands) calls Bash; nobody can be asked during a run, so
+    it is refused; its reply says only "I made the change". The receipt counts it from the child's own record as
+    blocking, the file was never made, and `halo workflows run` exits 3 (no check, but a blocking refusal). Wrong
+    builds caught: a count taken from the agent's words (it never says), exit 0 because the run ran to its end."""
+    from tests.helpers.crew_rig import CrewRig
+    with CrewRig() as rig:
+        rc, out, err, seen = run_plan_x(rig)
+        ctx.check(f"the coder's command came back refused, got {[s[3][:120] for s in seen if s[2] == 'tool']}",
+                  any(s[2] == "tool" and "interactive" in s[3] for s in seen))
+        ctx.check(f"exit 3, the receipt says it ran to its end, no check, not a success, and counts it blocking; got {rc}\n{out[:900]}\n{err[-300:]}",
+                  rc == 3 and "ran to its end · task: no check · verified: none · not a success" in out
+                  and "commands that ran: 0 · refused: 1 (1 blocking, 0 recovered)" in out
+                  and "  refused (blocking): round 1, coder, Bash: nobody could be asked" in out)
+        ctx.check("the command never ran", not (rig.proj / "made.txt").exists())
 
 
 @test

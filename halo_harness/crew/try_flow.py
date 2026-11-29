@@ -33,7 +33,7 @@ def main(argv: list) -> int:
     bad, _found = runner.preflight(wf, lambda n: agents.get(n))
     if bad:  # before any session or model call: the problem lines
         res = runner.run(wf, request, resolve=lambda n: agents.get(n), backend=None, emit=_say)
-        return 0 if res.state == "done" else 1
+        return 0 if res.success else 1  # R: 0 only for a success (crew/run_truth.py); the end frame says the rest
     table: dict = {}
     for raw in agents.values():
         table.update(agents_json(raw))
@@ -51,7 +51,7 @@ def main(argv: list) -> int:
                 build.mcp_manager.close_all()
             except Exception:
                 pass
-    return 0 if res.state == "done" else 1
+    return 0 if res.success else 1  # R: 0 only for a success (crew/run_truth.py); the end frame says the rest
 
 
 if __name__ == "__main__":

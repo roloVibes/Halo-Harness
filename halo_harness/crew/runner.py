@@ -26,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from halo_harness.crew import run_truth as truth
 from halo_harness.crew import runner_text as T
 from halo_harness.crew.formats import agent_problems, workflow_problems
 from halo_harness.crew.runner_when import decide
@@ -43,6 +44,8 @@ class Call:
     error: str = ""
     seconds: float = 0.0
     used: dict = field(default_factory=dict)
+    facts: list = field(default_factory=list)   # R: [{kind, tool, ran, why}] read from the child's own record (run_truth)
+    consented: int = 0                          # R: its command calls allowed by this run's consent
 
 
 @dataclass
@@ -51,7 +54,14 @@ class Result:
     line: str = ""                   # the one plain line on how it ended
     text: str = ""                   # the last step's hand-on text
     cost_usd: float = 0.0
-    steps: list = field(default_factory=list)   # [{n, name, state, why, rounds, stop, agents: [...], cost_usd}]
+    steps: list = field(default_factory=list)   # [{n, name, state, why, rounds, stop, agents: [...], cost_usd, + R's}]
+    # 3.6.0.32 R (crew/run_truth.py): the task's outcome and how it is known, apart from `state` (the lifecycle)
+    outcome: str = "no check"                   # met | not met | not known | no check
+    verification: str = "none"                  # self-reported | ... | none
+    success: bool = False
+    refused: list = field(default_factory=list)  # [{n, round, agent, tool, why, kind: recovered | blocking}]
+    commands: int = 0                           # commands that ran to their end in each step's deciding round
+    consent: list = field(default_factory=list)  # the agents this run's command consent names
 
 
 def preflight(wf: dict, resolve: Callable) -> "tuple[list, dict]":
@@ -116,8 +126,16 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
     bad, agents = preflight(wf, resolve)
     if bad:
         res.state, res.line = "failed", f"{name} did not start: " + "; ".join(bad[:3])
-        say("end", {"state": res.state, "line": res.line, "cost_usd": 0.0, "problems": bad})
+        truth.finish(res, steps)
+        say("end", {"state": res.state, "line": res.line, "cost_usd": 0.0, "problems": bad, **_truth(res)})
         return res
+    res.consent = list(getattr(backend, "consent_names", lambda: [])() or [])
+    live: dict = {}  # the step under way: R settles it (its outcome, facts, refused calls) however the run ends
+
+    def _end(state: str, line: str, started: float, say, text: str) -> Result:
+        if live.get("rec") is not None and "outcome" not in live["rec"]:
+            truth.settle(live["rec"], live["rounds"], live.get("verdict"), live["check"])
+        return _close(res, state, line, started, say, text, steps)
     money = _Money(wf, backend)
     say("start", {"workflow": name, "steps": [s.get("name") for s in steps], "max_usd": money.cap})
     carry, started = "", time.time()
@@ -133,30 +151,33 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             continue
         say("step", dict(rec))
         hand, prev, most = "", "", rounds_of(step)
+        live.update(rec=rec, rounds={}, verdict=None, check=isinstance(step.get("repeat"), dict))
         for rnd in range(1, most + 1):
             if backend.stopped():
-                return _end(res, "stopped", f"stopped by you during step {i}", started, say, carry)
+                return _end("stopped", f"stopped by you during step {i}", started, say, carry)
             why_out = money.out()
             if why_out:
                 rec["state"] = "capped"
-                return _end(res, "capped", f"{why_out}; stopped before step {i}" + (f", round {rnd}" if rnd > 1 else ""), started, say, carry)
+                return _end("capped", f"{why_out}; stopped before step {i}" + (f", round {rnd}" if rnd > 1 else ""), started, say, carry)
             rec["rounds"] = rnd
             calls = _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, rec, say)
+            live["rounds"][rnd] = list(calls)
             hand = T.hand_on(calls)
             failed = [(n, c) for n, c in calls if not c.ok]
             if failed:
                 rec["state"] = "failed"
                 n, c = failed[0]
-                return _end(res, "failed", f"step {i} ({step.get('name')}): {n} failed: {c.error or 'no reply'}", started, say, hand or carry)
+                return _end("failed", f"step {i} ({step.get('name')}): {n} failed: {c.error or 'no reply'}", started, say, hand or carry)
             if most == 1 and not isinstance(step.get("repeat"), dict):
                 break
             why_out = money.out()
             if why_out:
                 rec["state"] = "capped"
-                return _end(res, "capped", f"{why_out}; stopped before step {i}'s check", started, say, hand)
+                return _end("capped", f"{why_out}; stopped before step {i}'s check", started, say, hand)
             until = str(step["repeat"].get("until") or "")
             last = agents[step["agents"][-1]]
             got = backend.agent(last, T.check_prompt(until, hand, step), step=i, limit_usd=money.left())
+            live["rounds"][rnd].append((step["agents"][-1], got))
             money.spent += float(got.cost_usd or 0.0)
             rec["cost_usd"] = round(rec["cost_usd"] + float(got.cost_usd or 0.0), 6)
             yes = T.said_yes(got.text) if got.ok else False
@@ -164,15 +185,18 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             asked = step["agents"][-1]  # 3.6.0.32 W: the line names the agent the check was asked of (it made the change)
             if yes:
                 rec["stop"] = f'{asked} said yes to the check after round {rnd} ("{until}")'
+                live["verdict"] = "met"
                 break
             if rnd == most:  # W-C3: a check call that failed was never answered: say so, and why
+                live["verdict"] = "not met" if got.ok else "not known"
                 rec["stop"] = (f"at most {most} times: {asked} never said yes to the check (\"{until}\")" if got.ok
                                else f"at most {most} times: {asked} did not answer the check ({got.error or 'no reply'})")
             prev = hand
         rec["state"] = "done"
+        truth.settle(rec, live["rounds"], live["verdict"], live["check"])
         say("step", dict(rec))
         carry = hand
-    return _end(res, "done", f"{name}: {len(steps)} step(s) done", started, say, carry)
+    return _end("done", f"{name}: {len(steps)} step(s) ran to their end", started, say, carry)
 
 
 def _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, rec, say) -> list:
@@ -207,14 +231,21 @@ def _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, 
     return calls
 
 
-def _end(res: Result, state: str, line: str, started: float, say, text: str) -> Result:
+def _truth(res: Result) -> dict:
+    """R: what the `end` frame says beside the lifecycle (the Try it record and Studio read it)."""
+    return {"outcome": res.outcome, "verification": res.verification, "success": res.success, "refused": res.refused,
+            "commands": res.commands, "consent": res.consent}
+
+
+def _close(res: Result, state: str, line: str, started: float, say, text: str, steps: list) -> Result:
     res.state, res.line, res.text = state, line, text
     res.cost_usd = round(sum(float(s.get("cost_usd") or 0.0) for s in res.steps), 6)
     for s in res.steps:
         if s["state"] == "running":
             s["state"] = "stopped" if state != "done" else "done"
+    truth.finish(res, steps)
     say("end", {"state": state, "line": line, "cost_usd": res.cost_usd, "seconds": round(time.time() - started, 1),
-                "text": T.short(text, 2000)})
+                "text": T.short(text, 2000), **_truth(res)})
     return res
 
 
@@ -223,13 +254,15 @@ def receipt(res: Result) -> "list[str]":
     out = []
     for s in res.steps:
         who = " + ".join(a["name"] for a in s.get("agents") or []) or "-"
-        bits = [f"step {s['n']} {s['name']}: {s['state']}"]
+        bits = [f"step {s['n']} {s['name']}: {truth.LIFE.get(s['state'], s['state'])}"]  # R: never the bare "done"
         if s["state"] == "skipped":
             bits.append(s.get("why") or "")
         else:
             bits.append(who)
             if s.get("rounds", 0) > 1 or s.get("stop"):
                 bits.append(f"{s['rounds']} round(s), {s.get('stop') or 'stopped'}")
+            bits.extend(truth.step_bits(s))
             bits.append(f"${float(s.get('cost_usd') or 0):.4f}")
         out.append(" · ".join(b for b in bits if b))
+        out.extend(truth.refused_lines(s))
     return out

@@ -10,7 +10,10 @@ of squares before).
     halo workflows edit <name>                  your $VISUAL / $EDITOR on your file; else Studio, Agents -> 2 · Workflows
     halo workflows try <name> "<request>"       runs it on a throwaway copy of this repo, step by step
     halo workflows run <name> "<request>"       runs it here, for real, on the step runner (each step's agents as
-                                                children of a session on your default model)
+                                                children of a session on your default model); exits 0 for a
+                                                success, 1 when it did not run to its end, 2 when it ran to its end
+                                                and its task was not met or is not known, 3 when its task was met (or
+                                                it has no check) but a refused call blocked a step
 
 `enable`, `disable` and `when` went with the board: when main hands a workflow work is the map's line (halo maps,
 Studio's Agents -> 3 · Map).
@@ -22,6 +25,9 @@ import argparse
 import sys
 from pathlib import Path
 
+EXIT_CODES = ("exit codes: 0 a success (it ran to its end, its task was met or it has no check, and no refused call "
+              "blocked a step); 1 it did not run to its end; 2 it ran to its end and its task was not met or is not "
+              "known; 3 its task was met or it has no check, but a refused call blocked a step")
 BLANK = {"format": "workflow/1", "for": "Say in one sentence what it is for.",
          "steps": [{"name": "Do it", "agents": ["coder"], "gets": "the task", "hands": "what it did"}]}
 
@@ -41,7 +47,7 @@ def _parser() -> argparse.ArgumentParser:
     edit = sub.add_parser("edit", help="open it in your editor, or in Studio")
     edit.add_argument("name")
     for verb, what in (("try", "once on a throwaway copy of this repo"), ("run", "here, for real, on the step runner")):
-        sp = sub.add_parser(verb, help=f"run it {what}")
+        sp = sub.add_parser(verb, help=f"run it {what}", epilog=EXIT_CODES if verb == "run" else None)
         sp.add_argument("name")
         sp.add_argument("request")
     return p
@@ -76,7 +82,8 @@ def _run_here(wf: dict, request: str, cwd: Path) -> int:
     finally:
         session.close_runtimes()
     print(text)
-    return 0 if res.state == "done" else 1
+    from halo_harness.crew.run_truth import exit_code
+    return exit_code(res)  # R: 0 a success, 1 did not run to its end, 2 task not met / not known, 3 a blocking refusal
 
 
 def cmd_workflows(argv) -> int:

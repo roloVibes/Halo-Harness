@@ -73,7 +73,7 @@ export function blocksOf(m: OvMap, rows: OvRow[], events: OvEvent[], boxOf: (aid
       const s = at(b, Number(d.n) || 0);
       if (d.name && !s.agent) s.agent = str(d.name);
       s.state = further(s.state, "working");
-    } else if (d.kind === "end") b.state = str(d.state) || "done";
+    } else if (d.kind === "end") b.state = d.success === false ? "failed" : str(d.state) || "done"; // R: done only for a success
   }
   for (const r of rows) {
     const w = str(r.crew?.workflow);

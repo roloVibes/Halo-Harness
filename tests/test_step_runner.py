@@ -254,6 +254,168 @@ def test_a_run_keeps_its_steps_and_the_next_run_takes_the_change(ctx: Ctx):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# --- package R rulings 2 to 4: lifecycle, outcome and verification apart; refused calls recovered or blocking; success
+# and the exit codes. The facts ride on each Call as the session backend reads them from the child's own record.
+
+def ran(tool: str) -> dict:
+    from halo_harness.crew.run_truth import kind_of
+    return {"kind": kind_of(tool), "tool": tool, "ran": True, "why": ""}
+
+
+def no(tool: str, why: str = "nobody could be asked") -> dict:
+    from halo_harness.crew.run_truth import kind_of
+    return {"kind": kind_of(tool), "tool": tool, "ran": False, "why": why}
+
+
+class Scripted(Fake):
+    """`script(name, prompt, n)` -> Call (n: this agent's call number, from 1); `stop_at`: stopped() after that many calls."""
+
+    def __init__(self, script, stop_at: int = 0, **kw):
+        super().__init__(**kw)
+        self.script, self.stop_at, self.n = script, stop_at, {}
+
+    def agent(self, raw, prompt, *, step, limit_usd=None):
+        with self.lock:
+            self.calls.append((raw["name"], prompt))
+            self.n[raw["name"]] = self.n.get(raw["name"], 0) + 1
+            k = self.n[raw["name"]]
+        c = self.script(raw["name"], prompt, k)
+        c.cost_usd = self.usd
+        return c
+
+    def stopped(self):
+        return bool(self.stop_at) and len(self.calls) >= self.stop_at
+
+
+def _check_wf(most: int = 3, extra: "list | None" = None, **kw) -> dict:
+    return _wf([{"name": "Make it", "agents": ["implementer"], "gets": "the task", "hands": "the diff",
+                 "repeat": {"until": "the tests pass", "max": most}}] + (extra or []), **kw)
+
+
+def _answers(yes_at: int = 0, check_ok: bool = True, step_ok: bool = True, facts=None):
+    """The implementer's step replies 'did it'; its check says yes from check `yes_at` (0: never); `facts(n, is_check)`."""
+    from halo_harness.crew.runner import Call
+    seen = {"checks": 0}
+
+    def script(name, prompt, n):
+        check = 'A check after the step "' in prompt
+        f = list((facts or (lambda n, c: []))(n, check))
+        if check:
+            seen["checks"] += 1
+            if not check_ok:
+                return Call(ok=False, error="the model did not answer", facts=f)
+            return Call(text="yes: holds" if yes_at and seen["checks"] >= yes_at else "no: not yet", facts=f)
+        if not step_ok:
+            return Call(ok=False, error="the upstream refused", facts=f)
+        return Call(text=f"{name} did it", facts=f)
+    return script
+
+
+@test
+def test_every_outcome_of_the_closed_list_on_a_real_run(ctx: Ctx):
+    """Ruling 2 + 4: each shape run on the fake backend: its lifecycle (state, shown as words), each step's outcome
+    and verification, the run's, success and the exit code. Wrong builds caught: "done" read as success, a never-yes
+    check read as met, an unanswered check read as not met, a stopped or capped step read as met."""
+    from halo_harness.crew import run_truth as T
+    from halo_harness.crew.runner import receipt
+    cases = [  # (name, workflow, backend, state, step outcomes, run outcome, verification, success, exit code)
+        ("yes at round 1", _check_wf(), Scripted(_answers(yes_at=1)), "done", ["met"], "met", "self-reported", True, 0),
+        ("yes at round 2", _check_wf(), Scripted(_answers(yes_at=2)), "done", ["met"], "met", "self-reported", True, 0),
+        ("never yes", _check_wf(), Scripted(_answers()), "done", ["not met"], "not met", "self-reported", False, 2),
+        ("a check never answered", _check_wf(), Scripted(_answers(check_ok=False)), "done", ["not known"], "not known",
+         "none", False, 2),
+        ("no check", _wf([{"name": "Do it", "agents": ["implementer"], "gets": "the task", "hands": "the diff"}]),
+         Scripted(_answers()), "done", ["no check"], "no check", "none", True, 0),
+        ("stopped in a step", _check_wf(), Scripted(_answers(), stop_at=1), "stopped", ["not known"], "not known", "none", False, 1),
+        ("capped", _check_wf(extra=[{"name": "Then", "agents": ["tester"], "gets": "the diff", "hands": "x",
+                                     "repeat": {"until": "it holds", "max": 3}}], max_usd=0.015),
+         Scripted(_answers(yes_at=1)), "capped", ["met", "not known"], "not known", "self-reported", False, 1),
+        ("a failed first step", _check_wf(), Scripted(_answers(step_ok=False)), "failed", ["not known"], "not known", "none", False, 1),
+    ]
+    for name, wf, fake, state, steps, out, ver, ok, code in cases:
+        res, seen = _run(wf, fake)
+        got = (res.state, [s["outcome"] for s in res.steps], res.outcome, res.verification, res.success, T.exit_code(res))
+        ctx.check(f"{name}: want {(state, steps, out, ver, ok, code)}, got {got} ({res.line})", got == (state, steps, out, ver, ok, code))
+        end = [d for k, d in seen if k == "end"][-1]
+        ctx.check(f"{name}: the end frame says the three things apart, got {end}",
+                  end["state"] == state and end["outcome"] == out and end["verification"] == ver and end["success"] is ok)
+        head = T.head("ship-a-fix", res)
+        ctx.check(f"{name}: the receipt never shows the bare word done, got {head!r} {receipt(res)}",
+                  " · done" not in head and not any(": done" in ln for ln in receipt(res))
+                  and (" · a success · " in head) == ok and f"task: {out} · verified: {ver}" in head)
+    ctx.check("a run with a check step it never reached is not known (its lifecycle says it stopped)",
+              T.run_outcome(["met", "not known"]) == "not known")
+
+
+@test
+def test_the_runs_outcome_rule(ctx: Ctx):
+    """Ruling 2: not met when any step is; else not known when any step is; else met when one step had a check; else no check."""
+    from halo_harness.crew.run_truth import run_outcome
+    for outs, want in ((["met", "not met", "not known"], "not met"), (["met", "not known", "no check"], "not known"),
+                       (["met", "no check"], "met"), (["no check", "no check"], "no check"), ([], "no check")):
+        ctx.check(f"{outs} -> {want}, got {run_outcome(outs)}", run_outcome(outs) == want)
+
+
+@test
+def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
+    """Ruling 3: every refused call is recorded (step, round, agent, tool, why) from the facts, whatever the agent
+    said (the fake's replies never mention one); recovered when a later round ran, or a call of the same kind ran to
+    its end after it in the deciding round (also in its check); else blocking. Wrong builds caught: any refusal made
+    fatal, a refusal recovered by a call of another kind, a later round not counted, a refusal the agent never named
+    not counted."""
+    from halo_harness.crew import run_truth as T
+    shapes = [  # (name, yes_at, facts(n, is_check), want [(round, tool, kind)], success, exit)
+        ("a later round of the step ran", 2, lambda n, c: [no("Bash")] if n == 1 else [ran("Bash")] if not c else [],
+         [(1, "Bash", "recovered")], True, 0),
+        ("the same kind ran after it in the deciding round", 1, lambda n, c: [no("Bash"), ran("Bash")] if not c else [],
+         [(1, "Bash", "recovered")], True, 0),
+        ("it ran in the check after the step's refusal", 1, lambda n, c: [ran("Bash")] if c else [no("Bash")],
+         [(1, "Bash", "recovered")], True, 0),
+        ("only a change ran after a refused command", 1, lambda n, c: [no("Bash"), ran("Edit")] if not c else [],
+         [(1, "Bash", "blocking")], False, 3),
+        ("nothing ran after it", 1, lambda n, c: [ran("Bash"), no("Bash", "a rule refuses it")] if not c else [],
+         [(1, "Bash", "blocking")], False, 3),
+        ("a refused change, a change after it", 1, lambda n, c: [no("Write"), ran("Edit")] if not c else [],
+         [(1, "Write", "recovered")], True, 0),
+    ]
+    for name, yes_at, facts, want, ok, code in shapes:
+        res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=yes_at, facts=facts)))
+        got = [(d["round"], d["tool"], d["kind"]) for d in res.refused]
+        ctx.check(f"{name}: want {want}, got {got} (outcome {res.outcome})", got == want)
+        ctx.check(f"{name}: each names its step, agent and why, got {res.refused}",
+                  all(d["n"] == 1 and d["agent"] == "implementer" and d["why"] in (T.ASKED_NOBODY, T.BY_A_RULE) for d in res.refused))
+        ctx.check(f"{name}: success {ok}, exit {code}; got {res.success} {T.exit_code(res)}", res.success is ok and T.exit_code(res) == code)
+    res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=1, facts=lambda n, c: [ran("Bash"), ran("Bash"), no("Bash")] if not c else [ran("Bash")])))
+    ctx.check(f"commands that ran are counted in the deciding round (step and check), got {res.commands} {res.steps[0]['commands']}",
+              res.commands == 3 and res.steps[0]["commands"] == 3)
+
+
+@test
+def test_the_receipts_words_for_each_case(ctx: Ctx):
+    """Ruling 4: the whole receipt (head, facts line, step lines) word for word for a success, a not met run with a
+    recovered refusal and a blocking one (notes-R.md quotes these)."""
+    from halo_harness.crew import run_truth as T
+    from halo_harness.crew.runner import receipt
+    res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=2, facts=lambda n, c: [no("Bash")] if n == 1 else [ran("Bash")] if not c else []), usd=0.01))
+    got = [T.head("ship-a-fix", res), T.facts_line(res), *receipt(res)]
+    want = ["crew workflow ship-a-fix · ran on the step runner · ran to its end · task: met · verified: self-reported · "
+            "a success · $0.0400 -- ship-a-fix: 1 step(s) ran to their end",
+            "commands that ran: 1 · refused: 1 (0 blocking, 1 recovered)",
+            'step 1 Make it: ran to its end · implementer · 2 round(s), implementer said yes to the check after round 2 '
+            '("the tests pass") · task: met, self-reported · commands that ran: 1 · refused: 1 (0 blocking, 1 recovered) · $0.0400',
+            "  refused (recovered): round 1, implementer, Bash: nobody could be asked"]
+    ctx.check(f"a success with a recovered refusal, got {got}", got == want)
+    res, _seen = _run(_check_wf(most=1), Scripted(_answers(facts=lambda n, c: [no("Bash", "a rule refuses it")] if not c else [])))
+    got = [T.head("ship-a-fix", res), T.facts_line(res), *receipt(res)]
+    want = ["crew workflow ship-a-fix · ran on the step runner · ran to its end · task: not met · verified: self-reported · "
+            "not a success · $0.0200 -- ship-a-fix: 1 step(s) ran to their end",
+            "commands that ran: 0 · refused: 1 (1 blocking, 0 recovered)",
+            'step 1 Make it: ran to its end · implementer · 1 round(s), at most 1 times: implementer never said yes to the '
+            'check ("the tests pass") · task: not met, self-reported · commands that ran: 0 · refused: 1 (1 blocking, 0 recovered) · $0.0200',
+            "  refused (blocking): round 1, implementer, Bash: a rule refuses it"]
+    ctx.check(f"not met with a blocking refusal, got {got}", got == want)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

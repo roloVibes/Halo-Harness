@@ -95,7 +95,7 @@ def test_workflow_tool_step_children_are_tagged(ctx: Ctx):
         rt, calls = default_rt(h), []
         res = run_tool(rt, {"name": "review", "task": "fix the retry"}, spawn=spawning(calls, rt))
         ctx.check(f"the crew workflow ran on the step runner, got {str(res.content)[:120]!r}",
-                  not res.is_error and "crew workflow review · ran on the step runner · done" in str(res.content))
+                  not res.is_error and "crew workflow review · ran on the step runner · ran to its end · task: no check · verified: none · a success" in str(res.content))
         ctx.check(f"two steps, coder then reviewer, got {[c['who'] for c in calls]}", [c["who"] for c in calls] == ["coder", "reviewer"])
         for i, c in enumerate(calls, 1):
             crew = row(rt, c["aid"]).get("crew")

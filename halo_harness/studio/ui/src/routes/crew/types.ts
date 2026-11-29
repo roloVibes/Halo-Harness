@@ -1,5 +1,6 @@
 // The Agents and Workflows tabs' shapes (3.6.0.0 R1, R2): an agent/1 file, a workflow/1 file (halo_harness/crew/formats.py), a row of GET crew/agents, a
 // builder change line (crew/changes.py) and a Try it run's record (crew/trial.py).
+import type { StepTruth } from "./flows/runTruth";
 export type Careful = "ask-changes" | "ask-commands" | "own";
 
 export type More = {
@@ -83,9 +84,15 @@ export type TryRec = {
   kind?: "agent" | "workflow";
   workflow?: string;
   line?: string;
-  steps?: { n: number; name: string; state: string; why: string; rounds: number; stop: string; cost_usd: number;
-            agents: { name: string; state: string; cost_usd: number | null; seconds: number | null; text: string; error: string }[] }[];
+  steps?: ({ n: number; name: string; state: string; why: string; rounds: number; stop: string; cost_usd: number;
+             agents: { name: string; state: string; cost_usd: number | null; seconds: number | null; text: string; error: string }[] }
+           & StepTruth)[];
   checks?: { n: number; round: number; yes: boolean; line: string }[];
+  /** 3.6.0.32 R: the three things apart (crew/run_truth.py): the lifecycle the run's end frame said, success, outcome. */
+  flow_state?: string;
+  success?: boolean;
+  outcome?: string;
+  verification?: string;
 };
 
 export const USES: [string, string, string, string][] = [

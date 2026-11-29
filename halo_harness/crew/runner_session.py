@@ -94,7 +94,18 @@ class SessionBackend:
         err = bool(getattr(result, "is_error", False))
         why = stop.get("why", "")
         return Call(text=text, cost_usd=float(row.get("cost_usd") or 0.0), ok=not err and not why,
-                    error=why or (text[:300] if err else ""), seconds=round(time.time() - t0, 1))
+                    error=why or (text[:300] if err else ""), seconds=round(time.time() - t0, 1),
+                    facts=child_facts(box.get("child")))
+
+
+def child_facts(child) -> list:
+    """R: what the child's calls did, from its own record -- its session log; its `permission_denials` when the log
+    cannot be read (crew/run_truth.py). Never from its words."""
+    from halo_harness.crew import run_truth
+    if child is None:
+        return []
+    got = run_truth.facts_from_log(getattr(getattr(child, "log", None), "path", None))
+    return got if got is not None else run_truth.facts_from_denials(getattr(child, "permission_denials", None))
 
 
 _WRAP = re.compile(r"^\s*<task_result[^>]*>\s*(.*?)\s*</task_result>\s*$", re.S)
@@ -131,7 +142,7 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     """Run a crew workflow in this session: the workflow's node under the caller, the hand-off and the result as talk,
     each agent a child. (Result, the receipt's text). `emit` hears the runner's events (R4: a map box's `map_step`);
     `crew` = (map control, the caller's box) tags each step's child (3.6.0.2 R13), None on no map."""
-    from halo_harness.crew import runner, store
+    from halo_harness.crew import run_truth, runner, store
     from halo_harness.workflows import receipts
     session = getattr(runtime, "parent", None)
     name = str(wf.get("name"))
@@ -145,9 +156,10 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
 
     res = runner.run(wf, request, resolve=resolve, backend=backend, files=files, emit=emit)
     _talk(session, key, name, res.text or res.line, back=True, re=said)
-    receipts.node(session, name, "steps", state="done" if res.state == "done" else "failed", cost_usd=res.cost_usd, key=key)
-    head = (f"crew workflow {name} · ran on the step runner · {res.state} · ${res.cost_usd:.4f} -- {res.line}")
-    body = "\n".join(runner.receipt(res))
+    # R: Live's row is green ("done") only for a success; the three things are its line
+    receipts.node(session, name, "steps", state="done" if res.success else "failed", cost_usd=res.cost_usd, key=key)
+    head = run_truth.head(name, res)
+    body = "\n".join([run_truth.facts_line(res), *runner.receipt(res)])
     _log_receipt(session, name, res, head)
     return res, head + ("\n" + body if body else "") + "\n\n" + (res.text or "(the workflow handed back nothing)")
 
@@ -159,6 +171,10 @@ def _log_receipt(session, name: str, res, head: str) -> None:
     try:
         log._append({"type": "receipt", "kind": "workflow", "square": name, "engine": "steps", "status": res.state,
                      "cost_usd": res.cost_usd, "why": res.line, "line": head,
-                     "steps": [{k: s.get(k) for k in ("n", "name", "state", "rounds", "stop", "cost_usd")} for s in res.steps]})
+                     # R: the lifecycle (status), the task's outcome, how it is known, success, and the facts
+                     "outcome": res.outcome, "verification": res.verification, "success": res.success,
+                     "commands": res.commands, "refused": res.refused, "consent": res.consent,
+                     "steps": [{k: s.get(k) for k in ("n", "name", "state", "rounds", "stop", "cost_usd", "outcome",
+                                                      "verification", "commands", "consented", "refused")} for s in res.steps]})
     except Exception:
         pass

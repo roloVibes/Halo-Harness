@@ -7,7 +7,8 @@ installed and enabled; each Run starts a real session that runs the workflow by 
    Run -> POST crew/run 202 and the receipt in the form's room; Watch it in Live -> Live draws "workflow <name>";
 2. the Run a goal drawer (head "Workflows", the pack's tag), the Pack Manager, the pack's section (a row drawn by Studio,
    outside the pack's page), the workflow box on a map of his, the palette's Run a workflow: each Run starts a session;
-3. every session's record holds the receipt "crew workflow doc-review--review-docs · ran on the step runner · done", and
+3. every session's record holds the receipt "crew workflow doc-review--review-docs · ran on the step runner · ran to its end · task: no
+   check · verified: none · a success", and
    Studio's stop ends them all;
 4. a tab a link opened: each of those Runs is refused with the one toast and its Make this tab yours (no second
    message); one press, and the same Run answers 202. No page error.

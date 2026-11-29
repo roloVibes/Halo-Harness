@@ -1,0 +1,190 @@
+"""halo_harness.crew.run_truth -- what a workflow run says about itself: three things apart (Halo 3.6.0.32 R, the
+owner's priority 1; docs/STUDIO-workflows.md "How a run ended, and whether it did the task").
+
+    lifecycle     how the execution ended: the runner's `state` (done | failed | capped | stopped; other code reads
+                  them). `done` means only "every step ran to its end" and a person reads exactly that (LIFE).
+    outcome       whether the task was done, per step and for the run: met | not met | not known | no check (OUTCOMES).
+    verification  how the outcome is known (VERIFICATIONS, the owner's five words and none): a workflow today has only
+                  `self-reported` (the step's own agent answered its check); the other four are named, never made here.
+
+With them, FACTS read from each child's own record (its session log, `permission_denials` when the log cannot be read),
+never from an agent's words: the commands that ran to their end in the round that decided each step (its last round),
+and every refused call -- `recovered` when a later round of its step ran, or a call of the same kind (a command for a
+command, a change for a change) by the same agent ran to its end after it in the deciding round; else `blocking`.
+
+A run is a success ONLY when it ran to its end, its outcome is met or no check, and no blocking refusal stands (the
+owner: "Determine success from satisfied acceptance criteria, required verification and unresolved blocking
+failures"). `halo workflows run` exits with `exit_code`: 0 a success, 1 it did not run to its end, 2 it ran to its end
+and its outcome is not met or not known, 3 met or no check but a blocking refusal stands.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+OUTCOMES = ("met", "not met", "not known", "no check")
+VERIFICATIONS = ("self-reported", "separate execution", "cross-model", "mechanical", "human", "none")
+COMMAND_TOOLS = ("Bash", "PowerShell")
+CHANGE_TOOLS = ("Edit", "Write", "NotebookEdit", "MultiEdit")
+LIFE = {"done": "ran to its end", "failed": "failed", "capped": "stopped at a cap", "stopped": "stopped by you",
+        "skipped": "skipped", "running": "running"}
+ASKED_NOBODY = "nobody could be asked"
+BY_A_RULE = "a rule refuses it"
+SHOWN = 3  # refused calls listed under a step; the rest are counted
+
+
+def kind_of(tool: str) -> str:
+    return "command" if tool in COMMAND_TOOLS else "change" if tool in CHANGE_TOOLS else str(tool or "?")
+
+
+def why_of(text: str) -> str:
+    t = str(text or "")
+    return ASKED_NOBODY if ("interactive approval" in t or "no interactive prompt" in t) else BY_A_RULE
+
+
+def _text(content) -> str:
+    if isinstance(content, list):
+        return " ".join(str(b.get("text") or "") for b in content if isinstance(b, dict))
+    return str(content or "")
+
+
+def facts_from_log(path) -> "list | None":
+    """[{kind, tool, ran, why}] in the order the child's calls ended, from its session log; None when it cannot be
+    read. A call ran to its end when the tool itself ran (its result carries `ms`, set only by the tool registry's
+    dispatch); it was refused when its result is a permission denial (`error_class` denied_by_rule)."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except (OSError, TypeError, ValueError):
+        return None
+    out = []
+    for ln in lines:
+        try:
+            row = json.loads(ln)
+        except ValueError:
+            continue
+        if not isinstance(row, dict) or row.get("type") != "tool_result" or not row.get("tool"):
+            continue
+        tool = str(row["tool"])
+        if row.get("error_class") == "denied_by_rule":
+            out.append({"kind": kind_of(tool), "tool": tool, "ran": False, "why": why_of(_text(row.get("content")))})
+        elif row.get("ms") is not None:
+            out.append({"kind": kind_of(tool), "tool": tool, "ran": True, "why": ""})
+    return out
+
+
+def facts_from_denials(denials) -> list:
+    """The child's `permission_denials` when its log could not be read: refused calls only, in their order."""
+    return [{"kind": kind_of(str(d.get("tool_name") or "")), "tool": str(d.get("tool_name") or "?"), "ran": False,
+             "why": why_of(str(d.get("reason") or ""))} for d in denials or [] if isinstance(d, dict)]
+
+
+def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
+    """A step's three things and its facts, into its record. `rounds` = {round: [(agent, Call), ...]} in call order
+    (the step's calls, then its check); `verdict` = met / not met / not known once its last check was asked, else None."""
+    rec["outcome"] = (verdict or "not known") if has_check else "no check"
+    rec["verification"] = "self-reported" if rec["outcome"] in ("met", "not met") else "none"
+    last = max(rounds) if rounds else 0
+    refused: list = []
+    for rnd in sorted(rounds):
+        by_agent: dict = {}
+        for agent, call in rounds[rnd]:
+            by_agent.setdefault(agent, []).extend(getattr(call, "facts", None) or [])
+        for agent, events in by_agent.items():
+            for j, e in enumerate(events):
+                if e["ran"]:
+                    continue
+                later = any(x["ran"] and x["kind"] == e["kind"] for x in events[j + 1:])
+                refused.append({"round": rnd, "agent": agent, "tool": e["tool"], "why": e["why"],
+                                "kind": "recovered" if rnd != last or later else "blocking"})
+    calls = rounds.get(last) or []
+    rec["commands"] = sum(1 for _a, c in calls for e in getattr(c, "facts", None) or [] if e["ran"] and e["kind"] == "command")
+    rec["consented"] = sum(int(getattr(c, "consented", 0) or 0) for _a, c in calls)
+    rec["refused"] = refused
+
+
+def run_outcome(outcomes: list) -> str:
+    if "not met" in outcomes:
+        return "not met"
+    if "not known" in outcomes:
+        return "not known"
+    return "met" if "met" in outcomes else "no check"
+
+
+def finish(res, steps: list) -> None:
+    """The run's three things from its steps (a step never reached that has a check is `not known`), and success."""
+    for s in res.steps:
+        if "outcome" not in s:  # skipped, or a step the run never settled: no check of it was asked
+            s.update(outcome="no check", verification="none", commands=0, consented=0, refused=[])
+    outs = [s["outcome"] for s in res.steps] + ["not known" for st in steps[len(res.steps):]
+                                                 if isinstance(st, dict) and isinstance(st.get("repeat"), dict)]
+    res.outcome = run_outcome(outs)
+    res.verification = "self-reported" if any(s["verification"] == "self-reported" for s in res.steps) else "none"
+    res.refused = [{"n": s["n"], **d} for s in res.steps for d in s["refused"]]
+    res.commands = sum(int(s["commands"]) for s in res.steps)
+    res.success = (res.state == "done" and res.outcome in ("met", "no check")
+                   and not any(d["kind"] == "blocking" for d in res.refused))
+
+
+def exit_code(res) -> int:
+    if res.success:
+        return 0
+    if res.state != "done":
+        return 1
+    return 2 if res.outcome in ("not met", "not known") else 3
+
+
+# -- the words a person reads ---------------------------------------------------------------------------------------
+
+def verdict(res) -> str:
+    return "a success" if res.success else "not a success"
+
+
+def head(name: str, res) -> str:
+    """The receipt's first line: the three things apart, the verdict, the cost, the one line."""
+    return (f"crew workflow {name} · ran on the step runner · {LIFE.get(res.state, res.state)} · task: {res.outcome} · "
+            f"verified: {res.verification} · {verdict(res)} · ${res.cost_usd:.4f} -- {res.line}")
+
+
+def _refused_words(rows: list) -> str:
+    b = sum(1 for d in rows if d["kind"] == "blocking")
+    return f"refused: {len(rows)} ({b} blocking, {len(rows) - b} recovered)"
+
+
+def facts_line(res) -> str:
+    """The receipt's second line: what ran and what was refused, as facts."""
+    bits = [f"commands that ran: {res.commands}"]
+    if res.refused:
+        bits.append(_refused_words(res.refused))
+    return " · ".join(bits)
+
+
+def step_bits(s: dict) -> "list[str]":
+    """A step line's task, facts and refused words (crew/runner.py receipt)."""
+    out = s.get("outcome") or "no check"
+    task = f"task: {out}" + (f", {s.get('verification')}" if out in ("met", "not met") else "")
+    ran = f"commands that ran: {int(s.get('commands') or 0)}"
+    if s.get("consented"):
+        ran += f" ({int(s['consented'])} under consent)"
+    bits = [task, ran]
+    if s.get("refused"):
+        bits.append(_refused_words(s["refused"]))
+    return bits
+
+
+def refused_lines(s: dict) -> "list[str]":
+    rows = sorted(s.get("refused") or [], key=lambda d: d["kind"] != "blocking")  # blocking first
+    out = [f"  refused ({d['kind']}): round {d['round']}, {d['agent']}, {d['tool']}: {d['why']}" for d in rows[:SHOWN]]
+    if len(rows) > SHOWN:
+        out.append(f"  and {len(rows) - SHOWN} more refused")
+    return out
+
+
+def try_line(rec: dict) -> str:
+    """The Try it record's line for a run that ran to its end and is not a success (crew/trial_flow.py)."""
+    out = str(rec.get("outcome") or "not known")
+    why = f"task: {out}" + (f", {rec.get('verification')}" if out in ("met", "not met") else "")
+    blocked = sum(1 for d in rec.get("refused") or [] if isinstance(d, dict) and d.get("kind") == "blocking")
+    if blocked:
+        why += f"; {blocked} refused call(s) blocked a step"
+    return f"ran to its end, not a success: {why}"

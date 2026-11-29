@@ -184,6 +184,10 @@ def test_try_it_on_a_workflow(ctx: Ctx):
             ctx.check(f"the check said no, then yes: two rounds, got {steps[1].get('rounds')} {steps[1].get('stop')!r} {rec.get('checks')}",
                       steps[1]["rounds"] == 2 and steps[1]["stop"] == 'checker said yes to the check after round 2 ("the tests pass")' and len(rec["checks"]) == 2)
             ctx.check(f"where it ran, got {rec.get('where')!r}", rec.get("where", "").startswith("a throwaway copy of shop"))
+            ctx.check(f"package R: the record says the three things apart, got {[rec.get(k) for k in ('flow_state', 'outcome', 'verification', 'success')]} "
+                      f"{[(s.get('outcome'), s.get('verification'), s.get('commands')) for s in steps]}",
+                      (rec.get("flow_state"), rec.get("outcome"), rec.get("verification"), rec.get("success")) == ("done", "met", "self-reported", True)
+                      and [(s.get("outcome"), s.get("verification")) for s in steps] == [("no check", "none"), ("met", "self-reported")])
             trees = subprocess.run(["git", "worktree", "list"], cwd=str(rig.proj), capture_output=True, text=True).stdout.strip().splitlines()
             ctx.check(f"the copy is gone, got {trees}", len(trees) == 1)
             time.sleep(1.2)
@@ -223,8 +227,8 @@ def test_the_workflow_tool_runs_a_crew_workflow(ctx: Ctx):
         ctx.check(f"each agent spawned as a child by its name, with its crew spec, got {spawned}",
                   [s[0] for s in spawned] == ["maker", "checker", "checker"] and "maker" in spawned[0][1] and "checker" in spawned[1][1])
         ctx.check(f"the receipt line says the step runner ran it, got {res.content.splitlines()[0]!r}",
-                  res.content.startswith("crew workflow ship · ran on the step runner · done") and not res.is_error)
-        ctx.check("the receipt has a line per step", "step 2 Check: done · checker · 1 round(s), checker said yes to the check after round 1" in res.content)
+                  res.content.startswith("crew workflow ship · ran on the step runner · ran to its end · task: met · verified: self-reported · a success") and not res.is_error)
+        ctx.check("the receipt has a line per step", "step 2 Check: ran to its end · checker · 1 round(s), checker said yes to the check after round 1" in res.content)
         rec = rt.parent.log.receipts()
         ctx.check(f"a receipt node in the log (engine steps), got {[(r.get('square'), r.get('engine')) for r in rec]}",
                   [(r.get("square"), r.get("engine")) for r in rec] == [("ship", "steps")])
@@ -232,6 +236,82 @@ def test_the_workflow_tool_runs_a_crew_workflow(ctx: Ctx):
         ctx.check("each child is drawn as the workflow's on Live", rows.get("a1", {}).get("square", {}).get("name") == "ship")
         from halo_harness.crew.flow_door import named
         ctx.check("a starter's name is not a crew workflow here (the squares keep it)", named("review", rig.proj) is None)
+
+
+@test
+def test_the_try_it_record_of_a_run_that_is_not_a_success(ctx: Ctx):
+    """Package R ruling 4: the Try it record folds the end frame's three things and is done (drawn green) only for a
+    success; a run that ran to its end with its task not met, or with a blocking refusal, is failed and says why in the
+    receipt's words. Wrong builds caught: the record done because the process exited 0 or the run ran to its end."""
+    import json
+    from halo_harness.crew import trial_flow
+    end = {"crew": "end", "state": "done", "line": "ship: 2 step(s) ran to their end", "cost_usd": 0.01, "text": "x",
+           "outcome": "not met", "verification": "self-reported", "success": False, "refused": [], "commands": 0, "consent": []}
+    for frame, code, want in ((end, 1, ("failed", "ran to its end, not a success: task: not met, self-reported")),
+                              ({**end, "outcome": "no check", "verification": "none", "refused": [
+                                  {"n": 1, "round": 1, "agent": "maker", "tool": "Bash", "why": "nobody could be asked", "kind": "blocking"}]},
+                               1, ("failed", "ran to its end, not a success: task: no check; 1 refused call(s) blocked a step")),
+                              ({**end, "outcome": "met", "success": True}, 0, ("done", ""))):
+        rec = {"steps": [], "checks": [], "used": {}, "state": "running", "error": ""}
+        trial_flow.fold(json.dumps({"crew": "step", "n": 1, "name": "Make", "state": "done", "outcome": frame["outcome"],
+                                    "verification": frame["verification"], "commands": 0, "refused": frame["refused"]}), rec)
+        trial_flow.fold(json.dumps(frame), rec)
+        trial_flow.end_state(rec, code, False)
+        ctx.check(f"{frame['outcome']} {frame['success']}: want {want}, got {(rec['state'], rec['error'])}; steps {rec['steps']}",
+                  (rec["state"], rec["error"]) == want and rec["success"] is frame["success"] and rec["outcome"] == frame["outcome"]
+                  and rec["steps"][0]["outcome"] == frame["outcome"])
+
+
+@test
+def test_the_workflow_tools_result_and_the_notification_say_when_a_run_is_not_a_success(ctx: Ctx):
+    """Package R ruling 4: a run whose check never says yes ran to its end and is not a success: the Workflow tool's
+    result main reads is an error and its first line says the three things apart; the session's record holds them;
+    Studio's Run it notification (crew/flow_run.pump) is at level error. Wrong build caught: is_error read off the
+    lifecycle alone (it ran to its end), or a notification at info for it."""
+    from types import SimpleNamespace
+    from halo_harness.crew import flow_run
+    from halo_harness.tools import workflow as W
+    from tests.helpers.workflow_fakes import FakeRuntime, child_row, run_tool
+    with CrewRig() as rig:
+        _save(rig, "agent", _agent("maker", "auto"))
+        _save(rig, "agent", _agent("checker", "auto"))
+        _save(rig, "workflow", _wf())
+        rt = FakeRuntime(rig.proj)
+        n = [0]
+
+        def spawn(*, runtime, tool_id, tool_input, tool_name, on_child=None):
+            n[0] += 1
+            child = child_row(rt, f"a{n[0]}", cost_usd=0.002)
+            if on_child:
+                on_child(child)
+            no = tool_input["prompt"].startswith("A check")
+            return [], SimpleNamespace(content="no, one still fails" if no else "done it", is_error=False)
+        res = run_tool(rt, {"task": "fix the basket", "name": "ship"}, spawn=spawn)
+        head = str(res.content).splitlines()[0]
+        ctx.check(f"an error result whose first line says it ran to its end, the task not met, not a success: {head!r}",
+                  res.is_error and head.startswith("crew workflow ship · ran on the step runner · ran to its end · task: not met · "
+                                                   "verified: self-reported · not a success"))
+        squares = [row for _k, _aid, row in rt.frames if row.get("kind") == "square"]
+        ctx.check(f"Live's row for the run is not drawn done (green): {[(r.get('kind'), r.get('state')) for r in squares][-3:]}",
+                  squares and squares[-1].get("state") == "failed")
+        rec = rt.parent.log.receipts()[-1]
+        ctx.check(f"the session's record keeps the lifecycle and says the rest apart: {rec}",
+                  rec.get("status") == "done" and rec.get("outcome") == "not met" and rec.get("verification") == "self-reported"
+                  and rec.get("success") is False)
+        said: list = []
+        rt.parent.abort = SimpleNamespace(clear=lambda: None, is_set=lambda: False)
+        sess = SimpleNamespace(agent_runtime=rt, abort=rt.parent.abort, cwd=rig.proj, _busy=SimpleNamespace(set=lambda: None),
+                               status_event=lambda: {"type": "status"}, _end_busy_period=lambda: None)
+        old = W.SPAWN
+        W.SPAWN = spawn
+        try:
+            flow_run.pump(sess, {"name": "ship", "task": "fix the basket"}, said.append)
+        finally:
+            W.SPAWN = old
+        notes = [e for e in said if getattr(e, "kind", None) == "notification" or (isinstance(e, dict) and e.get("type") == "notification")]
+        got = [(getattr(e, "data", e) or {}) for e in notes]
+        ctx.check(f"Run it's notification is at level error and says not a success, got {got}",
+                  len(got) == 1 and got[0].get("level") == "error" and "not a success" in str(got[0].get("text") or got[0].get("message")))
 
 
 @test

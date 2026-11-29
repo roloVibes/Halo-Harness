@@ -111,6 +111,53 @@ console.log(JSON.stringify([d([], {}), d([{id: "main"}], {main: 107}), d([{id: "
 
 
 @test
+def test_a_try_it_run_is_drawn_in_three_things_apart(ctx: Ctx):
+    """Package R ruling 4 (FlowTry.tsx through flows/runTruth.ts): a step's lifecycle is never the bare word done, its
+    task, how that is known and its facts are the receipt's own words, refused calls blocking first; the head is "a
+    success" only for one, "not a success" for a run that ran to its end without one. Wrong builds caught: a raw state
+    drawn, a met step without how it is known, a not-a-success run drawn as done."""
+    from tests.helpers import node_ts
+    mod = (FLOWS / "runTruth.ts").resolve().as_uri()
+    got = node_ts.run(f"""const M = await import({json.dumps(mod)});
+const s = {{state: 'done', outcome: 'met', verification: 'self-reported', commands: 2, consented: 1,
+  refused: [{{round: 1, agent: 'coder', tool: 'Bash', why: 'nobody could be asked', kind: 'recovered'}},
+            {{round: 2, agent: 'coder', tool: 'Write', why: 'a rule refuses it', kind: 'blocking'}}]}};
+const out = {{states: ['done', 'skipped', 'capped', 'stopped'].map(M.stepState), truth: M.truthLine(s), lines: M.refusedLines(s),
+  none: M.truthLine({{state: 'done', outcome: 'no check', verification: 'none', commands: 0}}), waiting: M.truthLine({{state: 'running'}}),
+  heads: [{{state: 'done', success: true}}, {{state: 'failed', flow_state: 'done', success: false}}, {{state: 'failed', flow_state: 'failed'}},
+          {{state: 'stopped'}}].map(M.runWord)}};
+console.log(JSON.stringify(out));""")
+    ctx.check(f"a step's lifecycle in words, got {got.get('states')}",
+              got.get("states") == ["ran to its end", "skipped", "stopped at a cap", "stopped by you"])
+    ctx.check(f"the step's task, how known and facts, got {got.get('truth')!r} {got.get('none')!r} {got.get('waiting')!r}",
+              got.get("truth") == "task: met, self-reported · commands that ran: 2 (1 under consent) · refused: 2 (1 blocking, 1 recovered)"
+              and got.get("none") == "task: no check · commands that ran: 0" and got.get("waiting") == "")
+    ctx.check(f"refused calls, blocking first, got {got.get('lines')}", got.get("lines") == [
+        "refused (blocking): round 2, coder, Write: a rule refuses it", "refused (recovered): round 1, coder, Bash: nobody could be asked"])
+    ctx.check(f"the head: a success only for one, got {got.get('heads')}",
+              got.get("heads") == ["ran to its end · a success", "ran to its end · not a success", "failed", "stopped by you"])
+    src = (FLOWS / "FlowTry.tsx").read_text(encoding="utf-8")
+    ctx.check("FlowTry draws the step's state, its truth line, its refused calls and the head through runTruth.ts",
+              "{stepState(s.state)}" in src and "truthLine(s)" in src and "refusedLines(s)" in src and "{runWord(r)}" in src
+              and "{s.state}</span>" not in src)
+
+
+@test
+def test_a_map_boxs_run_that_is_not_a_success_is_not_drawn_done(ctx: Ctx):
+    """Package R ruling 4 (map/overlayBlocks.ts): a workflow box's run on the Map whose end frame says it ran to its end
+    but is not a success is drawn failed, a success done. Wrong build caught: the block drawn from the lifecycle alone."""
+    from tests.helpers import node_ts
+    mod = (SRC / "routes" / "crew" / "map" / "overlayBlocks.ts").resolve().as_uri()
+    got = node_ts.run(f"""const M = await import({json.dumps(mod)});
+const m = {{boxes: [{{id: 'b1', workflow: 'ship'}}], lines: []}};
+const ev = (success) => [{{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'start', steps: ['Make']}}}},
+  {{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'step', n: 1, name: 'Make', state: 'done'}}}},
+  {{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'end', state: 'done', success}}}}];
+console.log(JSON.stringify({{no: M.blocksOf(m, [], ev(false), () => '').ship.state, yes: M.blocksOf(m, [], ev(true), () => '').ship.state}}));""")
+    ctx.check(f"not a success: failed; a success: done, got {got}", got == {"no": "failed", "yes": "done"})
+
+
+@test
 def test_the_workflows_form_draws_with_its_band(ctx: Ctx):
     """Batch 2 repair (the checker's second finding): the band ("What it costs and writes" above Try it, and the estimate
     beside it) came 0.3 s after the form, and its lines pushed Try it and Run it down by about 90 px. A saved workflow is
