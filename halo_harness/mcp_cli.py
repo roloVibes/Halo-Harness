@@ -934,11 +934,30 @@ def _cmd_reset_project_choices(rest: list) -> int:
     return 0
 
 
+# 3.6.0.34 C (HH-MCP release 1, his decision 1): the old raw tools, only behind this one option, for one release
+OLD_TOOLS_LINE = ("halo mcp serve --old-tools: deprecated; these tools go with the next release. They hand the client a "
+                  "shell (Bash, PowerShell) and file writes (Write, Edit, NotebookEdit) with no question from Halo, keep "
+                  "no state and show nothing in Studio. Without --old-tools, halo mcp serve is Halo's hand-out server "
+                  "(docs/COMMANDS-mcp.md).")
+
+
 def _cmd_serve(rest: list) -> int:
-    parser = argparse.ArgumentParser(prog="halo mcp serve", add_help=True)
-    parser.add_argument("--cwd", default=None)
+    """`halo mcp serve [--cwd DIR]`: Halo's one MCP server for another harness, the one the Claude Code plugin starts
+    (guest/server.py: halo_capabilities and the hand-out tools; docs/GUEST.md). `--old-tools`: the old raw tools of
+    halo_harness/mcp/serve.py, deprecated, saying so on every start."""
+    parser = argparse.ArgumentParser(prog="halo mcp serve", add_help=True,
+                                     description="Halo's MCP server for any MCP client: halo_capabilities and hand-outs "
+                                                 "to your own local models (docs/GUEST.md).")
+    parser.add_argument("--cwd", default=None, help="the project folder (default: this folder)")
+    parser.add_argument("--old-tools", action="store_true",
+                        help="deprecated, gone in the next release: the old raw tools (a shell and file writes with no "
+                             "question from Halo)")
     args = parser.parse_args(rest)
     cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd()
+    if not args.old_tools:
+        from halo_harness.guest.server import serve
+        return serve(["--project", str(cwd)])
+    print(OLD_TOOLS_LINE, file=sys.stderr)
     from halo_harness.mcp import NOT_AVAILABLE_NOTICE, available
     if not available():
         print(f"halo mcp serve: {NOT_AVAILABLE_NOTICE}", file=sys.stderr)
@@ -1162,7 +1181,7 @@ def cmd_mcp(argv: list) -> int:
               "  remove <name>           Remove a server\n"
               "  add-from-claude-desktop Import MCP servers from Claude Desktop's config\n"
               "  reset-project-choices   Reset approved project-scoped (.mcp.json) servers\n"
-              "  serve                   Expose halo's own built-in tools as an MCP server\n"
+              "  serve                   Halo's MCP server for any MCP client: hand-outs to your local models\n"
               "  login <name>            OAuth-authenticate a remote MCP server\n"
               "  logout <name>           Clear stored OAuth credentials for a server\n"
               "  fix <name> [--apply]    Diagnose (and, with --apply, fix) a failed server\n"

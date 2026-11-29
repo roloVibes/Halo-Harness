@@ -1,6 +1,9 @@
 """halo_harness.guest -- a Claude Code session shown in Studio, WATCH ONLY (Halo 3.6.0.25, package G).
 
-How it fits together (docs/GUEST.md is the page for people):
+How it fits together (docs/GUEST.md is the page for people). 3.6.0.34 C: ONE server, client-independent
+(server.py, tools.py, hand_out.py, capabilities.py: they import nothing of the Claude-specific side), started by
+`halo mcp serve` for any MCP client and by the Claude Code plugin; the Claude-specific side is the plugin install
+(install.py), its hook (note.py) and the Claude Code session watch (bridge.py, feed.py), which builds on the server.
 
 * `halo guest install` writes a local Claude Code plugin folder under Halo's own folder (install.py); Halo runs no
   command of Claude Code's: it prints the ones that add and turn on the plugin.
@@ -38,15 +41,15 @@ WATCH_CMDS = ("ping", "status", "subscribe", "unsubscribe", "agents", "agent_tai
 
 
 def sweep_dead() -> int:
-    """Remove the `.on` and spools of bridges that ended hard (bridge.sweep): one listdir of `<run>/guest`, nothing
-    made when it is not there; never raises. Run by `halo update` right after its stops, `halo guest status` and
-    `uninstall`, `halo doctor`'s row, a Studio start and a bridge's own start. How many files were removed."""
+    """Remove the `.on`, spools and job files of servers that ended hard (server.sweep): one listdir of `<run>/guest`,
+    nothing made when it is not there; never raises. Run by `halo update` right after its stops, `halo guest status`
+    and `uninstall`, `halo doctor`'s row, a Studio start and a server's own start. How many files were removed."""
     try:
         from halo_harness.remote.control_socket import run_dir
         d = run_dir() / "guest"
         if not d.is_dir():
             return 0
-        from halo_harness.guest.bridge import sweep
+        from halo_harness.guest.server import sweep
         return sweep(d)
     except Exception:
         return 0

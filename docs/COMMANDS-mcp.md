@@ -24,7 +24,7 @@ Commands:
   remove <name>           Remove a server
   add-from-claude-desktop Import MCP servers from Claude Desktop's config
   reset-project-choices   Reset approved project-scoped (.mcp.json) servers
-  serve                   Expose halo's own built-in tools as an MCP server
+  serve                   Halo's MCP server for any MCP client: hand-outs to your local models
   login <name>            OAuth-authenticate a remote MCP server
   logout <name>           Clear stored OAuth credentials for a server
   fix <name> [--apply]    Diagnose (and, with --apply, fix) a failed server
@@ -107,14 +107,31 @@ directory's `.mcp.json` -- it goes back to `⏸ Pending approval` and halo
 asks again next time. Halo's own approval store only ever tracks
 approvals (there is no separate "rejected" state to also reset).
 
-### `mcp serve [--cwd DIR]`
-Starts halo itself as a stdio MCP server, exposing a curated, stateless
-subset of its own built-in tools (Bash/PowerShell, Read, Write, Edit, Glob,
-Grep, NotebookEdit, TodoWrite, WebFetch -- never Agent/AskUserQuestion/
-ToolSearch/background-job tools, which all need a live session) to any
-other MCP client. Bash and
-PowerShell run with halo's environment minus its own provider keys, the
-same environment every other tool child gets.
+### `mcp serve [--cwd DIR] [--old-tools]`
+Starts Halo's one MCP server for another harness, over its input and output
+(no port, no listener): the same server the Claude Code plugin starts, for any
+MCP client, with no plugin and no hooks. Its six tools: `halo_capabilities`
+(what this installation can do now, as JSON a program reads) and, once you
+turn hand-outs on (`halo config set guest.hand_out local`), `halo_models`,
+`halo_hand_out`, `halo_job`, `halo_job_result` and `halo_job_stop`: bounded
+tasks for your own local models, each one a row of the session in Studio.
+With hand-outs off those five answer one line that says how to turn them on.
+`--cwd` is the project folder (default: this folder). Add it to a client the
+way that client adds a stdio server, for example `claude mcp add halo -- halo
+mcp serve` (with the Claude Code plugin you need not: it starts this server
+itself). What a worker may do, the caps, what Studio shows and what a client
+without the plugin does not get: [GUEST.md](GUEST.md).
+
+`--old-tools` is deprecated, for this one release: these tools go with the
+next release, and every start says so in one line on stderr. It gives the old
+raw tools instead (Bash/PowerShell, Read, Write, Edit, Glob, Grep,
+NotebookEdit, TodoWrite, WebFetch). Their security limits, in plain words:
+they hand the client a shell and file writes with no question from Halo
+(Halo asks nothing before a command or a write; whatever the client asks is
+done), as you, with everything your account may read or change; they keep no
+state, show nothing in Studio and use no model. Bash and PowerShell run with
+Halo's environment minus its own provider keys, the same environment every
+other tool child gets.
 
 ### `mcp login <name> [--no-browser] [--timeout SECONDS]` / `mcp logout <name>`
 A generic OAuth 2.0 authorization-code (+ PKCE) flow for one already-added

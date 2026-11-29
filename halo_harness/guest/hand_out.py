@@ -1,5 +1,7 @@
-"""halo_harness.guest.hand_out -- Claude Code, as main, hands one bounded task to an agent Halo runs on the person's
-OWN local model (Halo 3.6.0.26 H; docs/GUEST.md "Hand-outs"). OFF until he sets `guest.hand_out local`.
+"""halo_harness.guest.hand_out -- a client (Claude Code through its plugin, or any MCP client through `halo mcp serve`),
+as main, hands one bounded task to an agent Halo runs on the person's OWN local model (Halo 3.6.0.26 H; 3.6.0.34 C;
+docs/GUEST.md "Hand-outs"). OFF until he sets `guest.hand_out local`. CLIENT-INDEPENDENT: nothing of the Claude Code
+plugin, its hooks or its session watch is imported here (the watch hands in its pairing: HandOuts.cut).
 
     setting() -> (value, raw)         read once by the bridge at its start: "off" | "local" (anything else reads "off")
     env_of(project) -> env            3.6.0.27 W: the environment his own session there resolves an Ollama host with
@@ -52,6 +54,7 @@ READ_ONLY_TOOLS = "Read,Grep,Glob"  # read_only's whole tool set: no Bash, Power
 ALLOWED = ("allowed: ol:<model> or ol:<model>@<host> on an Ollama host with no key at a local address (your own "
            "machine or network)")
 OFF_LINE = "hand-outs are off: `halo config set guest.hand_out local` turns them on (then reconnect this server)"
+POLICIES = ("local",)  # 3.6.0.34 C: the execution policies of this build (guest/capabilities.py); no other name is read
 
 
 def setting() -> "tuple[str, object]":
@@ -69,7 +72,8 @@ def setting_line() -> str:
     value, raw = setting()
     if raw is not None and value == "off" and not (isinstance(raw, str) and raw.strip().lower() == "off"):
         return f"hand-outs: off ({SETTING} is {raw!r}: only off or local are read)"
-    return ("hand-outs: local (Claude Code may hand bounded tasks to your own local models)" if value == "local"
+    return ("hand-outs: local (Claude Code, or another MCP client through `halo mcp serve`, may hand bounded tasks to "
+            "your own local models)" if value == "local"
             else "hand-outs: off")
 
 
@@ -411,6 +415,10 @@ def _strs(value, most: int, each: int) -> "Optional[list]":
 
 
 def task_of(args: dict) -> "tuple[Optional[dict], str]":
+    policy = args.get("execution_policy")
+    if policy is not None and policy not in POLICIES:
+        return None, (f"there is no execution policy {' '.join(str(policy).split())[:40]!r} in this installation: "
+                      "halo_capabilities lists the ones it has")
     goal = args.get("goal")
     if not isinstance(goal, str) or not goal.strip():
         return None, "goal is the task in plain words (at most 4,000 characters)"
@@ -429,7 +437,7 @@ def task_of(args: dict) -> "tuple[Optional[dict], str]":
 
 # ---- one job ----------------------------------------------------------------------------------------------------------
 def _private(path: Path, data: dict) -> None:
-    from halo_harness.guest.bridge import _private_file
+    from halo_harness.guest.server import _private_file
     try:
         _private_file(path, json.dumps(data).encode("utf-8"))
     except OSError:
@@ -445,8 +453,7 @@ class Job:
         self.state = "running"
         self.t0, self.t_ns = time.monotonic(), time.time_ns()
         self.t1: Optional[float] = None
-        from halo_harness.guest.note import cut_input
-        self.cut = cut_input(f"mcp__plugin_halo-guest_halo-guest__{TOOL}", args)  # as the hook cuts the call's input
+        self.cut = owner.cut(args) if owner.cut is not None else None  # as the plugin's hook cuts the call's input
         self.parent = "main"
         self.proc = None
         self.entry: Optional[dict] = None
@@ -707,6 +714,9 @@ class HandOuts:
         self.jobs: "dict[str, Job]" = {}
         self._closing = False
         self.lines: deque = deque(maxlen=64)  # the hook lines of hand-out calls: {agent, input, ts}
+        # the plugin's session watch: (the call's arguments) -> the input its hook line carries (feed.GuestFeed.cut_call);
+        # None without the watch (`halo mcp serve`): no hook line comes, a worker's row stays under main
+        self.cut: Optional[Callable] = None
         self._lock = threading.RLock()
 
     def running(self) -> list:
@@ -744,7 +754,7 @@ class HandOuts:
             live = self.running()
             if len(live) >= JOBS_CAP:
                 return None, f"{JOBS_CAP} hand-outs run now: wait for one to end (halo_job), or stop one (halo_job_stop)"
-            if any(j.key == key for j in live):
+            if sum(j.key == key for j in live) >= HOST_CAP:
                 return None, f"a hand-out runs on {key.split(':', 1)[1]} now: one job per host at a time"
             job = Job(self, task, model, key, args)
             self.jobs[job.id] = job  # held before the host is read: a third call meanwhile is refused
@@ -884,7 +894,7 @@ class HandOuts:
 def forget_session(project, session_id: str) -> None:
     """A worker's session transcript and its history entry (`--no-session-persistence` removes them at a graceful
     end; this removes what a hard end left: the job's end, HandOuts.close and the sweep of a dead bridge's job file,
-    guest/bridge.sweep). Never raises."""
+    guest/server.sweep). Never raises."""
     from halo_harness.safe_id import is_safe_session_id
     if not is_safe_session_id(session_id or ""):
         return

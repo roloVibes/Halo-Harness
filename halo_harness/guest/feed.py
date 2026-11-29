@@ -115,6 +115,14 @@ class GuestFeed:
         with self._kept_lock:
             return list(self.kept.get(aid) or ())
 
+    @staticmethod
+    def cut_call(args) -> dict:
+        """3.6.0.34 C: a hand-out call's arguments as the plugin's hook line carries them (the server's jobs pair a
+        worker's row with that line: hand_out.HandOuts.cut)."""
+        from halo_harness.guest.hand_out import TOOL
+        from halo_harness.guest.note import cut_input
+        return cut_input(f"mcp__plugin_halo-guest_halo-guest__{TOOL}", args)
+
     def _agent(self, d) -> str:
         aid = d.get("agent_id") or ""
         if not aid or aid == MAIN:

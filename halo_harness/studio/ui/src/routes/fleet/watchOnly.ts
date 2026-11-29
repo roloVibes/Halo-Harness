@@ -4,11 +4,16 @@
 // numbers show and its Stop works (it stops that job); its other controls stay off. Pure: node runs it in the tests
 // (tests/test_studio_prompt_words.py).
 import { cost, short } from "../orchestra/format";
-import { GUEST_LINE, isGuest, NOT_KNOWN } from "../session/promptWords";
+import { clientOf, guestLine, isGuest, NOT_KNOWN } from "../session/promptWords";
 
-type Kinded = { kind?: string | null } | null | undefined;
+type Kinded = { kind?: string | null; title?: string | null } | null | undefined;
 
 export const WORKER_LINE = "a hand-out takes Stop only: Halo runs it for this Claude Code session";
+/** 3.6.0.34 C: a worker's line names the client it runs for (another MCP client's: `halo mcp serve`). */
+const workerLine = (session: Kinded): string => {
+  const c = clientOf(session);
+  return !c || c === "Claude Code" ? WORKER_LINE : `a hand-out takes Stop only: Halo runs it for ${c}`;
+};
 
 /** A hand-out worker's row in a Claude Code session (guest/hand_out.py): Halo runs it. */
 export const isWorker = (agent: Kinded): boolean => String(agent?.kind || "") === "halo-worker";
@@ -23,7 +28,7 @@ export const agentCost = (session: Kinded, usd: number | null | undefined, agent
 
 /** Why a card's controls are off in a Claude Code session (their title), else undefined. */
 export const watchWhy = (session: Kinded, agent?: Kinded): string | undefined =>
-  !isGuest(session) ? undefined : isWorker(agent) ? WORKER_LINE : GUEST_LINE;
+  !isGuest(session) ? undefined : isWorker(agent) ? workerLine(session) : guestLine(session);
 
 /** Why a card's Stop is off: a worker's Stop works; every other agent of a Claude Code session is watch only. */
 export const stopWhy = (session: Kinded, agent?: Kinded): string | undefined => (isWorker(agent) ? undefined : watchWhy(session));

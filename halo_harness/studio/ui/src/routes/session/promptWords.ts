@@ -71,6 +71,15 @@ export const NO_TERMINAL = "no terminal";
 // 3.6.0.25 G: a Claude Code session (halo_harness/guest), listed and drawn like a session; nothing is typed into it
 export const WATCH_ONLY = "watch only";
 export const GUEST_LINE = "Claude Code · watch only: Studio shows this session; nothing is typed into it or steered from here.";
+/** 3.6.0.34 C: the client a guest session is, by its row's title (a record's title carries " · watch only"); "" when none. */
+export const clientOf = (row?: { title?: string | null } | null): string => String(row?.title || "").replace(/ · watch only$/, "");
+/** The watch-only line of a guest session: Claude Code's (the plugin's) as before; another MCP client's names that client
+ *  and what Studio does not see of it (`halo mcp serve` has no hooks). Never "Claude Code" for a client that did not say so. */
+export const guestLine = (row?: { title?: string | null } | null): string => {
+  const c = clientOf(row);
+  return !c || c === "Claude Code" ? GUEST_LINE
+    : `${c} · watch only: Studio shows this session and the hand-outs Halo runs for it, not this client's own agents (only Claude Code's plugin gives those); nothing is typed into it or steered from here.`;
+};
 export const NOT_KNOWN = "not known";
 export const isGuest = (row?: { kind?: string | null } | null): boolean => String(row?.kind || "") === "guest";
 export const CHANGE_SESSION = "Change session";

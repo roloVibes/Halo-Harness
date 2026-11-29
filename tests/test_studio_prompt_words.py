@@ -487,6 +487,47 @@ def test_a_claude_code_session_reads_watch_only_and_is_never_talked_to(ctx: Ctx)
     ctx.check("the line", got.get("line") == "Claude Code · watch only: Studio shows this session; nothing is typed into it or steered from here.")
 
 
+JS_ANY_CLIENT = """
+const w = await import(%s);
+const o = await import(%s);
+const now = new Date(2026, 10, 27, 15, 0).getTime();
+const g = { session_id: "guest-2", kind: "guest", title: "other-client", cwd: "/w/shop", started: now / 1000 - 60 };
+const c = { kind: "guest", title: "Claude Code" }, rec = { kind: "guest", title: "other-client · watch only" };
+const worker = { kind: "halo-worker" }, sub = { kind: "subagent" };
+console.log(JSON.stringify({ head: w.headLine(g, now), line: w.guestLine(g), claude: w.guestLine(c), bare: w.guestLine({ kind: "guest" }),
+  rec: w.guestLine(rec), watch: [o.watchWhy(g), o.watchWhy(g, worker), o.watchWhy(c, worker), o.watchWhy(rec, sub)],
+  stop: [o.stopWhy(g, worker) ?? null, o.stopWhy(g, sub)] }));
+"""
+
+
+@test
+def test_a_session_of_another_mcp_client_never_reads_claude_code(ctx: Ctx):
+    """3.6.0.34 C (ruling 6): a guest row of `halo mcp serve` carries the client's own name as its title: its header,
+    its watch-only line and its worker's line name that client and never "Claude Code", and the line says what Studio
+    does not see of it; Claude Code's own (the plugin's) lines are as they were, word for word."""
+    from tests.helpers import node_ts
+    routes = WORDS.parent.parent
+    got = node_ts.run(JS_ANY_CLIENT % (json.dumps(WORDS.resolve().as_uri()),
+                                       json.dumps((routes / "fleet" / "watchOnly.ts").resolve().as_uri())))
+    if got is None:
+        return
+    line = ("other-client · watch only: Studio shows this session and the hand-outs Halo runs for it, not this client's own "
+            "agents (only Claude Code's plugin gives those); nothing is typed into it or steered from here.")
+    ctx.check(f"the header names the client, got {got['head']!r}", got["head"] == "shop · other-client · started 14:59 · watch only")
+    ctx.check(f"its line, word for word, got {got['line']!r}", got["line"] == line and "Claude Code ·" not in got["line"])
+    ctx.check("a record's title (with its watch-only mark) gives the same line", got["rec"] == line)
+    claude = "Claude Code · watch only: Studio shows this session; nothing is typed into it or steered from here."
+    ctx.check(f"Claude Code's line unchanged, and a row with no title reads it, got {got['claude']!r} {got['bare']!r}",
+              got["claude"] == claude and got["bare"] == claude)
+    ctx.check(f"the cards' titles: the client's line; its worker's names the client; Claude Code's worker line as before; "
+              f"got {got['watch']}",
+              got["watch"][0] == line and got["watch"][1] == "a hand-out takes Stop only: Halo runs it for other-client"
+              and got["watch"][2] == "a hand-out takes Stop only: Halo runs it for this Claude Code session"
+              and got["watch"][3] == line)
+    ctx.check(f"its worker's Stop works, its other agents' is off with its line, got {got['stop']}",
+              got["stop"][0] is None and got["stop"][1] == line)
+
+
 @test
 def test_the_session_pages_draw_no_prompt_box_steer_or_cost_for_a_guest(ctx: Ctx):
     """3.6.0.25 G, read in the source (the browser half is tests/test_studio_session.py): the Prompt panel's foot is the

@@ -8,7 +8,9 @@
 3. nothing of the Claude login: no file of the package names a login variable or a credential file;
 4. `halo guest install` into a scratch folder: the files, valid JSON, this Python's absolute path, the printed
    commands; uninstall removes them; Halo's own plugin reader never starts the bridge nor runs its hooks;
-5. the MCP side: no tools, the description, the end at the input's end.
+5. the MCP side: the six tools of the one server (guest/server.py; hand-outs off: halo_capabilities answers, every
+   other tool one plain line), the description, the end at the input's end. 3.6.0.34 C: the closing legs run against
+   `halo mcp serve` too; the server for any client is tests/test_mcp_serve.py.
 The registry row (its end, the sweep) is in tests/test_remote_registry.py; the socket's "watch only" answers in
 tests/test_remote_control_socket.py.
 Run: python -m tests.test_guest
@@ -66,7 +68,7 @@ def _spool_dir(on=True):
     from halo_harness.guest import note
     on_path, spool = note.paths(d, PID)
     if on:  # the `.on` names its bridge: this process stands for a running one
-        from halo_harness.guest.bridge import _start_mark
+        from halo_harness.guest.server import _start_mark
         Path(on_path).write_text(json.dumps({"bridge_pid": os.getpid(), "bridge_start": _start_mark(os.getpid())}))
     Path(spool).write_bytes(b"")
     return d, Path(spool)
@@ -163,7 +165,7 @@ def test_the_hook_writes_nothing_when_the_bridge_of_the_on_is_not_alive(ctx: Ctx
     """A bridge ended hard (halo update's stop on Windows, a closed console) leaves its `.on`: the hook must not keep
     adding the session's words to a spool nobody reads."""
     from halo_harness.guest import note
-    from halo_harness.guest.bridge import _start_mark
+    from halo_harness.guest.server import _start_mark
     stop = json.dumps(_ev("Stop", last_assistant_message="the words")).encode()
     d, spool = _spool_dir()
     on = Path(note.paths(d, PID)[0])
@@ -266,7 +268,7 @@ def _session_lines() -> list:
 def _feed():
     from types import SimpleNamespace
     from halo_harness.agent.agent_registry import tree_for
-    from halo_harness.guest.bridge import GuestSession
+    from halo_harness.guest.server import GuestSession
     from halo_harness.guest.feed import GuestFeed
     from halo_harness.remote.feed import EventHub
     session = GuestSession("guest-1")
@@ -608,23 +610,41 @@ def test_a_guest_row_keeps_nothing_halo_started_running(ctx: Ctx):
 
 
 @test
-def test_the_mcp_side_offers_no_tools_and_ends_at_the_inputs_end(ctx: Ctx):
-    from halo_harness.guest import bridge
+def test_the_mcp_side_lists_its_tools_with_hand_outs_off_and_ends_at_the_inputs_end(ctx: Ctx):
+    """3.6.0.34 C (rewritten to the truth: release 1 offered no tools with hand-outs off): the plugin's server, hand-outs
+    off, answers as before but for its tools: the six are listed, halo_capabilities answers, every other tool answers
+    the one plain line, an unknown one says which there are; the loop ends at the input's end."""
+    import threading
+    from halo_harness.guest import tools as T
+    from halo_harness.guest.hand_out import OFF_LINE
     msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "x"}},
-            {"jsonrpc": "2.0", "id": 4, "method": "ping"}]
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "halo_hand_out", "arguments": {}}},
+            {"jsonrpc": "2.0", "id": 4, "method": "ping"},
+            {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "x"}}]
     rf = io.BytesIO(b"".join((json.dumps(m) + "\n").encode() for m in msgs) + b"not json\n")
     wf = io.BytesIO()
-    bridge.mcp_loop(rf, wf)
-    got = [json.loads(x) for x in wf.getvalue().decode().splitlines()]
-    ctx.check(f"four answers (no answer to a notification), got {len(got)}", [g["id"] for g in got] == [1, 2, 3, 4])
-    info = got[0]["result"]
-    ctx.check(f"the description: {info['serverInfo']}", info["serverInfo"]["description"] == "Halo: shows this session in Studio (watch only)"
+    with _Home() as home:
+        tools = T.Tools(None, home.path, claude_pid=PID, directory=home.path, state_dir=home.path / ".halo", on=False,
+                        watch=True)
+        tools.loop(rf, wf)
+        import time
+        end = time.monotonic() + 30  # each call answers from its own thread
+        while time.monotonic() < end and len(wf.getvalue().decode().splitlines()) < 5:
+            time.sleep(0.05)
+        tools.close()
+    got = {g["id"]: g for g in (json.loads(x) for x in wf.getvalue().decode().splitlines())}
+    ctx.check(f"five answers (no answer to a notification), got {sorted(got)}", sorted(got) == [1, 2, 3, 4, 5]
+              and threading.active_count() >= 1)
+    info = got[1]["result"]
+    ctx.check(f"the description, as before: {info['serverInfo']}", info["serverInfo"]["description"] == "Halo: shows this session in Studio (watch only)"
               and "instructions" not in info)
-    ctx.check("no tools", got[1]["result"] == {"tools": []})
-    ctx.check("a call answers watch only", got[2]["error"]["message"].startswith("watch only"))
+    ctx.check("the six tools", [t["name"] for t in got[2]["result"]["tools"]] == ["halo_capabilities", "halo_models", "halo_hand_out",
+                                                                                  "halo_job", "halo_job_result", "halo_job_stop"])
+    ctx.check(f"a hand-out answers the one plain line, got {got[3]['result']}",
+              got[3]["result"]["isError"] is True and got[3]["result"]["content"][0]["text"] == OFF_LINE)
+    ctx.check("an unknown tool names the six", "halo_capabilities" in got[5]["result"]["content"][0]["text"])
 
 
 # ---- 3.6.0.26 H: hand-outs (a bounded task handed to an agent on the person's own local model) -----------------------
@@ -696,18 +716,24 @@ def _bridge_env(home: Path, mock_url: str) -> dict:
     return env
 
 
+ENTRIES = {  # 3.6.0.34 C: the two entries of the one server
+    "plugin": lambda project: [sys.executable, "-m", "halo_harness.guest", "serve", "--project", str(project)],
+    "mcp": lambda project: [sys.executable, "-m", "halo_harness", "mcp", "serve", "--cwd", str(project)],
+}
+
+
 class _Mcp:
     """The test as Claude Code: the bridge (`python -m halo_harness.guest serve`) as its child, newline JSON-RPC on
-    its input, every message it writes kept in order."""
+    its input, every message it writes kept in order. `entry` "mcp": the same server as `halo mcp serve` starts it."""
 
-    def __init__(self, home: Path, project: Path, mock_url: str, *, flags: int = 0):
+    def __init__(self, home: Path, project: Path, mock_url: str, *, flags: int = 0, entry: str = "plugin"):
         import queue
         import threading
         self.log = home / "bridge.log"
         self.q, self.got = queue.Queue(), []
         kw = {"creationflags": flags} if flags else {}
         with open(self.log, "ab") as err:
-            self.proc = subprocess.Popen([sys.executable, "-m", "halo_harness.guest", "serve", "--project", str(project)],
+            self.proc = subprocess.Popen(ENTRIES[entry](project),
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, cwd=str(REPO),
                                          env=_bridge_env(home, mock_url), **kw)
         threading.Thread(target=self._read, daemon=True).start()
@@ -847,8 +873,9 @@ def _hand_outs(home: Path, project: Path, tree=None):
 
 @test
 def test_hand_outs_off_the_bridge_is_release_1s_and_installs_nothing(ctx: Ctx):
-    """With the setting off (and with an unknown value): no tools, a call refused, closing.install never called; with
-    it on, install runs before the bridge opens anything."""
+    """With the setting off (and with an unknown value): 3.6.0.34 C (rewritten to the truth, his decision 8): the six
+    tools listed, a hand-out answered with the one plain line, no instructions, closing.install never called; with it
+    on, install runs before the bridge opens anything."""
     import contextlib
     from halo_harness import closing
     from halo_harness.guest import bridge
@@ -873,10 +900,11 @@ def test_hand_outs_off_the_bridge_is_release_1s_and_installs_nothing(ctx: Ctx):
             finally:
                 sys.stdin, sys.stdout = saved
                 closing.install, bridge.GuestBridge.start = real_install, real_start
-            got = [json.loads(x) for x in out.getvalue().decode().splitlines()]
-            ctx.check(f"{value}: no tools, the call refused watch only, no instructions; got {got}",
-                      got[1]["result"] == {"tools": []} and got[2]["error"]["message"].startswith("watch only")
-                      and "instructions" not in got[0]["result"])
+            got = sorted((json.loads(x) for x in out.getvalue().decode().splitlines()), key=lambda m: m.get("id", 0))
+            from halo_harness.guest.hand_out import OFF_LINE
+            ctx.check(f"{value}: the six tools, the call answered with the off line, no instructions; got {got}",
+                      len(got[1]["result"]["tools"]) == 6 and got[2]["result"]["content"][0]["text"] == OFF_LINE
+                      and got[2]["result"]["isError"] is True and "instructions" not in got[0]["result"])
     ctx.check(f"off: closing.install never called, got {seen}", not any(s[0] == "install" for s in seen))
     with _Home() as home, _Env(OLLAMA_HOST="http://127.0.0.1:9"):
         _write_config(home.path, guest={"hand_out": "local"})
@@ -916,7 +944,7 @@ def test_the_setting_reads_off_for_any_other_value_and_doctor_says_so(ctx: Ctx):
 def test_a_client_revision_this_server_does_not_implement_is_answered_with_its_newest(ctx: Ctx):
     """Never an echo of a revision this server does not implement, hand-outs on or off; a revision it implements is
     answered as asked (as release 1 answered it)."""
-    from halo_harness.guest import bridge
+    from halo_harness.guest import server as bridge  # 3.6.0.34 C: the server's answer (guest/server.py)
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2026-07-28"}}
     got = bridge.answer(init, hand_outs=True)
     ctx.check(f"on, an unknown revision: the newest implemented, got {got['result']['protocolVersion']}",
@@ -932,9 +960,10 @@ def test_a_client_revision_this_server_does_not_implement_is_answered_with_its_n
 
 @test
 def test_the_tools_words_and_the_instructions_are_short_and_plain(ctx: Ctx):
-    from halo_harness.guest import bridge, tools
+    from halo_harness.guest import server as bridge, tools  # 3.6.0.34 C: the server's answer (guest/server.py)
     names = [t["name"] for t in tools.tool_list()]
-    ctx.check(f"five tools, got {names}", names == ["halo_models", "halo_hand_out", "halo_job", "halo_job_result", "halo_job_stop"])
+    ctx.check(f"six tools (3.6.0.34 C: halo_capabilities first), got {names}",
+              names == ["halo_capabilities", "halo_models", "halo_hand_out", "halo_job", "halo_job_result", "halo_job_stop"])
     for t in tools.tool_list():
         ctx.check(f"{t['name']}: at most 600 characters ({len(t['description'])})", len(t["description"]) <= 600)
         ctx.check(f"{t['name']}: never 'always use'", "always use" not in t["description"].lower())
@@ -1697,7 +1726,7 @@ def test_a_worker_calls_only_his_own_local_models_whatever_his_roles_say(ctx: Ct
 
 @test
 def test_the_sweep_removes_a_dead_bridges_plan_folder(ctx: Ctx):
-    from halo_harness.guest import bridge
+    from halo_harness.guest import server as bridge  # 3.6.0.34 C: the sweep is the server's (guest/server.py)
     with _Home() as home:
         d = home.path / ".halo" / "run" / "guest"
         plans = d / f"{PID}.job.{'a' * 32}.plans"
@@ -1931,7 +1960,7 @@ def _rows_rig():
     feed, _seen, _ = _feed()
     home = Path(tempfile.mkdtemp(prefix="guest-rows-"))
     jobs = _hand_outs(home, Path(CWD), tree=feed.tree)
-    feed.on_hand_out = jobs.saw_call
+    feed.on_hand_out, jobs.cut = jobs.saw_call, feed.cut_call  # 3.6.0.34 C: the watch hands its pairing in (tools.Tools)
     for aid in ("s1", "s2"):
         feed._child(aid, "Explore", None)
 
@@ -1979,7 +2008,7 @@ def test_a_workers_row_goes_under_the_calling_sub_agent_only_when_sure(ctx: Ctx)
 
 @test
 def test_stop_on_a_worker_row_stops_its_job_and_every_other_row_stays_watch_only(ctx: Ctx):
-    from halo_harness.guest.bridge import GuestHandle, GuestSession
+    from halo_harness.guest.server import GuestHandle, GuestSession
     from halo_harness.remote import protocol
     from halo_harness.remote.base import HandleError
     feed, jobs, job = _rows_rig()
@@ -2025,7 +2054,7 @@ def test_the_bridge_hands_out_answers_ping_meanwhile_and_cuts_a_long_answer_into
             ctx.check(f"initialize: the instructions, got {init}", bool(init) and "instructions" in init["result"])
             mcp.ask(2, "tools/list")
             names = [t["name"] for t in (mcp.reply(2, 30) or {}).get("result", {}).get("tools", [])]
-            ctx.check(f"five tools, got {names}", len(names) == 5 and "halo_hand_out" in names)
+            ctx.check(f"six tools, got {names}", len(names) == 6 and "halo_hand_out" in names)
             mcp.ask(3, "tools/call", {"name": "halo_hand_out", "arguments": {"goal": "Say hello", "mode": "none"},
                                       "_meta": {"progressToken": "p-1"}})
             time.sleep(1.0)
@@ -2091,9 +2120,9 @@ def test_the_bridge_hands_out_answers_ping_meanwhile_and_cuts_a_long_answer_into
             mock.stop()
 
 
-def _kill_leg(ctx: Ctx, how: str) -> None:
+def _kill_leg(ctx: Ctx, how: str, entry: str = "plugin") -> None:
     """The bridge as the test's child starts a worker on the mock, then is ended `how`; the worker's pid is gone
-    within GONE_S and the job files are swept."""
+    within GONE_S and the job files are swept. `entry` "mcp": the same, started as `halo mcp serve`."""
     import threading
     stop = threading.Event()
     with _Home() as home:
@@ -2106,7 +2135,7 @@ def _kill_leg(ctx: Ctx, how: str) -> None:
             project = home.path / "proj"
             project.mkdir()
             flags = 0x4 if how == "outer-job" else 0  # CREATE_SUSPENDED: into the strict Job before its first instruction
-            mcp = _Mcp(home.path, project, mock.base_url, flags=flags)
+            mcp = _Mcp(home.path, project, mock.base_url, flags=flags, entry=entry)
             if how == "outer-job":
                 from tests.test_kept_outlives_starter import _no_breakaway_job
                 from halo_harness import closing
@@ -2122,7 +2151,7 @@ def _kill_leg(ctx: Ctx, how: str) -> None:
             end = time.monotonic() + 90
             while time.monotonic() < end and not any(r.get("path") == "/api/chat" for r in mock.requests):
                 time.sleep(0.2)
-            ctx.check(f"{how}: its worker runs, its model call held at the mock (not a vacuous check)"
+            ctx.check(f"{entry} {how}: its worker runs, its model call held at the mock (not a vacuous check)"
                       + ("" if row is not None else f". No worker within 60 s. {_why_no_worker(mcp, home.path, mock)}"),
                       row is not None and _alive(row) and any(r.get("path") == "/api/chat" for r in mock.requests))
             if how == "input-closes":
@@ -2166,6 +2195,25 @@ def test_closing_a_worker_ends_when_the_bridge_is_killed_hard_inside_a_strict_ou
         ctx.check("Windows only: Job objects (POSIX: the leg above is the owner watch's)", True)
         return
     _kill_leg(ctx, "outer-job")
+
+
+# 3.6.0.34 C (ruling 9): the same legs, the server started as `halo mcp serve` (no plugin, no hooks)
+@test
+def test_closing_a_worker_of_halo_mcp_serve_ends_when_its_input_closes(ctx: Ctx):
+    _kill_leg(ctx, "input-closes", entry="mcp")
+
+
+@test
+def test_closing_a_worker_of_halo_mcp_serve_ends_when_it_is_killed_hard(ctx: Ctx):
+    _kill_leg(ctx, "killed-hard", entry="mcp")
+
+
+@test
+def test_closing_a_worker_of_halo_mcp_serve_ends_when_killed_hard_inside_a_strict_outer_job(ctx: Ctx):
+    if os.name != "nt":
+        ctx.check("Windows only: Job objects (POSIX: the leg above is the owner watch's)", True)
+        return
+    _kill_leg(ctx, "outer-job", entry="mcp")
 
 
 if __name__ == "__main__":

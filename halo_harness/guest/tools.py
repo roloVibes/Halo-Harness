@@ -1,12 +1,14 @@
-"""halo_harness.guest.tools -- the bridge's MCP side with hand-outs ON (Halo 3.6.0.26 H; `guest.hand_out local`).
-With the setting off none of this is imported: the bridge is release 1's (guest/bridge.py `answer`, `mcp_loop`).
+"""halo_harness.guest.tools -- the server's tools (Halo 3.6.0.26 H; 3.6.0.34 C: the one server, guest/server.py).
+CLIENT-INDEPENDENT: nothing of the Claude Code plugin, its hooks or its session watch is imported here.
 
-Five tools (names as Claude Code shows them: `mcp__plugin_halo-guest_halo-guest__<name>`), each description at most
-600 characters, and the server's `instructions` (three lines): WORDS, INSTRUCTIONS. The loop keeps reading while a
-job runs (a ping, a `notifications/cancelled`, other calls): each `tools/call` answers from its own thread, every
-write goes through one lock. `halo_hand_out` with `wait` answers when the job ends, sending `notifications/progress`
-at most once a second while it runs, only when the request carried a progress token; a cancel of that request stops
-its job.
+Six tools (as Claude Code's plugin shows them: `mcp__plugin_halo-guest_halo-guest__<name>`; another client names them
+by the key it gave the server), each description at most 600 characters: halo_capabilities always (guest/
+capabilities.py); the five hand-out tools when `guest.hand_out local`, else each answers hand_out.OFF_LINE. The
+server's `instructions` (three lines, hand-outs on): INSTRUCTIONS for the plugin, INSTRUCTIONS_ANY for `halo mcp
+serve`. The loop keeps reading while a job runs (a ping, a `notifications/cancelled`, other calls): each `tools/call`
+answers from its own thread, every write goes through one lock. `halo_hand_out` with `wait` answers when the job ends,
+sending `notifications/progress` at most once a second while it runs, only when the request carried a progress token;
+a cancel of that request stops its job.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from pathlib import Path
 from typing import Optional
 
 from halo_harness.guest import hand_out as H
@@ -23,7 +26,17 @@ INSTRUCTIONS = ("Halo shows this Claude Code session in Studio; the person turne
                 "and what is loaded now (a hand-out does not start on a model that is not loaded while another model is "
                 "loaded there, unless load is true or that list cannot be read).\n"
                 "A hand-out agent reads at most: it never edits, runs no command and never uses a paid or cloud model.")
+# 3.6.0.34 C: `halo mcp serve`'s, for any client: no Claude Code session is watched there (lines 2 and 3 as above)
+INSTRUCTIONS_ANY = "\n".join(["Halo shows this session's hand-outs in Studio; the person turned hand-outs on.",
+                              *INSTRUCTIONS.splitlines()[1:]])
 WORDS = {
+    "halo_capabilities": (
+        "Describes this installation of Halo now, as one short JSON answer a program reads: its contract (halo-mcp/1 "
+        "and Halo's version), the execution policies and whether each is on (hand-outs off: how the person turns them "
+        "on), the hand-out modes and what a worker may do in each, the restrictions and the limits the code enforces, "
+        "each capability with whether it is available now and how far it is proven (tested on stand-ins, or "
+        "validated by a recorded real run), which of his model hosts answer, and what Studio shows of this client. "
+        "It starts nothing."),
     "halo_models": (
         "Lists the local models this person's Halo may hand a task to: the models on his own Ollama hosts (his machine "
         "or his network; never an account with a key). Each row says only what Halo knows: the trained and verified "
@@ -51,6 +64,7 @@ WORDS = {
 _JOB = {"type": "object", "properties": {"job_id": {"type": "string", "description": "the job_id halo_hand_out gave"}},
         "required": ["job_id"], "additionalProperties": False}
 SCHEMAS = {
+    "halo_capabilities": {"type": "object", "properties": {}, "additionalProperties": False},
     "halo_models": {"type": "object", "properties": {}, "additionalProperties": False},
     "halo_hand_out": {"type": "object", "properties": {
         "goal": {"type": "string", "maxLength": 4000, "description": "the task, in plain words"},
@@ -63,14 +77,15 @@ SCHEMAS = {
         "max_turns": {"type": "integer", "minimum": 1, "maximum": H.TURNS_CAP},
         "max_minutes": {"type": "integer", "minimum": 1, "maximum": H.MINUTES_CAP},
         "wait": {"type": "boolean"},
-        "load": {"type": "boolean", "description": "true: start even when another model is loaded on that host"}},
+        "load": {"type": "boolean", "description": "true: start even when another model is loaded on that host"},
+        "execution_policy": {"type": "string", "description": "an enabled policy from halo_capabilities; left out: local"}},
         "required": ["goal", "mode"], "additionalProperties": False},
     "halo_job": _JOB,
     "halo_job_result": {"type": "object", "properties": {**_JOB["properties"], "part": {"type": "integer", "minimum": 1}},
                         "required": ["job_id"], "additionalProperties": False},
     "halo_job_stop": _JOB,
 }
-_READ_ONLY = {"halo_models", "halo_job", "halo_job_result"}
+_READ_ONLY = {"halo_capabilities", "halo_models", "halo_job", "halo_job_result"}
 
 
 def tool_list() -> list:
@@ -84,20 +99,35 @@ def _text(obj, error: bool = False) -> dict:
 
 
 class Tools:
-    """The tools of one bridge (`bridge` None: sessions open no socket here, so no Studio rows)."""
+    """The tools of one server. `door` (guest/server.Door, or the plugin's watch): its row in Studio (None: sessions
+    open no socket here, so no Studio rows). `on`: the setting is local (else no job exists: the five tools answer
+    OFF_LINE). `watch`: the Claude Code plugin's session watch started this server."""
 
-    def __init__(self, bridge, project, *, claude_pid: int, directory, sid: str = "", state_dir=None) -> None:
+    def __init__(self, door, project, *, claude_pid: int, directory, sid: str = "", state_dir=None, on: bool = True,
+                 watch: bool = False) -> None:
+        from halo_harness.guest import TITLE
+        from halo_harness.guest.server import CLIENT
+        self.door, self.project, self.watch = door, Path(project), watch
+        self.client = TITLE if watch else CLIENT  # `halo mcp serve`: the name the client gives itself (initialize)
+        handle = door.handle if door is not None else None
         tree = None
-        if bridge is not None and bridge.handle is not None:
+        if handle is not None:
             from halo_harness.agent.agent_registry import tree_for
-            tree = tree_for(bridge.handle.session)
-            sid = bridge.handle.session_id
-        self.jobs = H.HandOuts(project, sid=sid or f"guest-{claude_pid}", directory=directory, claude_pid=claude_pid,
-                               tree=tree, state_dir=state_dir, notify=self._progress)
-        if bridge is not None and bridge.handle is not None:
-            bridge.handle.hand_outs = self.jobs
-            if bridge.handle.feed is not None:
-                bridge.handle.feed.on_hand_out = self.jobs.saw_call
+            tree = tree_for(handle.session)
+            sid = handle.session_id
+        if state_dir is None:
+            from halo_harness.providers.config import default_state_dir
+            state_dir = default_state_dir()
+        self.state_dir = Path(state_dir)
+        self.jobs = None
+        if on:
+            self.jobs = H.HandOuts(project, sid=sid or f"guest-{claude_pid}", directory=directory,
+                                   claude_pid=claude_pid, tree=tree, state_dir=state_dir, notify=self._progress)
+            if handle is not None:
+                handle.hand_outs = self.jobs
+                if handle.feed is not None:  # the plugin's watch pairs a worker's row with the hook line of its call
+                    handle.feed.on_hand_out = self.jobs.saw_call
+                    self.jobs.cut = handle.feed.cut_call
         self._wlock = threading.Lock()
         self._wf = None
         self._waiting: dict = {}  # job id -> {"rid", "token", "sent": monotonic}
@@ -117,7 +147,7 @@ class Tools:
 
     def loop(self, rf, wf) -> None:
         """Answer until the input closes; a call runs on its own thread."""
-        from halo_harness.guest.bridge import answer
+        from halo_harness.guest.server import answer
         self._wf = wf
         for raw in iter(rf.readline, b""):
             try:
@@ -133,9 +163,18 @@ class Tools:
             if method == "tools/call" and "id" in msg:
                 with self._clock:
                     self._calls.add(json.dumps(msg["id"]))
-                threading.Thread(target=self._call, args=(msg,), daemon=True, name="halo-guest-call").start()
+                if self.jobs is None:  # hand-outs off: every call answers at once (no host is read, nothing waits)
+                    self._call(msg)
+                else:
+                    threading.Thread(target=self._call, args=(msg,), daemon=True, name="halo-guest-call").start()
                 continue
-            reply = answer(msg, hand_outs=True)
+            if method == "initialize" and not self.watch:  # Studio names the client as it names itself
+                from halo_harness.guest.server import client_of
+                params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+                self.client = client_of(params.get("clientInfo"))
+                if self.door is not None:
+                    self.door.name_client(params.get("clientInfo"))
+            reply = answer(msg, hand_outs=self.jobs is not None, watch=self.watch)
             if reply is not None:
                 self.write(reply)
 
@@ -158,6 +197,10 @@ class Tools:
     # ---- the calls ---------------------------------------------------------------------------------------------------
     def call(self, name: str, args, rid=None, token=None) -> dict:
         args = args if isinstance(args, dict) else {}
+        if name == "halo_capabilities":
+            return _text(self.capabilities())
+        if name in WORDS and self.jobs is None:
+            return _text(H.OFF_LINE, True)
         if name == "halo_models":
             return _text(H.models(self.jobs.state_dir, H.env_of(self.jobs.project)))
         if name == "halo_hand_out":
@@ -173,6 +216,12 @@ class Tools:
             part = args.get("part")
             return _text(job.packet(part if isinstance(part, int) and not isinstance(part, bool) else 1))
         return _text(f"no tool {name[:64]!r}: the tools are {', '.join(WORDS)}", True)
+
+    def capabilities(self) -> dict:
+        from halo_harness.guest import capabilities
+        on, door = self.jobs is not None, self.door
+        return capabilities.answer(on=on, state_dir=self.state_dir, env=H.env_of(self.project) if on else None,
+                                   client=self.client, watch=self.watch, row=door is not None and door.handle is not None)
 
     def hand_out(self, args: dict, rid, token) -> dict:
         job, why = self.jobs.start(args)
@@ -220,7 +269,8 @@ class Tools:
             job.stop("the call was cancelled")
 
     def close(self) -> None:
-        self.jobs.close()
+        if self.jobs is not None:
+            self.jobs.close()
 
 
 def status_of(jobs: Optional["H.HandOuts"]) -> dict:

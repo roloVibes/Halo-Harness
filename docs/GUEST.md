@@ -1,10 +1,46 @@
-# A Claude Code session in Studio (watch only)
+# Halo for another harness: Claude Code, and any MCP client
 
-Read this when you want to see a Claude Code session in Studio: how to turn the watch-only view on and off, what Studio shows of it, what Halo reads and keeps, and how Claude Code may hand a bounded task to your own local models.
+Read this when another harness should use Halo (Claude Code, or any program that speaks MCP): the one MCP server and its two ways in, what Studio shows of a Claude Code session (watch only) and of any other client, how a bounded task is handed to your own local models, and a five-minute check you run yourself.
 
-Halo can show a Claude Code session in Studio's Session section, as one more session with its agent blocks: the
-main agent, its sub-agents, the tool each one runs, the plan and the objective. It is **watch only**: nothing is
-typed into the session from Studio and nothing steers it. You stay inside Claude Code.
+Halo is used in two ways. In **Native Mode** Halo is the orchestrator: you work in a Halo session (the terminal or
+Studio) and its main hands work to its agents. In **Companion Mode** another harness (Claude Code, or any program that
+speaks MCP) is the orchestrator and hands authorized, bounded work to Halo through Halo's MCP server, and Studio shows
+that work. These are two words for how you work, not two apps and not a setting: the same Halo does both.
+
+## One server, two ways in
+
+Halo has one MCP server for another harness. It talks over its input and output (no port, no listener) and ends when
+its client ends it. Two ways start it, and both give the same six tools, the same jobs and the same sealed worker:
+
+- **Claude Code's plugin** (`halo guest install`, below). It starts the server for each Claude Code session and adds
+  what only the plugin can: Studio shows that Claude Code session's own agents, their tools, its plan and objective.
+- **`halo mcp serve`**, for any MCP client: add it the way that client adds a stdio server (for Claude Code without
+  the plugin: `claude mcp add halo -- halo mcp serve`). No plugin, no hooks. With the plugin installed, do not also add
+  `halo mcp serve` to the same Claude Code: you would get the tools twice.
+
+The tools: `halo_capabilities` always; `halo_models`, `halo_hand_out`, `halo_job`, `halo_job_result` and `halo_job_stop`
+once you turn hand-outs on (below). With hand-outs off, each of those five answers one line that says how to turn them
+on. Nothing else is offered: no session of yours, no workflow, no setting, no control of Studio.
+
+**What a client without the plugin gets, and does not get.** Studio lists its session, named by the client's own name
+(the one it gives when it connects; "MCP client" when it gives none; "Claude Code" only when it says so), with
+**watch only** beside it, and draws each hand-out as a row under its main, with its model, step, turns and tokens; that
+row's Stop works. Studio does **not** show the client's own agents, their tools, its plan or its objective: only the
+Claude Code plugin's hooks give those. Halo does not know the cost or tokens of the client's own work.
+
+**`halo_capabilities`** is the description of this installation now, in a form a program reads (contract
+`halo-mcp/1`): whether hand-outs are on and how you turn them on, the execution policies (one in this release:
+`local`, your own local models, on exactly when hand-outs are on; a request that names any other is refused with one
+line), the modes and what a worker may do in each, the restrictions and the caps the code enforces, each capability
+with whether it is available now and how far it is proven (`tested`: automated tests on stand-ins only; `validated`:
+run for real and recorded, with the record's date, system and what was run; `not available`), which of your model hosts
+answer now (each read once, and none while hand-outs are off) and what Studio shows of this client. It starts nothing.
+
+## Claude Code's session in Studio (watch only)
+
+With the plugin, Halo shows a Claude Code session in Studio's Session section, as one more session with its agent
+blocks: the main agent, its sub-agents, the tool each one runs, the plan and the objective. It is **watch only**:
+nothing is typed into the session from Studio and nothing steers it. You stay inside Claude Code.
 
 ## Turn it on
 
@@ -100,9 +136,9 @@ the same loopback control socket every Halo session opens.
   process (on Windows two, a launcher and the interpreter, and it reads the process list once) that checks its
   bridge and appends one line. Claude Code runs it in the background and does not wait for it, and it ends itself
   within a second.
-- The bridge (`halo guest serve`) is the plugin's MCP server: Claude Code starts it as its own child, it offers the
-  model no tools, and it ends when Claude Code ends it. It turns the lines into the session's agent blocks and is
-  listed for Studio exactly as a Halo session is.
+- The bridge (`halo guest serve`) is the plugin's way into the one server: Claude Code starts it as its own child, it
+  offers the six tools above, and it ends when Claude Code ends it. It turns the lines into the session's agent blocks
+  and is listed for Studio exactly as a Halo session is.
 
 ## What Claude Code does not document, and what Halo does then
 
@@ -119,18 +155,21 @@ the same loopback control socket every Halo session opens.
 - **The folder Claude Code starts its MCP server in.** The plugin passes Claude Code's project folder; when it is not
   given, the bridge's own folder is taken.
 
-## Hand-outs: Claude Code hands a bounded task to one of your local models
+## Hand-outs: a client hands a bounded task to one of your local models
 
-Off until you turn it on. With it on, Claude Code (as main) can hand one bounded task to an agent Halo runs on one of
-**your own** local models, and Studio shows that agent as a child of the session's main (or of the Claude Code
-sub-agent that asked, when that is sure). The point: bounded work on your own machine, not on your Claude tokens.
+Off until you turn it on. With it on, the client (Claude Code, or any client of `halo mcp serve`), as main, can hand
+one bounded task to an agent Halo runs on one of **your own** local models, and Studio shows that agent as a child of
+the session's main (or, with the plugin, of the Claude Code sub-agent that asked, when that is sure). The point:
+bounded work on your own machine, not on your Claude tokens.
 
-**Turn it on**: `halo config set guest.hand_out local`, then start a new Claude Code session (or reconnect the
-`halo-guest` server with `/mcp`): the bridge reads the setting once, when it starts. **Turn it off**: `halo config
+**Turn it on**: `halo config set guest.hand_out local`, then start a new session in the client (or reconnect the
+server, in Claude Code with `/mcp`): the server reads the setting once, when it starts. **Turn it off**: `halo config
 set guest.hand_out off` and the same restart. `off` and `local` are the only values read; any other reads as off and
 `halo doctor` says so.
 
-The tools Claude Code then sees (named `mcp__plugin_halo-guest_halo-guest__<tool>`):
+The tools a client then sees (with the plugin, Claude Code names them `mcp__plugin_halo-guest_halo-guest__<tool>`):
+
+- `halo_capabilities`: this installation now (above); it answers with hand-outs off too.
 
 - `halo_models`: your local models Halo may use, with what Halo knows of each (the trained and the verified window,
   measured speed and cold load, tool calling, the tuner's guide line marked as the tuner's) and `loaded_now`: the window
@@ -215,8 +254,8 @@ and timing, never words) count a worker's calls as they count every call. Halo w
 
 **Closing**: every worker ends with the bridge that started it, however the bridge ends (its input closes, it is killed
 hard, Claude Code is killed, `halo update`, `halo stop`): on Windows the bridge's own Job holds it, on Linux and macOS
-the worker watches the bridge and ends within two seconds of it going. `halo ps` names a running worker ("Claude Code
-hand-out"); Studio draws it under the session's main and not as a session of its own while that session lives (a
+the worker watches the bridge and ends within two seconds of it going. `halo ps` names a running worker ("hand-out
+worker"); Studio draws it under the session's main and not as a session of its own while that session lives (a
 worker whose session is gone shows as a session, so it can be stopped).
 
 **Limits**: Halo cannot see whether a loaded model is busy (a hand-out with `load: true` may wait behind it). On a
@@ -225,9 +264,28 @@ network host with an `ssh:` entry and no measured window, a worker chooses its w
 resume); Claude Code does not document which sub-agent made an MCP call: the worker goes under that sub-agent only when the hook line of
 the call (same tool, same arguments, close in time) is the only one, else under main.
 
+## The five-minute check (you run it, on your own machine)
+
+Nothing here is run for you: the builds of this release ran on stand-ins only (a fake Ollama, no real Claude Code).
+
+1. Turn hand-outs on: `halo config set guest.hand_out local`.
+2. Add the server to a client: Claude Code with the plugin (`halo guest install`, then the three `claude plugin ...`
+   lines it prints), or any MCP client with `halo mcp serve` as its stdio server.
+3. Start a new session there and ask it to call `halo_capabilities`: `hand_outs` says on, and your host `answers`.
+4. One hand-out: ask it, for example, to hand the summary of `README.md` to your local model in mode `read_only`.
+   The answer comes back with its checks.
+5. See it in Studio: Session lists the session (named by the client) and the hand-out as a row under its main.
+6. Stop one: ask for a long hand-out with `wait: false`, then press Stop on its row in Studio (or ask the client to
+   call `halo_job_stop`): its row says stopped, and `halo ps` shows no hand-out worker.
+7. Turn it off: `halo config set guest.hand_out off` and reconnect: `halo_capabilities` says off, a hand-out answers
+   the one line.
+
+Write down what you saw (the date, the system, the client, the model). A row of `halo_capabilities` reads
+`validated` only once such a record is written into Halo.
+
 ## Not in this release
 
 An editing mode, paid or cloud models, MCP tasks, a queue, a second model reviewing a result, applying a patch,
-resuming a job after its session ended, anything that tells Claude Code when to hand out (a skill, a sub-agent
-definition), reading the transcript (cost, tokens, replies as they are written), steering, a Claude Code session on
-another machine, and any change to `halo mcp serve`.
+resuming a job after its session ended, anything that tells a client when to hand out (a skill, a sub-agent
+definition), reading the transcript (cost, tokens, replies as they are written), steering, a list of your sessions,
+your workflows, a Claude Code session on another machine, and any network door.
