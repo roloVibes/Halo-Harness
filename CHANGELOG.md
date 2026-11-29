@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.29] - unreleased
+## [3.6.0.29] - 2026-11-28
 
 From a finished plan to a workflow: Plan a project now makes the workflow that builds the plan, for you to apply.
 

@@ -1,5 +1,45 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.29] - 2026-11-28
+
+From a finished plan to a workflow: Plan a project now makes the workflow that builds the plan, for you to apply.
+
+### Added
+
+- **Make a workflow from this plan** (Studio, Agents -> 2 · Workflows, on a finished plan in a trusted project).
+  One press shows one preview where the questions were: a new workflow of yours named `plan-<the plan's name>`,
+  a step per task of the plan in the plan's order, then review and test. The press costs nothing (no model is
+  called) and writes nothing. It is the builder's own preview: a tick per line, **Apply** writes the workflow
+  to your workflows, the receipt has **Undo**, which removes it again.
+- **The shape of that workflow.** Each task's step is done by the agent named coder, gets the task's title,
+  its files and its check, hands on the diff and the result of the check, and repeats until that check holds,
+  at most three times (a task with no check runs once, and its line says so). Then the two steps of the
+  `review` workflow that ships with Halo. No new agent is made: a step uses this project's or your agent of
+  that name when there is one, else the one that ships with Halo. One run may spend at most $2.00 (ask the
+  builder to change that), and a run changes the files of the folder it runs in (with Run it: this project).
+- **A run knows the plan.** The workflow's own line names the plan and where its `plan.md` is, and that line
+  reaches every step's first request: each agent is told to read the plan first, wherever the workflow runs
+  (Run it, a box on a map). Once the workflow is made, the plan offers **Run it**, which opens the page's Run it
+  form with the task filled; nothing starts until you press Run there. **Open its form** opens the workflow.
+- A plan's workflow is not made twice: when it exists the button gives way to Run it. What Apply answers (a
+  preview that is gone after Studio started again, a line that was skipped) is said under the plan's own
+  preview. Another plan opened meanwhile shows nothing of this one's preview.
+- A finished plan that cannot become a workflow says why in one line where the button would be: it has no
+  task, or it is kept in Halo's home (Studio in your home folder or a folder you have not trusted: there is no
+  project for a run to build in).
+- `docs/PLANNER.md` gained "From a plan to a workflow"; the real-use check's `plan` step now goes on to the
+  setup, Apply, a run whose first request names the plan, and Undo.
+
+### Not in this release
+
+- The plan's review by two independent readers before it reads "ready", roles and a model per role proposed by
+  a model, lines on a map, reading your project. What an ordinary session's model is sent does not change.
+
+### Not verified in the making
+
+- No run of a made workflow on a real model (the checks use the stand-in provider); no planner turn on a real
+  LOCAL model (the build machine's Ollama was not running). The page was driven in headless Chrome on Linux only.
+
 ## [3.6.0.28] - 2026-11-28
 
 Plan a project: Studio asks you about a project a few questions at a time and writes the plan beside the talk.
@@ -939,120 +979,3 @@ browser no longer opens it after Halo has gone, Ctrl+Q ends a session whose scre
   release: nothing that must be fixed; six sentences of these notes were corrected, five small things repaired
   (among them: a Ctrl+C typed in your editor no longer makes Halo change the console's setting under the editor,
   and Ctrl+Q's last resort ends a real Halo only) and three tests tightened. Nothing was run on macOS by hand.
-
-## [3.6.0.17] - 2026-11-23
-
-Closed means gone, also while the network hangs; and the prompt, one to one. A terminal Halo you quit no longer stays
-alive behind a background check that waits on a network that does not answer. Session's Prompt box in Studio now does
-with a line what the terminal's prompt does: a `!command` or `/command` typed after a space runs as a command, a
-`/command` runs with an image waiting under the box, a refused `!command` shows once and the box empties, and Up and
-Down move through a long wrapped line a screen line at a time. A running `!command` can be stopped from its row in the
-Feed, and the Agent panel names a running tool as its box does. 3.6.0.16 was not published on its own: its release run
-found the closing fault repaired here, so this is the first release that holds what both sections say.
-
-### Changed
-
-- **A `!command` or `/command` typed after a space or a blank line runs as a command in Studio's Prompt box.** As in
-  the terminal, the line runs in the session with no model turn. Before, Studio sent it to the model as a prompt. A
-  text of two lines that both have words and a `!` inside a line are prompts, as before.
-- **A `/command` typed while an image is under the box runs as a command.** The image waits under the box for the next
-  prompt, as the terminal keeps it. Before, the line went to the model with the image.
-- **After a refused `!command` the Prompt box is empty, as the terminal's is.** Up brings the line back. Before,
-  Studio kept the line in the box.
-- **Up and Down on one long prompt that wraps in the box move a screen line at a time first.** Then Up goes to the
-  start and Down to the end, and then through the prompts you sent, as in the terminal. Before, Up on a wrapped line
-  went straight to the start.
-- **`s` on a row of the Feed pins that agent, exactly as the row's "steer ▸" does.** One act, one result; Esc on a row
-  shows everyone again. Before, `s` aimed the steer box without the pin.
-- **The Agent panel's glance line and a pinned agent's small floating panel name a running tool as its box does.** An
-  MCP tool reads as its name alone (`mcp__srv__slow_tool`, not `mcp__srv__slow_tool {"seconds": 30}`), and a built-in
-  reads "Bash ls -la" (before, "Bash: ls -la"). A waiting, paused, queued or finished agent reads as before, and the
-  whole input stays in the tool row's detail.
-
-### Added
-
-- **A running `!command` has its own Stop on its row in the Feed.** The same "Stop" its row in the Prompt panel has,
-  with the same hover: "Stop: ends this command now, and a running turn with it (Esc in the terminal does the same)".
-  A click on it does not open the row, a model's tool rows and a session of another machine's Halo have none, and when
-  the command ends the Stop goes while the elapsed time keeps its place at the row's end.
-
-### Fixed
-
-- **A Halo you quit is gone, also while the network hangs.** A terminal session starts a few checks in the background
-  when it opens: who is signed in, the model catalog, your balances, whether an update is out. When you quit while one
-  of them waited on a network that did not answer, the Halo process stayed alive until that wait gave up by itself:
-  seconds for most, minutes for the catalog (30 seconds a provider), and the update check's `git` and git's https
-  helper stayed with it. 3.6.0.16's release run saw exactly that on Windows: five seconds after Ctrl+C a `python.exe`,
-  a `git.exe` and a `git-remote-https.exe` were still running. Now a quit waits for them at most two seconds, all of
-  them together. Halo then saves the session and prints its last lines as before, and when a check is still stuck it
-  is gone half a second after the last line, whatever that check waits for: 2.7 seconds from the quit to gone,
-  measured on Windows and on Linux, against 0.2 to 0.4 seconds with nothing stuck. Every way out of the terminal has
-  this bound: Ctrl+C and its confirm, `/quit`, an error that ends the app, and `/update`'s restart, where it starts
-  only after the hand-off to the updater has returned, never during it. A quit where nothing is stuck leaves as it
-  did: the same lines, the same exit code, the same saved session.
-- **The update check's git ends with Halo.** The check's `git ls-remote` runs in a group of its own and is ended with
-  everything it started, the https helper included, the moment Halo leaves, and at its five-second limit while Halo
-  runs. Before, the limit ended git alone and then waited on the helper, which held git's output open. A check that a
-  quit cut short is not remembered as "no network": the next launch asks again. A catalog refresh asks no further
-  provider once Halo is leaving.
-- **A thing you asked Halo to leave running is named in every quit.** "halo: left running on purpose: ..." is printed
-  also when a background check is stuck; the lines of a stuck quit are those of any other quit.
-- **On Windows a command ended at its time limit no longer holds Halo.** After Halo ended a command that ran over its
-  limit, it waited without limit for the command's output to close, and a helper the command had started could hold it
-  open. Halo now waits at most one second for the rest of the output.
-- **A `!command` refused by a rule of yours shows once in the Prompt panel.** `!<cmd>` over `denied: <reason>`, not
-  twice. A `!command` refused in the terminal still shows the session's own line in the panel, and Live's journal
-  still records every refusal.
-- **The Feed's steer box keeps its unsent text for each session.** Moving Session to another session shows that
-  session's own text (empty when it has none), so a text written for one session is never sent to another. Before, one
-  text stood for the whole page.
-
-### Known limits
-
-- **A background check that is stuck is left behind, not ended.** Its thread is abandoned when the process leaves half
-  a second after the quit's last line; what it was reading is not saved. A check of Halo's own that runs a program
-  longer than the two-second wait (the launch's `claude auth status` on a quit in its first seconds) has that program
-  ended by the closing procedure, which on Linux and macOS names it "left running by a tool command". Print mode,
-  Studio's server and `halo local serve` are as they were: this bound is the terminal app's.
-- **A Ctrl+C during `/update`'s hand-off to the updater leaves without the bound,** as 3.6.0.16 did. When an error
-  ends the app, Halo's last lines now print before the error's traceback.
-- **The closing repairs were not run by hand on macOS.** CI's macOS legs run their tests and the real-use check's
-  `closing` step.
-- **On one loaded Windows machine the real-use check's Ctrl+C step fails in about half its runs** (seen while this
-  release was built): the Ctrl+C keys the checker sends do not all reach Halo, so no quit is asked. It passes on Linux
-  and on CI's Windows runners. Whether the checker's key sending or Halo's console input loses them is not yet known;
-  it is the next thing looked at.
-- **A `!command` line from the phone bridge or from voice is still a prompt.** Letting a remote surface run a command
-  is the owner's decision.
-- **Stop ends every running `!command` and a running turn with it;** there is no "end only this command". A click on a
-  row whose command has just ended, before the page has its result, ends whatever turn runs then.
-- **A prompt pasted with a space before a path now takes the command door, as in the terminal.** ` /tmp/notes.txt
-  explain this` answers "Unknown command: /tmp/notes.txt (try /help)" and the line stays in the box. A line of only
-  spaces and a `!` shows an error row and keeps the line, where the terminal empties its box without a word.
-- **The steer box's image chip is still one for the page:** only its text is kept per session.
-- **The timeline shows a running `!command` only while a turn runs, with no Stop, and Agents -> Live does not show it
-  at all.** The Feed and the Prompt panel are the two places that name it, and both have its Stop.
-- **On a very narrow Feed, where a tool row's first line wraps, the row can wrap differently when the Stop goes.** The
-  result's line arrives under the row at the same moment.
-- **The one row for a refused `!command` is proven in the panel's own rule, not in a browser:** the browser check
-  holds the one row and the emptied box, but its page does not draw the session's own error line, so it could not show
-  two rows either way.
-- **A click on the Feed's Stop was not shown ending a real `!command` in a real session.** The check holds that the
-  click reaches the session's door; the same Stop on the Prompt panel's row is shown ending a real command.
-- **Up and Down on a wrapped line were driven in Chrome on Linux and once on Windows;** each browser makes its own
-  move inside the text, and macOS is CI's part.
-- **Every Known limit of 3.6.0.16 still holds, except this one:** the Agent panel's glance line and a pinned agent's
-  small floating panel no longer write an MCP tool's raw arguments.
-- **Where it was checked.** On the Linux VM, on the final code: all three suites (the module runner's four shards, the
-  bridge suite and the terminal app's suite; on a copy with no git history: the few tests that need it run in CI), the
-  browser modules of the Prompt box, the Feed, the steer box, Session's drawing and the card, the closing and update
-  modules, and the full real-use check, twenty of twenty steps; named alone, its `closing` step (all 28 ways out left
-  nothing) and its `update` step passed three more times each. On the PC (Windows), one at a time, on the final code:
-  every node-backed module, this release's four browser modules, the closing modules (the ones that start a real Halo
-  three times), every update module and the terminal app's quit tests. The real-use check's `closing` step was not
-  used as a gate on the PC: see the limit above. Three reviewers read this release: one the Prompt box and the Feed
-  (nothing that must be fixed; two sentences of these notes were corrected), one the first closing repair (nothing
-  that must be fixed; it named what still held a quit, which became the second), and one the quit's bound, who found
-  that a healthy quit on Linux and macOS could end a short program of one of Halo's own checks and print a false
-  "halo: ended" line; that was repaired and its test fails on the code before. Browsers on macOS are CI's part, and
-  nothing was run on macOS by hand.
