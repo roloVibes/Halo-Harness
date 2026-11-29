@@ -72,7 +72,7 @@ def fold(line: str, rec: dict) -> bool:
     elif kind == "step":
         s = _step(rec, int(ev.get("n") or 0))
         s.update({k: ev[k] for k in ("name", "state", "why", "rounds", "stop", "cost_usd", "outcome", "verification",
-                                     "commands", "consented", "refused") if k in ev})
+                                     "commands", "consented", "refused", "unchecked", "checked_by") if k in ev})
         rec["now"] = f"step {s['n']}: {s['name']} ({s['state']})"
     elif kind == "agent":
         s = _step(rec, int(ev.get("n") or 0))
@@ -87,7 +87,7 @@ def fold(line: str, rec: dict) -> bool:
         rec["reply"] = str(ev.get("text") or "")
         rec["cost_usd"] = ev.get("cost_usd")
         rec["flow_state"] = ev.get("state")
-        for k in ("outcome", "verification", "success", "refused", "commands", "consent"):  # R: the three things apart
+        for k in ("outcome", "verification", "success", "refused", "commands", "consent", "words", "models"):  # R, O2
             if k in ev:
                 rec[k] = ev[k]
         if ev.get("problems"):
@@ -103,6 +103,8 @@ def end_state(rec: dict, code: int, stopped: bool, err: str = "") -> None:
     flow = rec.get("flow_state")
     ok = code == 0 and flow == "done" and rec.get("success") is True
     rec["state"] = "stopped" if stopped else ("done" if ok else "failed")
+    if rec["state"] == "failed" and flow != "done" and rec.get("words") and rec.get("line"):
+        rec["error"] = rec.get("error") or f"{rec['words']} -- {rec['line']}"  # O2: the end's words, then why
     if rec["state"] == "failed" and flow == "done" and rec.get("line"):  # it ran to its end: say why it is not one
         from halo_harness.crew.run_truth import try_line
         rec["error"] = rec.get("error") or try_line(rec)

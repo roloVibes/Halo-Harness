@@ -6,8 +6,9 @@
 
 export type Refused = { round: number; agent: string; tool: string; why: string; kind: "recovered" | "blocking"; n?: number };
 export type StepTruth = { state: string; outcome?: string; verification?: string; commands?: number; consented?: number;
-                          refused?: Refused[] };
-export type RunTruth = { state: string; flow_state?: string; success?: boolean; outcome?: string; verification?: string };
+                          refused?: Refused[]; unchecked?: { agent?: string; answer?: string; refused?: number } };
+export type RunTruth = { state: string; flow_state?: string; success?: boolean; outcome?: string; verification?: string;
+                         words?: string };
 
 const LIFE: Record<string, string> = {
   done: "ran to its end", failed: "failed", capped: "stopped at a cap", stopped: "stopped by you", skipped: "skipped",
@@ -25,7 +26,11 @@ const refusedWords = (rows: Refused[]): string => {
 /** The step's task, facts and refused words, as the receipt's step line says them; "" before the step settled. */
 export function truthLine(s: StepTruth): string {
   if (!s.outcome) return "";
-  const task = `task: ${s.outcome}` + (s.outcome === "met" || s.outcome === "not met" ? `, ${s.verification}` : "");
+  let task = `task: ${s.outcome}` + (s.outcome === "met" || s.outcome === "not met" ? `, ${s.verification}` : "");
+  if (s.unchecked) { // 3.6.0.33 O1: its check could not run (run_truth.py step_bits, the same words)
+    const n = Number(s.unchecked.refused) || 0;
+    task += `, ${s.verification || "none"} (its check could not run: ${n} command${n === 1 ? "" : "s"} refused)`;
+  }
   let ran = `commands that ran: ${s.commands || 0}`;
   if (s.consented) ran += ` (${s.consented} under consent)`;
   return [task, ran, ...(s.refused?.length ? [refusedWords(s.refused)] : [])].join(" · ");
@@ -38,6 +43,7 @@ export const refusedLines = (s: StepTruth): string[] =>
 
 /** The head of a finished run: a success, or what it was instead -- never a green "done" for one that is not. */
 export function runWord(r: RunTruth): string {
+  if (r.words && r.state !== "running") return r.words; // 3.6.0.33 O2: the end frame's own words, as the receipt says them
   if (r.state === "done") return "ran to its end · a success";
   if (r.state === "failed" && r.flow_state === "done") return "ran to its end · not a success";
   return LIFE[r.state] || r.state;

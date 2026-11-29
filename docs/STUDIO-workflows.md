@@ -106,25 +106,41 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 
 ## How a run ended, whether it did the task, and how that is known (3.6.0.32)
 
-Every run says three things apart, wherever its end is shown (the receipt, the Workflow tool's result, Run it's
-notification, Live's row, the Try it record, the Map's box, `halo workflows run`):
+Every run says three things apart, in the same words wherever its end is shown (the receipt's first line, the last
+line `halo workflows run` prints, the Workflow tool's result, Run it's notification, Live's row, the Try it record,
+the Map's box, and the last line of the workflow's own lane in the Feed): `ran to its end · task: not known · verified:
+none (its check could not run: 4 commands refused) · not a success`. No view says `failed` for a run that ran to its
+end; only a success is drawn done (green).
 
 - **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
   end is never a success by itself.
 - **the task**, per step and for the run: `met` (its check said yes), `not met` (its last answer was a no), `not
-  known` (the check was never answered, its answer was neither a yes nor a no, or the step never reached it), `no
-  check` (the step has none; a skipped step too). The run: not met when any step is; else not known when any step
-  is; else met when a step had a check.
-- **how that is known**: `self-reported` (the step's own agent answered its check: the only kind a workflow has today)
-  or `none`. The list also names `separate execution`, `cross-model`, `mechanical` and `human`; no run makes them yet.
+  known` (the check was never answered, its answer was neither a yes nor a no, the step never reached it, or its check
+  could not run: see below), `no check` (the step has none; a skipped step too). The run: not met when any step is;
+  else not known when any step is; else met when a step had a check.
+- **how that is known**: `self-reported` (an agent of the workflow answered the check: its own assessment, the only
+  kind a workflow has today) or `none`. The list also names `separate execution`, `cross-model`, `mechanical` and
+  `human`; no run makes them yet.
+
+**A check that could not run** (3.6.0.33). When the agent that answered a step's check had a command refused in the
+round that decided the step, and no command of its own ran after that refusal, its answer rests on nothing it could
+run: the step's task is `not known` and how that is known reads `none (its check could not run: N commands
+refused)`, whatever the answer was. A yes given that way is not `met`, and a no given that way is not `not met`: a
+refusal alone does not show that the work failed. The answer is still shown as it was given (`tester said no to the
+check`). A refused change (Edit, Write) does not do this: a change is not a check, and it stays a blocking refusal.
+
+**One model is one assessment.** The receipt names, per step, the agent that answered its check and the model it ran
+on (when Halo knows it), and the run's record keeps the models its agents ran on. When every agent of a run ran on
+one model, the receipt says so in one line: each check's answer is then an assessment by an agent on that model, not
+independent evidence. A second agent on the same model is a separate assessment, not a second kind of proof.
 
 Beside them, facts read from each agent's own record, never from its words: the commands that ran to their end in the
 round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
 be asked, your session's mode refuses it, a hook refuses it, or a rule refuses it). A refusal is **recovered** only when
 the refused thing later happened in its step: a call of the same kind (a command for a command, a change for a change)
 ran to its end after it, by the same agent in the same round or in a later round of the step. Halo counts kinds, not
-commands: a refused test run followed by a different command reads as recovered, so it is the checks (the builder's,
-and the tester's own) that say whether the task was done. A later round that ran nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
+commands: a refused test run followed by a different command reads as recovered, so whether the task was done rests on
+the checks' answers (the builder's, and the tester's own: each an assessment by the agent that gave it). A later round that ran nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
 `git status` after refused tests); that refusal, like any other, is **blocking**. A command that ran after a refused
 change recovers nothing either: Halo cannot know that the command made that change, so the run lists the refused
 changes and is not counted a success (in a home that refuses changes, give the session a mode that lets them run:
@@ -132,9 +148,14 @@ your own `permission_mode`). A command sent to the background only started, so i
 Recovered ones are listed and change nothing.
 
 A run is **a success** only when it ran to its end, its task is met or it has no check, and no blocking refusal stands.
-Only a success is drawn done (green). `halo workflows run` exits 0 for a success, 1 when the run did not run to its
-end, 2 when it ran to its end and its task is not met or not known, 3 when its task is met (or it has no check) but a
-blocking refusal stands.
+Only a success is drawn done (green). `halo workflows run` exits with one of four codes (the same sentences as
+`halo workflows run --help` and [COMMANDS-workflows.md](COMMANDS-workflows.md#halo-workflows)):
+
+- **0** a success: it ran to its end, its task was met or it has no check, and no refused call blocked a step
+- **1** it did not run to its end (it failed, stopped at a cap or was stopped by you), or it could not start
+- **2** it ran to its end and its task was not met or is not known; a check that could not run (the commands of the
+  agent that answered it were refused) leaves the task not known, so it gives 2
+- **3** it ran to its end and its task was met or it has no check, but a refused call blocked a step
 
 ## Commands without asking, for one run (3.6.0.32)
 
@@ -154,6 +175,14 @@ an enabled pack's policy refuses or asks about, a command sent to the background
 plan mode, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later run or
 main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write calls,
 so those are refused.
+
+**Run for real, or tested on stand-ins** (3.6.0.33). A command under consent can itself change files, so a refused
+Edit does not mean the file stayed as it was: a command of the same run may have made that change. Of the list
+above, one item has been run for real (a real model, a real run): an agent's Edit refused under consent in a home at
+`default` (3.6.0.32). Every other item is tested on stand-ins only today (the tests' scripted model in a scratch
+home): a deny rule, an ask rule of yours, a command that writes where an ask rule for changes points, a path a Read or
+Edit rule denies, your own PreToolUse hook, a pack's policy, a command sent to the background, plan mode,
+`--restricted`, a tool the agent does not have, and another agent of the run, a helper, a later run or main.
 
 **A command can change files.** Consent for an agent's commands is consent for what those commands do: an agent that
 may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only

@@ -103,7 +103,8 @@ class SessionBackend:
         why = stop.get("why", "")
         return Call(text=text, cost_usd=float(row.get("cost_usd") or 0.0), ok=not err and not why,
                     error=why or (text[:300] if err else ""), seconds=round(time.time() - t0, 1),
-                    facts=child_facts(box.get("child")), consented=grant.used if grant is not None else 0)
+                    facts=child_facts(box.get("child")), consented=grant.used if grant is not None else 0,
+                    model=str(row.get("model") or ""))
 
 
 def child_facts(child) -> list:
@@ -174,10 +175,15 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
         if consent is not None:
             consent.end()  # R ruling 8: the consent ends with the run, however it ends
     _talk(session, key, name, res.text or res.line, back=True, re=said)
-    # R: Live's row is green ("done") only for a success; the three things are its line
-    receipts.node(session, name, "steps", state="done" if res.success else "failed", cost_usd=res.cost_usd, key=key)
+    # R: Live's row is green ("done") only for a success. O2: the row's state draws it; its WORDS are the run's end words
+    # (the node's `square.end`, also its last text), so the Feed, Live's row and the Map's box never say "failed" for a
+    # run that ran to its end
+    said_end = run_truth.words(res)
+    receipts.node(session, name, "steps", state="done" if res.success else "failed", cost_usd=res.cost_usd, key=key,
+                  does=does, end={"end": said_end, "life": res.state, "success": res.success})
     head = run_truth.head(name, res)
-    body = "\n".join([run_truth.facts_line(res), *runner.receipt(res)])
+    body = "\n".join([run_truth.facts_line(res), *([run_truth.models_line(res)] if run_truth.models_line(res) else []),
+                      *runner.receipt(res)])
     _log_receipt(session, name, res, head)
     return res, head + ("\n" + body if body else "") + "\n\n" + (res.text or "(the workflow handed back nothing)")
 
@@ -200,12 +206,16 @@ def _log_receipt(session, name: str, res, head: str) -> None:
     if log is None or not hasattr(log, "_append"):
         return
     try:
+        from halo_harness.crew import run_truth
         log._append({"type": "receipt", "kind": "workflow", "square": name, "engine": "steps", "status": res.state,
                      "cost_usd": res.cost_usd, "why": res.line, "line": head,
                      # R: the lifecycle (status), the task's outcome, how it is known, success, and the facts
                      "outcome": res.outcome, "verification": res.verification, "success": res.success,
                      "commands": res.commands, "refused": res.refused, "consent": res.consent,
+                     # O2 the end's words; O4 the models its agents ran on, per step who answered the check on which
+                     "words": run_truth.words(res), "models": list(res.models),
                      "steps": [{k: s.get(k) for k in ("n", "name", "state", "rounds", "stop", "cost_usd", "outcome",
-                                                      "verification", "commands", "consented", "refused")} for s in res.steps]})
+                                                      "verification", "commands", "consented", "refused", "checked_by",
+                                                      "unchecked")} for s in res.steps]})
     except Exception:
         pass

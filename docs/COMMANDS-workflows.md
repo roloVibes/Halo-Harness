@@ -27,8 +27,16 @@ halo workflows run my-review "review it" --allow-commands tester   # tester runs
 
 `halo workflows run` says how the run ended, whether its task was done and how that is known
 ([STUDIO-workflows.md](STUDIO-workflows.md#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)),
-and exits **0** for a success, **1** when it did not run to its end or could not start, **2** when it ran to its end and its task is not
-met or not known, **3** when its task is met (or it has no check) but a refused call blocked a step.
+in the receipt's words, and its last line says them again with its exit code (`ran to its end · task: not known ·
+verified: none (its check could not run: 4 commands refused) · not a success · exit 2`). Its exit codes, in the same
+sentences as `halo workflows run --help` and Studio's page:
+
+- **0** a success: it ran to its end, its task was met or it has no check, and no refused call blocked a step
+- **1** it did not run to its end (it failed, stopped at a cap or was stopped by you), or it could not start
+- **2** it ran to its end and its task was not met or is not known; a check that could not run (the commands of the
+  agent that answered it were refused) leaves the task not known, so it gives 2
+- **3** it ran to its end and its task was met or it has no check, but a refused call blocked a step
+
 `--allow-commands` names agents of this workflow that run commands without asking you, for this run only (off by
 default; a name not of the workflow, an agent with no command tool, or the option with no name at all, is an error
 before anything runs); a deny rule,

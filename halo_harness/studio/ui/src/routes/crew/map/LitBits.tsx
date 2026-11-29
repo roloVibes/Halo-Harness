@@ -31,8 +31,9 @@ export function LitRows({ ob, now }: { ob: OvBox; now: number }) {
   const doing = ob.state === "waiting" ? STATE_WORDS.waiting : ob.doing;
   return (
     <span className="mp-lit" data-testid="map-lit">
-      <span className="mp-lit-row mono" data-testid="map-lit-state" data-state={ob.state}>{STATE_WORDS[ob.state]}</span>
-      {ob.state !== "idle" && (ob.doing !== STATE_WORDS[ob.state] || clock) && (
+      {/* 3.6.0.33 O2: a workflow run that ended is said in its end words alone (never "failed" for one that ran to its end) */}
+      <span className="mp-lit-row mono" data-testid="map-lit-state" data-state={ob.state}>{ob.end || STATE_WORDS[ob.state]}</span>
+      {ob.state !== "idle" && !ob.end && (ob.doing !== STATE_WORDS[ob.state] || clock) && (
         <span className="mp-lit-row" data-testid="map-lit-doing" data-clock={clock || undefined}>{doing}{clock ? ` · ${clock}` : ""}</span>
       )}
       {ob.cost > 0 && <span className="mp-lit-row mono mp-muted" data-testid="map-lit-cost">{money(ob.cost)} so far</span>}

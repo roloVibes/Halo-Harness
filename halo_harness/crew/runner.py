@@ -46,6 +46,7 @@ class Call:
     used: dict = field(default_factory=dict)
     facts: list = field(default_factory=list)   # R: [{kind, tool, ran, why}] read from the child's own record (run_truth)
     consented: int = 0                          # R: its command calls allowed by this run's consent
+    model: str = ""                             # O4: the model the agent ran on (its child's row), "" when not known
 
 
 @dataclass
@@ -62,6 +63,7 @@ class Result:
     refused: list = field(default_factory=list)  # [{n, round, agent, tool, why, kind: recovered | blocking}]
     commands: int = 0                           # commands that ran to their end in each step's deciding round
     consent: list = field(default_factory=list)  # the agents this run's command consent names
+    models: list = field(default_factory=list)   # O4: every model its agents ran on (sorted; "" left out)
 
 
 def preflight(wf: dict, resolve: Callable) -> "tuple[list, dict]":
@@ -162,6 +164,7 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             rec["rounds"] = rnd
             calls = _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, rec, say)
             live["rounds"][rnd] = list(calls)
+            _ran_on(res, [c for _n, c in calls])
             hand = T.hand_on(calls)
             failed = [(n, c) for n, c in calls if not c.ok]
             if failed:
@@ -178,6 +181,7 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             last = agents[step["agents"][-1]]
             got = backend.agent(last, T.check_prompt(until, hand, step), step=i, limit_usd=money.left())
             live["rounds"][rnd].append((step["agents"][-1], got))
+            _ran_on(res, [got])
             money.spent += float(got.cost_usd or 0.0)
             rec["cost_usd"] = round(rec["cost_usd"] + float(got.cost_usd or 0.0), 6)
             ans = T.answer(got.text) if got.ok else ""  # "" = neither a yes nor a no: never a quiet no
@@ -242,10 +246,16 @@ def _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, 
     return calls
 
 
+def _ran_on(res: Result, calls: list) -> None:
+    """O4: the models the run's agents ran on, as each call's backend reported it."""
+    res.models = sorted({*res.models, *(str(getattr(c, "model", "") or "") for c in calls)} - {""})
+
+
 def _truth(res: Result) -> dict:
-    """R: what the `end` frame says beside the lifecycle (the Try it record and Studio read it)."""
+    """R: what the `end` frame says beside the lifecycle (the Try it record and Studio read it); O2: `words`, the
+    run's end in the words every surface shows (crew/run_truth.py end_words)."""
     return {"outcome": res.outcome, "verification": res.verification, "success": res.success, "refused": res.refused,
-            "commands": res.commands, "consent": res.consent}
+            "commands": res.commands, "consent": res.consent, "words": truth.words(res), "models": list(res.models)}
 
 
 def _close(res: Result, state: str, line: str, started: float, say, text: str, steps: list) -> Result:
@@ -272,6 +282,9 @@ def receipt(res: Result) -> "list[str]":
             bits.append(who)
             if s.get("rounds", 0) > 1 or s.get("stop"):
                 bits.append(f"{s['rounds']} round(s), {s.get('stop') or 'stopped'}")
+            by = s.get("checked_by") or {}
+            if by.get("model"):  # O4: who answered the check, on which model (an assessment, never more)
+                bits.append(f"its check answered by {by.get('agent')} on {by['model']}")
             bits.extend(truth.step_bits(s))
             bits.append(f"${float(s.get('cost_usd') or 0):.4f}")
         out.append(" · ".join(b for b in bits if b))

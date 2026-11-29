@@ -29,7 +29,9 @@ export type AgentRow = {
   tokens_in?: number | null;
   tokens_out?: number | null;
   /** 3.3.16.0 R3: a square's agent or node (workflows/receipts.py): its name and engine. */
-  square?: { name: string; engine: string; does?: string } | null;
+  square?: { name: string; engine: string; does?: string;
+             /** 3.6.0.33 O2: a step runner's run that ended: its end words (crew/run_truth.py end_words), lifecycle, success */
+             end?: string; life?: string; success?: boolean } | null;
   /** 3.3.16.3: the parent's step that started it (agent_hooks.spawn_of): Live boxes the agents of one step. 3.6.0.5 B3 B6:
    *  `task` the words main gave it ("" when none), `group` the group it is in (crew/groups.py; no name: groupName). */
   spawn?: { step: string; description?: string; lead?: string; task?: string; plan_step?: string;

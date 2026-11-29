@@ -15,10 +15,18 @@ agent of the step in a later round (its check included); else `blocking`. A late
 recovers nothing, and neither does a read-only command (one the engine runs in every mode: `git status` after refused
 tests is not the tests). A command sent to the background only started: it is not one that ran to its end.
 
+A CHECK THAT COULD NOT RUN (3.6.0.33 O1, the owner: "When required verification cannot run, the task outcome is unknown
+unless other sufficient evidence establishes it. A permission denial alone does not prove the implementation failed."):
+when the agent that answered a step's check (yes or no) has, in the round that decided the step, a refused command that
+is blocking, the step's task is `not known` and how it is known is `none`; its record keeps why (`unchecked`: that
+agent, its answer, how many of its commands were refused). A yes given so is not `met`, a no given so is not `not met`.
+A refused change does not do this (a change is not a check). The only "other sufficient evidence" Halo has is a command
+of that agent that ran to its end after the refusal: that is what makes it `recovered`, and then this does not apply.
+
 A run is a success ONLY when it ran to its end, its outcome is met or no check, and no blocking refusal stands (the
 owner: "Determine success from satisfied acceptance criteria, required verification and unresolved blocking
-failures"). `halo workflows run` exits with `exit_code`: 0 a success, 1 it did not run to its end, 2 it ran to its end
-and its outcome is not met or not known, 3 met or no check but a blocking refusal stands.
+failures"). `halo workflows run` exits with `exit_code`; EXIT_MEANINGS says what each code means, in the words every
+surface uses (`words`: how it ended · task: <outcome> · verified: <how that is known> · a success | not a success).
 """
 
 from __future__ import annotations
@@ -135,6 +143,15 @@ def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
     rec["commands"] = sum(1 for _a, c in calls for e in getattr(c, "facts", None) or [] if e["ran"] and e["kind"] == "command")
     rec["consented"] = sum(int(getattr(c, "consented", 0) or 0) for _a, c in calls)
     rec["refused"] = refused
+    rec.pop("unchecked", None)
+    if has_check and verdict is not None and calls:  # the check was asked: it is the last call of the deciding round
+        asked, got = calls[-1]
+        rec["checked_by"] = {"agent": asked, "model": str(getattr(got, "model", "") or "")}
+        n = sum(1 for d in refused if d["round"] == last and d["agent"] == asked and d["kind"] == "blocking"
+                and kind_of(d["tool"]) == "command")
+        if n and verdict in ("met", "not met"):  # O1: its check could not run; the answer stays as it was given
+            rec["outcome"], rec["verification"] = "not known", "none"
+            rec["unchecked"] = {"agent": asked, "answer": "yes" if verdict == "met" else "no", "refused": n}
 
 
 def run_outcome(outcomes: list) -> str:
@@ -168,16 +185,67 @@ def exit_code(res) -> int:
     return 2 if res.outcome in ("not met", "not known") else 3
 
 
+# O3: what each exit code of `halo workflows run` means, written ONCE here (workflows_cli.EXIT_CODES is made from it;
+# docs/COMMANDS-workflows.md and docs/STUDIO-workflows.md carry the same sentences, tests/test_step_runner.py proves it)
+EXIT_MEANINGS = (
+    (0, "a success: it ran to its end, its task was met or it has no check, and no refused call blocked a step"),
+    (1, "it did not run to its end (it failed, stopped at a cap or was stopped by you), or it could not start"),
+    (2, "it ran to its end and its task was not met or is not known; a check that could not run (the commands of the "
+        "agent that answered it were refused) leaves the task not known, so it gives 2"),
+    (3, "it ran to its end and its task was met or it has no check, but a refused call blocked a step"),
+)
+EXIT_CODES = "exit codes: " + "; ".join(f"{c} {m}" for c, m in EXIT_MEANINGS)
+
+
 # -- the words a person reads ---------------------------------------------------------------------------------------
 
 def verdict(res) -> str:
     return "a success" if res.success else "not a success"
 
 
+def _n(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def known_words(verification: str, unchecked) -> str:
+    """How the outcome is known, in words that never read as if something was checked when nothing could be (O1)."""
+    rows = [u for u in unchecked or [] if isinstance(u, dict)]
+    if not rows:
+        return str(verification or "none")
+    cmds = _n(sum(int(u.get("refused") or 0) for u in rows), "command refused", "commands refused")
+    why = "its check could not run" if len(rows) == 1 else f"{len(rows)} checks could not run"
+    return f"{verification or 'none'} ({why}: {cmds})"
+
+
+def end_words(state: str, outcome: str, verification: str, success: bool, unchecked=()) -> str:
+    """O2: THE words of a run's end, wherever it is shown: how it ended · task: <outcome> · verified: <how that is
+    known> · a success | not a success. Every surface takes them from here (the frames and records carry them)."""
+    return (f"{LIFE.get(state, state)} · task: {outcome} · verified: {known_words(verification, unchecked)} · "
+            f"{'a success' if success else 'not a success'}")
+
+
+def words(res) -> str:
+    return end_words(res.state, res.outcome, res.verification, res.success,
+                     [s["unchecked"] for s in res.steps if s.get("unchecked")])
+
+
 def head(name: str, res) -> str:
     """The receipt's first line: the three things apart, the verdict, the cost, the one line."""
-    return (f"crew workflow {name} · ran on the step runner · {LIFE.get(res.state, res.state)} · task: {res.outcome} · "
-            f"verified: {res.verification} · {verdict(res)} · ${res.cost_usd:.4f} -- {res.line}")
+    return f"crew workflow {name} · ran on the step runner · {words(res)} · ${res.cost_usd:.4f} -- {res.line}"
+
+
+def last_line(res) -> str:
+    """The last line `halo workflows run` prints: the same words, and the exit code they give."""
+    return f"{words(res)} · exit {exit_code(res)}"
+
+
+def models_line(res) -> str:
+    """O4: one plain line when every agent of the run ran on one model; '' otherwise."""
+    models = [m for m in getattr(res, "models", None) or [] if m]
+    if len(models) != 1:
+        return ""
+    return (f"every agent of this run ran on {models[0]}: each check's answer is an assessment by an agent on that "
+            "model, not independent evidence")
 
 
 def _refused_words(rows: list) -> str:
@@ -197,6 +265,8 @@ def step_bits(s: dict) -> "list[str]":
     """A step line's task, facts and refused words (crew/runner.py receipt)."""
     out = s.get("outcome") or "no check"
     task = f"task: {out}" + (f", {s.get('verification')}" if out in ("met", "not met") else "")
+    if s.get("unchecked"):  # O1: the step's own words say its check could not run
+        task += f", {known_words(s.get('verification'), [s['unchecked']])}"
     ran = f"commands that ran: {int(s.get('commands') or 0)}"
     if s.get("consented"):
         ran += f" ({int(s['consented'])} under consent)"
@@ -215,10 +285,11 @@ def refused_lines(s: dict) -> "list[str]":
 
 
 def try_line(rec: dict) -> str:
-    """The Try it record's line for a run that ran to its end and is not a success (crew/trial_flow.py)."""
-    out = str(rec.get("outcome") or "not known")
-    why = f"task: {out}" + (f", {rec.get('verification')}" if out in ("met", "not met") else "")
+    """The Try it record's line for a run that ran to its end and is not a success (crew/trial_flow.py): the end
+    frame's own words (O2), then how many refused calls blocked a step."""
+    said = str(rec.get("words") or "") or end_words(
+        str(rec.get("flow_state") or "done"), str(rec.get("outcome") or "not known"),
+        str(rec.get("verification") or "none"), rec.get("success") is True,
+        [s.get("unchecked") for s in rec.get("steps") or [] if isinstance(s, dict) and s.get("unchecked")])
     blocked = sum(1 for d in rec.get("refused") or [] if isinstance(d, dict) and d.get("kind") == "blocking")
-    if blocked:
-        why += f"; {blocked} refused call(s) blocked a step"
-    return f"ran to its end, not a success: {why}"
+    return said + (f"; {blocked} refused call(s) blocked a step" if blocked else "")

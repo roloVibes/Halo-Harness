@@ -93,6 +93,8 @@ export type TryRec = {
   success?: boolean;
   outcome?: string;
   verification?: string;
+  /** 3.6.0.33 O2: the run's end in the words every surface shows (crew/run_truth.py end_words), from its end frame. */
+  words?: string;
 };
 
 export const USES: [string, string, string, string][] = [

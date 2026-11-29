@@ -1105,10 +1105,48 @@ def test_a_read_only_command_after_a_refused_one_recovers_nothing(ctx: Ctx):
         mode_home(rig, "default")
         rc, out, err, seen = run_plans(rig, wf, {"coder": [("Bash", {"command": "python -m pytest -q", "description": "tests"}),
                                                            ("Bash", {"command": "git status", "description": "look"})]})
-        ctx.check(f"the refused tests stay blocking, git status ran, not a success, exit 3; got {rc}\n{out[:1200]}\n{err[-300:]}",
-                  rc == 3 and "task: met · verified: self-reported · not a success" in out
+        # 3.6.0.33 O1 (rewritten to the truth: it read "task: met", exit 3): the coder answered its own check with its
+        # tests refused, so its check could not run: not known, exit 2; the refusal stays blocking
+        ctx.check(f"the refused tests stay blocking, git status ran, not known, exit 2; got {rc}\n{out[:1200]}\n{err[-300:]}",
+                  rc == 2 and "task: not known · verified: none (its check could not run: 1 command refused) · not a success" in out
                   and "commands that ran: 1 · refused: 1 (1 blocking, 0 recovered)" in out
-                  and "  refused (blocking): round 1, coder, Bash: nobody could be asked" in out)
+                  and "  refused (blocking): round 1, coder, Bash: nobody could be asked" in out
+                  and out.rstrip().splitlines()[-1] == "ran to its end · task: not known · verified: none (its check could "
+                                                       "not run: 1 command refused) · not a success · exit 2")
+
+
+@test
+def test_a_testers_answer_with_its_tests_refused_leaves_the_task_not_known(ctx: Ctx):
+    """3.6.0.33 O1, the review's run on the real permission engine: a default home, no consent, a coder step then a
+    tester step with a check; the tester asks for `python -m unittest` four times, every call refused (nobody could be
+    asked), and answers its check -- "No -- the code appears to meet the requirements, but the tests could not run", or
+    a yes. Either way its check could not run: the step's task is not known, verified none, the run exits 2, and the
+    last line says so; the answer is still shown as given. Red on 8c03a0f3: "task: not met · verified: self-reported"
+    for the no, "task: met" and exit 3 for the yes."""
+    from tests.helpers.crew_rig import CrewRig
+    from tests.helpers.mock_openai import SCENARIOS
+    wf = {"format": "workflow/1", "name": "plan-t", "for": "Build the plan, then test it.", "steps": [
+        {"name": "Build", "agents": ["coder"], "gets": "the task", "hands": "what it changed"},
+        {"name": "Test", "agents": ["tester"], "gets": "what it changed", "hands": "the result",
+         "repeat": {"until": "the tests pass", "max": 1}}]}
+    tests4 = [("Bash", {"command": "python -m unittest", "description": "tests"})] * 4
+    for reply, said in (("No -- the code appears to meet the requirements, but the tests could not run", "said no"),
+                        ("Yes: the code meets the requirements", "said yes")):
+        with CrewRig() as rig:
+            mode_home(rig, "default")
+            from halo_harness.workflows_cli import cmd_workflows
+            from tests.test_crew_own_copy import _cli
+            put(rig, "workflow", wf)
+            seen: list = []
+            SCENARIOS["crew-try"] = _plans(seen, {"tester": tests4}, check_reply=reply)
+            rc, out, err = _cli(cmd_workflows, ["run", wf["name"], "Build the plan."], rig.proj)
+            last = out.rstrip().splitlines()[-1] if out.strip() else ""
+            ctx.check(f"{said}: not known, its check could not run (4 commands), exit 2; got {rc} {last!r}\n{out[:1500]}\n{err[-300:]}",
+                      rc == 2 and last == "ran to its end · task: not known · verified: none (its check could not run: 4 "
+                                         "commands refused) · not a success · exit 2"
+                      and f"tester {said} to the check" in out
+                      and "task: not known, none (its check could not run: 4 commands refused)" in out
+                      and "refused: 4 (4 blocking, 0 recovered)" in out)
 
 
 @test

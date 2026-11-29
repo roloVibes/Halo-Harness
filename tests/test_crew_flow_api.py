@@ -337,10 +337,12 @@ def test_the_try_it_record_of_a_run_that_is_not_a_success(ctx: Ctx):
     from halo_harness.crew import trial_flow
     end = {"crew": "end", "state": "done", "line": "ship: 2 step(s) ran to their end", "cost_usd": 0.01, "text": "x",
            "outcome": "not met", "verification": "self-reported", "success": False, "refused": [], "commands": 0, "consent": []}
-    for frame, code, want in ((end, 1, ("failed", "ran to its end, not a success: task: not met, self-reported")),
+    # 3.6.0.33 O2 (rewritten to the truth: the record's words are now the receipt's own, crew/run_truth.py end_words)
+    for frame, code, want in ((end, 1, ("failed", "ran to its end · task: not met · verified: self-reported · not a success")),
                               ({**end, "outcome": "no check", "verification": "none", "refused": [
                                   {"n": 1, "round": 1, "agent": "maker", "tool": "Bash", "why": "nobody could be asked", "kind": "blocking"}]},
-                               1, ("failed", "ran to its end, not a success: task: no check; 1 refused call(s) blocked a step")),
+                               1, ("failed", "ran to its end · task: no check · verified: none · not a success; 1 refused "
+                                             "call(s) blocked a step")),
                               ({**end, "outcome": "met", "success": True}, 0, ("done", ""))):
         rec = {"steps": [], "checks": [], "used": {}, "state": "running", "error": ""}
         trial_flow.fold(json.dumps({"crew": "step", "n": 1, "name": "Make", "state": "done", "outcome": frame["outcome"],
@@ -403,6 +405,84 @@ def test_the_workflow_tools_result_and_the_notification_say_when_a_run_is_not_a_
         ctx.check(f"Run it's end notification is at level error and says not a success (after the one line before step 1), got {got}",
                   len(got) == 2 and got[0].get("level") == "info" and got[0].get("text", "").startswith("Consent for this run: none.")
                   and got[-1].get("level") == "error" and "not a success" in str(got[-1].get("text")))
+
+
+@test
+def test_every_surface_of_a_runs_end_says_the_same_words(ctx: Ctx):
+    """3.6.0.33 O2, the owner: "The feed, receipt, CLI output and exit-code documentation must communicate consistent
+    meanings." For (a) a success, (b) a run that ran to its end whose check could not run (the checker's command refused,
+    O1) and (c) a run that failed, the Workflow tool's result, the session's receipt record, Run it's notification, Live's
+    row (the run's node in the agent tree: what the Feed's last line, Live's row and the Map's box read) and the Try it
+    record built from the end frame all say crew/run_truth.py's words; none says "failed" for a run that ran to its end;
+    only a success is drawn done. O4: the record holds the model each agent ran on and the receipt's one-model line.
+    Red on 8c03a0f3: the node's words were "" (Live read "failed: ..."), the record had no words, (b) read "task: met"."""
+    import json
+    from types import SimpleNamespace
+    from halo_harness.crew import flow_run, run_truth, trial_flow
+    from halo_harness.tools import workflow as W
+    from tests.helpers.workflow_fakes import FakeRuntime, child_row, run_tool
+    want = {"a": "ran to its end · task: met · verified: self-reported · a success",
+            # the checker's step call and its check call each had one command refused: two, both in the deciding round
+            "b": "ran to its end · task: not known · verified: none (its check could not run: 2 commands refused) · not a success",
+            "c": "failed · task: not known · verified: none · not a success"}
+    for case, words in want.items():
+        with CrewRig() as rig:
+            _save(rig, "agent", _agent("maker", "auto"))
+            _save(rig, "agent", _agent("checker", "auto"))
+            _save(rig, "workflow", _wf())
+            rt = FakeRuntime(rig.proj)
+            n = [0]
+            ends: list = []
+
+            def spawn(*, runtime, tool_id, tool_input, tool_name, on_child=None, case=case, n=n):
+                n[0] += 1
+                child = child_row(rt, f"a{n[0]}", cost_usd=0.002, model="or:x/one")
+                if case == "b" and tool_input.get("subagent_type") == "checker":
+                    child.permission_denials = [{"tool_name": "Bash", "reason": "mode 'default' would ask for this Bash "
+                                                                                "call -- no interactive prompt in print mode"}]
+                if on_child:
+                    on_child(child)
+                if case == "c":
+                    return [], SimpleNamespace(content="the upstream refused", is_error=True)
+                return [], SimpleNamespace(content="yes: it holds" if tool_input["prompt"].startswith("A check") else "done it",
+                                           is_error=False)
+            res = run_tool(rt, {"task": "fix the basket", "name": "ship"}, spawn=spawn)
+            head = str(res.content).splitlines()[0]
+            rec = rt.parent.log.receipts()[-1]
+            node = [row for _k, _aid, row in rt.frames if row.get("kind") == "square"][-1]
+            sq = node.get("square") or {}
+            rt.parent.abort = SimpleNamespace(clear=lambda: None, is_set=lambda: False)
+            sess = SimpleNamespace(agent_runtime=rt, abort=rt.parent.abort, cwd=rig.proj, _busy=SimpleNamespace(set=lambda: None),
+                                   status_event=lambda: {"type": "status"}, _end_busy_period=lambda: None)
+            said: list = []
+            old = W.SPAWN
+            W.SPAWN = spawn
+            try:
+                flow_run.pump(sess, {"name": "ship", "task": "fix the basket"}, said.append)
+            finally:
+                W.SPAWN = old
+            note = [(getattr(e, "data", e) or {}) for e in said if getattr(e, "kind", None) == "notification"
+                    or (isinstance(e, dict) and e.get("type") == "notification")][-1]
+            trial = {"steps": [], "checks": [], "used": {}, "state": "running", "error": ""}
+            trial_flow.fold(json.dumps({"crew": "end", "state": rec.get("status"), "line": rec.get("why"), "cost_usd": 0.0,
+                                        "text": "", **{k: rec.get(k) for k in ("outcome", "verification", "success",
+                                                                               "refused", "commands", "words")}}), trial)
+            trial_flow.end_state(trial, 0 if rec.get("success") else 1, False)
+            shown = {"tool result": head, "receipt record": str(rec.get("words")), "notification": str(note.get("text")),
+                     "Live's row (the node's end words)": str(sq.get("end")), "the node's last text": str(node.get("last_text")),
+                     "Try it record": trial["error"] if case != "a" else words}
+            ctx.check(f"({case}) every surface says {words!r}: {shown}", all(words in v for v in shown.values()))
+            ctx.check(f"({case}) drawn done only for a success: node {node.get('state')} {sq.get('success')} {trial['state']}",
+                      (node.get("state") == "done") is (case == "a") and sq.get("success") is (case == "a")
+                      and (trial["state"] == "done") is (case == "a"))
+            ctx.check(f"({case}) no 'failed' for a run that ran to its end: {shown}",
+                      case == "c" or not any("failed" in v for v in shown.values()))
+            if case != "c":
+                ctx.check(f"({case}) the record holds the model each check's agent ran on, the run's models, and the "
+                          f"receipt's one-model line: {rec.get('models')} {[s.get('checked_by') for s in rec.get('steps') or []]}",
+                          rec.get("models") == ["or:x/one"]
+                          and (rec.get("steps") or [{}, {}])[1].get("checked_by") == {"agent": "checker", "model": "or:x/one"}
+                          and run_truth.models_line(SimpleNamespace(models=rec.get("models"))) in str(res.content))
 
 
 @test

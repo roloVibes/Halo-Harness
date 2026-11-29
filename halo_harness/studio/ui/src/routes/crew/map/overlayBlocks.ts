@@ -5,12 +5,13 @@
 // step list's. A step's state is the further of its row's and its frames' (next < working < done | failed), so frames
 // light the rows in order and a row never steps back. Pure: `import type` only (node runs it through overlay.ts).
 import type { StepRow } from "./mapTypes";
-import type { OvEvent, OvMap, OvRow } from "./overlay";
+import type { BoxState, OvEvent, OvMap, OvRow } from "./overlay";
 
 export type BlockLit = {
   box: string | null; // the map box whose workflow is W, else none: the block is drawn under its caller
   caller: string; // the box that called it (the hop to `workflow:{W}`, else its rows' parent's box, else main)
   state: string; // running | done | failed
+  words?: string; // 3.6.0.33 O2: its end frame's words (crew/run_truth.py end_words) once it ended
   steps: StepRow[];
   off: boolean | null; // the verdict of the hop that started it (null: no hop seen)
 };
@@ -73,7 +74,10 @@ export function blocksOf(m: OvMap, rows: OvRow[], events: OvEvent[], boxOf: (aid
       const s = at(b, Number(d.n) || 0);
       if (d.name && !s.agent) s.agent = str(d.name);
       s.state = further(s.state, "working");
-    } else if (d.kind === "end") b.state = d.success === false ? "failed" : str(d.state) || "done"; // R: done only for a success
+    } else if (d.kind === "end") { // R: done only for a success; O2: said in the end frame's words
+      b.state = d.success === false ? "failed" : str(d.state) || "done";
+      if (d.words) b.words = str(d.words);
+    }
   }
   for (const r of rows) {
     const w = str(r.crew?.workflow);
@@ -91,6 +95,14 @@ export function blocksOf(m: OvMap, rows: OvRow[], events: OvEvent[], boxOf: (aid
     if (b.state === "running" && b.steps.length && b.steps.every((s) => s.state === "done")) b.state = "done";
   }
   return out;
+}
+
+/** 3.6.0.33 O2: a box whose workflow run ended (its node's `square.end`, crew/run_truth.py end_words): drawn done only
+ *  for a success, said in those words alone; a box still at work keeps its state and has no end words. */
+export function runEnd(rs: OvRow[], state: BoxState): { state: BoxState; end: string } {
+  if (state === "working" || state === "waiting") return { state, end: "" };
+  const run = [...rs].reverse().find((r) => r.square?.end && ["done", "failed", "stopped"].includes(str(r.state)));
+  return run ? { state: run.square?.success ? "done" : "failed", end: str(run.square?.end) } : { state, end: "" };
 }
 
 /** The step a running block is on (its first working step), for its head "workflow {W} · step {i} of {n}". */

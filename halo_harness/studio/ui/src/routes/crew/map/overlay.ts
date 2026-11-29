@@ -15,19 +15,19 @@
 // those claim is a helper made up for the task, under the box its parent row belongs to; a row whose parent belongs to
 // no box (or a tag naming a box the map no longer has) is a stranger: the strip shows it, tagged.
 
-import { blocksOf, str, type BlockLit } from "./overlayBlocks";
+import { blocksOf, runEnd, str, type BlockLit } from "./overlayBlocks";
 import { toolWords } from "./truthToolWords";
 
 export type OvRow = {
   agent_id: string; parent?: string | null; name?: string | null; role?: string | null; state?: string | null; cost_usd?: number | null;
   current?: string | null; task?: string | null; model?: string | null; kind?: string | null;
   crew?: { map?: string; box?: string; line?: string; made_up?: boolean; workflow?: string; step?: number; agent?: string; saved?: boolean } | null;
-  square?: { name?: string } | null;
+  square?: { name?: string; end?: string; success?: boolean } | null;
 };
 export type OvEvent = { event: string; data: Record<string, unknown> };
 export type OvMap = { boxes: { id: string; agent?: string | string[]; workflow?: string }[]; lines: { from: string; to: string }[] };
 export type BoxState = "working" | "waiting" | "done" | "failed" | "idle";
-export type OvBox = { state: BoxState; doing: string; cost: number; agents: string[]; models: string[] };
+export type OvBox = { state: BoxState; doing: string; cost: number; agents: string[]; models: string[]; end?: string }; // end: O2 runEnd
 export type Pulse = { from: string; to: string; task: string; t: number; background: boolean };
 export type LineLit = { t: number; task: string; why: string; background: boolean; running: boolean; skipped: string };
 /** `parent`: the agent that started it (R4b: a helper started by a helper is counted "+N under it", not drawn). */
@@ -186,9 +186,9 @@ export function overlay(m: OvMap, rows: OvRow[], events: OvEvent[], now: number,
   for (const id of ["main", ...m.boxes.map((b) => b.id)]) {
     const rs = groups.get(id) || [];
     const own = id === "main" ? rs.filter((r) => r.agent_id === "main") : rs;
-    const state = id === "main" ? (stateOf(own) === "idle" ? "working" : stateOf(own)) : stateOf(rs);
-    boxes[id] = { state, doing: doingOf(own, state), cost: spent(rs, rows), agents: rs.map((r) => r.agent_id),
-                  models: [...new Set(rs.map((r) => str(r.model)).filter(Boolean))] };
+    const { state, end } = id === "main" ? { state: stateOf(own) === "idle" ? "working" as BoxState : stateOf(own), end: "" } : runEnd(rs, stateOf(rs)); // O2
+    boxes[id] = { state, doing: end || doingOf(own, state), cost: spent(rs, rows), agents: rs.map((r) => r.agent_id),
+                  models: [...new Set(rs.map((r) => str(r.model)).filter(Boolean))], ...(end ? { end } : {}) };
   }
   const lines: Record<string, LineLit> = {};
   const pulses: Pulse[] = [], gone = new Set<string>(), off = new Map<string, OffHop>();

@@ -211,7 +211,9 @@ def test_a_workflow_box_whose_task_is_met_but_a_refusal_blocks_is_an_error(ctx: 
             if 'A check after the step "' in prompt:
                 return [], ToolResult("<task_result>yes: the tests pass</task_result>")
             child = FakeChild(f"a{len(calls)}")
-            child.permission_denials = [{"tool_name": "Bash", "reason": "mode 'default' would ask for this Bash call "
+            # 3.6.0.33 O1: a refused CHANGE (rewritten from a refused Bash call: a refused command of the agent that
+            # answered the check now leaves the task not known, which no longer drives "met but blocking")
+            child.permission_denials = [{"tool_name": "Edit", "reason": "mode 'default' would ask for this Edit call "
                                                                          "-- no interactive prompt in print mode"}]
             if on_child is not None:
                 on_child(child)

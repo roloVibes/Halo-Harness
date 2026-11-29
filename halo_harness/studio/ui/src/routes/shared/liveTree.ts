@@ -21,6 +21,7 @@ import { loadTail } from "../fleet/streams";
 import type { AgentKey, Entry } from "../fleet/types";
 import { onEvent } from "../../lib/events";
 import { addLine, addSteer, fromEntry, live, startLive, talkedBack } from "./liveFeed";
+import { endWords as squareEnd } from "../crew/live/nowWords";
 import { onTalk } from "./liveTalk";
 import { onThink } from "./liveThink";
 
@@ -56,6 +57,8 @@ function onTree(): void {
       // 3.1.9.0 R2: an `auto` member's line says what it runs on and why ("main spawned coder on <model>: <reason>")
       const why = r.a.model_reason ? ` ${r.a.role || nameOf(r.a)} on ${r.a.model || "main's model"}: ${r.a.model_reason}` : parent ? " it" : "";
       addLine({ key: r.key, kind: "spawn", ts: now, text: `${who}${why}${r.a.task ? (r.a.model_reason ? " · " : ": ") + r.a.task : ""}` });
+    } else if (was && squareEnd(r.a)) { // 3.6.0.33 O2: a workflow run's lane ends with the run's end words
+      addLine({ key: r.key, kind: r.a.square?.life === "failed" ? "error" : "state", ts: now, text: squareEnd(r.a).slice(0, 300), state: st });
     } else if (st === "done" && was) {
       const said = live.get().lines.slice(-60).some((l) => l.key === r.key && l.kind === "output");
       if (!said && !talkedBack(r.key)) addLine({ key: r.key, kind: "output", ts: now, text: String(r.a.last_text || "done"), state: "done" });

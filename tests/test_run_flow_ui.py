@@ -190,6 +190,54 @@ console.log(JSON.stringify({{no: M.blocksOf(m, [], ev(false), () => '').ship.sta
     ctx.check(f"not a success: failed; a success: done, got {got}", got == {"no": "failed", "yes": "done"})
 
 
+WORDS_ABC = {"a": ("done", "done", True, "ran to its end · task: met · verified: self-reported · a success"),
+             "b": ("failed", "done", False, "ran to its end · task: not known · verified: none (its check could not run: 4 "
+                                            "commands refused) · not a success"),
+             "c": ("failed", "failed", False, "failed · task: not known · verified: none · not a success")}
+
+
+@test
+def test_the_feed_lives_row_and_the_maps_box_say_the_runs_end_words(ctx: Ctx):
+    """3.6.0.33 O2: the run's node in the agent tree carries `square.end` (crew/runner_session.py, run_truth.end_words);
+    for (a) a success, (b) a run that ran to its end whose check could not run and (c) a run that failed: Live's row
+    (nowWords.ts nowText), the Feed's last line for the lane (liveTree.ts, through nowWords.ts endWords), the Map's box
+    (overlay.ts: its state row and its hover's now), the drawing's block (overlayBlocks.ts `words`, from the end frame)
+    and the Try it head (runTruth.ts runWord) all say those words; only (a) is drawn done; none says "failed" for (b).
+    Red on 8c03a0f3: Live's row read "failed: ...", the Map's box "done" (its children's rows) with no words."""
+    from tests.helpers import node_ts
+    uri = lambda p: json.dumps((SRC / "routes" / p).resolve().as_uri())  # noqa: E731
+    got = node_ts.run(f"""const N = await import({uri("crew/live/nowWords.ts")});
+const O = await import({uri("crew/map/overlay.ts")});
+const R = await import({uri("crew/flows/runTruth.ts")});
+const cases = {json.dumps(WORDS_ABC)};
+const out = {{}};
+for (const [k, [state, life, success, end]] of Object.entries(cases)) {{
+  const node = {{agent_id: 'sq-1', parent: 'main', name: 'ship', kind: 'square', state, last_text: end,
+                square: {{name: 'ship', engine: 'steps', end, life, success}}}};
+  const kid = {{agent_id: 'a1', parent: 'sq-1', name: 'maker', state: 'done', crew: {{workflow: 'ship', step: 1, agent: 'maker'}}}};
+  const m = {{boxes: [{{id: 'b1', workflow: 'ship'}}], lines: []}};
+  const ev = [{{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'end', state: life, success, words: end}}}}];
+  const ov = O.overlay(m, [node, kid], ev, 0);
+  out[k] = {{live: N.nowText(node), feed: N.endWords(node), box: ov.boxes.b1.end, doing: ov.boxes.b1.doing,
+             drawn: ov.boxes.b1.state, block: ov.blocks.ship.words, tryit: R.runWord({{state, flow_state: life, success, words: end}}),
+             running: N.endWords({{...node, state: 'running'}})}};
+}}
+console.log(JSON.stringify(out));""")
+    for k, (state, life, success, end) in WORDS_ABC.items():
+        g = got.get(k) or {}
+        shown = {n: g.get(n) for n in ("live", "feed", "box", "doing", "block", "tryit")}
+        ctx.check(f"({k}) every view says {end!r}: {shown}", all(v == end for v in shown.values()))
+        ctx.check(f"({k}) drawn done only for a success: {g.get('drawn')}", (g.get("drawn") == "done") is success)
+        ctx.check(f"({k}) a run under way has no end words yet", g.get("running") == "")
+    src = {p: (SRC / "routes" / p).read_text(encoding="utf-8") for p in
+           ("shared/liveTree.ts", "crew/map/LitBits.tsx", "crew/map/MapBox.tsx", "session/LiveRows.tsx", "session/DownBox.tsx")}
+    ctx.check("the Feed's lane line, the Map box's state row and title, the Feed tag's hover and the drawing's hover "
+              "read the end words",
+              "squareEnd(r.a).slice(0, 300)" in src["shared/liveTree.ts"] and "{ob.end || STATE_WORDS[ob.state]}" in src["crew/map/LitBits.tsx"]
+              and "ob?.end || STATE_WORDS[state]" in src["crew/map/MapBox.tsx"] and "who.said || who.state" in src["session/LiveRows.tsx"]
+              and "blk?.words || ob?.end || STATE_WORDS[st]" in src["session/DownBox.tsx"])
+
+
 @test
 def test_the_workflows_form_draws_with_its_band(ctx: Ctx):
     """Batch 2 repair (the checker's second finding): the band ("What it costs and writes" above Try it, and the estimate

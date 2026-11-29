@@ -404,10 +404,12 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
          [(1, "Bash", "recovered")], True, 0),
         ("it ran in the check after the step's refusal", 1, lambda n, c: [ran("Bash")] if c else [no("Bash")],
          [(1, "Bash", "recovered")], True, 0),
+        # 3.6.0.33 O1: a blocking refused command of the agent that answered the check, in the deciding round, leaves the
+        # task not known (rewritten from exit 3: its yes is not met), so these three exit 2
         ("only a change ran after a refused command", 1, lambda n, c: [no("Bash"), ran("Edit")] if not c else [],
-         [(1, "Bash", "blocking")], False, 3),
+         [(1, "Bash", "blocking")], False, 2),
         ("nothing ran after it", 1, lambda n, c: [ran("Bash"), no("Bash", "a rule refuses it")] if not c else [],
-         [(1, "Bash", "blocking")], False, 3),
+         [(1, "Bash", "blocking")], False, 2),
         ("a refused change, a change after it", 1, lambda n, c: [no("Write"), ran("Edit")] if not c else [],
          [(1, "Write", "recovered")], True, 0),
         # the repair after the check (R-N2): a later round that ran nothing of the kind does not recover it
@@ -419,7 +421,7 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
          [(1, "Bash", "recovered")], True, 0),
         # the second check (R2-M3): a command that runs in every mode (read-only) is not the refused thing happening
         ("only a read-only command ran after it", 1, lambda n, c: [no("Bash"), ran("Bash", ro=True)] if not c else [],
-         [(1, "Bash", "blocking")], False, 3),
+         [(1, "Bash", "blocking")], False, 2),
         ("only a read-only command ran in a later round", 2,
          lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash", ro=True)] if not c else [],
          [(1, "Bash", "blocking")], False, 3),        # a command after a refused CHANGE recovers nothing: Halo cannot know the command made that change. (For one
@@ -498,15 +500,164 @@ def test_the_receipts_words_for_each_case(ctx: Ctx):
             '("the tests pass") · task: met, self-reported · commands that ran: 1 · refused: 1 (0 blocking, 1 recovered) · $0.0400',
             "  refused (recovered): round 1, implementer, Bash: nobody could be asked"]
     ctx.check(f"a success with a recovered refusal, got {got}", got == want)
+    # 3.6.0.33 O1 (rewritten to the truth: it read "task: not met, self-reported"): the agent that said no had its
+    # command refused in that round, so its check could not run; the no is still shown as it was given
     res, _seen = _run(_check_wf(most=1), Scripted(_answers(facts=lambda n, c: [no("Bash", "a rule refuses it")] if not c else [])))
     got = [T.head("ship-a-fix", res), T.facts_line(res), *receipt(res)]
-    want = ["crew workflow ship-a-fix · ran on the step runner · ran to its end · task: not met · verified: self-reported · "
-            "not a success · $0.0200 -- ship-a-fix: 1 step(s) ran to their end",
+    want = ["crew workflow ship-a-fix · ran on the step runner · ran to its end · task: not known · verified: none (its "
+            "check could not run: 1 command refused) · not a success · $0.0200 -- ship-a-fix: 1 step(s) ran to their end",
             "commands that ran: 0 · refused: 1 (1 blocking, 0 recovered)",
-            'step 1 Make it: ran to its end · implementer · 1 round(s), implementer said no to the '
-            'check ("the tests pass") · task: not met, self-reported · commands that ran: 0 · refused: 1 (1 blocking, 0 recovered) · $0.0200',
+            'step 1 Make it: ran to its end · implementer · 1 round(s), implementer said no to the check ("the tests '
+            'pass") · task: not known, none (its check could not run: 1 command refused) · commands that ran: 0 · '
+            'refused: 1 (1 blocking, 0 recovered) · $0.0200',
             "  refused (blocking): round 1, implementer, Bash: a rule refuses it"]
-    ctx.check(f"not met with a blocking refusal, got {got}", got == want)
+    ctx.check(f"a no given with its command refused: not known, its check could not run, got {got}", got == want)
+    ctx.check(f"the exit code is 2, got {T.exit_code(res)}", T.exit_code(res) == 2)
+
+
+def _two(most: int = 1) -> dict:
+    """A step of two side by side (implementer, then tester: the check is asked of the tester, the last)."""
+    return _wf([{"name": "Make it", "agents": ["implementer", "tester"], "gets": "the task", "hands": "the diff",
+                 "repeat": {"until": "the tests pass", "max": most}}])
+
+
+def _by(facts: dict, yes: bool = True, models: "dict | None" = None):
+    """`facts[(agent, round, is_check)]` -> the facts of that call; the check answers yes or no; `models[agent]`."""
+    from halo_harness.crew.runner import Call
+    rounds: dict = {}
+
+    def script(name, prompt, n):
+        check = prompt.startswith("A check after")
+        if not check:
+            rounds[name] = rounds.get(name, 0) + 1
+        f = list(facts.get((name, rounds.get(name, 1), check)) or [])
+        return Call(text=("yes: holds" if yes else "No, the tests could not run") if check else f"{name} did it",
+                    facts=f, model=(models or {}).get(name, ""))
+    return script
+
+
+@test
+def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx):
+    """3.6.0.33 O1, the owner: "When required verification cannot run, the task outcome is unknown unless other
+    sufficient evidence establishes it. A permission denial alone does not prove the implementation failed." The agent
+    that answered a step's check (yes OR no) had a refused command in the round that decided the step, and it stayed
+    blocking: the task is `not known`, verified `none`, the record says why (`unchecked`: the agent, its answer, how
+    many commands), the answer still shown as given; the run exits 2 (a yes used to give 3, a no read `not met`).
+    Wrong builds caught: only a no turned not known; a refused CHANGE turning it (a change is not a check); a refusal
+    of ANOTHER agent of the step turning it; a refusal in an earlier round turning it; a recovered refusal turning it;
+    a refusal counted in the check call itself missed."""
+    from halo_harness.crew import run_truth as T
+    cases = [  # (name, workflow, facts, yes, outcome, verification, unchecked, exit)
+        ("the tester said no, its unittest refused four times", _two(),
+         {("tester", 1, False): [no("Bash")] * 4}, False, "not known", "none",
+         {"agent": "tester", "answer": "no", "refused": 4}, 2),
+        ("the tester said yes, its command refused", _two(), {("tester", 1, False): [no("Bash")]}, True, "not known",
+         "none", {"agent": "tester", "answer": "yes", "refused": 1}, 2),
+        ("refused in the check call itself", _two(), {("tester", 1, True): [no("PowerShell")]}, True, "not known",
+         "none", {"agent": "tester", "answer": "yes", "refused": 1}, 2),
+        ("only the OTHER agent's command was refused", _two(), {("implementer", 1, False): [no("Bash")]}, True, "met",
+         "self-reported", None, 3),
+        ("only a change of the tester was refused", _two(), {("tester", 1, False): [no("Edit")]}, True, "met",
+         "self-reported", None, 3),
+        ("the refused command recovered by its own later command", _two(),
+         {("tester", 1, False): [no("Bash"), ran("Bash")]}, True, "met", "self-reported", None, 0),
+        ("refused in round 1, the deciding round 2 clean", _two(most=2), {("tester", 1, False): [no("Bash")]}, None,
+         "met", "self-reported", None, 3),
+    ]
+    for name, wf, facts, yes, out, ver, why, code in cases:
+        if yes is None:  # round 1's check says no, round 2's yes
+            seen = {"checks": 0}
+            base = _by(facts, True)
+
+            def script(n_, p_, k_, base=base, seen=seen, facts=facts):
+                c = base(n_, p_, k_)
+                if p_.startswith("A check after"):
+                    seen["checks"] += 1
+                    c.text = "no: not yet" if seen["checks"] == 1 else "yes: holds"
+                return c
+        else:
+            script = _by(facts, yes)
+        res, _seen = _run(wf, Scripted(script))
+        s = res.steps[0]
+        got = (s["outcome"], s["verification"], s.get("unchecked"), T.exit_code(res))
+        ctx.check(f"{name}: want {(out, ver, why, code)}, got {got} ({s.get('stop')})", got == (out, ver, why, code))
+        ctx.check(f"{name}: the answer is still shown as it was given, got {s.get('stop')!r}",
+                  ("said yes" in s["stop"]) if yes is not False else ("said no" in s["stop"]))
+        if why:
+            ctx.check(f"{name}: the run's words say its check could not run, never as if checked: {T.words(res)!r}",
+                      T.words(res) == f"ran to its end · task: not known · verified: none (its check could not run: "
+                                      f"{why['refused']} command{'s' if why['refused'] != 1 else ''} refused) · not a success")
+    ctx.check("two checks that could not run are counted together",
+              T.known_words("none", [{"refused": 1}, {"refused": 3}]) == "none (2 checks could not run: 4 commands refused)")
+
+
+@test
+def test_the_three_parts_in_one_set_of_words_and_the_exit_codes_written_once(ctx: Ctx):
+    """3.6.0.33 O2 + O3, the owner: "The feed, receipt, CLI output and exit-code documentation must communicate
+    consistent meanings." The receipt's head, the last line `halo workflows run` prints and the end frame (which
+    Studio's Feed, Live's row, the Map's box and the Try it record read) carry ONE function's words for (a) a success,
+    (b) a run that ran to its end with its check unable to run, (c) a run that failed; none says "failed" for a run
+    that ran to its end. The exit codes' meanings are written once (run_truth.EXIT_MEANINGS): workflows_cli.EXIT_CODES
+    is made from them and docs/COMMANDS-workflows.md and docs/STUDIO-workflows.md carry each sentence word for word,
+    the one for 2 naming a check that could not run."""
+    from halo_harness.crew import run_truth as T
+    from halo_harness import workflows_cli
+    want = {"a": ("ran to its end · task: met · verified: self-reported · a success", 0),
+            "b": ("ran to its end · task: not known · verified: none (its check could not run: 4 commands refused) · "
+                  "not a success", 2),
+            "c": ("failed · task: not known · verified: none · not a success", 1)}
+    runs = {"a": Scripted(_answers(yes_at=1)),
+            "b": Scripted(_answers(yes_at=1, facts=lambda n, c: [no("Bash")] * 4 if not c else [])),
+            "c": Scripted(_answers(step_ok=False))}
+    for k, fake in runs.items():
+        res, seen = _run(_check_wf(most=1), fake)
+        end = [d for kind, d in seen if kind == "end"][-1]
+        words, code = want[k]
+        shown = {"receipt head": T.head("ship-a-fix", res), "last line": T.last_line(res), "end frame": end.get("words")}
+        ctx.check(f"({k}) every surface says {words!r}: {shown}",
+                  all(words in v for v in shown.values()) and T.last_line(res) == f"{words} · exit {code}"
+                  and T.exit_code(res) == code)
+        ctx.check(f"({k}) no word 'failed' for a run that ran to its end: {shown}",
+                  res.state != "done" or not any("failed" in v for v in shown.values()))
+    ctx.check("workflows_cli.EXIT_CODES is run_truth's", workflows_cli.EXIT_CODES == T.EXIT_CODES)
+    ctx.check("the meaning of 2 names a check that could not run", "check that could not run" in dict(T.EXIT_MEANINGS)[2])
+    root = Path(__file__).resolve().parent.parent
+    for page in ("docs/COMMANDS-workflows.md", "docs/STUDIO-workflows.md"):
+        text = " ".join((root / page).read_text(encoding="utf-8").split())
+        miss = [c for c, m in T.EXIT_MEANINGS if f"**{c}** {m}" not in text]
+        ctx.check(f"{page} carries each exit code's sentence word for word, missing {miss}", not miss)
+
+
+@test
+def test_the_record_names_who_answered_each_check_and_on_which_model(ctx: Ctx):
+    """3.6.0.33 O4, the owner: "Keep same-model agent review distinct from independent mechanical verification. A
+    second agent using the same model is a separate assessment, not necessarily independent evidence." Each step's
+    record holds the agent that answered its check and the model it ran on, the run the set of its agents' models; the
+    receipt says in one plain line when they all ran on one model; the answer's word stays `self-reported`; nothing
+    calls it independent, verified by another, or mechanical. Wrong builds caught: the model left out; the line on a
+    run of two models; a new kind of verification made."""
+    from halo_harness.crew import run_truth as T
+    from halo_harness.crew.runner import receipt
+    one = {"implementer": "or:x/one", "tester": "or:x/one"}
+    res, seen = _run(_two(), Scripted(_by({}, True, one)))
+    s = res.steps[0]
+    ctx.check(f"the step names the tester on its model, the run its one model: {s.get('checked_by')} {res.models}",
+              s.get("checked_by") == {"agent": "tester", "model": "or:x/one"} and res.models == ["or:x/one"]
+              and [d for k, d in seen if k == "end"][-1].get("models") == ["or:x/one"])
+    line = T.models_line(res)
+    ctx.check(f"one plain line: every agent ran on one model, each check an assessment, not independent evidence: {line!r}",
+              line == "every agent of this run ran on or:x/one: each check's answer is an assessment by an agent on "
+                      "that model, not independent evidence")
+    ctx.check(f"the step line names who answered and on which model: {receipt(res)}",
+              "its check answered by tester on or:x/one" in receipt(res)[0] and "task: met, self-reported" in receipt(res)[0])
+    ctx.check("the answer's word stays self-reported; no new kind", s["verification"] == "self-reported"
+              and T.VERIFICATIONS == ("self-reported", "separate execution", "cross-model", "mechanical", "human", "none"))
+    res, _seen = _run(_two(), Scripted(_by({}, True, {"implementer": "or:x/one", "tester": "or:x/two"})))
+    ctx.check(f"two models: no such line, both kept: {res.models} {T.models_line(res)!r}",
+              res.models == ["or:x/one", "or:x/two"] and T.models_line(res) == "")
+    said = " ".join([T.head("w", res), T.facts_line(res), *receipt(res), T.models_line(res)]).lower()
+    ctx.check(f"nothing printed calls the answer independent, verified by another or mechanical: {said[:300]}",
+              not any(w in said for w in ("independent", "verified by", "mechanical")))
 
 
 @test

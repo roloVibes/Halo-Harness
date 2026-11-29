@@ -41,7 +41,7 @@ function lines(b: PlacedDown, L: Lit, feeding: RoutedDown[], built: number | nul
   const steps = b.block ? (blk?.steps.length ? blk.steps : b.block.steps) : [];
   const children = b.block ? steps.map((s) => stepRow(s.n, s.step, s.agent, s.model, s.state)) : (L.ov?.kids[b.id] || []).map(kidText);
   const [first, ...more] = feeding;
-  return hoverLines({ name: b.name, workflow: b.block?.workflow || null, model, state: STATE_WORDS[st], when: first ? whenWords(first.when) : "",
+  return hoverLines({ name: b.name, workflow: b.block?.workflow || null, model, state: blk?.words || ob?.end || STATE_WORDS[st], when: first ? whenWords(first.when) : "",
     source: first?.from || "", more: more.map((l) => [whenWords(l.when), l.from]), children, built });
 }
 
@@ -75,7 +75,7 @@ function OneBox({ b, L, sid, lines: all, built = null, pick, live, sel }: Props)
     <div className={loose ? "mp-box mp-block-box" : "mp-box"} data-lit={L.unlit ? undefined : "live"} data-state={st} data-helper={helper} data-kind={b.kind}
          data-new={b.isNew || built ? "" : undefined} data-workflow={b.block?.workflow} data-selected={sel ? "" : undefined}
          data-waited={waited ? "" : undefined} data-hold={b.main && L.groups ? "" : undefined}
-         data-testid={live ? (loose ? "live-block" : "live-box") : loose ? "session-map-block" : "session-lit-box"} data-box={b.id} data-map-box={live ? b.id : undefined} title={!b.block && hv.titles ? `${b.name}: ${STATE_WORDS[st]}` : undefined}
+         data-testid={live ? (loose ? "live-block" : "live-box") : loose ? "session-map-block" : "session-lit-box"} data-box={b.id} data-map-box={live ? b.id : undefined} title={!b.block && hv.titles ? `${b.name}: ${L.ov?.boxes[b.id]?.end || STATE_WORDS[st]}` : undefined}
          style={{ position: "absolute", left: b.x, top: b.y, width: b.w, height: b.h }} {...hv.props} onClick={click}
          tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) (e.preventDefault(), e.currentTarget.click()); }}>
       <LitFace b={b} ov={L.ov} sid={sid} tag={built ? newTag(built) : undefined} bare={!!L.groups} w={b.w}

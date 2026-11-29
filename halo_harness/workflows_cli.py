@@ -13,10 +13,9 @@ of squares before).
                                                 runs it here, for real, on the step runner (each step's agents as
                                                 children of a session on your default model); --allow-commands
                                                 coder,tester lets those agents of this workflow run commands
-                                                without asking, for this run only (off by default); exits 0 for a
-                                                success, 1 when it did not run to its end, 2 when it ran to its end
-                                                and its task was not met or is not known, 3 when its task was met (or
-                                                it has no check) but a refused call blocked a step
+                                                without asking, for this run only (off by default); its last line
+                                                says how it ended, the task's outcome and how that is known, and the
+                                                exit code: EXIT_CODES (crew/run_truth.py EXIT_MEANINGS) says each
 
 `enable`, `disable` and `when` went with the board: when main hands a workflow work is the map's line (halo maps,
 Studio's Agents -> 3 · Map).
@@ -28,9 +27,7 @@ import argparse
 import sys
 from pathlib import Path
 
-EXIT_CODES = ("exit codes: 0 a success (it ran to its end, its task was met or it has no check, and no refused call "
-              "blocked a step); 1 it did not run to its end, or could not start; 2 it ran to its end and its task was "
-              "not met or is not known; 3 its task was met or it has no check, but a refused call blocked a step")
+from halo_harness.crew.run_truth import EXIT_CODES  # noqa: E402  O3: written once, in crew/run_truth.py
 BLANK = {"format": "workflow/1", "for": "Say in one sentence what it is for.",
          "steps": [{"name": "Do it", "agents": ["coder"], "gets": "the task", "hands": "what it did"}]}
 
@@ -92,8 +89,9 @@ def _run_here(wf: dict, request: str, cwd: Path, allow=()) -> int:
     finally:
         session.close_runtimes()
     print(text)
-    from halo_harness.crew.run_truth import exit_code
-    return exit_code(res)  # R: 0 a success, 1 did not run to its end, 2 task not met / not known, 3 a blocking refusal
+    from halo_harness.crew.run_truth import exit_code, last_line
+    print(last_line(res))  # O2: the last line says the run's end in the receipt's words, and its exit code
+    return exit_code(res)  # EXIT_CODES says what each one means
 
 
 def cmd_workflows(argv) -> int:
