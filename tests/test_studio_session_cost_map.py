@@ -192,10 +192,10 @@ def test_the_model_row_says_what_a_switch_changes_before_the_pick(ctx: Ctx):
     ctx.check(f"the preview slot is there from the first draw, three lines high, got {got.get('slot_first')}",
               bool(got.get("slot_first")) and got["slot_first"][1] >= 54 and "rest the pointer on a model" in got["slot_first"][0])
     t = (got.get("targets") or [""])[0]
-    ctx.check(f"two models to switch to, got {got.get('targets')} of {got.get('rows')} rows", len(got.get("targets") or []) == 2)
+    ctx.check(f"two models to switch to, got {got.get('targets')} of {got.get('refs')} (now {got.get('now')!r})", len(got.get("targets") or []) == 2)
     ctx.check(f"a moving pointer asks nothing, got {got.get('moving_asked')}", got.get("moving_asked") == 0)
     pv = str(got.get("preview") or "")
-    ctx.check(f"resting on a row: what the switch changes and the price beside today's, got {pv!r}",
+    ctx.check(f"resting on a row: what the switch changes and the price beside today's, got {pv!r} {got.get('slot_text')} asked {got.get('rest_asked')}",
               pv.startswith(f"switching to {t}: ") and f"on {t}: " in pv and "price: " in pv and " · now: " in pv)
     ctx.check(f"one request for it, got {got.get('rest_asked')}", got.get("rest_asked") == 1)
     ctx.check("no row moved while it landed, and the slot kept its room",

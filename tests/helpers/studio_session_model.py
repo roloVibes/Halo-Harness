@@ -18,7 +18,7 @@ from tests.helpers.session_rig import wait_for
 
 ROWS = "[...document.querySelectorAll('[data-testid=\"model-select-dialog\"] [data-testid=\"session-model-row\"]')]"
 SLOT = "document.querySelector('[data-testid=\"session-model-rest\"]')"
-COUNT = "window.__m33_previews"
+COUNT = "performance.getEntriesByType('resource').filter((e) => e.name.includes('agent-model/preview')).length"
 
 
 def _seen(c, expr: str, timeout: float):
@@ -33,39 +33,73 @@ def _row(i: int) -> str:
 
 
 def _rest_on(c, i: int) -> None:
-    """The pointer onto row `i` (two moves: the picker takes the highlight only from a pointer that moves), then still."""
+    """The pointer onto row `i` (two moves: the picker takes the highlight only from a pointer that moves), then still.
+    A row out of the list's sight is scrolled to first, as a person would."""
+    c.js(f"{_row(i)}.scrollIntoView({{block: 'nearest'}}), 1")
     x, y, w, h = c.rect(_row(i))
     c.mouse("mouseMoved", x + w / 2 - 3, y + h / 2)
     c.mouse("mouseMoved", x + w / 2, y + h / 2)
 
 
+FAKE = {"fakeco/m33-alpha": (3.0, 15.0, 131072), "fakeco/m33-beta": (0.5, 1.5, 65536)}  # in, out per M; window
+
+
+def _seed(rig) -> None:
+    """Two OpenRouter rows in this home's catalog (never a real provider: no turn runs on them; the rig's own home)."""
+    import json
+    from halo_harness.theme import set_config_value
+    path = rig.state / "models.json"
+    rows = json.loads(path.read_text("utf-8")) if path.is_file() else {}
+    rows.update({k: {"context_length": w, "pricing": {"prompt": f"{i / 1e6:.10f}", "completion": f"{o / 1e6:.10f}"}}
+                 for k, (i, o, w) in FAKE.items()})
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    set_config_value("providers.openrouter.enabled", True)
+
+
 def model_row(c, rig) -> dict:
+    import os
+    saved = os.environ.get("BRIDGE_OPENROUTER_BASE_URL")
+    os.environ["BRIDGE_OPENROUTER_BASE_URL"] = rig.mock.base_url  # the model switched to resolves to the rig's mock
+    try:
+        return _model_row(c, rig)
+    finally:
+        if saved is None:
+            os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+        else:
+            os.environ["BRIDGE_OPENROUTER_BASE_URL"] = saved
+
+
+def _model_row(c, rig) -> dict:
     out: dict = {}
     for gate in ("a", "b"):
         rig.release(gate)
     out["idle"] = bool(wait_for(lambda: not rig.session.busy and "idle", 90, 0.2))
+    _seed(rig)
+    c.go("about:blank")  # a fresh load of Studio's own link reads the catalog again and keeps the tab the owner's
+    c.go(rig.url("session"))
     out["facts"] = _seen(c, "document.querySelector('[data-testid=\"session-model-facts\"]')?.textContent", 20)
     out["now"] = c.js("document.querySelector('[data-testid=\"session-cost-model\"]')?.title || ''")
-    c.js(f"""(() => {{ if (!window.__m33_fetch) {{ window.__m33_fetch = window.fetch; {COUNT} = 0;
-      window.fetch = (...a) => {{ if (String(a[0] && a[0].url || a[0]).includes('agent-model/preview')) {COUNT}++; return window.__m33_fetch(...a); }}; }} return 1; }})()""")
+    c.js("performance.setResourceTimingBufferSize(10000), 1")  # the page's preview requests are counted from its own timing
     c.click_on("document.querySelector('[data-testid=\"session-model-select\"] [data-testid=\"model-select\"]')")
     out["rows"] = _seen(c, f"{ROWS}.length >= 4 && {ROWS}.length", 30) or 0
     out["slot_first"] = c.js(f"{SLOT} ? [{SLOT}.textContent, {SLOT}.getBoundingClientRect().height] : null")
     refs = c.js(f"{ROWS}.map((r) => r.dataset.ref)") or []
-    targets = [i for i, r in enumerate(refs) if r and r != out["now"] and r.startswith("or:")][:2]
+    out["refs"] = refs
+    targets = [i for i, r in enumerate(refs) if r in tuple(f"or:{k}" for k in FAKE)][:2]
     out["targets"] = [refs[i] for i in targets]
     if len(targets) < 2:
         return out
     t, u = targets
-    for i in range(min(8, len(refs))):  # a pointer that keeps moving: 100 ms a row, never 400 ms still
+    for i in range(min(6, len(refs))):  # a pointer that keeps moving: 100 ms a row, never 400 ms still
         _rest_on(c, i)
         time.sleep(0.1)
     out["moving_asked"] = c.js(COUNT)
-    tops = c.js(f"{ROWS}.slice(0, 8).map((r) => Math.round(r.getBoundingClientRect().top))")
     _rest_on(c, t)
+    tops = c.js(f"{ROWS}.map((r) => Math.round(r.getBoundingClientRect().top))")
     out["preview"] = _seen(c, f"{SLOT}?.dataset.ref === {refs[t]!r} && {SLOT}.querySelector('[data-testid=\"session-model-preview\"]')?.textContent", 20)
     out["rest_asked"] = c.js(COUNT)
-    out["rows_held"] = c.js(f"{ROWS}.slice(0, 8).map((r) => Math.round(r.getBoundingClientRect().top))") == tops
+    out["slot_text"] = c.js(f"[{SLOT}?.dataset.ref, {SLOT}?.textContent]")
+    out["rows_held"] = c.js(f"{ROWS}.map((r) => Math.round(r.getBoundingClientRect().top))") == tops
     out["slot_after"] = c.js(f"{SLOT}.getBoundingClientRect().height")
     _rest_on(c, u)
     _seen(c, f"{SLOT}?.dataset.ref === {refs[u]!r} && {SLOT}.querySelector('[data-testid=\"session-model-preview\"]') && 1", 20)
