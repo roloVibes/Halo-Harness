@@ -120,9 +120,10 @@ queue's. A lane that would pass a cap does not start: the run stops with
 `stop_reason: budget` and the goal parks with a `goal budget` row. A `job`
 goal runs with `--max-budget-usd`, which `halo -p` enforces itself.
 
-## Verified outcomes
+## Outcomes read from evidence
 
-Halo 3.1.8.0 R3 ([OUTCOMES.md](OUTCOMES.md)). An Orchestra goal's lanes each
+Halo 3.1.8.0 R3 ([OUTCOMES.md](OUTCOMES.md)); tested on stand-ins, with no real run of an Orchestra goal recorded
+for this release. An Orchestra goal's lanes each
 end with evidence read out of their workers' transcripts -- the tests run,
 the sources read, the files written -- and the gate reads it: a code lane
 that ran no test (when the goal has one) goes back once with "no test run in

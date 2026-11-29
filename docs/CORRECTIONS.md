@@ -299,6 +299,12 @@ a fake server or a fake client, and no real run of it is recorded for the releas
   - Now: "Outcomes as the agents report them, and routing by measured success, tested on stand-ins"
   - The evidence: an outcome is what the agent's own record shows, and no real run of measured routing is recorded.
   - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/SUPERVISE.md:123`** (a heading, and the link to it in `docs/OUTCOMES.md:88`)
+  - Was: "## Verified outcomes"
+  - Now: "## Outcomes read from evidence", and its first line says it is tested on stand-ins, with no real run of an
+    Orchestra goal recorded for this release.
+  - The evidence: tests with stand-ins only.
+  - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/ROLES.md:36-40`** ("### Measured")
   - Was: "`measured` is the `auto` pick with one rule first: ... wins ([OUTCOMES.md](OUTCOMES.md))."
   - Now: the same, then: "Routing by measured success is tested on stand-ins only; no real run of it is recorded for

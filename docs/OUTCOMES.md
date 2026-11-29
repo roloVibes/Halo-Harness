@@ -85,7 +85,7 @@ In an Orchestra run (`orchestra/gate.py`, `outcomes/lane.py`):
 - **The verdict carries the evidence.** The gate's result holds each lane's
   evidence lines; so does each lane of `report.json` (`lanes[].evidence`),
   `halo orchestra report` prints them under the lane, and the supervisor's
-  `failure.report.evidence` keeps them per lane ([SUPERVISE.md](SUPERVISE.md#verified-outcomes)).
+  `failure.report.evidence` keeps them per lane ([SUPERVISE.md](SUPERVISE.md#outcomes-read-from-evidence)).
 - **The conflict judge.** When two lanes changed the same lines, the fresh
   judge's prompt gains an EVIDENCE block: the incoming lane's and every
   merged lane's (that wrote the file) tests, sources and reproductions.
