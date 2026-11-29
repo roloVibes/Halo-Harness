@@ -295,6 +295,15 @@ def before_key(app, event) -> bool:
     if focused is box:
         completion_open = bool(app.completion_popup.display and app._completion_items)
         if key == "tab" and card is not None and not completion_open:
-            return False  # K7: the Tab that turns to a card leaves the box's key time as it was
+            # K7: the Tab that turns to a card leaves the box's key time as it was. 3.6.0.33: and the turn is made
+            # HERE, where the key arrives, whenever `tab_from_box` would make it (no borrow, the card mounted).
+            # Through the box's binding the focus moved three hops later (a message to the app, its handler), and a
+            # key that arrived right behind the Tab -- an Enter in the same read of the terminal -- was routed to the
+            # box first: it answered nothing, and the card kept waiting with the focus on it.
+            if app._borrowing_card is None and card.is_mounted:
+                turn_to_card(app)
+                event.stop()
+                return True
+            return False
         stamp_box_key(app, enter=(key == "enter"))
     return False

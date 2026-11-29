@@ -2519,7 +2519,11 @@ def test_session_map_answers_a_waiting_card_with_tab_then_its_key(ctx: Ctx):
     and Enter in the box never answers it; the fake provider answers at once, so the Builder card waits. The step
     does what a person does: with the card's wait line on screen (the product's own words) Tab, then Enter; with the
     card holding the focus, Enter; never a key in the card's first moments (CARD_FRESH_S); and it says which way it
-    went. Red on fc214582: the step had no `_answer` and pressed Enter at once."""
+    went. Red on fc214582: the step had no `_answer` and pressed Enter at once.
+    3.6.0.33: the Tab and the Enter go in ONE write (the product takes the Tab where it arrives, so the Enter right
+    behind it answers the card; the step's old wait between them, "the screen grew", was ended by any frame of the
+    status row's spinner and guarded nothing), and the record says whether the card then said it was answered. Red on
+    the released 3.6.0.32: two writes and no word about the answer."""
     import time as _t
 
     from halo_harness.tui.keys import CARD_FRESH_S
@@ -2540,10 +2544,12 @@ def test_session_map_answers_a_waiting_card_with_tab_then_its_key(ctx: Ctx):
                 self.screen, self.late = self.screen + self.late, ""
             return self.screen
 
+        answers = True  # the stand-in card takes the key: its own line follows
+
         def write(self, data: bytes) -> None:
             self.keys.append((data, _t.monotonic() - self.t0))
-            if data == b"\t":
-                self.screen += "\n" + " " * 60  # the redraw that takes the wait line down
+            if self.answers and data.endswith(b"\r"):
+                self.screen += "\n  ✓ answered: Apply them\n"  # the card's own line (tui/widgets/cards.py)
 
         def wait_for(self, pred, timeout: float) -> bool:
             end = _t.monotonic() + timeout
@@ -2553,20 +2559,36 @@ def test_session_map_answers_a_waiting_card_with_tab_then_its_key(ctx: Ctx):
                 _t.sleep(0.02)
             return bool(pred(self.plain()))
 
+    together, said = "Tab and Enter in one write", "the card said it was answered"
     card = "> RC-MAPBUILD\nBuilder: apply these 3 changes?\n  1. Apply them  2. Leave them\n"
     for name, line in (("the wait line", WAIT_LINE.format(kind="Question")), ("the held box", HELD_PLACEHOLDER)):
         t = Term(card + line + "\n")
         how = answer(t, 0)
         keys = [k for k, _at in t.keys]
-        ctx.check(f"{name} on screen: Tab, then Enter, after the card's first moments; said so, got {keys} {how!r}",
-                  keys == [b"\t", b"\r"] and t.keys[0][1] > CARD_FRESH_S and how.startswith("Tab, then Enter"))
+        ctx.check(f"{name} on screen: Tab and Enter in ONE write, after the card's first moments; said so, with the "
+                  f"card's answer; got {keys} {how!r}",
+                  keys == [b"\t\r"] and t.keys[0][1] > CARD_FRESH_S and how.startswith(together) and how.endswith(said))
     # P8 batch 2 repair (its checker): on a runner 5-10x slower than the PC the wait line is drawn late; a line that
     # shows 2.5 s after the card is still a waiting card (red on bf2ed077: Enter after 1.8 s, Apply never happened)
     t = Term(card, WAIT_LINE.format(kind="Question") + "\n", 2.5)
     how = answer(t, 0)
     keys = [k for k, _at in t.keys]
-    ctx.check(f"a wait line drawn 2.5 s late: Tab, then Enter, after it showed; got {keys} {how!r}",
-              keys == [b"\t", b"\r"] and t.keys[0][1] >= 2.5 and how.startswith("Tab, then Enter"))
+    ctx.check(f"a wait line drawn 2.5 s late: Tab and Enter in one write, after it showed; got {keys} {how!r}",
+              keys == [b"\t\r"] and t.keys[0][1] >= 2.5 and how.startswith(together) and how.endswith(said))
+    # 3.6.0.33: a card that takes no answer is SAID in the record (the step's own checks decide what failed)
+    look = getattr(M, "ANSWER_S", None)
+    ctx.check(f"the step looks for the card's answer a slow runner's while (at least 10 s), got {look}",
+              isinstance(look, (int, float)) and look >= 10)
+    M.ANSWER_S = 1.0  # the look for an answer that never comes: shortened here only
+    try:
+        t = Term(card + WAIT_LINE.format(kind="Question") + "\n")
+        t.answers = False
+        how = answer(t, 0)
+    finally:
+        if look is not None:
+            M.ANSWER_S = look
+    ctx.check(f"a card that takes no answer: the record says so, got {how!r}",
+              how.startswith(together) and "NO answer line from the card" in how)
     sign = getattr(M, "CARD_SIGN_S", 0)
     ctx.check(f"the step looks for the wait line a slow runner's while (at least 8 s), got {sign}", sign >= 8)
     before = getattr(M, "CARD_SIGN_S", None)
@@ -2579,7 +2601,8 @@ def test_session_map_answers_a_waiting_card_with_tab_then_its_key(ctx: Ctx):
             M.CARD_SIGN_S = before
     keys = [k for k, _at in t.keys]
     ctx.check(f"the card has the focus: Enter alone, after its first moments; said so, got {keys} {how!r}",
-              keys == [b"\r"] and t.keys[0][1] > CARD_FRESH_S and how.startswith("Enter: the card had the focus"))
+              keys == [b"\r"] and t.keys[0][1] > CARD_FRESH_S and how.startswith("Enter: the card had the focus")
+              and how.endswith(said))
 
 
 @test

@@ -1254,6 +1254,107 @@ def test_a_waiting_builder_card_is_fitted_again_when_the_terminal_is_resized(ctx
     _run(walk, size=(200, 50))
 
 
+# ---- 3.6.0.33: Tab and the next key arrive together (found by the release run of 3.6.0.32) -------------------------
+def _one_question(rid: str = "q-1"):
+    return ev.Event("question", {"id": rid, "name": "AskUserQuestion", "input": {"questions": [
+        {"question": "apply them?", "options": ["Apply them", "Leave them"]}]}}, turn=1)
+
+
+async def _waiting_question(fake, app, pilot, clock):
+    """A one-question card that WAITS over an empty box (a key went into the box a moment before it showed), past its
+    first moments: the state the real-use check's Builder card is in when it is answered with Tab, then Enter."""
+    await pilot.press("backspace")  # a key into the (empty) box: the card shown right after it waits (K1)
+    clock.step(0.2)
+    await _ask(app, pilot, _one_question("q-1"))
+    await pilot.pause(0.1)
+    card = app.pending_card
+    clock.step(2.0)  # past the card's first moments (K17) and past the box's key time
+    return card
+
+
+@test
+@real_card_timing
+def test_tab_and_enter_that_arrive_together_answer_the_waiting_card(ctx: Ctx):
+    """The Tab that turns to a waiting card (K7) is taken where the key arrives, so a key that arrives right behind
+    it already finds the card. Before 3.6.0.33 the Tab reached the card three hops later (the box's binding, a
+    message, the app's handler); an Enter already waiting was routed to the box first and answered nothing, and the
+    card kept waiting with the focus on it (the red real-use check of 3.6.0.32's release run)."""
+    from textual import events
+
+    async def walk(fake, app, pilot, clock):
+        card = await _waiting_question(fake, app, pilot, clock)
+        ctx.check("the card waits over the empty box", _held(app, card) and app.focused is app.prompt_input
+                  and app.prompt_input.text == "")
+        app.post_message(events.Key("tab", None))     # the two keys with nothing between them: no pause, no
+        app.post_message(events.Key("enter", "\r"))   # redraw, the way one read of the terminal hands them over
+        await pilot.pause(0.3)
+        ctx.check(f"the Enter answered the card with its first option, got {fake.question_replies}",
+                  len(fake.question_replies) == 1 and "Apply them" in str(fake.question_replies[0]))
+        ctx.check("the card is closed", app.pending_card is not card)
+        ctx.check(f"nothing was sent from the box, got {fake.submitted!r}", not getattr(fake, "submitted", None))
+    _run(walk)
+
+    async def walk_text(fake, app, pilot, clock):
+        # words in the box: the Tab turns to the card, the Enter behind it answers the card and never sends the words
+        await _type(pilot, clock, "keep this")
+        await _ask(app, pilot, _one_question("q-1"))
+        await pilot.pause(0.1)
+        card = app.pending_card
+        clock.step(2.0)
+        app.post_message(events.Key("tab", None))
+        app.post_message(events.Key("enter", "\r"))
+        await pilot.pause(0.3)
+        ctx.check(f"with words in the box the Enter still answered the card, got {fake.question_replies}",
+                  len(fake.question_replies) == 1 and app.pending_card is not card)
+        ctx.check(f"the words were not sent, got {getattr(fake, 'submitted', None)!r}",
+                  not getattr(fake, "submitted", None))
+    _run(walk_text)
+
+
+@test
+@real_card_timing
+def test_the_tab_taken_on_arrival_keeps_the_older_tab_rules(ctx: Ctx):
+    """Taking K7's Tab on arrival keeps the rules around it. A completion list still gets the Tab (a guard: green
+    before 3.6.0.33 too). In the card's first moments the Enter right behind the Tab now meets K17 like any key on a
+    new card: it is used up, the card waits again, the focus is back in the box (before 3.6.0.33 that Enter went to
+    the box and the card was left holding the focus)."""
+    from textual import events
+
+    async def walk_completion(fake, app, pilot, clock):
+        card = await _waiting_question(fake, app, pilot, clock)
+        await _type(pilot, clock, "/mo")  # he types a command while the card waits
+        await pilot.pause(0.1)
+        app._completion_kind = "slash"    # its completion list, opened the way the app opens it (this rig's
+        app._completion_items = ["/model"]  # command list is empty, so the entry is given here)
+        app.completion_popup.show(app._completion_items)
+        app.prompt_input.set_completion_open(True)
+        await pilot.pause(0.1)
+        open_now = bool(app.completion_popup.display and app._completion_items)
+        ctx.check("a completion list is open over the waiting card", open_now)
+        await pilot.press("tab")
+        await pilot.pause(0.2)
+        ctx.check(f"the Tab completed the word, got {app.prompt_input.text!r}",
+                  app.prompt_input.text.startswith("/mo") and len(app.prompt_input.text) > 3)
+        ctx.check("the Tab did not turn to the card", app.focused is app.prompt_input and app.pending_card is card)
+        ctx.check("nothing answered", _nothing_answered(fake))
+    _run(walk_completion)
+
+    async def walk_fresh(fake, app, pilot, clock):
+        await pilot.press("backspace")
+        clock.step(0.2)
+        await _ask(app, pilot, _one_question("q-1"))
+        await pilot.pause(0.1)
+        card = app.pending_card
+        clock.step(0.1)  # still in the card's first moments
+        app.post_message(events.Key("tab", None))
+        app.post_message(events.Key("enter", "\r"))
+        await pilot.pause(0.3)
+        ctx.check(f"in its first moments the card answers no key, got {fake.question_replies}",
+                  fake.question_replies == [] and app.pending_card is card)
+        ctx.check("and it waits again, the focus back in the box", _held(app, card) and app.focused is app.prompt_input)
+    _run(walk_fresh)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

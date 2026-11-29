@@ -276,11 +276,16 @@ CARD_WAITS = re.compile(r"⏸\w+waits|Tab:gotothewaitingcard")  # read in _flat 
 CARD_SIGN_S = 10.0  # how long the step looks for the wait line: a runner 5-10x slower than the PC redraws late
 
 
+ANSWERED = "✓answered:"  # the card's own line once it took an answer (tui/widgets/cards.py), read in _flat text
+ANSWER_S = 20.0  # how long the step looks for that line after its key: a slow runner redraws late
+
+
 def _answer(t, mark: int) -> str:
     """Apply the card the way a person does under the card rules (tui/card_focus.py): a card shown within
     CARD_WAIT_S of a key into the box WAITS (its line above the box says so) and Enter in the box never answers it,
     so he presses Tab, then the card's key; a card that took the focus answers its key at once. A card answers no key
-    in its first CARD_FRESH_S on screen, so the key comes after that. Which way it went is returned for the evidence."""
+    in its first CARD_FRESH_S on screen, so the key comes after that. Which way it went, and whether the card then
+    said it was answered, is returned for the evidence (a record: the step's own checks decide what failed)."""
     from halo_harness.tui.keys import CARD_FRESH_S
     seen_at = time.monotonic()
     # the focus is decided right after the card shows (card_focus.decide, through call_later) and its wait line is
@@ -290,16 +295,20 @@ def _answer(t, mark: int) -> str:
     rest = CARD_FRESH_S + 0.2 - (time.monotonic() - seen_at)
     if rest > 0:  # the card's first moments (a rule's time, not a redraw): a key now would answer nothing
         time.sleep(rest)
+    at = len(t.plain())
     if not waited:
         t.write(b"\r")
-        return "Enter: the card had the focus"
-    at = len(t.plain())
-    t.write(b"\t")
-    # the Tab turns to the card (K7): the wait line is taken down in a redraw; the key goes after that redraw
-    turned = t.wait_for(lambda s: len(s) > at, 5)
-    t.write(b"\r")
-    return "Tab, then Enter: the card waited (its line was above the box)" + ("" if turned else
-                                                                              "; no redraw after the Tab in 5 s")
+        how = "Enter: the card had the focus"
+    else:
+        # 3.6.0.33: the two keys in ONE write, on purpose. The Tab that turns to a waiting card is taken where it
+        # arrives (card_focus.before_key), so the Enter right behind it answers the card. Before 3.6.0.33 that Enter
+        # was routed to the box and lost; this step used to write it after a wait for "the screen grew", which any
+        # frame of the status row's spinner ended, so the two keys arrived together by chance (the red run of
+        # 3.6.0.32's release: `needs you · 1` for 120 s). Now every run of this step holds the product to the rule.
+        t.write(b"\t\r")
+        how = "Tab and Enter in one write: the card waited (its line was above the box)"
+    took = t.wait_for(lambda s: ANSWERED in _flat(s[at:]), ANSWER_S)
+    return how + ("; the card said it was answered" if took else f"; NO answer line from the card in {ANSWER_S:.0f} s")
 
 
 # the card's question, in _flat text: section 4 "Builder: apply these {n} changes?" (the base: "Apply these N ...")
