@@ -352,7 +352,7 @@ def test_plan_a_project_review_before_ready_by_clicks_and_keys(ctx: Ctx):
     row = r.get("row") or {}
     ctx.check(f"the row before the press: its button, its sentence with the two calls' cost, no list, above the workflow's row; "
               f"nothing called, got {row} {r.get('cost')!r} {r.get('calls_before_press')}",
-              row.get("btn") == "Review this plan" and row.get("off") is False and f"two calls, {r.get('cost')}." in (row.get("line") or "")
+              row.get("btn") == "Review this plan" and row.get("off") is False and f"two calls; cost: {r.get('cost')}." in (row.get("line") or "")
               and r.get("cost") and "$0.0000" not in r["cost"] and row.get("list") is False and row.get("above") is True
               and r.get("calls_before_press") == 0)
     a = r.get("asking") or {}

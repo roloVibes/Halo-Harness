@@ -95,7 +95,7 @@ export const REVIEW = "Review this plan";
 export const reviewAgain = (n: number, max: number): string => `Review again (${n} of ${max})`;
 /** The review row's one sentence: what runs and what it costs, before the press (the cost: the head's own estimate). */
 export const reviewLine = (cost: string): string =>
-  `Two readers, an architect and a critic, each read this plan once and apart, on its own model: two calls, ${cost}. Nothing in the plan changes until you accept an objection.`;
+  `Two readers, an architect and a critic, each read this plan once and apart, on its own model: two calls; cost: ${cost}. Nothing in the plan changes until you accept an objection.`;
 export const REVIEWS_DONE = "This plan has had its three reviews.";
 export const BY: Record<string, { mark: string; word: string }> = {
   architect: { mark: "◇", word: "architect" }, critic: { mark: "△", word: "critic" }, both: { mark: "◇△", word: "architect and critic" },
