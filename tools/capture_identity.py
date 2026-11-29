@@ -142,8 +142,20 @@ def guard_page(c, page: str) -> None:
 
 
 def checked_dump(chrome, url: str, page: str, *extra: str):
-    """One `--dump-dom` run of `url` (capture_studio.chrome), guarded; None without Chrome."""
-    r = chrome(["--dump-dom", *extra, url])
+    """One `--dump-dom` run of `url` (capture_studio.chrome), guarded; None without Chrome. A run past its time limit
+    prints Chrome's own error output and every thread's stack of this process (Studio runs in it) before it raises
+    again (3.6.0.34 C2: the macOS red B, instrumented, cause not known: a stuck Studio thread names the request)."""
+    import subprocess
+    import sys
+    try:
+        r = chrome(["--dump-dom", *extra, url])
+    except subprocess.TimeoutExpired as e:
+        import faulthandler
+        err = e.stderr.decode("utf-8", "replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
+        print(f"one-shot Chrome past its time limit on {page}; its error output ends: {err[-1500:]!r}", file=sys.stderr,
+              flush=True)
+        faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
+        raise
     if r is not None:
         guard(r.stdout, page)
     return r

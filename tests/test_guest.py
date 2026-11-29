@@ -813,11 +813,13 @@ def _workers() -> list:
     return [r for r in rows if r.get("what") == "guest-worker"]
 
 
-def _wait_worker(seconds: float = 60.0) -> "dict | None":
+def _wait_worker(seconds: float = 60.0, not_jobs=()) -> "dict | None":
+    """The first worker row of the ledger; `not_jobs`: a row of none of these jobs (3.6.0.34 C2, the CI report's
+    diagnostics: a previous job's dead row is never taken for the new one)."""
     import time
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        rows = _workers()
+        rows = [r for r in _workers() if r.get("job") not in not_jobs]
         if rows:
             return rows[0]
         time.sleep(0.2)
@@ -855,12 +857,37 @@ def _alive(row: dict) -> bool:
     return children.same_process(row["pid"], row.get("start_time"))
 
 
-def _gone(row: dict, seconds: float) -> bool:
+READINGS: list = []  # 3.6.0.34 C2 (instrumented, cause not known): each reading of the last _gone, for its failure line
+
+
+def _reading(pid: int, t0: float) -> tuple:
+    """(seconds, pid_alive, the kernel's zombie answer on macOS, the start time): what one check of a pid saw."""
     import time
-    end = time.monotonic() + seconds
+    from halo_harness import bg_run, children
+    zombie = getattr(bg_run, "_kinfo_zombie", None)
+    try:
+        z = zombie(pid) if zombie is not None and sys.platform == "darwin" else "n/a"
+    except Exception as e:
+        z = type(e).__name__
+    return (round(time.monotonic() - t0, 2), bg_run.pid_alive(pid), z, children.start_time(pid))
+
+
+def _gone(row: dict, seconds: float) -> bool:
+    """Whether the worker of `row` ended within `seconds`. Each check is kept in READINGS (the macOS red A2 read
+    "gone" and then "alive": its next failure says what each reading saw); the verdict is the same as before."""
+    import time
+    READINGS.clear()
+    t0 = time.monotonic()
+    end = t0 + seconds
     while time.monotonic() < end and _alive(row):
+        READINGS.append(_reading(row["pid"], t0))
         time.sleep(0.2)
+    READINGS.append(_reading(row["pid"], t0))
     return not _alive(row)
+
+
+def _readings() -> str:
+    return f"; each reading (s, alive, zombie, start): {READINGS[-12:]}"
 
 
 def _end_pid(row: "dict | None") -> None:
@@ -2147,11 +2174,13 @@ def test_the_bridge_hands_out_answers_ping_meanwhile_and_cuts_a_long_answer_into
                       p1["parts"] == 3 and len(p1["summary"]) == 20000 and "halo_job_result with part 2" in p1["cut"]
                       and p1["summary"] + "" == long[:20000] and p3["summary"] == long[40000:])
             mcp.ask(9, "tools/call", {"name": "halo_hand_out", "arguments": {"goal": "Never ends", "mode": "none"}})
-            row = _wait_worker(60)
-            ctx.check("its worker is in the ledger" + ("" if row is not None else f" within 60 s. {_why_no_worker(mcp, home.path, mock)}"),
+            row = _wait_worker(60, not_jobs=(packet.get("job_id"), jid))  # neither hand-out 3's nor 5's dead row
+            ctx.check("its worker is in the ledger" + ("" if row is not None else f" within 60 s. {_why_no_worker(mcp, home.path, mock)}"
+                                                       f"; the reply to call 9: {mcp.reply(9, 2.0)}"),
                       row is not None)
             mcp.send({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 9, "reason": "Esc"}})
-            ctx.check(f"the cancel ends its worker within {GONE_S:.0f} s", row is not None and _gone(row, GONE_S))
+            gone = row is not None and _gone(row, GONE_S)
+            ctx.check(f"the cancel ends its worker within {GONE_S:.0f} s" + ("" if gone else _readings()), gone)
             def _jobs() -> list:  # each job file's job as it reads now (one being rewritten reads as nothing)
                 out = []
                 for f in _job_files(home.path):
@@ -2217,8 +2246,9 @@ def _kill_leg(ctx: Ctx, how: str, entry: str = "plugin") -> None:
                 mcp.proc.stdin.close()
             else:
                 mcp.proc.kill()  # hard, by the test's own handle: no Python runs in the bridge
-            ctx.check(f"{how}: the worker (pid {row and row['pid']}) is gone within {GONE_S:.0f} s",
-                      row is not None and _gone(row, GONE_S))
+            gone = row is not None and _gone(row, GONE_S)
+            ctx.check(f"{how}: the worker (pid {row and row['pid']}) is gone within {GONE_S:.0f} s"
+                      + ("" if gone else _readings()), gone)
             mcp.proc.wait(60)
             if how == "input-closes":  # after the review (finding 8): the bridge's own close left nothing, before any sweep
                 ctx.check(f"{how}: no job file is left by the bridge's close, before any sweep, got {_job_files(home.path)}",

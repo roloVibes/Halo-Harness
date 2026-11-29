@@ -34,6 +34,23 @@ def _gone(needle: str, seconds: float = SCAN_S) -> list:
     return left
 
 
+def _chrome_facts(path) -> str:
+    """3.6.0.34 C2 (the macOS red C, instrumented, cause not known): on a failed start, Chrome's version and the
+    updater processes seen now (macOS only: on Windows nothing is run, a browser window never opens)."""
+    import subprocess
+    if sys.platform != "darwin" or not path:
+        return ""
+    plist = Path(path).parents[1] / "Info.plist"
+    try:
+        version = subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Print CFBundleShortVersionString", str(plist)],
+                                 capture_output=True, text=True, timeout=10).stdout.strip()
+        rows = [ln for ln in subprocess.run(["ps", "-axo", "pid,lstart,comm"], capture_output=True, text=True,
+                                            timeout=10).stdout.splitlines() if "googleupdater" in ln or "ksinstall" in ln]
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"; Chrome's facts not read: {type(e).__name__}"
+    return f"; Chrome's version {version or 'not known'}; updater processes now: {rows[:6]}"
+
+
 @test
 def test_through_the_tool_a_real_page_is_read_pressed_typed_and_pictured(ctx: Ctx):
     from halo_harness.browser_find import find_browser
@@ -52,9 +69,10 @@ def test_through_the_tool_a_real_page_is_read_pressed_typed_and_pictured(ctx: Ct
             out = tool.run({"action": "open", "url": url}, c).content
             b = T.browser_for(sess.name, start=False)
             profile = b.profile if b else None
-            ctx.check(f"open: title, text, numbered controls, picture, got {out[:300]!r}",
-                      "Title: Halo test page" in out and "Hello from the W page" in out and "1. button: Press me" in out
-                      and "2. text box: your name" in out and out.splitlines()[-1].startswith("Picture: "))
+            ok = ("Title: Halo test page" in out and "Hello from the W page" in out and "1. button: Press me" in out
+                  and "2. text box: your name" in out and out.splitlines()[-1].startswith("Picture: "))
+            ctx.check(f"open: title, text, numbered controls, picture, got {out[:300]!r}"
+                      + ("" if ok else _chrome_facts(find_browser())), ok)
             out = tool.run({"action": "click", "target": "1"}, c).content
             ctx.check(f"click by number changes the text, got {out[:200]!r}", "after click" in out)
             out = tool.run({"action": "type", "target": "2", "text": "Ada", "enter": True}, c).content

@@ -236,7 +236,9 @@ def test_design_opens_as_the_packs_page(ctx: Ctx):
     try:
         design = json.loads(r.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
-        design = {"error": (r.stdout + r.stderr)[-400:]}
+        # 3.6.0.34 C2 (the macOS red B, instrumented, cause not known): the capture's own error output, with the
+        # one-shot Chrome's and the threads' stacks when it timed out (tools/capture_identity.checked_dump)
+        design = {"error": r.stdout[-400:] + " | its error output ends: " + r.stderr[-3000:]}
     start, seeded = design.get("start", {}), design.get("design", {})
     ctx.check(f"Design without a project: the pack's page, the Start view, got {start or design}",
               start.get("pack-view") == 1 and start.get("design-start") == 1 and start.get("design-artboard") == 0)

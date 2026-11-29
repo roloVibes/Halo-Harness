@@ -140,12 +140,26 @@ jobs:
         timeout-minutes: 15
         run: set -o pipefail; python test_bridge.py 2>&1 | tee "$RUNNER_TEMP/bridge.log"
 
+      - name: Chrome's version before the suites (macOS; 3.6.0.34 C2, red C instrumented, cause not known)
+        if: matrix.os == 'macos'
+        continue-on-error: true
+        run: /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "/Applications/Google Chrome.app/Contents/Info.plist" || true
+
       - name: tests/run_all.py (shard ${{ matrix.shard }}/4)
         id: run_all
         continue-on-error: true
         timeout-minutes: 40  # 3.3.8.1: a quarter of the all-tiers run; 3.6.0.7: 40, not 30: a shard holds about 2,100 tests now, and on
         # this release's gate a macOS runner twice reached only module 253 and 246 of 264 at 30 minutes (Linux: 23 minutes)
         run: set -o pipefail; python tests/run_all.py --shard ${{ matrix.shard }}/4 2>&1 | tee "$RUNNER_TEMP/run_all.log"
+
+      - name: Chrome's version after the suites, and the system's kill lines on a failure (macOS)
+        if: always() && matrix.os == 'macos'
+        continue-on-error: true
+        run: |
+          /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "/Applications/Google Chrome.app/Contents/Info.plist" || true
+          if [ "${{ steps.run_all.outcome }}" = "failure" ]; then
+            log show --last 20m --style compact --predicate 'eventMessage CONTAINS[c] "Google Chrome" AND (eventMessage CONTAINS[c] "code signature" OR eventMessage CONTAINS "cs_invalid" OR eventMessage CONTAINS[c] "killed")' | tail -n 60 || true
+          fi
 
       - name: test_tui.py
         id: tui
