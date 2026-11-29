@@ -9,13 +9,14 @@ Claude-specific side: the session watch (guest/bridge.py, guest/feed.py), the ho
 install (guest/install.py); tests/test_mcp_serve.py reads their imports. The Claude side builds on this one.
 
 While it runs:
-* the Door: a registry row and the loopback control socket every Halo session opens (`remote/runtime._open`, kind
-  `guest`), so Studio lists the session, named by its client (`client_of`: what the client says in `initialize`),
+* the Door (for `halo mcp serve` only while hand-outs are on: his decision 4, no socket it does not need; the
+  plugin's watch opens its own either way): a registry row and the loopback control socket every Halo session opens
+  (`remote/runtime._open`, kind `guest`), so Studio lists the session, named by its client (`client_of`: what the client says in `initialize`),
   and draws each hand-out as a row of it whose Stop works (`GuestHandle.serve_own`); every other command answers
   "watch only". Beside the job files, the mark `<pid>.on` (its pid and start), so a sweep keeps what a live server
   holds and removes what a dead one left (`sweep`);
 * six tools (guest/tools.py): halo_capabilities always; the five hand-out tools when `guest.hand_out local` (read
-  once, at the start), else each of them answers one plain line (hand_out.OFF_LINE);
+  once, at the start), else they are not listed and each of them answers one plain line (hand_out.OFF_LINE);
 * it ends when its input closes; with hand-outs on it ran closing.install() FIRST, so every worker ends with it.
 It starts no process but a hand-out's worker, opens no other socket and keeps nothing after it.
 """
@@ -31,7 +32,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable, Optional
 
-from halo_harness.guest import DESCRIPTION, HAND_OUT_DESCRIPTION, KIND, PLUGIN, TITLE, WATCH_ONLY_LINE, guest_dir
+from halo_harness.guest import DESCRIPTION, HAND_OUT_DESCRIPTION, KIND, PLUGIN, TITLE, guest_dir, watch_only_line
 from halo_harness.remote.base import HandleError, _BaseHandle
 
 SPOOL_YOUNG_S = 30.0  # a spool with no `.on` this young may be a starting bridge's (its `.on` comes next)
@@ -126,11 +127,15 @@ class GuestHandle(_BaseHandle):
         """agent_tail's entries: the lines the session watch read (none without it), never a transcript file."""
         return self.feed.entries(aid) if self.feed else []
 
+    def watch_only_line(self) -> str:
+        """WATCH_ONLY_LINE for its client (the plugin's: Claude Code's, word for word); remote/protocol.py answers it."""
+        return watch_only_line(self.title())
+
     def tail(self, n: int = 20) -> str:
-        raise HandleError(WATCH_ONLY_LINE)
+        raise HandleError(self.watch_only_line())
 
     def _refuse(self, *_a, **_kw):
-        raise HandleError(WATCH_ONLY_LINE)
+        raise HandleError(self.watch_only_line())
 
     submit = interrupt = set_mode = set_model = set_effort = run_slash = run_bang = _refuse
     answer_permission = answer_question = answer_plan = answer_approval = control_shutdown = _refuse
@@ -374,7 +379,7 @@ def answer(msg, hand_outs: bool = False, watch: bool = True) -> Optional[dict]:
             result["instructions"] = INSTRUCTIONS if watch else INSTRUCTIONS_ANY
     elif method == "tools/list":
         from halo_harness.guest.tools import tool_list
-        result = {"tools": tool_list()}
+        result = {"tools": tool_list(on=hand_outs)}
     elif method == "ping":
         result = {}
     else:
@@ -409,7 +414,7 @@ def serve(argv: Optional[list] = None, *, watch: Optional[Callable] = None, pid:
     project = _project(argv)
     door = tools = None
     try:
-        door = watch(pid, project) if watch is not None else Door(pid, project).start()
+        door = watch(pid, project) if watch is not None else (Door(pid, project).start() if on else None)
     except Exception as e:
         who = "halo guest: the bridge" if watch is not None else "halo mcp serve: the server's row"
         print(f"{who} did not open ({type(e).__name__}: {e}); Studio will not show this session", file=sys.stderr)

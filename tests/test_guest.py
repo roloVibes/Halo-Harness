@@ -611,9 +611,10 @@ def test_a_guest_row_keeps_nothing_halo_started_running(ctx: Ctx):
 
 @test
 def test_the_mcp_side_lists_its_tools_with_hand_outs_off_and_ends_at_the_inputs_end(ctx: Ctx):
-    """3.6.0.34 C (rewritten to the truth: release 1 offered no tools with hand-outs off): the plugin's server, hand-outs
-    off, answers as before but for its tools: the six are listed, halo_capabilities answers, every other tool answers
-    the one plain line, an unknown one says which there are; the loop ends at the input's end."""
+    """3.6.0.34 C (rewritten to the truth: release 1 offered no tools with hand-outs off; after the check, C1-6: the
+    list holds halo_capabilities alone): the plugin's server, hand-outs off, answers as before but for its tools:
+    halo_capabilities is listed and answers, every other tool answers the one plain line, an unknown one says which
+    there are; the loop ends at the input's end."""
     import threading
     from halo_harness.guest import tools as T
     from halo_harness.guest.hand_out import OFF_LINE
@@ -640,8 +641,8 @@ def test_the_mcp_side_lists_its_tools_with_hand_outs_off_and_ends_at_the_inputs_
     info = got[1]["result"]
     ctx.check(f"the description, as before: {info['serverInfo']}", info["serverInfo"]["description"] == "Halo: shows this session in Studio (watch only)"
               and "instructions" not in info)
-    ctx.check("the six tools", [t["name"] for t in got[2]["result"]["tools"]] == ["halo_capabilities", "halo_models", "halo_hand_out",
-                                                                                  "halo_job", "halo_job_result", "halo_job_stop"])
+    ctx.check(f"halo_capabilities alone is listed, got {got[2]['result']['tools']}",
+              [t["name"] for t in got[2]["result"]["tools"]] == ["halo_capabilities"])
     ctx.check(f"a hand-out answers the one plain line, got {got[3]['result']}",
               got[3]["result"]["isError"] is True and got[3]["result"]["content"][0]["text"] == OFF_LINE)
     ctx.check("an unknown tool names the six", "halo_capabilities" in got[5]["result"]["content"][0]["text"])
@@ -873,9 +874,9 @@ def _hand_outs(home: Path, project: Path, tree=None):
 
 @test
 def test_hand_outs_off_the_bridge_is_release_1s_and_installs_nothing(ctx: Ctx):
-    """With the setting off (and with an unknown value): 3.6.0.34 C (rewritten to the truth, his decision 8): the six
-    tools listed, a hand-out answered with the one plain line, no instructions, closing.install never called; with it
-    on, install runs before the bridge opens anything."""
+    """With the setting off (and with an unknown value): 3.6.0.34 C (rewritten to the truth, his decision 8; after the
+    check, C1-6: halo_capabilities alone is listed): a hand-out answered with the one plain line, no instructions,
+    closing.install never called; with it on, install runs before the bridge opens anything."""
     import contextlib
     from halo_harness import closing
     from halo_harness.guest import bridge
@@ -902,8 +903,10 @@ def test_hand_outs_off_the_bridge_is_release_1s_and_installs_nothing(ctx: Ctx):
                 closing.install, bridge.GuestBridge.start = real_install, real_start
             got = sorted((json.loads(x) for x in out.getvalue().decode().splitlines()), key=lambda m: m.get("id", 0))
             from halo_harness.guest.hand_out import OFF_LINE
-            ctx.check(f"{value}: the six tools, the call answered with the off line, no instructions; got {got}",
-                      len(got[1]["result"]["tools"]) == 6 and got[2]["result"]["content"][0]["text"] == OFF_LINE
+            ctx.check(f"{value}: halo_capabilities alone listed, the call answered with the off line, no instructions; "
+                      f"got {got}",
+                      [t["name"] for t in got[1]["result"]["tools"]] == ["halo_capabilities"]
+                      and got[2]["result"]["content"][0]["text"] == OFF_LINE
                       and got[2]["result"]["isError"] is True and "instructions" not in got[0]["result"])
     ctx.check(f"off: closing.install never called, got {seen}", not any(s[0] == "install" for s in seen))
     with _Home() as home, _Env(OLLAMA_HOST="http://127.0.0.1:9"):

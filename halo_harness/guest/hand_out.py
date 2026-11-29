@@ -41,6 +41,8 @@ VALUES = ("off", "local")
 TURNS, TURNS_CAP = 12, 40
 MINUTES, MINUTES_CAP = 10, 60
 JOBS_CAP, HOST_CAP = 2, 1
+# a task's own caps: task_of enforces them, the tool's schema and halo_capabilities' limits read them (C1-7)
+GOAL_CHARS, CHECKS, CHECK_CHARS, FILES, FILE_CHARS = 4000, 10, 300, 50, 500
 PART = 20_000  # characters of the answer per part
 MAX_ROWS, MAX_BYTES = 40, 8192
 MINUTE_S = 60.0  # the wall clock's minute (a test's clock is shorter)
@@ -421,16 +423,16 @@ def task_of(args: dict) -> "tuple[Optional[dict], str]":
                       "halo_capabilities lists the ones it has")
     goal = args.get("goal")
     if not isinstance(goal, str) or not goal.strip():
-        return None, "goal is the task in plain words (at most 4,000 characters)"
+        return None, f"goal is the task in plain words (at most {GOAL_CHARS:,} characters)"
     mode = args.get("mode")
     if mode not in ("none", "read_only"):
         return None, "mode is none (no tools) or read_only (reads in the project folder); nothing else in this release"
-    acceptance, files = _strs(args.get("acceptance"), 10, 300), _strs(args.get("files"), 50, 500)
+    acceptance, files = _strs(args.get("acceptance"), CHECKS, CHECK_CHARS), _strs(args.get("files"), FILES, FILE_CHARS)
     if acceptance is None:
-        return None, "acceptance is a list of at most 10 checks, each at most 300 characters"
+        return None, f"acceptance is a list of at most {CHECKS} checks, each at most {CHECK_CHARS} characters"
     if files is None:
-        return None, "files is a list of at most 50 paths"
-    return {"goal": goal.strip()[:4000], "mode": mode, "acceptance": acceptance, "files": files,
+        return None, f"files is a list of at most {FILES} paths"
+    return {"goal": goal.strip()[:GOAL_CHARS], "mode": mode, "acceptance": acceptance, "files": files,
             "turns": _int(args, "max_turns", TURNS, TURNS_CAP), "minutes": _int(args, "max_minutes", MINUTES, MINUTES_CAP),
             "wait": args.get("wait") is not False, "load": args.get("load") is True}, ""
 

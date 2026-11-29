@@ -9,8 +9,10 @@ that work. These are two words for how you work, not two apps and not a setting:
 
 ## One server, two ways in
 
-Halo has one MCP server for another harness. It talks over its input and output (no port, no listener) and ends when
-its client ends it. Two ways start it, and both give the same six tools, the same jobs and the same sealed worker:
+Halo has one MCP server for another harness. It talks over its input and output and ends when its client ends it. It
+opens no network port: with hand-outs off it opens no socket; with them on, its one listening socket is the loopback
+control socket every Halo session opens (Studio reads the session through it), and each worker opens its own. Two ways
+start it, and both give the same six tools, the same jobs and the same sealed worker:
 
 - **Claude Code's plugin** (`halo guest install`, below). It starts the server for each Claude Code session and adds
   what only the plugin can: Studio shows that Claude Code session's own agents, their tools, its plan and objective.
@@ -19,10 +21,11 @@ its client ends it. Two ways start it, and both give the same six tools, the sam
   `halo mcp serve` to the same Claude Code: you would get the tools twice.
 
 The tools: `halo_capabilities` always; `halo_models`, `halo_hand_out`, `halo_job`, `halo_job_result` and `halo_job_stop`
-once you turn hand-outs on (below). With hand-outs off, each of those five answers one line that says how to turn them
-on. Nothing else is offered: no session of yours, no workflow, no setting, no control of Studio.
+once you turn hand-outs on (below). With hand-outs off only `halo_capabilities` is listed, and a call of one of those
+five answers one line that says how to turn them on. Nothing else is offered: no session of yours, no workflow, no
+setting, no control of Studio.
 
-**What a client without the plugin gets, and does not get.** Studio lists its session, named by the client's own name
+**What a client without the plugin gets, and does not get.** While hand-outs are on, Studio lists its session, named by the client's own name
 (the one it gives when it connects; "MCP client" when it gives none; "Claude Code" only when it says so), with
 **watch only** beside it, and draws each hand-out as a row under its main, with its model, step, turns and tokens; that
 row's Stop works. Studio does **not** show the client's own agents, their tools, its plan or its objective: only the
@@ -137,7 +140,7 @@ the same loopback control socket every Halo session opens.
   bridge and appends one line. Claude Code runs it in the background and does not wait for it, and it ends itself
   within a second.
 - The bridge (`halo guest serve`) is the plugin's way into the one server: Claude Code starts it as its own child, it
-  offers the six tools above, and it ends when Claude Code ends it. It turns the lines into the session's agent blocks
+  offers the tools above, and it ends when Claude Code ends it. It turns the lines into the session's agent blocks
   and is listed for Studio exactly as a Halo session is.
 
 ## What Claude Code does not document, and what Halo does then

@@ -160,7 +160,8 @@ def run_cmd(handle, req: dict, conn) -> Any:
             own = getattr(handle, "serve_own", None)  # 3.6.0.26 H: a hand-out worker's row is Halo's (its Stop)
             got = own(cmd, req) if callable(own) else None
             if got is None:
-                raise HandleError(WATCH_ONLY_LINE)
+                line = getattr(handle, "watch_only_line", None)  # 3.6.0.34 C: it names its client
+                raise HandleError(line() if callable(line) else WATCH_ONLY_LINE)
             return got
     if cmd == "ping":
         return {"pong": True, "session_id": handle.session_id}

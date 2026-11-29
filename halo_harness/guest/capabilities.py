@@ -70,9 +70,11 @@ RESTRICTIONS = [
                    _G + "test_closing_a_worker_of_halo_mcp_serve_ends_when_it_is_killed_hard",
                    _G + "test_closing_a_worker_of_halo_mcp_serve_ends_when_killed_hard_inside_a_strict_outer_job"]},
     {"name": "no_network_listener",
-     "says": "the server talks over its input and output; its one socket is the loopback control socket every Halo "
-             "session opens; a worker reaches only this machine and his own local model hosts (--offline)",
+     "says": "the server talks over its input and output and opens no network port; its one listening socket is the "
+             "loopback control socket every Halo session opens, and each worker opens its own (`halo mcp serve` with "
+             "hand-outs off: none); a worker reaches only this machine and his own local model hosts (--offline)",
      "proved_by": [_S + "test_any_mcp_client_uses_halo_mcp_serve_end_to_end_and_studio_says_what_it_is",
+                   _S + "test_halo_mcp_serve_opens_its_socket_only_while_hand_outs_are_on",
                    _S + "test_a_worker_has_no_tool_server_and_cannot_hand_out_again"]},
     {"name": "no_write_into_the_callers_folder",
      "says": "mode none has no tools; read_only has only Read, Grep and Glob in plan mode: a write is a recorded denial",
@@ -109,11 +111,8 @@ def problems(table: dict) -> list:
 def limits() -> dict:
     """Every cap the code has, from the code."""
     from halo_harness.guest import hand_out as H
-    from halo_harness.guest.tools import SCHEMAS
-    p = SCHEMAS["halo_hand_out"]["properties"]
-    return {"jobs_at_once": H.JOBS_CAP, "jobs_per_host": H.HOST_CAP, "goal_chars": p["goal"]["maxLength"],
-            "checks": p["acceptance"]["maxItems"], "check_chars": p["acceptance"]["items"]["maxLength"],
-            "files": p["files"]["maxItems"], "file_path_chars": p["files"]["items"]["maxLength"],
+    return {"jobs_at_once": H.JOBS_CAP, "jobs_per_host": H.HOST_CAP, "goal_chars": H.GOAL_CHARS,
+            "checks": H.CHECKS, "check_chars": H.CHECK_CHARS, "files": H.FILES, "file_path_chars": H.FILE_CHARS,
             "turns": H.TURNS, "turns_max": H.TURNS_CAP, "minutes": H.MINUTES, "minutes_max": H.MINUTES_CAP,
             "result_part_chars": H.PART, "model_rows": H.MAX_ROWS, "models_answer_bytes": H.MAX_BYTES,
             "stop_grace_s": H.POLITE_S}
@@ -149,12 +148,14 @@ def hosts(on: bool, env: Optional[dict]) -> dict:
     return {"hand_outs": "on" if on else "off", "hosts": rows}
 
 
-def observability(client: str, watch: bool, row: bool) -> dict:
-    """What Studio shows of this client: with the Claude Code plugin (`watch`), its session's agents too."""
+def observability(client: str, watch: bool, row: bool, on: bool = True) -> dict:
+    """What Studio shows of this client: with the Claude Code plugin (`watch`), its session's agents too. `halo mcp
+    serve` opens its row only while hand-outs are `on` (guest/server.serve)."""
     who = client or "not known"
     if not row:
-        return {"client": who, "watch": watch, "studio_shows": [],
-                "not_shown": ["this session: sessions open no control socket here (control.enabled is false)"]}
+        why = ("this session: sessions open no control socket here (control.enabled is false)" if on or watch else
+               "this session: with hand-outs off this server opens no socket, so Studio does not list it")
+        return {"client": who, "watch": watch, "studio_shows": [], "not_shown": [why]}
     shows = ["this session, as a row named by its client, watch only",
              "each hand-out as a row under its main, with its model, step, turns and tokens; its Stop works"]
     if watch:
@@ -185,7 +186,7 @@ def answer(*, on: bool, state_dir=None, env: Optional[dict] = None, client: str 
                           "maturity": r["maturity"], **({"record": r["record"]} if r["maturity"] == "validated" else {})}
                          for name, r in TABLE.items()],
         "hosts": hosts(on, env),
-        "observability": observability(client, watch, row),
+        "observability": observability(client, watch, row, on),
     }
     while len(json.dumps(out)) > MAX_BYTES and out["hosts"]["hosts"]:
         out["hosts"]["hosts"].pop()

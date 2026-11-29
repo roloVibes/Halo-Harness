@@ -3,7 +3,8 @@ CLIENT-INDEPENDENT: nothing of the Claude Code plugin, its hooks or its session 
 
 Six tools (as Claude Code's plugin shows them: `mcp__plugin_halo-guest_halo-guest__<name>`; another client names them
 by the key it gave the server), each description at most 600 characters: halo_capabilities always (guest/
-capabilities.py); the five hand-out tools when `guest.hand_out local`, else each answers hand_out.OFF_LINE. The
+capabilities.py); the five hand-out tools when `guest.hand_out local`, else they are not listed and a call of
+one answers hand_out.OFF_LINE. The
 server's `instructions` (three lines, hand-outs on): INSTRUCTIONS for the plugin, INSTRUCTIONS_ANY for `halo mcp
 serve`. The loop keeps reading while a job runs (a ping, a `notifications/cancelled`, other calls): each `tools/call`
 answers from its own thread, every write goes through one lock. `halo_hand_out` with `wait` answers when the job ends,
@@ -67,10 +68,10 @@ SCHEMAS = {
     "halo_capabilities": {"type": "object", "properties": {}, "additionalProperties": False},
     "halo_models": {"type": "object", "properties": {}, "additionalProperties": False},
     "halo_hand_out": {"type": "object", "properties": {
-        "goal": {"type": "string", "maxLength": 4000, "description": "the task, in plain words"},
-        "acceptance": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 300},
+        "goal": {"type": "string", "maxLength": H.GOAL_CHARS, "description": "the task, in plain words"},
+        "acceptance": {"type": "array", "maxItems": H.CHECKS, "items": {"type": "string", "maxLength": H.CHECK_CHARS},
                        "description": "checks the answer must meet; the agent answers each yes or no"},
-        "files": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 500},
+        "files": {"type": "array", "maxItems": H.FILES, "items": {"type": "string", "maxLength": H.FILE_CHARS},
                   "description": "paths in the project folder the task is about (read_only: the agent reads them)"},
         "model": {"type": "string", "description": "a ref from halo_models; left out: Halo's default model when it is local"},
         "mode": {"type": "string", "enum": ["none", "read_only"]},
@@ -88,9 +89,12 @@ SCHEMAS = {
 _READ_ONLY = {"halo_capabilities", "halo_models", "halo_job", "halo_job_result"}
 
 
-def tool_list() -> list:
+def tool_list(on: bool = True) -> list:
+    """The listed tools: the six with hand-outs on; with them off halo_capabilities alone (after the check, C1-6: a
+    session of a person who left them off carries one schema; a call of the other five still answers OFF_LINE)."""
     return [{"name": n, "description": WORDS[n], "inputSchema": SCHEMAS[n],
-             "annotations": {"readOnlyHint": n in _READ_ONLY, "openWorldHint": False}} for n in WORDS]
+             "annotations": {"readOnlyHint": n in _READ_ONLY, "openWorldHint": False}}
+            for n in WORDS if on or n == "halo_capabilities"]
 
 
 def _text(obj, error: bool = False) -> dict:

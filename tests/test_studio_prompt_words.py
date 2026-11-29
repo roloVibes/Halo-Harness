@@ -496,7 +496,8 @@ const c = { kind: "guest", title: "Claude Code" }, rec = { kind: "guest", title:
 const worker = { kind: "halo-worker" }, sub = { kind: "subagent" };
 console.log(JSON.stringify({ head: w.headLine(g, now), line: w.guestLine(g), claude: w.guestLine(c), bare: w.guestLine({ kind: "guest" }),
   rec: w.guestLine(rec), watch: [o.watchWhy(g), o.watchWhy(g, worker), o.watchWhy(c, worker), o.watchWhy(rec, sub)],
-  stop: [o.stopWhy(g, worker) ?? null, o.stopWhy(g, sub)] }));
+  stop: [o.stopWhy(g, worker) ?? null, o.stopWhy(g, sub)],
+  cost: [w.guestCost(g), w.guestCost(c), w.guestCost({ kind: "guest" }), w.guestCost(rec)] }));
 """
 
 
@@ -526,6 +527,16 @@ def test_a_session_of_another_mcp_client_never_reads_claude_code(ctx: Ctx):
               and got["watch"][3] == line)
     ctx.check(f"its worker's Stop works, its other agents' is off with its line, got {got['stop']}",
               got["stop"][0] is None and got["stop"][1] == line)
+    # after the check (C1-3): Session -> Cost, its body and its glance hint
+    mine = {"body": "A session of other-client, watch only: Halo does not read this client's cost or tokens.",
+            "hint": "other-client, watch only"}
+    claudes = {"body": "A Claude Code session, watch only: Claude Code keeps its own count, and Halo does not read it.",
+               "hint": "Claude Code, watch only"}
+    ctx.check(f"Cost names the client; Claude Code's words as before (also for a row with no title); got {got['cost']}",
+              got["cost"] == [mine, claudes, claudes, mine])
+    cost = (WORDS.parent / "Cost.tsx").read_text(encoding="utf-8")
+    ctx.check("Cost.tsx says no client's name itself: its two guest lines come from guestCost",
+              "Claude Code" not in cost and cost.count("guestCost(ss)") == 2)
 
 
 @test

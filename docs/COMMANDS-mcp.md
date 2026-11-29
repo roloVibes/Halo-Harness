@@ -108,14 +108,18 @@ asks again next time. Halo's own approval store only ever tracks
 approvals (there is no separate "rejected" state to also reset).
 
 ### `mcp serve [--cwd DIR] [--old-tools]`
-Starts Halo's one MCP server for another harness, over its input and output
-(no port, no listener): the same server the Claude Code plugin starts, for any
-MCP client, with no plugin and no hooks. Its six tools: `halo_capabilities`
-(what this installation can do now, as JSON a program reads) and, once you
-turn hand-outs on (`halo config set guest.hand_out local`), `halo_models`,
+Starts Halo's one MCP server for another harness, over its input and output:
+the same server the Claude Code plugin starts, for any MCP client, with no
+plugin and no hooks. It opens no network port: with hand-outs off it opens no
+socket; with them on, its one listening socket is the loopback control socket
+every Halo session opens (Studio reads the session through it), and each
+worker opens its own. Its six tools: `halo_capabilities` (what this
+installation can do now, as JSON a program reads) and, once you turn
+hand-outs on (`halo config set guest.hand_out local`), `halo_models`,
 `halo_hand_out`, `halo_job`, `halo_job_result` and `halo_job_stop`: bounded
 tasks for your own local models, each one a row of the session in Studio.
-With hand-outs off those five answer one line that says how to turn them on.
+With hand-outs off only `halo_capabilities` is listed, and a call of one of
+those five answers one line that says how to turn them on.
 `--cwd` is the project folder (default: this folder). Add it to a client the
 way that client adds a stdio server, for example `claude mcp add halo -- halo
 mcp serve` (with the Claude Code plugin you need not: it starts this server

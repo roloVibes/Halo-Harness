@@ -124,24 +124,62 @@ def test_old_tools_say_on_every_start_that_they_go_and_why(ctx: Ctx):
               "--old-tools" in doc and "no question from Halo" in doc and "with the next release" in doc)
 
 
+@test
+def test_the_docs_say_which_socket_the_server_opens(ctx: Ctx):
+    """Ruling 10 and decision 4 (the check's C1-2): GUEST.md and COMMANDS-mcp.md never say "no listener". They say what
+    is true: no network port; with hand-outs off no socket; with them on one listening socket, the loopback control
+    socket every Halo session opens (Studio reads the session through it), and each worker opens its own."""
+    for page in ("GUEST.md", "COMMANDS-mcp.md"):
+        doc = " ".join((REPO_DIR / "docs" / page).read_text(encoding="utf-8").split())
+        ctx.check(f"{page}: never 'no listener'", "no listener" not in doc)
+        ctx.check(f"{page}: says which socket and when", "no network port" in doc and "with hand-outs off it opens no socket"
+                  in doc and "the loopback control socket every Halo session opens" in doc and "each worker opens its own"
+                  in doc)
+    from halo_harness.guest import capabilities as C
+    says = next(r["says"] for r in C.RESTRICTIONS if r["name"] == "no_network_listener")
+    ctx.check(f"halo_capabilities says the same, got {says!r}", "no network port" in says and "hand-outs off: none" in says)
+
+
 # ---- the default: the one server, exactly the tools he allowed --------------------------------------------------------
 @test
 def test_the_default_server_has_none_of_the_raw_tools(ctx: Ctx):
-    """`halo mcp serve` with no option: the six tools of the plugin's server and nothing of the raw ones (Halo's own
-    MCP client lists them)."""
+    """`halo mcp serve` with no option: the tools of the plugin's server and nothing of the raw ones (Halo's own MCP
+    client lists them). Rewritten to the truth after the check (C1-6): hand-outs are off in this home, so the list is
+    halo_capabilities alone (the six with them on: the SDK test below)."""
     cwd = Path(tempfile.mkdtemp(prefix="halo-serve-default-"))
     with running_manager(_serve_config(cwd)) as mgr:
         status = next(s for s in mgr.status() if s["name"] == "halo-serve")
         ctx.check(f"connected, got {status}", status["state"] == "connected")
         names = sorted(t[1].split("__", 2)[-1] for t in mgr.all_tools())
-        ctx.check(f"exactly the six tools, got {names}", names == sorted(SIX))
+        ctx.check(f"hand-outs off: halo_capabilities alone, got {names}", names == ["halo_capabilities"])
         ctx.check("none of the raw tools", not set(names) & set(RAW))
+
+
+@test
+def test_the_old_modules_own_entry_is_no_second_door_to_the_raw_tools(ctx: Ctx):
+    """His decision 1 (the check's C1-1): the raw tools start only through `halo mcp serve --old-tools`, which says on
+    every start that they go. The old developer entry `python -m halo_harness.mcp.serve <dir>` serves none of them: it
+    says where they went, on stderr, and ends."""
+    cwd = Path(tempfile.mkdtemp(prefix="halo-serve-module-"))
+    cfg = {"halo-serve": McpServerConfig(name="halo-serve", type="stdio", command=sys.executable,
+                                         args=["-m", "halo_harness.mcp.serve", str(cwd)])}
+    with running_manager(cfg) as mgr:
+        names = sorted(t[1].split("__", 2)[-1] for t in mgr.all_tools())
+        ctx.check(f"no raw tool from the module's own entry, got {names}", not set(names) & set(RAW))
+    env = {**os.environ, "OLLAMA_HOST": "http://127.0.0.1:9", "HALO_NO_UPDATER": "1", "PYTHONIOENCODING": "utf-8"}
+    p = subprocess.run([sys.executable, "-m", "halo_harness.mcp.serve", str(cwd)], input=b"", capture_output=True,
+                       cwd=str(REPO_DIR), env=env, timeout=120)
+    err = p.stderr.decode("utf-8", "replace")
+    ctx.check(f"it ends with a line that names the one option, got exit {p.returncode}, {err[-400:]!r}",
+              p.returncode != 0 and "halo mcp serve --old-tools" in err and "deprecated" in err)
 
 
 @test
 def test_the_tool_list_is_exactly_what_he_allowed(ctx: Ctx):
     """Decision 5: model discovery, delegation and the caller's own jobs, and the description of this installation:
-    any other name (a session, a workflow, a setting, Studio control) fails this test."""
+    any other name (a session, a workflow, a setting, Studio control) fails this test. Rewritten to the truth after the
+    check (C1-6, rulings 5 and 11): with hand-outs off the list holds halo_capabilities alone (the five still answer
+    their one line when called), so a session of a person who left hand-outs off carries one tool, not six."""
     from halo_harness.guest import server, tools
     names = [t["name"] for t in tools.tool_list()]
     ctx.check(f"the six, in order, got {names}", names == SIX)
@@ -149,8 +187,9 @@ def test_the_tool_list_is_exactly_what_he_allowed(ctx: Ctx):
         for watch in (False, True):
             got = server.answer({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, hand_outs=hand_outs, watch=watch)
             listed = [t["name"] for t in got["result"]["tools"]]
-            ctx.check(f"tools/list (hand-outs {'on' if hand_outs else 'off'}, watch {watch}): the six, got {listed}",
-                      listed == SIX)
+            want = SIX if hand_outs else ["halo_capabilities"]
+            ctx.check(f"tools/list (hand-outs {'on' if hand_outs else 'off'}, watch {watch}): {want}, got {listed}",
+                      listed == want)
     for t in tools.tool_list():
         ctx.check(f"{t['name']}: at most 600 characters ({len(t['description'])})", len(t["description"]) <= 600)
     caps = next(t for t in tools.tool_list() if t["name"] == "halo_capabilities")
@@ -167,6 +206,7 @@ def _serve_in_process(home: Path, msgs: list, entry: str = "mcp") -> list:
     from halo_harness import closing
     from halo_harness.guest import bridge, server
     seen: list = []
+    doors: list = []  # "door": `halo mcp serve` opened its row and socket; "watch": the plugin's watch opened its own
     real_install, real_start, real_bridge = closing.install, server.Door.start, bridge.GuestBridge.start
     stdin = type("In", (), {"buffer": io.BytesIO(b"".join((json.dumps(m) + "\n").encode() for m in msgs))})()
     out = io.BytesIO()
@@ -174,8 +214,8 @@ def _serve_in_process(home: Path, msgs: list, entry: str = "mcp") -> list:
     saved = sys.stdin, sys.stdout
     try:
         closing.install = lambda *a, **kw: seen.append("install")
-        server.Door.start = lambda self: None
-        bridge.GuestBridge.start = lambda self: None
+        server.Door.start = lambda self: doors.append("door") and None
+        bridge.GuestBridge.start = lambda self: doors.append("watch") and None
         sys.stdin, sys.stdout = stdin, stdout
         with contextlib.redirect_stderr(io.StringIO()):
             (server.serve if entry == "mcp" else bridge.serve)(["--project", str(home)])
@@ -183,14 +223,15 @@ def _serve_in_process(home: Path, msgs: list, entry: str = "mcp") -> list:
         sys.stdin, sys.stdout = saved
         closing.install, server.Door.start, bridge.GuestBridge.start = real_install, real_start, real_bridge
     got = [json.loads(x) for x in out.getvalue().decode().splitlines()]
-    return got + [{"installs": seen}]
+    return got + [{"installs": seen, "doors": doors}]
 
 
 @test
 def test_hand_outs_off_capabilities_and_the_list_answer_every_other_tool_one_line(ctx: Ctx):
     """Decision 8, for `halo mcp serve` exactly as for the plugin: with hand-outs off the list and halo_capabilities
     answer (it says they are off and how he turns them on), every other tool answers the one plain line, nothing is
-    installed or started, no host is read."""
+    installed or started, no host is read. After the check (C1-6): the list holds halo_capabilities alone; (C1-5,
+    decision 4) `halo mcp serve` opens no row and no socket, and its answer says why Studio does not list it."""
     from tests.test_guest import _Env, _Home, _workers, _write_config
     from halo_harness.guest.hand_out import OFF_LINE
     calls = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18",
@@ -205,7 +246,7 @@ def test_hand_outs_off_capabilities_and_the_list_answer_every_other_tool_one_lin
             got = _serve_in_process(home.path, calls, entry)
             by_id = {g.get("id"): g for g in got if "id" in g}
             listed = [t["name"] for t in by_id[2]["result"]["tools"]]
-            ctx.check(f"{entry}: the list answers the six, got {listed}", listed == SIX)
+            ctx.check(f"{entry}: the list answers halo_capabilities alone, got {listed}", listed == ["halo_capabilities"])
             caps = json.loads(by_id[3]["result"]["content"][0]["text"])
             ctx.check(f"{entry}: halo_capabilities answers, hand-outs off and how to turn them on: {caps.get('hand_outs')}",
                       by_id[3]["result"]["isError"] is False and caps["hand_outs"]["on"] is False
@@ -221,6 +262,30 @@ def test_hand_outs_off_capabilities_and_the_list_answer_every_other_tool_one_lin
             ctx.check(f"{entry}: closing.install never ran and nothing started, got {got[-1]}",
                       got[-1]["installs"] == [] and not _workers())
             ctx.check(f"{entry}: no instructions while off", "instructions" not in by_id[1]["result"])
+            ctx.check(f"{entry}: `halo mcp serve` opens no row and no socket while off; the plugin's watch opens its own "
+                      f"as before; got {got[-1]['doors']}", got[-1]["doors"] == ([] if entry == "mcp" else ["watch"]))
+            if entry == "mcp":
+                ctx.check(f"mcp: Studio shows nothing, and the answer says why, got {caps['observability']}",
+                          caps["observability"]["studio_shows"] == []
+                          and caps["observability"]["not_shown"] == [OFF_ROW])
+
+
+OFF_ROW = "this session: with hand-outs off this server opens no socket, so Studio does not list it"
+
+
+@test
+def test_halo_mcp_serve_opens_its_socket_only_while_hand_outs_are_on(ctx: Ctx):
+    """Decision 4 (the check's C1-5): `halo mcp serve` had no socket before this release; with hand-outs on it opens the
+    one loopback control socket every Halo session opens (Studio shows the session and its hand-outs through it, and
+    their Stop works), with them off none."""
+    from tests.test_guest import _Env, _Home, _write_config
+    init = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"clientInfo": {"name": "other-client"}}}]
+    for value, want in ((None, []), ("off", []), ("local", ["door"])):
+        with _Home() as home, _Env(OLLAMA_HOST="http://127.0.0.1:9"):
+            _write_config(home.path, **({"guest": {"hand_out": value}} if value else {}))
+            got = _serve_in_process(home.path, init, "mcp")
+            ctx.check(f"guest.hand_out {value}: the row and socket opened {want}, got {got[-1]['doors']}",
+                      got[-1]["doors"] == want)
 
 
 # ---- halo_capabilities ------------------------------------------------------------------------------------------------
@@ -299,6 +364,63 @@ def test_capabilities_say_what_this_installation_can_do_now(ctx: Ctx):
             ctx.check("it never starts a worker", not _workers())
         finally:
             mock.stop()
+
+
+@test
+def test_the_limits_are_what_a_hand_out_refuses(ctx: Ctx):
+    """Ruling 4, "say only what the code enforces" (the check's C1-7): each list and length cap halo_capabilities
+    states is the one hand_out.task_of enforces. At the cap a request passes; one past it is refused (a list) or cut (a
+    text, a number). A build whose task_of took more than the limits say turns this red."""
+    from halo_harness.guest import capabilities as C
+    from halo_harness.guest import hand_out as H
+    lim = C.limits()
+    base = {"goal": "x", "mode": "none"}
+    for key, cap in (("acceptance", lim["checks"]), ("files", lim["files"])):
+        task, why = H.task_of({**base, key: [f"item {i}" for i in range(cap)]})
+        ctx.check(f"{key}: {cap} pass, got {why!r}", task is not None and len(task[key]) == cap)
+        task, why = H.task_of({**base, key: [f"item {i}" for i in range(cap + 1)]})
+        ctx.check(f"{key}: {cap + 1} are refused with one line, got {why!r}", task is None and why and "\n" not in why)
+    for key, cap in (("acceptance", lim["check_chars"]), ("files", lim["file_path_chars"])):
+        task, _ = H.task_of({**base, key: ["c" * (cap + 7)]})
+        ctx.check(f"{key}: each cut at {cap} characters, got {len(task[key][0])}", len(task[key][0]) == cap)
+    task, _ = H.task_of({**base, "goal": "g" * (lim["goal_chars"] + 7)})
+    ctx.check(f"the goal is cut at {lim['goal_chars']}, got {len(task['goal'])}", len(task["goal"]) == lim["goal_chars"])
+    task, _ = H.task_of({**base, "max_turns": 10_000, "max_minutes": 10_000})
+    ctx.check(f"turns and minutes stop at their caps, got {task['turns']} {task['minutes']}",
+              task["turns"] == lim["turns_max"] and task["minutes"] == lim["minutes_max"])
+    task, _ = H.task_of(dict(base))
+    ctx.check(f"left out: the defaults the limits name, got {task['turns']} {task['minutes']}",
+              task["turns"] == lim["turns"] and task["minutes"] == lim["minutes"])
+
+
+@test
+def test_a_refused_command_names_the_client_never_claude_code(ctx: Ctx):
+    """Ruling 6 (the check's C1-4): the control socket of a `halo mcp serve` session answers a command that would send
+    into a session (submit, interrupt, set_mode, ...) with a line that names its client; the plugin's line, Claude
+    Code's, is word for word as before."""
+    from halo_harness.guest import WATCH_ONLY_LINE
+    from halo_harness.guest.server import GuestHandle, GuestSession
+    from halo_harness.remote import protocol
+    from halo_harness.remote.base import HandleError
+    ctx.check("the plugin's line, word for word", WATCH_ONLY_LINE == "watch only: Halo shows this Claude Code session and "
+                                                                     "sends nothing into it")
+    for client, want in (("other-client", "watch only: Halo shows this other-client session and sends nothing into it"),
+                         ("Claude Code", WATCH_ONLY_LINE)):
+        h = GuestHandle(GuestSession("guest-1-2", client), REPO_DIR, 7)
+        for cmd in ("submit", "interrupt", "set_mode", "run_slash"):
+            try:
+                protocol.run_cmd(h, {"cmd": cmd, "text": "x", "mode": "plan"}, None)
+                said = None
+            except HandleError as e:
+                said = str(e)
+            ctx.check(f"{client}: {cmd} over the socket answers {want!r}, got {said!r}", said == want)
+        for fn in (lambda: h.submit("x"), lambda: h.tail(5)):
+            try:
+                fn()
+                said = None
+            except HandleError as e:
+                said = str(e)
+            ctx.check(f"{client}: the handle's own refusal, got {said!r}", said == want)
 
 
 @test

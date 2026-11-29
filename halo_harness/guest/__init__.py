@@ -10,7 +10,7 @@ How it fits together (docs/GUEST.md is the page for people). 3.6.0.34 C: ONE ser
 * Claude Code starts the plugin's hooks: each is `note.py` (stdlib only), which appends one line, cut to size, to
   the spool of the bridge of ITS Claude Code process, and exits 0 printing nothing (no bridge up: it writes nothing).
 * Claude Code starts the plugin's MCP server as its own child: the bridge (bridge.py, `halo guest serve`). It offers
-  the model no tools, opens a control socket and a registry row (`kind: guest`) exactly as every Halo session does,
+  the model halo_capabilities alone while hand-outs are off (3.6.0.34 C), opens a control socket and a registry row (`kind: guest`) exactly as every Halo session does,
   turns the spool's lines into rows of an agent tree and frames of its feed (feed.py), and ends when its input closes.
 
 The rules, in the code's own words (they bind every file of this package; tests/test_guest.py reads them):
@@ -31,7 +31,13 @@ TITLE = "Claude Code"  # the row's title, and main's role
 PLUGIN = "halo-guest"  # the Claude Code plugin's name (no "claude" in it: Claude Code's rule for plugin names)
 MARKETPLACE = "halo-local"  # the local marketplace the plugin folder is
 WATCH_ONLY = "watch only"
-WATCH_ONLY_LINE = "watch only: Halo shows this Claude Code session and sends nothing into it"
+def watch_only_line(client: str = TITLE) -> str:
+    """The line every command that would send into a guest session answers, naming its client (3.6.0.34 C, after the
+    check: never "Claude Code" for another client)."""
+    return f"watch only: Halo shows this {client or TITLE} session and sends nothing into it"
+
+
+WATCH_ONLY_LINE = watch_only_line(TITLE)  # the plugin's, word for word as before
 GOAL_NOT_KNOWN = "goal not known"
 DESCRIPTION = "Halo: shows this session in Studio (watch only)"
 HAND_OUT_DESCRIPTION = "Halo: shows this session in Studio and hands bounded tasks to the person's own local models"

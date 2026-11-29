@@ -80,6 +80,13 @@ export const guestLine = (row?: { title?: string | null } | null): string => {
   return !c || c === "Claude Code" ? GUEST_LINE
     : `${c} · watch only: Studio shows this session and the hand-outs Halo runs for it, not this client's own agents (only Claude Code's plugin gives those); nothing is typed into it or steered from here.`;
 };
+/** Session -> Cost of a guest session (after the check, C1-3): Claude Code's words as before; another client's name it. */
+export const guestCost = (row?: { title?: string | null } | null): { body: string; hint: string } => {
+  const c = clientOf(row);
+  return !c || c === "Claude Code"
+    ? { body: "A Claude Code session, watch only: Claude Code keeps its own count, and Halo does not read it.", hint: "Claude Code, watch only" }
+    : { body: `A session of ${c}, watch only: Halo does not read this client's cost or tokens.`, hint: `${c}, watch only` };
+};
 export const NOT_KNOWN = "not known";
 export const isGuest = (row?: { kind?: string | null } | null): boolean => String(row?.kind || "") === "guest";
 export const CHANGE_SESSION = "Change session";

@@ -1,5 +1,5 @@
-"""halo_harness.mcp.serve -- `halo mcp serve`: Halo's own built-in tools as
-a standalone stdio MCP server (Halo 2.0.1 gap-list brief, W4b item 2:
+"""halo_harness.mcp.serve -- `halo mcp serve --old-tools` (deprecated, 3.6.0.34 C; gone with the next
+release): Halo's own built-in tools as a standalone stdio MCP server (Halo 2.0.1 gap-list brief, W4b item 2:
 "expose Halo's built-in tools as an MCP server"). The
 `mcp.server.lowlevel.Server` + `mcp.server.stdio.stdio_server()` pattern --
 this process HAS the tool registry in-proc, so `on_call_tool` dispatches
@@ -86,16 +86,16 @@ async def run_server(cwd: Path, *, env: Optional[dict] = None) -> None:
         await server.run(read_stream, write_stream, init_options)
 
 
+MOVED_LINE = ("python -m halo_harness.mcp.serve serves nothing now: `halo mcp serve` is Halo's MCP server; the old raw "
+              "tools start only with `halo mcp serve --old-tools` (deprecated, gone with the next release)")
+
+
 def main(argv=None) -> int:
-    """`python -m halo_harness.mcp.serve [cwd]` -- a direct entry point
-    (alongside `halo mcp serve`) so tests can spawn this exactly as any
-    other real MCP server subprocess (see tests/helpers/fake_mcp_server.py's
-    own convention) and connect to it as a real client."""
-    import asyncio
-    argv = sys.argv[1:] if argv is None else argv
-    cwd = Path(argv[0]).resolve() if argv else Path.cwd()
-    asyncio.run(run_server(cwd))
-    return 0
+    """`python -m halo_harness.mcp.serve`: no door of its own (3.6.0.34 C, his decision 1: the raw tools only behind
+    ONE explicitly enabled, deprecated option). It says where they went and ends; `halo mcp serve --old-tools`
+    (mcp_cli._cmd_serve) is the one way to `run_server`."""
+    print(MOVED_LINE, file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":
