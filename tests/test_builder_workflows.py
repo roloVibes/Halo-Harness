@@ -268,19 +268,6 @@ def test_a_setup_whose_shipped_review_cannot_be_read_says_its_review_and_test_st
             store.load = real
         # W-C5: the panel's own row beside the button follows the view, so it never says "then review and test" then
         ctx.check(f"the view says the shipped review is not read: {v.get('setup')}", vst == 200 and (v.get("setup") or {}).get("review") is False)
-        import json
-        from tests.helpers import node_ts
-        plan_ui = Path(__file__).resolve().parent.parent / "halo_harness" / "studio" / "ui" / "src" / "routes" / "crew" / "plan"
-        got = node_ts.run(f"const M = await import({json.dumps((plan_ui / 'plannerWords.ts').resolve().as_uri())});\n"
-                          "console.log(JSON.stringify({yes: M.setupLine(true), no: M.setupLine(false)}));")
-        ctx.check(f"the row's line: the normal one with review, the missing one without: {got}",
-                  got.get("yes") == "It makes one workflow of yours: a step per task of the plan, then review and test. You see it "
-                  "here first as a preview to tick; this costs nothing and writes nothing until Apply."
-                  and got.get("no") == "It makes one workflow of yours: a step per task of the plan, and its review and test steps "
-                  "are missing: the review workflow that ships with Halo could not be read. You see it here first as a preview "
-                  "to tick; this costs nothing and writes nothing until Apply.")
-        src = (plan_ui / "PlanSetup.tsx").read_text(encoding="utf-8")
-        ctx.check("PlanSetup draws the line the view chose", "T.setupLine(v.setup.review !== false)" in src and "{T.SETUP_LINE}" not in src)
         rows = r.get("changes") or []
         ctx.check(f"200, a step per task and nothing after them: {st} {[c['ghost']['step']['agents'] for c in rows[1:]]}",
                   st == 200 and [c["ghost"]["step"]["agents"] for c in rows[1:]] == [["coder"], ["coder"]])
@@ -290,6 +277,25 @@ def test_a_setup_whose_shipped_review_cannot_be_read_says_its_review_and_test_st
         st, r = _setup(rig, cid="workflows-plan2")
         ctx.check(f"with review read again, the line is the one it always was: {r.get('line')!r}",
                   st == 200 and r.get("line") == W.SETUP_LINE.format(workflow="plan-shop-price-list", n=2, usd=2.0))
+
+
+@test
+def test_the_plan_rows_line_beside_the_button_says_when_review_is_missing(ctx: Ctx):
+    """W-C5: PlanSetup's row beside the button follows the view's setup.review (false only when the shipped review cannot
+    be read), so it never says "then review and test" beside a preview whose line says those steps are missing."""
+    import json
+    from tests.helpers import node_ts
+    plan_ui = Path(__file__).resolve().parent.parent / "halo_harness" / "studio" / "ui" / "src" / "routes" / "crew" / "plan"
+    src = (plan_ui / "PlanSetup.tsx").read_text(encoding="utf-8")
+    ctx.check("PlanSetup draws the line the view chose", "T.setupLine(v.setup.review !== false)" in src and "{T.SETUP_LINE}" not in src)
+    got = node_ts.run(f"const M = await import({json.dumps((plan_ui / 'plannerWords.ts').resolve().as_uri())});\n"
+                      "console.log(JSON.stringify({yes: M.setupLine(true), no: M.setupLine(false)}));")
+    ctx.check(f"the row's line: the normal one with review, the missing one without: {got}",
+              got.get("yes") == "It makes one workflow of yours: a step per task of the plan, then review and test. You see it "
+              "here first as a preview to tick; this costs nothing and writes nothing until Apply."
+              and got.get("no") == "It makes one workflow of yours: a step per task of the plan, and its review and test steps "
+              "are missing: the review workflow that ships with Halo could not be read. You see it here first as a preview "
+              "to tick; this costs nothing and writes nothing until Apply.")
 
 
 @test
