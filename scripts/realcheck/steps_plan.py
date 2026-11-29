@@ -13,7 +13,11 @@ calls it (studio/launch.api_call: the token and the owner proof of the private s
   (4) 3.6.0.29 P2: Enough finishes the plan; its setup (POST planner/plan/<name>/setup) calls no model
   (5) Apply through builder/apply writes the workflow; `halo workflows list` names it
   (6) a run of it (POST crew/run, Studio's child session, the fake provider) whose first request names the plan's
-      plan.md ("Read the plan first: <its absolute path>")
+      plan.md ("Read the plan first: <its absolute path>"); 3.6.0.32 R: its steps' coder is sent the coder's own
+      instructions (never the lineup's planner card), each step's Bash call (fakes.py SETUP_CMD) is refused, and the
+      session's record says it ran to its end, its task met (self-reported), NOT a success (the refusals block); a
+      second run with every asking agent ticked (POST crew/run allow_commands, the session at auto) runs the command
+      (its file is made) and is a success
   (7) Undo through builder/undo: the workflow's file is gone; nothing is left running once Studio ends
   (8) 3.6.0.30 P3: Review this plan (POST planner/plan/<name>/review): the stand-in sees two requests (the architect's
       and the critic's system text), neither holding the other's reply; one list of three
@@ -224,6 +228,69 @@ def _review_run(ctx, h, name: str, ev: dict, bad: list, term):
     return t3
 
 
+PLANNER_CARD = "You are the planner of Halo's auto lineup"  # the plain lineup's planner card (templates/crew/plain)
+
+
+def _receipt(h, sid: str, seconds: float = 150.0) -> dict:
+    """The workflow receipt row in session `sid`'s own record, once its run ended ({} when none came)."""
+    def one():
+        for p in (h.state / "sessions").rglob(f"{sid}.jsonl"):
+            for ln in p.read_text("utf-8", "replace").splitlines():
+                try:
+                    row = json.loads(ln)
+                except ValueError:
+                    continue
+                if row.get("type") == "receipt" and row.get("kind") == "workflow" and row.get("engine") == "steps":
+                    return row
+        return None
+    return wait_until(one, seconds, 0.3) or {}
+
+
+def _truth_runs(ctx, h, wf: str, name: str, first, sid: str, ev: dict, bad: list) -> None:
+    """(6) 3.6.0.32 R rulings 1 to 4 and 6 to 9 on the fake: the agent the workflow names, the three things apart, the
+    refused calls; then consent for every asking agent of the workflow, for one run."""
+    from realcheck.fakes import _text
+    system = " ".join(_text(m.get("content")) for m in (first.get("body") or {}).get("messages") or []
+                      if isinstance(m, dict) and m.get("role") == "system") if first else ""
+    from halo_harness.crew import store
+    coder = str((store.load("agent", "coder", scope="starter") or {}).get("instructions") or "")[:60]
+    ev["named"] = [PLANNER_CARD in system, bool(coder) and coder in system]
+    if PLANNER_CARD in system or not coder or coder not in system:
+        bad.append(f"(6) the step's coder was not sent as the coder (planner card {PLANNER_CARD in system}): {system[-200:]!r}")
+    row = _receipt(h, sid)
+    refused = row.get("refused") or []
+    ev["truth"] = [row.get(k) for k in ("status", "outcome", "verification", "success", "consent")] + [len(refused)]
+    if (row.get("status"), row.get("outcome"), row.get("verification"), row.get("success"), row.get("consent")) != (
+            "done", "met", "self-reported", False, []) or not refused or any(d.get("kind") != "blocking" for d in refused
+                                                                            if d.get("tool") == "Bash"):
+        bad.append(f"(6) the run without consent is not recorded as ran to its end, met, self-reported, not a success "
+                   f"with its Bash refusals blocking: {ev['truth']} {str(row.get('line'))[:200]!r}")
+    made = h.proj / "rc-setuprun.txt"
+    if made.exists():
+        bad.append("(6) a refused command ran: rc-setuprun.txt was made")
+    cfg = h.state / "config.json"
+    was = cfg.read_text(encoding="utf-8") if cfg.is_file() else None
+    try:
+        conf = json.loads(was) if was else {}
+        cfg.write_text(json.dumps({**conf, "permission_mode": "auto"}), encoding="utf-8")  # the owner's boxes run auto
+        asks = (_api(h, "GET", f"crew/run-asks/{wf}")[1] or {}).get("asks") or []
+        status, run = _api(h, "POST", "crew/run", {"name": wf, "task": f"{RUN_MARK} build the plan {name} again",
+                                                   "allow_commands": asks})
+        row = _receipt(h, str(run.get("session_id") or "")) if status == 202 else {}
+    finally:
+        if was is None:
+            cfg.unlink(missing_ok=True)
+        else:
+            cfg.write_text(was, encoding="utf-8")
+    steps = row.get("steps") or []
+    ev["consent"] = [status, asks, row.get("success"), row.get("consent"), row.get("commands"),
+                     sum(int(s.get("consented") or 0) for s in steps), made.exists()]
+    if (status != 202 or not asks or row.get("success") is not True or row.get("consent") != asks
+            or not row.get("commands") or not sum(int(s.get("consented") or 0) for s in steps) or not made.exists()):
+        bad.append(f"(6) the run with consent for {asks} did not run its commands as a success: {ev['consent']} "
+                   f"{str(row.get('line'))[:200]!r}")
+
+
 SETUP_CID = "workflows-realcheck"
 RUN_MARK = "RC-SETUPRUN"  # not "RC-PLAN...": the fake answers those as the planner
 
@@ -267,6 +334,8 @@ def _setup_run(ctx, h, name: str, ev: dict, bad: list) -> None:
     ev["run"] = [status, str(run)[:120], bool(first), m.group(1)[-60:] if m else user[:200]]
     if status != 202 or not m or Path(m.group(1)).resolve() != want:
         bad.append(f"(6) the run's first request does not name the plan's plan.md: {status} {ev['run']}")
+    if status == 202:
+        _truth_runs(ctx, h, wf, name, first, str(run.get("session_id") or ""), ev, bad)
     status, _u = _api(h, "POST", "builder/undo", {"undo_id": ap.get("undo_id")})
     ev["undone"] = [status, path.is_file()]
     if status != 200 or path.is_file():

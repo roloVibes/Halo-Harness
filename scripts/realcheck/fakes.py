@@ -64,6 +64,7 @@ ANSWER, SUB_DONE, WORK_DONE, PACK_DONE = "RC-ANSWER-42", "RC-SUB-DONE", "RC-WORK
 SHELL_HOLD, SHELL_BACKGROUND = "sleep 6011 & sleep 6011", "sleep 6012"
 MAPBUILD_DONE, MAPASK_DONE = "RC-MAPBUILD-DONE", "RC-MAPASK-DONE"
 PERM_CMD = "mkdir rc-perm-dir"  # 3.6.0.2 P6: the step `prompt` answers its permission card from Studio
+SETUP_CMD = "echo made > rc-setuprun.txt"  # 3.6.0.32 R: a made workflow's step runs it (step `plan` (6))
 BUILD_PROMPT = "RC-MAPBUILD: build me a review workflow: a coder then a reviewer"
 ASK_PROMPT = "RC-MAPASK: which workflow are you using?"
 # the one Builder card RC-MAPBUILD asks for (3.6.0.2 section 11): coder and reviewer are shipped agents, so no agent
@@ -318,6 +319,12 @@ class Provider:
             system = str((body or {}).get("system") or "") + " ".join(
                 _text(m.get("content")) for m in (body or {}).get("messages") or [] if isinstance(m, dict) and m.get("role") == "system")
             return _finish(h, text_step(json.dumps(answer(system, last))))
+        if "RC-SETUPRUN" in turn:  # 3.6.0.32 R: a made workflow's step: a Bash call, then its reply; its check: yes
+            if 'A check after the step "' in turn:
+                return _finish(h, text_step("yes: RC-SETUPRUN it holds"))
+            if done_here == 0:
+                return _finish(h, tool_step(("Bash", {"command": SETUP_CMD, "description": "rc setup run"}, "call_rc_setup")))
+            return _finish(h, text_step("done: RC-SETUPRUN the step's change.\nHanded on: RC-SETUPRUN what it changed."))
         if "RC-COPYONE" in turn or "RC-COPYTWO" in turn:
             return _finish(h, text_step(COPY_ONE if "RC-COPYONE" in turn else COPY_TWO))
         if "RC-MAPASK" in turn:

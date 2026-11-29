@@ -163,7 +163,13 @@ preview of ONE new workflow of yours, drawn where the questions were (not in the
 - then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always). When it
   cannot be read, the preview's line says that the review and test steps are missing (3.6.0.32).
 - the agent that made the change says whether its check holds (the run's line names it: "coder said yes to the check
-  after round 2"); the review and test steps after it are in the report and send nothing back.
+  after round 2"); the review and test steps after it are in the report and send nothing back. Each step runs as the
+  agent it names (the coder stays the coder, whatever the plan's words), and the run's end says three things apart
+  (3.6.0.32): it ran to its end, its task met / not met / not known, and how that is known (self-reported: the coder's
+  own word), with the commands that ran and the calls that were refused counted from each agent's own record. It is a
+  success only when its task is met and no refused call blocked a step; a coder that asks before commands has every
+  command refused in a run unless you tick it on Run it's form for that run
+  ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
 - its line for every step: "Build the plan <name>: <its goal>. Read the plan first: <plan.md by its full path>", so
   each step's first request names the plan and tells the agent to read it first.
 - no new agent: each step names an agent (coder, reviewer, tester), and a run takes yours of that name when you have

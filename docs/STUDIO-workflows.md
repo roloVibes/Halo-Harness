@@ -75,7 +75,8 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 
 - **A step** spawns each of its agents as a child through `agent/subagent.py`, the Agent tool's own path, with the
   spec `crew/spec.py` builds from the agent's file. Several agents of one step run at the same time. Each child shares
-  the session's permission engine and is never more permissive than the session.
+  the session's permission engine and is never more permissive than the session. The agent a step names is that agent:
+  its role, instructions and tools are its own, never routed to another by the words of its request (3.6.0.32).
 - **The hand-on**: each agent's reply under its name is the next step's input, with that step's "Gets" words.
 - **When it runs**: `always`; `{needs: [...]}` -- the request and its files need it (the router's needs: a PDF, an
   image, audio, video, a plan, a review, research; another word must be in the request); `{says: [...]}` -- the request
@@ -100,6 +101,47 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
   gets its own worktree, as anywhere else). Where Halo shows a workflow whose file sets it (`halo workflows list` and
   `show`, the form's What it costs and writes) one line says so; the file stays as you wrote it. The `code` that
   ships with Halo no longer sets it (3.6.0.32).
+
+## How a run ended, whether it did the task, and how that is known (3.6.0.32)
+
+Every run says three things apart, wherever its end is shown (the receipt, the Workflow tool's result, Run it's
+notification, Live's row, the Try it record, the Map's box, `halo workflows run`):
+
+- **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
+  end is never a success by itself.
+- **the task**, per step and for the run: `met` (its check said yes), `not met` (never yes within its rounds), `not
+  known` (the check was never answered, or the step never reached it), `no check` (the step has none; a skipped step
+  too). The run: not met when any step is; else not known when any step is; else met when a step had a check.
+- **how that is known**: `self-reported` (the step's own agent answered its check: the only kind a workflow has today)
+  or `none`. The list also names `separate execution`, `cross-model`, `mechanical` and `human`; no run makes them yet.
+
+Beside them, facts read from each agent's own record, never from its words: the commands that ran to their end in the
+round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
+be asked, or a rule refuses it). A refusal is **recovered** when a later round of its step ran, or when a call of the
+same kind (a command for a command, a change for a change) by the same agent ran to its end after it in the deciding
+round; any other is **blocking**. Recovered ones are listed and change nothing.
+
+A run is **a success** only when it ran to its end, its task is met or it has no check, and no blocking refusal stands.
+Only a success is drawn done (green). `halo workflows run` exits 0 for a success, 1 when the run did not run to its
+end, 2 when it ran to its end and its task is not met or not known, 3 when its task is met (or it has no check) but a
+blocking refusal stands.
+
+## Commands without asking, for one run (3.6.0.32)
+
+An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so each command
+is refused. For one run you can let named agents of the workflow run commands without being asked: `halo workflows run
+<name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all
+off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a
+pack's run. Before the first step one line says who has it and whose asks will be refused; each step line counts the
+commands that ran under it.
+
+What it allows: a command (Bash, PowerShell) that would be asked about only because of that agent's own careful
+setting, where your session's own mode would let it run. What it never allows: a call a deny rule refuses, a call an
+ask rule of yours names (asked, so refused), a command reaching a path a Read or Edit rule denies, plan mode, a session
+whose own mode asks, `--restricted`, a tool the agent does not have, a change by an agent that asks before changes, or
+any other agent of the run, a helper, a later run or main. It never gives a wider mode. It lives in the run's memory
+and ends with the run; nothing is written. A command can reach outside the folder it runs in: the folder is not a
+boundary.
 
 ## What ships with Halo
 
@@ -126,8 +168,8 @@ does; it does not run after a step that failed or past a cap. The tester's last 
 
 A session's **Workflow** tool takes a saved workflow by name (`Workflow(name: "ship-a-fix", task: ...)`): yours or a
 trusted project's (one that ships with Halo is copied first). A crew workflow's name wins over a square of the same name, it runs on
-the step runner, and the receipt's first line says so: `crew workflow ship-a-fix · ran on the step runner · done ·
-$0.0123 -- ...`, then a line per step. The tool is offered when you have one, even with no square enabled.
+the step runner, and the receipt's first line says so: `crew workflow ship-a-fix · ran on the step runner · ran to its
+end · task: met · verified: self-reported · a success · $0.0123 -- ...`, then the facts line and a line per step. The tool is offered when you have one, even with no square enabled.
 
 ## Routes
 
@@ -141,6 +183,8 @@ Every write is owner-only (the owner proof, [the shell](STUDIO-shell.md)); the w
 | `POST / PUT / DELETE crew/workflow/<name>` | make, save, delete one of yours (422 with the lines; 409 for one that ships with Halo, a name in use, a workflow on a map) |
 | `POST crew/workflow-cost {workflow}` | the band, what it writes and the missing agents for the form as it stands |
 | `POST crew/try {kind: workflow, body, request}` | starts a Try it on the step runner: `{try}`; progress on `/api/events` |
+| `GET crew/run-asks/<name>` | `{workflow, asks}`: the agents Run it's form offers a tick for (3.6.0.32) |
+| `POST crew/run {name, task, allow_commands?}` | Run it: a new session runs it; `allow_commands` the ticked agents (422 for one not of the workflow or with no command tool) |
 | `POST builder/ask {tab: workflows, ...}` | the builder on this tab (the rest as on 1 · Agents) |
 
 Tests: `tests/test_step_runner.py` (side by side, hand-on, when, repeat-until, a check that never says yes, the caps,
