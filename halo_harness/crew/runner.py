@@ -166,6 +166,8 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             live["rounds"][rnd] = list(calls)
             _ran_on(res, [c for _n, c in calls])
             hand = T.hand_on(calls)
+            if backend.stopped():  # P1 (F7): a stop while its calls ran (they were cut short) ends the run as stopped
+                return _end("stopped", f"stopped by you during step {i}", started, say, hand or carry)
             failed = [(n, c) for n, c in calls if not c.ok]
             if failed:
                 rec["state"] = "failed"
@@ -184,6 +186,8 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             _ran_on(res, [got])
             money.spent += float(got.cost_usd or 0.0)
             rec["cost_usd"] = round(rec["cost_usd"] + float(got.cost_usd or 0.0), 6)
+            if backend.stopped():  # P1 (F7): the check call was cut short by a stop: never read as its answer
+                return _end("stopped", f"stopped by you during step {i}", started, say, hand)
             ans = T.answer(got.text) if got.ok else ""  # "" = neither a yes nor a no: never a quiet no
             yes = ans == "yes"
             say("check", {"n": i, "round": rnd, "yes": yes, "line": T.first_line(got.text) or got.error, "cost_usd": got.cost_usd})

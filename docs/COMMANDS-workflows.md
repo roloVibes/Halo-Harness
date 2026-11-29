@@ -37,6 +37,12 @@ sentences as `halo workflows run --help` and Studio's page:
   agent that answered it were refused) leaves the task not known, so it gives 2
 - **3** it ran to its end and its task was met or it has no check, but a refused call blocked a step
 
+A stop from the keyboard (Ctrl+C; Ctrl+Break too on Windows) while `halo workflows run` runs ends the run as `stopped
+by you`, so it did not run to its end and gives **1**: what it started is ended, its receipt is written and printed with
+the same words (`stopped by you · task: not known · verified: none · not a success · exit 1` when no check had settled
+the task), no traceback is shown, and a second stop while it ends ends it at once, still with 1 (`halo workflows try`
+stops its throwaway run the way Studio's Stop does and exits 1 too).
+
 `--allow-commands` names agents of this workflow that run commands without asking you, for this run only (off by
 default; a name not of the workflow, an agent with no command tool, or the option with no name at all, is an error
 before anything runs); a deny rule,

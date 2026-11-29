@@ -659,6 +659,87 @@ def test_z3_a_quit_while_a_worker_is_stuck_names_what_it_leaves_running(ctx: Ctx
     ctx.check(f"and only once, got {row['way_out']}", sum("left running on purpose" in ln for ln in row["way_out"]) == 1)
 
 
+# 3.6.0.33 P1 (F7): `halo workflows run` in a real terminal, its first step's model call held open by the stand-in
+# provider (RC-SUBHANG), ended by the key a person presses. On 3.6.0.32: a raw traceback ending in KeyboardInterrupt,
+# the system's exit code (3221225786 on Windows), no receipt, no closing line.
+WF_STOP_S = 60.0  # the stopped run's process is gone this long after the key (a slow runner's budget, never a measure)
+
+
+def _press(c: "core.Ctx", t, times: int) -> str:
+    """The key, typed `times` times in a row: Ctrl+C as the host delivers it (realcheck's probe), else Ctrl+Break."""
+    probe = c.ctrl_c()
+    if not probe["delivered"]:
+        press, label = t.ctrl_break, "Ctrl+Break (Ctrl+C is not deliverable on this host)"
+    elif probe["via"] == "console event":
+        press, label = (lambda: t.console_event(0)), "Ctrl+C (as the console's event)"
+    else:
+        press, label = t.ctrl_c, "Ctrl+C"
+    for i in range(times):
+        if i:
+            time.sleep(0.05)
+        press()
+    return " ".join([label] * times)
+
+
+def _stop_a_workflow_run(times: int) -> dict:
+    c = core.Ctx(REPO, Path(tempfile.mkdtemp(prefix="rc-wf-stop-")))
+    row: dict = {}
+    try:
+        h = c.home("wfstop")
+        env = c.env(h, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1")
+        set_model = c.run(h, "config", "set", "model", "or:realcheck/stop", env=env, timeout=120)
+        row["model_set"] = set_model.code == 0
+        t = c.terminal(h, "workflows", "run", "bug-fix", "RC-SUBHANG reproduce the bug in basket.py", env=env)
+        try:
+            row["held"] = bool(core.wait_until(lambda: "RC-SUBHANG" in c.provider.hung, 120, 0.1))
+            row["alive_when_pressed"] = t.poll() is None
+            row["keys"] = _press(c, t, times)
+            row["code"] = t.wait(WF_STOP_S)
+            time.sleep(0.5)  # the terminal's last bytes
+            row["text"] = t.plain()
+            row["left"] = [f"{p.short(110)} [{p.why}]" for p in c.left_after(h, 5.0)]
+        finally:
+            c.provider.release()
+            t.cleanup()
+            c.end_leftovers(h)
+    finally:
+        c.close()
+    return row
+
+
+def _check_wf_stop(ctx: Ctx, row: dict) -> None:
+    text = row.get("text", "")
+    ctx.check(f"the run's first step was holding its model call when the key was typed (not vacuous), got "
+              f"{ {k: v for k, v in row.items() if k != 'text'} }\n{core.excerpt(text, 600)}",
+              row.get("model_set") and row.get("held") and row.get("alive_when_pressed"))
+    ctx.check(f"{row.get('keys')}: exit 1 within {WF_STOP_S:.0f} s, got {row.get('code')}\n{core.excerpt(text, 900)}",
+              row.get("code") == 1)
+    ctx.check(f"{row.get('keys')}: no traceback, got\n{core.excerpt(text, 900)}",
+              "Traceback" not in text and "KeyboardInterrupt" not in text)
+    ctx.check(f"{row.get('keys')}: nothing started under the scratch home left 5 s later, got {row.get('left')}",
+              row.get("left") == [])
+
+
+@test
+def test_a_real_halo_workflows_run_stopped_by_ctrl_c_ends_as_stopped_with_exit_1(ctx: Ctx):
+    """One press while step 1's call is held: the run ends as stopped by you, its receipt and last line printed with
+    the end words (`stopped by you · task: not known · verified: none · not a success · exit 1`), exit 1, no traceback,
+    nothing of the run left."""
+    row = _stop_a_workflow_run(1)
+    _check_wf_stop(ctx, row)
+    text = " ".join(row.get("text", "").split())  # the terminal wraps long lines
+    ctx.check(f"the receipt's head and the last line say stopped by you, got\n{core.excerpt(row.get('text', ''), 900)}",
+              "crew workflow bug-fix · ran on the step runner · stopped by you" in text
+              and "stopped by you · task: not known · verified: none · not a success · exit 1" in text)
+
+
+@test
+def test_a_real_halo_workflows_run_pressed_twice_ends_at_once_with_exit_1(ctx: Ctx):
+    """Two presses in a row: the second may come while the run ends (it then ends at once, saying its receipt may not
+    have been written) or after it has ended; either way exit 1, no traceback, nothing of the run left."""
+    _check_wf_stop(ctx, _stop_a_workflow_run(2))
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

@@ -158,6 +158,10 @@ Only a success is drawn done (green). `halo workflows run` exits with one of fou
   agent that answered it were refused) leaves the task not known, so it gives 2
 - **3** it ran to its end and its task was met or it has no check, but a refused call blocked a step
 
+A stop from the keyboard (Ctrl+C; Ctrl+Break too on Windows) while `halo workflows run` runs ends the run as `stopped by
+you`, which did not run to its end and gives **1**, with its receipt written and printed in the same words as every other
+end (3.6.0.33).
+
 ## Commands without asking, for one run (3.6.0.32)
 
 An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so each command

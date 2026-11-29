@@ -147,14 +147,45 @@ def wait_try(rec: dict, state_dir=None, poll: float = 0.5, limit: float = WAIT_S
                 return {**got, "state": "cut short", "error": f"stopped after {int(limit)} s without an end; try it in Studio "
                                                               "(Agents -> 1 · Agents) for a longer run"}
             time.sleep(poll)
+    except KeyboardInterrupt:  # P1 (F7): a stop from the keyboard stops the run by Try it's own Stop (crew/trial.py)
+        return _stop_try(rec, str(tid), state_dir, poll)
+
+
+STOP_WAIT_S = 60.0  # the stopped run's own end (its process ended, its copy dropped, its record written)
+
+
+def _stop_try(rec: dict, tid: str, state_dir, poll: float) -> dict:
+    """Stop a Try it run the way Studio's Stop does and wait for its record's end; a second stop ends the wait at once."""
+    from halo_harness.crew import trial
+    try:
+        trial.stop(tid, state_dir)
+        end = time.monotonic() + STOP_WAIT_S
+        while time.monotonic() < end:
+            got = trial.get(tid, state_dir)
+            if got is not None and got.get("state") not in ("running", "stopping"):
+                return got
+            time.sleep(poll)
     except KeyboardInterrupt:
-        return {**rec, "state": "cut short", "error": "stopped (Ctrl+C)"}
+        return {**rec, "state": "stopped", "error": "ended at once by a second stop; its record may not have been written"}
+    return {**rec, "state": "stopped", "error": f"stopped; its end was not written within {int(STOP_WAIT_S)} s"}
+
+
+def stopped_words(rec: dict) -> str:
+    """P1: a stopped workflow's Try it in the words of every other end (crew/run_truth.end_words): the task not known
+    unless each of its steps had settled it before the stop."""
+    from halo_harness.crew.run_truth import end_words, run_outcome
+    steps = [s for s in rec.get("steps") or [] if isinstance(s, dict)] or [{}]
+    outs = ["no check" if s.get("state") == "skipped" else str(s.get("outcome") or "not known") for s in steps]
+    how = "self-reported" if any(s.get("verification") == "self-reported" for s in steps) else "none"
+    return end_words("stopped", run_outcome(outs), how, False, [s["unchecked"] for s in steps if s.get("unchecked")])
 
 
 def say_try(rec: dict) -> int:
     cost = rec.get("cost_usd")
     money = f", ${cost:.4f}" if isinstance(cost, (int, float)) else ""
     print(f"Try it {rec.get('state')}: {rec.get('agent')}{money} on {rec.get('model') or 'each agent its own model'}")
+    if rec.get("state") == "stopped" and rec.get("kind") == "workflow":  # P1 (F7): the words of every other end
+        print(stopped_words(rec))
     for s in rec.get("steps") or []:
         print(f"  step {s.get('n', '?')}: {s.get('name', '')} -- {s.get('state', '')}")
     text = str(rec.get("reply") or rec.get("error") or "").strip()

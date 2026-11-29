@@ -81,17 +81,26 @@ def _load(name: str, cwd: Path, verb: str):
 def _run_here(wf: dict, request: str, cwd: Path, allow=()) -> int:
     from halo_harness import headless
     from halo_harness.crew.run_consent import Consent
+    from halo_harness.crew.key_stop import SECOND, Guard, SecondStop
     from halo_harness.crew.runner_session import run_workflow
-    session = headless.build_session(cwd=cwd, print_mode=True, cli_flags={}).session
+    # P1 (F7): a stop from the keyboard ends the run as stopped by the runner's own path (crew/key_stop.py), exit 1
     try:
-        res, text = run_workflow(session.agent_runtime, wf, request, cwd=cwd, tool_id="cli",
-                                 consent=Consent(allow) if allow else None, first=lambda line: print(line, flush=True))
-    finally:
-        session.close_runtimes()
-    print(text)
-    from halo_harness.crew.run_truth import exit_code, last_line
-    print(last_line(res))  # O2: the last line says the run's end in the receipt's words, and its exit code
-    return exit_code(res)  # EXIT_CODES says what each one means
+        with Guard() as guard:
+            session = headless.build_session(cwd=cwd, print_mode=True, cli_flags={}).session
+            guard.aim(session.abort)
+            try:
+                res, text = run_workflow(session.agent_runtime, wf, request, cwd=cwd, tool_id="cli",
+                                         consent=Consent(allow) if allow else None,
+                                         first=lambda line: print(line, flush=True))
+            finally:
+                session.close_runtimes()
+            print(text)
+            from halo_harness.crew.run_truth import exit_code, last_line
+            print(last_line(res), flush=True)  # O2: the last line says the run's end in the receipt's words, and its exit code
+            return exit_code(res)  # EXIT_CODES says what each one means
+    except SecondStop:
+        print(SECOND, file=sys.stderr, flush=True)
+        return 1
 
 
 def cmd_workflows(argv) -> int:
