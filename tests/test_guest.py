@@ -2219,6 +2219,88 @@ def test_closing_a_worker_of_halo_mcp_serve_ends_when_killed_hard_inside_a_stric
     _kill_leg(ctx, "outer-job", entry="mcp")
 
 
+# ---- 3.6.0.34 C2: what the real runs found in hand-outs ----------------------------------------------------------------
+_LAUNCHER = "import subprocess, sys\nsys.exit(subprocess.call(sys.argv[1:]))\n"  # a program whose CHILD is the real one
+
+
+def _start_job(home: Path, args: dict, mock, host=None):
+    """A hand-out started in THIS process against the test's mock, NOT waited for: (jobs, job, why)."""
+    _write_config(home, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True, **(host or {})}]})
+    project = home / "proj"
+    project.mkdir(exist_ok=True)
+    (project / "a.txt").write_text("alpha\n", encoding="utf-8")
+    jobs = _hand_outs(home, project)
+    job, why = jobs.start({"model": "ol:qwen3:30b@mine", **args})
+    return jobs, job, why
+
+
+def _paced(stop, seconds: float):
+    """A chat step that answers one Read of a.txt after `seconds` (sooner once the test ends: `stop` set)."""
+    from tests.helpers.mock_ollama import _finish_chat
+
+    def step(handler, _body):
+        stop.wait(seconds)
+        _finish_chat(handler, _tool("Read", file_path="a.txt"))
+    return step
+
+
+def _until(pred, seconds: float) -> bool:
+    import time
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if pred():
+            return True
+        time.sleep(0.2)
+    return bool(pred())
+
+
+@test
+def test_a_worker_started_through_a_launcher_is_read_and_stopped_by_its_session(ctx: Ctx):
+    """Ruling 1 (C2): on Windows an installed Halo's python is a launcher whose CHILD is the real program, so the pid
+    the bridge started is not the worker's. The bridge finds the worker's socket by the session it gave it: the reading
+    moves while it runs, and a stop reaches the worker's own socket (not the pid's stop after the polite wait)."""
+    import threading
+    from halo_harness import children
+    from halo_harness.guest import hand_out as H
+    from halo_harness.remote import registry
+    stop = threading.Event()
+    saved = H.argv_of, H.POLITE_S
+    with _Home() as home:
+        launcher = home.path / "launcher.py"
+        launcher.write_text(_LAUNCHER, encoding="utf-8")
+        mock = _mock(*[_paced(stop, 0.5)] * 40)  # a worker that keeps reading, one step every half second
+        job = real = None
+        try:
+            H.argv_of = lambda *a, **k: [sys.executable, str(launcher), *saved[0](*a, **k)]
+            H.POLITE_S = 120.0  # without its own socket the stop waits this long, then ends the launcher's pid
+            with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1",
+                      PYTHONPATH=str(REPO)):
+                _jobs, job, why = _start_job(home.path, {"goal": "Read a.txt", "mode": "read_only", "max_turns": 40}, mock)
+                ctx.check(f"started ({why})", job is not None)
+                if job is None:
+                    return
+                _until(lambda: any(r.get("session_id") == job.session_id for r in registry.list_live()), 90)
+                real = next((dict(r) for r in registry.list_live() if r.get("session_id") == job.session_id), None)
+                if real:
+                    real["start_time"] = children.start_time(real["pid"])
+                ctx.check(f"the worker runs under another pid than the one the bridge started: {real and real.get('pid')} "
+                          f"vs {job.proc.pid}", real is not None and real.get("pid") != job.proc.pid)
+                moved = _until(lambda: (job.live.get("turns") or 0) >= 1, 60)
+                ctx.check(f"the reading moved while it ran (its socket found by its session), got {job.live}", moved)
+                job.stop("asked (the test)")
+                ended = job.done.wait(60)
+                ctx.check("the polite stop reached the worker's own socket: the job ended before the pid's stop",
+                          ended and job.state == "stopped")
+        finally:
+            stop.set()
+            H.argv_of, H.POLITE_S = saved
+            if job is not None and not job.done.is_set():
+                job.end_hard()
+                job.done.wait(30)
+            _end_pid(real)
+            mock.stop()
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

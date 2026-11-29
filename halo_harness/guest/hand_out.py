@@ -596,12 +596,15 @@ class Job:
                 pass
 
     def _read_socket(self) -> None:
-        """The worker's main row from its own socket's `agents` (its tool now, turns, tokens, last words)."""
+        """The worker's main row from its own socket's `agents` (its tool now, turns, tokens, last words). The socket is
+        found by the session the bridge gave the worker (`--session-id`), never by the pid it started: an installed
+        Halo's python can be a launcher whose CHILD is the real program, registered under another pid (3.6.0.34 C2)."""
         try:
             if self._client is None:
                 from halo_harness.remote import registry
                 from halo_harness.remote.client import ControlClient, default_token_for
-                row = next((r for r in registry.list_live() if isinstance(r, dict) and r.get("pid") == self.proc.pid), None)
+                row = next((r for r in registry.list_live() if isinstance(r, dict)
+                            and r.get("session_id") == self.session_id), None)
                 if row is None:
                     return
                 self._client = ControlClient(str(row.get("endpoint") or ""), default_token_for(row), timeout=2.0)
