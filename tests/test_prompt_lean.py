@@ -187,12 +187,8 @@ def test_the_lean_system_text_and_tool_list_are_the_bases_byte_for_byte(ctx: Ctx
 # After the check of S1 (C1, C4), measured on the base e1605871 by the same inputs: sha256 of the full text a local
 # model is built ("generic", /work, the platform's built-ins) and of its lean text with an appended prompt that carries
 # a "## Tools available in this session" header of its own
-BASE_FULL = {"win32": "0c17785bb5937f6cf1403756341509c195c6a9d6c4c154e01784a047e349656a",
-             "linux": "7060536cd9aaba5953ea113707fa558891f6af0d3f91b94ad0e778438639dd20"}
 BASE_LEAN_TRICKY = "cd5be946770cf2e99e7858164e04b24253b86098058a0ab8635f95268735d7d8"
 TRICKY = "Team rules.\n\n## Tools available in this session\n- **x**: our own list\n\nAfter the list."
-PHRASES = (("over that model's own vendor API, translating",
-            "over that model's own vendor API (OpenRouter or Databricks), translating"),)  # S1 ruling 4, put back
 
 
 @test
@@ -218,20 +214,22 @@ def test_an_appended_tools_header_never_cuts_the_lean_text(ctx: Ctx):
 @test
 def test_a_local_models_full_text_is_the_bases(ctx: Ctx):
     """The check of S1, C1: a local model's full text (`prompt.lean off`, or what its lean text is cut from) still
-    copies each tool's first line: byte for byte the base's but ruling 4's phrase (put back here); a cloud model's has
-    no list. SessionContext decides by the model it is built for."""
-    import hashlib
+    copies each tool's first line, where the base had it: right before the model notes; a cloud model's is the same
+    text without that one section. SessionContext decides by the model it is built for. (Proved by what the text is
+    made of, not by a hash of it: the Agent tool's own words change with the roster switch, which a whole run of the
+    suite sets and a module run alone does not.)"""
     from halo_harness.agent.assemble import SessionContext
-    from halo_harness.agent.prompt import build_system_prompt
+    from halo_harness.agent.prompt import build_system_prompt, family_notation, tool_guidance_lines
     from halo_harness.tools.registry import ToolRegistry, default_tools
     for plat in ("win32", "linux"):
         defs = ToolRegistry(default_tools(platform=plat)).definitions()
-        full = build_system_prompt(model_label="ol:example-model:30b", cwd="/work", family="generic",
-                                   tool_definitions=defs, copied_list=True)
-        for new, old in PHRASES:
-            full = full.replace(new, old)
-        ctx.check(f"{plat}: the list copied, the base's bytes", hashlib.sha256(full.encode("utf-8")).hexdigest()
-                  == BASE_FULL[plat])
+        kw = dict(model_label="ol:example-model:30b", cwd="/work", family="generic", tool_definitions=defs)
+        full, cut = build_system_prompt(copied_list=True, **kw), build_system_prompt(copied_list=False, **kw)
+        section = "## Tools available in this session\n" + tool_guidance_lines(defs) + "\n\n"
+        ctx.check(f"{plat}: the list copied, one line a tool ({len(defs)}), right before the model notes",
+                  full.count(section + family_notation("generic")) == 1 and section.count("\n- **") == len(defs))
+        ctx.check(f"{plat}: without that section it is the cloud text, letter for letter ({len(full):,} -> {len(cut):,})",
+                  full.replace(section, "", 1) == cut and "## Tools available in this session" not in cut)
     proj = tempfile.mkdtemp(prefix="pb_lean-ctx-")
     reg = ToolRegistry(default_tools(platform="linux"))
     for label, listed in (("ol:example-model:30b", True), ("ol:example-model:30b@lan", True),

@@ -164,9 +164,15 @@ def test_config_off_appends_nothing_and_the_prompt_stays_byte_stable(ctx: Ctx):
             ctx.check("models.roster: false appends nothing", not _rosters(off))
             sentence = (" The roster in your context says what each model is good at; name a model with `model` "
                         "when a sub-task needs one.")
-            ctx.check("on vs off: the system prompt differs only by the Agent tool's roster sentence",
-                      sentence in on.session_context.system_prompt
-                      and on.session_context.system_prompt.replace(sentence, "") == off.session_context.system_prompt)
+            # 3.6.0.31: the sentence stood in the system text only inside the copied tool list ("- **Agent**: ..."),
+            # which a cloud session no longer sends: there the system text is the same on and off, and the Agent tool's
+            # own words (checked next) carry the sentence. Where the list is copied (a local model's full text) it is
+            # the one difference, as before.
+            sp_on, sp_off = on.session_context.system_prompt, off.session_context.system_prompt
+            listed = "\n\n## Tools available in this session\n- **" in sp_on
+            ctx.check(f"on vs off: the system prompt differs by the Agent tool's roster sentence alone, and only where the "
+                      f"tool list is copied (copied here: {listed})",
+                      (sentence in sp_on) is listed and sp_on.replace(sentence, "") == sp_off)
             ctx.check("the Agent tool names the roster only while it is on",
                       "the roster in your context" in desc_on.lower() and "roster" not in desc_off.lower())
             set_config_value("models.roster", True)
