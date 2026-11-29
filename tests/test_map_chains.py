@@ -165,16 +165,32 @@ def test_a_workflow_box_whose_run_is_not_a_success_is_an_error_and_the_chain_sto
         p.write_text(yaml.safe_dump({"format": "workflow/1", "name": "chk", "for": "Make it, checked.", "steps": [
             {"name": "Make", "agents": ["coder"], "gets": "the task", "hands": "the diff",
              "repeat": {"until": "the tests pass", "max": 1}}]}, sort_keys=False), encoding="utf-8")
-        rt, calls = runtime(h, CHECKED), []
-        res = flow(rt, fake(calls), "fix the retry in client.py")
-        text = str(res.content)
-        ends = [d for k, _a, d in rt.frames if k == "map_hop" and d.get("state") == "end"]
-        ctx.check(f"the run is not a success and says so: {text[:400]!r}",
-                  "crew workflow chk · ran on the step runner · ran to its end · task: not met" in text and "not a success" in text)
-        ctx.check(f"an error for main, and the hop ends as an error: {res.is_error} {[(d.get('to'), d.get('error')) for d in ends]}",
-                  res.is_error is True and ends and ends[0].get("to") == "chk" and ends[0].get("error") is True)
-        ctx.check(f"the chain did not follow to the next box: {[c['who'] for c in calls]} {rt.team_control.fired}",
-                  [f["line"] for f in rt.team_control.fired] == ["main -> chk"] and "line chk -> code" not in text)
+        from halo_harness.tools.base import ToolResult
+
+        def says_no(calls):  # the stand-in above, but a check gets a plain no
+            plain = fake(calls)
+
+            def inner(**kw):
+                if str(kw["tool_input"].get("prompt") or "").startswith("A check after"):
+                    calls.append({"who": kw["tool_input"].get("subagent_type"), "prompt": kw["tool_input"]["prompt"]})
+                    return [], ToolResult("<task_result>No. The tests still fail.</task_result>")
+                return plain(**kw)
+            return inner
+        # a plain no: the task is not met. An answer that is neither a yes nor a no (the stand-in's "coder did its part",
+        # 3.6.0.32: read as a no before): the task is not known. Neither is a success: both are an error for the chain.
+        for make, task in ((says_no, "not met"), (fake, "not known")):
+            rt, calls = runtime(h, CHECKED), []
+            res = flow(rt, make(calls), "fix the retry in client.py")
+            text = str(res.content)
+            ends = [d for k, _a, d in rt.frames if k == "map_hop" and d.get("state") == "end"]
+            ctx.check(f"{task}: the run is not a success and says so: {text[:400]!r}",
+                      f"crew workflow chk · ran on the step runner · ran to its end · task: {task}" in text
+                      and "not a success" in text)
+            ctx.check(f"{task}: an error for main, and the hop ends as an error: {res.is_error} "
+                      f"{[(d.get('to'), d.get('error')) for d in ends]}",
+                      res.is_error is True and ends and ends[0].get("to") == "chk" and ends[0].get("error") is True)
+            ctx.check(f"{task}: the chain did not follow to the next box: {[c['who'] for c in calls]} {rt.team_control.fired}",
+                      [f["line"] for f in rt.team_control.fired] == ["main -> chk"] and "line chk -> code" not in text)
 
 
 @test

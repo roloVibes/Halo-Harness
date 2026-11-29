@@ -111,13 +111,17 @@ def test_try_it_step_by_step(ctx: Ctx):
     ctx.check(f"each step ran to its end, with its agent, got {got.get('steps')} {got.get('step_words')}",
               got.get("steps") == [["1", "done", ["reviewer"]], ["2", "done", ["tester"]]]
               and got.get("step_words") == ["ran to its end", "ran to its end"])
+    # 3.6.0.32: the stand-in answers every turn, the check too, with TRY_REPLY, which is neither a yes nor a no: the task
+    # is NOT KNOWN (read as a no, "not met", before the answer's reader was fixed), and the line shows the answer
+    from tests.helpers.crew_rig import TRY_REPLY
     ctx.check(f"package R: its check never said yes, so it ran to its end and is NOT drawn as a success: {got.get('state')} "
               f"{got.get('head')!r} {got.get('truth')} {got.get('error')!r}",
               got.get("state") == "failed" and got.get("head") == "ran to its end · not a success"
-              and got.get("truth") == ["task: no check · commands that ran: 0", "task: not met, self-reported · commands that ran: 0"]
-              and got.get("error") == "ran to its end, not a success: task: not met, self-reported")
+              and got.get("truth") == ["task: no check · commands that ran: 0", "task: not known · commands that ran: 0"]
+              and got.get("error") == "ran to its end, not a success: task: not known")
     ctx.check(f"three checks, and why it stopped, got {got.get('checks')} {got.get('why')!r}",
-              got.get("checks") == 3 and got.get("why") == '3 rounds: at most 3 times: tester never said yes to the check ("the tests pass")')
+              got.get("checks") == 3 and got.get("why") == '3 rounds: at most 3 times: tester gave the check an answer that is '
+              f'not a yes or a no ("{TRY_REPLY}")')
     ctx.check(f"the total and where it ran, got {got.get('total')!r}", "$0.0000" in (got.get("total") or "") and "throwaway copy of shop" in (got.get("total") or ""))
     ctx.check(f"drawn in view: seen, got {got.get('seen')}", got.get("seen") == [True])
 
