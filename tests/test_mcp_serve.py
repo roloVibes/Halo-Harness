@@ -47,8 +47,17 @@ RAW = ("Bash", "PowerShell", "Read", "Write", "Edit", "Glob", "Grep", "NotebookE
 
 def _serve_config(cwd: Path, *flags: str) -> dict:
     """`halo mcp serve` as a client starts it: the real command line (`python -m halo_harness` is `halo`)."""
-    return {"halo-serve": McpServerConfig(name="halo-serve", type="stdio", command=sys.executable,
+    return {"halo-serve": McpServerConfig(name="halo-serve", type="stdio", command=sys.executable, env=_home_env(),
                                           args=["-m", "halo_harness", "mcp", "serve", *flags, "--cwd", str(cwd)])}
+
+
+def _home_env() -> dict:
+    """The scratch home (this module's, or a test's own) for a server the MCP manager starts. The manager gives a
+    server an environment of its own, not this process's: without this the server ran against the REAL home and made
+    its run folder there (CI's guard, 3.6.0.32)."""
+    env = {k: os.environ[k] for k in ("BRIDGE_TEST_HOME", "BRIDGE_STATE_DIR") if os.environ.get(k)}
+    assert env, "a server is never started without a scratch home"
+    return {**env, "OLLAMA_HOST": "http://127.0.0.1:9", "HALO_NO_UPDATER": "1"}
 
 
 # ---- the old raw tools: only with --old-tools ------------------------------------------------------------------------
@@ -169,7 +178,7 @@ def test_the_old_modules_own_entry_is_no_second_door_to_the_raw_tools(ctx: Ctx):
     every start that they go. The old developer entry `python -m halo_harness.mcp.serve <dir>` serves none of them: it
     says where they went, on stderr, and ends."""
     cwd = Path(tempfile.mkdtemp(prefix="halo-serve-module-"))
-    cfg = {"halo-serve": McpServerConfig(name="halo-serve", type="stdio", command=sys.executable,
+    cfg = {"halo-serve": McpServerConfig(name="halo-serve", type="stdio", command=sys.executable, env=_home_env(),
                                          args=["-m", "halo_harness.mcp.serve", str(cwd)])}
     with running_manager(cfg) as mgr:
         names = sorted(t[1].split("__", 2)[-1] for t in mgr.all_tools())
