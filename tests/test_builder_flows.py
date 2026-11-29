@@ -1527,6 +1527,44 @@ def test_planner_review_the_record_cut_at_any_byte_reads_back_the_same_plan_and_
 
 
 @test
+def test_planner_page_a_review_row_its_list_by_clicks_and_keys_and_its_words(ctx: Ctx):
+    """3.6.0.30 P3 ruling 7: the review row (its word, its sentence with the cost), the one list's head (to rule,
+    accepted, rejected, ready), the keys in the list (A, R, Up / Down; other letters swallowed), the focus after a
+    ruling; in the talk the row sits above the workflow's row, and no round is drawn while a review is the turn."""
+    got = _plan_node("""
+const W = await import(%s);
+out.key = ['a', 'R', 'ArrowDown', 'ArrowUp', '1', 'g', 'Enter'].map((k) => (M.reviewKey(k, {ctrl: false, meta: false, alt: false}) || {kind: null}).kind);
+out.ctrl = M.reviewKey('a', {ctrl: true, meta: false, alt: false});
+const obs = [{id: 'o1', ruled: 'accepted'}, {id: 'o2', ruled: ''}, {id: 'o3', ruled: 'rejected'}, {id: 'o4', ruled: ''}];
+out.next = [M.nextWaiting(obs, 1), M.nextWaiting(obs, 3), M.nextWaiting([{id: 'o1', ruled: 'accepted'}], 0)];
+out.word = [M.reviewWord({n: 0, max: 3}, W.REVIEW, W.reviewAgain), M.reviewWord({n: 1, max: 3}, W.REVIEW, W.reviewAgain)];
+out.line = W.reviewLine('about $0.0123');
+out.head = [W.listHead({objections: obs, waiting: 2, ready: false, line: 'Not ready: 2 objections to rule.'}),
+            W.listHead({objections: obs.slice(0, 1), waiting: 0, ready: true, line: 'Ready'}),
+            W.listHead({objections: obs.slice(0, 1), waiting: 0, ready: false, line: 'Not ready: the plan still lacks 1 thing (x).'})];
+out.by = Object.keys(W.BY).map((k) => W.BY[k].mark && W.BY[k].word ? k : '');
+""" % json.dumps((PLAN_UI / "plannerWords.ts").resolve().as_uri()), module="reviewList.ts")
+    ctx.check(f"keys: A accepts, R rejects, Up / Down move, other letters and digits swallowed, Enter and Ctrl left: {got}",
+              got.get("key") == ["accept", "reject", "next", "prev", "swallow", "swallow", None] and got.get("ctrl") is None)
+    ctx.check(f"after a ruling the focus goes to the next waiting one: {got.get('next')}", got.get("next") == [3, 1, 0])
+    ctx.check(f"the button: the first review, then Review again (2 of 3): {got.get('word')}",
+              got.get("word") == ["Review this plan", "Review again (2 of 3)"])
+    ctx.check(f"the row's sentence says what runs and its cost: {got.get('line')!r}",
+              "two calls, about $0.0123." in got.get("line", "") and "an architect and a critic" in got.get("line", ""))
+    ctx.check(f"the list's head counts them and says ready, or what is open: {got.get('head')}",
+              got.get("head") == ["4 objections: 2 to rule · 1 accepted · 1 rejected", "1 objection: 0 to rule · 1 accepted · 0 rejected · ready",
+                                  "1 objection: 0 to rule · 1 accepted · 0 rejected · Not ready: the plan still lacks 1 thing (x)."]
+              and got.get("by") == ["architect", "critic", "both"])
+    talk = (PLAN_UI / "Planner.tsx").read_text(encoding="utf-8")
+    rev = (PLAN_UI / "PlanReview.tsx").read_text(encoding="utf-8")
+    ctx.check("in the talk: the review row above the workflow's row; no round while a review is the turn; the list stops "
+              "the keys it handles and every card has a mark and a word",
+              talk.index("<PlanReview v={view} />") < talk.index("<PlanSetup v={view} />")
+              and 'view.turn?.kind !== "review" && <PlanRound' in talk and "e.stopPropagation();" in rev
+              and "{by.mark}</span> {by.word}" in rev and "{ruled.mark}</span> {ruled.word}" in rev)
+
+
+@test
 def test_planner_review_system_texts_are_halos_own_pinned_and_in_budget(ctx: Ctx):
     import hashlib
     from halo_harness.crew import plan_review

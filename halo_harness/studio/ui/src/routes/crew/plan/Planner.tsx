@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { Button } from "../../../lib/ui";
 import { HeadFold, HeadLines, ModelRow, NewPlan } from "./PlanHead";
 import { PlanDoc } from "./PlanDoc";
+import { PlanReview } from "./PlanReview";
 import { PlanRound, TurnLine } from "./PlanRound";
 import { PlanSetup } from "./PlanSetup";
 import * as T from "./plannerWords";
@@ -42,7 +43,8 @@ function Talk() {
       {view ? <HeadFold head={head} /> : <><HeadLines head={head} /><ModelRow head={head} /></>}
       {view ? <TurnLine v={view} /> : <NewPlan head={head} />}
       {error && <div className="cw-line" data-tone="bad" data-testid="plan-error">{error}</div>}
-      {view?.round && view.state !== "done" && <PlanRound v={view} />}
+      {view?.round && view.state !== "done" && view.turn?.kind !== "review" && <PlanRound v={view} />}
+      {view?.plan.state === "finished" && <PlanReview v={view} />}
       {view?.state === "done" && <PlanSetup v={view} />}
     </>
   );

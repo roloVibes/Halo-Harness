@@ -95,3 +95,20 @@
 .pl-setup { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .pl-setup-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); min-width: 0; min-height: var(--ctl-h); }
 .pl-setup-line { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+/* 3.6.0.30 P3: review before ready. The row's button first, at its top, in a kept room; the objections ONE list of cards,
+   a ruled one keeps its place (its acts' room is the same height as Accept / Reject). Tokens only. */
+.pl-review { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.pl-review-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); min-width: 0; min-height: var(--ctl-h); }
+.pl-review-line { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.pl-review-head { font-size: var(--ts-data); line-height: 18px; overflow-wrap: anywhere; }
+.pl-review-head[data-tone="good"] { color: var(--ok); }
+.pl-objs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.pl-obj { display: flex; flex-direction: column; gap: 4px; padding: var(--s-2); min-width: 0; border: 1px solid var(--line-soft);
+  border-radius: var(--r-control); background: var(--bg-2); font-size: var(--ts-body); overflow-wrap: anywhere; }
+.pl-obj:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pl-obj[data-ruled] { background: none; }
+.pl-obj-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); font-size: var(--ts-data); color: var(--muted); }
+.pl-obj-by { color: var(--text); font-weight: 600; }
+.pl-obj-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: var(--ctl-h); }
+.pl-obj-ruled { font-size: var(--ts-data); color: var(--muted); }
+.pl-obj-ruled[data-tone="good"] { color: var(--ok); }

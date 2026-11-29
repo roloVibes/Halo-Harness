@@ -38,7 +38,7 @@ export type PlanDoc = {
 export type View = {
   name: string; goal: string; depth: string; rounds_max: number; round_n: number;
   state: PlanState; line: string; notes: string[];
-  turn: { kind: "round" | "finish"; n: number; since: number } | null;
+  turn: { kind: "round" | "finish" | "review"; n: number; since: number } | null;
   round: Round | null;
   plan: PlanDoc;
   counts: { known: number; open: number; assumed: number; tasks: number; problems: number };
@@ -47,4 +47,15 @@ export type View = {
   /** 3.6.0.29 P2: the workflow this plan makes (`plan-<name>`, or -2 past a name of his) and whether it is in his workflows. */
   /** `why`: the one line when this finished plan cannot become a workflow (no task; kept in Halo's home), else "". */
   setup: { workflow: string; made: boolean; why: string };
+  /** 3.6.0.30 P3: the readers' review of a finished plan (crew/plan_review.py). */
+  review: Review;
+};
+
+export type ObjectionBy = "architect" | "critic" | "both";
+/** One objection of a review: who raised it, what it is about, the problem, the change in plain words, how he ruled. */
+export type Objection = { id: string; by: ObjectionBy; about: string; problem: string; say: string; ruled: "" | "accepted" | "rejected" };
+/** `line`: ready, or what is still open (the engine's words); `cost_words`: the next review's two calls; `can`: one may start. */
+export type Review = {
+  n: number; max: number; objections: Objection[]; waiting: number; ready: boolean;
+  line: string; cost_words: string; can: boolean;
 };

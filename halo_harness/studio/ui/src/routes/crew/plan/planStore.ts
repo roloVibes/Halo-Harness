@@ -188,6 +188,17 @@ export function stopTurn(): Promise<void> {
   return v ? post(`planner/plan/${v.name}/stop`, {}, "stop") : Promise.resolve();
 }
 
+/** 3.6.0.30 P3: Review this plan (his press is the yes: two calls, their cost said in the row), and a ruling. */
+export function startReview(): Promise<void> {
+  const v = planner.get().view;
+  return v ? post(`planner/plan/${v.name}/review`, {}, "review") : Promise.resolve();
+}
+
+export function ruleOn(id: string, accept: boolean): Promise<void> {
+  const v = planner.get().view;
+  return v ? post(`planner/plan/${v.name}/rule`, { id, accept }, "rule") : Promise.resolve();
+}
+
 /** The feed: a frame that names the open plan reads it again (nothing is pushed whole). */
 export function wirePlanFeed(): void {
   if (wired) return;

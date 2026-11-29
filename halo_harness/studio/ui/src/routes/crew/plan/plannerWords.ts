@@ -84,3 +84,28 @@ export const runTask = (name: string, goal: string): string => `Build the plan $
 /** A task on hover (hover = summary): its id, its title, its files and its check in one card. */
 export const taskHover = (t: { id: string; title: string; files: string[]; check: string; needs?: string[] }): string =>
   `${t.id}: ${t.title}\nfiles: ${t.files.join(", ") || "none"}\ncheck: ${t.check || "none"}${t.needs?.length ? `\nafter: ${t.needs.join(", ")}` : ""}`;
+
+/** 3.6.0.30 P3: a finished plan reviewed by two readers before it reads ready (the engine's lines are the server's). */
+export const REVIEW = "Review this plan";
+export const reviewAgain = (n: number, max: number): string => `Review again (${n} of ${max})`;
+/** The review row's one sentence: what runs and what it costs, before the press (the cost: the head's own estimate). */
+export const reviewLine = (cost: string): string =>
+  `Two readers, an architect and a critic, each read this plan once and apart, on its own model: two calls, ${cost}. Nothing in the plan changes until you accept an objection.`;
+export const REVIEWS_DONE = "This plan has had its three reviews.";
+export const BY: Record<string, { mark: string; word: string }> = {
+  architect: { mark: "◇", word: "architect" }, critic: { mark: "△", word: "critic" }, both: { mark: "◇△", word: "architect and critic" },
+};
+export const PROPOSED = "Proposed:";
+export const ACCEPT = "Accept";
+export const REJECT = "Reject";
+export const RULED: Record<string, { mark: string; word: string }> = {
+  accepted: { mark: "✓", word: "accepted: the plan beside has it" }, rejected: { mark: "✕", word: "rejected: the plan is as it was" },
+};
+export const REVIEW_KEYS = "Keys: A accept · R reject · Up / Down the objection";
+/** The line over the list: how many, to rule, accepted, rejected; "ready" when the plan is, else what is open. */
+export function listHead(r: { objections: { ruled: string }[]; waiting: number; ready: boolean; line: string }): string {
+  const a = r.objections.filter((o) => o.ruled === "accepted").length;
+  const j = r.objections.filter((o) => o.ruled === "rejected").length;
+  const head = `${n(r.objections.length, "objection")}: ${r.waiting} to rule · ${a} accepted · ${j} rejected`;
+  return r.ready ? `${head} · ready` : r.waiting ? head : `${head} · ${r.line}`;
+}
