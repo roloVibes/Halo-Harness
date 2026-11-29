@@ -180,7 +180,8 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             live["rounds"][rnd].append((step["agents"][-1], got))
             money.spent += float(got.cost_usd or 0.0)
             rec["cost_usd"] = round(rec["cost_usd"] + float(got.cost_usd or 0.0), 6)
-            yes = T.said_yes(got.text) if got.ok else False
+            ans = T.answer(got.text) if got.ok else ""  # "" = neither a yes nor a no: never a quiet no
+            yes = ans == "yes"
             say("check", {"n": i, "round": rnd, "yes": yes, "line": T.first_line(got.text) or got.error, "cost_usd": got.cost_usd})
             asked = step["agents"][-1]  # 3.6.0.32 W: the line names the agent the check was asked of (it made the change)
             # package T: a check asked once (max 1) says yes or no in one plain line, never "at most 1 times"
@@ -190,9 +191,12 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
                 live["verdict"] = "met"
                 break
             if rnd == most:  # W-C3: a check call that failed was never answered: say so, and why
-                live["verdict"] = "not met" if got.ok else "not known"
+                live["verdict"] = "not met" if (got.ok and ans == "no") else "not known"
                 if not got.ok:
                     said = f"{asked} did not answer the check ({got.error or 'no reply'})"
+                elif ans != "no":
+                    said = (f'{asked} gave the check an answer that is not a yes or a no '
+                            f'("{T.short(T.first_line(got.text), 80)}")')
                 elif most == 1:
                     said = f'{asked} said no to the check ("{until}")'
                 else:

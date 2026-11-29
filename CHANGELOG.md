@@ -88,6 +88,8 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   they are refused and every value in them is hidden.
 - A map that names a workflow that is gone says so; a plan's setup that cannot read the shipped `review` says so.
 - `python -m halo_harness.mcp.serve` was a second way to the raw tools; it serves nothing now.
+- A check's answer that began with words like "No failures" was read as a no. A first word "no" counts only when it
+  stands alone; an answer that is neither a yes nor a no leaves the task "not known", and the line shows it.
 
 ### Checked by running it for real
 

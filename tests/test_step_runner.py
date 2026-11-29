@@ -509,6 +509,42 @@ def test_the_receipts_words_for_each_case(ctx: Ctx):
     ctx.check(f"not met with a blocking refusal, got {got}", got == want)
 
 
+@test
+def test_a_checks_answer_is_a_no_only_when_it_says_no(ctx: Ctx):
+    """Found by a real run: a tester answered its check with words like "No failures. All 3 tests passed." and the
+    run said "tester said no to the check": the reader took the first word. A first word "no" counts only when it
+    stands alone (the end, or punctuation after it); "yes" as the first word is a yes; anything else is neither, the
+    step's task is NOT KNOWN (never a quiet no), and the line shows the answer's first words. Wrong builds caught:
+    the first word alone decides; an unreadable answer counted as no, or as yes."""
+    from halo_harness.crew import runner_text as RT
+    from halo_harness.crew.runner import Call
+    for text, want in (("Yes. The tests pass.", "yes"), ("yes: holds", "yes"), ("Yes - all 3 tests passed", "yes"),
+                       ("Yes the reproduction passes", "yes"), ("**Yes**, by running it", "yes"),
+                       ("No. The second test fails.", "no"), ("no: not yet", "no"), ("No, test_report fails", "no"),
+                       ("No", "no"), ("No\nbecause the file is missing", "no"), ("**No.** It still raises", "no"),
+                       ("No failures. All 3 tests passed.", ""), ("No problems found.", ""), ("No issues: 3 tests ran", ""),
+                       ("All 3 tests passed.", ""), ("", ""), ("Maybe", "")):
+        ctx.check(f"{text!r} is read as {want or 'neither'}, got {RT.answer(text)!r}", RT.answer(text) == want)
+    ctx.check("said_yes agrees with answer", RT.said_yes("Yes.") and not RT.said_yes("No failures.") and not RT.said_yes("No."))
+
+    def script(reply):
+        return lambda name, prompt, n: Call(text=reply if prompt.startswith("A check after") else f"{name} did it")
+    res, _seen = _run(_check_wf(most=1), Scripted(script("No failures. All 3 tests passed.")))
+    stop = res.steps[0]["stop"]
+    ctx.check(f"an answer that is neither: the task is not known, not a quiet no, got {res.outcome} / {stop!r}",
+              res.outcome == "not known" and "is not a yes or a no" in stop and "No failures" in stop
+              and "said no" not in stop and not res.success)
+    res, _seen = _run(_check_wf(most=1), Scripted(script("No. The second test fails.")))
+    ctx.check(f"a plain no: not met, got {res.outcome} / {res.steps[0]['stop']!r}",
+              res.outcome == "not met" and "said no to the check" in res.steps[0]["stop"])
+    res, _seen = _run(_check_wf(most=1), Scripted(script("Yes - all 3 tests passed")))
+    ctx.check(f"a yes: met, got {res.outcome}", res.outcome == "met" and res.success)
+    res, _seen = _run(_check_wf(most=3), Scripted(script("No failures. All 3 tests passed.")))
+    ctx.check(f"neither, three rounds: asked three times, then not known, got {res.steps[0]['rounds']} {res.outcome} "
+              f"{res.steps[0]['stop']!r}", res.steps[0]["rounds"] == 3 and res.outcome == "not known"
+              and "at most 3 times" in res.steps[0]["stop"] and "is not a yes or a no" in res.steps[0]["stop"])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

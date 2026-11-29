@@ -4,6 +4,7 @@
     hand_on(calls) -> text            each agent's reply under its name: the next step's input
     check_prompt(until, hand, step)   the one yes/no question after a step that repeats
     said_yes(text) -> bool            the check's answer: its first word is yes
+    answer(text) -> str               "yes", "no" (a no that stands alone), or "" (neither: not known)
 
 Everything the agents and the person wrote (the request, what a step handed on) goes in labelled as what it is.
 """
@@ -62,6 +63,21 @@ def check_prompt(until: str, hand: str, step: dict) -> str:
             f"What the step handed on:\n{hand}")
 
 
+_ALONE = re.compile(r"\W*$|[ \t]*[.,:;!?*_)\u2013\u2014\n-]")
+
+
+def answer(text) -> str:
+    """A check's answer as its first word says it: "yes", "no", or "" when it is neither. A first word "no" counts
+    only when it stands alone (the end, or punctuation after it): "No failures. All 3 tests passed." is not a no (a
+    real run read it as one). "" is never a quiet no: the step's task is then not known."""
+    t = str(text or "")
+    m = _YES.match(t)
+    if not m:
+        return ""
+    if m.group(1).lower() == "yes":
+        return "yes"
+    return "no" if _ALONE.match(t[m.end():]) else ""
+
+
 def said_yes(text) -> bool:
-    m = _YES.match(str(text or ""))
-    return bool(m and m.group(1).lower() == "yes")
+    return answer(text) == "yes"
