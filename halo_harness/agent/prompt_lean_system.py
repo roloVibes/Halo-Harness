@@ -109,11 +109,16 @@ def lean_system_text(session, system_text: str, counts: "Optional[dict]" = None)
     """`counts` (3.6.0.20 P): the other tool servers' tool counts of the block the wire copy left out; a system text
     that is not Halo's own (a helper's) gets their lines after its own words, nothing else changed."""
     text = system_text or ""
-    h, t = text.find(_HARNESS), text.find(_TOOLS)
+    h = text.find(_HARNESS)
     p = text.find("\n\n" + PLAN_MODE_POLICY)
-    listed = h >= 0 and t > h  # 3.6.0.31 S1: today's full text has no tool list; the harness section ends at the notes
-    if not listed and h >= 0:
-        t = text.find(_NOTES, h)
+    # 3.6.0.31 S1: a cloud model's full text has no tool list (a local model's and an older session's do); the harness
+    # section ends at the list or at the notes. The list is looked for only before the notes: an appended prompt with
+    # a header of the same words is the user's, never the list
+    n = text.find(_NOTES, h) if h >= 0 else -1
+    t = text.find(_TOOLS, h, n if n >= 0 else len(text)) if h >= 0 else -1
+    listed = h >= 0 and t > h
+    if not listed:
+        t = n
     if not text.startswith(IDENTITY_TEXT) or h < 0 or t < h or p < 0:
         lines = _mcp_lines("", counts) if counts else []
         return system_text if not lines else text.rstrip() + "\n\n" + "\n".join(lines)

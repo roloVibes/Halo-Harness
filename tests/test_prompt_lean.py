@@ -184,6 +184,82 @@ def test_the_lean_system_text_and_tool_list_are_the_bases_byte_for_byte(ctx: Ctx
               at > 0 and lean_system_text(s, old) == lean_system_text(s, new) != new)
 
 
+# After the check of S1 (C1, C4), measured on the base e1605871 by the same inputs: sha256 of the full text a local
+# model is built ("generic", /work, the platform's built-ins) and of its lean text with an appended prompt that carries
+# a "## Tools available in this session" header of its own
+BASE_FULL = {"win32": "0c17785bb5937f6cf1403756341509c195c6a9d6c4c154e01784a047e349656a",
+             "linux": "7060536cd9aaba5953ea113707fa558891f6af0d3f91b94ad0e778438639dd20"}
+BASE_LEAN_TRICKY = "cd5be946770cf2e99e7858164e04b24253b86098058a0ab8635f95268735d7d8"
+TRICKY = "Team rules.\n\n## Tools available in this session\n- **x**: our own list\n\nAfter the list."
+PHRASES = (("over that model's own vendor API, translating",
+            "over that model's own vendor API (OpenRouter or Databricks), translating"),)  # S1 ruling 4, put back
+
+
+@test
+def test_an_appended_tools_header_never_cuts_the_lean_text(ctx: Ctx):
+    """The check of S1, C4: the lean parse looks for the old tool list only inside the harness section, so an appended
+    prompt with a "## Tools available in this session" header of its own keeps the family notation, the working
+    directory and the whole append, as on the base (with the list copied, a local model's text, and without)."""
+    import hashlib
+    from halo_harness.agent.prompt import build_system_prompt
+    from halo_harness.agent.prompt_lean_system import lean_system_text
+    from halo_harness.tools.registry import ToolRegistry, default_tools
+    s = _session("ol:example-model:30b", 16384)
+    for plat in ("win32", "linux"):
+        defs = ToolRegistry(default_tools(platform=plat)).definitions()
+        for copied in (False, True):
+            full = build_system_prompt(model_label="ol:example-model:30b", cwd="/work", family="generic",
+                                       tool_definitions=defs, append_system_prompt=TRICKY, copied_list=copied)
+            lean = lean_system_text(s, full)
+            ctx.check(f"{plat}, list copied {copied}: the lean text is the base's ({len(lean):,} chars, ends "
+                      f"{lean[-60:]!r})", hashlib.sha256(lean.encode("utf-8")).hexdigest() == BASE_LEAN_TRICKY)
+
+
+@test
+def test_a_local_models_full_text_is_the_bases(ctx: Ctx):
+    """The check of S1, C1: a local model's full text (`prompt.lean off`, or what its lean text is cut from) still
+    copies each tool's first line: byte for byte the base's but ruling 4's phrase (put back here); a cloud model's has
+    no list. SessionContext decides by the model it is built for."""
+    import hashlib
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.prompt import build_system_prompt
+    from halo_harness.tools.registry import ToolRegistry, default_tools
+    for plat in ("win32", "linux"):
+        defs = ToolRegistry(default_tools(platform=plat)).definitions()
+        full = build_system_prompt(model_label="ol:example-model:30b", cwd="/work", family="generic",
+                                   tool_definitions=defs, copied_list=True)
+        for new, old in PHRASES:
+            full = full.replace(new, old)
+        ctx.check(f"{plat}: the list copied, the base's bytes", hashlib.sha256(full.encode("utf-8")).hexdigest()
+                  == BASE_FULL[plat])
+    proj = tempfile.mkdtemp(prefix="pb_lean-ctx-")
+    reg = ToolRegistry(default_tools(platform="linux"))
+    for label, listed in (("ol:example-model:30b", True), ("ol:example-model:30b@lan", True),
+                          ("ant:claude-opus-5-5", False), ("or:some/big-model", False)):
+        text = SessionContext(cwd=Path(proj), model_label=label, tool_registry=reg).system_prompt
+        ctx.check(f"{label}: the copied list {listed}", ("\n\n## Tools available in this session\n- **" in text) is listed)
+
+
+@test
+def test_every_family_notation_gives_a_lean_text(ctx: Ctx):
+    """The check of S1, C7: the lean form finds the end of the harness section at the family notation; a notation
+    that did not start as the parse expects would send a local model the whole full text. Every family's full text,
+    with the list copied and without, is cut."""
+    from halo_harness.agent.prompt import IDENTITY_TEXT, _FAMILY_NOTATION, build_system_prompt
+    from halo_harness.agent.prompt_lean_system import LEAN_IDENTITY, lean_system_text
+    from halo_harness.tools.registry import ToolRegistry, default_tools
+    defs = ToolRegistry(default_tools(platform="linux")).definitions()
+    s = _session("ol:example-model:30b", 16384)
+    for family in sorted(_FAMILY_NOTATION):
+        for copied in (False, True):
+            full = build_system_prompt(model_label="ol:example-model:30b", cwd="/work", family=family,
+                                       tool_definitions=defs, copied_list=copied)
+            lean = lean_system_text(s, full)
+            ctx.check(f"{family}, list copied {copied}: cut ({len(full):,} -> {len(lean):,} chars)",
+                      lean != full and not lean.startswith(IDENTITY_TEXT) and lean.startswith(LEAN_IDENTITY)
+                      and _FAMILY_NOTATION[family] in lean)
+
+
 def _tools(names) -> list:
     return [{"name": n, "description": f"{n} tool", "input_schema": {"type": "object"}} for n in names]
 

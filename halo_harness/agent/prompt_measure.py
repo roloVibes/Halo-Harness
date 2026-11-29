@@ -143,6 +143,14 @@ def _websearch(ref, cwd, settings, registry) -> bool:
     return True
 
 
+def _lean(ref, window, settings) -> bool:
+    """The session measured is lean (agent/prompt_lean.active: a local model, or a window under 64k). The check of S1
+    (C6): its measure is the base's, so `halo local prompt` on a local model prints what it printed before."""
+    from halo_harness.agent.prompt_lean import active
+    w = window or _window_for_ref(ref, getattr(settings, "effective_env", None))
+    return active(SimpleNamespace(model_ref=ref, model_profile=SimpleNamespace(context_tokens=w)))
+
+
 def other_servers(ref, cwd, settings, registry) -> dict:
     """3.6.0.20 P: the other tool servers a session in `cwd` has (mcp_setup.server_configs, as a session someone answers
     reads them), each counted from Halo's own cache of its tool lists (mcp/tools_cache.py) when the cache was made for
@@ -229,12 +237,13 @@ def new_session(ref, *, window: Optional[int] = None, platform: Optional[str] = 
         from halo_harness.tools.builder_tool import BuilderTool
         registry.add_tool(BuilderTool())
         ctx = SessionContext(cwd=cwd, model_label=ref.raw, model_family=model_family(ref.model), tool_registry=registry)
-    if _websearch(ref, cwd, ctx.settings, registry):  # 3.6.0.31 S1: as headless.build_session adds it (the text names it)
+    lean = _lean(ref, window, ctx.settings)  # the check of S1 (C6): a lean session's measure is the base's
+    if not lean and _websearch(ref, cwd, ctx.settings, registry):  # 3.6.0.31 S1: as headless.build_session adds it
         ctx = SessionContext(cwd=cwd, model_label=ref.raw, model_family=model_family(ref.model), tool_registry=registry)
     others = None
     if servers:  # 3.6.0.20 P: `halo local prompt`: the other tool servers, from Halo's cache of their tool lists
         others = other_servers(ref, cwd, ctx.settings, registry)
-        if others.get("configured") and _allowed(ctx.settings, cwd, "ListMcpResourcesTool", "ReadMcpResourceTool"):
+        if not lean and others.get("configured") and _allowed(ctx.settings, cwd, "ListMcpResourcesTool", "ReadMcpResourceTool"):
             from halo_harness.tools.mcp_tool import ListMcpResourcesTool, ReadMcpResourceTool
             for tool in (ListMcpResourcesTool(), ReadMcpResourceTool()):  # 3.6.0.31 S1: headless sends them only then
                 if registry.get(tool.name) is None:

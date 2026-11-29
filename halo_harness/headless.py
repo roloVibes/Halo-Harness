@@ -1613,9 +1613,6 @@ def build_session(
         team_name=_team_name_for_session, crew_map=_crew_map,
     )
     session.opt_ins = _opt_ins or None  # 3.1.8.0 R5: its agent row's lines (the tool list, a worker's isolation)
-    # 3.6.0.31 S1 ruling 3: with no tool server configured main's request leaves the two MCP resource tools out
-    # (agent/prompt_wire.sent_once); they stay registered, so a helper's own tools are what they were
-    session._no_tool_server = mcp_manager is not None and not getattr(mcp_manager, "handles", None)
     from halo_harness.agent.policy_gate import warm as _warm_policies
     _warm_policies(cwd)  # 3.3.10.0 R2: an armed pack policy's process starts now, before the first tool call
     if hook_runner is not None:

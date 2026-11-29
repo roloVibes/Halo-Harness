@@ -46,7 +46,10 @@ test, TESTS = new_registry()
 # / 8,419); on Auto with the Builder 18,882 / 18,533 -> 14,868 / 14,538. Bound 18,000 -> 14,500 (19,024 -> 15,524 with
 # the Builder). Every lean case is equal to the token (32,768 8,666 / 8,626; 16,384 6,524 / 6,520; 49,152 and 65,536
 # 8,663 / 8,624) and its bound unchanged.
-CLOUD_BOUND = 14500
+# After the check (C5): 14,500 left 673 tokens of slack (656 with the Builder), more than the base's 418: a request
+# given 500 tokens more (a dummy tool) kept all 12 tests green. 14,250 leaves 423 / 754 (406 with the Builder), the
+# base's kind of slack; the same 500 tokens more are red.
+CLOUD_BOUND = 14250
 # (label, model ref, window, prompt bound, tool block bound, sent window)
 CASES = (("an unknown remote model", "ol:room-model", 32768, 9000, 4500, 32768),
          ("a 16,384 window", "ol:tiny:3b@lan", 16384, 7000, 2200, 16384),

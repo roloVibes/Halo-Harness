@@ -100,8 +100,9 @@ off), the MCP servers when any are configured, the family notation, the
 working directory and your appended prompt. Out: the per-tool list (each tool
 carries its own description) and the prose that explains rather than
 instructs. The log keeps the full prompt; a cloud model with a window of
-128k or more gets the full prompt, which since 3.6.0.31 copies no tool list
-either (below); the lean text is byte for byte what it was (a hash test pins it).
+65,536 or more gets the full prompt, which since 3.6.0.31 copies no tool list
+either (below; a local model's full prompt still does); the lean text is byte
+for byte what it was (a hash test pins it).
 
 **On Auto main knows what it can hand out (3.6.0.10).** In a top session on
 Auto the delegation rule becomes two lines: when to hand work out, and the
@@ -150,9 +151,12 @@ some things twice. Now each is sent once, and nothing was added:
   lean form never had it; it is still built from the full text, and a hash
   test pins it byte for byte);
 - the Agent tool goes out once: `Task` is the same tool and stays callable by
-  that name; an older session's `Task` calls read and resume as before;
+  that name; an older session's `Task` calls read and resume as before (a
+  resumed session keeps its logged system text, which may still list `Task`
+  and the resource tools: both still run by name);
 - the two MCP resource tools (`ListMcpResourcesTool`, `ReadMcpResourceTool`)
-  are sent only when a tool server is configured; they stay registered, so a
+  are sent only while the session has a tool server (asked at each request:
+  a server added with `/mcp` is in the next one); they stay registered, so a
   helper's own tools are what they were;
 - two phrases say only what Halo does: the vendor API is no longer named as
   "OpenRouter or Databricks", and the Agent tool's `role` names no fixed five
@@ -173,7 +177,10 @@ realcheck `question` step): Windows 52,965 -> 38,234, Linux 51,683 -> 37,017.
 An ask handed to one helper is three calls (main, the helper, main again):
 Windows 52,974 + 28,316 + 53,403 -> 38,243 + 28,316 + 38,672; the helper's
 call is byte for byte the same. What a helper, the Builder and every local
-model are sent did not change. Not measured on a real cloud model.
+model are sent did not change. A local model with `prompt.lean off` still
+gets the full prompt with the copied list, `Task` and both resource tools;
+only the two phrases above differ (39 bytes a call). Not measured on a real
+cloud model.
 
 ## `halo local prompt`
 
@@ -188,8 +195,8 @@ its tokens and its words: `mode line` (the permission mode a new session in
 this folder starts in) and, for a local main on Auto, `reminder`; the total
 includes them. Then one row per tool (its tokens, offered as core, the
 lineup's square or built-in, or left out and why; `Task` says "the same tool
-as Agent (sent once)", and the two MCP resource tools have rows only where a
-tool server is configured; WebSearch has one where a session has it, an
+as Agent (sent once)", and on a cloud model the two MCP resource tools have
+rows only where a tool server is configured; WebSearch has one where a session has it, an
 OpenRouter model with its key). Nothing is sent to the
 model; an `ol:` model's window is resolved as a call would (its catalog row,
 the host, a steward profile). `/status` and `halo doctor`'s default-model row

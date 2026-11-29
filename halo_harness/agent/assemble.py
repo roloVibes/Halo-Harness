@@ -20,6 +20,16 @@ from halo_harness.config.settings import resolve_settings
 from halo_harness.tools.registry import ToolRegistry
 
 
+def _local_label(model_label) -> bool:
+    """The model a session is built for is a local one (agent/prompt_lean.is_local of its ref)."""
+    try:
+        from halo_harness.agent.prompt_lean import is_local
+        from halo_harness.model import parse_model_ref
+        return is_local(parse_model_ref(model_label))
+    except Exception:
+        return False
+
+
 class SessionContext:
     """Everything agent/loop.py's Session needs that comes from the config
     layer, resolved once at session start (byte-stable inputs to the system
@@ -60,6 +70,7 @@ class SessionContext:
         self.system_prompt = build_system_prompt(
             model_label=model_label, cwd=self.cwd, tool_definitions=self.tool_registry.definitions(),
             family=model_family, append_system_prompt=append_system_prompt, mcp_servers=mcp_servers,
+            copied_list=_local_label(model_label),  # 3.6.0.31 S1: a local model's full text is the base's
         )
 
     def claude_md_text(self) -> str:

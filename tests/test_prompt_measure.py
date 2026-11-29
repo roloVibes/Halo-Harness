@@ -221,7 +221,8 @@ def _cached_tools(server: str, n: int) -> list:
 def test_the_mcp_resource_tools_only_with_a_tool_server_and_task_sent_once(ctx: Ctx):
     """3.6.0.31 S1 rulings 2 and 3: the measure counts what a session really sends: the two MCP resource tools only
     when a tool server is configured (headless.py sends them only then), WebSearch where it is added (an OpenRouter
-    model with a key), and on a cloud model Task's row says it is the same tool as Agent, sent once. Nothing started."""
+    model with a key), and on a cloud model Task's row says it is the same tool as Agent, sent once. Nothing started.
+    A local (lean) model's measure stays the base's (the check of S1, C6): `halo local prompt` prints what it did."""
     import threading
     from halo_harness.agent.prompt_measure import first_turn
     from halo_harness.local_cli import cmd_local
@@ -239,8 +240,9 @@ def test_the_mcp_resource_tools_only_with_a_tool_server_and_task_sent_once(ctx: 
                 m = first_turn(ref, window=200000 if ref.startswith("ant:") else 16384, platform="linux",
                                cwd=fh["proj"], servers=True)
                 rows = {r["name"]: r for r in m["tools"]}
+                # the check of S1 (C6): a local (lean) model's measure is the base's: no resource rows either way
                 ctx.check(f"{ref}, a tool server {servers}: the resource rows {[n for n in resources if n in rows]}",
-                          all((n in rows) is servers for n in resources))
+                          all((n in rows) is (servers and ref.startswith("ant:")) for n in resources))
                 if ref.startswith("ant:"):
                     ctx.check(f"cloud, a server {servers}: both sent when there", all(rows[n]["offered"] for n in resources)
                               if servers else True)

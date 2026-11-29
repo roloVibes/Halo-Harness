@@ -434,6 +434,138 @@ def test_a_cloud_main_sends_agent_once_and_a_task_call_still_runs(ctx: Ctx):
 
 
 @test
+def test_each_caller_of_the_full_form_and_a_local_model_with_lean_off(ctx: Ctx):
+    """The check of S1 (C1, C2, C8): the full form's cut is a cloud MAIN's: a turn and its compaction send the same
+    tools (Agent once; no resource tool when the session's own manager has no server, asked each request), a helper's
+    are untouched, and a LOCAL model with `prompt.lean off` is sent every tool and the logged text as on the base."""
+    from halo_harness.agent.prompt_diet import ALIASES
+    from halo_harness.agent.prompt_wire import shape
+    from halo_harness.theme import get_config_value, set_config_value
+    defs = [t.definition() for t in _every_builtin()]
+    names = [d["name"] for d in defs]
+    res = {"ListMcpResourcesTool", "ReadMcpResourceTool"}
+    msgs = [{"role": "user", "content": [{"type": "text", "text": "hi"}]}]
+    ctx.check(f"ALIASES is Task -> Agent only (a new alias is also left out of a cloud main's request: pin it here "
+              f"on purpose), got {ALIASES}", ALIASES == {"Task": "Agent"})
+    mgr = SimpleNamespace(handles={})
+    cloud = _session("ant:claude-opus-5-5", 200000, mcp_manager=mgr)
+    turn = [d["name"] for d in shape(cloud, "Main.", msgs, defs, purpose="turn")[2]]
+    compaction = [d["name"] for d in shape(cloud, "Main.", msgs, defs, purpose="compaction")[2]]
+    ctx.check(f"a cloud main with no server: no Task, no resource tool, got {sorted(set(names) - set(turn))}",
+              set(names) - set(turn) == {"Task"} | res)
+    ctx.check("its compaction sends the same tools as its turn", compaction == turn)
+    mgr.handles["kb"] = SimpleNamespace()  # a server joined mid-session (/mcp): the next request is asked again
+    later = [d["name"] for d in shape(cloud, "Main.", msgs, defs, purpose="turn")[2]]
+    ctx.check(f"a server joined: both resource tools sent, got {sorted(set(names) - set(later))}",
+              set(names) - set(later) == {"Task"})
+    helper = _session("ant:claude-opus-5-5", 200000, agent_id="a0000001", mcp_manager=SimpleNamespace(handles={}))
+    ctx.check("a helper's request keeps its tools as they were", shape(helper, "Help.", msgs, defs, purpose="turn")[2]
+              == defs)
+    was = get_config_value("prompt.lean", default="auto")
+    set_config_value("prompt.lean", "off")
+    try:
+        local = _session("ol:qwen3-coder:30b@lan", 65536, mcp_manager=SimpleNamespace(handles={}))
+        text = "The logged full text."
+        out_text, _m, out_tools = shape(local, text, json.loads(json.dumps(msgs)), defs, purpose="turn")
+        ctx.check(f"a local model, lean off: every tool as on the base, missing {sorted(set(names) - {d['name'] for d in out_tools})}",
+                  out_tools == defs and out_text == text)
+    finally:
+        set_config_value("prompt.lean", was)
+
+
+@test
+def test_a_real_cloud_main_sends_the_resource_tools_only_with_a_server(ctx: Ctx):
+    """The check of S1 (C2, C3): a real `-p` session (headless.build_session, the real loop, the fake OpenRouter) with
+    no tool server: main's request has neither MCP resource tool and no Task, the helper it hands work to has both; a
+    server added mid-session (as /mcp does) puts both in main's next request; a session started with a server sends
+    both from its first request. Every server process is ended."""
+    import threading
+    from halo_harness import headless
+    from halo_harness.mcp_setup import server_configs
+    from tests.helpers import mock_openai as MOA
+    from tests.helpers.session_rig import text_step, tool_step
+    res = ("ListMcpResourcesTool", "ReadMcpResourceTool")
+    root = Path(__file__).resolve().parent.parent
+    proj = Path(tempfile.mkdtemp(prefix="pb_diet-real-"))
+    cfg = proj / "fake-mcp.json"
+    cfg.write_text(json.dumps({"mcpServers": {"fake": {"command": sys.executable, "args": [
+        "-m", "tests.helpers.fake_mcp_server"], "env": {"PYTHONPATH": str(root)}}}}), encoding="utf-8")
+
+    def scn(h, body):
+        msgs = (body or {}).get("messages") or []
+        last = msgs[-1] if msgs else {}
+        said = json.dumps(last.get("content"))
+        if last.get("role") == "tool":
+            return MOA._finish(h, text_step("done"))
+        if "HELPERJOB" in said:
+            return MOA._finish(h, text_step("helper done"))
+        if "DELEGATE" in said:
+            return MOA._finish(h, tool_step(("Agent", {"description": "do x", "prompt": "HELPERJOB look around",
+                                                       "subagent_type": "general-purpose"}, "call_ag_1")))
+        return MOA._finish(h, text_step("ok"))
+
+    env = {k: os.environ.get(k) for k in ("BRIDGE_OPENROUTER_BASE_URL", "OPENROUTER_API_KEY")}
+    MOA.SCENARIOS["s1real"] = scn
+    cm = MOA.MockUpstream().start()
+    os.environ.update({"BRIDGE_OPENROUTER_BASE_URL": cm.base_url, "OPENROUTER_API_KEY": "test-key"})
+    builds = []
+
+    def names(body):
+        return [(t.get("function") or t).get("name") for t in (body.get("tools") or [])]
+
+    def turn(session, text):
+        n0 = len(cm.requests)
+        t = threading.Thread(target=lambda: list(session.turn(text)), daemon=True)
+        t.start()
+        t.join(90)
+        return [r["body"] for r in cm.requests[n0:] if r.get("method") == "POST"
+                and str(r.get("path")).endswith("/chat/completions")]
+
+    try:
+        for i, mcp in enumerate((None, [str(cfg)])):
+            builds.append(headless.build_session(cwd=proj, model_ref_raw="or:mock/s1real", print_mode=True,
+                                                 strict_mcp_config=True, mcp_config=mcp,
+                                                 permission_mode="bypassPermissions", session_id=f"pb-diet-real-{i}"))
+        bodies = turn(builds[0].session, "DELEGATE please")
+        main = [b for b in bodies if "DELEGATE" in json.dumps(b.get("messages"))]
+        helper = [b for b in bodies if "DELEGATE" not in json.dumps(b.get("messages"))]
+        ctx.check(f"no server: {len(main)} main and {len(helper)} helper requests", len(main) == 2 and len(helper) >= 1)
+        ctx.check(f"no server: main sends neither resource tool nor Task, got "
+                  f"{[n for n in names(main[0]) if n in res + ('Task',)]}",
+                  bool(main) and all(not ({'Task', *res} & set(names(b))) for b in main) and "Agent" in names(main[0]))
+        ctx.check(f"no server: the helper has both, got {[n for n in names(helper[0]) if n in res] if helper else None}",
+                  bool(helper) and all(n in names(helper[0]) for n in res))
+        mgr = builds[0].mcp_manager
+        cfgs = server_configs(cwd=proj, claude_json={}, mcp_config_flag=[str(cfg)], strict_mcp_config=True,
+                              print_mode=True)[0]
+        for n in mgr.resync_from(cfgs):
+            mgr.handles[n].start()
+        after = turn(builds[0].session, "and now")
+        ctx.check(f"a server added mid-session: main's next request has both, got "
+                  f"{[n for n in names(after[-1]) if n in res] if after else None}",
+                  bool(after) and all(n in names(after[-1]) for n in res))
+        first = turn(builds[1].session, "hello")
+        ctx.check(f"started with a server: both from the first request, got "
+                  f"{[n for n in names(first[0]) if n in res] if first else None}",
+                  bool(first) and all(n in names(first[0]) for n in res) and "Task" not in names(first[0]))
+    finally:
+        for b in builds:
+            try:
+                b.session.close_runtimes()
+            except Exception:
+                pass
+            if b.mcp_manager is not None:
+                b.mcp_manager.close_all()
+        cm.stop()
+        MOA.SCENARIOS.pop("s1real", None)
+        for k, v in env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+@test
 def test_m8_the_cloud_text_says_roles_are_on_by_default(ctx: Ctx):
     """3.6.0.10 MW rule M8: custom roles are ON by default (roles.py), so the cloud text's "With custom roles OFF (the
     default)" was false. CLOUD_HASH is pinned again once, and that sentence is the ONLY difference: put the old one

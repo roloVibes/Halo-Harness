@@ -260,16 +260,19 @@ MCP_RESOURCE_TOOLS = ("ListMcpResourcesTool", "ReadMcpResourceTool")
 
 
 def no_tool_server(session) -> bool:
-    """3.6.0.31 S1 ruling 3: the session started with no tool server configured (headless.build_session says so)."""
-    return getattr(session, "_no_tool_server", False) is True
+    """3.6.0.31 S1 ruling 3: the session's own MCP manager has no tool server NOW (asked at each request, so a server
+    added mid-session by /mcp or Studio is there in the next one). No manager: the two tools were never registered."""
+    mgr = getattr(session, "mcp_manager", None)
+    return mgr is not None and not getattr(mgr, "handles", None)
 
 
 def sent_once(session, tools):
     """3.6.0.31 S1 (rulings 2, 3): the full form's tools as a main sends them: an alias once (Task is Agent:
     prompt_diet.aliases_once, as the lean form does) and no MCP resource tool when no tool server is configured. Both
     stay registered: a call by either name still runs, and a helper's own tools (its registry, filtered from main's)
-    are not touched; only main's wire copy leaves them out."""
-    if not tools or getattr(session, "agent_id", None) is not None:
+    are not touched; only main's wire copy leaves them out. A LOCAL model's full form (`prompt.lean off`) is the base's."""
+    from halo_harness.agent.prompt_lean import is_local
+    if not tools or getattr(session, "agent_id", None) is not None or is_local(getattr(session, "model_ref", None)):
         return tools
     from halo_harness.agent.prompt_diet import aliases_once
     out = aliases_once(list(tools))

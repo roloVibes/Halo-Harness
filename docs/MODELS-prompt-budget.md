@@ -93,8 +93,8 @@ Halo 3.6.0.31 cut what a cloud session sends twice: no copied tool list in the
 system text, the Agent tool once (`Task` still runs), no MCP resource tools
 without a tool server. A 200k cloud model's first turn went from 17,582 to
 13,827 tokens (Windows tools; 17,233 to 13,496 on Linux), and every call its
-main makes is that much smaller; local models are sent the same bytes as
-before. The numbers: [MODELS-prompt-diet.md](MODELS-prompt-diet.md#sent-once-on-a-cloud-model-36031).
+main makes is that much smaller; a local model's lean prompt is sent byte
+for byte as before. The numbers: [MODELS-prompt-diet.md](MODELS-prompt-diet.md#sent-once-on-a-cloud-model-36031).
 
 - **the reply's room** is a quarter of the window at most, the window
   class's floor at least, never raised; a steward profile's `num_predict` and

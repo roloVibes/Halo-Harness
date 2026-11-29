@@ -230,13 +230,26 @@ def family_notation(family: str) -> str:
     return _FAMILY_NOTATION.get(family, _FAMILY_NOTATION["generic"])
 
 
+def tool_guidance_lines(tool_definitions: list) -> str:
+    """One line per tool -- the caller passes an already name-sorted list
+    (halo_harness.tools.registry.ToolRegistry.definitions()), so this
+    function never re-sorts (keeping ordering the registry's single
+    responsibility). 3.6.0.31 S1: a local model's full text only (copied_list)."""
+    lines = []
+    for td in tool_definitions:
+        desc = (td.get("description") or "").strip()
+        first_sentence = desc.splitlines()[0] if desc else ""
+        lines.append(f"- **{td.get('name', '?')}**: {first_sentence}")
+    return "\n".join(lines) if lines else "(no tools available in this session)"
+
+
 def cwd_line(cwd) -> str:
     return f"Your working directory is {cwd}."
 
 
 def build_system_prompt(
     *, model_label: str, cwd, tool_definitions: Optional[list] = None, family: str = "generic",
-    append_system_prompt: Optional[str] = None, mcp_servers: Optional[list] = None,
+    append_system_prompt: Optional[str] = None, mcp_servers: Optional[list] = None, copied_list: bool = False,
 ) -> str:
     """Build the full system prompt string. Byte-stable for a given input
     -- call this exactly ONCE per session (agent/loop.py stores the result
@@ -250,8 +263,10 @@ def build_system_prompt(
         PLAN_MODE_POLICY,
         NARRATION_RULE,
         # finding 14: registry-driven, no false promises. 3.6.0.31 S1: no "## Tools available in this session" list of
-        # each tool's first line: the request's own tool list describes every tool once (the lean form never had it)
+        # each tool's first line: the request's own tool list describes every tool once (the lean form never had it).
+        # `copied_list`: a LOCAL model's text keeps it, byte for byte (`prompt.lean off` sends it; the lean cut drops it)
         build_harness_self_description(tool_definitions, mcp_servers),
+        *(["## Tools available in this session\n" + tool_guidance_lines(tool_definitions)] if copied_list else []),
         family_notation(family),
         cwd_line(str(cwd)),
     ]
