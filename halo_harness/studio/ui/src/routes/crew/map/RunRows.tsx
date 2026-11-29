@@ -25,6 +25,7 @@ export function BlockFace({ block, ov, tag }: { block: Block; ov: Overlay | null
   const lit = ov?.blocks[block.workflow];
   const steps = lit?.steps.length ? lit.steps : block.steps;
   const at = lit ? runningStep({ state: lit.state, steps }) : undefined;
+  const end = at ? "" : lit?.words || (lit?.box ? ov?.boxes[lit.box]?.end || "" : ""); // 3.6.0.33 O2: the run's end words
   return (
     <span className="mp-inner mp-block" data-testid="session-map-block-face" data-workflow={block.workflow}>
       <b className="mp-name" data-testid="session-map-block-head">{blockHead(block.workflow, at, at ? steps.length : undefined)}</b>
@@ -34,6 +35,7 @@ export function BlockFace({ block, ov, tag }: { block: Block; ov: Overlay | null
           {stepRow(s.n, s.step, s.agent, s.model, s.state)}
         </span>
       ))}
+      {end && <span className="mp-step mono" data-testid="session-map-block-end">{end}</span>}
     </span>
   );
 }

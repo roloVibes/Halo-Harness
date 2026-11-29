@@ -230,7 +230,11 @@ console.log(JSON.stringify(out));""")
         ctx.check(f"({k}) drawn done only for a success: {g.get('drawn')}", (g.get("drawn") == "done") is success)
         ctx.check(f"({k}) a run under way has no end words yet", g.get("running") == "")
     src = {p: (SRC / "routes" / p).read_text(encoding="utf-8") for p in
-           ("shared/liveTree.ts", "crew/map/LitBits.tsx", "crew/map/MapBox.tsx", "session/LiveRows.tsx", "session/DownBox.tsx")}
+           ("shared/liveTree.ts", "crew/map/LitBits.tsx", "crew/map/MapBox.tsx", "session/LiveRows.tsx", "session/DownBox.tsx",
+            "crew/map/RunRows.tsx", "session/CostParts.tsx")}
+    ctx.check("Live's drawing of the run's box (and Session's) ends with the end words; Cost's row never says failed",
+              'data-testid="session-map-block-end">{end}' in src["crew/map/RunRows.tsx"]
+              and 'a.square?.success ? "a success" : "not a success"' in src["session/CostParts.tsx"])
     ctx.check("the Feed's lane line, the Map box's state row and title, the Feed tag's hover and the drawing's hover "
               "read the end words",
               "squareEnd(r.a).slice(0, 300)" in src["shared/liveTree.ts"] and "{ob.end || STATE_WORDS[ob.state]}" in src["crew/map/LitBits.tsx"]

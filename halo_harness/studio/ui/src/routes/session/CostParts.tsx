@@ -7,6 +7,7 @@
 // "calls", never "turns" (the panel's TURNS are the session's user turns).
 import { cost, short } from "../orchestra/format";
 import type { AgentRow } from "../fleet/types";
+import { endWords } from "../crew/live/nowWords";
 import type { Sample } from "./spend";
 
 /** 12, 4.3k, 1.2M. */
@@ -85,7 +86,8 @@ export function AgentLine({ r }: { r: Share }) {
     <div className="sco-row" data-state={a.state || "none"} data-testid="session-cost-agent" data-key={r.key}>
       <span className="sco-swatch" data-hc={r.hc} aria-hidden="true" />
       <span className="sco-row-name">{short(a.name || a.role || a.agent_id, 22)}</span>
-      <span className="mono muted sco-row-state">{a.state}</span>
+      {/* 3.6.0.33 O2: a workflow run's node says success or not, its whole end words on hover; never "failed" for one that ran to its end */}
+      <span className="mono muted sco-row-state" title={endWords(a) || undefined}>{endWords(a) ? (a.square?.success ? "a success" : "not a success") : a.state}</span>
       <span className="mono muted sco-row-tok" title="its own tokens in / out, as each of its model calls ends" data-testid="session-cost-agent-tokens">
         {a.tokens_in == null && a.tokens_out == null ? "-" : `${tok(a.tokens_in)} / ${tok(a.tokens_out)}`}
       </span>

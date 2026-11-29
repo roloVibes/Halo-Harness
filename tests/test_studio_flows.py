@@ -116,9 +116,10 @@ def test_try_it_step_by_step(ctx: Ctx):
     from tests.helpers.crew_rig import TRY_REPLY
     ctx.check(f"package R: its check never said yes, so it ran to its end and is NOT drawn as a success: {got.get('state')} "
               f"{got.get('head')!r} {got.get('truth')} {got.get('error')!r}",
-              got.get("state") == "failed" and got.get("head") == "ran to its end · not a success"
+              # 3.6.0.33 O2 (rewritten to the truth): the head and the record's line are the receipt's own end words
+              got.get("state") == "failed" and got.get("head") == "ran to its end · task: not known · verified: none · not a success"
               and got.get("truth") == ["task: no check · commands that ran: 0", "task: not known · commands that ran: 0"]
-              and got.get("error") == "ran to its end, not a success: task: not known")
+              and got.get("error") == "ran to its end · task: not known · verified: none · not a success")
     ctx.check(f"three checks, and why it stopped, got {got.get('checks')} {got.get('why')!r}",
               got.get("checks") == 3 and got.get("why") == '3 rounds: at most 3 times: tester gave the check an answer that is '
               f'not a yes or a no ("{TRY_REPLY}")')
