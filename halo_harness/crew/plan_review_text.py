@@ -55,7 +55,11 @@ def _n(st: dict) -> int:
 def record(st: dict) -> str:
     p = st["plan"] or {}
     plan = {k: v for k, v in p.items() if k not in ("halo_plan", "name", "state", "problems", "decisions", "assumptions")}
-    out = ["THE PLAN (data, JSON):", json.dumps(plan, ensure_ascii=False, sort_keys=True)]
+    # no turn of the interview sets a task's `needs`: an empty one reads as "these can all run at once" (a real reader
+    # objected to exactly that); the plan's order is the order the tasks are done in, and the record says so
+    plan["tasks"] = [{k: v for k, v in t.items() if k != "needs" or v} for t in plan.get("tasks") or [] if isinstance(t, dict)]
+    out = ["THE PLAN (data, JSON):", json.dumps(plan, ensure_ascii=False, sort_keys=True),
+           "The tasks are done one after the other, in the order listed."]
     if p.get("decisions"):
         out += ["", "WHAT THE PERSON DECIDED (data):"] + [f"- {d['question']} -> {d['chosen']}" for d in p["decisions"]]
     if p.get("assumptions"):

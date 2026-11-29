@@ -1277,6 +1277,12 @@ def test_planner_review_is_two_calls_with_two_texts_and_one_record_neither_holdi
         ctx.check(f"two calls, the architect's text then the critic's: {[c[0][:22] for c in calls]}",
                   [c[0] for c in calls] == [plan_review.ARCHITECT, plan_review.CRITIC])
         ctx.check("both are sent the same record", len(calls) == 2 and calls[0][1] == calls[1][1])
+        # one review on a real model: every task carried `"needs": []` (no turn of the interview sets it) and the architect
+        # spent an objection on "all tasks can run in parallel". The record says the order and sends no empty `needs`.
+        rec = calls[0][1] if calls else ""
+        ctx.check(f"the record says the tasks are done in the order listed, and no empty needs: {rec[:60]!r}",
+                  "The tasks are done one after the other, in the order listed." in rec and '"needs": []' not in rec
+                  and '"tasks": [' in rec)
         said = [o[k] for o in ARCHITECT_SAYS for k in ("problem", "say")] + [CRITIC_SAYS[1]["problem"]]
         ctx.check("neither request holds a reply of a reader (the critic's holds nothing of the architect's)",
                   not any(x in c[1] for x in said for c in calls))
