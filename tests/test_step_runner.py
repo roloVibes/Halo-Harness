@@ -391,7 +391,17 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
          [(1, "Bash", "blocking")], False, 3),
         ("only a read-only command ran in a later round", 2,
          lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash", ro=True)] if not c else [],
-         [(1, "Bash", "blocking")], False, 3),
+         [(1, "Bash", "blocking")], False, 3),        # the coordinator's second real run: a refused change made by a command he allowed is recovered (a command can
+        # make the change); never the other way round, and never by a read-only command
+        ("a refused change, a command that is not read-only ran after it", 1,
+         lambda n, c: [no("Edit"), ran("Bash")] if not c else [], [(1, "Edit", "recovered")], True, 0),
+        ("a refused change, a command ran in a later round", 2,
+         lambda n, c: [no("Write")] if n == 1 and not c else [ran("PowerShell")] if not c else [],
+         [(1, "Write", "recovered")], True, 0),
+        ("a refused change, only a read-only command after it", 1,
+         lambda n, c: [no("Edit"), ran("Bash", ro=True)] if not c else [], [(1, "Edit", "blocking")], False, 3),
+        ("a refused change, nothing after it", 1, lambda n, c: [no("Edit")] if not c else [],
+         [(1, "Edit", "blocking")], False, 3),
     ]
     for name, yes_at, facts, want, ok, code in shapes:
         res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=yes_at, facts=facts)))

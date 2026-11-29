@@ -118,11 +118,14 @@ notification, Live's row, the Try it record, the Map's box, `halo workflows run`
 Beside them, facts read from each agent's own record, never from its words: the commands that ran to their end in the
 round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
 be asked, your session's mode refuses it, a hook refuses it, or a rule refuses it). A refusal is **recovered** only when
-the refused thing later happened in its step: a call of the same kind (a command for a command, a change for a change)
-ran to its end after it, by the same agent in the same round or in a later round of the step. A later round that ran
-nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
-`git status` after refused tests); that refusal, like any other, is **blocking**. A command sent to the background only
-started, so it is not counted as one that ran. Recovered ones are listed and change nothing.
+the refused thing later happened in its step: a call that can do it ran to its end after it, by the same agent in the
+same round or in a later round of the step. That is a call of the same kind (a command for a command, a change for a
+change), or a command for a refused change: a command can change a file, so a change that was refused and then made by
+a command you allowed is recovered. Never the other way round: a change cannot run a refused command. A later round
+that ran nothing that can do it recovers nothing, and neither does a command that only reads (one that runs in every
+mode, such as `git status` after refused tests); that refusal, like any other, is **blocking**. A command sent to the
+background only started, so it is not counted as one that ran. Recovered ones are listed and change nothing. Halo does
+not know that the work behind a recovered refusal was really done: the step's check is still the agent's own word.
 
 A run is **a success** only when it ran to its end, its task is met or it has no check, and no blocking refusal stands.
 Only a success is drawn done (green). `halo workflows run` exits 0 for a success, 1 when the run did not run to its

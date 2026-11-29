@@ -43,6 +43,12 @@ def kind_of(tool: str) -> str:
     return "command" if tool in COMMAND_TOOLS else "change" if tool in CHANGE_TOOLS else str(tool or "?")
 
 
+def stands_for(done: str, refused: str) -> bool:
+    """A call of kind `done` that ran to its end can have done what a refused call of kind `refused` wanted: the same
+    kind, or a command for a refused change (a command can change a file; a change can never run a command)."""
+    return done == refused or (done == "command" and refused == "change")
+
+
 def why_of(text: str, by: str = "") -> str:
     """Why a call was refused: nobody could be asked (an ask in a run), else by the decision's source (`by`, the
     child's record: `denied_by`): the session's mode, a hook, or a rule (a rule's layer, a pack's policy)."""
@@ -121,11 +127,12 @@ def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
             for j, e in enumerate(events):
                 if e["ran"]:
                     continue
-                # recovered ONLY when the refused thing later happened in this step: a call of its kind ran to its end
-                # after it (the same agent, same round: parallel agents have no order) or in any later round; a
-                # command that runs in every mode (read-only) never counts as the refused thing happening
-                later = (any(x["ran"] and not x.get("ro") and x["kind"] == e["kind"] for x in events[j + 1:])
-                         or any(e["kind"] in ran_in[r] for r in rounds if r > rnd))
+                # recovered ONLY when the refused thing later happened in this step: a call that can do it ran to its
+                # end after it (the same agent, same round: parallel agents have no order) or in any later round: a
+                # call of its kind, or a command for a refused change (`stands_for`); a command that runs in every
+                # mode (read-only) never counts as the refused thing happening
+                later = (any(x["ran"] and not x.get("ro") and stands_for(x["kind"], e["kind"]) for x in events[j + 1:])
+                         or any(stands_for(k, e["kind"]) for r in rounds if r > rnd for k in ran_in[r]))
                 refused.append({"round": rnd, "agent": agent, "tool": e["tool"], "why": e["why"],
                                 "kind": "recovered" if later else "blocking"})
     calls = rounds.get(last) or []
