@@ -391,13 +391,14 @@ def test_refused_calls_are_recovered_or_blocking_in_each_shape(ctx: Ctx):
          [(1, "Bash", "blocking")], False, 3),
         ("only a read-only command ran in a later round", 2,
          lambda n, c: [no("Bash")] if n == 1 and not c else [ran("Bash", ro=True)] if not c else [],
-         [(1, "Bash", "blocking")], False, 3),        # the coordinator's second real run: a refused change made by a command he allowed is recovered (a command can
-        # make the change); never the other way round, and never by a read-only command
+         [(1, "Bash", "blocking")], False, 3),        # a command after a refused CHANGE recovers nothing: Halo cannot know the command made that change. (For one
+        # commit it did count; a real run then said "a success" with three edits refused, one command run, the check
+        # answered yes and no file changed, while the tester's own run of the reproduction still failed.)
         ("a refused change, a command that is not read-only ran after it", 1,
-         lambda n, c: [no("Edit"), ran("Bash")] if not c else [], [(1, "Edit", "recovered")], True, 0),
+         lambda n, c: [no("Edit"), ran("Bash")] if not c else [], [(1, "Edit", "blocking")], False, 3),
         ("a refused change, a command ran in a later round", 2,
          lambda n, c: [no("Write")] if n == 1 and not c else [ran("PowerShell")] if not c else [],
-         [(1, "Write", "recovered")], True, 0),
+         [(1, "Write", "blocking")], False, 3),
         ("a refused change, only a read-only command after it", 1,
          lambda n, c: [no("Edit"), ran("Bash", ro=True)] if not c else [], [(1, "Edit", "blocking")], False, 3),
         ("a refused change, nothing after it", 1, lambda n, c: [no("Edit")] if not c else [],
