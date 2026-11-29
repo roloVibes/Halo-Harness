@@ -55,6 +55,14 @@ two faults found by running Halo for real. No new capability.
 - **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
   answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
   cost cap ended still says the cap, as before.
+- **The installer no longer lets uv's own installer edit your shell startup files.** On a machine with no `uv`,
+  Halo's installer installs it, and uv's own installer then added PATH lines to `~/.profile` and `~/.zshrc` (on
+  Windows, changed the user PATH) without asking, also under `--no-modify-path`, though Halo's installer says it
+  asks first. uv's installer is now run with its own switch that tells it to change nothing; the one change left is
+  Halo's own step, which asks. Found by running the documented line in a home that held nothing, on Linux; shown
+  fixed the same way (no startup file written). If an earlier install added those lines, they only put
+  `~/.local/bin` on your PATH. With no terminal to ask in, the installer's question is now answered no quietly; it
+  used to end with a line about `/dev/tty`.
 - **A usage error of `halo workflows run` or `try` exits 1** (it could not start). It gave 2, the code of a run that
   ran to its end with its task not met.
 - The exit codes of `halo workflows run` are written in one place and printed and documented from it, word for word,

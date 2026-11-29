@@ -185,6 +185,39 @@ def test_install_halo_sh_lets_uv_bring_a_python_when_none_here_is_new_enough(ctx
               result.returncode == 0 and bool(lines) and lines[0].endswith(f"--python {real}"))
 
 
+@test
+def test_install_halo_sh_installs_uv_without_letting_it_edit_startup_files(ctx: Ctx):
+    """3.6.0.33, found by running the documented line in a home that held nothing: with no uv on the machine, uv's own
+    installer added PATH lines to `.profile` and `.zshrc` without asking, though this script says it asks first and
+    that `--no-modify-path` edits no startup file. uv's installer is now always run with its own switch
+    (UV_NO_MODIFY_PATH=1); the one change to a startup file left is step 5's, which asks first. Read from the script's
+    text: a test must not download and run uv's installer. Red on v3.6.0.32: neither line carries the switch."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    lines = [ln.strip() for ln in text.splitlines()
+             if "astral.sh/uv" in ln and "install.sh" in ln and not ln.lstrip().startswith("#")]
+    ctx.check(f"the script runs uv's installer in one line and names it in its dry run, got {lines!r}", len(lines) == 2)
+    ctx.check(f"each of those lines gives uv's installer UV_NO_MODIFY_PATH=1, got {lines!r}",
+              bool(lines) and all("UV_NO_MODIFY_PATH=1" in ln for ln in lines))
+    run = [ln for ln in lines if not ln.startswith("say ")]
+    ctx.check(f"the switch is given to the shell that runs the installer (after the pipe), got {run!r}",
+              len(run) == 1 and "UV_NO_MODIFY_PATH=1" in run[0].split("|", 1)[-1])
+
+
+@test
+def test_install_halo_sh_without_a_terminal_answers_no_and_prints_no_error(ctx: Ctx):
+    """3.6.0.33, the same run: it ended with `bash: line 89: /dev/tty: No such device or address`. The script's
+    question is read from the terminal; with no terminal the answer is no, and nothing is printed as an error. The
+    script's own `confirm` is run here in a session that has no controlling terminal."""
+    if os.name == "nt":
+        raise SkipTest("a session without a controlling terminal is made the POSIX way")
+    bash = _require_bash()
+    snippet = 'YES=0; DRY_RUN=0; eval "$(sed -n \'/^confirm() {/,/^}/p\' "$1")"; confirm "Add it?"; echo "rc=$?"'
+    p = subprocess.run([bash, "-c", snippet, "confirm-probe", str(SCRIPT)], capture_output=True, text=True, timeout=20,
+                       stdin=subprocess.DEVNULL, start_new_session=True)
+    ctx.check(f"the answer is no, got stdout={p.stdout!r}", p.stdout.strip() == "rc=1")
+    ctx.check(f"nothing is printed as an error, got stderr={p.stderr!r}", p.stderr.strip() == "")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

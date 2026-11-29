@@ -82,6 +82,25 @@ def test_install_halo_ps1_dry_run_clone_path_never_touches_the_filesystem(ctx: C
 
 
 @test
+def test_install_halo_ps1_installs_uv_without_letting_it_edit_the_user_path(ctx: Ctx):
+    """3.6.0.33 (found on Linux by the documented line in a home that held nothing; the Windows script had the same
+    gap): with no uv on the machine, uv's own installer changes the user PATH without asking, though this script says
+    it asks first and that -NoModifyPath changes nothing. uv's installer is now run with its own switch
+    (UV_NO_MODIFY_PATH = 1), put back afterwards. Read from the script's text: a test must not run uv's installer.
+    Red on v3.6.0.32: the switch is nowhere in the script."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    start = text.find('Say "uv not found: installing it')
+    end = text.find("uv still not on PATH", start)
+    block = text[start:end] if start >= 0 and end > start else ""
+    ctx.check("the block that installs uv is found", bool(block) and "install.ps1 | iex" in block)
+    at_set, at_run = block.find("$env:UV_NO_MODIFY_PATH = "), block.find("install.ps1 | iex")
+    ctx.check(f"UV_NO_MODIFY_PATH is set to 1 before uv's installer runs, got {block!r}",
+              0 <= at_set < at_run and '$env:UV_NO_MODIFY_PATH = "1"' in block)
+    ctx.check("and it is taken back after, so nothing later inherits it",
+              block.find("Remove-Item Env:UV_NO_MODIFY_PATH") > at_run)
+
+
+@test
 def test_install_halo_ps1_stops_while_halo_runs_from_the_tool_environment(ctx: Ctx):
     """3.6.0.0 fix package update-install: the installer is also the repair line for a 3.5.0.1 Windows install, and
     `uv tool install --reinstall` meets a locked python.exe while any halo (a session, 3.5's detached Studio, the LAN

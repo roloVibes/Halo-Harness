@@ -106,7 +106,11 @@ if (-not (Have "uv")) {
         Say "DRY RUN: uv not found -- would install it: irm https://astral.sh/uv/$UvInstallerVersion/install.ps1 | iex"
     } else {
         Say "uv not found: installing it from https://astral.sh/uv"
+        # 3.6.0.33: uv's own installer is told not to change the user PATH (its own switch). Left to itself it changed
+        # it without asking, also under -NoModifyPath. The one change is step 5's below, which asks first.
+        $env:UV_NO_MODIFY_PATH = "1"
         powershell -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/$UvInstallerVersion/install.ps1 | iex"
+        Remove-Item Env:UV_NO_MODIFY_PATH -ErrorAction SilentlyContinue
         $env:PATH = "$HOME\.local\bin;$env:PATH"
         if (-not (Have "uv")) { Write-Host "uv still not on PATH; open a new terminal and re-run."; exit 1 }
     }

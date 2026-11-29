@@ -86,6 +86,9 @@ confirm() {
     return 1
   fi
   local r
+  # the question is read from the terminal; with no terminal (a pipe with nothing behind it, a job) the answer is
+  # no, and nothing is printed as an error (3.6.0.33: it used to end with "/dev/tty: No such device or address")
+  { : </dev/tty; } 2>/dev/null || return 1
   read -r -p "$1 [y/N] " r </dev/tty || return 1
   [[ "$r" =~ ^[Yy] ]]
 }
@@ -133,10 +136,13 @@ fi
 # 2. uv (isolated tool installs; sidesteps PEP 668 on Kali/Debian)
 if ! have uv; then
   if [ "$DRY_RUN" = 1 ]; then
-    say "DRY RUN: uv not found -- would install it: curl -LsSf https://astral.sh/uv/${UV_INSTALLER_VERSION}/install.sh | sh"
+    say "DRY RUN: uv not found -- would install it: curl -LsSf https://astral.sh/uv/${UV_INSTALLER_VERSION}/install.sh | UV_NO_MODIFY_PATH=1 sh"
   else
     say "uv not found: installing it from https://astral.sh/uv"
-    curl -LsSf https://astral.sh/uv/${UV_INSTALLER_VERSION}/install.sh | sh
+    # 3.6.0.33: uv's own installer is told not to edit any shell startup file (its own switch; the second name is
+    # the one older installers read). Left to itself it added PATH lines to ~/.profile and ~/.zshrc without asking,
+    # also under --no-modify-path. The one change to a startup file is step 5's below, which asks first.
+    curl -LsSf https://astral.sh/uv/${UV_INSTALLER_VERSION}/install.sh | UV_NO_MODIFY_PATH=1 INSTALLER_NO_MODIFY_PATH=1 sh
     export PATH="$HOME/.local/bin:$PATH"
     have uv || { echo "uv still not on PATH; open a new shell and re-run."; exit 1; }
   fi
