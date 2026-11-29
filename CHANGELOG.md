@@ -88,9 +88,9 @@ two faults found by running Halo for real. No new capability.
 - The new words of a run's end were built and tested with stand-ins: no real model ran a workflow on this code
   before its release, and the pictures of the Feed and of Live in the making were of rows put into a session, not of
   real runs.
-- The Ctrl+C tests used a real terminal on Windows and on Linux, the Tab/Enter check one on Windows; both with a
-  stand-in model. Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a
-  run, before its session exists, is tested only at its guard.
+- The Ctrl+C tests and the Tab/Enter check used a real terminal on Windows and on Linux, with a stand-in model.
+  Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a run, before its
+  session exists, is tested only at its guard.
 - Nothing was run on a real Mac; the macOS tests ran on hosted machines only.
 
 ## [3.6.0.32] - 2026-11-29
