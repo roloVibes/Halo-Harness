@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.32] - unreleased
+## [3.6.0.32] - 2026-11-29
 
 A workflow run says what really happened and may run commands when you allow it for that run; other tools get one
 door into Halo; a model you pick is the model you get. Nearly all of it comes from running Halo for real.
