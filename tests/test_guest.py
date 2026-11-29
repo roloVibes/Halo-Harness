@@ -787,6 +787,32 @@ def _wait_worker(seconds: float = 60.0) -> "dict | None":
     return None
 
 
+def _why_no_worker(mcp, home: Path, mock) -> str:
+    """What a red "no worker" check says about itself (it was seen on a runner nobody can reach): whether the bridge
+    still runs, each job's state, every row of the ledger, the calls the mock server got, the last things the bridge
+    wrote and the end of its own error output."""
+    from halo_harness import children
+    jobs: list = []
+    for f in _job_files(home):
+        try:
+            j = json.loads(f.read_text(encoding="utf-8")).get("job") or {}
+            jobs.append({k: j.get(k) for k in ("state", "stopped_by", "minutes")})
+        except (OSError, ValueError) as e:
+            jobs.append(type(e).__name__)
+    try:
+        doc = json.loads(children.registry_path().read_text(encoding="utf-8"))
+        rows: object = [(r.get("what"), r.get("pid")) for r in doc.get("children") or []]
+    except (OSError, ValueError) as e:
+        rows = type(e).__name__
+    try:
+        err = mcp.log.read_text(encoding="utf-8", errors="replace")[-700:]
+    except OSError as e:
+        err = type(e).__name__
+    return (f"the bridge runs: {mcp.proc.poll() is None}; jobs {jobs}; ledger {rows}; "
+            f"the mock got {[r.get('path') for r in mock.requests][-8:]}; "
+            f"the bridge last wrote {[m.get('method') or m.get('id') for m in mcp.got[-4:]]}; its error output ends {err!r}")
+
+
 def _alive(row: dict) -> bool:
     from halo_harness import children
     return children.same_process(row["pid"], row.get("start_time"))
@@ -2034,7 +2060,8 @@ def test_the_bridge_hands_out_answers_ping_meanwhile_and_cuts_a_long_answer_into
                       and p1["summary"] + "" == long[:20000] and p3["summary"] == long[40000:])
             mcp.ask(9, "tools/call", {"name": "halo_hand_out", "arguments": {"goal": "Never ends", "mode": "none"}})
             row = _wait_worker(60)
-            ctx.check("its worker is in the ledger", row is not None)
+            ctx.check("its worker is in the ledger" + ("" if row is not None else f" within 60 s. {_why_no_worker(mcp, home.path, mock)}"),
+                      row is not None)
             mcp.send({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 9, "reason": "Esc"}})
             ctx.check(f"the cancel ends its worker within {GONE_S:.0f} s", row is not None and _gone(row, GONE_S))
             def _jobs() -> list:  # each job file's job as it reads now (one being rewritten reads as nothing)
@@ -2095,7 +2122,8 @@ def _kill_leg(ctx: Ctx, how: str) -> None:
             end = time.monotonic() + 90
             while time.monotonic() < end and not any(r.get("path") == "/api/chat" for r in mock.requests):
                 time.sleep(0.2)
-            ctx.check(f"{how}: its worker runs, its model call held at the mock (not a vacuous check)",
+            ctx.check(f"{how}: its worker runs, its model call held at the mock (not a vacuous check)"
+                      + ("" if row is not None else f". No worker within 60 s. {_why_no_worker(mcp, home.path, mock)}"),
                       row is not None and _alive(row) and any(r.get("path") == "/api/chat" for r in mock.requests))
             if how == "input-closes":
                 mcp.proc.stdin.close()
