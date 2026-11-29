@@ -32,7 +32,19 @@ from tests.helpers.prompt_budget_rig import Rig, answer  # noqa: E402
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
 
 test, TESTS = new_registry()
-LOG_LINE = ('time=2026-10-29T21:14:03.120-04:00 level=WARN source=server.go:1288 msg="forcing full prompt re-processing '
+
+
+def _log_time(back_s: float) -> str:
+    """A log line's time `back_s` seconds ago, as the server writes it (2026-10-29T21:14:03.120-04:00). Never a fixed
+    date: a card reads the server's events of the last 30 days (providers/model_card_quirks.SINCE_S), so a line dated in
+    the source fails the test thirty days later, on every machine at once (it did, on 2026-11-29)."""
+    import datetime
+    t = datetime.datetime.now().astimezone() - datetime.timedelta(seconds=back_s)
+    z = t.strftime("%z")
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}" + z[:3] + ":" + z[3:5]
+
+
+LOG_LINE = (f'time={_log_time(60)} level=WARN source=server.go:1288 msg="forcing full prompt re-processing '
             'due to lack of cache data (likely due to SWA or hybrid/recurrent memory)"')
 
 
@@ -94,7 +106,7 @@ def test_no_prompt_cache_from_the_log_becomes_a_card_quirk(ctx: Ctx):
     ev = classify(LOG_LINE)
     ctx.check(f"the event kind, got {ev and ev['kind']}", bool(ev) and ev["kind"] == "no-prompt-cache" and ev["severity"] == "warn")
     r = Rules()
-    r.feed('time=2026-10-29T21:14:00.000-04:00 level=INFO msg="template selection" model=registry.ollama.ai/library/mythos-sec:24b-gpu')
+    r.feed(f'time={_log_time(63)} level=INFO msg="template selection" model=registry.ollama.ai/library/mythos-sec:24b-gpu')
     got = r.feed(LOG_LINE)
     ctx.check(f"the model it belongs to, from the lines before it, got {[e.get('model') for e in got]}",
               [e.get("model") for e in got] == ["mythos-sec:24b-gpu"])
