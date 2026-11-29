@@ -53,8 +53,9 @@ The head says, before anything is called, each line as Halo writes it:
 Your press of **Start** is the yes: there is no second question.
 
 Once a plan is open its head is one line (the model, what the plan has spent, what the next call costs), so the
-questions are what the page shows; a click on the line shows every fact again. A finished plan names no next call:
-nothing more is called for it. The model's picker is a new plan's: a plan keeps the model it was started with.
+questions are what the page shows; a click on the line shows every fact again. A finished plan's head names no next call:
+nothing more is called for it unless you press Review this plan, whose row says its own cost ([Review before
+ready](#review-before-ready)). The model's picker is a new plan's: a plan keeps the model it was started with.
 
 ## The model and the money
 
@@ -182,21 +183,52 @@ reply, the press asks nothing and says so. What Apply answers there (the preview
 the plan's own preview. While the builder box below holds a preview of its own, the press asks nothing and says so:
 Apply or Discard that one first. Leaving the planner discards the plan's preview (it cost nothing; press again).
 
+## Review before ready
+
+A finished plan can be read by two readers before it says **ready**: an architect (does it hang together, is anything
+over-built, what is missing) and a critic (what will break, which task has no real check, which assumption carries too
+much). In the talk column, above the row that makes a workflow, **Review this plan** and one sentence say what runs and
+what it costs: two calls on the plan's own model (the one it was started with), "about $X", "free (local)" or
+"unknown", by the same estimate the head uses. Your press is the yes; nothing starts by itself.
+
+- The two calls run one after the other, each with its own system text (Halo's words) and the same record: the plan,
+  what you decided, what was assumed, what the plan still lacks, and the objections you rejected before (never raised
+  again). Neither reader sees the other's answer. Each call is charged before and settled after against the plan's own
+  cap; at the cap the press answers one line and nothing is called. On a local model each call is sent at the window
+  your session asks, and a record that does not fit is never sent.
+- While it runs, the turn line says so and there is a **Stop** (after a Stop, or Studio's end, **Ask again** runs the
+  review once more; **Enough** keeps the plan as it is with no call). A Stop between the two calls sends nothing more.
+- Then ONE short list (at most eight): each objection a card with who raised it (a mark and the word: architect,
+  critic, or both when they raised the same point), what it is about, the problem and "Proposed: ..." in plain words.
+  **Accept** applies its change to the plan (drawn beside it at once, and written to `plan.yaml` and `plan.md`; a
+  question you left unanswered stays open); **Reject** leaves the plan as it is. With the focus in the list: `A`
+  accepts, `R` rejects, Up / Down moves between objections. A ruled objection keeps its place and says how it was ruled.
+- A reply that cannot be read leaves that reader's part out with a note; when neither can be read the review stops
+  with one line and the plan is as it was. An objection with no problem or no real change (a placeholder, the
+  system text's own example echoed back, what the plan holds already) is left out.
+- The line over the list counts them (to rule, accepted, rejected) and says **ready** when there was at least one
+  review, every objection is ruled and the plan lacks nothing; otherwise it says what is still open. **Review again
+  (2 of 3)** reads the plan once more while no objection waits: at most three reviews a plan.
+- The talk keeps every review and ruling (one whole line each), so Studio closed or killed at any moment comes back
+  with the same plan and the same list. Making a workflow from the plan is as it was, reviewed or not.
+
 ## Not in this release
 
-A review of the plan, versions of a plan side by side, agents or models proposed from the plan (a model call), map lines
-drawn from it, one preview across the three tabs, a second door ("design a workflow"), reading your project, an
-interview in the terminal (no command or slash command starts one), export.
+A second model for the readers, talking an objection through, versions of a plan side by side, agents or models
+proposed from the plan (a model call), map lines drawn from it, one preview across the three tabs, a second door
+("design a workflow"), reading your project, an interview in the terminal (no command or slash command starts one),
+export.
 
 ## For developers
 
 Routes (owner-only POSTs, `studio/planner_api.py`): `GET planner[?depth=]`, `GET planner/plan/<name>`, `POST
 planner/start`, `POST planner/plan/<name>/answer`, `.../again`, `.../stop`, `.../setup` (a finished plan's workflow
 as the builder's preview, held for the Workflows tab's builder conversation: `builder/apply` and `builder/undo` write
-it and take it back); each change of a plan is also a `crew` feed frame `{"plan": {name, state, round_n, line}}`. The
+it and take it back), `.../review` and `.../rule {id, accept}` (review before ready: `crew/plan_review.py`, the readers'
+texts in `crew/plan_review_text.py`); each change of a plan is also a `crew` feed frame `{"plan": {name, state, round_n, line}}`. The
 engine is `crew/plan_*.py` (the setup: `crew/plan_setup.py`) and `crew/planner*.py` (every line it can say is in
 `crew/planner_words.py`); the page is `studio/ui/src/routes/crew/plan/` and the door in
 `routes/crew/flows/FlowList.tsx`. Tests: `tests/test_builder_flows.py` (the engine, its routes and the page's pure parts in
 node), `tests/test_builder_workflows.py` (the setup: its rows, Apply, Undo, names, refusals, a run's first request),
 `tests/test_studio_flows.py` (the page in headless Chrome: the door, the head, a round by clicks and by keys, a
-restart, the setup), `tests/test_studio_hold_still.py` (`planner`), the realcheck `plan` step ([Development](DEVELOPMENT.md)).
+restart, the setup, the review: `tests/helpers/studio_planner_review.py`), `tests/test_studio_hold_still.py` (`planner`), the realcheck `plan` step ([Development](DEVELOPMENT.md)).
