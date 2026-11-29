@@ -7,7 +7,8 @@ Halo's own code decides the setup: no model call, no thread, no process. The row
 `tools.run` with one shared `made` list exactly as a builder turn makes them (`workflow_make`, then a `step_add` per
 step), so every check and rule is the builder's; the caller holds them where Apply looks (`builder.hold`) and
 `builder/apply` / `builder/undo` write and take them back. The shape: ONE workflow, no new agent; a step per task of the
-plan, in its order (the agent named coder: the project's or his, else the one that ships with Halo; repeat until the task's check passes, at most 3, when it has one),
+plan, in its order (the agent named coder: the project's or his, else the one that ships with Halo; repeat until the
+task's check, at most 3, when it has one),
 then the two steps of the `review` workflow that ships with Halo. Its `for` reaches every step's first request
 (crew/runner_text.step_prompt): the plan's name, its goal, and where plan.md is, by its absolute path.
 """
@@ -75,7 +76,7 @@ def _step(t: dict) -> dict:
          "gets": W.SETUP_GETS.format(id=t.get("id"), title=title, files=files, check=check or W.SETUP_NO_CHECK_WORDS),
          "hands": W.SETUP_HANDS}
     if check:
-        s["repeat"] = {"until": W.SETUP_UNTIL.format(check=check), "max": 3}
+        s["repeat"] = {"until": W.SETUP_UNTIL.format(check=check.rstrip(". ") or check), "max": 3}
     return s
 
 
@@ -108,7 +109,7 @@ def offer(w: dict, name: str, st: dict, cwd, state_dir) -> dict:
     rows: list = []
     ctx = {"cwd": cwd, "state_dir": state_dir, "selection": {}, "draft": None, "publish": None, "made": rows}
     res = tools.run("workflow_make", {"name": wf, "for": for_text(w, name, plan.get("goal") or st.get("goal")),
-                                      "steps": [], "own_copy": True, "max_usd": MAX_USD}, ctx)
+                                      "steps": [], "max_usd": MAX_USD}, ctx)  # no own_copy: no run reads it yet
     if not res["rows"]:
         return {"error": res["text"]}
     rows += res["rows"]
@@ -120,11 +121,5 @@ def offer(w: dict, name: str, st: dict, cwd, state_dir) -> dict:
         if "repeat" not in s and s.get("agents") == ["coder"]:
             res["rows"][0]["summary"] += W.SETUP_ONCE
         rows += res["rows"]
-    shown = "~/" + _home_rel(store.path_for("workflow", wf, cwd=cwd, state_dir=state_dir))
-    line = W.SETUP_LINE.format(workflow=wf, n=len(tasks), usd=MAX_USD, file=shown)
+    line = W.SETUP_LINE.format(workflow=wf, n=len(tasks), usd=MAX_USD)
     return {"rows": rows, "changes": public(rows), "line": line, "workflow": wf}
-
-
-def _home_rel(path: Path) -> str:
-    from halo_harness.crew.plan_store import _home_rel as rel
-    return rel(path)

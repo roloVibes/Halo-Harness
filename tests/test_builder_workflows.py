@@ -191,14 +191,14 @@ def _wanted(w, name: str, wf: str, goal: str) -> dict:
     steps = [{"name": "t1 Read the price feed", "agents": ["coder"],
               "gets": "the task t1: Read the price feed; its files: shop/feed.py; its check: python -m pytest tests/test_feed.py",
               "hands": "the diff and the result of the check",
-              "repeat": {"until": "python -m pytest tests/test_feed.py passes", "max": 3}},
+              "repeat": {"until": "python -m pytest tests/test_feed.py", "max": 3}},
              {"name": "t2 Show the list", "agents": ["coder"],
               "gets": "the task t2: Show the list; its files: shop/list.py; its check: none named",
               "hands": "the diff and the result of the check"},
              {"name": "Review", "agents": ["reviewer"], "gets": "the diff", "hands": "the problems"},
              {"name": "Test", "agents": ["tester"], "gets": "the diff", "hands": "the failures", "when": "always"}]
     return {"format": "workflow/1", "name": wf, "for": f"Build the plan {name}: {goal}. Read the plan first: {md}",
-            "steps": steps, "own_copy": True, "max_usd": 2.0}
+            "steps": steps, "max_usd": 2.0}
 
 
 @test
@@ -220,11 +220,9 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
                   and [c["ghost"]["step"]["agents"] for c in rows[1:]] == [["coder"], ["coder"], ["reviewer"], ["tester"]])
         ctx.check(f"a task with no check repeats nothing and its line says so: {rows[2]['summary'] if len(rows) > 2 else rows}",
                   len(rows) > 2 and rows[2]["summary"].endswith(W.SETUP_ONCE) and "repeat" not in rows[2]["ghost"]["step"]
-                  and "repeat until python -m pytest tests/test_feed.py passes, at most 3 times" in rows[1]["summary"])
-        shown = "~/" + __import__("halo_harness.crew.plan_store", fromlist=["x"])._home_rel(
-            store.path_for("workflow", "plan-shop-price-list", state_dir=rig.state))
+                  and "repeat until python -m pytest tests/test_feed.py, at most 3 times" in rows[1]["summary"])
         ctx.check(f"the preview's line: {r.get('line')!r}", r.get("line") == W.SETUP_LINE.format(
-            workflow="plan-shop-price-list", n=2, usd=2.0, file=shown) and "$2.00" in r["line"])
+            workflow="plan-shop-price-list", n=2, usd=2.0) and "$2.00" in r["line"] and "own_copy" not in r["line"])
         ctx.check("nothing written, nothing called: the rows are held for that builder conversation",
                   _files(rig) == before and [x["id"] for x in builder.pending(rig.state, "workflows-plan1")] == [c["id"] for c in rows])
         st, got = rig.api("POST", "builder/apply", {"conversation_id": "workflows-plan1", "change_ids": [c["id"] for c in rows]})

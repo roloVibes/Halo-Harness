@@ -156,18 +156,16 @@ preview of ONE new workflow of yours, drawn where the questions were (not in the
   plan's workflow by its line naming the plan's file: change that line and the plan reads as not made.)
 - a step per task of the plan, in the plan's order: the step's name is the task's id and title, the agent named coder
   does it (this project's or yours when there is one of that name, else the one that ships with Halo), it gets the task's title, its files and its check, and hands on the diff and the result of the
-  check. A task with a check repeats until the check passes, at most 3 times; a task with no check runs once, and its
+  check. A task with a check repeats until that check holds, at most 3 times; a task with no check runs once, and its
   line says so.
 - then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always).
 - its line for every step: "Build the plan <name>: <its goal>. Read the plan first: <plan.md by its full path>", so
   each step's first request names the plan and tells the agent to read it first.
 - no new agent: each step names an agent (coder, reviewer, tester), and a run takes yours of that name when you have
   one (this project's first), else the one that ships with Halo, on its own settings (Auto picks the model of one that ships with Halo).
-- `own_copy: true`, as the `code` workflow that ships with Halo has it. In this version it is kept in the file and
-  changes nothing: a run's changes land in the files of the project folder Studio runs in, the same folder the plan
-  belongs to.
-- `max_usd: 2.00`: what one run may spend; the run stops there. Change it in the workflow's file (the preview's line
-  names it) or ask the builder.
+- a run's changes land in the files of the project folder Studio runs in, the same folder the plan belongs to.
+- `max_usd: 2.00`: what one run may spend; the run stops there. Ask the builder to change it, or change it in the
+  workflow's file.
 
 Each line has its tick, as every builder preview; **Apply** writes the workflow to your workflows
 (`~/.halo/crew/workflows/`), the receipt has **Undo**, which removes the file again. Then the workflow is in the
