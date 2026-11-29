@@ -1,6 +1,6 @@
 # halo host
 
-Read this when a machine serves models and you want every harness on the LAN to read its card, its models, its log and its profiles without a session or ssh there.
+Read this when a machine serves models and you want every harness on the LAN to read its card, its models, its log and its profiles without a session or ssh there (`halo host serve` is built for that; it is not run for real for this release).
 
 `halo host` (3.3.7.0) is a small Halo process on the machine that serves models: the PC with the GPU, a second
 box with a smaller card, the Mac running Ollama. It runs with no session open, watches that machine's model servers,

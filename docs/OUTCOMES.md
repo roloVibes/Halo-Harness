@@ -1,20 +1,23 @@
 # Verified outcomes and measured routing
 
-Read this when you want to know what an agent's work showed (its tests, sources, commands, files), how each outcome is recorded per agent and model, and how an agent can route to the model that succeeded most here.
+Read this when you want to know what an agent's work showed (its tests, sources, commands, files), how each outcome is recorded per agent and model, and whether an agent can route to the model that succeeded most here (built for 3.5's bios; not shown by a real run).
 
 Halo 3.1.8.0 R3. Every agent task -- an Orchestra lane, a session's
 sub-agent -- ends with **evidence** of its kind, read out of its transcript:
 the tests it ran, the sources it read, the commands it reproduced, the files
 it wrote. Nothing new is asked of the model, and the agent's own summary is
-kept apart: a verdict reads the evidence, never the summary. Every outcome
+kept apart: a verdict reads the evidence, never the summary (tested on
+stand-ins). Every outcome
 is one line in `~/.halo/coach/outcomes.jsonl`, per bio and model;
 `halo models --measured` and the Roles pill show measured success per model
-and task kind; and `models.preference: measured` routes a bio to the model
-that has succeeded most at its kind here. Halo 3.1.9.0 R3: the `auto` pick
-weighs the same numbers, the roster drops a model that keeps failing a kind,
-and `halo outcomes learned` / `forget` show and reset what was learned
-([What was learned](#what-was-learned)). You see every verdict with its
-evidence; nothing here is a classifier or a refusal.
+and task kind; and `models.preference: measured` was built to route a 3.5 bio
+to the model that has succeeded most at its kind here. Halo 3.1.9.0 R3: the
+`auto` pick weighs the same numbers, the roster drops a model that keeps
+failing a kind, and `halo outcomes learned` / `forget` show and reset what was
+learned ([What was learned](#what-was-learned)). In 3.6 bios are gone
+([AGENTS.md](AGENTS.md)); routing by measured success is tested on stand-ins
+only, and no real run of it is recorded for this release. You see every
+verdict with its evidence; nothing here is a classifier or a refusal.
 
 ## The kinds
 
@@ -237,8 +240,9 @@ lane's work: run python -m unittest -q test_basket."; the second pass runs
 the tests, the run finishes, the report prints lane 1's evidence under it,
 and outcomes.jsonl has lane 1 `returned (gate)` and lane 2 `passed (gate)`.
 
-**A bio that routes by what succeeded.** A coder bio with `preference:
-measured` and `needs: [tools]`. Before anything was measured:
+**A bio that routes by what succeeded (a 3.5 feature; a stand-in example).**
+The models below are stand-ins (`or:mock/...`), not a real run. A coder bio
+with `preference: measured` and `needs: [tools]`. Before anything was measured:
 
 ```
 auto: or:mock/auto-cheap -- nothing measured for code yet, so the auto pick: the bio asks for tools, the best tools model within 3x the cheapest ($0.05/$0.20 per 1M)

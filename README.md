@@ -85,8 +85,8 @@ agent you pin), and run a goal (several agents writing the same files, each in i
 
 One job, many models: each agent runs on its own model, across OpenRouter, Databricks, Anthropic, OpenAI,
 Ollama, Hugging Face, your work's Microsoft 365 Copilot or any OpenAI-compatible server. An agent on `model: auto` gets
-a model picked for each task, which learns from what succeeded here. `/model` swaps the model mid-session; the history, tools and rules
-come along.
+a model picked for each task by what it needs; weighing what succeeded here is tested on stand-ins and was not seen in
+a real run. `/model` swaps the model mid-session; the history, tools and rules come along.
 
 **How:** Agents -> 1 · Agents, an agent's model picker; `halo agents`; `/model` in a session.
 [Models](docs/MODELS.md) · [Auto and the model table](docs/ROLES.md#auto) · [providers](docs/MODELS-references.md)
@@ -97,8 +97,9 @@ come along.
 
 Your own models are first-class. The steward, a small model you pick, watches every local server once you turn it on
 (Settings -> Ollama; off by default since 3.6), explains a failed call and plans what fits the card. Each model carries a fit badge per host, and benchmarks measure what it does there.
-`halo host serve` lets every harness on your network read a machine's models and log, the pool runs one model across
-the GPUs of several machines, Halo finds the Ollama servers on your network, and it starts local servers for
+`halo host serve` is built to let every harness on your network read a machine's models and log, and `halo pool` to
+run one model across the GPUs of several machines (llama.cpp RPC); both are tested on stand-ins, and no real run of
+either is recorded for this release. Halo finds the Ollama servers on your network, and it starts local servers for
 Hugging Face models.
 
 **How:** Local (`Alt+3`, or `halo local`); `halo host serve`, `halo pool`, `halo ollama discover`.
@@ -117,15 +118,15 @@ No Claude Code? Halo needs none: pick a provider and a model, and start.
 
 ## Honest about what it knows
 
-Halo records what each agent's work showed (its tests, commands, files) and routes by it; a hand-off to a workflow
-leaves a receipt; a price or a context it cannot know is shown as `?`, and a cost it cannot price is unknown, never
-`$0`. [Verified outcomes](docs/OUTCOMES.md) · [receipts](docs/WORKFLOWS-squares.md)
+Halo records the commands each agent ran and the calls it was refused, from the agent's own record; a hand-off to a
+workflow leaves a receipt; a price or a context it cannot know is shown as `?`, and a cost it cannot price is unknown,
+never `$0`. [Outcomes as the agents report them](docs/OUTCOMES.md) · [receipts](docs/WORKFLOWS-squares.md)
 
 ## Claude Code compatible
 
 The on-ramp: Halo reads `~/.claude` settings, `CLAUDE.md`, skills, commands, agents, hooks, MCP servers and memory in
-place, permission rules use Claude Code's grammar, and your claude.ai connectors reach whatever model drives Halo.
-[Handbook](docs/HANDBOOK.md)
+place, permission rules use Claude Code's grammar, and your claude.ai connectors reach whatever model drives Halo
+(not part of this release's real runs). [Handbook](docs/HANDBOOK.md)
 
 ## Install
 
@@ -195,6 +196,7 @@ template repo [halo-pack-template](https://github.com/roloVibes/halo-pack-templa
   (A security problem goes through [SECURITY.md](SECURITY.md), not a public channel.)
 - [The docs map](docs/README.md): every doc, by what you want to do.
 - [CHANGELOG.md](CHANGELOG.md): every release, what changed and why.
+- [Known limits](docs/KNOWN-LIMITS.md): what this release has not shown in a real run, and what to do instead; [the corrections](docs/CORRECTIONS.md) keep every sentence of these pages that said more than its evidence.
 - [Moving from 3.5: lineups, bios and blocks are gone, Studio closes with its command, the steward is off until you turn it on](docs/MOVING-from-3.5.md): what to use instead and what else changes in 3.6.
 - [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) and [SECURITY.md](SECURITY.md): sending a change, reporting a problem.
 - Licence: MIT, see [LICENSE](LICENSE).

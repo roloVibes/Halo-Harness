@@ -1,22 +1,24 @@
-# Halo for another harness: Claude Code, and any MCP client
+# Halo for another harness: Claude Code, and other MCP clients
 
-Read this when another harness should use Halo (Claude Code, or any program that speaks MCP): the one MCP server and its two ways in, what Studio shows of a Claude Code session (watch only) and of any other client, how a bounded task is handed to your own local models, and a five-minute check you run yourself.
+Read this when another harness should use Halo (Claude Code, or another program that speaks MCP; Claude Code through the plugin was run for real on 3.6.0.30, other MCP clients are tested on stand-ins only): the one MCP server and its two ways in, what Studio shows of a Claude Code session (watch only) and of any other client, how a bounded task is handed to your own local models, and a five-minute check you run yourself.
 
 Halo is used in two ways. In **Native Mode** Halo is the orchestrator: you work in a Halo session (the terminal or
 Studio) and its main hands work to its agents. In **Companion Mode** another harness (Claude Code, or any program that
 speaks MCP) is the orchestrator and hands authorized, bounded work to Halo through Halo's MCP server, and Studio shows
-that work. These are two words for how you work, not two apps and not a setting: the same Halo does both.
+that work. These are two words for how you work, not two apps and not a setting: the same Halo does both. Claude
+Code through the plugin was run for real on 3.6.0.30; other MCP clients are tested on stand-ins only.
 
 ## One server, two ways in
 
 Halo has one MCP server for another harness. It talks over its input and output and ends when its client ends it. It
 opens no network port: with hand-outs off it opens no socket; with them on, its one listening socket is the loopback
 control socket every Halo session opens (Studio reads the session through it), and each worker opens its own. Two ways
-start it, and both give the same six tools, the same jobs and the same sealed worker:
+start it, and both give the same six tools, the same jobs and the same sealed worker (tested on stand-ins; not yet run
+with a real client):
 
 - **Claude Code's plugin** (`halo guest install`, below). It starts the server for each Claude Code session and adds
   what only the plugin can: Studio shows that Claude Code session's own agents, their tools, its plan and objective.
-- **`halo mcp serve`**, for any MCP client: add it the way that client adds a stdio server (for Claude Code without
+- **`halo mcp serve`**, for any MCP client (tested on stand-ins; not yet run with a real client): add it the way that client adds a stdio server (for Claude Code without
   the plugin: `claude mcp add halo -- halo mcp serve`). No plugin, no hooks. With the plugin installed, do not also add
   `halo mcp serve` to the same Claude Code: you would get the tools twice.
 
@@ -305,6 +307,8 @@ the call (same tool, same arguments, close in time) is the only one, else under 
 ## The five-minute check (you run it, on your own machine)
 
 Nothing here is run for you: the builds of this release ran on stand-ins only (a fake Ollama, no real Claude Code).
+On 3.6.0.30 a real Claude Code session, through the plugin, handed a read-only task to a real local model, with
+Studio showing the session and its worker; nothing of this check has been run for real on a later release.
 
 1. Turn hand-outs on: `halo config set guest.hand_out local`.
 2. Add the server to a client: Claude Code with the plugin (`halo guest install`, then the three `claude plugin ...`

@@ -186,8 +186,9 @@ halo models --measured --json    # the same rows
 ```
 
 `halo models analyze` lists the same table last (its `--json` adds
-`measured`). A bio with `models.preference: measured` routes by these rates
-([ROLES.md](ROLES.md#measured)).
+`measured`). A 3.5 bio with `models.preference: measured` was built to route
+by these rates ([ROLES.md](ROLES.md#measured)); bios are gone in 3.6, and
+routing by these rates is tested on stand-ins only, not shown by a real run.
 
 Halo 3.1.9.0 R3 ([Auto learns](ROLES.md#auto)): a model
 whose rate for a kind over the last 30 days is under 34% (from 3 checked

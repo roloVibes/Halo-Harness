@@ -1,6 +1,6 @@
 # Commands: halo pool
 
-Read this when you put several machines' GPUs together for one model: list or edit the pool's members, scan the LAN for rpc-server ports, ask what the pool can run, or run the preflight, warm, stop and read the running pool.
+Read this when you want the commands for a pool (several machines' GPUs for one model; not run for real for this release): list or edit the pool's members, scan the LAN for rpc-server ports, ask what the pool can run, or run the preflight, warm, stop and read the running pool.
 
 `halo pool` (3.3.8.0) knows the pool, tells the truth about it before anything runs, and runs it: what a pool is,
 the arithmetic of the fit, the controller and its failure modes are in [POOL.md](POOL.md).

@@ -1,17 +1,17 @@
-# The pool: one model across several machines
+# The pool: built to run one model across several machines
 
 Read this when you want to run a model too big for any one of your GPUs across the GPU memory of several machines on your LAN, warm or stop it, or you want to know what the pool can and cannot do.
 
-A **pool** (3.3.8.0 "Pooled") is a set of paired hosts whose GPU memory serves one model together over llama.cpp
-RPC: each worker runs `rpc-server`, the controller runs `llama-server --rpc worker1.local:50052,... --tensor-split
+A **pool** (3.3.8.0 "Pooled") is a set of paired hosts whose GPU memory is built to serve one model together over
+llama.cpp RPC; it is tested on stand-ins, and no real run of it is recorded for this release. Each worker runs `rpc-server`, the controller runs `llama-server --rpc worker1.local:50052,... --tensor-split
 0.55,0.45` and serves an OpenAI-compatible API. The commands are in [COMMANDS-pool.md](COMMANDS-pool.md), the page
 in [STUDIO-local-pool.md](STUDIO-local-pool.md); the research and the spec behind it are
 `plans/pooled-inference-research.md` and `plans/pooled-inference-spec.md`.
 
 ## The facts, in plain words
 
-- **Pooling adds capacity, not speed.** Every measured pooled decode is slower than the same model on one machine
-  that can hold it: 21 % (gpt-oss-120b on two nodes, 42.7 -> 33.8 tok/s), 28-55 % (llama.cpp's own range), 47 %
+- **Pooling adds capacity, not speed.** Published figures, and measurements made for 3.3.8.0 that are not in this
+  release's evidence, show every pooled decode slower than the same model on one machine that can hold it: 21 % (gpt-oss-120b on two nodes, 42.7 -> 33.8 tok/s), 28-55 % (llama.cpp's own range), 47 %
   (Qwen2.5-72B over 10 GbE). Decode waits for a round trip at every layer boundary; the bandwidth hardly matters
   (30-50 Mb/s of real traffic on a 2.5 GbE link), the latency does. Prompt processing pipelines well. So Halo's first
   rule: if one node holds the model, run it there -- the pool is for what no single node can hold.
@@ -195,7 +195,7 @@ rpc-server binds the LAN address its `halo host` serves on, never 0.0.0.0, and s
 so peers can reach it, behind a key generated at every Warm and handed only to paired peers. Neither should ever be
 reachable past your router.
 
-## Measured (3.3.8.0 R4)
+## What the bench measures (3.3.8.0 R4)
 
 ### Measured or extrapolated: the pool's speed card
 

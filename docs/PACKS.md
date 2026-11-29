@@ -686,8 +686,9 @@ policy hook. Concord's telemetry to getconcord.ai is on by default upstream; thi
 - **Identity**: Concord tells agents apart by an id; Claude Code hands it a session id and Halo does not, so set
   `CONCORD_AGENT_ID` before starting halo, and `CONCORD_TASK=<your task id>` so your own claim is not counted
   against your own writes.
-- **The live check** (the pack's `README.md` has it in full): a Halo session and a Codex session in one repo trading
-  a prompt and a reply through Concord, and a Write to a file the Codex task claims getting the pack's line.
+- **A live check you can run** (the pack's `README.md` has it in full; no run of it is recorded for this release): a
+  Halo session and a Codex session in one repo trading a prompt and a reply through Concord, and a Write to a file the
+  Codex task claims getting the pack's line.
 
 `tests/test_pack_concord.py` checks the manifest, the server's environment, the hooks and the policy against a fake
 `concord` (never the real one).

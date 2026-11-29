@@ -57,6 +57,8 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 - **The tester's run counts.** In Test first, Bug fix and the workflow Halo makes from a plan, the tester's last
   step now has a check of its own, asked once: the run's outcome is the answer of an agent that did not build, as
   well as the builder's.
+  Correction (2026-11-29, in 3.6.0.33): that agent runs on the same model as the builder and answers by its own
+  word: a second assessment, not independent evidence.
 - **`halo mcp serve` is the server the Claude Code plugin starts**: one server, the same tools, for any MCP
   client, with or without the plugin. The old raw tools (a shell, file writes, with no question from Halo) are
   off; `halo mcp serve --old-tools` still gives them FOR THIS RELEASE ONLY, says so on every start, and goes with
@@ -99,16 +101,26 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 - 3.6.0.31's shorter request was checked after its release on three real cloud models: the same outcome on every
   one of ten one-line asks, the same kinds of tools, and 22 to 26 percent fewer prompt tokens for an ask. Its own
   notes say no real cloud model was called: that was true when they were written.
+  Correction (2026-11-29, in 3.6.0.33): the record of that check was not kept with this release's evidence, and the
+  per cent figure is not in the record that exists.
 - `halo workflows run bug-fix` on a real cloud model, this release's code, three ways. In a home that lets
   changes run, with consent: the coder fixed the bug, the tester ran the reproduction and the tests and said yes;
   a success, exit 0. The same home without consent: every command refused, the tester said no; exit 2. A home at
   default with consent: the agent made its change with commands, its refused Edit calls stand; exit 3.
+  Correction (2026-11-29, in 3.6.0.33): the three runs were made, but no saved file records an exit code: "exit 0",
+  "exit 2" and "exit 3" here were not recorded from those runs.
 - A plan, its two reviewers, the workflow made from it and its run, through Studio's own routes on a real cloud
   model, this release's code: without consent the run said "task: not met, not a success" (seven refused
   commands; the coder had said yes to its own checks, the tester said no); with consent it said "a success", and
   the agents' own records hold the test runs ("Ran 4 tests ... OK").
+  Correction (2026-11-29, in 3.6.0.33): that run was a trial on the candidate before its last fixes, and its saved
+  command records hold no results. The run on the released code was made after the tag: without consent 13
+  commands were refused and the run was not a success; with consent 8 commands ran, among them the tests ("Ran 4
+  tests ... OK"); the second run found the first run's files and built nothing new.
 - On the release before this one: the window sweep on a real graphics card, and a real Claude Code session
   handing a read-only task to a local model with Studio showing the session and its worker.
+  Correction (2026-11-29, in 3.6.0.33): those runs were made on 3.6.0.30, two releases before this one; nothing
+  about hand-outs or the sweep was run on 3.6.0.32.
 
 ### Not verified in the making
 
@@ -158,6 +170,8 @@ Sent once: a session on a cloud model stops sending the same thing twice, about 
 ## [3.6.0.30] - 2026-11-28
 
 Review before ready: two independent readers read a finished plan, and you accept or reject what they object to.
+  Correction (2026-11-29, in 3.6.0.33): the two readers are two calls on the plan's own model, each without the
+  other's answer: a second assessment, not independent evidence.
 
 ### Added
 
@@ -176,6 +190,9 @@ Review before ready: two independent readers read a finished plan, and you accep
   You may review again, at most three reviews a plan; what you rejected is not raised again in the same
   words. Your goal and your decisions stay yours: a reader's change cannot rewrite them, and a question you
   left unanswered stays open.
+  Correction (2026-11-29, in 3.6.0.33): in real runs the line said the plan lacks nothing with one and with two
+  questions still open; "lacks nothing" means no part of the plan is missing (its goal, who it is for, its tasks
+  with their files and checks, when it is done), not that no question is open.
 - A review has a Stop and ends with Studio like a round's call; a review that stopped offers Ask again (the
   two calls once more) with its own words. The plan's cap holds: when the first reader's call takes the plan
   to its cap, what that reader said is kept and a note says the second was not asked.

@@ -1,0 +1,108 @@
+# Known limits
+
+Read this when you want to know, before you trust a result, what this release has not shown in a real run and where Halo stops short, with what to do instead.
+
+Each limit says what happens and, where it helps, what to do instead. A sentence elsewhere in these docs that said
+more than its evidence is kept, with what it says now, on [CORRECTIONS.md](CORRECTIONS.md).
+
+## Not run for real for this release
+
+These are built and tested on stand-ins (a fake model, server, client or launcher); no real run of them is recorded
+for this release:
+
+- anything on a real Mac (macOS is checked by CI only);
+- `halo mcp serve` with a real client, Claude Code or another;
+- a host of yours that needs a key, marked for hand-outs;
+- the documented installer, from nothing, on any system;
+- a real installed copy on Windows after the fix that finds a hand-out's worker by its session.
+
+**Every check of a workflow is an agent's own word, on the run's own model.** No check is a command Halo runs and
+reads by its exit code. The builder answers its own check; the tester's check, where a workflow has one, is another
+agent's assessment on the same model, not independent evidence. Before you trust "a success", run the tests
+yourself.
+
+## Workflows and their runs
+
+- **A step's agent cannot ask you anything during a run.** A command it would ask about is refused. The only way to
+  allow commands is command consent, given before the run (`--allow-commands`, or the ticks in Studio's Run it).
+  Studio has no permission prompts for a running workflow.
+- **Consent does not lift a refused change.** In a home at `default`, a step's Edit and Write calls are refused, and
+  consent does not change that. An agent that then makes its change with commands leaves a run that lists the
+  refused changes and is not a success, though the work may be done. For a workflow that edits files, run it in a
+  home whose mode lets changes run.
+- **A consented command can do what a command can do.** It can change files (an agent that may not edit can still
+  write a file with a command), and it can reach outside the folder it runs in. A path rule holds for a command only
+  where Halo can read the path in it: not inside `python -c "..."`. Allow commands only for a run you would let run
+  them.
+- **Of what consent never lifts, one case was seen in a real run**: Edit in a home at `default`. A deny rule, an ask
+  rule, a hook, a pack's policy, restricted mode, plan mode and a tool the agent does not have are tested on
+  stand-ins. A named agent beside an unnamed one that asks for a command was not exercised.
+- **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
+  even when the second did not do what the first was for.
+- **A step whose check cannot be met repeats up to its limit** (three rounds by default in a workflow made from a
+  plan). A run without the consent its checks need takes longer before it ends.
+- **A second run in the same folder starts from what the first left.** It finds the first run's files and may only
+  check them. To see a workflow build from nothing, run it in a new, empty folder.
+- **The exit codes of `halo workflows run` are tested on stand-ins.** No real run has recorded them yet.
+- **The cost a receipt counts can differ from what your provider bills.** In one real run they differed and the
+  cause is not known. Read your provider's own figures for what you pay.
+- **A plan that says "Not ready" can still be made into a workflow.** "Ready" is information, not a gate: read what
+  it says is still open before you make the workflow.
+- **A plan's two readers are two calls on the plan's own model**, each without the other's answer: a second
+  assessment, not independent evidence. A second model for the readers is not in this release.
+- **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
+  ..."). Moved to another folder or machine, that line points nowhere.
+
+## Studio
+
+- **No person has run a workflow from Studio for this release.** The real runs were driven through Studio's own
+  routes by a script; how the page shows a run's end has been seen in browser tests with a stand-in model only.
+- **A Session view opened after a run ended shows an empty feed** ("Waiting for the agents"): the feed holds what
+  arrives while the page is open. Keep the page open through a run, or read the run's receipt.
+- **In a run without consent the Feed shows `waits on you` for a moment at each refused command.** Nobody can answer
+  it on the page; the command is refused.
+- **The head can say "1 other session running" after a run has ended.** What it counts then is not known.
+- **Attention can say two agents are both editing a file when the first one's session has ended**: an edit counts
+  for 15 minutes across sessions.
+- **A model picked in Studio switches the session's model** in tests with stand-ins; no real run of it is recorded.
+- **On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
+  Session showed that session and its worker. Look in Session for a Claude Code session.
+
+## Other tools using Halo (the MCP server, hand-outs)
+
+- **`halo mcp serve` has not been run with a real client.** Every row of `halo_capabilities` says `tested`; none
+  says `validated`.
+- **A host of yours with a key, marked for hand-outs, has not been run for real.** Its names are looked up in DNS on
+  every call, with no timeout of Halo's own, and a resolver that changes its answer between the check and the call
+  is a limit ([GUEST.md](GUEST.md)).
+- **On an installed Halo on Windows a hand-out's worker is found by its session**; this was shown with a stand-in
+  launcher, not with a real installed copy. Before this fix the worker's row stayed at "starting, 0 turns".
+- **A hand-out's turns and tokens, one meaning per number**, are tested on stand-ins; no real run on this release
+  shows the final counts in the result and in Studio's worker row.
+- **A model a hand-out loaded stays loaded in Ollama after the job.** Unload it yourself when you need the card's
+  memory back (`ollama stop <model>`).
+- **A stop from Studio**: in the one real run the job still said "running" at the last look, and its final state was
+  not recorded. After a stop, check that `halo ps` shows no hand-out worker.
+- **A window sweep can end at the largest window it measured** without finding the model's limit; its pick then says
+  "the largest measured". It was run for real on one card and one host, on 3.6.0.30; that a later hand-out then uses
+  the measured window has not been shown.
+- **The Claude Code plugin, after uninstall**: Claude Code keeps a `declinedPlugins` entry and a cache folder of its
+  own, and a `studio.json` file can stay behind. What these do to a later install is not known.
+- **`halo mcp serve --old-tools`** (the raw tools) is there for this one release only.
+
+## Installing and systems
+
+- **macOS: nothing was run on a real Mac** for these releases; CI only. Three macOS CI failures seen once each have
+  no known cause; their tests print more when they fail, which is not a fix.
+- **Linux: no real install or session was run for this release**; the whole suite runs there in CI.
+- **The documented one-line installer has not been run from nothing** on any system for this release.
+- **Closing was checked on Windows, on graceful ends only.** A hard kill of Halo, or of the bridge, in a real run has
+  not been checked, and "what Halo started" in that check is Halo's own list. After a crash, `halo ps` lists what
+  Halo recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.
+
+## The terminal
+
+- **`halo studio --no-open` prints Studio's address with its launch token**, by design. A script that saves that
+  output keeps a live token: keep such a file private, or end that Studio when you are done.
+- **Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this
+  release has been checked.

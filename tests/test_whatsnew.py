@@ -17,6 +17,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -53,6 +54,21 @@ SAMPLE = """# Changelog
 """
 
 
+_CORRECTION = re.compile(r"^\s+Correction \(\d{4}-\d{2}-\d{2}, in \d+(?:\.\d+)+\): ")
+
+
+def _as_shipped(body: str) -> str:
+    """A released entry as its release shipped it: without the dated corrections added under it afterwards (an
+    indented `Correction (<date>, in <version>): ...` line and its indented lines; docs/CORRECTIONS.md). Released
+    notes are not rewritten, so a correction reaches the packaged copy with the next release's refresh."""
+    out, inside = [], False
+    for line in body.split("\n"):
+        inside = bool(_CORRECTION.match(line)) or (inside and line.startswith(" ") and line.strip() != "")
+        if not inside:
+            out.append(line)
+    return "\n".join(out)
+
+
 @test
 def test_the_packaged_copy_is_the_newest_dated_entries(ctx: Ctx):
     from halo_harness import whatsnew as W
@@ -61,7 +77,10 @@ def test_the_packaged_copy_is_the_newest_dated_entries(ctx: Ctx):
     ctx.check(f"it ships, got {len(shipped)} entries", 0 < len(shipped) <= W.KEEP and all(e.dated for e in shipped))
     ctx.check(f"its newest entry is CHANGELOG.md's newest dated one, got {shipped[0].version if shipped else None} vs "
               f"{dated[0].version}", shipped and shipped[0].version == dated[0].version
-              and shipped[0].body.strip() == dated[0].body.strip())
+              and _as_shipped(shipped[0].body).strip() == _as_shipped(dated[0].body).strip())
+    sample = "- **A thing.** It did\n  this.\n  Correction (2026-11-29, in 3.6.0.33): it did\n  not.\n- Next.\n"
+    ctx.check("only a dated correction and its own lines are left out of the comparison",
+              _as_shipped(sample) == "- **A thing.** It did\n  this.\n- Next.\n")
     text = W.packaged(SAMPLE)
     ctx.check("an unreleased entry never ships", "9.1.0" not in text and "## [9.0.1] - 2026-02-02" in text)
 
