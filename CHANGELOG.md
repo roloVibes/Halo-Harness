@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.31] - unreleased
+## [3.6.0.31] - 2026-11-29
 
 Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less in each call of main.
 
