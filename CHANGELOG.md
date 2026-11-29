@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.30] - unreleased
+## [3.6.0.30] - 2026-11-28
 
 Review before ready: two independent readers read a finished plan, and you accept or reject what they object to.
 
