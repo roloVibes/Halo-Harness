@@ -22,7 +22,7 @@ export type OvRow = {
   agent_id: string; parent?: string | null; name?: string | null; role?: string | null; state?: string | null; cost_usd?: number | null;
   current?: string | null; task?: string | null; model?: string | null; kind?: string | null;
   crew?: { map?: string; box?: string; line?: string; made_up?: boolean; workflow?: string; step?: number; agent?: string; saved?: boolean } | null;
-  square?: { name?: string; end?: string; success?: boolean } | null;
+  square?: { name?: string; end?: string; life?: string; success?: boolean } | null;
 };
 export type OvEvent = { event: string; data: Record<string, unknown> };
 export type OvMap = { boxes: { id: string; agent?: string | string[]; workflow?: string }[]; lines: { from: string; to: string }[] };
@@ -31,8 +31,8 @@ export type OvBox = { state: BoxState; doing: string; cost: number; agents: stri
 export type Pulse = { from: string; to: string; task: string; t: number; background: boolean };
 export type LineLit = { t: number; task: string; why: string; background: boolean; running: boolean; skipped: string };
 /** `parent`: the agent that started it (R4b: a helper started by a helper is counted "+N under it", not drawn). */
-export type Helper = { aid: string; box: string; name: string; task: string; state: BoxState; cost: number; model: string; parent: string };
-export type Stranger = { aid: string; name: string; why: string; state: BoxState };
+export type Helper = { aid: string; box: string; name: string; task: string; state: BoxState; cost: number; model: string; parent: string; end?: string };
+export type Stranger = { aid: string; name: string; why: string; state: BoxState; end?: string }; // end: S5, a run's ended node's words
 export type StepLit = { n: number; name: string; state: string; agents: string[]; rounds: number; checks: number; said: string };
 export type Steps = { state: string; steps: StepLit[] };
 /** R15: a child drawn as a row inside its box: saved (`made` false) or made up; `unlined` = no line brought it; `off` = and
@@ -177,9 +177,9 @@ export function overlay(m: OvMap, rows: OvRow[], events: OvEvent[], now: number,
         model: str(r.model), task: str(r.task), state: st, unlined, off: unlined && !opts.plain, parent: str(r.parent) });
     }
     if (p.workflow && !p.box) continue; // R14: a step of a workflow on no box: its block's row only
-    if (!p.box) strangers.push({ aid: r.agent_id, name: str(r.name || r.role || r.agent_id), why: p.why, state: st });
+    if (!p.box) strangers.push({ aid: r.agent_id, name: str(r.name || r.role || r.agent_id), why: p.why, state: st, ...(r.square ? { end: runEnd([r], st).end } : {}) });
     else if (p.helper) helpers.push({ aid: r.agent_id, box: p.box, name: str(r.name || r.agent_id), task: str(r.task), state: st, cost: num(r.cost_usd), model: str(r.model),
-                                    parent: str(r.parent) });
+                                    parent: str(r.parent), ...(r.square ? { end: runEnd([r], st).end } : {}) }); // S5: a run's ended node's words
     else groups.set(p.box, [...(groups.get(p.box) || []), r]);
   }
   const boxes: Record<string, OvBox> = {};

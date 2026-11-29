@@ -108,9 +108,10 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 
 Every run says three things apart, in the same words wherever its end is shown (the receipt's first line, the last
 line `halo workflows run` prints, the Workflow tool's result, Run it's notification, Live's row, the Try it record,
-the Map's box, and the last line of the workflow's own lane in the Feed): `ran to its end · task: not known · verified:
-none (its check could not run: 4 commands refused) · not a success`. No view says `failed` for a run that ran to its
-end; only a success is drawn done (green).
+the Map's box, on Auto the run's member in its group, and the last line of the workflow's own lane in the Feed): `ran
+to its end · task: not known · verified: none (its check could not run: 4 commands refused) · not a success`. No view
+says `failed` for a run that ran to its end; only a success is drawn done (green). On Auto a group counts such a run
+as `not a success`, apart from the helpers that failed.
 
 - **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
   end is never a success by itself.

@@ -28,6 +28,7 @@ import { Steer } from "../../fleet/Steer";
 import { watchWhy } from "../../fleet/watchOnly";
 import { findAgent, isLive, useFleet } from "../../fleet/store";
 import { pauseWord } from "../../fleet/pauseFact";
+import { endLife, endWords } from "../live/nowWords";
 import { memberLine, memberState } from "./groupWords";
 import { STATE_WORDS } from "./LitBits";
 import type { Where } from "./cover";
@@ -61,7 +62,7 @@ function WhoRow({ w, chosen, choose }: { w: Who; chosen: boolean; choose: () => 
   const live = !!a && isLive(a);
   if (live) seen.current = 0;
   else if (!seen.current) seen.current = doneAt ? doneAt / 1000 : Date.now() / 1000; // when the card saw it end
-  const words = a ? agentRow(w.name, String(a.model || ""), STATE_WORDS[stateOf([a as unknown as OvRow])]).replace(" ·  · ", " · ") : w.name;
+  const words = a ? agentRow(w.name, String(a.model || ""), endWords(a) || STATE_WORDS[stateOf([a as unknown as OvRow])]).replace(" ·  · ", " · ") : w.name;
   return (
     <div className="mp-step-in-row" data-testid="map-step-in-row" data-key={w.key} data-chosen={chosen || undefined}>
       <button type="button" className="mp-step-in-who mono" data-testid="map-step-in-row-text" onClick={choose}
@@ -98,7 +99,8 @@ export function StepIn({ t, where, map, sid, close, onLive, told, groups }: Prop
   // a group's card says why its CHOSEN row got its model: the members of a folded group have no hover to say it
   const why = t.why || (t.id.startsWith("group:") && m ? whyThisModel(m.reason) : "");
   const state = own && m ? [memberLine(m), memberState(m)].join(" · ") : t.text;
-  const nw = useNowOf(m ? m.aid : chosen?.aid || "", m ? m.raw : String(a?.state || ""), m ? m.started : Number(a?.since) || 0, m ? m.ended : 0);
+  const nw = useNowOf(m ? m.aid : chosen?.aid || "", m ? m.raw : String(a?.state || ""), m ? m.started : Number(a?.since) || 0, m ? m.ended : 0,
+    m ? m.life : a ? endLife(a) : ""); // 3.6.0.33 S3: a run's ended node follows its run
   const head = sheet.width ? sheetHead(sheet.width, t.text, nw) : null; // its width at open: the head's rows are held from it
   const atOpen = useRef<Said | null>(null); // what Last said read when the sheet was placed
   if (sheet.place && atOpen.current === null) atOpen.current = said.got;

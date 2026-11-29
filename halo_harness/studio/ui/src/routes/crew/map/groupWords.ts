@@ -1,5 +1,6 @@
 // The words of Auto's groups (3.6.0.5 B9 B11 B13 B30, section 3 (b)), letter for letter, one function per line: a group's
-// counts line (zero parts left out, "{f} failed" its own part so the page draws it in --bad) and its all-done form, a
+// counts line (zero parts left out, "{f} failed" and 3.6.0.33's "{n} not a success" their own parts so the page draws
+// them in --bad) and its all-done form, a
 // member's two lines (and a child of a child's third), "+{n} more", the hovers G3 (a group's head), G4 (a member) and G5
 // (main on Auto). Pure: no React, no DOM, no store, no clock of its own (tests/test_map_groups.py runs it in node).
 // STATE_WORDS lives here (LitBits.tsx re-exports it) so the words of a box's state are written once.
@@ -33,17 +34,22 @@ export const rawOf = (m: Member): string =>
 const allDone = (g: AutoGroup): boolean => g.members.length > 0 && g.members.every((m) => rawOf(m) === "done");
 
 export type CountPart = { text: string; bad?: boolean; warn?: boolean };
+/** 3.6.0.33 S2: a member that is a workflow run's ended node whose run was not a success. */
+const notASuccess = (m: Member): boolean => !!m.end && !m.success;
 /** The counts line's parts, in order, from each member's RAW state (3.6.0.13 L4, R1): agents, working (running, paused),
- *  queued, waiting on you (`warn`), done, stopped, failed (`bad`), cost; a part that is zero is left out. */
+ *  queued, waiting on you (`warn`), done, stopped, (3.6.0.33 S2) not a success (`bad`: a run's ended node whose run was not
+ *  a success, counted in no other part), failed (`bad`), cost; a part that is zero is left out. */
 export function countParts(g: AutoGroup): CountPart[] {
-  const n = (...raw: string[]) => g.members.filter((m) => raw.includes(rawOf(m))).length;
+  const n = (...raw: string[]) => g.members.filter((m) => !notASuccess(m) && raw.includes(rawOf(m))).length;
   const out: CountPart[] = [{ text: agents(g.members.length) }];
   const [w, q, v, d, k, f, c] = [n("running", "paused"), n("queued"), n("waiting"), n("done"), n("stopped"), n("failed"), cost(g)];
+  const x = g.members.filter(notASuccess).length;
   if (w) out.push({ text: `${w} working` });
   if (q) out.push({ text: `${q} queued` });
   if (v) out.push({ text: `${v} waiting on you`, warn: true });
   if (d) out.push({ text: `${d} done` });
   if (k) out.push({ text: `${k} stopped` });
+  if (x) out.push({ text: `${x} not a success`, bad: true });
   if (f) out.push({ text: `${f} failed`, bad: true });
   if (c > 0) out.push({ text: money(c) });
   return out;
@@ -68,8 +74,10 @@ export const whyLine = (g: AutoGroup): string =>
 /** B11 a member: "{who} · Goal: {description}" ("{who}" alone without one; 3.6.0.23 PV: "Goal" names what the words are)
  *  over "{model} · {state}" ("{state}" without a model). */
 export const memberLine = (m: Member): string => (m.description ? `${m.who} · Goal: ${m.description}` : m.who);
-/** 3.6.0.13 L2a: a member's state word from its raw state: "queued", "stopped", else its box state's word. */
-export const memberWord = (m: Member): string => (m.raw === "queued" ? "queued" : m.raw === "stopped" ? "stopped" : STATE_WORDS[m.state]);
+/** 3.6.0.13 L2a: a member's state word from its raw state: "queued", "stopped", else its box state's word. 3.6.0.33 S1: a
+ *  workflow run's ended node says its run's end words in place of it (`m.end`, from nowWords.ts endWords). */
+export const memberWord = (m: Member): string =>
+  m.end || (m.raw === "queued" ? "queued" : m.raw === "stopped" ? "stopped" : STATE_WORDS[m.state]);
 export const memberState = (m: Member): string => (m.model ? `${m.model} · ${memberWord(m)}` : memberWord(m));
 /** B2 a child of a child's third line: its parent member's who and description. */
 export const startedBy = (who: string, task: string): string => `started by ${who}: ${task}`;

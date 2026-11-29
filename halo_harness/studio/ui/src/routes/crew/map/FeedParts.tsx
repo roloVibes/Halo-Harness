@@ -21,7 +21,7 @@ export function UnderList({ L, aid }: { L: Lit; aid: string }) {
       {list.map((h: Helper) => (
         <button key={h.aid} type="button" className="mpf-row-btn" data-testid="map-feed-under-row" data-aid={h.aid} onClick={() => setFeedFor(`agent:${h.aid}`)}
                 title={`Show only what ${h.name} thinks and says`}>
-          <b>{h.name}</b> <span className="mp-muted">started by {name(h.parent)} · {STATE_WORDS[h.state]}</span>
+          <b>{h.name}</b> <span className="mp-muted">started by {name(h.parent)} · {h.end || STATE_WORDS[h.state]}</span>
           {h.task && <span className="mpf-row-task">{h.task}</span>}
         </button>
       ))}

@@ -52,15 +52,16 @@ export function useRunParts(agents: { id: string; key: string }[], now: number, 
 }
 
 /** 3.6.0.13 L1 L2a: NOW of agent `aid` (its raw state, since and end in seconds; 0 unknown) at the drawing's one clock,
- *  from the feed's open tool for its key, its newest line and its wait (nowLine.ts). No timer, no fetch. */
-export function useNowOf(aid: string, raw: string, started: number, ended: number): Now {
+ *  from the feed's open tool for its key, its newest line and its wait (nowLine.ts). No timer, no fetch. 3.6.0.33 S3:
+ *  `life`, a workflow run's ended node's lifecycle (nowWords.ts endLife), else "". */
+export function useNowOf(aid: string, raw: string, started: number, ended: number, life = ""): Now {
   const P = useContext(RunCtx);
   const open = useLive((s) => s.open);
   if (!P) return NO_NOW;
   const key = P.keys.get(aid) || "";
   const t = key ? open[key] : undefined;
   return nowOf({ raw, started, ended, tool: t ? { tool: t.tool, t0: t.t0 } : null, last: key ? P.wait.recent.get(key)?.last || null : null,
-    wait: P.wait.waits.get(aid) || null }, P.now * 1000);
+    wait: P.wait.waits.get(aid) || null, life }, P.now * 1000);
 }
 
 

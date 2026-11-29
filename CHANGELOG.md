@@ -25,9 +25,9 @@ two faults found by running Halo for real. No new capability.
   the check's own. A refused change (an Edit, a Write) is not a check: it is counted as before.
 - **A run's end reads the same everywhere.** How it ended, the task, how that is known, and whether it is a success:
   one line, in the same words, in the receipt, the last line `halo workflows run` prints (with the exit code), the
-  Workflow tool's result, Run it's notification, the Feed, Live and Try it; Cost's row says a success or not a
-  success and shows the line on hover. Nothing says `failed` for a run that ran to its end; before, the Feed and
-  Live did. Only a success is drawn green, as before.
+  Workflow tool's result, Run it's notification, the Feed, Live (on Auto, the run's member in its group) and Try it;
+  Cost's row says a success or not a success and shows the line on hover. Nothing says `failed` for a run that ran
+  to its end; before, the Feed and Live did. Only a success is drawn green, as before.
 - **The receipt names who answered each check, and on which model.** When every agent of a run ran on one model the
   receipt says so in one line: each check's answer is then an assessment by an agent on that model, not independent
   evidence. The model named is the one Halo started the agent on.
@@ -52,6 +52,11 @@ two faults found by running Halo for real. No new capability.
   exit codes say. A second Ctrl+C while it ends ends it at once, still with 1 and no traceback. Ctrl+Break on
   Windows is taken the same way. `halo workflows try` stops its throwaway run the way Studio's Stop does, and a
   stopped Try it says the same end words, in the terminal and in Studio's head.
+- **On Auto a workflow run that ran to its end is no longer called failed.** Its member in Agents -> 4 · Live and in
+  Session's drawing said `failed` and its group counted `1 failed`, while the Feed said the run's end words. The
+  member, its hover and its card now say the end words, the group counts it as `1 not a success`, and the line of
+  what it does now reads `ran to its end in` and its time. The drawer's Dismiss, the Agent panel's state, the
+  Activity log, the steer line and a run's box on a map of yours say the end words too.
 - **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
   answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
   cost cap ended still says the cap, as before.

@@ -11,6 +11,7 @@
 // members like any other group.
 import type { AgentRow } from "../../fleet/types";
 import { groupName, isMainRow, placeGroups } from "../live/groups";
+import { endLife, endWords } from "../live/nowWords";
 import type { StepRow } from "./mapTypes";
 import { stateOf, type BoxState, type OvRow } from "./overlay";
 import { rowStep, type BlockLit } from "./overlayBlocks";
@@ -20,7 +21,10 @@ export type GRow = OvRow & { spawn?: AgentRow["spawn"]; since?: number | null; m
  *  done, NOW and the state word read `raw`. */
 export type Member = { aid: string; parent: string; who: string; description: string; model: string; state: BoxState; raw: string;
   cost: number; reason: string; made: boolean; started: number; ended: number; by?: string; step?: number;
-  forStep?: string };
+  forStep?: string;
+  /** 3.6.0.33 S1: a workflow run's node that ended: its run's end words (../live/nowWords.ts endWords), lifecycle and
+   *  success; absent for any other row. */
+  end?: string; life?: string; success?: boolean };
 export type AutoGroup = { n: number; key: string; by: "workflow" | "task" | "reply"; name: string; workflow?: string; members: Member[];
   steps?: StepRow[]; first: number };
 
@@ -55,6 +59,7 @@ export function autoGroups(rows: GRow[], blocks: Record<string, BlockLit> = {}):
       if (str(r.parent) !== main) m.by = str(r.parent);
       if (typeof r.crew?.step === "number") m.step = r.crew.step;
       if (str(r.spawn?.plan_step)) m.forStep = str(r.spawn?.plan_step); // 3.6.0.23 PV: its parent's step, frozen at its start
+      if (endWords(r)) Object.assign(m, { end: endWords(r), life: endLife(r), success: !!r.square?.success }); // 3.6.0.33 S1
       return m;
     });
     const w = workflowOf(g.key);

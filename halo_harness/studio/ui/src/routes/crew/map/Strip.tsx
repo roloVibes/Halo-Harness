@@ -27,7 +27,7 @@ export function Strip() {
           <div key={x.aid} className="mp-box mp-stranger" data-testid="map-stranger" data-agent={x.aid} data-state={x.state} title={`${x.name}: ${x.why}`}>
             <span className="mp-kind mono">agent <span className="mp-tag">not on this map</span></span>
             <b className="mp-name">{x.name}</b>
-            <span className="mp-meta">{x.why} · {STATE_WORDS[x.state]}</span>
+            <span className="mp-meta">{x.why} · {x.end || STATE_WORDS[x.state]}</span>
           </div>
         ))}
         {gone.map((id) => (

@@ -473,6 +473,80 @@ console.log(JSON.stringify(out));"""
     ctx.check(f"span, and an amount as the box heads write it, got {got['span']}", got["span"] == [f"59{NB}s", f"1{NB}min", f"2{NB}min", "$0.1000"])
 
 
+RUN_END_B = ("ran to its end · task: not known · verified: none (2 checks could not run: 5 commands refused) · not a "
+             "success")
+RUN_END_A = "ran to its end · task: met · verified: self-reported · a success"
+RUN_END_C = "failed · task: not known · verified: none · not a success"
+
+
+def _run_node(aid: str, t: float, state: str, life: str, success: bool, end: str, *, n: int = 2, ended: float = 61.0,
+              model: str = "") -> dict:
+    """A workflow run's node as crew/runner_session.py leaves it in the tree (state failed unless a success; its run's
+    end words, lifecycle and success in `square.end`), a child of main on Auto in a task group."""
+    return kid(aid, t, step="1", task="square bug-fix", key="task:square bug-fix", n=n, desc="square bug-fix", name="bug-fix",
+               state=state, last_text=end, ended=T0 + ended, model=model, cost_usd=0.0045,
+               square={"name": "bug-fix", "engine": "steps", "end": end, "life": life, "success": success})
+
+
+@test
+def test_a_runs_ended_node_in_a_group_says_the_runs_end_words(ctx: Ctx):
+    """3.6.0.33 S1 S2 S3 (brief S): a workflow run that ran to its end and was not a success sits on Auto as a group's
+    member (state `failed`, its run's words in `square.end`). Its state line, its hover (G4), the group's hover (G3) and
+    the text a click hands the card say the run's end words (nowWords.ts endWords, the one function); the group's counts
+    line counts it as "{n} not a success" (bad), never in "{f} failed"; its NOW follows the run's lifecycle
+    (`square.life`): "ran to its end in {span}", "stopped after {span}", "failed after {span}". A member that is not a
+    run's node keeps every word. Red on bbe5f6e5: the member read "failed" and the counts "1 agent · 1 failed · $0.0045"."""
+    rows = [MAIN, _run_node("sq-b", 1, "failed", "done", False, RUN_END_B)]
+    mixed = [MAIN, _run_node("sq-b", 1, "failed", "done", False, RUN_END_B, model="kimi-k3"),
+             _run_node("sq-a", 2, "done", "done", True, RUN_END_A),
+             _run_node("sq-c", 3, "failed", "failed", False, RUN_END_C),
+             kid("k9", 4, step="1", task="square bug-fix", key="task:square bug-fix", n=2, desc="look", name="coder", state="failed")]
+    js = """const one = M.og.autoGroups(D.rows, {}).find((g) => g.n === 2);
+const mix = M.og.autoGroups(D.mixed, {}).find((g) => g.n === 2);
+const m = one.members[0], at = (x) => mix.members.find((y) => y.aid === x);
+const life = (l, raw) => M.now.nowOf({raw, started: 100, ended: 161, life: l}, 200000).text;
+const out = {member: [M.gw.memberLine(m), M.gw.memberState(m)], g4: M.gw.g4Lines(m, 0, ""), g3: M.gw.g3Lines(one),
+  counts: M.gw.countsLine(one), parts: M.gw.countParts(one),
+  mixCounts: M.gw.countsLine(mix), mixParts: M.gw.countParts(mix).map((p) => [p.text, !!p.bad]),
+  states: ["sq-b", "sq-a", "sq-c", "k9"].map((x) => M.gw.memberState(at(x))), edge: m.state,
+  now: [life("done", "failed"), life("capped", "failed"), life("stopped", "failed"), life("failed", "failed"),
+        M.now.nowOf({raw: "failed", started: 0, ended: 0, life: "done"}, 200000).text,
+        M.now.nowOf({raw: "failed", started: 100, ended: 161}, 200000).text,
+        M.now.nowOf({raw: "done", started: 100, ended: 161, life: ""}, 200000).text],
+  life: [m.life, at("sq-a").life, at("k9").life || ""],
+  longest: M.room.wrapRows(D.longest, 176) <= M.room.countsRows(4, 176)};
+console.log(JSON.stringify(out));"""
+    longest = f"4 agents · 4 working · 4 queued · 4 waiting on you · 4 done · 4 stopped · 4 not a success · $0.0000"
+    got = _run(["og", "gw", "now", "room"], js, {"rows": rows, "mixed": mixed, "longest": longest})
+    ctx.check(f"S1 the member's two lines say the run's end words, got {got.get('member')}",
+              got.get("member") == ["bug-fix · Goal: square bug-fix", RUN_END_B])
+    ctx.check(f"S1 its hover (G4) says them and never 'failed', got {got.get('g4')}",
+              RUN_END_B + f" · $0.0045 · 1{NB}min" in (got.get("g4") or []) and not any("failed" in x for x in got.get("g4") or []))
+    ctx.check(f"S1 the group's hover (G3) says them and never 'failed', got {got.get('g3')}",
+              f"bug-fix · {RUN_END_B}" in (got.get("g3") or []) and not any("failed" in x for x in got.get("g3") or []))
+    ctx.check(f"S1 the edge is still drawn by the state (failed), got {got.get('edge')}", got.get("edge") == "failed")
+    ctx.check(f"S2 the counts line: '1 not a success' (bad), no 'failed', got {got.get('counts')!r} {got.get('parts')}",
+              got.get("counts") == "1 agent · 1 not a success · $0.0045"
+              and [p.get("bad", False) for p in got.get("parts") or []] == [False, True, False])
+    ctx.check(f"S2 a success counts done, a failed run and a plain failed member keep 'failed', got {got.get('mixParts')}",
+              got.get("mixParts") == [["4 agents", False], ["1 done", False], ["2 not a success", True], ["1 failed", True],
+                                      ["$0.0135", False]])
+    ctx.check(f"S1 each member's state line: model and end words; a run that failed says its own words; a plain member "
+              f"its state word, got {got.get('states')}",
+              got.get("states") == [f"kimi-k3 · {RUN_END_B}", RUN_END_A, RUN_END_C, "failed"])
+    ctx.check(f"S3 NOW follows the run's lifecycle, the blank line without times, a plain row as before, got {got.get('now')}",
+              got.get("now") == [f"ran to its end in 1{NB}min", f"stopped after 1{NB}min", f"stopped after 1{NB}min",
+                                 f"failed after 1{NB}min", "", f"failed after 1{NB}min", f"done in 1{NB}min"])
+    ctx.check(f"S3 the member carries its run's lifecycle, a plain member none, got {got.get('life')}",
+              got.get("life") == ["done", "done", ""])
+    ctx.check("S2 the counts line's held rows hold its longest form with 'not a success' where 'failed' stands",
+              got.get("longest") is True)
+    member = (SRC / "routes/crew/map/GroupMember.tsx").read_text(encoding="utf-8")
+    step_in = (SRC / "routes/crew/map/StepIn.tsx").read_text(encoding="utf-8")
+    ctx.check("S3 a member's NOW (and the card's) is read with its run's lifecycle",
+              "useNowOf(m.aid, m.raw, m.started, m.ended, m.life)" in member and "endLife(a)" in step_in)
+
+
 @test
 def test_workflow_block_takes_a_group_colour(ctx: Ctx):
     rows = [MAIN, kid("w1", 1, step="1", key="workflow:review#tu1", n=3, by="workflow", name="coder",

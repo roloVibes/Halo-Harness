@@ -7,14 +7,28 @@ import type { AgentRow } from "../../fleet/types";
 import { toolWords } from "../map/truthToolWords";
 
 const ENDED = ["done", "failed", "stopped"];
+/** The fields of a row the end words read (an AgentRow, an overlay's or a group's row). */
+type Ended = { state?: string | null; square?: { end?: string; life?: string; success?: boolean } | null };
 
 /** A workflow run's end words once its node ended ("" for any other row): the words every surface of its end shows. */
-export const endWords = (a: Pick<AgentRow, "state" | "square">): string =>
+export const endWords = (a: Ended): string =>
   ENDED.includes(String(a.state || "")) ? String(a.square?.end || "") : "";
+
+/** 3.6.0.33 S5: how the run ended, the first of its end words ("ran to its end"), for a slot of a word or two (the Agent
+ *  panel's pill and its glance's kicker), else "". */
+export const endHow = (a: Ended): string => endWords(a).split(" · ")[0];
+
+/** 3.6.0.33 S3: the run's lifecycle (`square.life`: done, failed, capped, stopped) once its node ended, else "": a
+ *  member's NOW follows it (map/nowLine.ts), never the row's state. */
+export const endLife = (a: Ended): string => (endWords(a) ? String(a.square?.life || "") : "");
+
+/** 3.6.0.33 S4: Dismiss's title on the drawer's head: a run's node names the run's end words, any other agent "failed". */
+export const dismissTitle = (name: string, row: Ended): string =>
+  `Seen: ${name}${endWords(row) ? `: ${endWords(row)}` : " failed"}; this hides it here`;
 
 /** The drawer's head for a clicked box (map/BoxHead.tsx, 3.6.0.33 R-S5): a workflow run's node that ended says the
  * run's end words; any other agent its state word (paused, `waiting`'s word, its state, else "not started"). */
-export function headState(a: { state?: string; row: Pick<AgentRow, "state" | "square"> }, waiting: string): string {
+export function headState(a: { state?: string; row: Ended }, waiting: string): string {
   return endWords(a.row) || (a.state === "paused" ? "paused" : a.state === "waiting" ? waiting : a.state || "not started");
 }
 

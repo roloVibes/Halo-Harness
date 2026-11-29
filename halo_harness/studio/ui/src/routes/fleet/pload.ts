@@ -9,6 +9,7 @@
 import { api, ApiError } from "../../lib/api";
 import { onEvent, type FeedFrame } from "../../lib/events";
 import { allAgents, fleet, keyOf, localId } from "./store";
+import { endWords } from "../crew/live/nowWords";
 import { lineOf, packOf } from "../packs/events";
 import { panels, type AttnRow, type Conflicts, type Costs, type LogKind, type LogLine, type Seg } from "./pstore";
 
@@ -109,7 +110,8 @@ function noteStates(): void {
     lanes = lanes || { ...s.lanes };
     const t = !segs && r.a.since ? Math.min(now, Number(r.a.since) * 1000) : now;
     lanes[r.key] = [...(segs || []), { t, state }].slice(-MAX_SEGS);
-    if (last || state !== "done") addLine(r.key, "state", `${r.a.name || r.a.role || r.a.agent_id} ${state}${r.a.current && state === "running" ? ": " + r.a.current : ""}`, now);
+    // 3.6.0.33 S5: a workflow run's ended node's line says its run's end words, never "failed" for one that ran to its end
+    if (last || state !== "done") addLine(r.key, "state", `${r.a.name || r.a.role || r.a.agent_id} ${endWords(r.a) || state}${r.a.current && state === "running" ? ": " + r.a.current : ""}`, now);
   }
   if (lanes) panels.update(() => ({ lanes: lanes! }));
 }

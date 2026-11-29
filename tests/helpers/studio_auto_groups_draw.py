@@ -23,6 +23,8 @@ No model is called.
     mainstill (k/batch02) main through done, a tool, the Agent tool, thinking, waiting on you, done: main's rect and
             group 1's rect in each state
     fanout  (3.6.0.15 F6) a batch of three (one running, two queued) and a lone helper, each runner in a Bash call: NOW
+    runend  (3.6.0.33 S6) a workflow run that ran to its end and was not a success: the text of Session's Live drawing
+            and of Agents -> 4 · Live (and the card on the run's member) holds its end words and no "failed"
     longest (batch 7-8, last: it narrows the drawer) Session's slot with the 60-character sample of ordinary letters,
             then a 25-character name, each with a two-digit count, at the default drawer width and at its narrowest
     countsstill (3.6.0.15 F1) the drawer at its narrowest: a group's counts take a part (a wait, an end, a cost) under a
@@ -687,6 +689,48 @@ def fanout(c, rig, rows: Rows, a: str, b: str) -> dict:
     return {"fanout": got}
 
 
+# 3.6.0.33 S6: a workflow run that ran to its end and was not a success (its checks could not run), as the tooling check
+# of the candidate saw it ("Task 2 / 1 agent · 1 failed" on Agents -> 4 · Live)
+RUN_END = ("ran to its end · task: not known · verified: none (2 checks could not run: 5 commands refused) · not a "
+           "success")
+SAID = """(root) => { const t = root?.innerText || ''; return {has: t.includes(%s), failed: t.split('\\n').filter((l) => /failed/i.test(l)),
+  counts: [...(root?.querySelectorAll('[data-testid=map-group-counts]') || [])].map((e) => e.textContent),
+  member: root?.querySelector('[data-member="sq-1"] [data-testid=map-member-state]')?.textContent || '',
+  now: root?.querySelector('[data-member="sq-1"] [data-testid=map-member-now]')?.textContent || ''}; }""" % json.dumps(RUN_END)
+
+
+def runend(c, rig, rows: Rows, a: str, b: str) -> dict:
+    """3.6.0.33 S6 (brief S): a session on Auto whose workflow run ran to its end and was not a success: the run's node as
+    crew/runner_session.py leaves it (state failed, its run's words in `square.end`, a child of main in a task group)
+    beside its steps' group (all done). The text of Session's Live drawing, then of Agents -> 4 · Live (the drawing, its
+    Feed, and the card a click on the run's member opens): the run's end words on each, the word "failed" on none."""
+    now = time.time()
+    main = _main(rows, a, state="done", current="")
+    steps = [member(f"w{i}", "coder", f"step {i} of bug-fix", "", 1, key="workflow:bug-fix#tu1", by="workflow", state="done")
+             for i in (1, 2)]
+    for k in steps:
+        k.update(current="", since=now - 70, ended=now - 10)
+    node = member("sq-1", "bug-fix", "square bug-fix", "square bug-fix", 2, state="failed", model="", cost=0.0045)
+    node.update(kind="square", current="", last_text=RUN_END, since=now - 70, ended=now - 9,
+                square={"name": "bug-fix", "engine": "steps", "end": RUN_END, "life": "done", "success": False})
+    _open(c, rig, rows, a, b, "auto", True, [main, *steps, node])
+    c.wait(f"!!{M}.querySelector('[data-member=\"sq-1\"]') && !!({GROUP})(2)", 20)
+    time.sleep(0.8)
+    out = {"session": c.js(f"({SAID})({M})")}
+    c.click_on("document.querySelector('[data-testid=session-lit-open]')")
+    c.wait(f"{LW}?.dataset.map === 'auto' && !!{LW}.querySelector('[data-member=\"sq-1\"]')", 30)
+    time.sleep(0.8)
+    out["live"] = c.js(f"({SAID})(document.querySelector('[data-testid=agents-live]'))")
+    c.click_on(f"{LW}.querySelector('[data-member=\"sq-1\"]')")
+    try:
+        c.wait("!!document.querySelector('[data-testid=map-step-in-state]')", 10)
+    except TimeoutError:
+        pass  # the reading says what it showed
+    out["card"] = c.js(f"({SAID})(document.querySelector('[data-testid=agents-live]'))")
+    out["card_state"] = c.js("document.querySelector('[data-testid=map-step-in-state]')?.textContent || ''")
+    return {"runend": out}
+
+
 class AutoGroupsDriver(MapDownDriver):
     width, height = 1280, 800
 
@@ -700,7 +744,8 @@ class AutoGroupsDriver(MapDownDriver):
             rows = Rows(rig)
             collect_page_errors(c)
             args = (c, rig, rows, rig.act.session_id, FAKE_SID)
-            steps = [s for s in (scene, lines, grow, five, hover, slot, focus, scrolls, heights, mainstill, fanout, longest, countsstill)
+            steps = [s for s in (scene, lines, grow, five, hover, slot, focus, scrolls, heights, mainstill, fanout, runend, longest,
+                                 countsstill)
                      if not self.argv or s.__name__ in self.argv]
             yield tuple((fn, args) for fn in steps)
 

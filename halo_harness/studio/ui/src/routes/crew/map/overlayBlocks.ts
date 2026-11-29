@@ -4,6 +4,7 @@
 // runtime tagged `crew.workflow = W, step = i` (R13): a step's agent and model are its row's once it runs, before that the
 // step list's. A step's state is the further of its row's and its frames' (next < working < done | failed), so frames
 // light the rows in order and a row never steps back. Pure: `import type` only (node runs it through overlay.ts).
+import { endWords } from "../live/nowWords";
 import type { StepRow } from "./mapTypes";
 import type { BoxState, OvEvent, OvMap, OvRow } from "./overlay";
 
@@ -101,8 +102,8 @@ export function blocksOf(m: OvMap, rows: OvRow[], events: OvEvent[], boxOf: (aid
  *  for a success, said in those words alone; a box still at work keeps its state and has no end words. */
 export function runEnd(rs: OvRow[], state: BoxState): { state: BoxState; end: string } {
   if (state === "working" || state === "waiting") return { state, end: "" };
-  const run = [...rs].reverse().find((r) => r.square?.end && ["done", "failed", "stopped"].includes(str(r.state)));
-  return run ? { state: run.square?.success ? "done" : "failed", end: str(run.square?.end) } : { state, end: "" };
+  const run = [...rs].reverse().find((r) => endWords(r)); // 3.6.0.33 S5: the one function decides a run's ended node
+  return run ? { state: run.square?.success ? "done" : "failed", end: endWords(run) } : { state, end: "" };
 }
 
 /** The step a running block is on (its first working step), for its head "workflow {W} · step {i} of {n}". */

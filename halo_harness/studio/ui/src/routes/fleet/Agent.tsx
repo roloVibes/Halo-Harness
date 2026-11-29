@@ -17,6 +17,7 @@ import { pauseSet, pauseWord } from "./pauseFact";
 import { endedAt } from "../crew/map/truth";
 import { AgentExtras, RecentSessions } from "./AgentHistory";
 import { nowText } from "../crew/live/nodeBits";
+import { endHow, endWords } from "../crew/live/nowWords";
 import { Steer } from "./Steer";
 import { EMPTY, outputOf, thinkingOf, watch, workingOf } from "./streams";
 import { OutputView, ThinkingView, Typed, WorkingView } from "./StreamViews";
@@ -42,8 +43,9 @@ function Head({ r }: { r: AgentRef }) {
         {/* 3.6.0.27 W: the pill, the name and the role keep one line (the pill never clips, the name keeps the room
             left); Watch and the cost go together to the line below when the row is short */}
         <span className="fa-head-lead">
-          <span className="og-badge mono" data-state={a.state === "running" ? "running" : a.state === "done" ? "finished" : a.state === "failed" || a.state === "stopped" ? "stopped" : a.state === "waiting" || a.state === "paused" ? "interrupted" : "none"}>
-            {String(a.state || "?").toUpperCase()}
+          <span className="og-badge mono" title={endWords(a) || undefined} data-state={a.state === "running" ? "running" : a.state === "done" ? "finished" : a.state === "failed" || a.state === "stopped" ? "stopped" : a.state === "waiting" || a.state === "paused" ? "interrupted" : "none"}>
+            {/* S5: a run's ended node: how its run ended (the first of its end words), never "failed" for one that ran to its end */}
+            {(endHow(a) || String(a.state || "?")).toUpperCase()}
           </span>
           <b className="fa-name">{a.name || a.agent_id}</b>
           {a.role && a.role !== a.name && <span className="og-chip mono">{a.role}</span>}
@@ -187,7 +189,7 @@ export function AgentGlance() {
   const text = outputOf(st.entries) || ref.a.last_text || "";
   return (
     <div className="glance fa-glance">
-      <div className="glance-kicker mono">{String(ref.a.state || "").toUpperCase()} · {agentCost(ref.s, ref.a.cost_usd, ref.a)}</div>
+      <div className="glance-kicker mono" title={endWords(ref.a) || undefined}>{(endHow(ref.a) || String(ref.a.state || "")).toUpperCase()} ·{agentCost(ref.s, ref.a.cost_usd, ref.a)}</div>
       <div className="glance-text">{ref.a.name || ref.a.agent_id}</div>
       <div className="glance-hint mono">{nowText(ref.a)}</div>
       {text && <div className="fa-glance-text"><Typed text={short(text, 240)} live={isLive(ref.a)} /></div>}

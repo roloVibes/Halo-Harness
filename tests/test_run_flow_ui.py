@@ -239,7 +239,7 @@ console.log(JSON.stringify(out));""")
               "read the end words",
               "squareEnd(r.a).slice(0, 300)" in src["shared/liveTree.ts"] and "{ob.end || STATE_WORDS[ob.state]}" in src["crew/map/LitBits.tsx"]
               and "ob?.end || STATE_WORDS[state]" in src["crew/map/MapBox.tsx"] and "who.said || who.state" in src["session/LiveRows.tsx"]
-              and "blk?.words || ob?.end || STATE_WORDS[st]" in src["session/DownBox.tsx"])
+              and "blk?.words || ob?.end || litState(b, L.ov).end || STATE_WORDS[st]" in src["session/DownBox.tsx"])  # S5: + a helper's
 
 
 @test
@@ -273,9 +273,82 @@ console.log(JSON.stringify(out));""")
     ctx.check(f"a run under way says its state, got {got.get('running_run')!r}", got.get("running_run") == "running")
     ctx.check("a stopped Try it's head says the record's whole words", got.get("tryit") is True)
     src = (SRC / "routes" / "crew" / "map" / "BoxHead.tsx").read_text(encoding="utf-8")
-    ctx.check("BoxHead takes its state words from headState, and Dismiss stays as it was",
+    # 3.6.0.33 S4 rewrote this check to the truth: Dismiss is still offered on the same rows, its title is dismissTitle's
+    ctx.check("BoxHead takes its state words from headState, and Dismiss is offered as it was",
               "headState(a, STATE_WORDS.waiting)" in src and '{a.state === "failed" && !gone && (' in src
-              and 'data-testid="map-feed-dismiss"' in src and "title={`Seen: ${a.name} failed; this hides it here`}>Dismiss</Button>" in src)
+              and 'data-testid="map-feed-dismiss"' in src and "title={dismissTitle(a.name, r)}>Dismiss</Button>" in src)
+
+
+@test
+def test_every_other_place_that_names_a_runs_node_says_its_end_words(ctx: Ctx):
+    """3.6.0.33 S5 (brief S, the sweep): a workflow run's node that ran to its end can also sit on a map of his as main's
+    helper (its workflow no box of the map) or off the map (its parent on no box). The overlay hands each its run's end
+    words (overlayBlocks.ts runEnd, through nowWords.ts endWords) and every place that printed the state word of such a
+    row prints them instead: the box's face and hover (LitMini.tsx litState / LitFace, DownBox.tsx, MapBox.tsx), the
+    helper's rows (LitBits.tsx), the drawer's list (FeedParts.tsx), the strip (Strip.tsx), the card's rows (StepIn.tsx),
+    Session's steer target (LiveTarget.tsx, LiveSteer.tsx), the Agent panel's pill and its glance's kicker (Agent.tsx:
+    the first of the three parts, the whole words on its hover), Session's Activity log (pload.ts) and the tag's hover in
+    Agents -> 4 · Live's Feed (Feed.tsx, as Session's Feed already does). Red on bbe5f6e5: the helper and the stranger
+    had no end words."""
+    from tests.helpers import node_ts
+    uri = lambda p: json.dumps((SRC / "routes" / p).resolve().as_uri())  # noqa: E731
+    _state, life, success, end = WORDS_ABC["b"][0], WORDS_ABC["b"][1], WORDS_ABC["b"][2], WORDS_ABC["b"][3]
+    got = node_ts.run(f"""const O = await import({uri("crew/map/overlay.ts")});
+const sq = (id, parent) => ({{agent_id: id, parent, name: 'ship', kind: 'square', state: 'failed', last_text: {json.dumps(end)},
+  square: {{name: 'ship', engine: 'steps', end: {json.dumps(end)}, life: {json.dumps(life)}, success: {json.dumps(success)}}}}});
+const main = {{agent_id: 'main', parent: null, name: 'main', kind: 'main', state: 'running'}};
+const m = {{boxes: [{{id: 'code', agent: 'coder'}}], lines: [{{from: 'main', to: 'code', when: 'always'}}]}};
+const ov = O.overlay(m, [main, sq('sq-1', 'main'), sq('sq-2', 'ghost'), {{agent_id: 'h1', parent: 'main', name: 'x', state: 'failed'}}], [], 0);
+console.log(JSON.stringify({{helpers: ov.helpers.map((h) => [h.aid, h.state, h.end || '']), strangers: ov.strangers.map((x) => [x.aid, x.state, x.end || ''])}}));""")
+    ctx.check(f"main's helper that is a run's node carries its end words (drawn failed); another helper none, got {got.get('helpers')}",
+              got.get("helpers") == [["sq-1", "failed", end], ["h1", "failed", ""]])
+    ctx.check(f"a run's node off the map carries them too, got {got.get('strangers')}", got.get("strangers") == [["sq-2", "failed", end]])
+    src = {p: (SRC / "routes" / p).read_text(encoding="utf-8") for p in
+           ("crew/map/LitMini.tsx", "session/DownBox.tsx", "crew/map/MapBox.tsx", "crew/map/LitBits.tsx", "crew/map/FeedParts.tsx",
+            "crew/map/Strip.tsx", "crew/map/StepIn.tsx", "session/LiveTarget.tsx", "session/LiveSteer.tsx", "fleet/Agent.tsx",
+            "crew/map/overlayBlocks.ts", "fleet/pload.ts", "crew/map/Feed.tsx")}
+    want = {"crew/map/LitMini.tsx": ["end: (h ? h.end : ov?.boxes[b.id]?.end) || \"\"", "{end || STATE_WORDS[st]}"],
+            "session/DownBox.tsx": ["blk?.words || ob?.end || litState(b, L.ov).end || STATE_WORDS[st]", "${end || STATE_WORDS[st]}"],
+            "crew/map/MapBox.tsx": ["helper.end || STATE_WORDS[helper.state]", "helper?.end || ob?.end || STATE_WORDS[state]"],
+            "crew/map/LitBits.tsx": ["{h.end || STATE_WORDS[h.state]}"],
+            "crew/map/FeedParts.tsx": ["{h.end || STATE_WORDS[h.state]}"],
+            "crew/map/Strip.tsx": ["{x.end || STATE_WORDS[x.state]}"],
+            "crew/map/StepIn.tsx": ["endWords(a) || STATE_WORDS[stateOf("],
+            "session/LiveTarget.tsx": ["endWords(a) || String(a.state)"],
+            "session/LiveSteer.tsx": ["has finished (${endWords(a) || a.state})", "${endWords(a) || a.state}${t.main"],
+            "fleet/Agent.tsx": ["title={endWords(a) || undefined}", "(endHow(a) || String(a.state || \"?\")).toUpperCase()",
+                                "(endHow(ref.a) || String(ref.a.state || \"\")).toUpperCase()"],
+            "crew/map/overlayBlocks.ts": ["find((r) => endWords(r))"],
+            "fleet/pload.ts": ["${endWords(r.a) || state}"],
+            "crew/map/Feed.tsx": ["said: endWords(a.row) || undefined"]}
+    for p, needles in want.items():
+        ctx.check(f"{p} says a run's node's end words where it said its state word", all(n in src[p] for n in needles))
+
+
+@test
+def test_dismiss_on_a_runs_box_names_the_runs_end_words(ctx: Ctx):
+    """3.6.0.33 S4 (brief S): Dismiss's title on the drawer's head said "Seen: {name} failed; this hides it here" for a
+    workflow run's node that ran to its end; it says "Seen: {name}: {end words}; this hides it here" for a run's node
+    (nowWords.ts dismissTitle, through endWords) and keeps "failed" for any other agent. Red on bbe5f6e5: nowWords.ts had
+    no dismissTitle."""
+    from tests.helpers import node_ts
+    uri = json.dumps((SRC / "routes" / "crew" / "live" / "nowWords.ts").resolve().as_uri())
+    got = node_ts.run(f"""const N = await import({uri});
+const cases = {json.dumps(WORDS_ABC)};
+const out = {{}};
+for (const [k, [state, life, success, end]] of Object.entries(cases))
+  out[k] = N.dismissTitle('ship', {{state, square: {{end, life, success}}}});
+out.plain = N.dismissTitle('coder', {{state: 'failed'}});
+out.how = Object.values(cases).map(([state, life, success, end]) => N.endHow({{state, square: {{end, life, success}}}}));
+out.how.push(N.endHow({{state: 'failed'}}));
+console.log(JSON.stringify(out));""")
+    ctx.check(f"S5 how a run ended, for the Agent panel's pill and kicker: the first of its end words, got {got.get('how')}",
+              got.get("how") == ["ran to its end", "ran to its end", "failed", ""])
+    for k, (_state, _life, _success, end) in WORDS_ABC.items():
+        ctx.check(f"({k}) Dismiss names the run's end words, got {got.get(k)!r}",
+                  got.get(k) == f"Seen: ship: {end}; this hides it here")
+    ctx.check(f"(b) never 'failed' for a run that ran to its end, got {got.get('b')!r}", "failed" not in str(got.get("b")))
+    ctx.check(f"another agent keeps its words, got {got.get('plain')!r}", got.get("plain") == "Seen: coder failed; this hides it here")
 
 
 @test

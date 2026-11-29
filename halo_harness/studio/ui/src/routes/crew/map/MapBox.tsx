@@ -89,7 +89,7 @@ export function MapBox({ b, style, inStrip, facts, mainFacts, talking }: { b: Dr
   const models = helper ? [helper.model].filter(Boolean) : ob?.models || [];
   const hv = useHover("map", lit ? `${b.id}` : "", () => (
     <HoverBody title={`${helper ? "helper" : b.main ? "main" : b.kind} ${b.name}`} is={summary}
-               rows={[["now", `${helper ? STATE_WORDS[helper.state] : ob?.doing || ""}${clock ? ` · ${clock}` : ""}`],
+               rows={[["now", `${helper ? helper.end || STATE_WORDS[helper.state] : ob?.doing || ""}${clock ? ` · ${clock}` : ""}`],
                       ["model", models.join(", ") || (b.main ? "the session's model" : meta)], ["cost", money(helper ? helper.cost : ob?.cost || 0)]]} />
   ), lit);
   const click = () => { // 3.6.0.2 R57: the box's detail only; what its agents say is 4 · Live's Feed
@@ -100,7 +100,7 @@ export function MapBox({ b, style, inStrip, facts, mainFacts, talking }: { b: Dr
          data-open={open || undefined} data-missing={missing || undefined} data-hot={hover === b.id || undefined}
          data-state={state} data-lit={(L.mode !== "off" && (ob || helper)) ? L.mode : undefined} data-helper={helper ? helper.aid : undefined}
          data-running-in={mark?.sid}
-         data-testid="map-box" tabIndex={0} style={style} title={hv.titles ? `${b.kind} ${b.name}: ${summary}${state ? ` (${ob?.end || STATE_WORDS[state]})` : ""}` : undefined}
+         data-testid="map-box" tabIndex={0} style={style} title={hv.titles ? `${b.kind} ${b.name}: ${summary}${state ? ` (${helper?.end || ob?.end || STATE_WORDS[state]})` : ""}` : undefined}
          aria-expanded={open} data-hover-pad={lit ? 34 : undefined} data-waited={waited || undefined} data-talk={talking || undefined} {...hv.props}
          onMouseEnter={() => setHover(b.id)} onMouseLeave={() => setHover("")}
          onFocus={(e) => (setHover(b.id), hv.props.onFocus?.(e))} onBlur={(e) => (setHover(""), hv.props.onBlur?.(e))}

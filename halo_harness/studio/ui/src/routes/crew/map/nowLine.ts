@@ -3,7 +3,9 @@
 //   waiting -> "waiting for you · {s}"; paused -> "paused"; queued -> "queued · {s}" (from the row's since);
 //   stopped / done / failed -> "stopped after {span}" / "done in {span}" / "failed after {span}" -- the blank kept line
 //   when Studio never saw the end (the end or the start is 0: the state line already says it); the run is rounded
-//   to the nearest second (3.6.0.15 F4: "done in 0 s" only for a run under half a second);
+//   to the nearest second (3.6.0.15 F4: "done in 0 s" only for a run under half a second); 3.6.0.33 S3: a workflow
+//   run's ended node follows its RUN's lifecycle, not the row's state: done -> "ran to its end in {span}", capped or
+//   stopped -> "stopped after {span}", failed -> "failed after {span}";
 //   an open tool -> "{tool} · {s}" (its raw name, as the Feed draws it); a tool only the row knows -> "{tool}" alone;
 //   the newest line a thought -> "thinking · {s}"; writing -> "writing · {s}" (from the newest text line);
 //   else "waiting for a model reply · {s}" (from the wait's own since); nothing known -> "" (the blank kept line).
@@ -20,7 +22,11 @@ export type NowKind = "tool" | "think" | "wait" | "";
 export type Now = { text: string; secs: string; kind: NowKind };
 /** The row's raw state and since/end (seconds; 0 unknown), the feed's open tool and newest line (ms), its wait. */
 export type NowIn = { raw: string; started: number; ended: number; tool?: { tool: string; t0: number } | null;
-  last?: { kind: string; t0: number; ended?: number } | null; wait?: Wait | null };
+  last?: { kind: string; t0: number; ended?: number } | null; wait?: Wait | null;
+  /** 3.6.0.33 S3: a workflow run's ended node: its run's lifecycle (../live/nowWords.ts endLife), else absent or "". */
+  life?: string };
+/** S3: the words of a run's lifecycle: it ran to its end, a cap or a person stopped it, it failed. */
+const LIFE_NOW: Record<string, string> = { done: "ran to its end in", capped: "stopped after", stopped: "stopped after", failed: "failed after" };
 
 export const NO_NOW: Now = { text: "", secs: "", kind: "" };
 const SEP_END = / · $/;
@@ -35,6 +41,7 @@ export function nowOf(x: NowIn, nowMs: number): Now {
   };
   const ran = (words: string): Now =>
     (x.started > 0 && x.ended > 0 ? { text: `${words} ${span(Math.round(x.ended - x.started))}`, secs: "", kind: "" } : NO_NOW);
+  if (x.life && LIFE_NOW[x.life]) return ran(LIFE_NOW[x.life]); // S3: a run's ended node follows its run, never the row's state
   switch (x.raw) {
     case "waiting": return at(waitClock(waitWhat("you"), ""), w?.since ?? null, "wait");
     case "paused": return { text: "paused", secs: "", kind: "" };

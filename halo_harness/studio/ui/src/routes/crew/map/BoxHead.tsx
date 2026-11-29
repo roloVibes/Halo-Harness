@@ -14,7 +14,7 @@ import { agentCost, watchWhy } from "../../fleet/watchOnly";
 import { ackFailed } from "../live/glow";
 import type { LiveAgent } from "../models/types";
 import { dismiss, useDismissed } from "../live/now";
-import { headState } from "../live/nowWords";
+import { dismissTitle, headState } from "../live/nowWords";
 import { secsWords } from "../live/waits";
 import { useMap } from "./mapStore";
 import { STATE_WORDS } from "./LitBits";
@@ -69,7 +69,7 @@ export function BoxHead({ L, a, box }: { L: Lit; a: RecordAgent; box: string }) 
           )}
           {a.state === "failed" && !gone && (
             <Button onClick={() => (dismiss(a.key), ackFailed([{ key: a.key, state: "failed" } as LiveAgent]))} data-testid="map-feed-dismiss"
-                    title={`Seen: ${a.name} failed; this hides it here`}>Dismiss</Button>
+                    title={dismissTitle(a.name, r)}>Dismiss</Button>
           )}
         </span>
       )}

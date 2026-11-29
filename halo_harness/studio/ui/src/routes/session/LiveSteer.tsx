@@ -22,6 +22,7 @@ import { Button, Icon } from "../../lib/ui";
 import { askStop, togglePause } from "../fleet/actions";
 import { pauseSet } from "../fleet/pauseFact";
 import { endedAt } from "../crew/map/truth";
+import { endWords } from "../crew/live/nowWords";
 import { Steer } from "../fleet/Steer";
 import { hueOf } from "../shared/hues";
 import { useFleet } from "../fleet/store";
@@ -79,11 +80,11 @@ export function LiveSteer() {
     : noControl
       ? `${t.ref?.h.name || "that harness"} takes no commands from here (allow_control none)`
       : done
-        ? `${name} has finished (${a.state}): pin a live agent to steer`
+        ? `${name} has finished (${endWords(a) || a.state}): pin a live agent to steer` // S5: a run's node: its end words
         : undefined;
   const paused = !!a && pauseSet(a); // F3: a pause set and not yet taken back reads Resume, also before it holds
   const head = (
-    <span className="slv-steer-to" title={a ? `${a.name || a.agent_id}: ${a.state}${t.main ? " (the session's main agent)" : ""}` : undefined}>
+    <span className="slv-steer-to" title={a ? `${a.name || a.agent_id}: ${endWords(a) || a.state}${t.main ? " (the session's main agent)" : ""}` : undefined}>
       <span className="rail-label mono">STEER</span>
       <span className="mono slv-steer-name" data-testid="session-live-steer-to">{name}</span>
     </span>

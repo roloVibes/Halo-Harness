@@ -25,6 +25,8 @@ Chrome (tests/helpers/studio_auto_groups_draw.py; on the Linux VM, never on the 
    lies inside the drawer and its Send is in view or brought into view by the card's own scroll.
 11. (3.6.0.15 F1) At the drawer's narrowest no box moves when a group's counts take a part (a wait, an end, a cost).
 12. (3.6.0.15 F6) A fan-out (`batch`) child in a tool call reads "{tool} · {s}", as a lone helper does.
+13. (3.6.0.33 S6) A workflow run that ran to its end and was not a success: its end words on Session's Live drawing and
+   on Agents -> 4 · Live, "failed" on neither.
 Run: python -m tests.test_studio_auto_groups
 """
 from __future__ import annotations
@@ -94,6 +96,26 @@ def test_auto_draws_main_alone_then_named_coloured_groups(ctx: Ctx):
               lv.get("map") == "auto" and len(lv.get("groups") or []) == 3
               and all((r or [0])[0] >= main[0] + main[2] for _, r in lv.get("groups") or []))
     ctx.check(f"no label on a line into a group, got {lv.get('labels')}", not any(str(t).startswith("group:") for t in lv.get("labels") or []))
+
+
+@test
+def test_a_run_that_ran_to_its_end_is_never_called_failed_on_either_drawing(ctx: Ctx):
+    """3.6.0.33 S6 (brief S; criteria 5d, 6f): a session on Auto whose workflow run ran to its end and was not a success.
+    On Session's Live drawing and on Agents -> 4 · Live (with the card a click on the run's member opens) the page's text
+    holds the run's end words and the word "failed" nowhere: the member says the end words, the group's counts "1 not a
+    success", its NOW "ran to its end in {span}". Red on bbe5f6e5: "1 agent · 1 failed · $0.0045" and "failed"."""
+    from tests.helpers.studio_auto_groups_draw import RUN_END
+    d = _ran(ctx, "runend")
+    for where in ("session", "live", "card"):
+        x = d.get(where) or {}
+        ctx.check(f"{where}: the run's end words are on the page's text, got {x.get('member')!r}", x.get("has") is True)
+        ctx.check(f"{where}: the word 'failed' nowhere on it, got {x.get('failed')}", x.get("failed") == [])
+    s = d.get("session") or {}
+    ctx.check(f"the run's member says the end words, its group '1 not a success', its NOW the run's lifecycle, got {s}",
+              s.get("member") == RUN_END and "1 agent · 1 not a success · $0.0045" in (s.get("counts") or [])
+              and str(s.get("now")).startswith("ran to its end in "))
+    ctx.check(f"the card says the member's line and the end words, got {d.get('card_state')!r}",
+              str(d.get("card_state")).endswith(RUN_END))
 
 
 @test

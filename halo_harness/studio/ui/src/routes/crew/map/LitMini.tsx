@@ -80,10 +80,11 @@ export function useLit(s: LitSession, show?: { map: string; unlit?: boolean }, s
            mapAgents: s.map_agents || [], told: s.told ?? null, added: s.added || [] };
 }
 
-/** A box's state and, for a made-up helper, its agent id. */
-export function litState(b: DrawBox, ov: Overlay | null): { st: BoxState; helper?: string } {
+/** A box's state and, for a made-up helper, its agent id; 3.6.0.33 S5 `end`: a workflow run's end words when the box (or
+ *  the helper) is a run's ended node, said in place of the state word, else "". */
+export function litState(b: DrawBox, ov: Overlay | null): { st: BoxState; helper?: string; end: string } {
   const h = b.helper ? ov?.helpers.find((x) => x.aid === b.helper) : undefined;
-  return { st: h?.state || ov?.boxes[b.id]?.state || "idle", helper: h?.aid };
+  return { st: h?.state || ov?.boxes[b.id]?.state || "idle", helper: h?.aid, end: (h ? h.end : ov?.boxes[b.id]?.end) || "" };
 }
 
 /** A box's face: the name (13.5 px), then "kind · state" (12 px) and, while it works, what it does now -- every word; then
@@ -92,13 +93,13 @@ export function LitFace({ b, ov, sid, tag, bare, main, w = 248 }: { b: DrawBox; 
   /** 3.6.0.5 B1: on Auto main's children are its groups' members, never rows in main's box */ bare?: boolean;
   /** 3.6.0.13 L2a: main's record agent on Auto (its NOW) and the box's width (`w`, NOW's room) */ main?: RecordAgent; w?: number }) {
   if (b.block) return <BlockFace block={b.block} ov={ov} tag={tag} />;
-  const { st } = litState(b, ov);
+  const { st, end } = litState(b, ov);
   const doing = st === "working" ? ov?.boxes[b.id]?.doing : "";
   // k/batch02 entry 1: on Auto main's rows that come and go with its state keep their room (a hidden twin of the fullest)
   const held = bare && b.main;
   const on = (st === "working" || st === "waiting") && !b.helper;
   const rows = (<>
-    <span className="mp-lit-row mono" data-state={st}>{b.main ? "main" : b.kind} · {STATE_WORDS[st]}{doing ? ` · ${doing}` : ""}</span>
+    <span className="mp-lit-row mono" data-state={st}>{b.main ? "main" : b.kind} · {end || STATE_WORDS[st]}{doing ? ` · ${doing}` : ""}</span>
     {held ? <MainNow main={main} on={on} width={w - 24} /> : <ToolClock aids={b.main ? ["main"] : ov?.boxes[b.id]?.agents || []} on={on} />}
   </>);
   return (
