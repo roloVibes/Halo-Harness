@@ -61,7 +61,9 @@ def _window_for_ref(ref, env=None) -> Optional[int]:
         return None
 
 
-def _rows(full: list, sent: list, dropped: list, why_kept: dict) -> list:
+def _rows(full: list, sent: list, dropped: list, why_kept: dict, hidden=()) -> list:
+    """A row per tool of `full`; `hidden` (3.6.0.31 S1: the MCP resource tools of a session with no tool server, which
+    its request never carries) gets none."""
     from halo_harness.agent.prompt_diet import ALIASES, wire_tokens
     from halo_harness.tools.lean_descriptions import lean_definition
     sent_by = {t.get("name"): t for t in sent}
@@ -69,6 +71,8 @@ def _rows(full: list, sent: list, dropped: list, why_kept: dict) -> list:
     rows = []
     for t in full:
         n = t.get("name")
+        if n in hidden and n not in sent_by:
+            continue
         if n in sent_by:
             rows.append({"name": n, "tokens": wire_tokens(sent_by[n]), "offered": True, "why": why_kept.get(n, "offered")})
         elif ALIASES.get(n) in names:
@@ -105,6 +109,40 @@ def _builder_wanted(settings, cwd, one_shot: bool) -> bool:
     return wanted(bare=False, print_mode=one_shot, deny_rules=deny)
 
 
+def _deny(settings, cwd) -> list:
+    try:
+        from halo_harness.permissions import build_rules_from_settings
+        return build_rules_from_settings(settings, cwd=Path(cwd))[0]
+    except Exception:
+        return []
+
+
+def _allowed(settings, cwd, *names) -> bool:
+    """None of `names` is a built-in the settings' deny rules take away (headless.build_session's gate, no flags)."""
+    from halo_harness.permissions import bare_deny_tool_names
+    denied = set(bare_deny_tool_names(_deny(settings, cwd)))
+    return not any(n in denied for n in names)
+
+
+def _websearch(ref, cwd, settings, registry) -> bool:
+    """3.6.0.31 S1: WebSearch joins `registry` where a session someone starts has it (headless.build_session: an
+    OpenRouter model with its key resolved, not denied). Nothing is started or called; True when it was added."""
+    if getattr(ref, "provider", "") != "openrouter" or registry.get("WebSearch") is not None:
+        return False
+    from halo_harness.providers.config import resolve_openrouter
+    from halo_harness.tools.websearch import build_websearch_tool
+    orc = resolve_openrouter(getattr(settings, "effective_env", None))
+    if orc is None or not _allowed(settings, cwd, "WebSearch"):
+        return False
+    from halo_harness.providers.stream import ProviderCreds
+    tool = build_websearch_tool(main_provider="openrouter", creds=ProviderCreds(base_url=orc.base_url, api_key=orc.api_key),
+                                small_model_raw=None, main_model_raw=ref.model)
+    if tool is None:
+        return False
+    registry.add_tool(tool)
+    return True
+
+
 def other_servers(ref, cwd, settings, registry) -> dict:
     """3.6.0.20 P: the other tool servers a session in `cwd` has (mcp_setup.server_configs, as a session someone answers
     reads them), each counted from Halo's own cache of its tool lists (mcp/tools_cache.py) when the cache was made for
@@ -124,6 +162,7 @@ def other_servers(ref, cwd, settings, registry) -> dict:
     claude_json = load_claude_json()
     trusted = is_trusted(cwd, claude_json)
     configs = server_configs(cwd=cwd, claude_json=claude_json, settings=settings, trusted=trusted)[0]
+    out["configured"] = bool(configs)  # 3.6.0.31 S1: a session's manager has a server (headless sends the resource tools)
     triples = []
     for name, cfg in configs.items():
         if cfg.disabled_reason is not None or cfg.pending_approval:
@@ -190,9 +229,16 @@ def new_session(ref, *, window: Optional[int] = None, platform: Optional[str] = 
         from halo_harness.tools.builder_tool import BuilderTool
         registry.add_tool(BuilderTool())
         ctx = SessionContext(cwd=cwd, model_label=ref.raw, model_family=model_family(ref.model), tool_registry=registry)
+    if _websearch(ref, cwd, ctx.settings, registry):  # 3.6.0.31 S1: as headless.build_session adds it (the text names it)
+        ctx = SessionContext(cwd=cwd, model_label=ref.raw, model_family=model_family(ref.model), tool_registry=registry)
     others = None
     if servers:  # 3.6.0.20 P: `halo local prompt`: the other tool servers, from Halo's cache of their tool lists
         others = other_servers(ref, cwd, ctx.settings, registry)
+        if others.get("configured") and _allowed(ctx.settings, cwd, "ListMcpResourcesTool", "ReadMcpResourceTool"):
+            from halo_harness.tools.mcp_tool import ListMcpResourcesTool, ReadMcpResourceTool
+            for tool in (ListMcpResourcesTool(), ReadMcpResourceTool()):  # 3.6.0.31 S1: headless sends them only then
+                if registry.get(tool.name) is None:
+                    registry.add_tool(tool)
         if others["servers"]:  # the system text names them; a preloaded tool or ToolSearch joined the registry
             ctx = SessionContext(cwd=cwd, model_label=ref.raw, model_family=model_family(ref.model),
                                  tool_registry=registry, mcp_servers=others["servers"])
@@ -287,7 +333,7 @@ def _measured(session, full: list, request: tuple, window: Optional[int], droppe
     live session's own first request, for_session)."""
     from halo_harness.agent import prompt_lean as L
     from halo_harness.agent.prompt_composition import compose, composition_line, known_texts, tokens_of
-    from halo_harness.agent.prompt_wire import placement_for
+    from halo_harness.agent.prompt_wire import MCP_RESOURCE_TOOLS, no_tool_server, placement_for
     from halo_harness.agent.reply_room import PROVIDER_DEFAULT, fitted
     from halo_harness.providers.ollama_prompt import window_for
     from halo_harness.providers.ollama_wire_estimate import wire_estimate
@@ -303,7 +349,8 @@ def _measured(session, full: list, request: tuple, window: Optional[int], droppe
     return {"ref": ref.raw, "platform": plat, "lean": L.active(session), "window": window, "sent_window": sent_window,
             "reply_room": reply, "prompt": prompt, "total": prompt + reply, "system_message": tokens_of(system_text),
             "share": round(100.0 * prompt / sent_window, 1) if sent_window else None, "composition": comp,
-            "line": composition_line(comp), "tools": _rows(full, sent, dropped, _why_kept(session, sent)),
+            "line": composition_line(comp), "tools": _rows(full, sent, dropped, _why_kept(session, sent),
+                                                           MCP_RESOURCE_TOOLS if no_tool_server(session) else ()),
             "left_out": dropped}
 
 

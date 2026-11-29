@@ -45,8 +45,9 @@ _BASE_SCHEMA_PROPERTIES = {
     "prompt": {"type": "string", "description": "The task for the agent to perform"},
     "subagent_type": {"type": "string", "description": "The type of agent to use (default general-purpose)"},
     "model": {"type": "string", "description": "Optional model override for this agent"},
-    "role": {"type": "string", "description": "Optional role override (orchestrator|coder|reviewer|"
-                                                "researcher|small) resolving the model from the role table"},
+    # 3.6.0.31 S1: no fixed five names here; the description above lists the live roles (roles.known_role_names)
+    "role": {"type": "string", "description": "Optional role override (one of the roles the description "
+                                                "names) resolving the model from the role table"},
     "effort": {"type": "string", "description": "Optional reasoning-effort override for this call"},
     "run_in_background": {"type": "boolean", "description": "Run without blocking this turn"},
     "task_id": {"type": "string",

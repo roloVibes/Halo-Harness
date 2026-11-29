@@ -20,6 +20,7 @@ Run: python -m tests.test_prompt_diet
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -34,7 +35,8 @@ os.environ.setdefault("BRIDGE_TEST_NO_BACKGROUND_NET", "1")
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
 
 test, TESTS = new_registry()
-CLOUD_HASH = "1048ade682d5aa7954e758f5b891a185e535c122633cf02b6caf4ff6923f6924"  # 3.6.0.10 M8: roles ON is the default
+CLOUD_HASH = "6d780bc7b2d9a00c8ee5ca7dad5f5a9449cb808ee80b84748522036283bbb4fd"  # 3.6.0.31 S1: no copied tool list, the vendor phrase true (re-recorded once)
+CLOUD_HASH_3630 = "1048ade682d5aa7954e758f5b891a185e535c122633cf02b6caf4ff6923f6924"  # 3.6.0.10 M8: roles ON is the default
 CLOUD_HASH_3601 = "1041e557d192ef0a140fdb5d77d98f3c1600a53e1c3fa3ca578b8d79c5440758"  # 3.6.0.1: Studio's paragraph names agents, workflows, the Map
 ROLES_3601 = ("With custom roles OFF (the default) every sub-agent runs the session model unless the call passes "
               "`model:`; with roles ON the model table (`roles.*`) picks it (`role:`).")
@@ -242,8 +244,9 @@ def test_the_lean_system_text_keeps_the_instructions(ctx: Ctx):
         ctx.check(f"lean keeps {must!r}", must in lean)
     ctx.check("lean drops the per-tool list and the reference prose",
               "## Tools available in this session" not in lean and "Custom slash commands" not in lean)
+    # 3.6.0.31 S1: the full text no longer copies each tool's first line (it was over 3,000 tokens with the list)
     ctx.check(f"lean is a fraction of the full text: {tokens_of(lean)} of {tokens_of(text)}",
-              tokens_of(lean) < 800 < 3000 < tokens_of(text))
+              tokens_of(lean) < 800 < 1500 < tokens_of(text))
 
 
 def _servers_request(session_ref: str, window: int, *, helper: bool = False):
@@ -291,8 +294,8 @@ def test_a_lean_request_leaves_the_other_servers_tool_names_out(ctx: Ctx):
     ctx.check(f"the servers' part is small, got {tokens_of(part)} tokens", tokens_of(part) <= 600)
     ctx.check("the input (the log's copy) keeps the block", msgs[0]["content"][0]["text"].startswith(DEFERRED_HEAD))
     text, msgs, defs, (cloud, out, tools) = _servers_request("ant:claude-opus-5-5", 200000)
-    ctx.check("a cloud model with a large window: messages, system and tools byte for byte",
-              json.dumps(out) == json.dumps(msgs) and cloud == text and tools == defs)
+    ctx.check("a cloud model with a large window: messages, system and tools byte for byte (3.6.0.31: Task once)",
+              json.dumps(out) == json.dumps(msgs) and cloud == text and tools == [d for d in defs if d["name"] != "Task"])
     text, msgs, defs, (helper, out, _t) = _servers_request("ol:example-model:30b", 16384, helper=True)
     ctx.check(f"a helper's lean request: no block, its servers counted, got {helper[-400:]!r}",
               "tool_action_" not in json.dumps(out) + helper and helper.startswith("You review code")
@@ -371,24 +374,70 @@ def test_a_plugins_tool_server_gets_one_line_with_its_count(ctx: Ctx):
     ctx.check(f"one line, its words and its count, got {lines!r}", lines == [f"  - `{srv}` (3 tools): Draws pages."])
 
 
+def _put_back_s1(text: str, tools: list, family: str) -> str:
+    """3.6.0.31 S1's cut put back: the phrase "(OpenRouter or Databricks)" and the copied tool list (ruling 1, 4)."""
+    from halo_harness.agent.prompt import family_notation
+    text = text.replace("over that model's own vendor API, translating",
+                        "over that model's own vendor API (OpenRouter or Databricks), translating")
+    section = "\n\n## Tools available in this session\n" + "\n".join(
+        f"- **{d['name']}**: {(d.get('description') or '').strip().splitlines()[0]}" for d in tools)
+    at = text.find("\n\n" + family_notation(family))
+    return text[:at] + section + text[at:]
+
+
 @test
 def test_a_cloud_model_with_a_large_window_gets_todays_bytes(ctx: Ctx):
+    """3.6.0.31 S1: CLOUD_HASH re-recorded once (the cut of rulings 1 and 4 is its only difference: put it back and the
+    bytes are 3.6.0.30's, CLOUD_HASH_3630); the wire copy is the logged text and every tool as it was, Task once."""
     from halo_harness.agent.prompt import build_system_prompt
     tools = [{"name": "Bash", "description": "Runs a command."}, {"name": "Read", "description": "Reads a file."},
              {"name": "Write", "description": "Writes a file."}]
     fixed = build_system_prompt(model_label="ant:claude-opus-5-5", cwd="/work", tool_definitions=tools, family="claude")
-    ctx.check("the assembled prompt's bytes are 3.6.0.10's (a hash pin; only M8's roles sentence differs from 3.6.0.1's)",
+    ctx.check("the assembled prompt's bytes are 3.6.0.31's (a hash pin)",
               hashlib.sha256(fixed.encode("utf-8")).hexdigest() == CLOUD_HASH)
+    ctx.check("S1's cut put back gives 3.6.0.30's bytes: nothing else changed",
+              hashlib.sha256(_put_back_s1(fixed, tools, "claude").encode("utf-8")).hexdigest() == CLOUD_HASH_3630)
     text, defs, (out_text, _m, out_tools) = _cloud_and_lean("ant:claude-opus-5-5", 200000)
-    ctx.check("the wire copy is the logged text, byte for byte, and every tool as it was",
-              out_text == text and out_tools == defs)
+    ctx.check("the wire copy is the logged text, byte for byte, and every tool as it was but Task (sent once, as Agent)",
+              out_text == text and out_tools == [d for d in defs if d["name"] != "Task"])
+
+
+@test
+def test_a_cloud_main_sends_agent_once_and_a_task_call_still_runs(ctx: Ctx):
+    """3.6.0.31 S1 ruling 2: a cloud main's request holds the Agent tool once (Task is the same tool, ALIASES); a call
+    by the old name still resolves and runs as Task; an older session's Task calls go out as they were logged; a
+    helper's request is not touched."""
+    from halo_harness.agent.prompt_wire import shape
+    from halo_harness.agent.repair import repair_tool_use_block
+    from halo_harness.tools.base import ToolContext
+    from halo_harness.tools.registry import ToolRegistry, default_tools
+    text, defs, (_t, _m, out_tools) = _cloud_and_lean("ant:claude-opus-5-5", 200000)
+    names = [d["name"] for d in out_tools]
+    ctx.check(f"Agent once, no Task, got {[n for n in names if n in ('Agent', 'Task')]}",
+              names.count("Agent") == 1 and "Task" not in names and "Task" in [d["name"] for d in defs])
+    reg = ToolRegistry(default_tools())
+    out = repair_tool_use_block({"type": "tool_use", "id": "t1", "name": "Task",
+                                 "input": {"description": "look", "prompt": "find it", "task": "look"}}, reg)
+    ran = reg.get("Task").run({"description": "look", "prompt": "find it"}, ToolContext(cwd=Path.cwd()))
+    ctx.check(f"a call named Task resolves and runs as Task, got {out.ok} {out.block.get('name')} {ran.content!r}",
+              out.ok and out.block.get("name") == "Task" and "Sub-agents are not available" in str(ran.content))
+    old = [{"role": "user", "content": [{"type": "text", "text": "look it up"}]},
+           {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Task",
+                                              "input": {"description": "look", "prompt": "find it"}}]},
+           {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "found"}]}]
+    _s, msgs, _tools = shape(_session("ant:claude-opus-5-5", 200000), text, json.loads(json.dumps(old)), defs,
+                             purpose="measure")
+    ctx.check("an older session's Task call and its result go out as logged", msgs == old)
+    helper = _session("ant:claude-opus-5-5", 200000, agent_id="a0000001")
+    _s, _m, h_tools = shape(helper, "You review code.", [old[0]], defs, purpose="measure")
+    ctx.check("a helper's request keeps its tools as they were", h_tools == defs)
 
 
 @test
 def test_m8_the_cloud_text_says_roles_are_on_by_default(ctx: Ctx):
     """3.6.0.10 MW rule M8: custom roles are ON by default (roles.py), so the cloud text's "With custom roles OFF (the
     default)" was false. CLOUD_HASH is pinned again once, and that sentence is the ONLY difference: put the old one
-    back and the bytes are 3.6.0.1's (CLOUD_HASH_3601)."""
+    back (and 3.6.0.31's cut) and the bytes are 3.6.0.1's (CLOUD_HASH_3601)."""
     from halo_harness.agent.prompt import build_system_prompt
     from halo_harness.roles import roles_mode_enabled
     tools = [{"name": "Bash", "description": "Runs a command."}, {"name": "Read", "description": "Reads a file."},
@@ -397,8 +446,9 @@ def test_m8_the_cloud_text_says_roles_are_on_by_default(ctx: Ctx):
     ctx.check("roles are on by default (the scratch home sets none)", roles_mode_enabled() is True)
     ctx.check("the false sentence is gone", ROLES_3601 not in fixed)
     ctx.check("the true one is there, once", fixed.count(ROLES_M8) == 1)
-    ctx.check("only that sentence differs from 3.6.0.1's bytes",
-              hashlib.sha256(fixed.replace(ROLES_M8, ROLES_3601).encode("utf-8")).hexdigest() == CLOUD_HASH_3601)
+    ctx.check("only that sentence (and 3.6.0.31's cut, put back) differs from 3.6.0.1's bytes",
+              hashlib.sha256(_put_back_s1(fixed, tools, "claude").replace(ROLES_M8, ROLES_3601).encode("utf-8"))
+              .hexdigest() == CLOUD_HASH_3601)
 
 
 @test

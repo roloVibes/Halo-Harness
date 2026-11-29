@@ -120,6 +120,70 @@ def test_a_lean_server_line_is_its_first_sentence(ctx: Ctx):
     ctx.check("the full text keeps the whole line", f"  - `notes`: {long_line.strip()}" in full)
 
 
+def _lean_cases() -> dict:
+    """3.6.0.31 S1 ruling 1: {case: (the lean system text, the lean tool list)} of fixed inputs (no folder, no clock):
+    the full text Halo logs, cut for a local model, and the built-in tools capped for one."""
+    import json
+    from halo_harness.agent.prompt import build_system_prompt
+    from halo_harness.agent.prompt_lean import cap_tools
+    from halo_harness.agent.prompt_lean_system import lean_system_text
+    from halo_harness.tools.registry import ToolRegistry, default_tools
+    servers = [{"name": "notes", "instructions": "Keeps the team's notes. And more."}, {"name": "kb", "instructions": ""}]
+    out = {}
+    for plat in ("win32", "linux"):
+        defs = ToolRegistry(default_tools(platform=plat)).definitions()
+        for family, srv, extra in (("generic", None, None), ("qwen", servers, None), ("glm", None, "Appended.\n\nMore.")):
+            full = build_system_prompt(model_label="ol:example-model:30b", cwd="/work", family=family,
+                                       tool_definitions=defs, mcp_servers=srv, append_system_prompt=extra)
+            out[f"{plat} {family} system"] = lean_system_text(_session("ol:example-model:30b", 16384), full)
+        for ref, window in (("ol:tight:14b@lan", 32768), ("ol:tiny:3b@lan", 16384), ("ol:m@lan", 49152)):
+            if plat == "win32":
+                continue  # a lean Windows session's one shell is the machine's (Git Bash found or not): Linux only
+            kept, dropped = cap_tools(_session(ref, window), defs, platform=plat)
+            out[f"{plat} {ref} tools"] = json.dumps([kept, dropped], ensure_ascii=False, sort_keys=True)
+    return out
+
+
+# measured on the base e1605871 (3.6.0.30) by this module's _lean_cases, before S1 changed a line: sha256 of each
+LEAN_BASE = {
+    "win32 generic system": "9cfd3ee07d69ca2ce13f9bbfbf5713466cc92a9e862aa43e0805bb26a3b57c88",
+    "win32 qwen system": "3029f0a6e0a4a00a61d538d706f72a8ed465b4294a0bddd416a8bdd7217be583",
+    "win32 glm system": "58ef391c8ce097bdbf0d0730823b52731651f9a0f357f25983deb2877a3d200b",
+    "linux generic system": "9cfd3ee07d69ca2ce13f9bbfbf5713466cc92a9e862aa43e0805bb26a3b57c88",
+    "linux qwen system": "3029f0a6e0a4a00a61d538d706f72a8ed465b4294a0bddd416a8bdd7217be583",
+    "linux glm system": "58ef391c8ce097bdbf0d0730823b52731651f9a0f357f25983deb2877a3d200b",
+    "linux ol:tight:14b@lan tools": "f154cd555ee329b3bb55657ba4b0241a8f1087fd6de5ebdeeab05428f6f1ef93",
+    "linux ol:tiny:3b@lan tools": "21cc2e2597cee6bbe028b1638d4acc3fdd1a56b358f24aca065ce624d050ceb0",
+    "linux ol:m@lan tools": "f154cd555ee329b3bb55657ba4b0241a8f1087fd6de5ebdeeab05428f6f1ef93",
+}
+
+
+@test
+def test_the_lean_system_text_and_tool_list_are_the_bases_byte_for_byte(ctx: Ctx):
+    """3.6.0.31 S1 ruling 1: the cloud's system text lost its copied tool list; the lean form, built FROM that text,
+    is byte for byte what it was (the hashes above), and a logged text of an older session (the list still in it)
+    gives the same lean text as today's."""
+    import hashlib
+    from halo_harness.agent.prompt import build_system_prompt, family_notation
+    from halo_harness.agent.prompt_lean_system import lean_system_text
+    from halo_harness.tools.registry import ToolRegistry, default_tools
+    got = {k: hashlib.sha256(v.encode("utf-8")).hexdigest() for k, v in _lean_cases().items()}
+    if os.environ.get("HALO_PRINT_LEAN_BASE") == "1":
+        print("\n".join(f"    {k!r}: {v!r}," for k, v in got.items()))
+    ctx.check(f"every case measured on the base, got {sorted(set(got) ^ set(LEAN_BASE))}", set(got) == set(LEAN_BASE))
+    ctx.check(f"byte for byte the base's, differ: {[k for k in got if got[k] != LEAN_BASE.get(k)]}",
+              all(got[k] == LEAN_BASE.get(k) for k in got))
+    defs = ToolRegistry(default_tools(platform="linux")).definitions()
+    new = build_system_prompt(model_label="ol:example-model:30b", cwd="/work", family="qwen", tool_definitions=defs)
+    section = "\n\n## Tools available in this session\n" + "\n".join(
+        f"- **{d['name']}**: {(d.get('description') or '').strip().splitlines()[0]}" for d in defs)
+    at = new.find("\n\n" + family_notation("qwen"))
+    old = new[:at] + section + new[at:]
+    s = _session("ol:example-model:30b", 16384)
+    ctx.check("an older session's logged text (the list in it) gives today's lean text",
+              at > 0 and lean_system_text(s, old) == lean_system_text(s, new) != new)
+
+
 def _tools(names) -> list:
     return [{"name": n, "description": f"{n} tool", "input_schema": {"type": "object"}} for n in names]
 

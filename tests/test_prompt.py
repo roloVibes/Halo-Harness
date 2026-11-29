@@ -74,9 +74,40 @@ def test_harness_self_description_present(ctx: Ctx):
 
 
 @test
-def test_read_tool_listed_by_name(ctx: Ctx):
-    prompt = _sample_prompt(tool_definitions=ToolRegistry().definitions())
-    ctx.check("Read tool listed", "**Read**" in prompt)
+def test_no_tool_first_line_in_the_full_system_text(ctx: Ctx):
+    """3.6.0.31 S1 ruling 1 (it was `test_read_tool_listed_by_name`, "**Read**" in the text): the request's own tool
+    list describes each tool once, so the system text copies no tool's first line and has no tools section."""
+    from halo_harness.tools.registry import default_tools
+    defs = ToolRegistry(default_tools(platform="win32")).definitions()
+    prompt = _sample_prompt(tool_definitions=defs)
+    copied = [d["name"] for d in defs if f"- **{d['name']}**:" in prompt
+              or ((d.get("description") or "").strip().splitlines() or [""])[0] in prompt.split("\n")]
+    ctx.check(f"no tool's first line copied, got {copied}", not copied)
+    ctx.check("no tools section", "## Tools available in this session" not in prompt
+              and "(no tools available in this session)" not in _sample_prompt(tool_definitions=[]))
+    ctx.check("the harness still reads the registry (Write and Bash named in its rules when registered)",
+              "running a test" in prompt and "write it ONLY inside that memory directory" in prompt)
+
+
+# 3.6.0.31 S1 ruling 4: the base's lengths (e1605871); a phrase made true says no more than it did
+HEAD_CHARS_BASE = 901
+ROLE_CHARS_BASE = 109
+
+
+@test
+def test_the_two_stale_phrases_are_true_and_no_longer(ctx: Ctx):
+    from halo_harness.agent.prompt import _HARNESS_SELF_DESCRIPTION_HEAD
+    from halo_harness.tools.agent import INPUT_SCHEMA
+    prompt = _sample_prompt()
+    ctx.check("the vendor API is not named as OpenRouter or Databricks only (Halo calls Anthropic, Ollama, OpenAI, "
+              "Hugging Face and more)", "(OpenRouter or Databricks)" not in prompt)
+    ctx.check(f"the harness head is no longer, got {len(_HARNESS_SELF_DESCRIPTION_HEAD)} of {HEAD_CHARS_BASE}",
+              len(_HARNESS_SELF_DESCRIPTION_HEAD) <= HEAD_CHARS_BASE)
+    role = INPUT_SCHEMA["properties"]["role"]["description"]
+    ctx.check(f"the role parameter names no fixed five (the description lists the live roles), got {role!r}",
+              "orchestrator|coder|reviewer|researcher|small" not in role and "|" not in role)
+    ctx.check(f"the role parameter's words are no longer, got {len(role)} of {ROLE_CHARS_BASE}",
+              len(role) <= ROLE_CHARS_BASE)
 
 
 @test

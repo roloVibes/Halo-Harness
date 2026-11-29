@@ -218,6 +218,63 @@ def _cached_tools(server: str, n: int) -> list:
 
 
 @test
+def test_the_mcp_resource_tools_only_with_a_tool_server_and_task_sent_once(ctx: Ctx):
+    """3.6.0.31 S1 rulings 2 and 3: the measure counts what a session really sends: the two MCP resource tools only
+    when a tool server is configured (headless.py sends them only then), WebSearch where it is added (an OpenRouter
+    model with a key), and on a cloud model Task's row says it is the same tool as Agent, sent once. Nothing started."""
+    import threading
+    from halo_harness.agent.prompt_measure import first_turn
+    from halo_harness.local_cli import cmd_local
+    from tests.helpers.fake_home import build_fake_home
+    resources = ("ListMcpResourcesTool", "ReadMcpResourceTool")
+    was, key = os.environ.get("BRIDGE_TEST_HOME"), os.environ.pop("OPENROUTER_API_KEY", None)
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    try:
+        for servers, cfg in ((False, {}), (True, {"mcpServers": {"kb": {"type": "stdio", "command": "python",
+                                                                         "args": ["-c", "pass"]}}})):
+            (fh["home"] / ".claude.json").write_text(json.dumps(cfg), encoding="utf-8")
+            threads, kids = set(threading.enumerate()), _children()
+            for ref in ("ant:claude-opus-5-5", "ol:example-model:30b"):
+                m = first_turn(ref, window=200000 if ref.startswith("ant:") else 16384, platform="linux",
+                               cwd=fh["proj"], servers=True)
+                rows = {r["name"]: r for r in m["tools"]}
+                ctx.check(f"{ref}, a tool server {servers}: the resource rows {[n for n in resources if n in rows]}",
+                          all((n in rows) is servers for n in resources))
+                if ref.startswith("ant:"):
+                    ctx.check(f"cloud, a server {servers}: both sent when there", all(rows[n]["offered"] for n in resources)
+                              if servers else True)
+                    ctx.check(f"cloud: Task is the same tool as Agent, sent once, got {rows.get('Task')}",
+                              rows["Agent"]["offered"] and not rows["Task"]["offered"] and rows["Task"]["tokens"] == 0
+                              and rows["Task"]["why"] == "the same tool as Agent (sent once)")
+            made = [t.name for t in threading.enumerate() if t not in threads]
+            ctx.check(f"a server {servers}: nothing started, threads {made}, processes {_children()} (was {kids})",
+                      not made and _children() <= kids)
+        (fh["home"] / ".claude.json").write_text("{}", encoding="utf-8")
+        out = io.StringIO()
+        with _In(fh["proj"]), redirect_stdout(out):
+            rc = cmd_local(["prompt", "ant:claude-opus-5-5", "--platform", "linux"])
+        text = out.getvalue()
+        ctx.check(f"`halo local prompt` on a cloud model: Task sent once, no resource rows, got {text[-900:]!r}",
+                  rc == 0 and "the same tool as Agent (sent once)" in text and not any(n in text for n in resources))
+        no_key = {r["name"] for r in first_turn("or:some/big-model", window=200000, platform="linux",
+                                                 cwd=fh["proj"])["tools"]}
+        os.environ["OPENROUTER_API_KEY"] = "sk-or-test-not-a-key"
+        with_key = {r["name"]: r for r in first_turn("or:some/big-model", window=200000, platform="linux",
+                                                      cwd=fh["proj"])["tools"]}
+        ctx.check(f"WebSearch counted where it is added (OpenRouter, a key), got {'WebSearch' in no_key} / "
+                  f"{with_key.get('WebSearch')}", "WebSearch" not in no_key and with_key["WebSearch"]["offered"])
+    finally:
+        os.environ.pop("OPENROUTER_API_KEY", None)
+        if key is not None:
+            os.environ["OPENROUTER_API_KEY"] = key
+        if was is None:
+            os.environ.pop("BRIDGE_TEST_HOME", None)
+        else:
+            os.environ["BRIDGE_TEST_HOME"] = was
+
+
+@test
 def test_halo_local_prompt_counts_the_other_tool_servers_from_halos_cache(ctx: Ctx):
     """3.6.0.20 P entry 2: `halo local prompt` weighs what a session in this folder sends: the other tool servers'
     lines and their tools from Halo's own cache of their tool lists (mcp/tools_cache.py), nothing started (no thread,

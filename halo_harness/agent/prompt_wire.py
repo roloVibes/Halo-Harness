@@ -256,6 +256,28 @@ def shape(session, system_text: str, messages: list, tools, *, purpose: str = "t
         return system_text, messages, tools
 
 
+MCP_RESOURCE_TOOLS = ("ListMcpResourcesTool", "ReadMcpResourceTool")
+
+
+def no_tool_server(session) -> bool:
+    """3.6.0.31 S1 ruling 3: the session started with no tool server configured (headless.build_session says so)."""
+    return getattr(session, "_no_tool_server", False) is True
+
+
+def sent_once(session, tools):
+    """3.6.0.31 S1 (rulings 2, 3): the full form's tools as a main sends them: an alias once (Task is Agent:
+    prompt_diet.aliases_once, as the lean form does) and no MCP resource tool when no tool server is configured. Both
+    stay registered: a call by either name still runs, and a helper's own tools (its registry, filtered from main's)
+    are not touched; only main's wire copy leaves them out."""
+    if not tools or getattr(session, "agent_id", None) is not None:
+        return tools
+    from halo_harness.agent.prompt_diet import aliases_once
+    out = aliases_once(list(tools))
+    if no_tool_server(session):
+        out = [t for t in out if not (isinstance(t, dict) and t.get("name") in MCP_RESOURCE_TOOLS)]
+    return out
+
+
 def _shape(session, system_text: str, messages: list, tools, purpose: str):
     from halo_harness.agent import prompt_lean as L
     from halo_harness.agent.prompt_composition import compose, dedupe, known_texts
@@ -280,6 +302,8 @@ def _shape(session, system_text: str, messages: list, tools, purpose: str):
             messages = _front_of_first_user(messages, mem)
     if placement == "user-front" and not getattr(session, "_prompt_card", None) and _probed_card(session).get("from"):
         system_text, messages = _instructions_to_user(session, system_text, messages)
+    if not lean and tools:
+        tools = sent_once(session, tools)  # 3.6.0.31 S1: what the lean form already sends once, the full form too
     if lean and tools:
         _profile_tools_max(session)
         tools, dropped = L.cap_tools(session, tools, _task_text(messages))

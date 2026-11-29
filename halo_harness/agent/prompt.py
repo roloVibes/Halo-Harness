@@ -57,7 +57,7 @@ have not done."""
 _HARNESS_SELF_DESCRIPTION_HEAD = """## How this harness works
 halo is not Claude Code itself -- it is a separate program that reads Claude Code's own \
 configuration files and makes the actual API calls to your model on the user's behalf, over that \
-model's own vendor API (OpenRouter or Databricks), translating this conversation and your tool \
+model's own vendor API, translating this conversation and your tool \
 calls into whatever wire format that API expects. Always use native function/tool calling to \
 take action -- never write a tool call as text, XML, JSON, or any other in-content markup; call \
 the tool directly through the mechanism your model was trained to use for that.
@@ -230,19 +230,6 @@ def family_notation(family: str) -> str:
     return _FAMILY_NOTATION.get(family, _FAMILY_NOTATION["generic"])
 
 
-def tool_guidance_lines(tool_definitions: list) -> str:
-    """One line per tool -- the caller passes an already name-sorted list
-    (halo_harness.tools.registry.ToolRegistry.definitions()), so this
-    function never re-sorts (keeping ordering the registry's single
-    responsibility)."""
-    lines = []
-    for td in tool_definitions:
-        desc = (td.get("description") or "").strip()
-        first_sentence = desc.splitlines()[0] if desc else ""
-        lines.append(f"- **{td.get('name', '?')}**: {first_sentence}")
-    return "\n".join(lines) if lines else "(no tools available in this session)"
-
-
 def cwd_line(cwd) -> str:
     return f"Your working directory is {cwd}."
 
@@ -262,8 +249,9 @@ def build_system_prompt(
         persona_line(model_label),
         PLAN_MODE_POLICY,
         NARRATION_RULE,
-        build_harness_self_description(tool_definitions, mcp_servers),  # finding 14: registry-driven, no false promises
-        "## Tools available in this session\n" + tool_guidance_lines(tool_definitions),
+        # finding 14: registry-driven, no false promises. 3.6.0.31 S1: no "## Tools available in this session" list of
+        # each tool's first line: the request's own tool list describes every tool once (the lean form never had it)
+        build_harness_self_description(tool_definitions, mcp_servers),
         family_notation(family),
         cwd_line(str(cwd)),
     ]

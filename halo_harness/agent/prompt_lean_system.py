@@ -8,7 +8,8 @@ the wire copy only, to what a local model needs to act: who it is and how to wor
 persona, the narration rule), the rules as one list (native tool calls, CLAUDE.md binds, read before edit,
 verify, plan mode, memory, hooks, delegation -- the model table's `role:` when roles are on), the MCP servers
 when any are configured, the family notation, the working directory and the user's appended prompt. Out:
-the per-tool guidance list (every tool on the wire carries its own description) and the reference prose
+the per-tool guidance list an older session's logged text still carries (3.6.0.31: today's full text has none; every
+tool on the wire carries its own description) and the reference prose
 that explains rather than instructs (what Claude Code's files are, Studio, skills, slash commands). A
 system text that is not Halo's own (`--system-prompt`, a compaction's) is returned unchanged, and so is
 every prompt a non-lean model gets (a cloud model with a large window gets today's bytes).
@@ -25,7 +26,8 @@ LEAN_IDENTITY = ("You are Halo Harness, a coding and automation agent. Be direct
                  "paths. Do exactly what the user asks: the user's own permission rules and hooks are the only "
                  "gates on what you may do.")
 _HARNESS = "## How this harness works"
-_TOOLS = "\n\n## Tools available in this session\n"
+_TOOLS = "\n\n## Tools available in this session\n"  # an older session's logged text still carries this list
+_NOTES = "\n\nModel notes: "  # the family notation (agent/prompt.py _FAMILY_NOTATION), right after the harness section
 _MCP = "- **MCP servers** --"
 _CLOSING = "\n\nWork the way Claude Code itself does"
 
@@ -109,11 +111,14 @@ def lean_system_text(session, system_text: str, counts: "Optional[dict]" = None)
     text = system_text or ""
     h, t = text.find(_HARNESS), text.find(_TOOLS)
     p = text.find("\n\n" + PLAN_MODE_POLICY)
+    listed = h >= 0 and t > h  # 3.6.0.31 S1: today's full text has no tool list; the harness section ends at the notes
+    if not listed and h >= 0:
+        t = text.find(_NOTES, h)
     if not text.startswith(IDENTITY_TEXT) or h < 0 or t < h or p < 0:
         lines = _mcp_lines("", counts) if counts else []
         return system_text if not lines else text.rstrip() + "\n\n" + "\n".join(lines)
     persona = text[len(IDENTITY_TEXT):p].strip()
-    end = text.find("\n\n", t + len(_TOOLS))
+    end = text.find("\n\n", t + len(_TOOLS)) if listed else t
     tail = text[end + 2:] if end >= 0 else ""
     parts = [LEAN_IDENTITY, persona, NARRATION_RULE, rules(session, text[h:t], counts), tail]
     return "\n\n".join(x for x in parts if x)

@@ -39,12 +39,20 @@ test, TESTS = new_registry()
 # 49,152 and 65,536 8,260 / 8,221 (3,980) -> 8,663 / 8,624 (4,383). Every bound holds.
 # The 200k row measures the cloud session nobody answers (no Builder: a `-p` run), 17,582 / 17,233; the answered cloud
 # session, with the Builder, is REAL_CASES' pin below (18,000 + the Builder's 1,024).
+# 3.6.0.31 S1 ("sent once"): the cloud (full form) bounds go DOWN, on purpose, so the saving cannot come back unseen. A
+# cloud main's system text no longer copies each tool's first line and its request sends Agent once (no Task copy).
+# Measured 2026-11-28 in this module's kind of home on the PC, base e1605871 -> S1, win32 / linux: the 200k cloud
+# session nobody answers 17,582 / 17,233 -> 13,827 / 13,496 (system 4,203 / 4,184 -> 1,576; tools 9,878 / 9,547 -> 8,750
+# / 8,419); on Auto with the Builder 18,882 / 18,533 -> 14,868 / 14,538. Bound 18,000 -> 14,500 (19,024 -> 15,524 with
+# the Builder). Every lean case is equal to the token (32,768 8,666 / 8,626; 16,384 6,524 / 6,520; 49,152 and 65,536
+# 8,663 / 8,624) and its bound unchanged.
+CLOUD_BOUND = 14500
 # (label, model ref, window, prompt bound, tool block bound, sent window)
 CASES = (("an unknown remote model", "ol:room-model", 32768, 9000, 4500, 32768),
          ("a 16,384 window", "ol:tiny:3b@lan", 16384, 7000, 2200, 16384),
          ("a 49,152 window", "ol:qwen3-coder:30b@lan", 49152, 9000, 4500, 49152),
          ("a 65,536 window (lean)", "ol:qwen3-coder:30b@lan", 65536, 9000, None, 65536),
-         ("a 200k cloud model", "ant:claude-opus-5-5", 200000, 18000, None, 200000))
+         ("a 200k cloud model", "ant:claude-opus-5-5", 200000, CLOUD_BOUND, None, 200000))
 # A real new Auto session someone answers also carries the Builder (headless.py adds it); on the base a request sent it
 # only at 65,536 and up. Its wire size on the base 9624c426: 1,024 tokens (2026-11-21). These cases pin that session: the
 # window's bound above plus the Builder's size, so the Builder cannot grow unseen either:
@@ -57,7 +65,8 @@ BUILDER_WIRE = 1024
 BUILDER_WIRE_AUTO = 1041  # measured 2026-11-21: the Auto form's one sentence is 17 tokens longer (batch 4)
 # (label, model ref, window, prompt bound, sent window)
 REAL_CASES = (("a new Auto session at 65,536", "ol:qwen3-coder:30b@lan", 65536, 9000 + BUILDER_WIRE, 65536),
-              ("a new Auto session on a 200k cloud model", "ant:claude-opus-5-5", 200000, 18000 + BUILDER_WIRE, 200000))
+              ("a new Auto session on a 200k cloud model", "ant:claude-opus-5-5", 200000, CLOUD_BOUND + BUILDER_WIRE,
+               200000))
 # At 16,384 the Builder is not sent: the tools are the same; the system text only names it among the tools left out
 NO_BUILDER = (("a 16,384 window", "ol:tiny:3b@lan", 16384),)
 # 3.6.0.10 MW batch 4 (the owner, 2026-11-21: a local main may be sent the Builder): at 32,768 and 49,152 it is sent in
@@ -132,8 +141,10 @@ def test_an_unknown_remote_model_stays_well_inside_32768(ctx: Ctx):
 def test_the_cloud_case_is_not_lean_and_carries_every_tool(ctx: Ctx):
     m = _measure("ant:claude-opus-5-5", 200000, "linux")
     ctx.check(f"a 200k cloud model is not lean, got {m['lean']}", m["lean"] is False)
-    ctx.check(f"every tool offered, got {[r['name'] for r in m['tools'] if not r['offered']]}",
-              all(r["offered"] for r in m["tools"]))
+    # 3.6.0.31 S1: every tool offered but Task, the same tool as Agent, sent once (it still runs when called by name)
+    ctx.check(f"every tool offered but Task (sent once, as Agent), got {[r['name'] for r in m['tools'] if not r['offered']]}",
+              [r["name"] for r in m["tools"] if not r["offered"]] == ["Task"]
+              and all(r["why"] == "the same tool as Agent (sent once)" for r in m["tools"] if not r["offered"]))
 
 
 @test
