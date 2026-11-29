@@ -245,6 +245,38 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
 
 
 @test
+def test_a_setup_whose_shipped_review_cannot_be_read_says_its_review_and_test_steps_are_missing(ctx: Ctx):
+    """3.6.0.32 W ruling 6: crew/plan_setup.py reads the shipped `review` by name at each setup; when it cannot be read
+    (renamed, gone from the install) the setup no longer makes a workflow without its review and test steps in
+    silence: the preview's line says so in one line, and the rows are the task steps alone."""
+    from halo_harness.crew import store
+    from halo_harness.crew import planner_words as W
+    real = store.load
+
+    def load(kind, name, **kw):
+        if (kind, name, kw.get("scope")) == ("workflow", "review", "starter"):
+            return None  # as a release without review.yaml (or with it renamed) reads it
+        return real(kind, name, **kw)
+    with CrewRig() as rig:
+        rig.studio()
+        _plan(rig)
+        store.load = load
+        try:
+            st, r = _setup(rig)
+        finally:
+            store.load = real
+        rows = r.get("changes") or []
+        ctx.check(f"200, a step per task and nothing after them: {st} {[c['ghost']['step']['agents'] for c in rows[1:]]}",
+                  st == 200 and [c["ghost"]["step"]["agents"] for c in rows[1:]] == [["coder"], ["coder"]])
+        ctx.check(f"its line says the review and test steps are missing: {r.get('line')!r}",
+                  r.get("line") == W.SETUP_NO_REVIEW.format(workflow="plan-shop-price-list", n=2, usd=2.0)
+                  and "review and test steps are missing" in r["line"] and "then review and test" not in r["line"])
+        st, r = _setup(rig, cid="workflows-plan2")
+        ctx.check(f"with review read again, the line is the one it always was: {r.get('line')!r}",
+                  st == 200 and r.get("line") == W.SETUP_LINE.format(workflow="plan-shop-price-list", n=2, usd=2.0))
+
+
+@test
 def test_a_plan_that_cannot_become_a_workflow_says_why_and_its_line_is_never_over_600(ctx: Ctx):
     """The review (R2, R3). A finished plan with no task, or kept in Halo's home, says why in its view (the page draws
     that line where the button would be: before, the page drew nothing and the docs promised a line). The workflow's own
@@ -418,7 +450,7 @@ def test_the_made_workflows_first_request_holds_the_plan_and_another_is_unchange
         fake = Fake()
         runner.run(code, "fix the discount", resolve=resolve, backend=fake)
         ctx.check(f"another workflow's first request is unchanged byte for byte: {fake.calls[0][1]!r}", fake.calls[0][1] == (
-            "You are coder, working on step 1 \"Make the change\" of the workflow code (Make a change in its own copy, test it,"
+            "You are coder, working on step 1 \"Make the change\" of the workflow code (Make a change, test it,"  # 3.6.0.32 W ruling 5
             " hand back the report.).\n\nThe request:\nfix the discount\n\nYou get: the task (from the request above).\n\n"
             "Hand on the diff and the test result: end your reply with it, plainly."))
 

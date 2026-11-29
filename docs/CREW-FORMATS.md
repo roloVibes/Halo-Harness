@@ -14,7 +14,7 @@ reads or converts them.
 |---|---|---|
 | `~/.halo/crew/agents/`, `workflows/`, `maps/` | yours | the Agents tab, the builder, you |
 | `<repo>/.halo/crew/...` | this project's, read only in a trusted folder | you (Studio saves a project agent where it was) |
-| `halo_harness/templates/crew/...` | the ones that ship with Halo: 10 agents, 5 workflows, 2 maps | read-only; Copy in Studio makes yours |
+| `halo_harness/templates/crew/...` | the ones that ship with Halo: 10 agents, 8 workflows ([what each does](STUDIO-workflows.md#what-ships-with-halo)), 2 maps | read-only; Copy in Studio makes yours |
 
 A name is lowercase letters, digits and dashes, starting with a letter, at most 48 characters; the file is
 `<name>.yaml`. When two scopes hold the same name, the project's is nearest, then yours, then the one that ships with Halo.
@@ -78,8 +78,8 @@ max_usd: 0.50                                # optional: what one run may spend;
 | `steps[].agents` | agent names; several run at the same time |
 | `steps[].gets` / `hands` | what the step works from / what it hands on (words the agents are given) |
 | `steps[].when` | `always` (or none) · `{needs: [pdf, images, audio, video, code, review]}` · `{says: [words]}` · `ask` (only when the request names the step or one of its agents) |
-| `steps[].repeat` | `{until: <words>, max: 1-10}`: after the step, one yes/no check by its last agent; no runs it again, at most `max` times |
-| `own_copy` | kept in the file; in this version it changes nothing (an agent with `more.worktree` gets its own worktree) |
+| `steps[].repeat` | `{until: <words>, max: 1-10}`: after the step, one yes/no check by its last agent (the agent that made the change; the run's line names it); no runs it again, at most `max` times |
+| `own_copy` | kept in the file; in this version it changes nothing: a run changes the files of the folder it runs in, and Halo says so beside a workflow that sets it to true (an agent with `more.worktree` gets its own worktree) |
 | `max_usd` | dollars one run may spend; with the session's cap, checked before every call |
 
 **What a session does with it.** A session's Workflow tool runs a workflow of yours (or a trusted project's) by name on

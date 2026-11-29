@@ -15,7 +15,8 @@ project's plan beside the talk, in this tab's main place until you press Back ([
 
 - **The list** (a drawer on the left, open with the tab): **+ New workflow**, then **Yours** (yours and this project's,
   each tagged `on the map` or `not on the map`; maps come with the Map tab, so in this version nothing is on one and a
-  line under the list says so), then **Ships with Halo · Copy makes it yours** (code, plan, review, research, media): a click copies one
+  line under the list says so), then **Ships with Halo · Copy makes it yours** (bug-fix, code, idea-check, media, plan, research, review,
+  test-first; [the eight](#what-ships-with-halo)): a click copies one
   into the form as yours, not saved yet.
 - **The form**, in the order you think:
   1. **Name**, and where it is used.
@@ -81,7 +82,10 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
   says one of the words; `ask` -- only when the request names the step or one of its agents. A skipped step says why.
 - **Repeat until**: after the step, ONE yes/no call by the step's last agent ("Is this true now: <until>?"); its first
   word decides. No: the step runs again with what it handed on, up to `max` rounds (default 3, never more than 10).
-  The receipt says how many rounds and why it stopped. **What a repeat costs**: up to `max` times the step, plus one
+  The receipt says how many rounds and why it stopped, and names the agent the check was asked of ("coder said yes
+  to the check after round 2", "at most 3 times: coder never said yes to the check"). The agent that made the
+  change says whether its check holds; the review and test steps after it are in the report and send nothing back.
+  **What a repeat costs**: up to `max` times the step, plus one
   check per round -- the band's high end counts them.
 - **The caps**: before every call the run checks the workflow's own `max_usd` (when its file sets one) and the
   session's cap (the lineup's budget left). Reaching either stops the run with one plain line and what was done so far;
@@ -91,8 +95,30 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 - **What Live sees**: the workflow is a node under the agent that ran it, each child is drawn as the workflow's, the
   hand-off and the result are talk between them (the frames Live draws for every sub-agent); a Try it run also writes
   `crew` frames for its record.
-- `own_copy: true` does not yet move a workflow onto the run engine: each agent with `more.worktree` gets its own
-  worktree, as anywhere else.
+- `own_copy: true` makes no copy: a run changes the files of the folder it runs in (each agent with `more.worktree`
+  gets its own worktree, as anywhere else). Where Halo shows a workflow whose file sets it (`halo workflows list` and
+  `show`, the form's What it costs and writes) one line says so; the file stays as you wrote it. The `code` that
+  ships with Halo no longer sets it (3.6.0.32).
+
+## What ships with Halo
+
+Eight workflows ship with Halo, read-only: Copy (or `halo workflows copy <name>`) makes one yours; `halo workflows run
+<name> "<request>"` runs one as it is. Each uses only agents that ship with Halo. The most model calls a run makes counts
+every round of a repeat and its check.
+
+| Workflow | Its steps | Most calls |
+|---|---|---|
+| `code` | coder makes the change, repeat until the tests that cover it pass (at most 3) | 6 |
+| `plan` | planner turns the ask into numbered steps | 1 |
+| `review` | reviewer, then tester (`always`) | 2 |
+| `research` | researcher answers with sources | 1 |
+| `media` | media-reader, when the task needs a PDF, images, audio or video | 1 |
+| `test-first` (3.6.0.32) | coder writes only the failing test; coder makes it pass, repeat until the new test and the tests that cover the change pass (at most 3); tester runs the tests (`always`) and reports what fails | 8 |
+| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the reproduction passes (at most 3); tester runs the reproduction and the tests again (`always`) | 8 |
+| `idea-check` (3.6.0.32) | researcher looks at what exists (the repo, then the web) and what it would take, with sources; reviewer's verdict starts with go, needs clarification or stop, one line per reason | 2 |
+
+`always` runs the step after the step before it ended, a repeat that never said yes too, as a step with no `when`
+does; it does not run after a step that failed or past a cap. The tester's last step reports; it sends nothing back.
 
 ## A session runs a workflow
 

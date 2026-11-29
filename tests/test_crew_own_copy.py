@@ -125,6 +125,75 @@ def test_a_packs_map_copy_says_where_it_came_from_and_when_its_agents_are_gone(c
         ctx.check(f"halo doctor says it, got {doctor._dangling_maps(h.repo)}", doctor._dangling_maps(h.repo) == [("my-base", line)])
 
 
+GONE_FLOW = ("map my-flows names workflow my-gone, which no longer exists (a copy of starter ship-it): its boxes for "
+             "them do nothing")
+
+
+def _gone_flow_map(h) -> None:
+    """A copy of ship-it whose code box names my-gone, a workflow no file answers (deleted, renamed); its other boxes stand."""
+    from halo_harness.crew import store
+    store.own_copy("map", "ship-it", as_name="my-flows", cwd=h.repo, state_dir=h.state)
+    p = store.path_for("map", "my-flows", state_dir=h.state)
+    raw = store.read(p)
+    raw["boxes"] = [{**b, "workflow": "my-gone"} if b.get("workflow") == "code" else b for b in raw["boxes"]]
+    store.write_text(p, store.dump(raw))
+
+
+@test
+def test_a_map_naming_a_workflow_that_is_gone_says_so_in_one_line(ctx: Ctx):
+    """3.6.0.32 W ruling 6: `dangling_line` names a workflow a map's box names and no file answers, in the agents' one-line
+    form, and in the same places: `halo maps list` under the map, `halo doctor`. A map whose agent and workflow are both
+    gone names both in that one line; the agents' line alone is letter for letter what it was."""
+    from halo_harness import doctor
+    from halo_harness.crew import store
+    from halo_harness.maps_cli import cmd_maps
+    with ConfigHome() as h:
+        _gone_flow_map(h)
+        mine = store.load("map", "my-flows", cwd=h.repo, state_dir=h.state)
+        line = store.dangling_line(mine, cwd=h.repo, state_dir=h.state)
+        ctx.check(f"one line naming the gone workflow, got {line!r}", line == GONE_FLOW)
+        rc, out, _err = _cli(cmd_maps, ["list"], h.repo)
+        ctx.check(f"halo maps list says it under the map, got {out!r}", rc == 0 and f"    {GONE_FLOW}" in out)
+        ctx.check(f"halo doctor says it, got {doctor._dangling_maps(h.repo)}", doctor._dangling_maps(h.repo) == [("my-flows", GONE_FLOW)])
+        both = {**store.clean(mine), "boxes": [*mine["boxes"], {"id": "x", "agent": "nobody-here"}]}
+        ctx.check(f"an agent and a workflow gone: both in the one line, got {store.dangling_line(both, cwd=h.repo, state_dir=h.state)!r}",
+                  store.dangling_line(both, cwd=h.repo, state_dir=h.state) ==
+                  "map my-flows names agent nobody-here and workflow my-gone, which no longer exist (a copy of starter "
+                  "ship-it): its boxes for them do nothing")
+        ship = store.load("map", "ship-it", cwd=h.repo, state_dir=h.state)
+        ctx.check("the shipped map names no gone workflow", store.dangling_line(ship, cwd=h.repo, state_dir=h.state) == "")
+
+
+@test
+def test_own_copy_true_in_his_file_says_what_a_run_does_and_stays_his(ctx: Ctx):
+    """3.6.0.32 W ruling 5: the shipped code no longer says "in its own copy" nor sets own_copy; a copy of his made earlier
+    with `own_copy: true` is never rewritten, and wherever Halo shows it (halo workflows list / show, the Workflows tab's
+    form: flow_cost.writes) one line says what a run does today; a workflow without it gets no such line."""
+    from halo_harness.crew import flow_cost, store
+    from halo_harness.workflows_cli import cmd_workflows
+    with ConfigHome() as h:
+        old = {"format": "workflow/1", "name": "my-code", "for": "Make a change in its own copy, test it, hand back the report.",
+               "steps": [{"name": "Make the change", "agents": ["coder"], "gets": "the task", "hands": "the diff and the test result",
+                          "repeat": {"until": "the tests that cover the change pass", "max": 3}}], "own_copy": True, "from": "starter code"}
+        p = store.path_for("workflow", "my-code", state_dir=h.state)
+        store.write_text(p, store.dump(old))
+        before = p.read_bytes()
+        line = "own_copy: true makes no copy: a run changes the files of the folder it runs in."
+        rc, out, _err = _cli(cmd_workflows, ["list"], h.repo)
+        ctx.check(f"halo workflows list: the line under his row, none under code's, got {out!r}",
+                  rc == 0 and out.count(f"    {line}") == 1 and out.index("my-code") < out.index(line)
+                  and "Make a change, test it, hand back the report." in out)
+        rc, out, _err = _cli(cmd_workflows, ["show", "my-code"], h.repo)
+        ctx.check(f"halo workflows show: the line, got {out[-300:]!r}", rc == 0 and out.rstrip().endswith(f"# {line}"))
+        rc, out, _err = _cli(cmd_workflows, ["show", "code"], h.repo)
+        ctx.check(f"the shipped code: no own_copy, no line, got {out!r}", rc == 0 and "own_copy" not in out and "own copy" not in out)
+        resolve = lambda n: store.clean(store.load("agent", n, cwd=h.repo, state_dir=h.state) or {}) or None  # noqa: E731
+        ctx.check(f"the Workflows tab's form: the line, got {flow_cost.writes(old, resolve)}", flow_cost.writes(old, resolve)[-1] == line)
+        code = store.clean(store.load("workflow", "code", cwd=h.repo, state_dir=h.state))
+        ctx.check("code's form: no such line", line not in flow_cost.writes(code, resolve))
+        ctx.check("his file is never rewritten", p.read_bytes() == before)
+
+
 @test
 def test_a_copy_a_nearer_project_file_would_shadow_is_refused(ctx: Ctx):
     """The judge's item 8b: in a trusted project with `.halo/crew/agents/my-coder.yaml`, `copy coder` would write a file

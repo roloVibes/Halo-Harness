@@ -66,9 +66,16 @@ def test_the_routes(ctx: Ctx):
         ctx.check(f"422 with the problem line, got {st} {r.get('error')!r}", st == 422 and "repeat" in r["error"])
         ctx.check("a starter is not saved over: 409", rig.api("PUT", "crew/workflow/review", {"workflow": {**_wf(), "name": "review"}})[0] == 409)
         st, r = rig.api("GET", "crew/workflows")
-        ctx.check(f"yours, then the starters (code, plan, review, research, media), got {[w['name'] for w in r['workflows']]} "
-                  f"{sorted(w['name'] for w in r['starters'])}", [w["name"] for w in r["workflows"]] == ["ship"] and
-                  sorted(w["name"] for w in r["starters"]) == ["code", "media", "plan", "research", "review"])
+        ctx.check(f"yours, then the eight that ship with Halo (3.6.0.32: test-first, bug-fix, idea-check too), got "
+                  f"{[w['name'] for w in r['workflows']]} {sorted(w['name'] for w in r['starters'])}",
+                  [w["name"] for w in r["workflows"]] == ["ship"] and sorted(w["name"] for w in r["starters"]) ==
+                  ["bug-fix", "code", "idea-check", "media", "plan", "research", "review", "test-first"])
+        rows = {w["name"]: w for w in r["starters"]}
+        ctx.check(f"each new one's row: its two sentences whole, its steps, no problem, got {[(n, rows.get(n)) for n in ('test-first', 'bug-fix', 'idea-check')]}",
+                  all(rows.get(n, {}).get("for", "").count(". ") == 1 and rows[n]["for"].endswith(".") and not rows[n]["problems"]
+                      and len(rows[n]["steps"]) == k for n, k in (("test-first", 3), ("bug-fix", 3), ("idea-check", 2))))
+        ctx.check(f"3.6.0.32 W ruling 5: code no longer says its own copy, got {rows.get('code')}",
+                  "own copy" not in rows.get("code", {}).get("for", "x own copy") and "own_copy" not in rows.get("code", {}))
         ctx.check("not on a map yet", r["workflows"][0]["maps"] == [])
         _save(rig, "map", {"format": "map/1", "name": "everyday", "boxes": [{"id": "s", "workflow": "ship"}], "lines": [{"from": "main", "to": "s", "when": "always"}]})
         st, r = rig.api("GET", "crew/workflow/ship")
@@ -175,7 +182,7 @@ def test_try_it_on_a_workflow(ctx: Ctx):
                       [(s["name"], s["state"]) for s in steps] == [("Make", "done"), ("Check", "done")]
                       and steps[0]["agents"][0]["text"] == "the diff: basket.py +2 -1")
             ctx.check(f"the check said no, then yes: two rounds, got {steps[1].get('rounds')} {steps[1].get('stop')!r} {rec.get('checks')}",
-                      steps[1]["rounds"] == 2 and steps[1]["stop"].startswith("the check said yes after round 2") and len(rec["checks"]) == 2)
+                      steps[1]["rounds"] == 2 and steps[1]["stop"] == 'checker said yes to the check after round 2 ("the tests pass")' and len(rec["checks"]) == 2)
             ctx.check(f"where it ran, got {rec.get('where')!r}", rec.get("where", "").startswith("a throwaway copy of shop"))
             trees = subprocess.run(["git", "worktree", "list"], cwd=str(rig.proj), capture_output=True, text=True).stdout.strip().splitlines()
             ctx.check(f"the copy is gone, got {trees}", len(trees) == 1)
@@ -217,7 +224,7 @@ def test_the_workflow_tool_runs_a_crew_workflow(ctx: Ctx):
                   [s[0] for s in spawned] == ["maker", "checker", "checker"] and "maker" in spawned[0][1] and "checker" in spawned[1][1])
         ctx.check(f"the receipt line says the step runner ran it, got {res.content.splitlines()[0]!r}",
                   res.content.startswith("crew workflow ship · ran on the step runner · done") and not res.is_error)
-        ctx.check("the receipt has a line per step", "step 2 Check: done · checker · 1 round(s), the check said yes" in res.content)
+        ctx.check("the receipt has a line per step", "step 2 Check: done · checker · 1 round(s), checker said yes to the check after round 1" in res.content)
         rec = rt.parent.log.receipts()
         ctx.check(f"a receipt node in the log (engine steps), got {[(r.get('square'), r.get('engine')) for r in rec]}",
                   [(r.get("square"), r.get("engine")) for r in rec] == [("ship", "steps")])

@@ -1,7 +1,7 @@
 """tests.test_crew_formats -- Halo 3.6.0.0 R1: the three crew formats and their loader (halo_harness/crew/formats.py,
 store.py, spec.py; docs/CREW-FORMATS.md).
 
-1. every shipped starter is a good file of its format (10 agents, 5 workflows, 2 maps);
+1. every shipped starter is a good file of its format (10 agents, 8 workflows since 3.6.0.32, 2 maps);
 2. a bad agent, workflow or map answers one plain line per problem;
 3. a map whose lines make a circle has its problem line, naming the circle;
 4. the loader: yours, a project's (a trusted folder only) and the starters, each with its scope; `used_by`;
@@ -27,7 +27,7 @@ GOOD = {"format": "agent/1", "name": "sec", "does": "Reviews.", "model": "auto",
 def test_every_starter_is_good(ctx: Ctx):
     from halo_harness.crew import store
     from halo_harness.crew.formats import PROBLEMS
-    for kind, want in (("agent", 10), ("workflow", 5), ("map", 2)):
+    for kind, want in (("agent", 10), ("workflow", 8), ("map", 2)):  # 3.6.0.32 W: test-first, bug-fix, idea-check
         files = sorted((store.SHIPPED / store.KINDS[kind]).glob("*.yaml"))
         ctx.check(f"{want} shipped {kind} starters, got {[p.stem for p in files]}", len(files) == want)
         for p in files:
@@ -36,6 +36,27 @@ def test_every_starter_is_good(ctx: Ctx):
     names = {p.stem for p in (store.SHIPPED / "agents").glob("*.yaml")}
     ctx.check("the design's ten agents", names == {"main", "planner", "researcher", "coder", "implementer", "reviewer", "tester",
                                                     "writer", "media-reader", "ops"})
+    # 3.6.0.32 W ruling 1: the three new ones in the format as it is -- only agents that ship, the first line of the five
+    # with this version, `for:` two whole sentences; no step key the format does not have (workflow_problems above)
+    shapes = {"test-first": ["coder", "coder", "tester"], "bug-fix": ["tester", "coder", "tester"], "idea-check": ["researcher", "reviewer"]}
+    for name, agents in shapes.items():
+        p = store.SHIPPED / "workflows" / f"{name}.yaml"
+        raw = store.read(p) or {}
+        first = p.read_text(encoding="utf-8").splitlines()[0]
+        ctx.check(f"{name}: the first line of the five with this version, got {first!r}",
+                  first == "# Ships with Halo (3.6.0.32): read-only; Copy makes yours.")
+        got = [a for s in raw.get("steps") or [] for a in s.get("agents") or []]
+        ctx.check(f"{name}: its agents, each one that ships, got {got}", got == agents and set(got) <= names)
+        said = str(raw.get("for") or "")
+        ctx.check(f"{name}: for is two whole sentences, got {said!r}", said.count(". ") == 1 and said.endswith(".") and len(said) <= 600)
+        ctx.check(f"{name}: the format as it is (no own_copy, no max_usd), got {sorted(raw)}",
+                  sorted(raw) == ["for", "format", "name", "steps"])
+    code = store.read(store.SHIPPED / "workflows" / "code.yaml") or {}
+    ctx.check(f"3.6.0.32 W ruling 5: code says what it does, no own_copy, its step and repeat as they were, got {code}",
+              code.get("for") == "Make a change, test it, hand back the report." and "own_copy" not in code
+              and code.get("steps") == [{"name": "Make the change", "agents": ["coder"], "gets": "the task",
+                                         "hands": "the diff and the test result",
+                                         "repeat": {"until": "the tests that cover the change pass", "max": 3}}])
 
 
 @test

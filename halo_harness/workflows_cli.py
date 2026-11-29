@@ -3,7 +3,8 @@ of squares before).
 
     halo workflows list                         yours, this project's (a trusted folder), then the ones that ship with Halo
     halo workflows show <name>                  its file (workflow/1) and the maps it is on
-    halo workflows new <name> [--from <start>]  one of yours: a copy of one that ships with Halo (code, plan, review, research, media)
+    halo workflows new <name> [--from <start>]  one of yours: a copy of one that ships with Halo (code, plan, review, research, media,
+                                                test-first, bug-fix, idea-check)
                                                 or another workflow, else a blank one-step one
     halo workflows copy <name> [--as <new>]     your own copy of one (one that ships with Halo, a pack's, the project's), to edit
     halo workflows edit <name>                  your $VISUAL / $EDITOR on your file; else Studio, Agents -> 2 · Workflows

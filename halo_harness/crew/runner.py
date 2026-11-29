@@ -161,11 +161,12 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             rec["cost_usd"] = round(rec["cost_usd"] + float(got.cost_usd or 0.0), 6)
             yes = T.said_yes(got.text) if got.ok else False
             say("check", {"n": i, "round": rnd, "yes": yes, "line": T.first_line(got.text) or got.error, "cost_usd": got.cost_usd})
+            asked = step["agents"][-1]  # 3.6.0.32 W: the line names the agent the check was asked of (it made the change)
             if yes:
-                rec["stop"] = f'the check said yes after round {rnd} ("{until}")'
+                rec["stop"] = f'{asked} said yes to the check after round {rnd} ("{until}")'
                 break
             if rnd == most:
-                rec["stop"] = f"at most {most} times: the check never said yes (\"{until}\")"
+                rec["stop"] = f"at most {most} times: {asked} never said yes to the check (\"{until}\")"
             prev = hand
         rec["state"] = "done"
         say("step", dict(rec))

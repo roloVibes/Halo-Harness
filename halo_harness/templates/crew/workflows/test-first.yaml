@@ -1,0 +1,26 @@
+# Ships with Halo (3.6.0.32): read-only; Copy makes yours.
+format: workflow/1
+name: test-first
+for: The coder writes a failing test first, then makes the change until it says that test and the tests that cover the
+  change pass; then the tester runs the tests and reports what fails. Pick it when you can say in a test what the change
+  must do.
+steps:
+- name: Write only the failing test
+  agents:
+  - coder
+  gets: the task
+  hands: the new test and the line that shows it failing
+- name: Make it pass
+  agents:
+  - coder
+  gets: the task and the failing test
+  hands: the diff and the test result
+  repeat:
+    until: the new test and the tests that cover the change pass
+    max: 3
+- name: Run the tests
+  agents:
+  - tester
+  gets: the diff
+  hands: the failures
+  when: always

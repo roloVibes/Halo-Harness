@@ -98,4 +98,7 @@ def writes(wf: dict, resolve: Callable, state_dir=None) -> "list[str]":
             parts.append(f"{n} ({', '.join(ws) if ws else 'reads only'})")
     if parts:
         out.append("A run changes only what its agents may change: " + "; ".join(parts) + ".")
+    from halo_harness.crew.store import own_copy_line
+    if own_copy_line(wf):  # 3.6.0.32 W ruling 5: the Workflows tab's form says what a run does today
+        out.append(own_copy_line(wf))
     return out

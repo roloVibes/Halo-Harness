@@ -1,0 +1,26 @@
+# Ships with Halo (3.6.0.32): read-only; Copy makes yours.
+format: workflow/1
+name: bug-fix
+for: The tester reproduces the bug without changing anything, then the coder fixes it until it says the reproduction
+  passes; then the tester runs the reproduction and the tests that cover the change again and reports what fails. Pick
+  it when something is broken and you can say how to see it.
+steps:
+- name: Reproduce it, change nothing
+  agents:
+  - tester
+  gets: the bug
+  hands: the command that shows the bug and what it printed
+- name: Fix it
+  agents:
+  - coder
+  gets: the bug, the command that shows it and what it printed
+  hands: the diff and what the reproduction prints now
+  repeat:
+    until: the reproduction passes
+    max: 3
+- name: Run the reproduction and the tests again
+  agents:
+  - tester
+  gets: the diff and the command that shows the bug
+  hands: the failures
+  when: always

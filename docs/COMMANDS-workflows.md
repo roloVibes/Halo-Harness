@@ -8,7 +8,8 @@ Part of [Commands](COMMANDS.md), which lists every part.
 
 (3.6.0.0 R5) Your workflows: one file each in `~/.halo/crew/workflows/` (workflow/1: your agents in steps, in order;
 side by side ones work at the same time; Repeat until), a trusted project's in `.halo/crew/workflows/`, and the
-ones that ship with Halo (code, plan, review, research, media; read-only, copy one to make it yours). Studio's Agents -> 2
+ones that ship with Halo (code, plan, review, research, media, test-first, bug-fix, idea-check; read-only, copy one to
+make it yours: [what each does](STUDIO-workflows.md#what-ships-with-halo)). Studio's Agents -> 2
 · Workflows is the full editor ([CREW-FORMATS.md](CREW-FORMATS.md)); when main hands a workflow work is a line on the
 map (`halo maps`, Agents -> 3 · Map).
 

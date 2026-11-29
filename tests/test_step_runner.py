@@ -115,23 +115,59 @@ def test_repeat_until_yes_and_never(ctx: Ctx):
     fake = Fake(answer)
     res, _ = _run(wf, fake)
     s = res.steps[0]
-    ctx.check(f"two rounds, stopped on yes, got {s['rounds']} {s['stop']!r}", s["rounds"] == 2 and s["stop"].startswith("the check said yes after round 2"))
+    # 3.6.0.32 W ruling 4: the line names the agent the check was asked of -- the step's LAST agent (tester), never implementer
+    ctx.check(f"two rounds, stopped on yes, the line names who answered, got {s['rounds']} {s['stop']!r}",
+              s["rounds"] == 2 and s["stop"] == 'tester said yes to the check after round 2 ("the tests pass")')
     checks = [n for n, p in fake.calls if p.startswith("A check")]
     ctx.check(f"the check is the step's last agent, once a round, got {checks}", checks == ["tester", "tester"])
     again = [p for n, p in fake.calls if n == "implementer"][1]
     ctx.check("round 2 is told the check said no, with what it handed on", "Round 2" in again and "said no" in again)
     from halo_harness.crew import runner
-    ctx.check("the receipt says the rounds and why", "2 round(s), the check said yes" in runner.receipt(res)[0])
+    ctx.check(f"the receipt says the rounds, why and who answered, got {runner.receipt(res)[0]!r}",
+              "2 round(s), tester said yes to the check after round 2" in runner.receipt(res)[0])
     never = Fake(lambda name, prompt: "no, not yet" if prompt.startswith("A check") else "tried")
     res, _ = _run(_wf([{"name": "Loop", "agents": ["tester"], "repeat": {"until": "it is perfect", "max": 3}}]), never)
-    ctx.check(f"a check that never says yes: exactly 3 rounds, then it stops, got {res.steps[0]}",
-              res.steps[0]["rounds"] == 3 and len(never.calls) == 6 and res.steps[0]["stop"].startswith("at most 3 times"))
+    ctx.check(f"a check that never says yes: exactly 3 rounds, then it stops, its line names who was asked, got {res.steps[0]}",
+              res.steps[0]["rounds"] == 3 and len(never.calls) == 6
+              and res.steps[0]["stop"] == 'at most 3 times: tester never said yes to the check ("it is perfect")')
     wild = Fake(lambda name, prompt: "no" if prompt.startswith("A check") else "tried")
     res, _ = _run(_wf([{"name": "Loop", "agents": ["tester"], "repeat": {"until": "never", "max": 50}}]), wild)
     ctx.check(f"max 50 is a problem line before any call, got {res.line!r}", res.state == "failed" and not wild.calls)
     from halo_harness.crew.runner import CEILING, rounds_of
     ctx.check(f"the ceiling holds whatever the file says, got {rounds_of({'repeat': {'until': 'x', 'max': 99}})}",
               rounds_of({"repeat": {"until": "x", "max": 99}}) == CEILING == 10)
+
+
+@test
+def test_when_always_is_what_no_when_is(ctx: Ctx):
+    """3.6.0.32 W ruling 2: what `when: always` does TODAY, as the shipped review, test-first and bug-fix use it (and no
+    `for:` line may claim more): the step runs after the step before it ended, a capped loop too, exactly as a step with
+    no `when`; it does not run after a step that failed, nor past a cap -- the run has ended there."""
+    from halo_harness.crew.runner import Call
+    from halo_harness.crew.runner_when import decide
+    ctx.check(f"always decides as no when does, got {decide('always', 'x')} {decide(None, 'x')}",
+              decide("always", "x") == decide(None, "x") == (True, "always"))
+    loop = {"name": "Make it pass", "agents": ["implementer"], "repeat": {"until": "the tests pass", "max": 3}}
+    for when in ("always", None):
+        last = {"name": "Run the tests", "agents": ["tester"], **({"when": when} if when else {})}
+        never = Fake(lambda name, prompt: "no" if prompt.startswith("A check") else "tried")
+        res, _ = _run(_wf([loop, last]), never)
+        ctx.check(f"when {when}: after a loop that never said yes the step runs, got {[(s['name'], s['state'], s['why']) for s in res.steps]}",
+                  res.state == "done" and [(s["name"], s["state"], s["why"]) for s in res.steps][-1] == ("Run the tests", "done", "always")
+                  and [n for n, _p in never.calls].count("tester") == 1)
+
+    class Breaks(Fake):
+        def agent(self, raw, prompt, *, step, limit_usd=None):
+            self.calls.append((raw["name"], prompt))
+            return Call(ok=False, error="the model did not answer") if raw["name"] == "implementer" else Call(text="ran")
+    broke = Breaks()
+    res, _ = _run(_wf([loop, {"name": "Run the tests", "agents": ["tester"], "when": "always"}]), broke)
+    ctx.check(f"after a step that failed, the always step does not run: the run ended, got {res.state} {[s['name'] for s in res.steps]}",
+              res.state == "failed" and [s["name"] for s in res.steps] == ["Make it pass"] and "tester" not in [n for n, _p in broke.calls])
+    capped = Fake(lambda name, prompt: "no" if prompt.startswith("A check") else "tried", usd=0.05)
+    res, _ = _run(_wf([loop, {"name": "Run the tests", "agents": ["tester"], "when": "always"}], max_usd=0.12), capped)
+    ctx.check(f"past the workflow's cap the always step does not run either, got {res.state} {[n for n, _p in capped.calls]}",
+              res.state == "capped" and "tester" not in [n for n, _p in capped.calls])
 
 
 @test

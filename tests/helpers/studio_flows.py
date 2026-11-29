@@ -2,7 +2,7 @@
 tests/helpers/crew_rig.py (a scratch home, a git repo, the mock upstream for Try it, the builder's scripted model).
 tests/test_studio_flows.py reads what it saw:
 
-    first    from 1 · Agents, the 2 key: the Workflows tab, its list drawer open, the five starters, the switch's five
+    first    from 1 · Agents, the 2 key: the Workflows tab, its list drawer open, the eight that ship, the switch's five
              names, no conversation; the empty form says how to start
     copy     a starter's click: its copy, its steps drawn; a repeat added (a loop mark drawn); a step moved up and
              back; Save: in the list tagged `not on the map`, the one line that nothing is on a map yet
@@ -72,7 +72,7 @@ def first(c, rig) -> dict:
     c.js("document.activeElement?.blur(); 1")
     key(c, "2")
     out = {"view": c.wait(f"{VIEW} === 'workflows' && {VIEW}", 20), "slow_ms": rig.server.slow_ms}
-    c.wait(f"{qa('[data-testid=flow-starter]')}.length >= 5 && !!{t('builder-meta')}", 30)
+    c.wait(f"{qa('[data-testid=flow-starter]')}.length >= 8 && !!{t('builder-meta')}", 30)  # 3.6.0.32: eight ship with Halo
     out["first"] = c.js(f"({{list: !!{q('.stage-drawer[data-panel-in=flow-list]')}, conversation: !!{t('builder-conversation')},"
                         f" starters: {qa('[data-testid=flow-starter]')}.map((b) => b.dataset.name), empty: {t('flow-empty')}?.innerText.split('\\n')[0],"
                         f" switch: {qa('[data-testid=agents-views] button')}.map((b) => b.innerText), dialogs: document.querySelectorAll('[role=dialog]').length}})")

@@ -30,7 +30,11 @@ def print_list(kind: str, cwd: Path, extra=None) -> int:
         what = str(r.get("does") or r.get("for") or "").strip().replace("\n", " ")
         bad = f"  problem: {r['_problems'][0]}" if r.get("_problems") else ""
         more = f"  {extra(r)}" if extra else ""
-        print(f"  {r['name']:<22} {store.scope_words(r['_scope'], short=True):<8}{' (shadowed)' if shadowed else ''} {what[:70]}{more}{bad}")
+        what = what if kind == "workflow" else what[:70]  # 3.6.0.32 W: a workflow's `for` whole (what it does, when to pick it)
+        print(f"  {r['name']:<22} {store.scope_words(r['_scope'], short=True):<8}{' (shadowed)' if shadowed else ''} {what}{more}{bad}")
+        said = store.own_copy_line(r) if kind == "workflow" else ""
+        if said:  # 3.6.0.32 W ruling 5: his file says own_copy: true; what a run does today, under its row
+            print(f"    {said}")
     return 0
 
 
@@ -45,6 +49,9 @@ def show(kind: str, name: str, cwd: Path) -> int:
     used = store.used_by(name, cwd=cwd) if kind == "agent" else store.maps_with(name, cwd=cwd)
     if used:
         print(f"# used by: {', '.join(used)}")
+    said = store.own_copy_line(got) if kind == "workflow" else ""
+    if said:  # 3.6.0.32 W ruling 5: the file is his and stays as it is; the line says what a run does today
+        print(f"# {said}")
     return 0
 
 

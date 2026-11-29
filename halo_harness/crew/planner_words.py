@@ -124,6 +124,11 @@ SETUP_LINE = ("One workflow, {workflow}: a step per task of the plan ({n}), then
               "the ones that ship with Halo), and each is told to read plan.md first. A run changes the files of the folder "
               "it runs in (Run it here: this project) and may spend at most ${usd:.2f} (ask the builder to change that). "
               "Nothing is written until Apply; Undo removes it.")
+SETUP_NO_REVIEW = ("One workflow, {workflow}: a step per task of the plan ({n}), and its review and test steps are missing: "
+                   "the review workflow that ships with Halo could not be read. Its steps are done by the agent named coder "
+                   "(this project's or yours when there is one of that name, else the one that ships with Halo), told to read "
+                   "plan.md first. A run changes the files of the folder it runs in (Run it here: this project) and may spend "
+                   "at most ${usd:.2f} (ask the builder to change that). Nothing is written until Apply; Undo removes it.")
 SETUP_NOT_DONE = "This plan is not finished yet ({state}): a workflow is made from a finished plan."
 SETUP_NO_TASK = "This plan has no task: a workflow needs a step per task."
 SETUP_HOME = ("This plan is kept in Halo's home (its folder is your home folder or not trusted): there is no project "

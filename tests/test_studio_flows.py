@@ -53,7 +53,8 @@ def test_the_2_key_opens_the_workflows_tab(ctx: Ctx):
     f = got.get("first") or {}
     ctx.check(f"the switch's names, got {f.get('switch')}", f.get("switch") == ["1 · Agents", "2 · Workflows", "3 · Map", "4 · Live"])  # 3.6.0.2 R52: four tabs
     ctx.check(f"the list open, no conversation, no dialog, got {f}", f.get("list") is True and f.get("conversation") is False and f.get("dialogs") == 0)
-    ctx.check(f"the five starters, got {f.get('starters')}", f.get("starters") == ["code", "media", "plan", "research", "review"])
+    ctx.check(f"the eight that ship with Halo (3.6.0.32: bug-fix, idea-check, test-first too), got {f.get('starters')}",
+              f.get("starters") == ["bug-fix", "code", "idea-check", "media", "plan", "research", "review", "test-first"])
     ctx.check(f"the empty form says how to start, got {f.get('empty')!r}", f.get("empty") == "Make your first workflow")
 
 
@@ -110,7 +111,7 @@ def test_try_it_step_by_step(ctx: Ctx):
     ctx.check(f"done, each step and its agent, got {got.get('state')} {got.get('steps')}",
               got.get("state") == "done" and got.get("steps") == [["1", "done", ["reviewer"]], ["2", "done", ["tester"]]])
     ctx.check(f"three checks, and why it stopped, got {got.get('checks')} {got.get('why')!r}",
-              got.get("checks") == 3 and got.get("why") == '3 rounds: at most 3 times: the check never said yes ("the tests pass")')
+              got.get("checks") == 3 and got.get("why") == '3 rounds: at most 3 times: tester never said yes to the check ("the tests pass")')
     ctx.check(f"the total and where it ran, got {got.get('total')!r}", "$0.0000" in (got.get("total") or "") and "throwaway copy of shop" in (got.get("total") or ""))
     ctx.check(f"drawn in view: seen, got {got.get('seen')}", got.get("seen") == [True])
 

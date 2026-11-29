@@ -160,7 +160,10 @@ preview of ONE new workflow of yours, drawn where the questions were (not in the
   does it (this project's or yours when there is one of that name, else the one that ships with Halo), it gets the task's title, its files and its check, and hands on the diff and the result of the
   check. A task with a check repeats until that check holds, at most 3 times; a task with no check runs once, and its
   line says so.
-- then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always).
+- then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always). When it
+  cannot be read, the preview's line says that the review and test steps are missing (3.6.0.32).
+- the agent that made the change says whether its check holds (the run's line names it: "coder said yes to the check
+  after round 2"); the review and test steps after it are in the report and send nothing back.
 - its line for every step: "Build the plan <name>: <its goal>. Read the plan first: <plan.md by its full path>", so
   each step's first request names the plan and tells the agent to read it first.
 - no new agent: each step names an agent (coder, reviewer, tester), and a run takes yours of that name when you have

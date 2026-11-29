@@ -662,7 +662,7 @@ def test_ships_with_halo_refusals_word_for_word(ctx: Ctx):
     ctx.check("halo agents new's help line", "one of yours: a copy of one that ships with Halo or of another agent, else a blank one"
               in flat(agents_cli.__doc__))
     ctx.check("halo workflows new's help line", "one of yours: a copy of one that ships with Halo (code, plan, review, research, "
-              "media)" in flat(workflows_cli.__doc__))
+              "media, test-first, bug-fix, idea-check)" in flat(workflows_cli.__doc__))  # 3.6.0.32 W: the eight
     from halo_harness.cli import GONE_VERBS
     from halo_harness.cli_commands import BY_NAME
     ctx.check(f"the blocks row, got {BY_NAME['blocks'].purpose!r}", BY_NAME["blocks"].purpose == "blocks are workflows now (halo workflows)")

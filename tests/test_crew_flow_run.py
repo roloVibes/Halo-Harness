@@ -127,6 +127,130 @@ def test_a_task_that_starts_with_a_dash_reaches_the_session_whole(ctx: Ctx):
         ctx.check(f"{task!r} reaches the session whole, got {got}", got == (FLOW, task))
 
 
+# --- 3.6.0.32 W ruling 2: the three workflows that ship with Halo since 3.6.0.32, each run through `halo workflows run`
+# (workflows_cli._run_here: a session on the fake provider, crew/runner_session.run_workflow, crew/runner.run, each agent
+# a child through agent/subagent.py) -- the path a person's run takes; the Workflows tab's Run it reaches the same
+# run_workflow. The stand-in answers every model request: a check (crew/runner_text.check_prompt) "no" until the round
+# the case says, every step its first line back. The worst case in model calls is COUNTED from the never-yes run.
+
+SHAPES = {"test-first": 8, "bug-fix": 8, "idea-check": 2}  # the worst case of each, in model calls (counted below)
+
+
+def _said(msg) -> str:
+    c = (msg or {}).get("content")
+    if isinstance(c, list):
+        return "\n".join(str(p.get("text") or "") for p in c if isinstance(p, dict))
+    return str(c or "")
+
+
+def _responder(seen: list, yes_at: int):
+    """Every request recorded as (system text, its last user text, model); a check says yes from check `yes_at` on (0: never)."""
+    from tests.helpers.mock_openai import _finish
+    from tests.helpers.session_rig import text_step
+    n = [0]
+
+    def respond(h, body):
+        msgs = (body or {}).get("messages") or []
+        system = "\n".join(_said(m) for m in msgs if m.get("role") == "system")
+        users = [_said(m) for m in msgs if m.get("role") == "user"]
+        ask = users[-1] if users else ""
+        seen.append((system, ask, (body or {}).get("model")))
+        if 'A check after the step "' in ask:
+            n[0] += 1
+            reply = "yes: it holds now" if yes_at and n[0] >= yes_at else "no: not yet"
+        else:
+            head = next((ln for ln in ask.splitlines() if ln.startswith("You are ")), "a step")
+            reply = f"done: {head[:80]}\nHanded on: what this step was asked for."
+        _finish(h, text_step(reply))
+    return respond
+
+
+def _who(system: str) -> str:
+    """Which shipped agent a request is for: its own instructions are its system text."""
+    from halo_harness.crew import store
+    for n in ("coder", "tester", "researcher", "reviewer"):
+        if str(store.load("agent", n, scope="starter")["instructions"])[:60] in system:
+            return n
+    return "?"
+
+
+def _shape_run(rig, name: str, yes_at: int) -> "tuple[int, str, list]":
+    from halo_harness.workflows_cli import cmd_workflows
+    from tests.helpers.mock_openai import SCENARIOS
+    from tests.test_crew_own_copy import _cli
+    seen: list = []
+    SCENARIOS["crew-try"] = _responder(seen, yes_at)
+    rc, out, _err = _cli(cmd_workflows, ["run", name, "Make the basket total apply the discount before tax."], rig.proj)
+    return rc, out, seen
+
+
+def _asked(seen: list) -> list:
+    """(agent, what it was asked: 'step <i> "<name>"' or 'check'), one per model request, in order."""
+    import re
+    out = []
+    for system, ask, _model in seen:
+        m = re.search(r'working on step (\d+) "([^"]+)"', ask)
+        out.append((_who(system), "check" if 'A check after the step "' in ask else (f'step {m.group(1)} "{m.group(2)}"' if m else "?")))
+    return out
+
+
+def _steps_of(name: str) -> list:
+    from halo_harness.crew import store
+    return store.load("workflow", name, scope="starter")["steps"]
+
+
+@test
+def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(ctx: Ctx):
+    """Test first and Bug fix (ruling 2): the steps in order, each agent asked what its step says; the check, asked of the
+    coder, says no then yes: the loop ends at that round and the receipt names the coder; a check that never says yes
+    stops after 3 rounds with its plain line, and the tester's step (when: always) still runs; the worst case counted."""
+    from tests.helpers.crew_rig import CrewRig
+    for name, (one, two, three) in (("test-first", ("coder", "coder", "tester")), ("bug-fix", ("tester", "coder", "tester"))):
+        steps = _steps_of(name)
+        s = [f'step {i} "{st["name"]}"' for i, st in enumerate(steps, 1)]
+        with CrewRig() as rig:
+            rc, out, seen = _shape_run(rig, name, yes_at=2)
+            got = _asked(seen)
+            want = [(one, s[0]), (two, s[1]), (two, "check"), (two, s[1]), (two, "check"), (three, s[2])]
+            ctx.check(f"{name}: the steps in order, the check asked of {two} (no, then yes), got {got}\n{out[-800:]}", got == want)
+            for (_sys, ask, _m), (_who_, what) in zip(seen, got):
+                if what.startswith("step "):
+                    st = steps[int(what.split()[1]) - 1]
+                    ctx.check(f"{name}: {what} is asked what it says (gets, hands), got {ask[:400]!r}",
+                              f"Hand on {st['hands']}: end your reply with it, plainly." in ask and (st["gets"] in ask))
+            ctx.check(f"{name}: round 2 is told the check said no, got {seen[3][1][:500] if len(seen) > 3 else seen!r}",
+                      len(seen) > 3 and f'Round 2: after the last round the check "{steps[1]["repeat"]["until"]}" said no.' in seen[3][1])
+            ctx.check(f"{name}: done, the loop ended at round 2 and the receipt names who answered, got {rc} {out[:900]!r}",
+                      rc == 0 and f"2 round(s), {two} said yes to the check after round 2" in out
+                      and f"step 3 {steps[2]['name']}: done · {three}" in out)
+        with CrewRig() as rig:
+            rc, out, seen = _shape_run(rig, name, yes_at=0)
+            got = _asked(seen)
+            ctx.check(f"{name}: a check that never says yes stops after 3 rounds with its line, the tester after it, got {got}\n{out[:900]}",
+                      rc == 0 and [w for _a, w in got].count("check") == 3 and got[-1] == (three, s[2])
+                      and f'3 round(s), at most 3 times: {two} never said yes to the check ("{steps[1]["repeat"]["until"]}")' in out
+                      and f"step 3 {steps[2]['name']}: done · {three}" in out)
+            ctx.check(f"{name}: its worst case is {SHAPES[name]} model calls, counted from the run: {len(seen)}", len(seen) == SHAPES[name])
+
+
+@test
+def test_idea_check_looks_then_gives_a_verdict_in_two_calls(ctx: Ctx):
+    """Idea check (ruling 2): the researcher looks (the repo, then the web, with sources), the reviewer gets what it
+    found and is asked for a verdict that starts with go, needs clarification or stop; no check, so 2 calls at most."""
+    from tests.helpers.crew_rig import CrewRig
+    steps = _steps_of("idea-check")
+    with CrewRig() as rig:
+        rc, out, seen = _shape_run(rig, "idea-check", yes_at=0)
+        got = _asked(seen)
+        ctx.check(f"researcher, then reviewer, got {got}\n{out[-600:]}",
+                  got == [("researcher", f'step 1 "{steps[0]["name"]}"'), ("reviewer", f'step 2 "{steps[1]["name"]}"')])
+        ctx.check(f"the reviewer gets what the researcher handed on, got {seen[-1][1][:600] if seen else seen!r}",
+                  len(seen) == 2 and "What the step before handed on:\ndone: You are researcher" in seen[1][1]
+                  and "starts with go, needs clarification or stop" in seen[1][1])
+        ctx.check(f"done, its worst case is {SHAPES['idea-check']} model calls, counted: {len(seen)}",
+                  rc == 0 and len(seen) == SHAPES["idea-check"])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

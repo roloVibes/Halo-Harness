@@ -1,0 +1,17 @@
+# Ships with Halo (3.6.0.32): read-only; Copy makes yours.
+format: workflow/1
+name: idea-check
+for: The researcher looks at what exists already, in the repo and then on the web, and at what the idea would take, with
+  sources; then the reviewer gives a verdict, go, needs clarification or stop, with one line per reason. Pick it before
+  you build something, to learn whether it is worth building.
+steps:
+- name: Look
+  agents:
+  - researcher
+  gets: the idea
+  hands: what exists already (in the repo, then on the web), what it would take, and the sources
+- name: Verdict
+  agents:
+  - reviewer
+  gets: what the researcher found
+  hands: 'the verdict: a reply that starts with go, needs clarification or stop, then one line per reason'

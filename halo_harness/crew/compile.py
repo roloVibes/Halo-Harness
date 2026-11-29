@@ -227,6 +227,10 @@ def for_session(flag: Optional[str], *, cwd=None, state_dir=None) -> "tuple[Opti
     if not c.problems:
         return c, told
     lines = problem_lines(c)
+    gone = "" if store.is_auto(name) else store.dangling_line(store.load("map", name, cwd=cwd, state_dir=state_dir) or {},
+                                                             cwd=cwd, state_dir=state_dir)
+    if gone:  # 3.6.0.32 W ruling 6: a box naming an agent or a workflow no file answers: the one line, last
+        lines.append(f"  {gone}")
     if store.is_auto(name):
         return None, told + [lines[0].replace("runs on Auto (the default)", "runs as with no map")] + lines[1:]
     lines = told + lines

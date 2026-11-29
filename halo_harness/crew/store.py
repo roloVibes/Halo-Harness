@@ -347,6 +347,15 @@ def from_note(raw: dict) -> str:
     return got.strip() if isinstance(got, str) else ""
 
 
+OWN_COPY_LINE = "own_copy: true makes no copy: a run changes the files of the folder it runs in."
+
+
+def own_copy_line(raw) -> str:
+    """3.6.0.32 W ruling 5: no run makes a copy (the planner's words, docs/PLANNER.md): the one line Halo shows beside a
+    workflow whose file says `own_copy: true` (his file is never rewritten for it), else ""."""
+    return OWN_COPY_LINE if isinstance(raw, dict) and raw.get("own_copy") is True else ""
+
+
 def missing_agents(raw: dict, *, cwd=None, state_dir=None) -> "list[str]":
     """The agents a map's main or boxes name that no file answers any more (a disabled pack's, a deleted file)."""
     names: list = []
@@ -358,13 +367,30 @@ def missing_agents(raw: dict, *, cwd=None, state_dir=None) -> "list[str]":
     return [n for n in names if find("agent", n, cwd=cwd, state_dir=state_dir) is None]
 
 
+def missing_workflows(raw: dict, *, cwd=None, state_dir=None) -> "list[str]":
+    """3.6.0.32 W ruling 6: the workflows a map's boxes name that no file answers any more (deleted, renamed, a pack's)."""
+    names: list = []
+    for b in raw.get("boxes") or []:
+        n = b.get("workflow") if isinstance(b, dict) else None
+        if isinstance(n, str) and n and n not in names:
+            names.append(n)
+    return [n for n in names if find("workflow", n, cwd=cwd, state_dir=state_dir) is None]
+
+
+def _named(kind: str, names: list) -> str:
+    return f"{kind}{'' if len(names) == 1 else 's'} {', '.join(names)}"
+
+
 def dangling_line(raw: dict, *, cwd=None, state_dir=None) -> str:
-    """One line when map `raw` names an agent that no longer exists (3.6.0.0 R5d: say after a pack is disabled), ""."""
+    """One line when map `raw` names an agent (3.6.0.0 R5d: say after a pack is disabled) or a workflow (3.6.0.32 W)
+    that no longer exists, ""."""
     gone = missing_agents(raw, cwd=cwd, state_dir=state_dir)
-    if not gone:
+    flows = missing_workflows(raw, cwd=cwd, state_dir=state_dir)
+    if not gone and not flows:
         return ""
     src = from_note(raw)
     why = (f" (a copy of {src.split(' ', 1)[1]}: is that pack still enabled? halo pack list)" if src.startswith("pack ")
            else f" (a copy of {src})" if src else "")
-    return (f"map {raw.get('name')} names {'agent' if len(gone) == 1 else 'agents'} {', '.join(gone)}, which no longer "
-            f"{'exists' if len(gone) == 1 else 'exist'}{why}: its boxes for them do nothing")
+    what = " and ".join(_named(k, n) for k, n in (("agent", gone), ("workflow", flows)) if n)
+    return (f"map {raw.get('name')} names {what}, which no longer "
+            f"{'exists' if len(gone) + len(flows) == 1 else 'exist'}{why}: its boxes for them do nothing")

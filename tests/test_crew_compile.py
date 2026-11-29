@@ -285,6 +285,36 @@ def test_the_compile_main_handoffs_chains_specs_cap(ctx: Ctx):
 
 
 @test
+def test_a_session_on_a_map_whose_workflow_is_gone_ends_its_lines_with_the_one_line(ctx: Ctx):
+    """3.6.0.32 W ruling 6: a RUN of a map whose box names a workflow no file answers (deleted, renamed): the session
+    neither raises nor skips the box in silence -- it runs on Auto, and the lines it prints end with the map's one line
+    (crew/store.py dangling_line, the line `halo maps list` and `halo doctor` show)."""
+    import contextlib
+    import io
+    from halo_harness.crew.compile import for_session
+    with S.home("crew-gone-flow-") as (root, state):
+        (state / "crew" / "maps").mkdir(parents=True)
+        (state / "crew" / "maps" / "gone-flow.yaml").write_text(
+            "format: map/1\nname: gone-flow\nboxes:\n- {id: w, workflow: my-gone}\n- {id: c, agent: coder}\n"
+            "lines:\n- {from: main, to: w, when: always}\n- {from: main, to: c}\n", encoding="utf-8")
+        one = "  map gone-flow names workflow my-gone, which no longer exists: its boxes for them do nothing"
+        got, lines = for_session("gone-flow", cwd=root)
+        ctx.check(f"Auto instead, the box's problem said, and the one line last, got {getattr(got, 'name', None)} {lines}",
+                  getattr(got, "name", None) == "auto" and "no workflow named my-gone" in "\n".join(lines) and lines[-1] == one)
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                s = _session(root, {"map": "gone-flow"})
+            s.close_runtimes()
+            raised = ""
+        except Exception as e:  # the run must never raise for it
+            raised = f"{type(e).__name__}: {e}"
+        said = [ln for ln in err.getvalue().splitlines() if ln.strip()]
+        ctx.check(f"the session starts and says it, the one line last of the map's lines, got {raised!r} {said}",
+                  not raised and one in said and said[said.index(one) - 1].strip().startswith("box w: no workflow named my-gone"))
+
+
+@test
 def test_a_map_with_a_problem_runs_the_session_on_the_starter_map(ctx: Ctx):
     from halo_harness.crew.compile import for_session
     from halo_harness.theme import set_config_value

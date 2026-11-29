@@ -133,12 +133,14 @@ def offer(w: dict, name: str, st: dict, cwd, state_dir) -> dict:
         return {"error": res["text"]}
     rows += res["rows"]
     tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
-    for s in [_step(t) for t in tasks] + _review(cwd, state_dir):
+    review = _review(cwd, state_dir)
+    for s in [_step(t) for t in tasks] + review:
         res = tools.run("step_add", {"workflow": wf, "step": s}, ctx)
         if not res["rows"]:
             return {"error": res["text"]}
         if "repeat" not in s and s.get("agents") == ["coder"]:
             res["rows"][0]["summary"] += W.SETUP_ONCE
         rows += res["rows"]
-    line = W.SETUP_LINE.format(workflow=wf, n=len(tasks), usd=MAX_USD)
+    # 3.6.0.32 W ruling 6: the shipped review not read (renamed, missing): its line says the two steps are missing
+    line = (W.SETUP_LINE if review else W.SETUP_NO_REVIEW).format(workflow=wf, n=len(tasks), usd=MAX_USD)
     return {"rows": rows, "changes": public(rows), "line": line, "workflow": wf}
