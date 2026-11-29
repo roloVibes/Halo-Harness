@@ -17,6 +17,66 @@ a fake server or a fake client, and no real run of it is recorded for the releas
 
 ### Workflows and the planner
 
+- **`docs/STUDIO-workflows.md:109-110`**
+  - Was: "Every run says three things apart, wherever its end is shown (the receipt, the Workflow tool's result, Run
+    it's notification, Live's row, the Try it record, the Map's box, `halo workflows run`):"
+  - Now: "Every run says three things apart, in the same words wherever its end is shown (the receipt's first line,
+    the last line `halo workflows run` prints, the Workflow tool's result, Run it's notification, Live's row, the Try
+    it record, the Map's box, and the last line of the workflow's own lane in the Feed)", with the words themselves,
+    and: "No view says `failed` for a run that ran to its end; only a success is drawn done (green)."
+  - The evidence: in a real run on 3.6.0.32 the Feed ended a run that ran to its end with `failed`, while its
+    receipt said `ran to its end`. The views did not say the same words.
+  - Corrected in 3.6.0.33 (2026-11-29), with the views themselves.
+- **`docs/STUDIO-workflows.md:115-116`**
+  - Was: "`not known` (the check was never answered, its answer was neither a yes nor a no, or the step never reached
+    it)"
+  - Now: "`not known` (the check was never answered, its answer was neither a yes nor a no, the step never reached it,
+    or its check could not run: see below)", with a paragraph "A check that could not run".
+  - The evidence: in a real run on 3.6.0.32 a tester whose test commands were all refused answered no, and the
+    receipt read `task: not met`; the files passed their tests when a person ran them. A refusal alone does not
+    show that the work failed.
+  - Corrected in 3.6.0.33 (2026-11-29), with the receipt itself.
+- **`docs/STUDIO-workflows.md:118-119`**
+  - Was: "`self-reported` (the step's own agent answered its check: the only kind a workflow has today)"
+  - Now: "`self-reported` (an agent of the workflow answered the check: its own assessment, the only kind a workflow
+    has today)", with a paragraph "One model is one assessment".
+  - The evidence: in every real run each agent ran on one model; a second agent on the same model gives a second
+    assessment, not independent evidence.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/STUDIO-workflows.md:126-127`**
+  - Was: "so it is the checks (the builder's, and the tester's own) that say whether the task was done."
+  - Now: "so whether the task was done rests on the checks' answers (the builder's, and the tester's own: each an
+    assessment by the agent that gave it)."
+  - The evidence: an agent's answer is that agent's assessment; no run has a check that is not an agent's word.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/STUDIO-workflows.md:135-137`** and **`docs/COMMANDS-workflows.md:30-31`**
+  - Was: the exit codes of `halo workflows run` in two different sentences (one of them left out "or could not
+    start" for code 1).
+  - Now: one list of the four codes, word for word the same on both pages and in `halo workflows run --help`; the
+    sentence for 2 names a check that could not run.
+  - The evidence: three places held three wordings; no real run had recorded an exit code.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/STUDIO-workflows.md`, beside the list of what command consent never lifts (after line 157)**
+  - Was: the list alone, which read as if each item had been shown.
+  - Now: added, nothing removed: a command under consent can itself change files, so a refused Edit does not mean
+    the file stayed as it was; and which item was run for real (an Edit refused under consent in a home at
+    `default`, on 3.6.0.32) and which are tested on stand-ins only (every other item).
+  - The evidence: one item run for real; the others tests with stand-ins only.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/PLANNER.md:204`**
+  - Was: the two readers named with no word on what they are.
+  - Now: added: "The two readers are two calls on the plan's own model, each without the other's answer: two
+    assessments by one model, never a second kind of proof."
+  - The evidence: in the real runs both readers ran on the plan's own model.
+  - Corrected in 3.6.0.33 (2026-11-29), with the planner's own line in Studio.
+- **`docs/PLANNER.md:228-229`**
+  - Was: "says **ready** when there was at least one review, every objection is ruled, the plan lacks nothing and no
+    review you pressed is running or stopped; otherwise it says what is still open."
+  - Now: "... no section of the plan is missing ..."; a ready line says "the plan lacks nothing" only while no
+    question is open, and names the questions still open otherwise.
+  - The evidence: in real runs the ready line said "the plan lacks nothing" with one and with two questions open.
+  - Corrected in 3.6.0.33 (2026-11-29), with the ready line itself.
+
 ### The README
 
 - **`README.md:87-88`**
