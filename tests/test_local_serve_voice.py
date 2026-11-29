@@ -64,8 +64,11 @@ def test_serve_stt_registers_the_server_and_the_entry(ctx: Ctx):
         put(h.models, "faster-whisper:base.en")
         code, out = _local("serve", "--stt", SMALL, "--device", "cpu")
         ctx.check(f"serving, got {code} {out!r}", code == 0 and f"serving {SMALL} (stt) on http://127.0.0.1:" in out)
-        ctx.check("the device line first", out.splitlines()[0].startswith(f"{SMALL} on the CPU: 0.9 GB RAM, the GPU keeps "
-                                                                          "its ") and "(--device cpu)" in out.splitlines()[0])
+        # 3.6.0.33: the message says the line it got. This check failed once on Windows CI (run 46318054648) with
+        # nothing to read: was the GPU part missing, or another line first? Instrumentation, not a fix.
+        first = (out.splitlines() or [""])[0]
+        ctx.check(f"the device line first, got {first!r}", first.startswith(f"{SMALL} on the CPU: 0.9 GB RAM, the GPU keeps "
+                                                                           "its ") and "(--device cpu)" in first)
         rows = json.loads((h.state / "run" / "local-servers.json").read_text(encoding="utf-8"))
         row = next((r for r in rows if r.get("id") == "stt"), {})
         ctx.check(f"the registry row, got {row}", row.get("kind") == "voice-stt" and row.get("device") == "cpu"
