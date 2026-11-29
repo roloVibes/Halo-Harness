@@ -1212,6 +1212,9 @@ class Decision:
     # headless.py/output.py surface as `permission_denials` in the json
     # result (D6: an `ask` outcome in print mode -> deny + this).
     permission_denial: Optional[dict] = None
+    # 3.6.0.32 R: True only for an ask the mode table made (no rule matched: the agent's own careful mode asked), so
+    # crew/run_consent.py can tell it from an explicit ask rule; every other decision leaves it False.
+    mode_ask: bool = False
 
 
 def _str_field(tool_input, key: str) -> str:
@@ -2352,9 +2355,9 @@ class PermissionEngine:
                 reason = f"mode {self.mode!r} would ask for this {tool_name} call ({category})"
                 denial = {"tool_name": tool_name, "tool_input": tool_input, "reason": reason, "suggested_rule": suggestion}
                 return Decision("deny", reason + " -- no interactive prompt in print mode", source="mode",
-                                 suggested_rule=suggestion, permission_denial=denial)
+                                 suggested_rule=suggestion, permission_denial=denial, mode_ask=True)
             reason = f"mode {self.mode!r} {action}s {category} calls (no explicit rule matched)"
-            return Decision(action, reason, source="mode", suggested_rule=suggestion)
+            return Decision(action, reason, source="mode", suggested_rule=suggestion, mode_ask=True)
         reason = f"mode {self.mode!r} {action}s {category} calls (no explicit rule matched)"
         return Decision(action, reason, source="mode")
 

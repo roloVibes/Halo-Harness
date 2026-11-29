@@ -7,11 +7,14 @@ import { api, ApiError } from "../../../lib/api";
 import { isOwnerRefusal } from "../../../lib/ownerTab";
 import { createStore, useStore } from "../../../lib/store";
 import { openInLive } from "../../session/store";
-import { RUN_PATH, canRun, runBody } from "./runWords";
+import { RUN_PATH, asksPath, canRun, runBody, toggled } from "./runWords";
 
-export type RunForm = { at: string; name: string; text: string; busy: boolean; sid: string; error: string; folder: string };
+/** `asks`: the workflow's agents that ask before commands (a tick each, read before the form opens so nothing moves);
+ *  `allow`: the ticked ones (none when it opens: consent is off by default). */
+export type RunForm = { at: string; name: string; text: string; busy: boolean; sid: string; error: string; folder: string;
+                        asks: string[]; allow: string[] };
 
-export const runForm = createStore<RunForm>({ at: "", name: "", text: "", busy: false, sid: "", error: "", folder: "" });
+export const runForm = createStore<RunForm>({ at: "", name: "", text: "", busy: false, sid: "", error: "", folder: "", asks: [], allow: [] });
 
 export function useRunForm<S>(select: (s: RunForm) => S): S {
   return useStore(runForm, select);
@@ -33,8 +36,13 @@ export const keyOf = (where: string, name: string): string => `${where}:${name}`
 
 /** Run it pressed: this view's form opens in place (another open form closes). */
 export async function openRun(where: string, name: string): Promise<void> {
-  await loadFolder();
-  runForm.update(() => ({ at: keyOf(where, name), name, text: "", busy: false, sid: "", error: "" }));
+  const [, asks] = await Promise.all([loadFolder(), api.get<{ asks?: string[] }>(asksPath(name)).then((r) => r.asks || [], () => [])]);
+  runForm.update(() => ({ at: keyOf(where, name), name, text: "", busy: false, sid: "", error: "", asks, allow: [] }));
+}
+
+/** A tick pressed (3.6.0.32 R). */
+export function toggleAllow(agent: string): void {
+  runForm.update((s) => ({ allow: toggled(s.asks, s.allow, agent) }));
 }
 
 export function setRunText(text: string): void {
@@ -50,7 +58,7 @@ export async function startRun(): Promise<void> {
   if (!s.at || !canRun(s.text, s.busy)) return;
   runForm.update(() => ({ busy: true, error: "" }));
   try {
-    const r = await api.post<{ session_id: string }>(RUN_PATH, runBody(s.name, s.text));
+    const r = await api.post<{ session_id: string }>(RUN_PATH, runBody(s.name, s.text, s.allow));
     runForm.update(() => ({ busy: false, sid: String(r.session_id || "") }));
   } catch (e) {
     const said = e instanceof ApiError ? e.message : String(e);

@@ -68,7 +68,7 @@ out.can = [M.canRun('', false), M.canRun('  ', false), M.canRun('x', true), M.ca
               offers[4:] == [{"show": True, "off": "step 1 names an agent that does not exist: ghost"}])
     ctx.check(f"the rows a view lists, got {got.get('runnable')}", got.get("runnable") == ["doc-review--review-docs", "mine", "here", "broken"])
     ctx.check(f"POST crew/run's body, the task trimmed, got {got.get('body')}",
-              got.get("body") == {"name": "doc-review--review-docs", "task": "Review docs/a.md"})
+              got.get("body") == {"name": "doc-review--review-docs", "task": "Review docs/a.md", "allow_commands": []})
     ctx.check(f"Run is on only with a task and nothing under way, got {got.get('can')}", got.get("can") == [False, False, False, True])
 
 
@@ -108,6 +108,39 @@ console.log(JSON.stringify([d([], {}), d([{id: "main"}], {main: 107}), d([{id: "
               "useHeld<G>(held, map, fresh, drawnAll(fresh.boxes, heights))" in read(SRC / "routes" / "agents" / "LiveDraw.tsx"))
     ctx.check("Session's Live drawer the same",
               "drawnAll(live.boxes, heights))" in read(SRC / "routes" / "session" / "MapDown.tsx"))
+
+
+@test
+def test_run_its_ticks_are_off_say_what_they_do_and_send_the_list(ctx: Ctx):
+    """Package R ruling 6: the form offers one tick per agent that asks before commands (GET crew/run-asks, read before
+    the form opens: nothing moves), all off, and one line of what a tick means; Run sends exactly the ticked list.
+    Wrong builds caught: a tick on by default, a list sent with an unticked agent, a line that calls the folder a
+    boundary or a sandbox."""
+    got = node("""
+out.line = M.CONSENT_LINE; out.label = M.tickLabel('coder'); out.path = M.asksPath('plan-x');
+out.none = M.runBody('plan-x', ' go ');
+out.one = M.runBody('plan-x', 'go', M.toggled(['coder', 'tester'], [], 'coder'));
+out.both = M.toggled(['coder', 'tester'], ['tester'], 'coder');
+out.off = M.toggled(['coder', 'tester'], ['coder', 'tester'], 'coder');
+""")
+    ctx.check(f"the line, word for word, got {got.get('line')!r}", got.get("line") ==
+              "A tick lets that agent run its commands without asking you, in this run only. A command can reach outside the folder it runs in.")
+    ctx.check(f"the tick's words and the route, got {got.get('label')!r} {got.get('path')!r}",
+              got.get("label") == "coder runs commands without asking" and got.get("path") == "crew/run-asks/plan-x")
+    ctx.check(f"nothing ticked: an empty list; one ticked: that one; in the form's order; untick: out; got "
+              f"{got.get('none')} {got.get('one')} {got.get('both')} {got.get('off')}",
+              got.get("none") == {"name": "plan-x", "task": "go", "allow_commands": []}
+              and got.get("one") == {"name": "plan-x", "task": "go", "allow_commands": ["coder"]}
+              and got.get("both") == ["coder", "tester"] and got.get("off") == ["tester"])
+    low = str(got.get("line") or "").lower()
+    ctx.check("the line never calls the folder a boundary or a sandbox", "boundary" not in low and "sandbox" not in low)
+    store, form = (FLOWS / "runFlowStore.ts").read_text(encoding="utf-8"), (FLOWS / "RunFlow.tsx").read_text(encoding="utf-8")
+    body = store[store.index("export async function openRun"):store.index("export function toggleAllow")]
+    ctx.check("the ticks are read before the form opens, and it opens with none ticked",
+              "await Promise.all([loadFolder(), api.get" in body and "asks, allow: [] }" in body)
+    ctx.check("Run posts the ticked list; the form draws a tick per agent and the one line",
+              "runBody(s.name, s.text, s.allow)" in store and 'checked={s.allow.includes(a)}' in form
+              and "{CONSENT_LINE}" in form and "s.asks.map(" in form)
 
 
 @test

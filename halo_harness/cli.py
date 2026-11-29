@@ -116,6 +116,8 @@ _REAL_FLAGS = [
     # Halo 3.6.0.6 P: with --headless, run this crew workflow by name on the task first (Studio's Run it; crew/flow_run.py).
     (["--run-workflow"], dict(dest="run_workflow", default=None, metavar="NAME")),
     (["--workflow-task"], dict(dest="workflow_task", default=None, metavar="TEXT")),
+    # 3.6.0.32 R: Run it's ticks -- the workflow's agents that may run commands without asking, for this run only.
+    (["--workflow-allow-commands"], dict(dest="workflow_allow_commands", default=None, metavar="AGENTS")),
     # Halo 2.0.3.1 (clipboard image paste): `-p`'s own way to attach an
     # image to the one turn it sends, Claude Code stream-json parity for
     # a plain `-p`/`--input-format text` run -- repeatable (several

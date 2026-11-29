@@ -32,8 +32,12 @@ def pump(session, data: dict, out) -> None:
     session._busy.set()  # noqa: SLF001  (as /compact's pump: Studio and the terminal see the session busy)
     out(session.status_event())
     try:
+        from halo_harness.crew.run_consent import Consent, split
+        allow = split(data.get("allow"))  # R: Studio's Run it ticks, from the session's argv; in this run's memory only
         run = W._for_run(runtime, name, SimpleNamespace(tool_use_id=""), {})  # noqa: SLF001  the tool's own group
-        got = flow_door.run(run, name, task, cwd=getattr(session, "cwd", None), spawn=W.SPAWN)
+        got = flow_door.run(run, name, task, cwd=getattr(session, "cwd", None), spawn=W.SPAWN,
+                            consent=Consent(allow) if allow else None,
+                            first=lambda line: out(events.notification(line, level="info")))
         if got is None:
             out(events.notification(f"no workflow named {name} that a session runs (yours, this project's or an "
                                     "enabled pack's)", level="error"))

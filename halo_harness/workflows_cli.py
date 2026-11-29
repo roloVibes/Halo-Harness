@@ -9,8 +9,11 @@ of squares before).
     halo workflows copy <name> [--as <new>]     your own copy of one (one that ships with Halo, a pack's, the project's), to edit
     halo workflows edit <name>                  your $VISUAL / $EDITOR on your file; else Studio, Agents -> 2 · Workflows
     halo workflows try <name> "<request>"       runs it on a throwaway copy of this repo, step by step
-    halo workflows run <name> "<request>"       runs it here, for real, on the step runner (each step's agents as
-                                                children of a session on your default model); exits 0 for a
+    halo workflows run <name> "<request>" [--allow-commands AGENTS]
+                                                runs it here, for real, on the step runner (each step's agents as
+                                                children of a session on your default model); --allow-commands
+                                                coder,tester lets those agents of this workflow run commands
+                                                without asking, for this run only (off by default); exits 0 for a
                                                 success, 1 when it did not run to its end, 2 when it ran to its end
                                                 and its task was not met or is not known, 3 when its task was met (or
                                                 it has no check) but a refused call blocked a step
@@ -50,6 +53,11 @@ def _parser() -> argparse.ArgumentParser:
         sp = sub.add_parser(verb, help=f"run it {what}", epilog=EXIT_CODES if verb == "run" else None)
         sp.add_argument("name")
         sp.add_argument("request")
+        if verb == "run":  # 3.6.0.32 R: command consent for this one run (crew/run_consent.py); off by default
+            sp.add_argument("--allow-commands", dest="allow_commands", default=None, metavar="AGENTS",
+                            help="these agents of this workflow (comma-separated) run commands without asking you, in "
+                                 "this run only; a deny rule, an ask rule of yours and everything else still hold, and "
+                                 "a command can reach outside the folder it runs in")
     return p
 
 
@@ -73,12 +81,14 @@ def _load(name: str, cwd: Path, verb: str):
     return wf, {n: store.clean(a) for n, a in agents.items()}
 
 
-def _run_here(wf: dict, request: str, cwd: Path) -> int:
+def _run_here(wf: dict, request: str, cwd: Path, allow=()) -> int:
     from halo_harness import headless
+    from halo_harness.crew.run_consent import Consent
     from halo_harness.crew.runner_session import run_workflow
     session = headless.build_session(cwd=cwd, print_mode=True, cli_flags={}).session
     try:
-        res, text = run_workflow(session.agent_runtime, wf, request, cwd=cwd, tool_id="cli")
+        res, text = run_workflow(session.agent_runtime, wf, request, cwd=cwd, tool_id="cli",
+                                 consent=Consent(allow) if allow else None, first=lambda line: print(line, flush=True))
     finally:
         session.close_runtimes()
     print(text)
@@ -108,7 +118,13 @@ def cmd_workflows(argv) -> int:
     if wf is None:
         return 1
     if args.cmd == "run":
-        return _run_here(wf, args.request, cwd)
+        from halo_harness.crew import run_consent
+        allow = run_consent.split(getattr(args, "allow_commands", None))
+        bad = run_consent.problems(allow, wf, agents)
+        if bad:  # before anything runs
+            print(f"halo workflows run: --allow-commands: {bad[0]}", file=sys.stderr)
+            return 1
+        return _run_here(wf, args.request, cwd, allow)
     from halo_harness.crew import trial_flow
     print(f"Trying {args.name} on a throwaway copy, step by step...")
     return P.say_try(P.wait_try(trial_flow.start_flow(wf, agents, args.request, cwd=cwd)))

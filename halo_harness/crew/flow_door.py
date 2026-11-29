@@ -94,7 +94,8 @@ def listing(cwd=None, lineup=None, state_dir=None) -> list:
     return out
 
 
-def run(runtime, name: str, task: str, *, cwd, tool_id: str = "", files=(), spawn=None) -> "Optional[tuple]":
+def run(runtime, name: str, task: str, *, cwd, tool_id: str = "", files=(), spawn=None, consent=None,
+        first=None) -> "Optional[tuple]":
     """(text, is_error) when `name` is a crew workflow, else None (the squares take it). On a map (any depth: frames
     only, never routing) the run is one hand-off from the REAL caller's box to `workflow:{W}`, its steps' `map_step`
     frames keyed to it and each step's child tagged; its end is sent in a finally (3.6.0.2 R48, R13)."""
@@ -108,14 +109,16 @@ def run(runtime, name: str, task: str, *, cwd, tool_id: str = "", files=(), spaw
     body = {k: v for k, v in wf.items() if not str(k).startswith("_")}
     mc = control(runtime)
     if mc is None:
-        res, text = run_workflow(runtime, body, task, cwd=cwd, tool_id=tool_id, files=files, spawn=spawn)
+        res, text = run_workflow(runtime, body, task, cwd=cwd, tool_id=tool_id, files=files, spawn=spawn,
+                                 consent=consent, first=first)
         return (f"{said}\n{text}" if said else text), not res.success  # R: an error unless it is a success
     w, by = str(body.get("name") or name), map_events.caller_box(runtime)
     h, why, bad = {"box": "workflow:" + w, "name": w, "kind": "workflow"}, f"named by {by}", True
     t0 = map_events.hop(runtime, mc, h, why, task, "start", workflow=w)["t"]
     try:
         res, text = run_workflow(runtime, body, task, cwd=cwd, tool_id=tool_id, files=files, spawn=spawn,
-                                 emit=map_events.step_emit(runtime, mc, h["box"], w), crew=(mc, by))
+                                 emit=map_events.step_emit(runtime, mc, h["box"], w), crew=(mc, by), consent=consent,
+                                 first=first)
         bad = not res.success  # R: never drawn as done unless it is a success (crew/run_truth.py)
         return (f"{said}\n{text}" if said else text), bad
     finally:

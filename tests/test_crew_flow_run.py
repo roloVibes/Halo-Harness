@@ -17,6 +17,7 @@ Run: python -m tests.test_crew_flow_run
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -383,6 +384,296 @@ def test_mains_own_agent_call_is_still_routed_by_its_words(ctx: Ctx):
     ctx.check(f"the session's runtime names no agent, its copy does: {rt.named_agent!r} {named.named_agent!r}",
               rt.named_agent is None and named.named_agent == "coder")
 
+
+
+# --- package R rulings 6 to 9: command consent for one run, off by default. The session's own mode is auto (the
+# owner's boxes run auto), so an ask comes only from the agent's careful mode (ask-commands) -- what consent lifts.
+# Every command a test lets an agent run is `echo ... > <file>` inside the rig's scratch project.
+
+TWO = {"format": "workflow/1", "name": "plan-two", "for": "Build, then test.", "steps": [
+    {"name": "Build", "agents": ["coder"], "gets": "the task", "hands": "what it changed"},
+    {"name": "Test", "agents": ["tester"], "gets": "what it changed", "hands": "failures"}]}
+
+
+def auto_home(rig, **extra) -> None:
+    import json as _json
+    cfg = _json.loads((rig.state / "config.json").read_text(encoding="utf-8"))
+    cfg.update(permission_mode="auto", **extra)
+    (rig.state / "config.json").write_text(_json.dumps(cfg), encoding="utf-8")
+
+
+def _turns(seen: list, helper: bool = False):
+    """coder: (with `helper`: an Agent call to a general-purpose helper first, which calls Bash for helper.txt) Bash for
+    coder.txt, then its reply; tester: Bash for tester.txt, then its reply; a check: yes. Recorded as in _commander."""
+    from tests.helpers.mock_openai import _finish
+    from tests.helpers.session_rig import text_step, tool_step
+
+    def respond(h, body):
+        msgs = (body or {}).get("messages") or []
+        users = [_said(m) for m in msgs if m.get("role") == "user"]
+        ask = users[-1] if users else ""
+        tools = [m for m in msgs if m.get("role") == "tool"]
+        seen.append(("\n".join(_said(m) for m in msgs if m.get("role") == "system"), ask, msgs[-1].get("role") if msgs else "",
+                     _said(msgs[-1]) if msgs else ""))
+        cid = f"call_k{len(seen)}"
+        if "HELPER:" in ask:
+            _finish(h, text_step("helper done") if tools else tool_step(("Bash", {"command": "echo h > helper.txt", "description": "h"}, cid)))
+        elif 'A check after the step "' in ask:
+            _finish(h, text_step("yes: it holds"))
+        else:
+            who = "tester" if "You are tester" in ask else "coder"
+            plan = ([("Agent", {"subagent_type": "general-purpose", "description": "a helper", "prompt": "HELPER: make helper.txt"})]
+                    if helper and who == "coder" else []) + [("Bash", {"command": f"echo made > {who}.txt", "description": "make"})]
+            if len(tools) < len(plan):
+                n, a = plan[len(tools)]
+                _finish(h, tool_step((n, a, cid)))
+            else:
+                _finish(h, text_step("done: I made the change.\nHanded on: what it changed."))
+    return respond
+
+
+def run_cli(rig, wf: dict, *argv, helper: bool = False):
+    from halo_harness.workflows_cli import cmd_workflows
+    from tests.helpers.mock_openai import SCENARIOS
+    from tests.test_crew_own_copy import _cli
+    put(rig, "workflow", wf)
+    seen: list = []
+    SCENARIOS["crew-try"] = _turns(seen, helper=helper)
+    rc, out, err = _cli(cmd_workflows, ["run", wf["name"], "Build the plan.", *argv], rig.proj)
+    return rc, out, err, seen
+
+
+@test
+def test_consent_lets_the_named_agent_run_its_commands_and_no_other(ctx: Ctx):
+    """Rulings 6, 7, 9 through `halo workflows run plan-two ... --allow-commands coder`: before the first step one line
+    says who has consent and whose asks will be refused; the coder's command really runs (its file is made) and its
+    step line counts it under consent; the tester's command in the SAME run is refused and blocking (exit 3). Wrong
+    builds caught: consent for every agent of the run, a wider mode given to the run, no line before step 1."""
+    from tests.helpers.crew_rig import CrewRig
+    with CrewRig() as rig:
+        auto_home(rig)
+        rc, out, err, seen = run_cli(rig, TWO, "--allow-commands", "coder")
+        first = out.splitlines()[0] if out else ""
+        ctx.check(f"the one line before step 1, got {first!r}",
+                  first == "Consent for this run: coder may run commands without asking. Asks of tester will be refused: "
+                           "nobody can answer them during a run.")
+        ctx.check(f"the coder's command ran, the tester's did not: {[p.name for p in rig.proj.iterdir()]}",
+                  (rig.proj / "coder.txt").is_file() and not (rig.proj / "tester.txt").exists())
+        ctx.check(f"exit 3: step 1 counts 1 under consent, step 2 a blocking refusal; got {rc}\n{out[:1400]}\n{err[-300:]}",
+                  rc == 3 and "step 1 Build: ran to its end · coder · task: no check · commands that ran: 1 (1 under consent) ·" in out
+                  and "step 2 Test: ran to its end · tester · task: no check · commands that ran: 0 · refused: 1 (1 blocking, 0 recovered) ·" in out
+                  and "  refused (blocking): round 1, tester, Bash: nobody could be asked" in out)
+
+
+@test
+def test_without_consent_both_are_refused_and_consent_names_only_this_workflows_agents(ctx: Ctx):
+    """Off by default (ruling 6): the same run with no option refuses both commands and says so before step 1; a name
+    that is not an agent of the workflow, or an agent with no command tool, is an error BEFORE anything runs (no model
+    request at all). Wrong builds caught: consent on by default, a bad name silently ignored."""
+    from tests.helpers.crew_rig import CrewRig
+    with CrewRig() as rig:
+        auto_home(rig)
+        rc, out, err, seen = run_cli(rig, TWO)
+        ctx.check(f"the line says none and whose asks are refused, got {out.splitlines()[:1]}",
+                  out.startswith("Consent for this run: none. Asks of coder and tester will be refused: nobody can answer them during a run.\n"))
+        ctx.check(f"both refused, exit 3, nothing made; got {rc} {[p.name for p in rig.proj.iterdir()]}",
+                  rc == 3 and not (rig.proj / "coder.txt").exists() and not (rig.proj / "tester.txt").exists()
+                  and "commands that ran: 0 · refused: 2 (2 blocking, 0 recovered)" in out)
+        reader = {"format": "agent/1", "name": "reader", "does": "Reads.", "model": "auto", "uses": ["read"], "careful": "ask-commands"}
+        put(rig, "agent", reader)
+        wf = {**TWO, "name": "plan-three", "steps": TWO["steps"] + [{"name": "Read", "agents": ["reader"], "gets": "x", "hands": "y"}]}
+        for names, want in (("coder,nobody", "halo workflows run: --allow-commands: nobody is not an agent of the workflow plan-three"),
+                            ("reader", "halo workflows run: --allow-commands: reader has no command tool")):
+            rc, out, err, seen = run_cli(rig, wf, "--allow-commands", names)
+            ctx.check(f"{names}: exit 1 before anything runs, got {rc} {err[-300:]!r} {len(seen)} request(s)",
+                      rc == 1 and err.startswith(want) and seen == [] and not out)
+
+
+@test
+def test_consent_ends_with_the_run_and_never_reaches_a_helper_or_disk(ctx: Ctx):
+    """Ruling 8: in ONE session, a run with consent for the coder, then a run without: the second's command is refused
+    again. A helper: a step's agent has no Agent tool (crew/spec.py: `uses` never gives one), so its Agent call is
+    refused as a tool it lacks; and a helper session built from the consented child itself (the sub-agent builder, as
+    any later door would) holds no grant. After the run nothing in the state folder or the project holds the consent as
+    a setting (only the receipt's record of the names). Wrong builds caught: consent kept on the session, a child's
+    helper inheriting it, an option written to disk."""
+    from halo_harness import headless
+    from halo_harness.crew.run_consent import Consent
+    from halo_harness.crew.runner_session import run_workflow
+    from tests.helpers.crew_rig import CrewRig
+    from tests.helpers.mock_openai import SCENARIOS
+    with CrewRig() as rig:
+        auto_home(rig, agents={"max_depth": 2})
+        put(rig, "workflow", PLAN_X)
+        seen: list = []
+        SCENARIOS["crew-try"] = _turns(seen, helper=True)
+        from halo_harness.agent import subagent
+        helpers: list = []
+
+        def spawn(**kw):
+            inner = kw.pop("on_child", None)
+
+            def on_child(child):
+                if inner is not None:
+                    inner(child)
+                try:
+                    rt = child.agent_runtime
+                    g = subagent._build_child_session(runtime=rt, spec=rt.agents["general-purpose"], agent_id="helper-probe",
+                                                      model_override=None, parent_tool_use_id="probe")[0]
+                    helpers.append((getattr(child, "_run_consent", None) is not None, getattr(g, "_run_consent", None)))
+                    g.close_runtimes()
+                except Exception as e:  # the probe must not end the run: say it
+                    helpers.append(("probe failed", f"{type(e).__name__}: {e}"))
+            return subagent.run_agent_call(on_child=on_child, **kw)
+        from halo_harness.crew import store
+        wf = store.clean(store.load("workflow", "plan-x", cwd=rig.proj))
+        old = Path.cwd()
+        os.chdir(rig.proj)
+        session = headless.build_session(cwd=rig.proj, print_mode=True, cli_flags={}).session
+        try:
+            consent = Consent(["coder"])
+            res1, text1 = run_workflow(session.agent_runtime, wf, "Build the plan.", cwd=rig.proj, tool_id="t1", consent=consent,
+                                       spawn=spawn)
+            made1, helper1 = (rig.proj / "coder.txt").is_file(), (rig.proj / "helper.txt").exists()
+            (rig.proj / "coder.txt").unlink(missing_ok=True)
+            res2, text2 = run_workflow(session.agent_runtime, wf, "Build the plan.", cwd=rig.proj, tool_id="t2")
+        finally:
+            session.close_runtimes()
+            os.chdir(old)
+        agent_back = [s[3][:160] for s in seen if s[2] == "tool" and "HELPER:" not in s[1]][:1]
+        ctx.check(f"run 1: the coder's command ran; its Agent call was refused (no such tool), no helper ran: {made1} {helper1} {agent_back}",
+                  made1 and not helper1 and not any("HELPER:" in s[1] for s in seen) and agent_back and "Agent" in agent_back[0])
+        ctx.check(f"a helper session built from the consented child holds no grant: {helpers}",
+                  helpers and all(h == (True, None) for h in helpers))
+        ctx.check(f"the consent ended with run 1: {consent.live()}; run 1 records the names {res1.consent}", not consent.live() and res1.consent == ["coder"])
+        ctx.check(f"run 2 in the same session, no option: refused again, nothing made: {res2.refused} {(rig.proj / 'coder.txt').exists()}",
+                  not (rig.proj / "coder.txt").exists() and res2.consent == []
+                  and [(d["agent"], d["tool"], d["kind"]) for d in res2.refused if d["tool"] == "Bash"][:1] == [("coder", "Bash", "blocking")])
+        held = []
+        for root in (rig.state, rig.proj):
+            for p in root.rglob("*"):
+                if p.is_file():
+                    t = p.read_text(encoding="utf-8", errors="replace")
+                    if any(k in t for k in ("allow-commands", "allow_commands", "_run_consent", "workflow-allow")):
+                        held.append(str(p.relative_to(rig.root)))
+        ctx.check(f"nothing on disk holds the consent: {held}", held == [])
+
+
+@test
+def test_a_models_workflow_call_cannot_grant_consent(ctx: Ctx):
+    """Ruling 6: the Workflow tool a model calls never carries consent -- an `allow_commands` field in its input is
+    ignored: no child of the run holds a grant, and the receipt records no consent."""
+    from types import SimpleNamespace
+    from tests.helpers.crew_rig import CrewRig
+    from tests.helpers.workflow_fakes import FakeRuntime, child_row, run_tool
+    from tests.test_crew_flow_api import _agent, _save, _wf
+    with CrewRig() as rig:
+        _save(rig, "agent", {**_agent("maker", "auto"), "uses": ["read", "bash"]})
+        _save(rig, "agent", {**_agent("checker", "auto"), "uses": ["read", "bash"]})
+        _save(rig, "workflow", _wf())
+        rt = FakeRuntime(rig.proj)
+        kids: list = []
+
+        def spawn(*, runtime, tool_id, tool_input, tool_name, on_child=None):
+            child = child_row(rt, f"a{len(kids) + 1}", cost_usd=0.001)
+            kids.append(child)
+            if on_child:
+                on_child(child)
+            return [], SimpleNamespace(content="yes, it holds" if tool_input["prompt"].startswith("A check") else "done", is_error=False)
+        res = run_tool(rt, {"task": "fix the basket", "name": "ship", "allow_commands": ["maker", "checker"],
+                            "allow-commands": "maker"}, spawn=spawn)
+        ctx.check(f"no child holds a grant, got {[getattr(k, '_run_consent', None) for k in kids]}",
+                  kids and all(getattr(k, "_run_consent", None) is None for k in kids))
+        rec = rt.parent.log.receipts()[-1]
+        ctx.check(f"the record names no consent, got {rec.get('consent')} {str(res.content)[:200]!r}", rec.get("consent") == [])
+
+
+@test
+def test_consent_changes_only_an_ask_of_the_agents_own_careful_mode(ctx: Ctx):
+    """Ruling 7, at the ask point (crew/run_consent.lift) with the real permission engine: a child at acceptEdits (the
+    agent's ask-commands) under a session at auto. Lifted: a plain command call the session's mode allows. Unchanged
+    (each is a restriction in notes-R.md's table): a deny rule, an explicit ask rule, a Read-denied path a command
+    reaches, an Edit-denied path a redirect writes, a session whose own mode asks (default), plan mode, a change of an
+    agent that asks before changes, WebFetch (the network: not a command), a call with no grant or after the run, and
+    the engine's mode is never widened. Wrong builds caught: lifting by mode alone (bypassPermissions/auto for the
+    child), lifting any ask, lifting a rule's ask."""
+    import tempfile
+    from types import SimpleNamespace
+    from halo_harness.crew.run_consent import Consent, lift
+    from halo_harness.permissions import PermissionEngine, parse_rule
+    tmp = Path(tempfile.mkdtemp(prefix="consent-"))
+    try:
+        def eng(mode, parent=None, deny=(), ask=(), print_mode=True):
+            rule = lambda raw, act: parse_rule(raw, source="userSettings", base_dir=tmp, action=act)  # noqa: E731
+            return PermissionEngine(deny_rules=[rule(r, "deny") for r in deny], ask_rules=[rule(r, "ask") for r in ask],
+                                    allow_rules=[], mode=mode, cwd=tmp, print_mode=print_mode, parent=parent)
+
+        def case(child_mode, parent_mode, tool, ti, deny=(), ask=(), grant=True, ended=False, print_mode=True):
+            parent = eng(parent_mode, deny=deny, ask=ask, print_mode=print_mode)
+            child = eng(child_mode, parent=parent, deny=deny, ask=ask, print_mode=print_mode)
+            c = Consent(["coder"])
+            g = c.grant("coder") if grant else None
+            if ended:
+                c.end()
+            d = child.decide(tool, dict(ti))
+            got = lift(SimpleNamespace(_run_consent=g, permission_engine=child), tool, ti, None, d)
+            return d, got, child.mode, (g.used if g else 0)
+
+        echo = {"command": "echo hi > out.txt"}
+        d, got, mode, used = case("acceptEdits", "auto", "Bash", echo)
+        ctx.check(f"lifted: a plain command, asked only because of the agent's mode, got {d.action}/{d.mode_ask} -> {got.action} "
+                  f"{got.reason!r}; the child's mode stays {mode}", d.action == "deny" and d.mode_ask and got.action == "allow"
+                  and got.source == "consent" and used == 1 and mode == "acceptEdits")
+        d, got, _m, _u = case("acceptEdits", "auto", "Bash", echo, print_mode=False)
+        ctx.check(f"lifted in a session that would show the ask (not print mode) too, got {d.action} -> {got.action}",
+                  d.action == "ask" and got.action == "allow")
+        (tmp / "secret.txt").write_text("s", encoding="utf-8")
+        for name, args, kw in (
+                ("a deny rule", ("acceptEdits", "auto", "Bash", {"command": "echo hi"}), {"deny": ["Bash(echo:*)"]}),
+                ("an explicit ask rule of the person's", ("acceptEdits", "auto", "Bash", {"command": "echo hi"}), {"ask": ["Bash(echo:*)"]}),
+                ("a Read-denied path a command reaches", ("acceptEdits", "auto", "Bash", {"command": "cat secret.txt"}), {"deny": ["Read(secret.txt)"]}),
+                ("an Edit-denied path a redirect writes", ("acceptEdits", "auto", "Bash", {"command": "echo x > locked.txt"}), {"deny": ["Edit(locked.txt)"]}),
+                ("a session whose own mode asks", ("acceptEdits", "default", "Bash", echo), {}),
+                ("plan mode", ("acceptEdits", "plan", "Bash", echo), {}),
+                ("a change of an agent that asks before changes", ("default", "auto", "Write", {"file_path": str(tmp / "a.txt"), "content": "x"}), {}),
+                ("the network (WebFetch is not a command)", ("acceptEdits", "auto", "WebFetch", {"url": "https://example.com", "prompt": "x"}), {}),
+                ("no grant (another agent of the run, a helper, main)", ("acceptEdits", "auto", "Bash", echo), {"grant": False}),
+                ("after the run ended", ("acceptEdits", "auto", "Bash", echo), {"ended": True})):
+            d, got, mode, used = case(*args, **kw)
+            ctx.check(f"unchanged under consent: {name}: {d.action} ({d.reason[:90]}) -> {got.action}, used {used}",
+                      got is d and got.action != "allow" and used == 0)
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@test
+def test_a_restricted_session_gives_a_consented_agent_no_command_tool(ctx: Ctx):
+    """Ruling 7: `--restricted` removes the command tools from the session, so a consented coder's Bash call is a tool it
+    does not have: nothing runs and nothing is allowed. Wrong build caught: consent adding a tool back."""
+    from halo_harness import headless
+    from halo_harness.crew import store
+    from halo_harness.crew.run_consent import Consent
+    from halo_harness.crew.runner_session import run_workflow
+    from tests.helpers.crew_rig import CrewRig
+    from tests.helpers.mock_openai import SCENARIOS
+    with CrewRig() as rig:
+        auto_home(rig)
+        put(rig, "workflow", PLAN_X)
+        seen: list = []
+        SCENARIOS["crew-try"] = _turns(seen)
+        wf = store.clean(store.load("workflow", "plan-x", cwd=rig.proj))
+        old = Path.cwd()
+        os.chdir(rig.proj)
+        session = headless.build_session(cwd=rig.proj, print_mode=True, cli_flags={"restricted": True}).session
+        try:
+            res, text = run_workflow(session.agent_runtime, wf, "Build the plan.", cwd=rig.proj, tool_id="r1", consent=Consent(["coder"]))
+        finally:
+            session.close_runtimes()
+            os.chdir(old)
+        back = [s[3][:160] for s in seen if s[2] == "tool"]
+        ctx.check(f"the command never ran and none was allowed: {back} {res.steps[0].get('consented')}",
+                  not (rig.proj / "coder.txt").exists() and res.steps[0].get("consented") == 0 and back and "Bash" in back[0])
 
 if __name__ == "__main__":
     ctx = Ctx()

@@ -6658,6 +6658,9 @@ class Session:
                     decision = Decision(pre_outcome.permission_decision, reason, source="hook")
                 # "defer": leave `decision` exactly as decide() computed it.
 
+        if getattr(self, "_run_consent", None) is not None:  # 3.6.0.32 R: a workflow run's command consent (only here)
+            from halo_harness.crew.run_consent import lift as _consent_lift
+            decision = _consent_lift(self, name, tool_input, tool, decision)
         if decision.action == "deny":
             text = _policy_gate.text(decision) or f"Permission denied: {decision.reason}"  # a pack's: its own line
             if decision.suggested_rule:

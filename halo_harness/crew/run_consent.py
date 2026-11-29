@@ -1,0 +1,139 @@
+"""halo_harness.crew.run_consent -- command consent for ONE workflow run (Halo 3.6.0.32 R, the owner's decision of
+2026-11-29: "per-run command consent now, disabled by default"; docs/STUDIO-workflows.md "Commands without asking,
+for one run").
+
+The person names which of THIS workflow's agents may run commands without being asked, for THIS run, at exactly two
+doors: `halo workflows run NAME REQUEST --allow-commands coder,tester` and Studio's Run it form (POST crew/run's
+`allow_commands`, carried to the session it starts on its argv). No other door carries it: the Workflow tool a model
+calls, a map's own call, Try it and a pack's run never do (a model cannot grant it to itself or to another agent).
+
+    Consent(names)          the run's own object, in memory only; `end()` when the run ends (runner_session does,
+                            in a finally): never written to config, settings, an agent's or a workflow's file, the
+                            session's saved state, or any log that is read back as a setting
+    Grant                   what ONE child of a consented agent holds (`child._run_consent`, set when the step runner
+                            starts it): a helper that child starts is a new session and holds none
+    lift(session, name, tool_input, tool, decision) -> Decision
+                            the ONLY thing consent changes: at the ask point of that child's call, a COMMAND call
+                            (Bash, PowerShell) that the permission engine asked about ONLY because of the agent's own
+                            careful mode (a mode-table ask, `Decision.mode_ask`) is allowed when the session's own mode
+                            would allow the very same call (an engine copy at the session's mode decides it, with every
+                            rule, path rule and guard of the child's). Anything else comes back unchanged: a deny rule,
+                            an explicit ask rule (asked, so in a run refused), a Read/Edit path rule a command reaches,
+                            plan mode, a session whose own mode asks, a change (Edit/Write) of an agent that asks before
+                            changes, a tool the agent does not have (never reaches here). No wider mode is ever given.
+    problems(names, wf, agents) -> [line]   a name not of this workflow, or an agent with no command tool
+    line(consented, asking) -> str          the one plain line said before the first step
+"""
+
+from __future__ import annotations
+
+import copy
+import threading
+from typing import Optional
+
+COMMAND_TOOLS = ("Bash", "PowerShell")
+
+
+class Consent:
+    def __init__(self, names=()) -> None:
+        self.names = tuple(dict.fromkeys(str(n).strip() for n in names or () if str(n).strip()))
+        self._live = True
+        self._lock = threading.Lock()
+
+    def live(self) -> bool:
+        return self._live
+
+    def end(self) -> None:
+        self._live = False
+
+    def grant(self, agent: str) -> "Optional[Grant]":
+        return Grant(self, agent) if self._live and agent in self.names else None
+
+
+class Grant:
+    def __init__(self, consent: Consent, agent: str) -> None:
+        self.consent, self.agent, self.used = consent, agent, 0
+
+    def live(self) -> bool:
+        return self.consent.live()
+
+    def count(self) -> None:
+        with self.consent._lock:  # noqa: SLF001
+            self.used += 1
+
+
+def lift(session, name: str, tool_input, tool, decision):
+    grant = getattr(session, "_run_consent", None)
+    if (grant is None or not grant.live() or name not in COMMAND_TOOLS or not getattr(decision, "mode_ask", False)
+            or getattr(decision, "matched_rule", None) is not None):
+        return decision
+    engine = getattr(session, "permission_engine", None)
+    ref = getattr(engine, "_parent_engine", None)
+    parent = ref() if ref is not None else None
+    if engine is None or parent is None:
+        return decision
+    probe = copy.copy(engine)  # the child's own rules, paths and guards, at the session's own mode
+    probe.mode = parent.mode
+    try:
+        again = probe.decide(name, dict(tool_input or {}), tool)
+    except Exception:
+        return decision
+    if again.action != "allow":
+        return decision
+    from halo_harness.permissions import Decision
+    grant.count()
+    return Decision("allow", f"you let {grant.agent} run commands without asking, for this run only", source="consent")
+
+
+def has_commands(raw: dict) -> bool:
+    from halo_harness.crew.spec import tools_of
+    return any(t in COMMAND_TOOLS for t in tools_of(raw)[0])
+
+
+def problems(names, wf: dict, agents: dict) -> "list[str]":
+    """The lines for names that cannot have consent in a run of `wf` (`agents`: {name: its file}); [] when all can."""
+    mine = [a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []]
+    out = []
+    for n in names:
+        if n not in mine:
+            out.append(f"{n} is not an agent of the workflow {wf.get('name')} (its agents: {', '.join(dict.fromkeys(mine)) or 'none'})")
+        elif not has_commands(agents.get(n) or {}):
+            out.append(f"{n} has no command tool (its uses has no bash), so there is nothing to allow")
+    return out
+
+
+def split(text) -> "list[str]":
+    if isinstance(text, (list, tuple)):
+        return [str(t).strip() for t in text if str(t).strip()]
+    return [t.strip() for t in str(text or "").split(",") if t.strip()]
+
+
+def _and(names: list) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def asking(wf: dict, agents: dict, session_mode: str, consented) -> "list[str]":
+    """The workflow's agents whose asks will be refused in this run (nobody can answer them): an agent whose careful
+    mode (under the session's) asks, unless consent lifts all it asks (a consented agent that asks before changes
+    still asks before them)."""
+    from halo_harness.crew.spec import MODES
+    from halo_harness.perm_clamp import clamp
+    out = []
+    for n in dict.fromkeys(a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []):
+        mode = clamp(MODES.get((agents.get(n) or {}).get("careful"), "default"), session_mode or "default")
+        if mode not in ("default", "acceptEdits"):
+            continue
+        if n in consented and mode == "acceptEdits":
+            continue
+        out.append(f"{n} (before changes)" if n in consented else n)
+    return out
+
+
+def line(consented, asks) -> str:
+    """The one plain line before the first step: who has consent for this run, whose asks will be refused."""
+    consented, asks = list(consented or ()), list(asks or ())
+    if not consented and not asks:
+        return ""
+    head = (f"Consent for this run: {_and(consented)} may run commands without asking." if consented
+            else "Consent for this run: none.")
+    return head + (f" Asks of {_and(asks)} will be refused: nobody can answer them during a run." if asks else "")

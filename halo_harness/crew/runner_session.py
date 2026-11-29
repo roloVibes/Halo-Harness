@@ -26,8 +26,10 @@ WATCH_S = 0.5
 
 
 class SessionBackend:
-    def __init__(self, runtime, tool_id: str, workflow: str, does: str = "", spawn=None, node: str = "", crew=None) -> None:
+    def __init__(self, runtime, tool_id: str, workflow: str, does: str = "", spawn=None, node: str = "", crew=None,
+                 consent=None) -> None:
         self.runtime, self.tool_id, self.workflow, self.does = runtime, tool_id or "crew", workflow, does
+        self.consent = consent  # R: this run's command consent (crew/run_consent.py), None for every other door
         self.parent = getattr(runtime, "parent", None)
         self.node = node
         self.crew = crew  # (the map control, the caller's box) on a map: each step's child is tagged (R13); None: no map
@@ -42,6 +44,9 @@ class SessionBackend:
             return session_remaining(self.runtime)
         except Exception:
             return None
+
+    def consent_names(self) -> list:
+        return list(self.consent.names) if self.consent is not None else []
 
     def stopped(self) -> bool:
         ab = getattr(self.parent, "abort", None)
@@ -69,9 +74,12 @@ class SessionBackend:
         name = str(raw.get("name"))
         box: dict = {}
         done, stop = threading.Event(), {}
+        grant = self.consent.grant(name) if self.consent is not None else None
 
         def _child(child) -> None:
             box["child"] = child
+            if grant is not None:  # R: on THIS child only; a helper it starts is a new session and holds none
+                child._run_consent = grant
             aid = getattr(child, "agent_id", "")
             box["row"] = (lambda: (tree_for(self.parent).row(aid) or {})) if aid and self.parent is not None else (lambda: {})
             from halo_harness.workflows.receipts import mark_child
@@ -95,7 +103,7 @@ class SessionBackend:
         why = stop.get("why", "")
         return Call(text=text, cost_usd=float(row.get("cost_usd") or 0.0), ok=not err and not why,
                     error=why or (text[:300] if err else ""), seconds=round(time.time() - t0, 1),
-                    facts=child_facts(box.get("child")))
+                    facts=child_facts(box.get("child")), consented=grant.used if grant is not None else 0)
 
 
 def child_facts(child) -> list:
@@ -138,10 +146,13 @@ def _talk(session, node: str, ref: str, text: str, back: bool = False, re: Optio
         return None
 
 
-def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", files=(), spawn=None, emit=None, crew=None):
+def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", files=(), spawn=None, emit=None, crew=None,
+                 consent=None, first=None):
     """Run a crew workflow in this session: the workflow's node under the caller, the hand-off and the result as talk,
     each agent a child. (Result, the receipt's text). `emit` hears the runner's events (R4: a map box's `map_step`);
-    `crew` = (map control, the caller's box) tags each step's child (3.6.0.2 R13), None on no map."""
+    `crew` = (map control, the caller's box) tags each step's child (3.6.0.2 R13), None on no map. 3.6.0.32 R:
+    `consent` (crew/run_consent.Consent, from `halo workflows run --allow-commands` or Studio's Run it only) ends with
+    this call; `first(line)` hears the one line of who has consent and whose asks will be refused, before step 1."""
     from halo_harness.crew import run_truth, runner, store
     from halo_harness.workflows import receipts
     session = getattr(runtime, "parent", None)
@@ -149,12 +160,19 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     does = str(wf.get("for") or "")
     key = receipts.node(session, name, "steps", state="running", does=does)
     said = _talk(session, key, name, request)
-    backend = SessionBackend(runtime, tool_id, name, does, spawn=spawn, node=key, crew=crew)
+    backend = SessionBackend(runtime, tool_id, name, does, spawn=spawn, node=key, crew=crew, consent=consent)
 
     def resolve(agent: str):
         return store.load("agent", agent, cwd=cwd)
 
-    res = runner.run(wf, request, resolve=resolve, backend=backend, files=files, emit=emit)
+    try:
+        said_first = consent_line(runtime, wf, resolve, consent)
+        if said_first and first is not None:
+            first(said_first)
+        res = runner.run(wf, request, resolve=resolve, backend=backend, files=files, emit=emit)
+    finally:
+        if consent is not None:
+            consent.end()  # R ruling 8: the consent ends with the run, however it ends
     _talk(session, key, name, res.text or res.line, back=True, re=said)
     # R: Live's row is green ("done") only for a success; the three things are its line
     receipts.node(session, name, "steps", state="done" if res.success else "failed", cost_usd=res.cost_usd, key=key)
@@ -162,6 +180,19 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     body = "\n".join([run_truth.facts_line(res), *runner.receipt(res)])
     _log_receipt(session, name, res, head)
     return res, head + ("\n" + body if body else "") + "\n\n" + (res.text or "(the workflow handed back nothing)")
+
+
+def consent_line(runtime, wf: dict, resolve, consent) -> str:
+    """R ruling 9: who has consent for this run and whose asks will be refused (crew/run_consent.py line)."""
+    from halo_harness.crew import run_consent
+    try:
+        mode = getattr(getattr(getattr(runtime, "parent", None), "permission_engine", None), "mode", "default")
+        names = [a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []]
+        agents = {n: (resolve(n) or {}) for n in dict.fromkeys(names)}
+        given = list(consent.names) if consent is not None else []
+        return run_consent.line(given, run_consent.asking(wf, agents, mode, given))
+    except Exception:
+        return ""
 
 
 def _log_receipt(session, name: str, res, head: str) -> None:

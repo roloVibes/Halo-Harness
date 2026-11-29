@@ -9,7 +9,8 @@
     DELETE crew/workflow/<name>          delete yours (409 while a map has a box for it, saying which)
     POST   crew/workflow-cost {workflow} {cost, writes, problems, missing}: the band for the form as it stands, unsaved
     POST   crew/try {kind: workflow, body, request}   Try it on the step runner (crew/trial_flow.py)
-    POST   crew/run {name, task, cwd?, model?}  3.6.0.6 P: Run it -- 202 {session_id, workflow, cwd, ...}: a new session
+    GET    crew/run-asks/<name>             3.6.0.32 R: {workflow, asks}: the agents Run it's form offers a tick for
+    POST   crew/run {name, task, cwd?, model?, allow_commands?}  3.6.0.6 P: Run it -- 202 {session_id, workflow, cwd, ...}: a new session
                                          runs that workflow by name on the task (crew/flow_run.py); 404 no such workflow
 
 `cost` = {low, high, unknown: [agent], cap, line} (crew/flow_cost.py); `writes` the lines on what Save and a run write;
@@ -155,10 +156,33 @@ def post_try_flow(req, publish):
 TASK_MAX = 8000  # the task rides on the session's argv (Windows' command line holds 32k characters)
 
 
-def run_argv(name: str, task: str) -> tuple:
+def run_argv(name: str, task: str, allow=()) -> tuple:
     """The session's argv for a run: the task joined to its option with "=", so a task that starts with "-" is never
-    read as an option of its own (argparse takes everything after the "=" as the value)."""
-    return ("--run-workflow", name, "--workflow-task=" + task)
+    read as an option of its own (argparse takes everything after the "=" as the value). 3.6.0.32 R: the ticked
+    agents' command consent rides the same way, for that one run (the session holds it in memory only)."""
+    return ("--run-workflow", name, "--workflow-task=" + task) + (("--workflow-allow-commands=" + ",".join(allow),) if allow else ())
+
+
+def asks_of(wf: dict, resolve) -> list:
+    """R ruling 6: the agents of `wf` that have a command tool and ask before commands (careful ask-changes or
+    ask-commands): the ticks Run it's form offers, in step order."""
+    from halo_harness.crew.run_consent import has_commands
+    out = []
+    for n in dict.fromkeys(a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []):
+        raw = resolve(n) or {}
+        if has_commands(raw) and raw.get("careful") in ("ask-changes", "ask-commands", None):
+            out.append(n)
+    return out
+
+
+def get_run_asks(req):
+    """R: GET crew/run-asks/<name> -> {asks}: the agents Run it's form offers a tick for (all off)."""
+    from halo_harness.crew import flow_door
+    name = req.params["name"]
+    wf = flow_door.named(name, req.cwd, req.state_dir)
+    if wf is None:
+        return 404, {"error": f"no workflow named {name!r} that a session runs (yours, this project's or an enabled pack's)"}
+    return 200, {"workflow": str(wf.get("name") or name), "asks": asks_of(store.clean(wf), _resolve(req))}
 
 
 def post_run(req):
@@ -183,8 +207,13 @@ def post_run(req):
     probs = workflow_problems(clean, name=str(clean.get("name") or "")) or runner.preflight(clean, _resolve(req))[0]
     if probs:
         return 422, {"error": probs[0], "problems": probs}
+    from halo_harness.crew import run_consent
+    allow = run_consent.split(body.get("allow_commands") if isinstance(body.get("allow_commands"), list) else [])
+    bad = run_consent.problems(allow, clean, {n: (_resolve(req)(n) or {}) for n in allow})
+    if bad:  # R ruling 6: before anything runs
+        return 422, {"error": bad[0], "problems": bad}
     full = str(wf.get("name") or name)
-    status, out = N.start(req, cwd, body.get("model"), run_argv(full, task))
+    status, out = N.start(req, cwd, body.get("model"), run_argv(full, task, allow))
     return status, ({**out, "workflow": full} if status == 202 else out)
 
 
@@ -197,4 +226,5 @@ ROUTES: list = [
     ("DELETE", rf"^crew/workflow/{_NAME}$", owner_only(delete_workflow)),
     ("POST", r"^crew/workflow-cost$", owner_only(post_cost)),
     ("POST", r"^crew/run$", owner_only(post_run)),  # 3.6.0.6 P: Run it
+    ("GET", rf"^crew/run-asks/{_NAME}$", get_run_asks),  # 3.6.0.32 R: Run it's ticks
 ]

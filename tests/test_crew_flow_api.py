@@ -239,6 +239,64 @@ def test_the_workflow_tool_runs_a_crew_workflow(ctx: Ctx):
 
 
 @test
+def test_run_its_consent_fields_and_the_routes_list(ctx: Ctx):
+    """Package R ruling 6, Studio's door: GET crew/run-asks/<name> names the workflow's agents that ask before commands
+    (the form's ticks, all off); POST crew/run takes `allow_commands` and passes exactly that list to the session it
+    starts (its argv), nothing when none is ticked; a name not of the workflow, or one with no command tool, is a 422
+    before any session starts; the session's pump hands the list to the run as its consent (crew/flow_run.pump).
+    Wrong builds caught: a tick for an agent that does not ask, consent sent when nothing was ticked, a bad name run."""
+    from types import SimpleNamespace
+    from halo_harness.crew import flow_run
+    from halo_harness.studio import sessions_new_api as N
+    from halo_harness.tools import workflow as W
+    from tests.helpers.workflow_fakes import FakeRuntime, child_row
+    with CrewRig() as rig:
+        rig.studio()
+        _save(rig, "agent", {**_agent("maker", "auto"), "uses": ["read", "bash"], "careful": "ask-commands"})
+        _save(rig, "agent", {**_agent("checker", "auto"), "uses": ["read", "bash"], "careful": "own"})
+        _save(rig, "agent", {**_agent("looker", "auto"), "uses": ["read"]})
+        _save(rig, "workflow", {**_wf(), "steps": _wf()["steps"] + [{"name": "Look", "agents": ["looker"], "gets": "x", "hands": "y"}]})
+        st, r = rig.api("GET", "crew/run-asks/ship")
+        ctx.check(f"the ticks: maker asks before commands; checker runs its own; looker has no command tool: {st} {r}",
+                  st == 200 and r.get("asks") == ["maker"])
+        started: list = []
+        real = N.start
+        N.start = lambda req, cwd, model, extra=(): (started.append(tuple(extra)), (202, {"session_id": "s" * 32, "cwd": str(cwd)}))[1]
+        try:
+            for allow, code in ((["maker"], 202), ([], 202), (["nobody"], 422), (["looker"], 422)):
+                st, r = rig.api("POST", "crew/run", {"name": "ship", "task": "fix it", "allow_commands": allow})
+                ctx.check(f"allow {allow}: {code}, got {st} {r.get('error')!r}", st == code)
+        finally:
+            N.start = real
+        ctx.check(f"the session's argv carries exactly the ticked list, got {started}",
+                  started == [("--run-workflow", "ship", "--workflow-task=fix it", "--workflow-allow-commands=maker"),
+                              ("--run-workflow", "ship", "--workflow-task=fix it")])
+        rt = FakeRuntime(rig.proj)
+        held: list = []
+
+        def spawn(*, runtime, tool_id, tool_input, tool_name, on_child=None):
+            child = child_row(rt, f"a{len(held) + 1}", cost_usd=0.001)
+            if on_child:
+                on_child(child)
+            held.append((tool_input["subagent_type"], getattr(getattr(child, "_run_consent", None), "agent", None)))
+            return [], SimpleNamespace(content="yes" if tool_input["prompt"].startswith("A check") else "done", is_error=False)
+        rt.parent.abort = SimpleNamespace(clear=lambda: None, is_set=lambda: False)
+        sess = SimpleNamespace(agent_runtime=rt, abort=rt.parent.abort, cwd=rig.proj, _busy=SimpleNamespace(set=lambda: None),
+                               status_event=lambda: {"type": "status"}, _end_busy_period=lambda: None)
+        said: list = []
+        old, W.SPAWN = W.SPAWN, spawn
+        try:
+            flow_run.pump(sess, {"name": "ship", "task": "fix it", "allow": ["maker"]}, said.append)
+        finally:
+            W.SPAWN = old
+        ctx.check(f"the pump's run: maker's child holds the grant, no other: {held}",
+                  ("maker", "maker") in held and all(g is None for n, g in held if n != "maker"))
+        lines = [str((getattr(e, "data", None) or {}).get("text")) for e in said if getattr(e, "kind", "") == "notification"]
+        ctx.check(f"the line before step 1 is a notification first, got {lines[:1]}",
+                  lines and lines[0].startswith("Consent for this run: maker may run commands without asking."))
+
+
+@test
 def test_the_try_it_record_of_a_run_that_is_not_a_success(ctx: Ctx):
     """Package R ruling 4: the Try it record folds the end frame's three things and is done (drawn green) only for a
     success; a run that ran to its end with its task not met, or with a blocking refusal, is failed and says why in the
@@ -310,8 +368,9 @@ def test_the_workflow_tools_result_and_the_notification_say_when_a_run_is_not_a_
             W.SPAWN = old
         notes = [e for e in said if getattr(e, "kind", None) == "notification" or (isinstance(e, dict) and e.get("type") == "notification")]
         got = [(getattr(e, "data", e) or {}) for e in notes]
-        ctx.check(f"Run it's notification is at level error and says not a success, got {got}",
-                  len(got) == 1 and got[0].get("level") == "error" and "not a success" in str(got[0].get("text") or got[0].get("message")))
+        ctx.check(f"Run it's end notification is at level error and says not a success (after the one line before step 1), got {got}",
+                  len(got) == 2 and got[0].get("level") == "info" and got[0].get("text", "").startswith("Consent for this run: none.")
+                  and got[-1].get("level") == "error" and "not a success" in str(got[-1].get("text")))
 
 
 @test

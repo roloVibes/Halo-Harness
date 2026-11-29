@@ -22,6 +22,17 @@ export const RUN_PATH = "crew/run";
 export const runLine = (folder: string): string =>
   `Starts a new session in ${folder} that runs this workflow's steps on your models. It can change files there. Cost and time depend on the models its steps use.`;
 
+/** 3.6.0.32 R: the one line under the form's ticks (one per agent of the workflow that asks before commands, all off):
+ *  what a tick lets that agent do, for this run only (crew/run_consent.py). */
+export const CONSENT_LINE =
+  "A tick lets that agent run its commands without asking you, in this run only. A command can reach outside the folder it runs in.";
+
+/** A tick's words. */
+export const tickLabel = (agent: string): string => `${agent} runs commands without asking`;
+
+/** The route that names the ticks of a workflow's form. */
+export const asksPath = (name: string): string => `crew/run-asks/${encodeURIComponent(name)}`;
+
 /** The receipt in the form's place once the run started. */
 export const startedLine = (id: string): string => `Started: session ${id}.`;
 
@@ -37,8 +48,13 @@ export function offer(r: RunRow): { show: boolean; off: string } {
 /** The rows a view lists under "Run it" (the palette's list, the goal drawer's head). */
 export const runnable = <R extends RunRow>(rows: R[]): R[] => rows.filter((r) => offer(r).show);
 
-/** POST crew/run's body. */
-export const runBody = (name: string, task: string): { name: string; task: string } => ({ name, task: task.trim() });
+/** POST crew/run's body: the ticked agents' consent for this run only (none ticked: an empty list). */
+export const runBody = (name: string, task: string, allow: string[] = []): { name: string; task: string; allow_commands: string[] } =>
+  ({ name, task: task.trim(), allow_commands: [...allow] });
+
+/** A tick pressed: the list with that agent in or out, in the form's order. */
+export const toggled = (asks: string[], allow: string[], agent: string): string[] =>
+  asks.filter((a) => (a === agent ? !allow.includes(a) : allow.includes(a)));
 
 /** Run is on once a task is typed and nothing is under way. */
 export const canRun = (task: string, busy: boolean): boolean => !!task.trim() && !busy;

@@ -125,12 +125,12 @@ def _watch_turns(handle, controller) -> None:
     handle.hub.add_observer(on_event)
 
 
-def _run_when_heard(handle, controller, name: str, task: str) -> None:
+def _run_when_heard(handle, controller, name: str, task: str, allow=()) -> None:
     """Queue the workflow once Studio's feed listens (or after LISTEN_WAIT_S without it), so its first steps reach
     Live; the run itself is the session's own command (controller.run_workflow)."""
     def go() -> None:
         handle.subscribed.wait(LISTEN_WAIT_S)
-        controller.run_workflow(name, task)
+        controller.run_workflow(name, task, allow) if allow else controller.run_workflow(name, task)
     threading.Thread(target=go, daemon=True, name="halo-headless-run-workflow").start()
 
 
@@ -172,7 +172,9 @@ def run(args) -> int:
         return 1
     _watch_turns(handle, controller)
     if getattr(args, "run_workflow", None):  # 3.6.0.6 P: Studio's Run it -- the workflow by name, no model asked
-        _run_when_heard(handle, controller, args.run_workflow, getattr(args, "workflow_task", None) or "")
+        from halo_harness.crew.run_consent import split  # R: Run it's command consent, for this run only
+        _run_when_heard(handle, controller, args.run_workflow, getattr(args, "workflow_task", None) or "",
+                        split(getattr(args, "workflow_allow_commands", None)))
     for sig in (getattr(signal, "SIGTERM", None), getattr(signal, "SIGBREAK", None)):
         if sig is not None:
             try:

@@ -4,8 +4,8 @@
 // room (its height is kept, so nothing under it moves) and Watch it in Live, which goes there only when pressed.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, TextBox } from "../../../lib/ui";
-import { CANCEL, RUN, RUN_IT, WATCH, canRun, offer, runLine, startedLine, type RunRow } from "./runWords";
-import { cancelRun, keyOf, loadFolder, openRun, setRunText, startRun, useRunForm, watchRun } from "./runFlowStore";
+import { CANCEL, CONSENT_LINE, RUN, RUN_IT, WATCH, canRun, offer, runLine, startedLine, tickLabel, type RunRow } from "./runWords";
+import { cancelRun, keyOf, loadFolder, openRun, setRunText, startRun, toggleAllow, useRunForm, watchRun } from "./runFlowStore";
 
 type Props = RunRow & { where: string };
 
@@ -46,6 +46,15 @@ export function RunItForm({ name, where }: { name: string; where: string }) {
       <b className="mono" data-testid="run-flow-name">{name}</b>
       <TextBox value={s.text} onChange={(e) => setRunText(e.target.value)} aria-label="The task" data-testid="run-flow-task" ref={box} />
       <span className="cw-line" data-testid="run-flow-line">{runLine(s.folder)}</span>
+      {s.asks.length > 0 && (
+        <div className="rf-ticks" data-testid="run-flow-consent">
+          {s.asks.map((a) => (
+            <label key={a} className="cw-line"><input type="checkbox" checked={s.allow.includes(a)} onChange={() => toggleAllow(a)}
+                   data-testid="run-flow-tick" data-name={a} /> {tickLabel(a)}</label>
+          ))}
+          <span className="cw-line" data-testid="run-flow-consent-line">{CONSENT_LINE}</span>
+        </div>
+      )}
       <div className="cw-row">
         <Button variant="primary" disabled={!canRun(s.text, s.busy)} onClick={() => void startRun()} data-testid="run-flow-run">{RUN}</Button>
         <Button onClick={cancelRun} data-testid="run-flow-cancel">{CANCEL}</Button>
