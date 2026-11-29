@@ -176,11 +176,16 @@ The bytes of a one-line `halo -p` ask on a cloud model in a fresh home (the
 realcheck `question` step): Windows 52,965 -> 38,234, Linux 51,683 -> 37,017.
 An ask handed to one helper is three calls (main, the helper, main again):
 Windows 52,974 + 28,316 + 53,403 -> 38,243 + 28,316 + 38,672; the helper's
-call is byte for byte the same. What a helper, the Builder and every local
-model are sent did not change. A local model with `prompt.lean off` still
-gets the full prompt with the copied list, `Task` and both resource tools;
-only the two phrases above differ (39 bytes a call). Not measured on a real
-cloud model.
+call is byte for byte the same. What a helper, the Builder and a local
+model's own session are sent did not change. A session STARTED on a local
+model with `prompt.lean off` still gets the full prompt with the copied list,
+`Task` and both resource tools; only the two phrases above differ (39 bytes a
+call). A local model that works inside a cloud session is sent that session's
+text, the shorter one now: a local `compactionModel` under a cloud main, and
+a cloud session switched to a local model with `prompt.lean off` (the system
+text is built once, when the session starts). A session whose earlier turns
+already call `Task` keeps `Task` in its list. Not measured on a real cloud
+model.
 
 ## `halo local prompt`
 

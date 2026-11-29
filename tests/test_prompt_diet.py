@@ -474,6 +474,33 @@ def test_each_caller_of_the_full_form_and_a_local_model_with_lean_off(ctx: Ctx):
 
 
 @test
+def test_a_session_whose_history_calls_task_keeps_task_in_its_list(ctx: Ctx):
+    """The one review of S1: a session begun before 3.6.0.31 may hold tool calls by the old name Task; resumed now, its
+    request would carry a call to a tool the same request no longer offers, which a provider may refuse. Such a
+    session keeps Task in its list (as it had); a session with no such call sends Agent alone."""
+    from types import SimpleNamespace
+    from halo_harness.agent import prompt_wire
+    from halo_harness.model import parse_model_ref
+    tools = [{"name": n, "description": n, "input_schema": {"type": "object"}} for n in ("Agent", "Read", "Task")]
+    main = SimpleNamespace(agent_id=None, model_ref=parse_model_ref("or:mock/probe", {}), mcp_manager=None)
+    plain = [{"role": "user", "content": "hello"},
+             {"role": "assistant", "content": [{"type": "tool_use", "id": "a1", "name": "Agent", "input": {}}]}]
+    old = plain + [{"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Task", "input": {}}]},
+                   {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "done"}]}]
+    wire = [{"role": "assistant", "content": None, "tool_calls": [{"id": "t2", "type": "function",
+                                                                 "function": {"name": "Task", "arguments": "{}"}}]}]
+    names = lambda got: [t["name"] for t in got]  # noqa: E731
+    ctx.check(f"no call by the old name: Agent alone: {names(prompt_wire.sent_once(main, tools, plain))}",
+              names(prompt_wire.sent_once(main, tools, plain)) == ["Agent", "Read"]
+              and names(prompt_wire.sent_once(main, tools)) == ["Agent", "Read"])
+    ctx.check(f"a history that calls Task: Task stays offered: {names(prompt_wire.sent_once(main, tools, old))}",
+              names(prompt_wire.sent_once(main, tools, old)) == ["Agent", "Read", "Task"]
+              and names(prompt_wire.sent_once(main, tools, wire)) == ["Agent", "Read", "Task"])
+    helper = SimpleNamespace(agent_id="h1", model_ref=main.model_ref, mcp_manager=None)
+    ctx.check("a helper's list is its own, untouched", prompt_wire.sent_once(helper, tools, plain) is tools)
+
+
+@test
 def test_a_real_cloud_main_sends_the_resource_tools_only_with_a_server(ctx: Ctx):
     """The check of S1 (C2, C3): a real `-p` session (headless.build_session, the real loop, the fake OpenRouter) with
     no tool server: main's request has neither MCP resource tool and no Task, the helper it hands work to has both; a

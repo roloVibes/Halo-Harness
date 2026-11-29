@@ -266,7 +266,19 @@ def no_tool_server(session) -> bool:
     return mgr is not None and not getattr(mgr, "handles", None)
 
 
-def sent_once(session, tools):
+def _called(messages, names) -> set:
+    """The names of `names` that a tool call in the messages being sent carries (an older session's Task calls)."""
+    seen = set()
+    for m in messages or []:
+        if not isinstance(m, dict):
+            continue
+        blocks = m.get("content") if isinstance(m.get("content"), list) else []
+        seen |= {b.get("name") for b in blocks if isinstance(b, dict) and b.get("type") == "tool_use"}
+        seen |= {(c.get("function") or {}).get("name") for c in m.get("tool_calls") or [] if isinstance(c, dict)}
+    return seen & set(names)
+
+
+def sent_once(session, tools, messages=None):
     """3.6.0.31 S1 (rulings 2, 3): the full form's tools as a main sends them: an alias once (Task is Agent:
     prompt_diet.aliases_once, as the lean form does) and no MCP resource tool when no tool server is configured. Both
     stay registered: a call by either name still runs, and a helper's own tools (its registry, filtered from main's)
@@ -274,8 +286,12 @@ def sent_once(session, tools):
     from halo_harness.agent.prompt_lean import is_local
     if not tools or getattr(session, "agent_id", None) is not None or is_local(getattr(session, "model_ref", None)):
         return tools
-    from halo_harness.agent.prompt_diet import aliases_once
-    out = aliases_once(list(tools))
+    from halo_harness.agent.prompt_diet import ALIASES, aliases_once
+    # a session whose history already holds a call by the old name (begun before 3.6.0.31, resumed now) keeps that
+    # name in its list: no provider is ever sent a tool call whose tool the same request does not offer
+    old = _called(messages, ALIASES)
+    out = [t for t in aliases_once(list(tools))] if not old else [
+        t for t in tools if not (isinstance(t, dict) and t.get("name") in ALIASES and t.get("name") not in old)]
     if no_tool_server(session):
         out = [t for t in out if not (isinstance(t, dict) and t.get("name") in MCP_RESOURCE_TOOLS)]
     return out
@@ -306,7 +322,7 @@ def _shape(session, system_text: str, messages: list, tools, purpose: str):
     if placement == "user-front" and not getattr(session, "_prompt_card", None) and _probed_card(session).get("from"):
         system_text, messages = _instructions_to_user(session, system_text, messages)
     if not lean and tools:
-        tools = sent_once(session, tools)  # 3.6.0.31 S1: what the lean form already sends once, the full form too
+        tools = sent_once(session, tools, messages)  # 3.6.0.31 S1: what the lean form already sends once, the full form too
     if lean and tools:
         _profile_tools_max(session)
         tools, dropped = L.cap_tools(session, tools, _task_text(messages))

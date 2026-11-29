@@ -10,7 +10,7 @@ version.
 
 ## [3.6.0.31] - unreleased
 
-Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less in every call.
+Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less in each call of main.
 
 ### Changed
 
@@ -20,10 +20,14 @@ Sent once: a session on a cloud model stops sending the same thing twice, about 
   home with no tool server. Each is now sent once, or not at all. Measured on the checks' own home: a first
   request on a 200k cloud model went from about 17,580 tokens to about 13,830 (the system text from about
   4,200 to about 1,580); a one-line ask from about 53,000 bytes to about 38,200. Every later call main makes
-  in the session is smaller by the same amount. Nothing was added to any request.
-- **What a local model is sent does not change**: local sessions already sent each thing once. (A local model
-  run with `prompt.lean off` is sent what it was, less two stale phrases: 39 bytes.)
-- A call by the old name Task still runs, and an older session with Task calls in it still reads and resumes.
+  in the session is smaller by the same amount; a helper's own calls are as they were. Nothing was added to
+  any request.
+- **A local model's own session is sent what it was**: local sessions already sent each thing once. (Started
+  with `prompt.lean off`, it is sent what it was, less two stale phrases: 39 bytes.) A local model that works
+  inside a cloud session (it only compacts that session's history, or the session is switched to it with
+  `prompt.lean off`) is sent that session's text, which is the shorter one now.
+- A call by the old name Task still runs, and an older session with Task calls in it still reads and resumes:
+  a session whose history calls Task keeps Task in its list.
   When you add a tool server in the middle of a session, its resource tools are offered from the next request.
 - `halo local prompt <a cloud model>` shows the new numbers: its Task row says "the same tool as Agent (sent
   once)", and the resource tools are counted only when a tool server is configured.

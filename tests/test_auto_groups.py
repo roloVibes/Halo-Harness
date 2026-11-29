@@ -408,11 +408,13 @@ def _strip_m8(body: dict) -> dict:
 
 @test
 def test_m8_fixture_differs_from_3609_only_by_the_kinds_and_the_roles_sentence(ctx: Ctx):
-    """3.6.0.10 M8: R38's recording was made once more, for the Agent and Task tools' kinds (a top Auto session) and the
+    """(Since 3.6.0.31 "the new bodies" here are 3.6.0.30's recording, kept as map_facts_plain_requests_3630.json: the
+    cut of 3.6.0.31 is proved by test_s1_fixture_differs_from_3630_only_by_what_was_sent_twice below.)
+    3.6.0.10 M8: R38's recording was made once more, for the Agent and Task tools' kinds (a top Auto session) and the
     cloud text's true roles sentence. 3.6.0.9's recording is kept as tests/fixtures/map_facts_plain_requests_3609.json
     (never edited): take the kinds tail out of the Agent and Task tools of each new body and put the old roles sentence
     back, and the body is 3.6.0.9's letter for letter."""
-    new = json.loads((FIXTURES / "map_facts_plain_requests.json").read_text(encoding="utf-8"))
+    new = json.loads((FIXTURES / "map_facts_plain_requests_3630.json").read_text(encoding="utf-8"))  # as of 3.6.0.30
     old_path = FIXTURES / "map_facts_plain_requests_3609.json"
     ctx.check("3.6.0.9's recording is kept", old_path.is_file())
     if not old_path.is_file():
@@ -442,7 +444,7 @@ def test_r38_fixture_differs_only_by_task(ctx: Ctx):
     this test proves those are the only differences: take M8's kinds and roles sentence out, the property `task` and
     "task" in `required` out of the Agent and Task tools of each new body, take the Browser tool and its line out, and
     the body is 3.6.0.4's letter for letter; 3.6.0.9's kept recording, with `task` and the Browser out, is too."""
-    new = json.loads((FIXTURES / "map_facts_plain_requests.json").read_text(encoding="utf-8"))
+    new = json.loads((FIXTURES / "map_facts_plain_requests_3630.json").read_text(encoding="utf-8"))  # as of 3.6.0.30
     kept = json.loads((FIXTURES / "map_facts_plain_requests_3609.json").read_text(encoding="utf-8"))
     old_path = FIXTURES / "map_facts_plain_requests_3604.json"
     ctx.check("3.6.0.4's recording is kept", old_path.is_file())
@@ -465,6 +467,53 @@ def test_r38_fixture_differs_only_by_task(ctx: Ctx):
         ctx.check(f"request {i}: the Agent tool asks for task",
                   any((t.get("function") or {}).get("name") == "Agent"
                       and "task" in t["function"]["parameters"].get("required", []) for t in json.loads(n)["tools"]))
+
+
+@test
+def test_s1_fixture_differs_from_3630_only_by_what_was_sent_twice(ctx: Ctx):
+    """3.6.0.31 "Sent once": the plain session's requests were recorded once more. 3.6.0.30's recording is kept as
+    tests/fixtures/map_facts_plain_requests_3630.json (never edited). The only differences, in each of the three
+    bodies: the Task tool is gone (Agent stays); the Agent tool's `role` words are other, and no longer; the system
+    text LOST its copied tool list and one stale phrase and gained nothing; every other tool, message and field is
+    letter for letter the same. Nothing was added to a request."""
+    import copy
+    import difflib
+    new = json.loads((FIXTURES / "map_facts_plain_requests.json").read_text(encoding="utf-8"))
+    old = json.loads((FIXTURES / "map_facts_plain_requests_3630.json").read_text(encoding="utf-8"))
+    ctx.check(f"three request bodies in each, got {len(new)} and {len(old)}", len(new) == len(old) == 3)
+    name = lambda t: (t.get("function") or t).get("name")  # noqa: E731
+
+    def role(t: dict) -> dict:
+        f = t.get("function") or t
+        return ((f.get("parameters") or f.get("input_schema") or {}).get("properties") or {}).get("role") or {}
+
+    for i, (n, o) in enumerate(zip(new, old)):
+        bn, bo = json.loads(n), json.loads(o)
+        ctx.check(f"request {i}: the tools are 3.6.0.30's without Task, in the same order",
+                  [name(t) for t in bn["tools"]] == [name(t) for t in bo["tools"] if name(t) != "Task"]
+                  and "Agent" in [name(t) for t in bn["tools"]])
+        same = [json.dumps(t, sort_keys=True) for t in bn["tools"] if name(t) != "Agent"] == \
+               [json.dumps(t, sort_keys=True) for t in bo["tools"] if name(t) not in ("Agent", "Task")]
+        an = copy.deepcopy(next(t for t in bn["tools"] if name(t) == "Agent"))
+        ao = copy.deepcopy(next(t for t in bo["tools"] if name(t) == "Agent"))
+        rn, ro = role(an).get("description", ""), role(ao).get("description", "")
+        role(an)["description"] = role(ao)["description"] = ""
+        ctx.check(f"request {i}: every other tool is the same; Agent differs in its role words alone, not longer "
+                  f"({len(ro)} -> {len(rn)})", same and an == ao and rn != ro and 0 < len(rn) <= len(ro))
+        sn = [str(m.get("content")) for m in bn["messages"] if m.get("role") == "system"]
+        so = [str(m.get("content")) for m in bo["messages"] if m.get("role") == "system"]
+        ops = [(tag, so[0][i1:i2], sn[0][j1:j2]) for tag, i1, i2, j1, j2 in
+               difflib.SequenceMatcher(None, so[0], sn[0], autojunk=False).get_opcodes() if tag != "equal"] if sn and so else [("none", "", "")]
+        gone = "".join(x[1] for x in ops)
+        ctx.check(f"request {i}: the system text only LOST text ({len(so[0]) if so else 0} -> {len(sn[0]) if sn else 0} "
+                  f"characters): {[x[0] for x in ops]}", len(sn) == len(so) == 1 and all(x[0] == "delete" for x in ops)
+                  and "## Tools available in this session" in gone and "- **Read**: " in gone
+                  and "## Tools available in this session" not in sn[0] and "- **Read**: " not in sn[0])
+        ctx.check(f"request {i}: every other message and field is the same",
+                  [m for m in bn["messages"] if m.get("role") != "system"] == [m for m in bo["messages"] if m.get("role") != "system"]
+                  and {k: v for k, v in bn.items() if k not in ("tools", "messages")}
+                  == {k: v for k, v in bo.items() if k not in ("tools", "messages")})
+        ctx.check(f"request {i}: the body is smaller ({len(o):,} -> {len(n):,} characters)", len(n) < len(o))
 
 
 # ---- batch 2: every helper's row says its piece of work and its group (B2, B3, B6, B28, B29) ----------------------------
