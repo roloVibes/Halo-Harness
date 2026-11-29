@@ -68,13 +68,18 @@ def files(root: Path) -> dict:
     }
 
 
+# 3.6.0.34 C2: the enable, disable and uninstall lines name the user scope
+SCOPE_WHY = ("--scope user: without it Claude Code takes the scope from the folder the command is run in, so the plugin would be on only there.")
+
+
 def add_commands(root: Path) -> list:
     return [f'claude plugin marketplace add "{root}"', f"claude plugin install {PLUGIN}@{MARKETPLACE}",
-            f"claude plugin enable {PLUGIN}"]
+            f"claude plugin enable {PLUGIN}@{MARKETPLACE} --scope user"]
 
 
 def remove_commands() -> list:
-    return [f"claude plugin disable {PLUGIN}", f"claude plugin uninstall {PLUGIN}@{MARKETPLACE}",
+    return [f"claude plugin disable {PLUGIN}@{MARKETPLACE} --scope user",
+            f"claude plugin uninstall {PLUGIN}@{MARKETPLACE} --scope user",
             f"claude plugin marketplace remove {MARKETPLACE}"]
 
 
@@ -128,6 +133,7 @@ def cmd_install(argv: list) -> int:
     print("Halo runs no command of Claude Code's. To show your Claude Code sessions in Studio, run these yourself:")
     for line in add_commands(root):
         print(f"  {line}")
+    print(SCOPE_WHY)
     print("Watch only: Halo reads the hooks' lines (docs/GUEST.md says which), sends nothing into a session and "
           "touches nothing of your Claude login.")
     return 0
@@ -142,6 +148,7 @@ def cmd_uninstall(argv: list) -> int:
     print("To turn the plugin off in Claude Code and remove it there, run these yourself:")
     for line in remove_commands():
         print(f"  {line}")
+    print(SCOPE_WHY)
     return 0
 
 

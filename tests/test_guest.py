@@ -455,15 +455,25 @@ def test_install_writes_the_plugin_and_prints_the_commands_uninstall_removes_it(
                   server["command"] == py and server["args"][:3] == ["-m", "halo_harness.guest", "serve"]
                   and server["env"]["BRIDGE_TEST_HOME"] == str(home.path))
         ctx.check("the plugin carries its copy of note.py", (plugin / "note.py").read_bytes() == NOTE.read_bytes())
-        for cmd in ("claude plugin marketplace add", "claude plugin install halo-guest@halo-local", "claude plugin enable halo-guest"):
+        for cmd in ("claude plugin marketplace add", "claude plugin install halo-guest@halo-local",
+                    "claude plugin enable halo-guest@halo-local --scope user"):  # 3.6.0.34 C2 (ruling 7)
             ctx.check(f"printed: {cmd}", cmd in text)
+        ctx.check("and why --scope user, in one sentence", install.SCOPE_WHY in text and "--scope user:" in install.SCOPE_WHY)
         ctx.check("it says Halo runs none of them", "Halo runs no command of Claude Code's" in text)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             install.cmd_uninstall(["--to", str(root)])
         ctx.check("uninstall removes the folder", not root.exists())
-        ctx.check("and prints the commands that remove the plugin",
-                  "claude plugin uninstall halo-guest@halo-local" in out.getvalue())
+        ctx.check("and prints the commands that remove the plugin, in the same scope",
+                  "claude plugin disable halo-guest@halo-local --scope user" in out.getvalue()
+                  and "claude plugin uninstall halo-guest@halo-local --scope user" in out.getvalue()
+                  and install.SCOPE_WHY in out.getvalue())
+        doc = (REPO / "docs" / "GUEST.md").read_text(encoding="utf-8")
+        ctx.check("docs/GUEST.md gives the same lines and the same reason",
+                  "claude plugin enable halo-guest@halo-local --scope user" in doc
+                  and "claude plugin disable halo-guest@halo-local --scope user" in doc
+                  and "claude plugin uninstall halo-guest@halo-local --scope user" in doc
+                  and "takes the scope from the folder the command is run in" in doc)
 
 
 def _linked_python(where: Path):

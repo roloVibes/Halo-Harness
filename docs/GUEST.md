@@ -57,21 +57,23 @@ Claude Code commands that add and turn it on. Halo runs none of them; you run th
 ```
 claude plugin marketplace add "<the folder it printed>"
 claude plugin install halo-guest@halo-local
-claude plugin enable halo-guest
+claude plugin enable halo-guest@halo-local --scope user
 ```
 
 The plugin is installed switched off (`defaultEnabled: false`), so the third command is the one that turns it on.
+`--scope user`: without it Claude Code takes the scope from the folder the command is run in, so the plugin would be
+on only there.
 From the next Claude Code session on, Studio lists it. `halo guest status` says whether a session is shown now, and
 `halo doctor` has a row for it.
 
 ## Turn it off
 
 ```
-claude plugin disable halo-guest
+claude plugin disable halo-guest@halo-local --scope user
 ```
 
 To remove it: `halo guest uninstall` removes the folder and prints the commands that remove the plugin from Claude
-Code (`claude plugin uninstall halo-guest@halo-local`, `claude plugin marketplace remove halo-local`).
+Code (`claude plugin uninstall halo-guest@halo-local --scope user`, `claude plugin marketplace remove halo-local`).
 
 Turn the plugin off in Claude Code before you remove Halo: Claude Code keeps its own copy of the plugin, and with
 Halo gone that copy starts a Python that is no longer there (Claude Code then shows a hook error and a failed tool
