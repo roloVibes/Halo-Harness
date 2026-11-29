@@ -42,7 +42,7 @@ export type DrawBox = { id: string; kind: "agent" | "workflow"; name: string; na
 export type DrawLine = MapLine & { ghost?: boolean; helper?: boolean; off?: boolean };
 
 /** 3.6.0.2 R14: one step of a workflow's block, and the block (a box of the map, or on a full-width row under `under`). */
-export type StepRow = { n: number; step: string; agent: string; model: string; state: "done" | "working" | "next" | "failed" };
+export type StepRow = { n: number; step: string; agent: string; model: string; state: "done" | "working" | "next" | "failed" | "stopped" };
 export type Block = { workflow: string; steps: StepRow[]; running?: number; under?: string };
 
 export const NEEDS: [string, string][] = [["pdf", "a PDF"], ["images", "an image"], ["audio", "audio"], ["video", "video"], ["code", "code"], ["review", "a review"]];

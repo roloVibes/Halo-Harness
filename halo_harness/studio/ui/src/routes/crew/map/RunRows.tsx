@@ -1,6 +1,6 @@
 // What a box of the run's drawing holds besides its name (3.6.0.2 R14 R15 R17), letter for letter from truth.ts:
 // - a workflow's block: its head "workflow {W} · step {i} of {n}" (running) or "workflow {W}", then EVERY step a row
-//   "{i} {step} · {agent} · {model} · done | working | next | failed" (states read live from the overlay);
+//   "{i} {step} · {agent} · {model} · done | working | next | failed | stopped" (states read live from the overlay);
 // - the children inside their box: saved "{agent} · {model} · {state}", made up "made up: {task, 40} · {state}" with
 //   [Save as an agent] (only there); three rows, then "+{n} under it" (its hover lists all; a press opens the Feed on the
 //   `under:` page of the agent that started them: P4 batch 13); a working row keeps its tool clock (runParts.tsx). A child no line brought is

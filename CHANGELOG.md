@@ -57,6 +57,11 @@ two faults found by running Halo for real. No new capability.
   member, its hover and its card now say the end words, the group counts it as `1 not a success`, and the line of
   what it does now reads `ran to its end in` and its time. The drawer's Dismiss, the Agent panel's state, the
   Activity log, the steer line and a run's box on a map of yours say the end words too.
+- **A step that was stopped reads `stopped`.** Its row in the workflow's box read `failed`, while the box's own
+  count, the Feed and the receipt said stopped. A step that failed still reads `failed`.
+- **A Try it that ran to its end is not called failed in Attention.** Its row said `Try it failed`; it now says
+  `Try it ran to its end, not a success`, with the reason under it as before. Halo's own journal line for a run
+  that was not a success says the run's end words too.
 - **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
   answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
   cost cap ended still says the cap, as before.
@@ -98,9 +103,10 @@ two faults found by running Halo for real. No new capability.
 
 - No capability is called validated by this release. The runs that would show it are made on this release's own
   tag, after it, against conditions written down before any of them.
-- The new words of a run's end were built and tested with stand-ins: no real model ran a workflow on this code
-  before its release, and the pictures of the Feed and of Live in the making were of rows put into a session, not of
-  real runs.
+- The new words of a run's end were built and tested with stand-ins, and the pictures of the Feed and of Live in the
+  making were of rows put into a session. Late in the making a few real runs on one cheap cloud model were made on
+  this code to try the tooling that will collect the evidence: they found the three faults fixed just above (the
+  member on Auto, the stopped step, the Try it row). They are not validation and nothing here rests on them.
 - The Ctrl+C tests and the Tab/Enter check used a real terminal on Windows and on Linux, with a stand-in model.
   Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a run, before its
   session exists, is tested only at its guard.

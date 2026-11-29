@@ -19,7 +19,7 @@ export function startLines(b: string | null, last: { map: string; t: number } | 
 /** R14 a saved workflow's block: its head (with the step while it runs) and one row per step, every step. */
 export const blockHead = (workflow: string, step?: number, of?: number): string =>
   step && of ? `workflow ${workflow} · step ${step} of ${of}` : `workflow ${workflow}`;
-export const stepRow = (i: number, step: string, agent: string, model: string, state: "done" | "working" | "next" | "failed" | string): string =>
+export const stepRow = (i: number, step: string, agent: string, model: string, state: "done" | "working" | "next" | "failed" | "stopped" | string): string =>
   [`${i} ${step}`, agent, model, state].filter(Boolean).join(" · "); // a model (or agent) not known yet is left out, never "· ·"
 
 /** R15 the other children inside their box: a saved agent, one made up for a task (its first 40 characters), the rest. */

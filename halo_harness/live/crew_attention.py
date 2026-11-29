@@ -39,7 +39,11 @@ def _rows(home, local: dict, seen: dict, now: float) -> list:
         cost = rec.get("cost_usd")
         money = f" · ${cost:.4f}" if isinstance(cost, (int, float)) else ""
         flow = rec.get("kind") == "workflow"  # 3.6.0.0 R2: a workflow's run opens on the Workflows tab
-        what = f"Try it {'finished' if state == 'done' else state}: {'workflow ' if flow else ''}{rec.get('agent')}{money}"
+        # 3.6.0.33 S: a workflow's Try it that ran to its end and was not a success has the record state `failed` (so
+        # that it is never drawn as done); the row says how it ended, never "failed": its detail, the record's line, why
+        how = ("finished" if state == "done" else "ran to its end, not a success"
+               if state == "failed" and rec.get("flow_state") == "done" else state)
+        what = f"Try it {how}: {'workflow ' if flow else ''}{rec.get('agent')}{money}"
         detail = " ".join(str(rec.get("line") or rec.get("reply") or rec.get("error") or "").split())[:240]
         out.append(_row(KIND, str(rec.get("id")), local, None, "", what, detail, seen, now,
                         agent=rec.get("agent"), try_id=rec.get("id"), run="workflow" if flow else "agent"))

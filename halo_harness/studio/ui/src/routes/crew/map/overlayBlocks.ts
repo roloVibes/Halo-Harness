@@ -1,5 +1,5 @@
 // A running saved workflow, drawn as itself (3.6.0.2 R14): one block per workflow W the session runs, every step a row
-// "{i} {step} · {agent} · {model} · done | working | next | failed". Built from the step runner's `map_step` frames (keyed
+// "{i} {step} · {agent} · {model} · done | working | next | failed | stopped". Built from the step runner's `map_step` frames (keyed
 // `box || "workflow:" + W`, crew/map_events.py step_emit; the `start` frame names every step) and from the rows the
 // runtime tagged `crew.workflow = W, step = i` (R13): a step's agent and model are its row's once it runs, before that the
 // step list's. A step's state is the further of its row's and its frames' (next < working < done | failed), so frames
@@ -19,21 +19,25 @@ export type BlockLit = {
 type St = StepRow["state"];
 
 export const str = (v: unknown): string => (v == null ? "" : String(v)); // overlay.ts's too
-const RANK: Record<St, number> = { next: 0, working: 1, done: 2, failed: 2 };
-const further = (a: St, b: St): St => (RANK[b] > RANK[a] ? b : a);
+const RANK: Record<St, number> = { next: 0, working: 1, done: 2, failed: 2, stopped: 2 };
+// 3.6.0.33 S7: a step that was stopped says so; one of whose rows failed says failed, also beside a stopped row
+const further = (a: St, b: St): St => (RANK[b] > RANK[a] || (a === "stopped" && b === "failed") ? b : a);
 
-/** A row's state as a step's word. */
+/** A row's state as a step's word. 3.6.0.33 S7: a row that was stopped is `stopped`, never `failed` (the receipt, the
+ *  Feed and the group's own counts say stopped). */
 export function rowStep(state: string): St {
   if (["running", "paused", "waiting"].includes(state)) return "working";
   if (state === "done") return "done";
-  if (["failed", "error", "stopped", "cancelled"].includes(state)) return "failed";
+  if (state === "stopped" || state === "cancelled") return "stopped";
+  if (state === "failed" || state === "error") return "failed";
   return "next";
 }
-/** A frame's step state as a step's word. */
+/** A frame's step state as a step's word. 3.6.0.33 S7: a step stopped by a person or at a cap is `stopped`. */
 function frameStep(state: string): St {
   if (state === "running") return "working";
   if (state === "done" || state === "skipped") return "done";
-  if (["failed", "capped", "stopped"].includes(state)) return "failed";
+  if (state === "capped" || state === "stopped") return "stopped";
+  if (state === "failed") return "failed";
   return "next";
 }
 

@@ -352,6 +352,33 @@ def test_the_try_it_record_of_a_run_that_is_not_a_success(ctx: Ctx):
         ctx.check(f"{frame['outcome']} {frame['success']}: want {want}, got {(rec['state'], rec['error'])}; steps {rec['steps']}",
                   (rec["state"], rec["error"]) == want and rec["success"] is frame["success"] and rec["outcome"] == frame["outcome"]
                   and rec["steps"][0]["outcome"] == frame["outcome"])
+        # 3.6.0.33 S: the Attention row of that record (live/crew_attention.py) says how it ended, never "failed" for a
+        # Try it that ran to its end; its detail is the record's own line. The real rows, from the real records.
+        from halo_harness.crew import trial
+        from halo_harness.live import crew_attention
+        full = {**rec, "id": "t1", "kind": "workflow", "agent": "ship", "cost_usd": 0.01, "seen": False}
+        was = trial.recent
+        trial.recent = lambda home=None: [full]
+        try:
+            rows = [r for r in crew_attention._rows(None, {"id": "h", "local": True}, {}, 0.0) if r["kind"] == "crew_try"]
+        finally:
+            trial.recent = was
+        head = rows[0]["what"] if rows else ""
+        say = "Try it finished: workflow ship · $0.0100" if frame["success"] else "Try it ran to its end, not a success: workflow ship · $0.0100"
+        ctx.check(f"the Attention row of {frame['outcome']} {frame['success']}: want {say!r}, got {head!r}",
+                  head == say and "failed" not in head)
+    for state, flow, say in (("failed", "failed", "Try it failed: workflow ship"), ("stopped", None, "Try it stopped: workflow ship"),
+                             ("failed", None, "Try it failed: workflow ship")):
+        from halo_harness.crew import trial
+        from halo_harness.live import crew_attention
+        was = trial.recent
+        trial.recent = lambda home=None, s=state, f=flow: [{"id": "t2", "kind": "workflow", "agent": "ship", "state": s, "flow_state": f}]
+        try:
+            rows = [r for r in crew_attention._rows(None, {"id": "h", "local": True}, {}, 0.0) if r["kind"] == "crew_try"]
+        finally:
+            trial.recent = was
+        ctx.check(f"a Try it that {state} (its run's end: {flow}) keeps its word, got {[r['what'] for r in rows]}",
+                  [r["what"] for r in rows] == [say])
 
 
 @test

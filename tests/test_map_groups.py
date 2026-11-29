@@ -273,6 +273,50 @@ def test_workflow_run_group_steps_per_run(ctx: Ctx):
 
 
 @test
+def test_a_stopped_steps_row_says_stopped_never_failed(ctx: Ctx):
+    """3.6.0.33 S7: a run stopped during its step 2 (its receipt: step 2 `stopped`; the agent's row `stopped`; the
+    group's own counts "1 stopped"): the step's row says stopped, in the group (from the row's state) and in a
+    workflow's block (from the step frame's state: a stop, and a cap, which is a stop too). A step that failed still
+    says failed, also when one of its rows was stopped."""
+    def ev(kind, **kw):
+        return {"event": "map_step", "data": {"map": "auto", "box": "workflow:W", "workflow": "W", "kind": kind, "t": T0, **kw}}
+
+    def rows(state2: str, *more) -> list:
+        w = dict(step="1", key="workflow:W#tu1", n=1, by="workflow", model="or:v/m")
+        return [MAIN, kid("s1", 1, name="tester", state="done", crew={"workflow": "W", "step": 1, "agent": "tester"}, **w),
+                kid("s2", 2, name="coder", state=state2, crew={"workflow": "W", "step": 2, "agent": "coder"}, **w), *more]
+    start, one = ev("start", steps=["repro", "fix", "check"]), ev("step", n=1, state="done")
+    again = kid("s3", 3, step="1", key="workflow:W#tu1", n=1, by="workflow", model="or:v/m", name="coder", state="failed",
+                crew={"workflow": "W", "step": 2, "agent": "coder"})
+    js = """const out = {};
+for (const [k, c] of Object.entries(D)) {
+  const ov = M.ov.overlay({boxes: [], lines: []}, c.rows, c.events, %s, {plain: true});
+  const g = M.og.autoGroups(c.rows, ov.blocks).find((x) => x.workflow === "W");
+  out[k] = {group: (g?.steps || []).map((s) => s.state), block: (ov.blocks.W?.steps || []).map((s) => s.state)};
+}
+console.log(JSON.stringify(out));""" % (T0 + 60)
+    got = _run(["ov", "og"], js, {
+        "stopped": {"rows": rows("stopped"), "events": [start, one, ev("step", n=2, state="stopped")]},
+        "capped": {"rows": rows("stopped"), "events": [start, one, ev("step", n=2, state="capped")]},
+        "failed": {"rows": rows("failed"), "events": [start, one, ev("step", n=2, state="failed")]},
+        "frame_only": {"rows": [MAIN], "events": [start, one, ev("step", n=2, state="stopped")]},
+        "a_failed_row_too": {"rows": rows("stopped", again), "events": [start, one]}})
+    want = ["done", "stopped", "next"]
+    ctx.check(f"a stopped step's row says stopped in the group and in the block, got {got.get('stopped')}",
+              got.get("stopped") == {"group": want, "block": want})
+    ctx.check(f"a step stopped at a cap says stopped too, got {got.get('capped')}", got.get("capped") == {"group": want, "block": want})
+    ctx.check(f"with no row yet, the step frame alone says stopped in the block, got {got.get('frame_only')}",
+              got.get("frame_only") == {"group": [], "block": want})
+    bad = ["done", "failed", "next"]
+    ctx.check(f"a step that failed still says failed, got {got.get('failed')}", got.get("failed") == {"group": bad, "block": bad})
+    ctx.check(f"a step with a stopped row and a failed row says failed, got {got.get('a_failed_row_too')}",
+              got.get("a_failed_row_too") == {"group": bad, "block": bad})
+    ctx.check("the step's word is drawn as it is (truthBits stepRow) and a stopped step keeps the plain text colour",
+              "state].filter(Boolean).join" in (SRC / MODS["tb"]).read_text(encoding="utf-8")
+              and "data-state=stopped" not in (SRC / "styles/map-down.css").read_text(encoding="utf-8"))
+
+
+@test
 def test_made_up_child_on_auto_is_a_member(ctx: Ctx):
     rows = [MAIN,
             kid("gp", 1, step="1", key="task:a", n=1, role="general-purpose", crew={"map": "auto", "box": "main", "made_up": True}),

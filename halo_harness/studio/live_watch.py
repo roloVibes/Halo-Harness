@@ -151,7 +151,11 @@ class Watcher:
                                               caps.project_key(row)):
                     self._file(hid, sid, data.get("agent_id"), conflicts.rel(path, row))
                 if data.get("state") == "failed":
-                    self._journal("error", hid, sid, names, text=f"{data.get('name') or data.get('agent_id')} failed",
+                    # 3.6.0.33 S: a workflow run's node is `failed` whenever the run was not a success; its line says
+                    # the run's own end words (square.end), never "failed" for a run that ran to its end
+                    who = data.get("name") or data.get("agent_id")
+                    end = str((data.get("square") if isinstance(data.get("square"), dict) else {}).get("end") or "")
+                    self._journal("error", hid, sid, names, text=f"{who}: {end}" if end else f"{who} failed",
                                   agent_id=data.get("agent_id"))
             elif kind == "error" and sid:
                 self._journal("error", hid, sid, names, text=str(data.get("message") or data.get("text") or "")[:300])

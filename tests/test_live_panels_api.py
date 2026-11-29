@@ -109,6 +109,29 @@ def _seed_gates(rig) -> Path:
 
 
 @test
+def test_the_journal_never_says_failed_of_a_run_that_ran_to_its_end(ctx: Ctx):
+    """3.6.0.33 S: the watcher journals a line when an agent row turns `failed`. A workflow run's node has that state
+    whenever the run was not a success, with the run's own end words beside it (`square.end`): its line says those
+    words, never "{name} failed" for a run that ran to its end. Any other agent keeps "{name} failed"."""
+    from halo_harness.live import journal
+    from tests.helpers.studio_session_rig import StudioSessionRig
+    words = "ran to its end · task: not known · verified: none (2 checks could not run: 5 commands refused) · not a success"
+    with StudioSessionRig() as rig:
+        from halo_harness.studio.live_watch import watcher_for
+        w = watcher_for(rig.server, rig.state)
+        view = {"harnesses": [{"id": "h1", "name": "box", "sessions": [{"session_id": "s1"}]}]}
+        for data in ({"agent_id": "sq-1", "name": "bug-fix", "state": "failed",
+                      "square": {"name": "bug-fix", "end": words, "life": "done", "success": False}},
+                     {"agent_id": "a1", "name": "coder", "state": "failed"}):
+            w._frames.append({"event": "agent_state", "harness": "h1", "session_id": "s1", "data": data})
+        with w.lock:
+            w._drain(view, time.time())
+        got = [r.get("text") for r in journal.read(rig.state, NOW - 60) if r["kind"] == "error" and r.get("session_id") == "s1"]
+        ctx.check(f"the run's node says its end words, the helper that failed says failed, got {got}",
+                  got == [f"bug-fix: {words}", "coder failed"])
+
+
+@test
 def test_the_queue_over_the_rig_and_answers_reach_their_handlers(ctx: Ctx):
     from halo_harness.live import journal
     from tests.helpers.studio_session_rig import StudioSessionRig
