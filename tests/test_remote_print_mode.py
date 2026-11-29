@@ -114,7 +114,7 @@ def test_halo_dash_p_serves_its_control_socket(ctx: Ctx):
     SCENARIOS["model2"] = SCENARIOS["model"]  # 3.6.0.33 M: the model a slash line switches to answers as the first
     env = dict(os.environ)
     env.pop("BRIDGE_STATE_DIR", None)
-    for k in [k for k in env if k.startswith("HALO_")]:
+    for k in [k for k in env if k.startswith(("HALO_", "ANTHROPIC_"))]:  # ANTHROPIC_: the dry look's "not configured"
         env.pop(k, None)
     env.update({"BRIDGE_TEST_HOME": str(home), "BRIDGE_OPENROUTER_BASE_URL": mock.base_url,
                 "OPENROUTER_API_KEY": "test-key", "PYTHONPATH": str(REPO_DIR), "BRIDGE_TEST_NO_BACKGROUND_NET": "1"})
@@ -151,6 +151,11 @@ def test_halo_dash_p_serves_its_control_socket(ctx: Ctx):
         ctx.check(f"a dry model answers the report and moves nothing, got {dry}",
                   dry.get("ok") is True and (dry.get("result") or {}).get("to") == "or:mock/model2"
                   and "after_line" in (dry.get("result") or {}) and client.call("status")["result"]["model"] == "or:mock/model")
+        # after the check: a model whose provider is not set up is answered with the switch's own sentence
+        nope, want = client.call("model", ref="ant:claude-sonnet-4-5", dry=True), client.call("model", ref="ant:claude-sonnet-4-5")
+        ctx.check(f"a dry look says what the switch says for a provider not set up, got {nope} (the switch: {want})",
+                  nope.get("ok") is False and want.get("ok") is False and "not configured" in str(want.get("error"))
+                  and nope.get("error") == want.get("error") and client.call("status")["result"]["model"] == "or:mock/model")
         r = client.call("slash", line="/model or:mock/model2")
         out_line = str((r.get("result") or {}).get("output") or "")
         ctx.check(f"the slash line switches this run and says so, got {r}",

@@ -201,6 +201,8 @@ def test_the_model_row_says_what_a_switch_changes_before_the_pick(ctx: Ctx):
     ctx.check("no row moved while it landed, and the slot kept its room",
               got.get("rows_held") is True and (got.get("slot_after") or 0) >= got["slot_first"][1])
     ctx.check(f"kept per model: resting on it again asks nothing more, got {got.get('kept_asked')}", got.get("kept_asked") == 2)
+    ctx.check(f"a pointer that crosses a row and moves on out of the list asks nothing, got {got.get('leave_asked')} "
+              f"for {got.get('leave_ref')}", got.get("leave_asked") == 0)
     ctx.check(f"a pick switches at once and says what it did, got {got.get('said')!r}",
               got.get("said") == f"Switched main to {t} for this session; not saved for your next launch.")  # no terminal here
     ctx.check(f"the drawer names the new model, the session runs on it, got {got.get('switched')} {got.get('session_model')}",

@@ -8,6 +8,11 @@ the same method surface D-Contract gives the real `halo_harness.controller`
 `reconnect_mcp`/`memory_path`/`quit`. Every call is also recorded so a test
 can assert on what the caller actually did (`.model`, `.interrupts`,
 `.quit_called`, ...).
+
+3.6.0.33 M: `/model <ref>` goes through `controller.pick` as the real one does, with two differences: the stand-in
+has no session, so its line never carries the queued words (no turn runs on a worker), and its `set_model` switches
+at once (the real one queues the swap for the worker). The default it saves is real: a scoped home in the suite, the
+real home under `halo --demo` (as the terminal app's own switch already saved it there).
 """
 
 from __future__ import annotations

@@ -252,6 +252,126 @@ def test_a_dry_model_says_what_a_switch_changes_and_moves_nothing(ctx: Ctx):
             handle.detach()
 
 
+@test
+def test_a_dry_look_tries_no_connection_and_claims_no_window_it_does_not_hold(ctx: Ctx):
+    """3.6.0.33 M, after the check: with the local auto-detect ALLOWED (BRIDGE_TEST_NO_BACKGROUND_NET unset) and
+    EVERY connection refused and recorded, a dry look at an `hf:mlx/` repo, an `hf:local/` model on a configured
+    server and an Ollama model whose host's list this session never read tries no connection at all. The Ollama
+    answer claims no window and no compaction that the switch itself (which reads the list) would contradict."""
+    import socket as _socket
+    from tests.helpers.model_switch_rig import Rig as SwitchRig, fill
+    from halo_harness.agent.model_switch import plan
+    from halo_harness.controller import Controller
+    from halo_harness.model import parse_model_ref
+    from halo_harness.providers import huggingface_local_probe as _probe
+    from halo_harness.providers.huggingface_local_resolve import reset_local_probe_cache
+    from halo_harness.providers.ollama import reset_catalog_cache
+    from halo_harness.remote import protocol
+    from halo_harness.remote.handle import ControllerHandle
+    from halo_harness.theme import set_config_value
+    saved_net = os.environ.pop("BRIDGE_TEST_NO_BACKGROUND_NET", None)
+    real_connect, real_cc = _socket.socket.connect, _socket.create_connection
+    tried: list = []
+
+    def _refuse(sock, addr, *a):
+        tried.append(addr)
+        raise ConnectionRefusedError("refused by the test")
+
+    def _refuse_cc(addr, *a, **kw):
+        tried.append(addr)
+        raise ConnectionRefusedError("refused by the test")
+    try:
+        with SwitchRig() as srig:
+            session = srig.session("or:vendor/model-x")  # a cloud session: nothing in it reads an Ollama host's list
+            fill(session, 40)
+            olref = parse_model_ref("ol:mid:14b@lan")
+            real = plan(session, olref, model_profile=srig.resolve("ol:mid:14b@lan")[1], why="/model")  # reads the list
+            reset_catalog_cache()  # ... which this session never held
+            srig.mock.stop()
+            set_config_value("huggingface.local_servers", [{"name": "box", "url": "http://127.0.0.1:9/v1"}])
+            reset_local_probe_cache()
+            _probe.reset_auto_detect_cache()
+            controller = Controller(session=session, cwd=srig.fh["proj"], registry=None)
+            handle = ControllerHandle(controller)
+            nodes = len(list(session.log.nodes()))
+            got = {}
+            for ref in ("ol:mid:14b@lan", "hf:mlx/org/repo", "hf:local/org/thing@box"):
+                tried.clear()
+                _socket.socket.connect, _socket.create_connection = _refuse, _refuse_cc
+                try:
+                    got[ref] = protocol.run_cmd(handle, {"cmd": "model", "ref": ref, "dry": True}, None)
+                except Exception as e:  # noqa: BLE001 -- the answer is checked below
+                    got[ref] = {"error": f"{e}"}
+                finally:
+                    _socket.socket.connect, _socket.create_connection = real_connect, real_cc
+                ctx.check(f"{ref}: no connection was tried, got {tried}", tried == [])
+            ol = got["ol:mid:14b@lan"]
+            ctx.check(f"the switch reads the list: window {real['window']:,} ({real['source']}), fits; got {real['line']}",
+                      real["window"] == 65536 and real["needs_compaction"] is False)
+            ctx.check(f"the dry look claims no window it does not hold, got {ol}",
+                      ol.get("source") != "server default" and ol.get("window") in (None, real["window"]))
+            ctx.check(f"and no compaction the switch would not make, got {ol.get('line')}",
+                      not ol.get("needs_compaction") and "compacting" not in str(ol.get("line"))
+                      and "compacts" not in str(ol.get("after_line")))
+            ctx.check(f"and no effort word it cannot know, got {ol.get('effort')!r} (the switch: {real['effort']!r})",
+                      ol.get("effort") in (None, real["effort"]))
+            for ref in ("hf:mlx/org/repo", "hf:local/org/thing@box"):
+                ctx.check(f"{ref}: a report, got {got[ref]}", str(got[ref].get("line") or "").startswith(f"switching to {ref}: "))
+            ctx.check("the session is still on its model", session.model_ref.raw == "or:vendor/model-x")
+            ctx.check("nothing queued for the worker", controller.commands.empty())
+            ctx.check("no log node written", len(list(session.log.nodes())) == nodes)
+    finally:
+        _socket.socket.connect, _socket.create_connection = real_connect, real_cc
+        if saved_net is not None:
+            os.environ["BRIDGE_TEST_NO_BACKGROUND_NET"] = saved_net
+        _probe.reset_auto_detect_cache()
+
+
+@test
+def test_a_dry_look_refuses_what_the_switch_refuses(ctx: Ctx):
+    """3.6.0.33 M, after the check: a model whose provider is not set up is answered with the switch's own "not
+    configured" sentence, never "switching to ...: fits"; a decision-only Databricks endpoint (the switch routes it to
+    the judge role) says so; nothing moves, no role is set."""
+    from tests.helpers.model_switch_rig import Rig as SwitchRig, fill
+    from halo_harness.controller import Controller
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.providers.stream import ProviderCreds
+    from halo_harness.remote import protocol
+    from halo_harness.remote.handle import ControllerHandle
+    from halo_harness.theme import get_config_value
+    keys = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
+    saved = {k: os.environ.pop(k, None) for k in keys}
+    try:
+        with SwitchRig() as srig:
+            session = srig.session("ol:big:30b@lan")
+            fill(session, 2)
+            controller = Controller(session=session, cwd=srig.fh["proj"], registry=None)
+            handle = ControllerHandle(controller)
+            want = controller.set_model("ant:claude-sonnet-4-5")  # nothing is queued for a ref with no creds
+            ctx.check(f"the switch refuses it, got {want!r}", bool(want) and "not configured" in str(want)
+                      and controller.commands.empty())
+            try:
+                got = protocol.run_cmd(handle, {"cmd": "model", "ref": "ant:claude-sonnet-4-5", "dry": True}, None)
+            except Exception as e:  # noqa: BLE001
+                got = {"error": f"{e}"}
+            ctx.check(f"the dry look says the switch's own sentence, got {got}", got == {"error": want})
+            dbx = "dbx:databricks-openjev-qwen35-4b"
+            judge = Controller(session=session, cwd=srig.fh["proj"], registry=None, model_resolver=lambda raw: (
+                parse_model_ref(raw), ModelProfile(), ProviderCreds(base_url="http://127.0.0.1:9", api_key="x")))
+            try:
+                got = protocol.run_cmd(ControllerHandle(judge), {"cmd": "model", "ref": dbx, "dry": True}, None)
+            except Exception as e:  # noqa: BLE001
+                got = {"error": f"{e}"}
+            ctx.check(f"a decision-only endpoint: the dry look says a pick sets the judge role, got {got}",
+                      "`judge` role" in str(got.get("error")) and "session model is unchanged" in str(got.get("error")))
+            ctx.check("and sets nothing", get_config_value("roles.judge", None) is None and judge.commands.empty()
+                      and session.model_ref.raw == "ol:big:30b@lan")
+    finally:
+        for k, v in saved.items():
+            if v is not None:
+                os.environ[k] = v
+
+
 def _deep_home() -> Path:
     """A home far past the 104 bytes macOS allows a socket path (and Linux's 108), as a deep home or project is."""
     deep = Path(tempfile.mkdtemp(prefix="remote-deep-")) / ("d" * 50) / ("e" * 50) / ("f" * 50)

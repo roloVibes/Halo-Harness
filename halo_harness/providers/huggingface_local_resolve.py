@@ -199,6 +199,9 @@ def cached_local_context_tokens(name: Optional[str], model_id: str, *, env: Opti
         cached = _context_cache.get(key)
     if cached is not None and (now - cached[0]) < ttl_s:
         return cached[1]
+    from halo_harness.providers.huggingface_local_probe import holding_only
+    if holding_only():  # 3.6.0.33 M: a dry look reads what is held, whatever its age; it never probes or stores
+        return cached[1] if cached is not None else None
     info = probe_models_endpoint(target.base_url, name=target.name, api_key=target.api_key)
     ctx = info.context_by_model.get(model_id) if info is not None else None
     with _context_cache_lock:

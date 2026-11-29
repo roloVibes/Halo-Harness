@@ -98,14 +98,13 @@ class PrintModeHandle(_BaseHandle):
 
     def preview_model(self, ref: str) -> dict:
         """3.6.0.33 M: `model` with `dry: true` (agent/model_switch_dry.py): nothing moves."""
-        from halo_harness.agent.model_switch_dry import BUSY_LINE, preview
+        from halo_harness.agent.model_switch_dry import look
         if not ref:
             raise HandleError("model ref required")
-        if self.session.busy:
-            raise HandleError(BUSY_LINE)
-        mref, profile, _creds = self._resolve(ref)
-        try:
-            return preview(self.session, mref, profile)
+        try:  # a one-shot run's set_model switches a decision-only endpoint too: no judge routing to say
+            return look(self.session, ref, self._resolve, judge=False)
+        except HandleError:
+            raise
         except Exception as e:
             raise HandleError(f"{e}")
 

@@ -151,7 +151,7 @@ export function ModelPicker({ value, onPick, forMain, needs = [], only, onlyWhat
       ) : (
         <>
           <div className="muted mono rm-count" data-testid={`${tid}-count`}>{q.trim() ? `${count} of ${models.length} models` : `${models.length} models`}</div>
-          <div ref={list} className="rm-table" role="listbox" aria-label="Models" onScroll={onScroll} onMouseMove={onRest ? rest.moved : undefined}>
+          <div ref={list} className="rm-table" role="listbox" aria-label="Models" onScroll={onScroll} onMouseMove={onRest ? rest.moved : undefined} onMouseLeave={onRest ? rest.left : undefined}>
             <div className="rm-row rm-head mono" aria-hidden="true"><span>model</span><span className="rm-price">in / out</span><span className="rm-ctx">ctx</span><span>takes</span><span className="rm-gym">gym</span></div>
             {inherit && (
               <button type="button" className="rm-row mpk-special" role="option" aria-selected={!value} data-hot={hotRef === "" || undefined} tabIndex={-1}

@@ -335,9 +335,57 @@ def test_a_sent_model_line_switches_a_session_with_no_terminal(ctx: Ctx):
             ctx.check(f"saved as the next launch's default, as the terminal's switch saves it, got "
                       f"{launch_state.resolve_last_model(rig.proj)}", launch_state.resolve_last_model(rig.proj) == other)
             rig.idle(c)
+            _a_switch_while_a_turn_runs(ctx, rig, c, wait_for)
+            rig.idle(c)
             c.call("shutdown", by="test", via="test", reason="the end")
         finally:
+            _GATE.set()
             SCENARIOS.pop("headless2", None)
+            SCENARIOS.pop("slowx", None)
+
+
+_GATE = threading.Event()
+
+
+def _slow(handler, body) -> None:
+    """A turn that runs until the test lets it end (the gate), then answers."""
+    from tests.helpers.mock_openai import end_sse, start_sse, write_sse_chunk
+    start_sse(handler)
+    _GATE.wait(120)
+    for delta in ({"role": "assistant"}, {"content": "slow done"}):
+        write_sse_chunk(handler, None, {"choices": [{"index": 0, "delta": delta}]})
+    write_sse_chunk(handler, None, {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+    write_sse_chunk(handler, None, "[DONE]")
+    end_sse(handler)
+
+
+def _a_switch_while_a_turn_runs(ctx: Ctx, rig, c, wait_for) -> None:
+    """3.6.0.33 M, after the check: a REAL turn runs while `/model` is sent. The line says the turn finishes on the old
+    model; the status stays on it; that turn's call went to the old model and the next turn's to the new one."""
+    from tests.helpers.mock_openai import SCENARIOS
+    slow, back = "or:mock/slowx", "or:mock/headless"
+    SCENARIOS["slowx"] = _slow
+    _GATE.clear()
+    c.call("slash", line=f"/model {slow}")
+    ctx.check("on the slow model", wait_for(lambda: c.call("status")["result"].get("model") == slow, 10) is True)
+    wire = lambda: [(q.get("body") or {}).get("model") for q in rig.mock.requests if q.get("method") == "POST"]  # noqa: E731
+    n0 = len(wire())
+    c.call("submit", text="a slow turn", when_busy="refuse")
+    ctx.check("the turn runs", wait_for(lambda: c.call("status")["result"].get("busy") is True, 20, 0.1) is True)
+    r = c.call("slash", line=f"/model {back}")
+    out = str((r.get("result") or {}).get("output") or "")
+    ctx.check(f"the line says the turn finishes on the old model, got {r}", out.startswith(
+        f"Model set to {back} -- the turn running now finishes on {slow}; the new model counts from the next call"))
+    ctx.check("and the status is still the old model while it runs", c.call("status")["result"].get("model") == slow)
+    _GATE.set()
+    ctx.check("the turn ended", c.wait_event("turn_done", 60) is not None)
+    ctx.check(f"that turn's call went to the old model, got {wire()[n0:]}", wire()[n0:n0 + 1] == ["mock/slowx"])
+    ctx.check("then the switch moved", wait_for(lambda: c.call("status")["result"].get("model") == back, 20) is True)
+    rig.idle(c)
+    n1 = len(wire())
+    c.call("submit", text="the next turn", when_busy="refuse")
+    ctx.check("the next turn ran", c.wait_event("turn_done", 60) is not None)
+    ctx.check(f"the next call went to the new model, got {wire()[n1:]}", wire()[n1:n1 + 1] == ["mock/headless"])
 
 
 if __name__ == "__main__":

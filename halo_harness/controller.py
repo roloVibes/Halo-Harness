@@ -499,11 +499,8 @@ class Controller:
     def preview_model(self, ref: str) -> dict:
         """3.6.0.33 M: what `set_model(ref)` would change (agent/model_switch_dry.py); nothing moves. Raises
         ValueError (its line) while a turn runs, and the resolver's error for a bad ref."""
-        from halo_harness.agent.model_switch_dry import BUSY_LINE, preview
-        if self.session.busy:
-            raise ValueError(BUSY_LINE)
-        ref_, profile, _creds = self.model_resolver(ref)
-        return preview(self.session, ref_, profile)
+        from halo_harness.agent.model_switch_dry import look
+        return look(self.session, ref, self.model_resolver)
 
     def add_permission_rule(self, rule: str, scope: str = "session") -> Optional[Path]:
         """`session` -> in-memory only (the engine learns it now); anything

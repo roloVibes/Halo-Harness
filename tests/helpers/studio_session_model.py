@@ -107,6 +107,16 @@ def _model_row(c, rig) -> dict:
     _seen(c, f"{SLOT}?.dataset.ref === {refs[t]!r} && 1", 5)
     time.sleep(0.6)
     out["kept_asked"] = c.js(COUNT)
+    cand = [i for i in range(len(refs)) if i not in (t, u) and refs[i] != out.get("now")]
+    if cand:  # a pointer that crosses a row and keeps moving out of the list never rested on it: nothing is asked
+        before = c.js(COUNT)
+        _rest_on(c, cand[0])
+        lx, ly, lw, lh = c.rect(f"{ROWS}[0].closest('.rm-table')")
+        for k in range(12):
+            c.mouse("mouseMoved", lx + 20 + 6 * k, ly + lh + 12 + 6 * k)
+            time.sleep(0.1)
+        time.sleep(2.0)
+        out["leave_ref"], out["leave_asked"] = refs[cand[0]], c.js(COUNT) - before
     x, y, w, h = c.rect(_row(t))
     c.click(x + w / 2, y + h / 2)
     out["said"] = _seen(c, "document.querySelector('[data-testid=\"session-model-said\"]')?.textContent", 20)

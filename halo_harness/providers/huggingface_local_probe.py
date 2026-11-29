@@ -49,6 +49,25 @@ _PROBE_TIMEOUT_S = 1.5
 _AUTO_DETECT_LOCK = threading.Lock()
 _PROPS_TIMEOUT_S = 1.0
 _CONTEXT_CACHE_TTL_S = 30.0  # matches providers.ollama._CATALOG_TTL_S
+_HELD = threading.local()
+
+
+class held_only:
+    """3.6.0.33 M: `with held_only():` -- on this thread, a local server is answered from what this process already
+    holds and is never asked: the auto-detect's last answer whatever its age, no GET (a dry look at a switch,
+    agent/model_switch_dry.py, opens no connection to a model server). Nothing a probe would store is stored."""
+
+    def __enter__(self):
+        self._prev = getattr(_HELD, "on", False)
+        _HELD.on = True
+        return self
+
+    def __exit__(self, *exc):
+        _HELD.on = self._prev
+
+
+def holding_only() -> bool:
+    return getattr(_HELD, "on", False)
 
 
 def local_probe_ports(env: Optional[dict] = None) -> "tuple[int, ...]":
@@ -110,6 +129,8 @@ def _probe_get(base_url: str, path_suffix: str, *, api_key: Optional[str], timeo
     the SAME shared `providers.http.open_upstream` connection opener (proxy/
     TLS handling for free, though every real caller here is loopback
     http://)."""
+    if holding_only():
+        return None
     import http.client
     import json
     import socket
@@ -301,6 +322,9 @@ def auto_detect_local_servers(*, env: Optional[dict] = None, timeout: float = _P
         return []
     ports = tuple(local_probe_ports(env))
     now = _time.monotonic()
+    if holding_only():  # held_only: the last answer, whatever its age; never a probe
+        held = _auto_detect_cache
+        return list(held[2]) if held is not None and held[1] == ports else []
     if (not force and _auto_detect_cache is not None
             and _auto_detect_cache[1] == ports
             and (now - _auto_detect_cache[0]) < _AUTO_DETECT_TTL_S):

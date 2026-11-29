@@ -157,5 +157,8 @@ The control socket's `model` with `dry: true` (Studio's Cost drawer asks it whil
 source, whether this conversation fits or is compacted, what is converted, tools, effort, a local model's load time,
 the line the switch would print first and the line it prints after -- and moves nothing: nothing queued, no log line,
 no status event, nothing saved. A local model is answered from what the session already holds (the catalog it last
-read, the steward profile, the learned cap on disk): no connection to its server. While a turn runs it says "A turn
-is running: what a switch would change is read between turns." (`agent/model_switch_dry.py`)
+read, the steward profile, the learned cap on disk; for an `hf:` local server what Halo last found there): no
+connection to its server. An Ollama host whose model list this session never read gets no window and no compaction:
+"window not known yet (this session has not read <host>'s model list)" -- the switch reads that list first. A model
+the switch would refuse gets the switch's own sentence (a provider not set up: its "not configured" line). While a
+turn runs it says "A turn is running: what a switch would change is read between turns." (`agent/model_switch_dry.py`)
