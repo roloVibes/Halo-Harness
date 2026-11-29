@@ -259,8 +259,8 @@ secret at all: no name with TOKEN, KEY, SECRET, CREDENTIAL or PASSWORD in it, no
 **Where its words go**: to the model on your own machine or your own local host, nothing else. The worker is a `halo
 -p` process on your machine. What its model is sent: Halo's own system prompt for a `-p` run (the same for every
 `halo -p`; no session's system prompt is changed), the environment block every session has (the folder, the system,
-the date, the git branch, status and recent commits), and the task (a user prompt: the goal, the files' names, the
-checks). **No instruction file** (no CLAUDE.md, AGENTS.md or rules, yours or the project's), no memory and nothing of
+the date, the git branch, status and recent commits), and the task (a user prompt: who handed it, "a Claude Code
+session" or the client's own name, "another program" when it gave none; the goal, the files' names, the checks). **No instruction file** (no CLAUDE.md, AGENTS.md or rules, yours or the project's), no memory and nothing of
 your `~/.claude` goes into it. In `read_only` the files it reads in the project folder go to the model too.
 
 **Stopping a job**: `halo_job_stop`, the worker's Stop in Studio (its row is Halo's own: its Stop works, its cost and

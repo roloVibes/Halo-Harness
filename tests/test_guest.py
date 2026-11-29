@@ -1013,6 +1013,49 @@ def test_the_frame_a_worker_is_sent_is_pinned(ctx: Ctx):
 
 
 @test
+def test_a_worker_is_told_truthfully_who_handed_it_the_task(ctx: Ctx):
+    """Ruling 11 (C2): a worker's first words named "a Claude Code session" for every client. Another client is named
+    as it names itself ("another program" when it gave no name); for Claude Code the request stays byte for byte what
+    it was (the base's text, pinned here whole)."""
+    import threading
+    from halo_harness.guest.hand_out import frame
+    base = ("Halo hands you one task from a Claude Code session. Do only this task, then answer in plain text.\n"
+            "You have no tools: answer from what is written here.\n\nThe task:\nSay hello\n")
+    args = ("Say hello", [], [], "none")
+    ctx.check("Claude Code: the base's words, byte for byte (no client given, and Claude Code named)",
+              frame(*args) == base and frame(*args, "Claude Code") == base)
+    ctx.check(f"another client by its own name, got {frame(*args, 'other-client').splitlines()[0]!r}",
+              frame(*args, "other-client") == base.replace("a Claude Code session", "other-client"))
+    ctx.check("a client that gave no name: another program",
+              frame(*args, "MCP client") == base.replace("a Claude Code session", "another program"))
+    stop = threading.Event()
+    for entry, info, want in (("mcp", {"name": "other-client"}, "from other-client."),
+                              ("mcp", None, "from another program."), ("plugin", None, "from a Claude Code session.")):
+        with _Home() as home:
+            mock = _mock(_said("hello"))
+            mcp = None
+            try:
+                _write_config(home.path, guest={"hand_out": "local"},
+                              ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}]})
+                project = home.path / "proj"
+                project.mkdir()
+                mcp = _Mcp(home.path, project, mock.base_url, entry=entry)
+                mcp.ask(1, "initialize", {"protocolVersion": "2025-06-18", **({"clientInfo": info} if info else {})})
+                mcp.reply(1, 60)
+                done, _r = mcp.call(2, "halo_hand_out", goal="Say hello", mode="none", model="ol:qwen3:30b@mine")
+                users = [m for r in mock.requests if r.get("path") == "/api/chat"
+                         for m in (r.get("body") or {}).get("messages") or [] if m.get("role") == "user"]
+                told = next((str(m.get("content")) for m in users if "Halo hands you one task" in str(m.get("content"))), "")
+                ctx.check(f"{entry} {info}: the worker is told {want!r}, got {told.splitlines()[:1]}",
+                          isinstance(done, dict) and f"Halo hands you one task {want}" in told)
+            finally:
+                stop.set()
+                if mcp is not None:
+                    mcp.end()
+                mock.stop()
+
+
+@test
 def test_acceptance_answers_only_in_the_asked_shape_else_not_answered(ctx: Ctx):
     from halo_harness.guest.hand_out import answers
     checks = ["names the file", "says the line"]

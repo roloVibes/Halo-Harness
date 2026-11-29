@@ -128,6 +128,7 @@ class Tools:
         if on:
             self.jobs = H.HandOuts(project, sid=sid or f"guest-{claude_pid}", directory=directory,
                                    claude_pid=claude_pid, tree=tree, state_dir=state_dir, notify=self._progress)
+            self.jobs.client = self.client  # a worker is told who handed it the task (hand_out.handed_by)
             if handle is not None:
                 handle.hand_outs = self.jobs
                 if handle.feed is not None:  # the plugin's watch pairs a worker's row with the hook line of its call
@@ -177,6 +178,8 @@ class Tools:
                 from halo_harness.guest.server import client_of
                 params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
                 self.client = client_of(params.get("clientInfo"))
+                if self.jobs is not None:
+                    self.jobs.client = self.client
                 if self.door is not None:
                     self.door.name_client(params.get("clientInfo"))
             reply = answer(msg, hand_outs=self.jobs is not None, watch=self.watch)

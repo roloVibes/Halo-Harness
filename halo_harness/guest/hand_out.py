@@ -376,9 +376,20 @@ def models(state_dir, env=None) -> dict:
 
 
 # ---- what the worker is sent ----------------------------------------------------------------------------------------
-def frame(goal: str, acceptance: list, files: list, mode: str) -> str:
-    """The worker's user prompt: the goal, the files, the checks and the one JSON line that answers them."""
-    lines = ["Halo hands you one task from a Claude Code session. Do only this task, then answer in plain text.",
+def handed_by(client: Optional[str]) -> str:
+    """3.6.0.34 C2 (ruling 11): who handed the task, as the worker is told it: Claude Code's words as they always were;
+    another client by the name it gave itself; "another program" when it gave none."""
+    from halo_harness.guest import TITLE
+    from halo_harness.guest.server import CLIENT
+    if not client or client == TITLE:
+        return "a Claude Code session"
+    return "another program" if client == CLIENT else client
+
+
+def frame(goal: str, acceptance: list, files: list, mode: str, client: Optional[str] = None) -> str:
+    """The worker's user prompt: who handed the task, the goal, the files, the checks and the one JSON line that answers
+    them."""
+    lines = [f"Halo hands you one task from {handed_by(client)}. Do only this task, then answer in plain text.",
              "You have no tools: answer from what is written here." if mode == "none" else
              "You may read and search files in the project folder; you change nothing and run no command.",
              "", "The task:", goal.strip()]
@@ -634,7 +645,8 @@ class Job:
                          for fn, what in ((self._read_out, "out"), (self._read_err, "err"))]
         for t in self._readers:
             t.start()
-        prompt = frame(self.task["goal"], self.task["acceptance"], self.task["files"], self.task["mode"])
+        prompt = frame(self.task["goal"], self.task["acceptance"], self.task["files"], self.task["mode"],
+                       getattr(self.owner, "client", None))
         try:
             self.proc.stdin.write(prompt.encode("utf-8"))
             self.proc.stdin.close()
@@ -793,6 +805,7 @@ class HandOuts:
         # the plugin's session watch: (the call's arguments) -> the input its hook line carries (feed.GuestFeed.cut_call);
         # None without the watch (`halo mcp serve`): no hook line comes, a worker's row stays under main
         self.cut: Optional[Callable] = None
+        self.client: Optional[str] = None  # 3.6.0.34 C2: the client's own name (guest/tools.Tools); None: Claude Code's words
         self._lock = threading.RLock()
 
     def running(self) -> list:
