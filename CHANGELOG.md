@@ -8,6 +8,48 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.30] - unreleased
+
+Review before ready: two independent readers read a finished plan, and you accept or reject what they object to.
+
+### Added
+
+- **Review this plan** (Studio, Agents -> 2 · Workflows, on a finished plan). One press starts two readers, an
+  architect (does the plan hang together, is anything over-built, what is missing) and a critic (what will
+  break, which task has no real check, which assumption carries too much). Each reads the plan once and apart:
+  neither sees the other's answer. The row says what runs and what it costs before you press: two calls on
+  the plan's own model, "about $X", "free (local)" or "unknown" (never $0). Nothing starts by itself.
+- **One short list of objections** (at most eight; a point both raised is listed once). Each says who raised
+  it, what it is about, the problem, and the change proposed in plain words. **Accept** changes the plan (it
+  is drawn beside, and its files are written); **Reject** leaves it as it was. By clicks, or by keys while the
+  focus is in the list: `A` accept, `R` reject, Up / Down the objection.
+- **Ready.** The plan reads "ready" when it was reviewed, every objection is ruled and the plan lacks nothing.
+  You may review again, at most three reviews a plan; what you rejected is not raised again in the same
+  words. Your goal and your decisions stay yours: a reader's change cannot rewrite them, and a question you
+  left unanswered stays open.
+- A review has a Stop and ends with Studio like a round's call; a review that stopped offers Ask again (the
+  two calls once more) with its own words. The plan's cap holds: when the first reader's call takes the plan
+  to its cap, what that reader said is kept and a note says the second was not asked.
+- `docs/PLANNER.md` gained "Review before ready"; the real-use check's `plan` step goes on to a review, an
+  accepted and a rejected objection, and Studio killed during a review call.
+
+### Fixed
+
+- Studio now reads a refused request's body before it answers, for a wrong token and another origin too. On
+  Windows the refusal could arrive as a reset connection instead of its 401 / 403.
+
+### Not in this release
+
+- A second model for the readers, talking an objection through, versions of a plan, a setup proposed by a
+  model. Making a workflow from the plan stays as it is, reviewed or not. What an ordinary session's model is
+  sent does not change.
+
+### Not verified in the making
+
+- No review on a real LOCAL model (the build machine's Ollama was not running). Two reviews on a real cloud
+  model were run by hand (two calls each): the two readers raised different, concrete objections, and none
+  was about the form of the plan. The page was driven in headless Chrome on Linux only.
+
 ## [3.6.0.29] - 2026-11-28
 
 From a finished plan to a workflow: Plan a project now makes the workflow that builds the plan, for you to apply.
