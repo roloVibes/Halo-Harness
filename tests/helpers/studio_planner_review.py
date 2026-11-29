@@ -62,6 +62,7 @@ def review(c, rig, fake, gate) -> dict:
     out["focus_after_r"] = c.js("document.activeElement?.dataset?.id || ''")
     letter(c, "a")
     c.wait(f"{card('o3')}?.dataset.ruled === 'accepted' && {t('plan-review')}.dataset.ready === '1'", 30)
+    c.js(f"{t('plan-back')}.scrollIntoView({{block: 'start'}}); 1")  # the keys' focus scrolled the list into view
     rects.append(c.js(RECTS))
     out["view_after_keys"] = c.js(VIEW)
     out["ready"] = c.js(f"({{head: {t('plan-review-head')}.innerText, ruled: {ta('plan-objection-ruled')}.map((e) => e.innerText),"
