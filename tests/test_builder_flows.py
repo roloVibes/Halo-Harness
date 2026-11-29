@@ -1817,6 +1817,27 @@ def test_planner_review_the_record_cut_at_any_byte_reads_back_the_same_plan_and_
 
 
 @test
+def test_the_ready_line_names_the_questions_still_open(ctx: Ctx):
+    """3.6.0.33 O5: the ready line said "the plan lacks nothing" with two questions still open (the outside review's
+    run). With no question open it stays as it was; with N open it names them: reviewed, every objection ruled, no
+    section missing, and N question(s) still open; it never says the plan lacks nothing while one is. Still ready:
+    making a workflow from it stays allowed. Red on 8c03a0f3: W.READY with two open."""
+    from halo_harness.crew import plan_review
+    from halo_harness.crew import planner_words as W
+
+    def st(open_: list) -> dict:
+        return {"state": "done", "plan": {"tasks": [{"id": "t1", "title": "Make it"}], "problems": [], "open": open_},
+                "reviews": [{"objections": []}], "turn": {}, "talk": [], "model": ""}
+    none, two, one = (plan_review.part(st(x)) for x in ([], ["Which feed format?", "Who signs it off?"], ["Which port?"]))
+    ctx.check(f"none open: the line as it was: {none['line']!r}", none["ready"] is True and none["line"] == W.READY)
+    ctx.check(f"two open: named, never 'lacks nothing': {two['line']!r}",
+              two["ready"] is True and two["line"] == "Ready: reviewed, every objection ruled, no section missing, and 2 "
+                                                     "questions are still open (Which feed format?; Who signs it off?)."
+              and "lacks nothing" not in two["line"])
+    ctx.check(f"one open: {one['line']!r}", one["line"].endswith("and 1 question is still open (Which port?)."))
+
+
+@test
 def test_planner_page_a_review_row_its_list_by_clicks_and_keys_and_its_words(ctx: Ctx):
     """3.6.0.30 P3 ruling 7: the review row (its word, its sentence with the cost), the one list's head (to rule,
     accepted, rejected, ready), the keys in the list (A, R, Up / Down; other letters swallowed), the focus after a
@@ -1847,6 +1868,10 @@ out.again = typeof W.againTitle === 'function' ? [W.againTitle('review'), W.agai
               got.get("word") == ["Review this plan", "Review again (2 of 3)"])
     ctx.check(f"the row's sentence says what runs and its cost: {got.get('line')!r}",
               "two calls; cost: about $0.0123." in got.get("line", "") and "an architect and a critic" in got.get("line", ""))
+    ctx.check(f"3.6.0.33 O6: the readers are two calls on the plan's own model, each without the other's answer, never "
+              f"independent: {got.get('line')!r}",
+              "on this plan's own model, each without the other's answer" in got.get("line", "")
+              and "independent" not in got.get("line", "").lower())
     ctx.check(f"the list's head counts them and says ready, or what is open: {got.get('head')}",
               got.get("head") == ["4 objections: 2 to rule · 1 accepted · 1 rejected", "1 objection: 0 to rule · 1 accepted · 0 rejected · ready",
                                   "1 objection: 0 to rule · 1 accepted · 0 rejected · Not ready: the plan still lacks 1 thing (x)."]

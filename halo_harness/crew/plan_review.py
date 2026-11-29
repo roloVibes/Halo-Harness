@@ -12,7 +12,8 @@ A review is a turn of the plan's engine (crew/planner_job.py): the press writes 
 again after a stop), and the line `review` makes the plan `done` again. Each reader is ONE call through the planner's
 call path, charged before and settled after against the plan's own cap, its record never sent cut; neither reader's
 request holds the other's reply. A ruling (accept: the objection's change through plan_doc.apply; reject: nothing) is a
-line `ruling`. Ready = at least one review, no objection waiting, and the plan lacks nothing.
+line `ruling`. Ready = at least one review, no objection waiting, and no section missing; its line says "the plan lacks
+nothing" only while no question is open, else it names the open questions (3.6.0.33 O5).
 """
 
 from __future__ import annotations
@@ -218,11 +219,13 @@ def part(st: dict) -> dict:
         [W.OPEN_TO_RULE.format(n=k, **W.plural(k))] if k else []) + (
         [W.OPEN_LACKS.format(n=len(lacks), first=lacks[0], **W.plural(len(lacks)))] if lacks else [])
     model = st.get("model") or ""
+    asks = [str(q) for q in (st["plan"] or {}).get("open") or []]  # O5: the questions still open, named on the ready line
+    ok = W.READY_OPEN.format(n=len(asks), qs="; ".join(asks), **W.plural(len(asks))) if asks else W.READY
     from halo_harness.crew import plan_effects
     keep = planner._unanswered(st)  # noqa: SLF001
     return {"n": n, "max": MAX_REVIEWS, "objections": [
         # `does`: what Accept would change NOW, in Halo's words from the change itself (the card's other words are the reader's)
         {**{x: o[x] for x in ("id", "by", "about", "problem", "say", "ruled")},
          "does": [] if o["ruled"] else plan_effects.effects(st["plan"], o.get("change"), keep)} for o in obs],
-            "waiting": k, "ready": ready, "line": W.READY if ready else W.NOT_READY.format(what="; ".join(what)),
+            "waiting": k, "ready": ready, "line": ok if ready else W.NOT_READY.format(what="; ".join(what)),
             "cost_words": estimate(st, model)["words"] if model else "", "can": not refusal(st) and bool(model)}

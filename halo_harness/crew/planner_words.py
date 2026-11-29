@@ -144,7 +144,8 @@ E_CID = "the body needs the conversation_id of the Workflows tab's builder (lett
 
 # -- 3.6.0.30 P3: two readers review a finished plan (crew/plan_review.py, POST planner/plan/<name>/review and /rule) ---
 BY_WORDS = {"architect": "the architect", "critic": "the critic", "both": "the architect and the critic"}
-REVIEWING = "Two readers are reading the plan, one after the other (review {n} of 3)..."
+REVIEWING = ("Two readers are reading the plan, one after the other: two calls on its own model, each without the "
+             "other's answer (review {n} of 3)...")  # 3.6.0.33 O6
 REVIEW_BACK = "Review {n} is back: {k} objection{s} to rule."
 REVIEW_EMPTY = "Review {n} is back: neither reader objects to anything."
 REVIEW_REFUSED = ("Neither reader's reply could be read ({why}): the plan is as it was. Ask again, or press Enough to "
@@ -169,7 +170,9 @@ DOES_LIST = {"principles": "the principles", "in_scope": "what is in scope", "ou
 REVIEW_WAITING = "{n} objection{s} of the last review {are} waiting: rule on each first."
 REVIEW_MAX = "This plan has had its three reviews: no more are run."
 REVIEW_NO_TASK = "This plan has no task: a review reads a plan with tasks."
-READY = "Ready: reviewed, every objection ruled, and the plan lacks nothing."
+READY = "Ready: reviewed, every objection ruled, and the plan lacks nothing."  # only while no question is open
+# 3.6.0.33 O5: never "lacks nothing" while a question is open; the line names them (making a workflow stays allowed)
+READY_OPEN = "Ready: reviewed, every objection ruled, no section missing, and {n} question{s} {are} still open ({qs})."
 NOT_READY = "Not ready: {what}."
 OPEN_NO_REVIEW = "no review yet"
 OPEN_TO_RULE = "{n} objection{s} to rule"

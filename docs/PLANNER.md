@@ -201,7 +201,8 @@ Apply or Discard that one first. Leaving the planner discards the plan's preview
 
 A finished plan can be read by two readers before it says **ready**: an architect (does it hang together, is anything
 over-built, what is missing) and a critic (what will break, which task has no real check, which assumption carries too
-much). In the talk column, above the row that makes a workflow, **Review this plan** and one sentence say what runs and
+much). The two readers are two calls on the plan's own model, each without the other's answer: two assessments by one
+model, never a second kind of proof. In the talk column, above the row that makes a workflow, **Review this plan** and one sentence say what runs and
 what it costs: two calls on the plan's own model (the one it was started with), "about $X", "free (local)" or
 "unknown", by the same estimate the head uses. Your press is the yes; nothing starts by itself.
 
@@ -225,8 +226,10 @@ what it costs: two calls on the plan's own model (the one it was started with), 
   with one line and the plan is as it was. An objection with no problem or no real change (a placeholder, the
   system text's own example echoed back, what the plan holds already) is left out.
 - The line over the list counts them (to rule, accepted, rejected) and says **ready** when there was at least one
-  review, every objection is ruled, the plan lacks nothing and no review you pressed is running or stopped; otherwise it
-  says what is still open. **Review again
+  review, every objection is ruled, no section of the plan is missing and no review you pressed is running or stopped;
+  otherwise it says what is still open. A ready line says "the plan lacks nothing" only while no question is open;
+  with questions still open it names them: `Ready: reviewed, every objection ruled, no section missing, and 2
+  questions are still open (...)` (3.6.0.33). Making a workflow from such a plan stays allowed. **Review again
   (2 of 3)** reads the plan once more while no objection waits: at most three reviews a plan.
 - The talk keeps every review and ruling (one whole line each), so Studio closed or killed at any moment comes back
   with the same plan and the same list. Making a workflow from the plan is as it was, reviewed or not.
