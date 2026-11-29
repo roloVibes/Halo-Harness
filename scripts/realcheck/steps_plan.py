@@ -259,12 +259,16 @@ def _truth_runs(ctx, h, wf: str, name: str, first, sid: str, ev: dict, bad: list
         bad.append(f"(6) the step's coder was not sent as the coder (planner card {PLANNER_CARD in system}): {system[-200:]!r}")
     row = _receipt(h, sid)
     refused = row.get("refused") or []
-    ev["truth"] = [row.get(k) for k in ("status", "outcome", "verification", "success", "consent")] + [len(refused)]
+    words = str(row.get("words") or "")
+    ev["truth"] = [row.get(k) for k in ("status", "outcome", "verification", "success", "consent")] + [len(refused), words]
+    # 3.6.0.33: the fake coder says yes to its check with its only command refused and none run: its check could not
+    # run, so the task is NOT KNOWN (before: `met, self-reported`), and the words say why
     if (row.get("status"), row.get("outcome"), row.get("verification"), row.get("success"), row.get("consent")) != (
-            "done", "met", "self-reported", False, []) or not refused or any(d.get("kind") != "blocking" for d in refused
-                                                                            if d.get("tool") == "Bash"):
-        bad.append(f"(6) the run without consent is not recorded as ran to its end, met, self-reported, not a success "
-                   f"with its Bash refusals blocking: {ev['truth']} {str(row.get('line'))[:200]!r}")
+            "done", "not known", "none", False, []) or not refused or any(d.get("kind") != "blocking" for d in refused
+                                                                         if d.get("tool") == "Bash") \
+            or "could not run" not in words or "commands refused" not in words or "failed" in words:
+        bad.append(f"(6) the run without consent is not recorded as ran to its end, task not known (its check could not "
+                   f"run), not a success, with its Bash refusals blocking: {ev['truth']} {str(row.get('line'))[:200]!r}")
     made = h.proj / "rc-setuprun.txt"
     if made.exists():
         bad.append("(6) a refused command ran: rc-setuprun.txt was made")
