@@ -5513,7 +5513,7 @@ class Session:
             reminder = deferred_reminder(sorted(self.session_catalog.deferred))
             self.log.append_snapshot([{"type": "text", "text": reminder}], kind="deferred_tools")
         if self.permission_engine.mode == "plan" and self.permission_engine.plan_file is not None:
-            plan_note = PLAN_MODE_NOTE
+            plan_note = _mode_notice.WORKER_PLAN_NOTE if _mode_notice.in_a_worker() else PLAN_MODE_NOTE  # 3.6.0.34 C2
             try:
                 plan_text = Path(self.permission_engine.plan_file).read_text(encoding="utf-8")
             except OSError:

@@ -1197,7 +1197,9 @@ def test_read_only_runs_no_command_reads_no_login_and_writes_nothing_under_claud
         ctx.check(f"only Read, Grep and Glob are offered, got {sorted(offered)}", offered == {"Read", "Grep", "Glob"})
         ctx.check("the login file's text never reached the model",
                   chats and not any("FAKE-LOGIN-TOKEN-7" in json.dumps(r.get("body")) for r in chats))
-        ctx.check("plan mode's note names the job's own folder", any(".plans" in json.dumps(r.get("body")) for r in chats))
+        ctx.check("3.6.0.34 C2 (ruling 6): a worker is told of no plan file (nobody approves a plan there); its plan file "
+                  "stays in the job's own folder (~/.claude unchanged, below)",
+                  not any("Plan file" in json.dumps(r.get("body")) for r in chats))
         after = sorted(str(p.relative_to(home.path)) for p in (home.path / ".claude").rglob("*"))
         ctx.check(f"~/.claude unchanged: {before} -> {after}", before == after)
         left = list((home.path / ".halo" / "run" / "guest").glob("*.plans"))
@@ -2398,6 +2400,47 @@ def test_a_hand_out_sent_right_after_halo_job_said_done_is_not_refused(ctx: Ctx)
             if tools is not None:
                 tools.close()
             mock.stop()
+
+
+@test
+def test_a_read_only_worker_is_told_only_what_is_true_for_it_and_every_restriction_holds(ctx: Ctx):
+    """Ruling 6 (C2): a read_only worker runs in plan mode with Read, Grep and Glob only and nobody to approve a plan.
+    Plan mode's words told it to call ExitPlanMode (not one of its tools) and to use read-only Bash and the web: a real
+    worker spent its turns trying to leave plan mode. It is told only what is true for it; an edit, a write, a command
+    and ExitPlanMode are still refused as before. A session that is not a worker is told what it always was."""
+    from halo_harness.agent.mode_notice import mode_line
+    from halo_harness.agent.planmode import PLAN_MODE_NOTE
+    tries = ([_tool("ExitPlanMode", plan="my plan"), _tool("Edit", file_path="a.txt", old_string="alpha", new_string="beta")],
+             [_tool("Write", file_path="b.txt", content="beta"), _tool("Bash", command="echo hi > c.txt")])
+    said, first = "", ""
+    for steps in tries:  # two runs: a run's third failed call in a row ends it, so each tries two
+        with _Home() as home:
+            job, why, mock = _run_job(home.path, {"goal": "Review a.txt", "mode": "read_only"}, *steps,
+                                      _said("a.txt says alpha."))
+            ctx.check(f"started ({why})", job is not None and job.done.is_set())
+            chats = [r for r in mock.requests if r.get("path") == "/api/chat"]
+            first = first or (json.dumps((chats[0].get("body") or {}).get("messages")) if chats else "")
+            said += " ".join(str(m.get("content")) for r in chats for m in (r.get("body") or {}).get("messages") or []
+                             if m.get("role") == "tool")
+            proj = home.path / "proj"
+            ctx.check("nothing changed: a.txt as it was, no b.txt, no c.txt",
+                      (proj / "a.txt").read_text(encoding="utf-8") == "alpha\n" and not (proj / "b.txt").exists()
+                      and not (proj / "c.txt").exists())
+            ctx.check(f"the job is done with its answer: {job.state}", job.state == "done" and "alpha" in job.text())
+    if first:  # what the first run was told
+        ctx.check("what it is told names no ExitPlanMode, no approval of a plan, no Bash and no web",
+                  chats and not any(w in first for w in ("ExitPlanMode", "plan is approved", "for approval",
+                                                         "read-only Bash", "WebFetch")))
+        ctx.check("it is told it may read, may not change files or run commands, and nobody approves a plan",
+                  "Nobody approves a plan here" in first and "You may not change files or run commands" in first)
+        offered = {(t.get("function") or {}).get("name") for t in (chats[0].get("body") or {}).get("tools") or []}
+        ctx.check(f"its tools are still Read, Grep and Glob, got {sorted(offered)}", offered == {"Read", "Grep", "Glob"})
+        missing = [n for n in ("Edit", "Write", "Bash", "ExitPlanMode") if f"Unknown tool '{n}'" not in said]
+        ctx.check(f"the edit, the write, the command and ExitPlanMode were each refused (no tool of its), missing "
+                  f"{missing}: {said[-500:]!r}", not missing)
+    ctx.check("outside a worker plan mode's words are what they always were",
+              mode_line("plan") == "permission mode: plan (read-only; call ExitPlanMode with the plan)"
+              and PLAN_MODE_NOTE.startswith("Plan mode is active. Research with the read tools and the web"))
 
 
 DOOR = "pretend-door-word-31"  # the made-up key of the tests below: a plain word, never the shape of a real key

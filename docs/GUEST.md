@@ -239,7 +239,9 @@ measure of the model alone, and it would hold your later sessions on that model 
 
 **What a worker may do**: in mode `none` it has no tools and answers from what it was sent; in mode `read_only` its
 only tools are Read, Grep and Glob, held to the session's project folder whatever the path or pattern (a read anywhere
-else, a Glob pattern with `..` that climbs out included, is a recorded denial).
+else, a Glob pattern with `..` that climbs out included, is a recorded denial). It runs in plan mode, and it is told
+only what is true for it: it may read and search, it may not change files or run commands, and nobody approves a plan
+(plan mode's own words, which send a session to ExitPlanMode, read-only Bash and the web, are not sent to a worker).
 In both it runs **no** command, edits nothing, starts no sub-agent, no tool server and no `claude` (`--strict-mcp-config`
 leaves out the claude.ai connectors too) and reaches nothing on the network but this machine and your own local hosts
 (`--offline`); an ask is a recorded denial (nobody is asked), never a wait. It can never be given a Claude model, your

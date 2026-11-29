@@ -23,6 +23,18 @@ from typing import Optional
 from halo_harness.agent.planmode import PLAN_MODE_NOTE, ensure_plan_file
 
 PLAN_OFF_NOTE = "Plan mode is off: implement the plan."
+# 3.6.0.34 C2: a hand-out worker in read_only runs in plan mode with only Read, Grep and Glob and nobody to approve a
+# plan; it is told only what is true for it (every restriction of plan mode stays as it is)
+WORKER_PLAN_NOTE = ("You may read and search files in the project folder (Read, Grep, Glob). You may not change files "
+                    "or run commands. Nobody approves a plan here: when you have the answer, give it in plain text.")
+_WORKER_PLAN_WORDS = "read-only: read and search, then answer; nobody approves a plan"
+
+
+def in_a_worker() -> bool:
+    """A hand-out worker's run (its bridge's mark, guest.WORKER_MARK): only then do the words above replace plan mode's."""
+    import os
+    from halo_harness.guest import WORKER_MARK
+    return os.environ.get(WORKER_MARK) == "1"
 
 _MODE_WORDS = {
     "plan": "read-only; call ExitPlanMode with the plan",
@@ -36,7 +48,7 @@ _MODE_WORDS = {
 
 def mode_line(mode: str) -> str:
     """One line: `permission mode: plan (read-only; call ExitPlanMode with the plan)`."""
-    words = _MODE_WORDS.get(mode)
+    words = _WORKER_PLAN_WORDS if mode == "plan" and in_a_worker() else _MODE_WORDS.get(mode)
     return f"permission mode: {mode}" + (f" ({words})" if words else "")
 
 
@@ -86,7 +98,7 @@ def sync(session, *, turn_start: bool = False, task: bool = True) -> Optional[st
                 path = _ensure_plan_path(session)
             except Exception:  # an unwritable plans dir: the note still goes out, without a path
                 path = engine.plan_file
-            blocks.append(plan_mode_note(path) if path is not None else PLAN_MODE_NOTE)
+            blocks.append(WORKER_PLAN_NOTE if in_a_worker() else plan_mode_note(path) if path is not None else PLAN_MODE_NOTE)
         elif told == "plan":
             blocks.append(PLAN_OFF_NOTE)
         session._mode_told = mode

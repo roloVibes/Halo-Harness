@@ -80,6 +80,11 @@ def _mcp_lines(harness: str, counts: "Optional[dict]" = None) -> list:
             + lines + ([SEARCH_LINE] if counts else []))
 
 
+def _a_worker() -> bool:
+    from halo_harness.agent.mode_notice import in_a_worker  # 3.6.0.34 C2: a hand-out worker is told what is true for it
+    return in_a_worker()
+
+
 def rules(session, harness: str, counts: "Optional[dict]" = None) -> str:
     has_write = "write it ONLY inside that memory directory" in harness
     verify = "re-read the file, run a test" if "running a test" in harness else "re-read the file"
@@ -88,8 +93,10 @@ def rules(session, harness: str, counts: "Optional[dict]" = None) -> str:
            "- The CLAUDE.md files and rules in your context are binding project instructions.",
            (f"- {'Read a file before you edit it, ' if has_write else ''}use absolute paths, verify your work "
             f"({verify}) and never report a tool result you did not get back."),
-           ("- Plan mode: investigate and propose a plan without changing anything, then present it for approval "
-            "(ExitPlanMode) before acting. A tool in your list may still be refused by the permission mode."),
+           (("- Plan mode: read and search only; you change no file, run no command and present no plan: answer in "
+             "plain text.") if _a_worker() else
+            ("- Plan mode: investigate and propose a plan without changing anything, then present it for approval "
+             "(ExitPlanMode) before acting. A tool in your list may still be refused by the permission mode.")),
            ("- To remember something for next time, write it only inside the memory directory your context names."
             if has_write else "- You cannot save memory in this build: never say you did."),
            "- A hook may rewrite a call, add context or block it: the result is what happened."]
