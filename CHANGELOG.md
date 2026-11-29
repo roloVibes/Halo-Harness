@@ -8,6 +8,83 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.33] - unreleased
+
+Corrections only: what a workflow run says about itself, what the README, the docs and the earlier notes claimed, and
+two faults found by running Halo for real. No new capability.
+
+### Changed
+
+- **A check that could not run leaves the task `not known`.** A step's check is answered by an agent. When that
+  agent's own commands were refused and none of its commands ran afterwards, it could not look: its answer is still
+  shown as it gave it, and the task now reads `not known`, whether it said yes or no. A refusal alone does not show
+  that the work failed, and a yes given that way is not `met`. `halo workflows run` then exits 2 (a yes used to
+  give 3; a no used to read `not met`). A refused change (an Edit, a Write) is not a check: it is counted as before.
+- **A run's end reads the same everywhere.** How it ended, the task, how that is known, and whether it is a success:
+  one line, in the same words, in the receipt, the last line `halo workflows run` prints (with the exit code), the
+  Workflow tool's result, Run it's notification, the Feed, Live and Try it; Cost's row says a success or not a
+  success and shows the line on hover. Nothing says `failed` for a run that ran to its end; before, the Feed and
+  Live did. Only a success is drawn green, as before.
+- **The receipt names who answered each check, and on which model.** When every agent of a run ran on one model the
+  receipt says so in one line: each check's answer is then an assessment by an agent on that model, not independent
+  evidence. The model named is the one Halo started the agent on.
+- **The planner's ready line names the questions still open.** It said "the plan lacks nothing" while questions were
+  open; "lacks nothing" meant only that no section was missing. It now says that, and names the open questions.
+  Making a workflow from such a plan stays allowed. The plan's two readers are named as what they are: two calls on
+  the plan's own model, each without the other's answer.
+- **`halo mcp --help` and `halo mcp serve --help` say "for MCP clients"**, not "for any MCP client". What
+  `halo_capabilities` answers about a host that needs a key says what the code does and what a search in tests
+  found, not that the key can appear nowhere.
+
+### Fixed
+
+- **Tab then Enter that reach Halo together answer the waiting card.** A Tab in the box turns to a card that waits.
+  The turn was made a moment after the key arrived, so an Enter right behind the Tab went to the box, answered
+  nothing, and the card kept waiting. The Tab is now taken where it arrives. Found by this project's real-use check,
+  which pressed the two keys an instant apart on one Windows run; sent together on purpose the Enter was lost in 9
+  of 10 tries before the fix, and is taken every time after it (6 of 6 and 2 of 2 on Windows).
+- **Ctrl+C on `halo workflows run` ends the run as stopped.** It ended with a Python traceback, the system's own
+  exit code and no receipt (seen on 3.6.0.32 in a real terminal on Windows). Now what the run started is ended, its
+  receipt is written and printed in the same words as every other end (`stopped by you`), and it exits 1, as the
+  exit codes say. A second Ctrl+C while it ends ends it at once, still with 1 and no traceback. Ctrl+Break on
+  Windows is taken the same way. `halo workflows try` stops its throwaway run the way Studio's Stop does.
+- **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
+  answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction.
+- The exit codes of `halo workflows run` are written in one place and printed and documented from it, word for word.
+
+### Corrected in the README, the docs and the earlier notes
+
+- **Sentences that said more than their evidence are corrected, and the trail is kept.** An independent reading of
+  the evidence found sentences in the README, the docs and the notes of 3.6.0.32 and 3.6.0.30 that claimed more
+  than any real run had shown (one model across several machines, picking a model by what succeeded, "any MCP
+  client", "verified" outcomes, "independent" readers, runs said to be on a release they were not made on, exit
+  codes no file had recorded). Each is corrected to what was shown. `docs/CORRECTIONS.md` lists every one: where it
+  stood, what it said word for word, what it says now, what the evidence was.
+- **Released notes are not rewritten.** Under each wrong paragraph of the notes of 3.6.0.32 and 3.6.0.30 a line
+  that starts `Correction (2026-11-29, in 3.6.0.33):` is added; the released lines stay as they were.
+- **`docs/KNOWN-LIMITS.md`, new**: the limits of this release in plain words, and first of all what has not been
+  run for real for it.
+- **What Halo's rules decide, and what they do not** (`docs/ARCHITECTURE-permissions.md`, new section). Modes,
+  rules, hooks, a pack's policy and command consent decide whether a tool call runs; for a shell command Halo
+  checks the paths it can read in the command's own text. A command that was allowed runs with your own rights: it
+  can read and write wherever the system lets you, start other programs and reach the network, and a path inside a
+  script or behind an interpreter's `-c` is not seen. None of them is isolation, a sandbox or a security boundary;
+  a working folder and a worktree are not either.
+- The list of what command consent never lifts says which item was run for real (one) and which are tested on
+  stand-ins only, and that a command under consent can itself change files.
+
+### Not verified in the making
+
+- No capability is called validated by this release. The runs that would show it are made on this release's own
+  tag, after it, against conditions written down before any of them.
+- The new words of a run's end were built and tested with stand-ins: no real model ran a workflow on this code
+  before its release, and the pictures of the Feed and of Live in the making were of rows put into a session, not of
+  real runs.
+- The Ctrl+C tests used a real terminal on Windows and on Linux, the Tab/Enter check one on Windows; both with a
+  stand-in model. Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a
+  run, before its session exists, is tested only at its guard.
+- Nothing was run on a real Mac; the macOS tests ran on hosted machines only.
+
 ## [3.6.0.32] - 2026-11-29
 
 A workflow run says what really happened and may run commands when you allow it for that run; other tools get one
