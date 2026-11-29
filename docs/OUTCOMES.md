@@ -1,4 +1,4 @@
-# Verified outcomes and measured routing
+# Outcomes as the agents report them, and routing by measured success, tested on stand-ins
 
 Read this when you want to know what an agent's work showed (its tests, sources, commands, files), how each outcome is recorded per agent and model, and whether an agent can route to the model that succeeded most here (built for 3.5's bios; not shown by a real run).
 

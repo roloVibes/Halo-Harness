@@ -4,6 +4,31 @@ Read this when you change permission rules and modes, the hooks protocol, or how
 
 Part of [Architecture](ARCHITECTURE.md), which lists every part.
 
+## What these rules decide, and what they do not
+
+**What Halo decides.** Whether a tool call runs, before it runs: by the session's mode, your rules (allow, ask,
+deny), your hooks (`PreToolUse`) and an enabled pack's policy; for one workflow run, command consent
+(`--allow-commands`, or the ticks of Studio's Run it) answers in advance the ask a mode raises for a named agent's
+command, and nothing else ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
+For a shell command (Bash, PowerShell) Halo reads the command's own text: whether it only reads (every mode allows such
+a command), and the paths it can see there (a redirect, the operands of a reader or a writer such as `cat`, `cp`,
+`mv`, `tee`, `rm`, `Get-Content`, `Set-Content`), which it holds against your Read and Edit path rules
+(`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`).
+
+**What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
+your own rights: it can read and write wherever the operating system lets your user, start other programs and reach
+the network. A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or
+used by a program the command starts is not seen, so no path rule holds for it. A refused Edit therefore does not mean
+the file stayed as it was while commands may run: an allowed command can change it.
+
+**The words.** A mode, a rule, command consent, a working folder and a worktree are none of them isolation, a sandbox
+or a security boundary: they decide which tool calls Halo makes, not what an allowed command can reach. Separation
+that the operating system enforces is what [ISOLATION.md](ISOLATION.md) describes: `isolation: container | user` for
+an Orchestra worker, with `halo isolation` and `halo secrets`, a 3.5 lineup's or bio's opt-ins. 3.6 still ships that
+code, and it is applied only where an Orchestra lane starts a worker whose 3.5 lineup or bio declares one; nothing
+else 3.6 starts (a session, a workflow's step, a map's agent, a hand-out's worker) runs under it, and no run of it is
+recorded for this release.
+
 ## Permissions: grammar, modes, and what "auto" means here
 
 `permissions.py::PermissionEngine.decide(tool_name, tool_input, tool)` is

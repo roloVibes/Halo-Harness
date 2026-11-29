@@ -3,7 +3,8 @@
 Read this when you look at the pool from Studio: its members and their free VRAM, Warm and Stop with the preflight, what the pool can run, the Scan, or the Library's Pool preset.
 
 Part of [Halo Studio](STUDIO.md), which lists every part. The other Local pages are in
-[STUDIO-local.md](STUDIO-local.md); what a pool is and the arithmetic of its fit are in [POOL.md](POOL.md).
+[STUDIO-local.md](STUDIO-local.md); what a pool is and the arithmetic of its fit are in [POOL.md](POOL.md). The pool
+is tested on stand-ins; no real run of it is recorded for this release.
 
 ## The Pool page (3.3.8.0 R1)
 

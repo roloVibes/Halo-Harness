@@ -109,8 +109,9 @@ Hugging Face models.
 
 <a href="docs/media/studio-setup.png"><img alt="Studio's Setup section as halo init opens it: the step rail across the top, the line saying set up this box, OpenRouter set from the env file with its last four characters, the default model and the permission mode; the first page, Providers, one card per provider" src="docs/media/studio-setup.png" width="100%"></a>
 
-Setup is a page in Studio: one step at a time, Back and Next, a Summary last. If you already use Claude Code, Halo
-reads that setup where it is (settings, CLAUDE.md, skills, agents, commands, MCP servers) and Setup never writes to it.
+Setup is a page in Studio: one step at a time, Back and Next, a Summary last. If you already use Claude Code, Halo is
+built to read that setup where it is (settings, CLAUDE.md, skills, agents, commands, MCP servers) and Setup never
+writes to it (not part of this release's real runs).
 No Claude Code? Halo needs none: pick a provider and a model, and start.
 
 **How:** `halo init` (Setup is `Alt+5` later; `halo init --terminal` asks the essentials in a console).
@@ -126,7 +127,8 @@ never `$0`. [Outcomes as the agents report them](docs/OUTCOMES.md) · [receipts]
 
 The on-ramp: Halo reads `~/.claude` settings, `CLAUDE.md`, skills, commands, agents, hooks, MCP servers and memory in
 place, permission rules use Claude Code's grammar, and your claude.ai connectors reach whatever model drives Halo
-(not part of this release's real runs). [Handbook](docs/HANDBOOK.md)
+(not part of this release's real runs). Rules, modes and command consent decide which tool calls run; they are not a
+sandbox ([what they decide, and what they do not](docs/ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)). [Handbook](docs/HANDBOOK.md)
 
 ## Install
 
@@ -184,7 +186,7 @@ The core is what the five above need. The rest ships as packs, off until you tur
 | `coach` | The post-run coach: suggestions from a finished run, Apply after one confirm, `halo improve` |
 | `design` | Prototypes, pages, decks and logos on artboards in Studio, made by a Halo turn |
 | `signal` | Halo on your phone as a chat: a text message starts or continues a session (it runs signal-cli) |
-| `concord` | Joins a repo's Concord workspace, so a session claims work and trades messages with other agents |
+| `concord` | Built to join a repo's Concord workspace, so a session claims work and trades messages with other agents (not part of this release's real runs) |
 | `doc-review` | Reviews a repo's Markdown documents with a reviewer and a writer, and a typed review report |
 
 Write your own: `halo pack new <id>` starts one, [docs/PACKS.md](docs/PACKS.md) says how a pack plugs in, and the

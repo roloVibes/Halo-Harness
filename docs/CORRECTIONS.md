@@ -215,9 +215,9 @@ a fake server or a fake client, and no real run of it is recorded for the releas
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/GUEST.md:19`**
   - Was: "**`halo mcp serve`**, for any MCP client: add it the way that client adds a stdio server ..."
-  - Now: "**`halo mcp serve`**, for any MCP client (tested on stand-ins; not yet run with a real client): add it the
-    way that client adds a stdio server ..."
-  - The evidence: tests with stand-ins only.
+  - Now: "**`halo mcp serve`**, for MCP clients (tested on stand-ins; not yet run with a real client): add it the way
+    that client adds a stdio server ..."
+  - The evidence: tests with stand-ins only; a run with one client shows that client, never every client.
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/GUEST.md:307`**
   - Was: "Nothing here is run for you: the builds of this release ran on stand-ins only (a fake Ollama, no real Claude
@@ -229,14 +229,20 @@ a fake server or a fake client, and no real run of it is recorded for the releas
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/COMMANDS-mcp.md:111-112`**
   - Was: "the same server the Claude Code plugin starts, for any MCP client, with no plugin and no hooks."
-  - Now: "the same server the Claude Code plugin starts, for any MCP client (tested on stand-ins; not yet run with a
-    real client), with no plugin and no hooks."
-  - The evidence: tests with stand-ins only. Line 27 of the same page is a copy of what `halo mcp --help` prints
-    ("Halo's MCP server for any MCP client") and stays as the program prints it.
+  - Now: "the same server the Claude Code plugin starts, for MCP clients (Claude Code through the plugin was run for
+    real on 3.6.0.30; other clients are tested on stand-ins only), with no plugin and no hooks."
+  - The evidence: tests with stand-ins only; Claude Code through the plugin was run for real on 3.6.0.30.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/COMMANDS-mcp.md:27`** (a copy of what `halo mcp --help` prints, and the printed words with it:
+  `halo mcp --help` and `halo mcp serve --help`, `halo_harness/mcp_cli.py`)
+  - Was: "serve                   Halo's MCP server for any MCP client: hand-outs to your local models"
+  - Now: "serve                   Halo's MCP server for MCP clients: hand-outs to your local models" (and `halo mcp
+    serve --help`: "Halo's MCP server for MCP clients: halo_capabilities and hand-outs to your own local models")
+  - The evidence: no run shows every MCP client; "any" was the design, not a shown fact.
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/CONFIG.md:343`**
   - Was: "(Claude Code's plugin, `halo guest install`, or `halo mcp serve` for any MCP client)"
-  - Now: "(Claude Code's plugin, `halo guest install`, or `halo mcp serve` for any MCP client, tested on stand-ins
+  - Now: "(Claude Code's plugin, `halo guest install`, or `halo mcp serve` for MCP clients, tested on stand-ins
     only)"
   - The evidence: tests with stand-ins only.
   - Corrected in 3.6.0.33 (2026-11-29).
@@ -255,10 +261,82 @@ a fake server or a fake client, and no real run of it is recorded for the releas
   - The evidence: no run recorded in this release's evidence.
   - Corrected in 3.6.0.33 (2026-11-29).
 
+### What is shown, in the owner's fixed words: boundaries, clients, re-runs, searches
+
+- **`docs/COMMANDS-main-misc.md:232`**
+  - Was: "runs the session there instead of the real working tree -- isolates the session's own file edits from the
+    repo you're actually looking at."
+  - Now: "runs the session there instead of the real working tree -- keeps the session's own file edits apart from
+    the checkout you are looking at (a second checkout, not isolation: the session's commands still reach the rest of
+    the machine)."
+  - The evidence: a worktree is a second checkout of the repository; nothing stops a command from reaching outside it
+    (`docs/ARCHITECTURE-permissions.md`, "What these rules decide, and what they do not").
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/GUEST.md:165`**
+  - Was: "With it on, the client (Claude Code, or any client of `halo mcp serve`), as main, can hand ..."
+  - Now: "With it on, the client (Claude Code, or a client of `halo mcp serve`), as main, can hand ..."
+  - The evidence: a run with one client shows that client, never every client.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/GUEST.md:311`**
+  - Was: "or any MCP client with `halo mcp serve` as its stdio server."
+  - Now: "or another MCP client with `halo mcp serve` as its stdio server (tested on stand-ins only)."
+  - The evidence: as for line 165; only Claude Code through the plugin was run for real (3.6.0.30).
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/GUEST.md:218-220`**
+  - Was: "The key stays in Halo's provider layer: the worker's own process reads it from the env file into its host's
+    settings in memory, and it is never in the worker's environment, its command line, a file under the project or
+    `~/.halo`, a prompt, a tool result, a job's result, a log or Studio's data."
+  - Now: "... and it is not put in the worker's environment or on its command line. The tests (on stand-ins) searched
+    files under the project and `~/.halo`, prompts, tool results, jobs' results, logs and Studio's data for it and
+    found it in none: no exposure was observed in those places in those runs, which does not show that it can appear
+    nowhere."
+  - The evidence: what the code does (the environment and the command line it builds) is said as that; the rest is a
+    search in tests that found nothing where it looked. The same words, shortened, are in what `halo_capabilities`
+    answers (its `keyed_local_hosts` restriction), and the test it names is named for what it shows.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/OUTCOMES.md:1`** (and its line in the docs map, `docs/README.md:119`)
+  - Was: "Verified outcomes and measured routing"
+  - Now: "Outcomes as the agents report them, and routing by measured success, tested on stand-ins"
+  - The evidence: an outcome is what the agent's own record shows, and no real run of measured routing is recorded.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/ROLES.md:36-40`** ("### Measured")
+  - Was: "`measured` is the `auto` pick with one rule first: ... wins ([OUTCOMES.md](OUTCOMES.md))."
+  - Now: the same, then: "Routing by measured success is tested on stand-ins only; no real run of it is recorded for
+    this release."
+  - The evidence: tests with stand-ins only.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/GLOSSARY.md:300`** (and its packaged copy, `halo_harness/templates/glossary/GLOSSARY.md`)
+  - Was: "... every layer boundary a network round trip, so decode is 21-55 % slower than on one node that could hold
+    the model ..."
+  - Now: "... every layer boundary a network round trip, so published figures (not measured for this release) put
+    decode 21-55 % slower than on one node that could hold the model ..."
+  - The evidence: the figures are published ones; none was measured for this release.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`docs/POOL.md:3`** (and its line in the docs map, `docs/README.md:35`) and **`docs/STUDIO-local-pool.md:6`**
+  - Was: "... or you want to know what the pool can and cannot do." and, on the Studio page, nothing on its standing.
+  - Now: "... or you want to know what the pool can and cannot do (it is tested on stand-ins; no real run of it is
+    recorded for this release)." and, on the Studio page: "The pool is tested on stand-ins; no real run of it is
+    recorded for this release."
+  - The evidence: tests with stand-ins only (as `docs/POOL.md:5-6` above).
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`README.md:112-113`**
+  - Was: "If you already use Claude Code, Halo reads that setup where it is (settings, CLAUDE.md, skills, agents,
+    commands, MCP servers) and Setup never writes to it."
+  - Now: "If you already use Claude Code, Halo is built to read that setup where it is (...) and Setup never writes to
+    it (not part of this release's real runs)."
+  - The evidence: no run of this release read a real Claude Code setup.
+  - Corrected in 3.6.0.33 (2026-11-29).
+- **`README.md:186`** (the concord pack's row)
+  - Was: "Joins a repo's Concord workspace, so a session claims work and trades messages with other agents"
+  - Now: "Built to join a repo's Concord workspace, so a session claims work and trades messages with other agents
+    (not part of this release's real runs)"
+  - The evidence: no run of the pack is recorded for this release.
+  - Corrected in 3.6.0.33 (2026-11-29).
+
 ### Checked and left as they were
 
-- **`docs/GLOSSARY.md:300`**: "Pooled inference is running one model across several machines' GPUs with llama.cpp
-  RPC: ..." is a definition of the term, not a claim that Halo did it. Checked 2026-11-29 for 3.6.0.33.
+- **`halo_harness/field_help.py:28`**: "measured: the model that succeeded most here at its kind" says what the
+  setting selects, not that it was shown. Checked 2026-11-29 for 3.6.0.33.
 
 ### The released notes
 
@@ -269,6 +347,14 @@ Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction 
   - Added: "Correction (2026-11-29, in 3.6.0.33): that agent runs on the same model as the builder and answers by
     its own word: a second assessment, not independent evidence."
   - The evidence: a real run on 3.6.0.32: every agent of the run ran on one model.
+- **`CHANGELOG.md:60-64`** (3.6.0.32)
+  - Was, and stays: "`halo mcp serve` is the server the Claude Code plugin starts: one server, the same tools, for any
+    MCP client, with or without the plugin."
+  - Added: "Correction (2026-11-29, in 3.6.0.33): no real client was run on 3.6.0.32; Claude Code through the plugin
+    was run for real on 3.6.0.30; "any MCP client" is the design, not a shown fact (other clients are tested on
+    stand-ins)."
+  - The evidence: the release's records: the real Claude Code runs are of 3.6.0.30; `halo mcp serve` is tested with
+    stand-in clients only.
 - **`CHANGELOG.md:99-101`** (3.6.0.32)
   - Was, and stays: "3.6.0.31's shorter request was checked after its release on three real cloud models: the same
     outcome on every one of ten one-line asks, the same kinds of tools, and 22 to 26 percent fewer prompt tokens for

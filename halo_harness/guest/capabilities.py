@@ -1,5 +1,5 @@
 """halo_harness.guest.capabilities -- `halo_capabilities`: the authoritative, versioned, machine-readable description of
-THIS installation of Halo now, for any MCP client (3.6.0.32 C, HH-MCP release 1; the owner's section 3).
+THIS installation of Halo now, for MCP clients (3.6.0.32 C, HH-MCP release 1; the owner's section 3).
 
     answer(on, state_dir, env, client, watch, row) -> one short JSON answer (<= MAX_BYTES); it starts nothing
 
@@ -93,15 +93,15 @@ RESTRICTIONS = [
     {"name": "no_secret_in_a_worker",
      "says": "a worker's environment carries no login, key, token or proxy setting",
      "proved_by": [_G + "test_the_worker_is_given_no_login_and_no_provider_secret",
-                   _G + "test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_sees"]},
+                   _G + "test_a_search_finds_the_key_of_a_marked_host_in_nothing_a_worker_or_its_caller_sees"]},
     {"name": "keyed_local_hosts",  # 3.6.0.32 C2: his decision on authenticated local hosts
      "says": "a host with a key serves a hand-out only when he marked its ollama.hosts entry hand_out: true and every "
              "address its name resolves to when the job starts is loopback, private or link-local (offline_ok does not "
-             "count); its key stays in the provider layer of the worker's process: never in its environment, its "
-             "command line, a file under the project or Halo's state folder, a prompt, a tool result, a job's result, "
-             "a log or Studio's data",
+             "count); its key is read into the provider layer of the worker's process, not put in its environment or on "
+             "its command line; the tests found it in no file under the project or Halo's state folder, prompt, tool "
+             "result, job's result, log or Studio's data they searched",
      "proved_by": [_G + "test_a_host_with_a_key_serves_a_hand_out_only_when_he_marked_it_and_halo_finds_it_local",
-                   _G + "test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_sees"]},
+                   _G + "test_a_search_finds_the_key_of_a_marked_host_in_nothing_a_worker_or_its_caller_sees"]},
 ]
 
 

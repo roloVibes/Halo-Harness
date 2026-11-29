@@ -193,7 +193,8 @@ Edit rule denies, your own PreToolUse hook, a pack's policy, a command sent to t
 may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only
 where Halo can read the path in it (a redirect, `cp`, `mv`, `tee` and the like), not inside a program the command
 starts (`python -c "..."`). A command can reach outside the folder it runs in: the folder is not a boundary. Name an
-agent only when you would let it run any command your rules do not name.
+agent only when you would let it run any command your rules do not name. Consent is a permission, not a sandbox: what
+Halo decides for a command and what it does not is in [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 The consent is not kept as a setting anywhere and gives nothing to a later run; the record of the run says who had it
 (its receipt names them, its step lines count the commands that ran under it).

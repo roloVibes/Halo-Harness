@@ -2644,8 +2644,10 @@ _WORKER_START = (  # a hand-out worker's own start code (cli -> headless), run a
 
 
 @test
-def test_the_key_of_a_marked_host_never_reaches_anything_a_worker_or_its_caller_sees(ctx: Ctx):
-    """Ruling 4 (C2): the key stays in the provider layer of the worker's process. A scripted model uses every tool
+def test_a_search_finds_the_key_of_a_marked_host_in_nothing_a_worker_or_its_caller_sees(ctx: Ctx):
+    """Ruling 4 (C2): the key stays in the provider layer of the worker's process. (3.6.0.33 P3: named for what it
+    shows, a search that found nothing in the places it looked; it was "...never_reaches_anything...".) A scripted
+    model uses every tool
     the worker has in each mode (read_only: Read of Halo's env file, its config, the process's own environment file,
     Grep and Glob over the project; none: no tools) to get it: nothing. The worker's environment and command line,
     every request its model got (its prompts and its tool results), the job's results, its file, Studio's row, the

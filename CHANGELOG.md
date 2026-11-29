@@ -64,6 +64,9 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   off; `halo mcp serve --old-tools` still gives them FOR THIS RELEASE ONLY, says so on every start, and goes with
   the next. With hand-outs off a client is offered `halo_capabilities` alone, and the server opens no socket.
   A client is named by its own name in Studio, never "Claude Code" unless it says so.
+  Correction (2026-11-29, in 3.6.0.33): no real client was run on 3.6.0.32; Claude Code through the plugin was
+  run for real on 3.6.0.30; "any MCP client" is the design, not a shown fact (other clients are tested on
+  stand-ins).
 - **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
   a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
 - **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was

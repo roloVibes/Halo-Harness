@@ -33,7 +33,7 @@ yourself.
 - **A consented command can do what a command can do.** It can change files (an agent that may not edit can still
   write a file with a command), and it can reach outside the folder it runs in. A path rule holds for a command only
   where Halo can read the path in it: not inside `python -c "..."`. Allow commands only for a run you would let run
-  them.
+  them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 - **Of what consent never lifts, one case was seen in a real run**: Edit in a home at `default`. A deny rule, an ask
   rule, a hook, a pack's policy, restricted mode, plan mode and a tool the agent does not have are tested on
   stand-ins. A named agent beside an unnamed one that asks for a command was not exercised.

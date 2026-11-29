@@ -18,7 +18,7 @@ with a real client):
 
 - **Claude Code's plugin** (`halo guest install`, below). It starts the server for each Claude Code session and adds
   what only the plugin can: Studio shows that Claude Code session's own agents, their tools, its plan and objective.
-- **`halo mcp serve`**, for any MCP client (tested on stand-ins; not yet run with a real client): add it the way that client adds a stdio server (for Claude Code without
+- **`halo mcp serve`**, for MCP clients (tested on stand-ins; not yet run with a real client): add it the way that client adds a stdio server (for Claude Code without
   the plugin: `claude mcp add halo -- halo mcp serve`). No plugin, no hooks. With the plugin installed, do not also add
   `halo mcp serve` to the same Claude Code: you would get the tools twice.
 
@@ -164,7 +164,7 @@ the same loopback control socket every Halo session opens.
 
 ## Hand-outs: a client hands a bounded task to one of your local models
 
-Off until you turn it on. With it on, the client (Claude Code, or any client of `halo mcp serve`), as main, can hand
+Off until you turn it on. With it on, the client (Claude Code, or a client of `halo mcp serve`), as main, can hand
 one bounded task to an agent Halo runs on one of **your own** local models, and Studio shows that agent as a child of
 the session's main (or, with the plugin, of the Claude Code sub-agent that asked, when that is sure). The point:
 bounded work on your own machine, not on your Claude tokens.
@@ -217,8 +217,9 @@ itself when the job starts: every address its name resolves to then must be loop
 that started the client leaves the host out, with that reason, and no name an entry keeps a key under is ever in a
 worker's environment. The key stays in
 Halo's provider layer: the worker's own process reads it from the env file into its host's settings in memory, and it
-is never in the worker's environment, its command line, a file under the project or `~/.halo`, a prompt, a tool
-result, a job's result, a log or Studio's data. When the project holds Halo's env file (a session started at your
+is not put in the worker's environment or on its command line. The tests (on stand-ins) searched files under the
+project and `~/.halo`, prompts, tool results, jobs' results, logs and Studio's data for it and found it in none: no
+exposure was observed in those places in those runs, which does not show that it can appear nowhere. When the project holds Halo's env file (a session started at your
 home folder), a worker's Read of that file or of Halo's other secret files, and its Grep of a folder that holds one,
 are refused and recorded; `tools.show_halo_secrets` does not count for a worker. Halo checks the name when the job
 starts and again when the worker picks its host; the connection then looks the name up once more, so a name whose
@@ -269,6 +270,10 @@ request is built, so a gateway on this machine in front of a paid account is nev
 secret at all: no name with TOKEN, KEY, SECRET, CREDENTIAL or PASSWORD in it, no `AWS_*`, no
 `GOOGLE_APPLICATION_CREDENTIALS`, no proxy setting, no `HALO_MODEL` / `HALO_MODEL_SMALL`.
 
+What the worker is given and refused is decided by Halo for each of its calls (the tools it is given, plan mode, where it may read);
+it is not isolated from the folder or the machine: it is a process with your own rights, and what Halo's rules decide
+and what they do not is in [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
+
 **Where its words go**: to the model on your own machine or your own local host, nothing else. The worker is a `halo
 -p` process on your machine. What its model is sent: Halo's own system prompt for a `-p` run (the same for every
 `halo -p`; no session's system prompt is changed), the environment block every session has (the folder, the system,
@@ -312,7 +317,7 @@ Studio showing the session and its worker; nothing of this check has been run fo
 
 1. Turn hand-outs on: `halo config set guest.hand_out local`.
 2. Add the server to a client: Claude Code with the plugin (`halo guest install`, then the three `claude plugin ...`
-   lines it prints), or any MCP client with `halo mcp serve` as its stdio server.
+   lines it prints), or another MCP client with `halo mcp serve` as its stdio server (tested on stand-ins only).
 3. Start a new session there and ask it to call `halo_capabilities`: `hand_outs` says on, and your host `answers`.
 4. One hand-out: ask it, for example, to hand the summary of `README.md` to your local model in mode `read_only`.
    The answer comes back with its checks.

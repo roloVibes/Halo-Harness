@@ -946,7 +946,7 @@ def _cmd_serve(rest: list) -> int:
     (guest/server.py: halo_capabilities and the hand-out tools; docs/GUEST.md). `--old-tools`: the old raw tools of
     halo_harness/mcp/serve.py, deprecated, saying so on every start."""
     parser = argparse.ArgumentParser(prog="halo mcp serve", add_help=True,
-                                     description="Halo's MCP server for any MCP client: halo_capabilities and hand-outs "
+                                     description="Halo's MCP server for MCP clients: halo_capabilities and hand-outs "
                                                  "to your own local models (docs/GUEST.md).")
     parser.add_argument("--cwd", default=None, help="the project folder (default: this folder)")
     parser.add_argument("--old-tools", action="store_true",
@@ -1181,7 +1181,7 @@ def cmd_mcp(argv: list) -> int:
               "  remove <name>           Remove a server\n"
               "  add-from-claude-desktop Import MCP servers from Claude Desktop's config\n"
               "  reset-project-choices   Reset approved project-scoped (.mcp.json) servers\n"
-              "  serve                   Halo's MCP server for any MCP client: hand-outs to your local models\n"
+              "  serve                   Halo's MCP server for MCP clients: hand-outs to your local models\n"
               "  login <name>            OAuth-authenticate a remote MCP server\n"
               "  logout <name>           Clear stored OAuth credentials for a server\n"
               "  fix <name> [--apply]    Diagnose (and, with --apply, fix) a failed server\n"

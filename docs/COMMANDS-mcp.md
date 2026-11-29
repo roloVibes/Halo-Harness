@@ -24,7 +24,7 @@ Commands:
   remove <name>           Remove a server
   add-from-claude-desktop Import MCP servers from Claude Desktop's config
   reset-project-choices   Reset approved project-scoped (.mcp.json) servers
-  serve                   Halo's MCP server for any MCP client: hand-outs to your local models
+  serve                   Halo's MCP server for MCP clients: hand-outs to your local models
   login <name>            OAuth-authenticate a remote MCP server
   logout <name>           Clear stored OAuth credentials for a server
   fix <name> [--apply]    Diagnose (and, with --apply, fix) a failed server
@@ -109,8 +109,9 @@ approvals (there is no separate "rejected" state to also reset).
 
 ### `mcp serve [--cwd DIR] [--old-tools]`
 Starts Halo's one MCP server for another harness, over its input and output:
-the same server the Claude Code plugin starts, for any MCP client (tested on
-stand-ins; not yet run with a real client), with no plugin and no hooks. It opens no network port: with hand-outs off it opens no
+the same server the Claude Code plugin starts, for MCP clients (Claude Code
+through the plugin was run for real on 3.6.0.30; other clients are tested on
+stand-ins only), with no plugin and no hooks. It opens no network port: with hand-outs off it opens no
 socket; with them on, its one listening socket is the loopback control socket
 every Halo session opens (Studio reads the session through it), and each
 worker opens its own. Its six tools: `halo_capabilities` (what this

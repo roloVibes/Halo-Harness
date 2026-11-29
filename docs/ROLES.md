@@ -37,7 +37,8 @@ credentials here) runs on the session's model, and the one-line reason says so.
 
 `measured` is the `auto` pick with one rule first: among the candidates, the model with the best measured first-time
 success here at that kind of task (from 3 checked tasks, `halo models --measured`) wins
-([OUTCOMES.md](OUTCOMES.md)).
+([OUTCOMES.md](OUTCOMES.md)). Routing by measured success is tested on stand-ins only; no real run of it is recorded
+for this release.
 
 ## Where a spawn's model comes from
 

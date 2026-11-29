@@ -1,6 +1,6 @@
 # The pool: built to run one model across several machines
 
-Read this when you want to run a model too big for any one of your GPUs across the GPU memory of several machines on your LAN, warm or stop it, or you want to know what the pool can and cannot do.
+Read this when you want to run a model too big for any one of your GPUs across the GPU memory of several machines on your LAN, warm or stop it, or you want to know what the pool can and cannot do (it is tested on stand-ins; no real run of it is recorded for this release).
 
 A **pool** (3.3.8.0 "Pooled") is a set of paired hosts whose GPU memory is built to serve one model together over
 llama.cpp RPC; it is tested on stand-ins, and no real run of it is recorded for this release. Each worker runs `rpc-server`, the controller runs `llama-server --rpc worker1.local:50052,... --tensor-split

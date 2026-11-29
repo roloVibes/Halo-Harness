@@ -229,8 +229,9 @@ the command line.
 #### `-w`, `--worktree [NAME]`
 What: creates a new git worktree (on a fresh branch) under
 `~/.halo/worktrees/<repo-slug>/<name-or-id>` and runs the session there
-instead of the real working tree -- isolates the session's own file edits
-from the repo you're actually looking at. Falls back to the current
+instead of the real working tree -- keeps the session's own file edits apart
+from the checkout you are looking at (a second checkout, not isolation: the
+session's commands still reach the rest of the machine). Falls back to the current
 directory (one notice, never a hard failure) outside a git repo or if `git
 worktree add` itself fails. The same mechanism backs a sub-agent's own
 `isolation: worktree` frontmatter key. Fires `WorktreeCreated`; the tree is
