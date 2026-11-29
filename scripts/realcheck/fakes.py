@@ -312,6 +312,12 @@ class Provider:
         with self._lock:
             self.calls.append((last[:40], len(json.dumps(body or {}))))
         turn, done_here, result = _this_turn(body)
+        if "RC-SETUPRUN" in turn:  # 3.6.0.32 R: a made workflow's step (before RC-PLAN: it quotes the goal)
+            if 'A check after the step "' in turn:
+                return _finish(h, text_step("yes: RC-SETUPRUN it holds"))
+            if done_here == 0:
+                return _finish(h, tool_step(("Bash", {"command": SETUP_CMD, "description": "rc setup run"}, "call_rc_setup")))
+            return _finish(h, text_step("done: RC-SETUPRUN the step's change.\nHanded on: RC-SETUPRUN what it changed."))
         if "RC-PLAN" in last:  # 3.6.0.28 P1: the planner's calls (3.6.0.30 P3: a review's two readers, by their system text)
             from tests.helpers.planner_fake import answer
             if "RC-PLANHOLD" in last:
@@ -319,12 +325,6 @@ class Provider:
             system = str((body or {}).get("system") or "") + " ".join(
                 _text(m.get("content")) for m in (body or {}).get("messages") or [] if isinstance(m, dict) and m.get("role") == "system")
             return _finish(h, text_step(json.dumps(answer(system, last))))
-        if "RC-SETUPRUN" in turn:  # 3.6.0.32 R: a made workflow's step: a Bash call, then its reply; its check: yes
-            if 'A check after the step "' in turn:
-                return _finish(h, text_step("yes: RC-SETUPRUN it holds"))
-            if done_here == 0:
-                return _finish(h, tool_step(("Bash", {"command": SETUP_CMD, "description": "rc setup run"}, "call_rc_setup")))
-            return _finish(h, text_step("done: RC-SETUPRUN the step's change.\nHanded on: RC-SETUPRUN what it changed."))
         if "RC-COPYONE" in turn or "RC-COPYTWO" in turn:
             return _finish(h, text_step(COPY_ONE if "RC-COPYONE" in turn else COPY_TWO))
         if "RC-MAPASK" in turn:
