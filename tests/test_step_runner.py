@@ -159,6 +159,37 @@ def test_a_check_that_was_never_answered_says_so_and_names_the_error(ctx: Ctx):
 
 
 @test
+def test_a_check_asked_once_says_yes_or_no_in_one_plain_line(ctx: Ctx):
+    """Package T ruling 3: `max: 1` is valid and means the step runs once, then its check is asked once, of the step's
+    last agent; its line never reads "at most 1 times": the agent said yes, or said no, to the check (or did not answer
+    it). The task follows the answer (met / not met / not known), as for any check."""
+    from halo_harness.crew import formats
+    from halo_harness.crew.runner import Call, receipt
+    wf = _wf([{"name": "Run the tests", "agents": ["tester"], "gets": "the diff", "hands": "the failures",
+               "when": "always", "repeat": {"until": "the tests pass", "max": 1}}])
+    ctx.check(f"max 1 is valid in the format, got {formats.workflow_problems(wf)}", formats.workflow_problems(wf) == [])
+    for reply, stop, outcome in (("yes, 41 passed", 'tester said yes to the check ("the tests pass")', "met"),
+                                 ("no: 1 test failed", 'tester said no to the check ("the tests pass")', "not met")):
+        fake = Fake(lambda name, prompt, reply=reply: reply if prompt.startswith("A check") else "ran them")
+        res, _ = _run(wf, fake)
+        s = res.steps[0]
+        ctx.check(f"{outcome}: the step once, its check once, of the tester; its plain line, got {[n for n, _p in fake.calls]} "
+                  f"{s['rounds']} {s.get('stop')!r} {s.get('outcome')}",
+                  [n for n, _p in fake.calls] == ["tester", "tester"] and fake.calls[1][1].startswith("A check")
+                  and s["rounds"] == 1 and s["stop"] == stop and s["outcome"] == outcome and "at most" not in receipt(res)[0])
+    class CheckFails(Fake):
+        def agent(self, raw, prompt, *, step, limit_usd=None):
+            if prompt.startswith("A check"):
+                self.calls.append((raw["name"], prompt))
+                return Call(ok=False, error="upstream returned HTTP 400")
+            return super().agent(raw, prompt, step=step, limit_usd=limit_usd)
+    res, _ = _run(wf, CheckFails())
+    ctx.check(f"not answered: its plain line and why, got {res.steps[0].get('stop')!r} {res.steps[0].get('outcome')}",
+              res.steps[0]["stop"] == "tester did not answer the check (upstream returned HTTP 400)"
+              and res.steps[0]["outcome"] == "not known")
+
+
+@test
 def test_when_always_is_what_no_when_is(ctx: Ctx):
     """3.6.0.32 W ruling 2: what `when: always` does TODAY, as the shipped review, test-first and bug-fix use it (and no
     `for:` line may claim more): the step runs after the step before it ended, a capped loop too, exactly as a step with
@@ -472,7 +503,7 @@ def test_the_receipts_words_for_each_case(ctx: Ctx):
     want = ["crew workflow ship-a-fix · ran on the step runner · ran to its end · task: not met · verified: self-reported · "
             "not a success · $0.0200 -- ship-a-fix: 1 step(s) ran to their end",
             "commands that ran: 0 · refused: 1 (1 blocking, 0 recovered)",
-            'step 1 Make it: ran to its end · implementer · 1 round(s), at most 1 times: implementer never said yes to the '
+            'step 1 Make it: ran to its end · implementer · 1 round(s), implementer said no to the '
             'check ("the tests pass") · task: not met, self-reported · commands that ran: 0 · refused: 1 (1 blocking, 0 recovered) · $0.0200',
             "  refused (blocking): round 1, implementer, Bash: a rule refuses it"]
     ctx.check(f"not met with a blocking refusal, got {got}", got == want)

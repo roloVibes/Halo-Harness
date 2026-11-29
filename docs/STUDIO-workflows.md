@@ -85,8 +85,10 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
   word decides. No: the step runs again with what it handed on, up to `max` rounds (default 3, never more than 10).
   The receipt says how many rounds and why it stopped, and names the agent the check was asked of ("coder said yes
   to the check after round 2", "at most 3 times: coder never said yes to the check"; when the check call itself
-  failed: "at most 3 times: coder did not answer the check (<the error>)"). The agent that made the
-  change says whether its check holds; the review and test steps after it are in the report and send nothing back.
+  failed: "at most 3 times: coder did not answer the check (<the error>)"). A check asked once (`max: 1`) says it
+  plainly: "tester said yes to the check", "tester said no to the check". The agent that made the change says whether
+  its check holds; a review or test step after it sends nothing back to it, and a test step with a check of its own
+  (as in `test-first`, `bug-fix` and a plan's workflow) decides the run's outcome with the coder's answer.
   **What a repeat costs**: up to `max` times the step, plus one
   check per round -- the band's high end counts them.
 - **The caps**: before every call the run checks the workflow's own `max_usd` (when its file sets one) and the
@@ -170,12 +172,14 @@ after an empty reply, are more model calls.
 | `review` | reviewer, then tester (`always`) | 2 |
 | `research` | researcher answers with sources | 1 |
 | `media` | media-reader, when the task needs a PDF, images, audio or video | 1 |
-| `test-first` (3.6.0.32) | coder writes only the failing test; coder makes it pass, repeat until the new test and the tests that cover the change pass (at most 3); tester runs the tests (`always`) and reports what fails | 8 |
-| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the reproduction passes (at most 3); tester runs the reproduction and the tests again (`always`) | 8 |
+| `test-first` (3.6.0.32) | coder writes only the failing test; coder makes it pass, repeat until the new test and the tests that cover the change pass (at most 3); tester runs the tests again (`always`) and is asked once whether they pass | 9 |
+| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the reproduction passes (at most 3); tester runs the reproduction and the tests again (`always`) and is asked once whether they pass | 9 |
 | `idea-check` (3.6.0.32) | researcher looks at what exists (the repo, then the web) and what it would take, with sources; reviewer's verdict starts with go, needs clarification or stop, one line per reason | 2 |
 
 `always` runs the step after the step before it ended, a repeat that never said yes too, as a step with no `when`
-does; it does not run after a step that failed or past a cap. The tester's last step reports; it sends nothing back.
+does; it does not run after a step that failed or past a cap. The tester's last step in `test-first` and `bug-fix`
+still sends nothing back to the coder, and its answer to its own check decides the run's outcome with the coder's: a
+run is met only when both said yes (the tester did not make the change).
 
 ## A session runs a workflow
 

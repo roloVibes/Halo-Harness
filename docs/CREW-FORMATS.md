@@ -78,7 +78,7 @@ max_usd: 0.50                                # optional: what one run may spend;
 | `steps[].agents` | agent names; several run at the same time |
 | `steps[].gets` / `hands` | what the step works from / what it hands on (words the agents are given) |
 | `steps[].when` | `always` (or none) · `{needs: [pdf, images, audio, video, code, review]}` · `{says: [words]}` · `ask` (only when the request names the step or one of its agents) |
-| `steps[].repeat` | `{until: <words>, max: 1-10}`: after the step, one yes/no check by its last agent (the agent that made the change; the run's line names it); no runs it again, at most `max` times |
+| `steps[].repeat` | `{until: <words>, max: 1-10}`: after the step, one yes/no check by its last agent (the agent that made the change, or a tester that did not; the run's line names it); no runs it again, at most `max` times (`max: 1`: the step once, its check asked once) |
 | `own_copy` | kept in the file; in this version it changes nothing: a run changes the files of the folder it runs in, and Halo says so beside a workflow that sets it to true (an agent with `more.worktree` gets its own worktree) |
 | `max_usd` | dollars one run may spend; with the session's cap, checked before every call |
 

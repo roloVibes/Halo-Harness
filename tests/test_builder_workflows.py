@@ -196,7 +196,8 @@ def _wanted(w, name: str, wf: str, goal: str) -> dict:
               "gets": "the task t2: Show the list; its files: shop/list.py; its check: none named",
               "hands": "the diff and the result of the check"},
              {"name": "Review", "agents": ["reviewer"], "gets": "the diff", "hands": "the problems"},
-             {"name": "Test", "agents": ["tester"], "gets": "the diff", "hands": "the failures", "when": "always"}]
+             {"name": "Test", "agents": ["tester"], "gets": "the diff", "hands": "the failures", "when": "always",
+              "repeat": {"until": 'every line under "Done when" in the plan holds, and the tests pass', "max": 1}}]  # package T
     return {"format": "workflow/1", "name": wf, "for": f"Build the plan {name}: {goal}. Read the plan first: {md}",
             "steps": steps, "max_usd": 2.0}
 
@@ -221,6 +222,9 @@ def test_a_finished_plan_becomes_one_workflow_through_the_builders_preview_apply
         ctx.check(f"a task with no check repeats nothing and its line says so: {rows[2]['summary'] if len(rows) > 2 else rows}",
                   len(rows) > 2 and rows[2]["summary"].endswith(W.SETUP_ONCE) and "repeat" not in rows[2]["ghost"]["step"]
                   and "repeat until python -m pytest tests/test_feed.py, at most 3 times" in rows[1]["summary"])
+        ctx.check(f"package T: the test step's row shows its check like any other: {rows[4]['summary'] if len(rows) > 4 else rows}",
+                  len(rows) > 4 and f"repeat until {W.SETUP_TEST_UNTIL}, at most 1 times" in rows[4]["summary"]
+                  and rows[4]["ghost"]["step"].get("repeat") == {"until": W.SETUP_TEST_UNTIL, "max": 1})
         ctx.check(f"the preview's line: {r.get('line')!r}", r.get("line") == W.SETUP_LINE.format(
             workflow="plan-shop-price-list", n=2, usd=2.0) and "$2.00" in r["line"] and "own_copy" not in r["line"])
         ctx.check("nothing written, nothing called: the rows are held for that builder conversation",
@@ -466,8 +470,9 @@ def test_the_made_workflows_first_request_holds_the_plan_and_another_is_unchange
         md = __import__("halo_harness.crew.plan_setup", fromlist=["x"]).plan_md(w, "shop-price-list")
         ctx.check(f"the run's first request names the plan and says read it first: {first[:300]!r}",
                   fake.calls[0][0] == "coder" and f"Read the plan first: {md}" in first and "step 1 \"t1 Read the price feed\"" in first)
-        ctx.check(f"every step ran, the reviewer and the tester last: {res.state} {[n for n, _p in fake.calls][-2:]}",
-                  [n for n, _p in fake.calls][-2:] == ["reviewer", "tester"])
+        ctx.check(f"every step ran, the reviewer and the tester last, then the tester's check (package T): {res.state} "
+                  f"{[n for n, _p in fake.calls][-3:]}", [n for n, _p in fake.calls][-3:] == ["reviewer", "tester", "tester"]
+                  and fake.calls[-1][1].startswith("A check after the step \"Test\""))
         code = store.load("workflow", "code", state_dir=rig.state, scope="starter")
         fake = Fake()
         runner.run(code, "fix the discount", resolve=resolve, backend=fake)
@@ -475,6 +480,65 @@ def test_the_made_workflows_first_request_holds_the_plan_and_another_is_unchange
             "You are coder, working on step 1 \"Make the change\" of the workflow code (Make a change, test it,"  # 3.6.0.32 W ruling 5
             " hand back the report.).\n\nThe request:\nfix the discount\n\nYou get: the task (from the request above).\n\n"
             "Hand on the diff and the test result: end your reply with it, plainly."))
+
+
+REVIEW_AS_SHIPPED = ("# Ships with Halo (3.6.0.0): read-only; Copy makes yours.\nformat: workflow/1\nname: review\n"
+                     "for: 'Review a change: one line per problem.'\nsteps:\n- name: Review\n  agents:\n  - reviewer\n"
+                     "  gets: the diff\n  hands: the problems\n- name: Test\n  agents:\n  - tester\n  gets: the diff\n"
+                     "  hands: the failures\n  when: always\nown_copy: false\n")
+
+
+TEST_UNTIL = 'every line under "Done when" in the plan holds, and the tests pass'  # planner_words.SETUP_TEST_UNTIL
+
+
+@test
+def test_a_made_plan_workflow_ends_with_the_testers_check_and_its_answer_counts(ctx: Ctx):
+    """Package T ruling 2: the made workflow's copy of the shipped review's Test step asks the tester once whether the
+    plan's own acceptance holds (W.SETUP_TEST_UNTIL); through `halo workflows run`: the coder says yes and the tester
+    no -> not met, not a success, exit 2; the tester yes -> a success, exit 0. The shipped `review` file is byte for
+    byte what it was, and a made workflow already applied (his file, in the old shape) is never rewritten."""
+    from halo_harness.crew import store
+    from halo_harness.crew import planner_words as W
+    from halo_harness.workflows_cli import cmd_workflows
+    from tests.helpers.mock_openai import SCENARIOS
+    from tests.test_crew_flow_run import _asked, _responder
+    from tests.test_crew_own_copy import _cli
+    shipped = store.SHIPPED / "workflows" / "review.yaml"
+    ctx.check("the shipped review is byte for byte what it was", shipped.read_bytes() == REVIEW_AS_SHIPPED.encode("utf-8"))
+    for tester, rc_want, words in (("no: a line of Done when does not hold", 2, "task: not met · verified: self-reported · not a success"),
+                                   ("yes: every line holds, 12 passed", 0, "task: met · verified: self-reported · a success")):
+        with CrewRig() as rig:
+            rig.studio()
+            _plan(rig)
+            st, r = _setup(rig)
+            rig.api("POST", "builder/apply", {"conversation_id": "workflows-plan1", "change_ids": [c["id"] for c in r["changes"]]})
+            wf = store.load("workflow", "plan-shop-price-list", state_dir=rig.state) or {}
+            last = (wf.get("steps") or [{}])[-1]
+            seen: list = []
+            SCENARIOS["crew-try"] = _responder(seen, 1, tester)
+            rc, out, _err = _cli(cmd_workflows, ["run", "plan-shop-price-list", "Build the plan shop-price-list."], rig.proj)
+            got = _asked(seen)
+            said = "said no" if rc_want else "said yes"
+            ctx.check(f"the coder yes, the tester {tester.split(':')[0]}: exit {rc_want}, {words!r}; got {rc} {got}\n{out[:1400]}",
+                      rc == rc_want and words in out and got[-2:] == [("tester", 'step 4 "Test"'), ("tester", "check")]
+                      and f'step 4 Test: ran to its end · tester · 1 round(s), tester {said} to the check ("{TEST_UNTIL}")' in out)
+            ctx.check(f"the made workflow's last step is the tester's, with the check asked once: {last}",
+                      last.get("agents") == ["tester"] and last.get("when") == "always"
+                      and last.get("repeat") == {"until": TEST_UNTIL, "max": 1})
+    ctx.check(f"the words say the plan's own acceptance in one line: {getattr(W, 'SETUP_TEST_UNTIL', None)!r}",
+              getattr(W, "SETUP_TEST_UNTIL", None) == TEST_UNTIL)
+    with CrewRig() as rig:
+        rig.studio()
+        w = _plan(rig)
+        old = _wanted(w, "shop-price-list", "plan-shop-price-list", "a price list for the shop")
+        old["steps"][-1].pop("repeat")
+        _save(rig, "workflow", old)
+        path = store.path_for("workflow", "plan-shop-price-list", state_dir=rig.state)
+        before = path.read_bytes()
+        st, v = rig.api("GET", "planner/plan/shop-price-list")
+        st2, r2 = _setup(rig)
+        ctx.check(f"his made workflow stays his: made, a setup refused, the file untouched: {v.get('setup')} {st2}",
+                  (v.get("setup") or {}).get("made") is True and st2 == 409 and path.read_bytes() == before)
 
 
 # 3.6.0.32 W-C1 (ruling 7: no request grows): the Builder box's context in a fresh home is the base's (561da9bc), byte

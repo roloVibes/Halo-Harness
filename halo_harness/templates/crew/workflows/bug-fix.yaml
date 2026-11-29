@@ -2,8 +2,9 @@
 format: workflow/1
 name: bug-fix
 for: The tester reproduces the bug without changing anything, then the coder fixes it until it says the reproduction
-  passes; then the tester runs the reproduction and the tests that cover the change again and reports what fails. Pick
-  it when something is broken and you can say how to see it.
+  passes; then the tester runs the reproduction and the tests that cover the change again and says whether they pass,
+  and the run's outcome is the tester's answer as well as the coder's. Pick it when something is broken and you can
+  say how to see it.
 steps:
 - name: Reproduce it, change nothing
   agents:
@@ -24,3 +25,6 @@ steps:
   gets: the diff and the command that shows the bug
   hands: the failures
   when: always
+  repeat:
+    until: the reproduction passes and the tests that cover the change pass
+    max: 1

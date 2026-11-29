@@ -2,8 +2,8 @@
 format: workflow/1
 name: test-first
 for: The coder writes a failing test first, then makes the change until it says that test and the tests that cover the
-  change pass; then the tester runs the tests and reports what fails. Pick it when you can say in a test what the change
-  must do.
+  change pass; then the tester runs them again and says whether they pass, and the run's outcome is the tester's answer
+  as well as the coder's. Pick it when you can say in a test what the change must do.
 steps:
 - name: Write only the failing test
   agents:
@@ -24,3 +24,6 @@ steps:
   gets: the diff
   hands: the failures
   when: always
+  repeat:
+    until: the new test and the tests that cover the change pass
+    max: 1

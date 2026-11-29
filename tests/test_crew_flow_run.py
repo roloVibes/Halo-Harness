@@ -136,7 +136,7 @@ def test_a_task_that_starts_with_a_dash_reaches_the_session_whole(ctx: Ctx):
 # the case says, every step its first line back. The worst case in agent calls (a step's or a check's whole turn: on the
 # stand-in, which answers at once with no tool call, one request each) is COUNTED from the never-yes run.
 
-SHAPES = {"test-first": 8, "bug-fix": 8, "idea-check": 2}  # the most steps and checks of each (agent calls, counted below)
+SHAPES = {"test-first": 9, "bug-fix": 9, "idea-check": 2}  # the most steps and checks of each (agent calls, counted below)
 
 
 def _said(msg) -> str:
@@ -146,8 +146,9 @@ def _said(msg) -> str:
     return str(c or "")
 
 
-def _responder(seen: list, yes_at: int):
-    """Every request recorded as (system text, its last user text, model); a check says yes from check `yes_at` on (0: never)."""
+def _responder(seen: list, yes_at: int, tester: str = ""):
+    """Every request recorded as (system text, its last user text, model); a check says yes from check `yes_at` on (0: never);
+    `tester` (package T): the tester's own check answers that instead."""
     from tests.helpers.mock_openai import _finish
     from tests.helpers.session_rig import text_step
     n = [0]
@@ -158,7 +159,9 @@ def _responder(seen: list, yes_at: int):
         users = [_said(m) for m in msgs if m.get("role") == "user"]
         ask = users[-1] if users else ""
         seen.append((system, ask, (body or {}).get("model")))
-        if 'A check after the step "' in ask:
+        if 'A check after the step "' in ask and tester and _who(system) == "tester":
+            reply = tester
+        elif 'A check after the step "' in ask:
             n[0] += 1
             reply = "yes: it holds now" if yes_at and n[0] >= yes_at else "no: not yet"
         else:
@@ -177,12 +180,12 @@ def _who(system: str) -> str:
     return "?"
 
 
-def _shape_run(rig, name: str, yes_at: int) -> "tuple[int, str, list]":
+def _shape_run(rig, name: str, yes_at: int, tester: str = "") -> "tuple[int, str, list]":
     from halo_harness.workflows_cli import cmd_workflows
     from tests.helpers.mock_openai import SCENARIOS
     from tests.test_crew_own_copy import _cli
     seen: list = []
-    SCENARIOS["crew-try"] = _responder(seen, yes_at)
+    SCENARIOS["crew-try"] = _responder(seen, yes_at, tester)
     rc, out, _err = _cli(cmd_workflows, ["run", name, "Make the basket total apply the discount before tax."], rig.proj)
     return rc, out, seen
 
@@ -206,7 +209,8 @@ def _steps_of(name: str) -> list:
 def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(ctx: Ctx):
     """Test first and Bug fix (ruling 2): the steps in order, each agent asked what its step says; the check, asked of the
     coder, says no then yes: the loop ends at that round and the receipt names the coder; a check that never says yes
-    stops after 3 rounds with its plain line, and the tester's step (when: always) still runs; the worst case counted."""
+    stops after 3 rounds with its plain line, and the tester's step (when: always) still runs; the worst case counted.
+    Package T: the tester's last step has its own check, asked once of the tester (counted in the worst case)."""
     from tests.helpers.crew_rig import CrewRig
     for name, (one, two, three) in (("test-first", ("coder", "coder", "tester")), ("bug-fix", ("tester", "coder", "tester"))):
         steps = _steps_of(name)
@@ -214,7 +218,7 @@ def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(c
         with CrewRig() as rig:
             rc, out, seen = _shape_run(rig, name, yes_at=2)
             got = _asked(seen)
-            want = [(one, s[0]), (two, s[1]), (two, "check"), (two, s[1]), (two, "check"), (three, s[2])]
+            want = [(one, s[0]), (two, s[1]), (two, "check"), (two, s[1]), (two, "check"), (three, s[2]), (three, "check")]
             ctx.check(f"{name}: the steps in order, the check asked of {two} (no, then yes), got {got}\n{out[-800:]}", got == want)
             for (_sys, ask, _m), (_who_, what) in zip(seen, got):
                 if what.startswith("step "):
@@ -231,11 +235,37 @@ def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(c
             got = _asked(seen)
             ctx.check(f"{name}: a check that never says yes stops after 3 rounds with its line, the tester after it; "
                       f"the run ran to its end, its task not met: exit 2 (package R), got {rc} {got}\n{out[:900]}",
-                      rc == 2 and [w for _a, w in got].count("check") == 3 and got[-1] == (three, s[2])
+                      rc == 2 and [w for _a, w in got].count("check") == 4 and got[-2:] == [(three, s[2]), (three, "check")]
                       and f'3 round(s), at most 3 times: {two} never said yes to the check ("{steps[1]["repeat"]["until"]}")' in out
                       and f"step 3 {steps[2]['name']}: ran to its end · {three}" in out
                       and "ran to its end · task: not met · verified: self-reported · not a success" in out)
             ctx.check(f"{name}: its worst case is {SHAPES[name]} agent calls, counted from the run: {len(seen)}", len(seen) == SHAPES[name])
+
+
+@test
+def test_the_testers_answer_decides_the_run_with_the_coders(ctx: Ctx):
+    """Package T (a real run of bug-fix ended "a success" with no file changed: the coder said yes to its own check, the
+    tester ran the reproduction, saw it fail, and the run ignored it). In test-first and bug-fix the tester's last step
+    has a check asked once, of the tester: the coder says yes and the tester says no -> the task is not met, not a
+    success, `halo workflows run` exits 2; the tester says yes -> a success, exit 0. The tester sends nothing back."""
+    from tests.helpers.crew_rig import CrewRig
+    for name in ("bug-fix", "test-first"):
+        steps = _steps_of(name)
+        last, until = steps[2], (steps[2].get("repeat") or {}).get("until")
+        for tester, rc_want, words in (("no: the reproduction still fails", 2, "task: not met · verified: self-reported · not a success"),
+                                       ("yes: it passes now", 0, "task: met · verified: self-reported · a success")):
+            with CrewRig() as rig:
+                rc, out, seen = _shape_run(rig, name, yes_at=1, tester=tester)
+                got = _asked(seen)
+                said = "said no" if rc_want else "said yes"
+                ctx.check(f"{name}, the coder yes and the tester {tester.split(':')[0]}: exit {rc_want}, {words!r}; the tester's "
+                          f"check asked once, after its step, nothing after it; got {rc} {got[-3:]}\n{out[:1400]}",
+                          rc == rc_want and words in out and len(seen) == 5 and got[-2:] == [("tester", f'step 3 "{last["name"]}"'), ("tester", "check")]
+                          and f'step 3 {last["name"]}: ran to its end · tester · 1 round(s), tester {said} to the check ("{until}")' in out
+                          and "at most 1 times" not in out)
+        ctx.check(f"{name}: the tester's last step has a check asked once, when: always stays, got {last}",
+                  last.get("agents") == ["tester"] and last.get("when") == "always" and (last.get("repeat") or {}).get("max") == 1
+                  and bool(until))
 
 
 @test

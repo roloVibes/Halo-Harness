@@ -313,6 +313,12 @@ def _setup_run(ctx, h, name: str, ev: dict, bad: list) -> None:
     if status != 200 or not path.is_file():
         bad.append(f"(5) builder/apply answered {status} ({str(ap)[:160]}); {path.name} there: {path.is_file()}")
         return
+    # package T: the made workflow ends with the tester's check, asked once (the fake's tester says yes to it)
+    from halo_harness.crew import planner_words, store
+    last = ((store.read(path) or {}).get("steps") or [{}])[-1]
+    ev["last_check"] = [last.get("agents"), last.get("repeat")]
+    if last.get("agents") != ["tester"] or last.get("repeat") != {"until": planner_words.SETUP_TEST_UNTIL, "max": 1}:
+        bad.append(f"(5) the made workflow's last step does not carry the tester's check asked once: {ev['last_check']}")
     listed = ctx.run(h, "workflows", "list", timeout=60)
     ev["listed"] = wf in listed.out
     if not ev["listed"]:

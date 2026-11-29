@@ -119,6 +119,8 @@ SETUP_NO_CHECK_WORDS = "none named"
 SETUP_HANDS = "the diff and the result of the check"
 SETUP_UNTIL = "{check}"  # the check in its own words (its last full stop off)
 SETUP_ONCE = " · the plan names no check for this task: it runs once"
+# package T: the made workflow's last step (the shipped review's Test, copied) asks the tester this once (max 1)
+SETUP_TEST_UNTIL = 'every line under "Done when" in the plan holds, and the tests pass'
 SETUP_LINE = ("One workflow, {workflow}: a step per task of the plan ({n}), then review and test. Its steps are done by "
               "the agents named coder, reviewer and tester (this project's or yours when there is one of that name, else "
               "the ones that ship with Halo), and each is told to read plan.md first. A run changes the files of the folder "

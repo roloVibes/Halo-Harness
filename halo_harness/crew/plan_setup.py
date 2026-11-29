@@ -9,7 +9,8 @@ step), so every check and rule is the builder's; the caller holds them where App
 `builder/apply` / `builder/undo` write and take them back. The shape: ONE workflow, no new agent; a step per task of the
 plan, in its order (the agent named coder: the project's or his, else the one that ships with Halo; repeat until the
 task's check, at most 3, when it has one),
-then the two steps of the `review` workflow that ships with Halo. Its `for` reaches every step's first request
+then the two steps of the `review` workflow that ships with Halo (the tester's with a check asked once: the plan's
+"Done when" and the tests, package T). Its `for` reaches every step's first request
 (crew/runner_text.step_prompt): the plan's name, its goal, and where plan.md is, by its absolute path.
 """
 
@@ -97,9 +98,14 @@ def _step(t: dict) -> dict:
 
 
 def _review(cwd, state_dir) -> list:
-    """The two steps of the `review` workflow that ships with Halo (reviewer; tester, when: always)."""
+    """The two steps of the `review` workflow that ships with Halo (reviewer; tester, when: always), copied; the copy of
+    the LAST (the tester's) asks the tester once whether the plan's own acceptance holds (package T: its answer decides
+    the run's outcome with the coder's). The shipped file is never changed."""
     got = store.load("workflow", "review", cwd=cwd, state_dir=state_dir, scope="starter") or {}
-    return [store.step_clean(s) for s in got.get("steps") or [] if isinstance(s, dict)]
+    steps = [dict(store.step_clean(s)) for s in got.get("steps") or [] if isinstance(s, dict)]
+    if steps:
+        steps[-1]["repeat"] = {"until": W.SETUP_TEST_UNTIL, "max": 1}
+    return steps
 
 
 def refusal(w: dict, st: dict, made: dict) -> str:

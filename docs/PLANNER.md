@@ -160,13 +160,17 @@ preview of ONE new workflow of yours, drawn where the questions were (not in the
   does it (this project's or yours when there is one of that name, else the one that ships with Halo), it gets the task's title, its files and its check, and hands on the diff and the result of the
   check. A task with a check repeats until that check holds, at most 3 times; a task with no check runs once, and its
   line says so.
-- then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always). When it
-  cannot be read, the preview's line says that the review and test steps are missing (3.6.0.32).
+- then the two steps of the `review` workflow that ships with Halo: the reviewer, then the tester (always). The
+  tester's step is asked once: "every line under "Done when" in the plan holds, and the tests pass" (its preview line
+  shows it like any other; the `review` file itself is unchanged). When it cannot be read, the preview's line says
+  that the review and test steps are missing (3.6.0.32).
 - the agent that made the change says whether its check holds (the run's line names it: "coder said yes to the check
-  after round 2"); the review and test steps after it are in the report and send nothing back. Each step runs as the
+  after round 2"); the review and test steps after it send nothing back to it, and the tester's answer ("tester said
+  yes to the check", "tester said no to the check") decides the run's outcome with the coder's. A workflow made and
+  applied before this stays as you have it. Each step runs as the
   agent it names (the coder stays the coder, whatever the plan's words), and the run's end says three things apart
-  (3.6.0.32): it ran to its end, its task met / not met / not known, and how that is known (self-reported: the coder's
-  own word), with the commands that ran and the calls that were refused counted from each agent's own record. It is a
+  (3.6.0.32): it ran to its end, its task met / not met / not known, and how that is known (self-reported: the
+  coder's and the tester's own word), with the commands that ran and the calls that were refused counted from each agent's own record. It is a
   success only when its task is met and no refused call blocked a step; a coder that asks before commands has every
   command refused in a run unless you tick it on Run it's form for that run
   ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).

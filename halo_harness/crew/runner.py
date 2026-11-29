@@ -183,14 +183,21 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             yes = T.said_yes(got.text) if got.ok else False
             say("check", {"n": i, "round": rnd, "yes": yes, "line": T.first_line(got.text) or got.error, "cost_usd": got.cost_usd})
             asked = step["agents"][-1]  # 3.6.0.32 W: the line names the agent the check was asked of (it made the change)
+            # package T: a check asked once (max 1) says yes or no in one plain line, never "at most 1 times"
             if yes:
-                rec["stop"] = f'{asked} said yes to the check after round {rnd} ("{until}")'
+                rec["stop"] = (f'{asked} said yes to the check ("{until}")' if most == 1
+                               else f'{asked} said yes to the check after round {rnd} ("{until}")')
                 live["verdict"] = "met"
                 break
             if rnd == most:  # W-C3: a check call that failed was never answered: say so, and why
                 live["verdict"] = "not met" if got.ok else "not known"
-                rec["stop"] = (f"at most {most} times: {asked} never said yes to the check (\"{until}\")" if got.ok
-                               else f"at most {most} times: {asked} did not answer the check ({got.error or 'no reply'})")
+                if not got.ok:
+                    said = f"{asked} did not answer the check ({got.error or 'no reply'})"
+                elif most == 1:
+                    said = f'{asked} said no to the check ("{until}")'
+                else:
+                    said = f'{asked} never said yes to the check ("{until}")'
+                rec["stop"] = said if most == 1 else f"at most {most} times: {said}"
             prev = hand
         rec["state"] = "done"
         truth.settle(rec, live["rounds"], live["verdict"], live["check"])

@@ -313,7 +313,7 @@ class Provider:
             self.calls.append((last[:40], len(json.dumps(body or {}))))
         turn, done_here, result = _this_turn(body)
         if "RC-SETUPRUN" in turn:  # 3.6.0.32 R: a made workflow's step (before RC-PLAN: it quotes the goal)
-            if 'A check after the step "' in turn:
+            if 'A check after the step "' in turn:  # a coder's task check, and (package T) the tester's last one
                 return _finish(h, text_step("yes: RC-SETUPRUN it holds"))
             if done_here == 0:
                 return _finish(h, tool_step(("Bash", {"command": SETUP_CMD, "description": "rc setup run"}, "call_rc_setup")))
