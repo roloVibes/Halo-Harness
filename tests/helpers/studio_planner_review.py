@@ -82,4 +82,4 @@ def review(c, rig, fake, gate) -> dict:
     click(c, f"document.querySelector('[data-testid=plan-row][data-name=\"{name}\"]')")
     c.wait(f"{PL}?.dataset.plan === '{name}' && {PL}.dataset.state === 'done' && {t('plan-review')}.dataset.n === '2'", 40)
     out["back"] = c.js(f"({{head: {t('plan-review-head')}.innerText, cards: {ta('plan-objection')}.length, btn: {t('plan-review-btn')}?.innerText}})")
-    return out
+    return {"review": out}  # under one key: the steps before it have a `calls` and a `back` of their own
