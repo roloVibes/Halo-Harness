@@ -8,6 +8,109 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.32] - unreleased
+
+A workflow run says what really happened and may run commands when you allow it for that run; other tools get one
+door into Halo; a model you pick is the model you get. Nearly all of it comes from running Halo for real.
+
+### Added
+
+- **Three more workflows ship with Halo**: Test first (the coder writes the failing test, then makes it pass; the
+  tester runs the tests), Bug fix (the tester reproduces the bug, the coder fixes it, the tester runs the
+  reproduction and the tests again) and Idea check (the researcher looks at what exists and what it would take; the
+  reviewer answers go, needs clarification or stop). They are in `halo workflows list` and in Studio's Workflows
+  tab; Copy makes one yours. The format did not change.
+- **Command consent for one run, off by default.** A step's agent cannot ask you during a run, so a command it
+  would ask about was refused. Now you can name the agents of a workflow that may run commands without asking, for
+  that one run: `halo workflows run NAME REQUEST --allow-commands coder,tester`, or the ticks in Studio's Run it.
+  It answers only the ask that a permission mode makes for a command of a named agent. A deny rule, an ask rule
+  of yours, your own hook, a pack's policy, restricted mode, plan mode and a tool the agent does not have refuse
+  as before; an agent that asks before changes still asks before them; no agent gets a wider mode; a model
+  cannot grant it; it is not kept anywhere as a setting and ends with the run. A command can reach outside the
+  folder it runs in: the folder is not a boundary. In a session at plan or don't-ask mode it has no effect, and
+  the line before the run says so.
+- **`halo_capabilities`**, for a tool that uses Halo through `halo mcp serve`: what this installation can do
+  right now, in a form a program reads (a versioned contract, the one execution policy `local`, the modes, the
+  restrictions, the limits, the hosts that answer). Every row of its table says `tested`; a row says `validated`
+  only against a recorded real run, and none does yet.
+- **A host of yours with a key can take hand-outs when you mark it** (`"hand_out": true` on its entry in
+  `ollama.hosts`). Halo itself checks, each time a job starts, that every address its name resolves to is this
+  machine or your own network; a mark does not make a public address local. The key is not put in a worker's
+  environment, its command line, a file it may read, a prompt, a result or a log.
+- **Session's Cost drawer has a Model row**: the model now, its kind, window and price, and beside it the one model
+  picker. Resting on a row shows what a switch would change before you pick; a pick switches at once and says so.
+  A preview asks no model server; where Halo does not hold a fact it says "not known yet".
+
+### Changed
+
+- **A run says three things apart**: how its execution ended ("ran to its end", stopped, capped, failed), whether
+  the task was done (met, not met, not known, no check), and how that is known (today: the agent's own word).
+  Every call an agent was refused is recorded from its own record, not from its words, and is recovered (a call
+  of the same kind later ran to its end in that step) or blocking. A run is a success only when it ran to its end,
+  its task is met or it has no check, and no blocking refusal stands. `halo workflows run` exits 0 for a success,
+  1 when the run did not run to its end, 2 when the task is not met or not known, 3 when the task is met by the
+  agents' own word but a blocking refusal stands. A command that ran after a refused change recovers nothing:
+  Halo cannot know the command made that change.
+- **The tester's run counts.** In Test first, Bug fix and the workflow Halo makes from a plan, the tester's last
+  step now has a check of its own, asked once: the run's outcome is the answer of an agent that did not build, as
+  well as the builder's.
+- **`halo mcp serve` is the server the Claude Code plugin starts**: one server, the same tools, for any MCP
+  client, with or without the plugin. The old raw tools (a shell, file writes, with no question from Halo) are
+  off; `halo mcp serve --old-tools` still gives them FOR THIS RELEASE ONLY, says so on every start, and goes with
+  the next. With hand-outs off a client is offered `halo_capabilities` alone, and the server opens no socket.
+  A client is named by its own name in Studio, never "Claude Code" unless it says so.
+- **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
+  a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
+- **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was
+  left out and the reason, and what would qualify.
+- The shipped `code` workflow no longer says it works "in its own copy": no run makes a copy.
+- The plugin's enable, disable and uninstall lines end in `--scope user`, in the docs and in what
+  `halo guest install` prints: without it Claude Code takes the scope from the folder you are in.
+- A hand-out's worker is told who handed it the task by that client's own name, and a read-only worker is no
+  longer told to leave plan mode (it has nobody to show a plan to).
+
+### Fixed
+
+- **A workflow's step runs as the agent the workflow names.** In a session with a lineup, the lineup routed a
+  step's agent by the words of its request: a workflow made from a plan is named `plan-...`, so its coder was run
+  as the planner and built nothing. Found by a real run. A step's agent is never routed.
+- **A model picked in Session's Prompt panel switches** in a session Studio started and in a one-shot run; before,
+  the answer read as if it had and nothing changed. While a turn is running the line says that turn finishes on
+  the old model.
+- **A hand-out's worker is found on an installed Halo on Windows.** The bridge looked for it by the process it
+  had started, which there is a launcher: the worker's row stayed at "starting, 0 turns" and a stop took about
+  ten seconds. It is found by the session Halo gave it.
+- A hand-out sent right after `halo_job` said "done" was now and then refused as "a hand-out runs now".
+- Where no ripgrep is installed, a search limited to `**/*.py` found nothing in the searched folder's own files.
+- The line "The page did not open" echoed the whole address, with any token in it; it shows where the address
+  points and leaves the rest out.
+- A hand-out's worker could read Halo's own secret files when its project was the home folder; inside a worker
+  they are refused and every value in them is hidden.
+- A map that names a workflow that is gone says so; a plan's setup that cannot read the shipped `review` says so.
+- `python -m halo_harness.mcp.serve` was a second way to the raw tools; it serves nothing now.
+
+### Checked by running it for real
+
+- 3.6.0.31's shorter request was checked after its release on three real cloud models: the same outcome on every
+  one of ten one-line asks, the same kinds of tools, and 22 to 26 percent fewer prompt tokens for an ask. Its own
+  notes say no real cloud model was called: that was true when they were written.
+- `halo workflows run bug-fix` on a real cloud model, this release's code: without consent every command is
+  refused and the run says so and is not a success; with consent the named agents' commands run and are counted.
+- On the release before this one: the window sweep on a real graphics card, and a real Claude Code session
+  handing a read-only task to a local model with Studio showing the session and its worker.
+
+### Not verified in the making
+
+- A plan, its review, its workflow and its run, end to end on a real model, on THIS release: on the release before,
+  the run did not do the task and said done, which is what this release changes; it has not been run again yet.
+- `halo mcp serve` with a real Claude Code or another real client; a real host with a key; a real installed copy on
+  Windows after the worker fix (it was shown with a stand-in launcher).
+- Nothing on macOS but CI. Three macOS CI failures seen once each have no known cause; their tests now print more
+  when they fail, which is not a fix.
+- Known limits: a step's agent cannot ask you during a run (only consent, before it); in a home that refuses
+  changes a step's agent cannot change files, and consent does not lift that; outside the tester's own check a
+  step's check is the answer of the agent that did the work.
+
 ## [3.6.0.31] - 2026-11-29
 
 Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less in each call of main.
