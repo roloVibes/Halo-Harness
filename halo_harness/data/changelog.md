@@ -1,5 +1,122 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.33] - 2026-11-30
+
+Corrections only: what a workflow run says about itself, what the README, the docs and the earlier notes claimed, and
+two faults found by running Halo for real. No new capability.
+
+### Changed
+
+- **A check that could not run leaves the task `not known`.** A step's check is answered by an agent. When a
+  command of that agent was refused anywhere in the step and stayed refused, and no command of its own ran to its end
+  in the round that decided the step, it could not look: its answer is still shown as it gave it, and the task now
+  reads `not known`, whether it said yes or no. A refusal alone does not show that the work failed, and a yes given
+  that way is not `met`. `halo workflows run` then exits 2 (a yes used to give 3; a no used to read `not met`). When
+  its commands did run in that round and a later one was refused, its answer stands and the refusal is listed as
+  blocking. Halo counts kinds, not commands: any command of that agent that ran there counts, whether or not it was
+  the check's own. A refused change (an Edit, a Write) is not a check: it is counted as before.
+- **A run's end reads the same everywhere.** How it ended, the task, how that is known, and whether it is a success:
+  one line, in the same words, in the receipt, the last line `halo workflows run` prints (with the exit code), the
+  Workflow tool's result, Run it's notification, the Feed, Live (on Auto, the run's member in its group) and Try it;
+  Cost's row says a success or not a success and shows the line on hover. Nothing says `failed` for a run that ran
+  to its end; before, the Feed and Live did. Only a success is drawn green, as before.
+- **The receipt names who answered each check, and on which model.** When every agent of a run ran on one model the
+  receipt says so in one line: each check's answer is then an assessment by an agent on that model, not independent
+  evidence. The model named is the one Halo started the agent on.
+- **The planner's ready line names the questions still open.** It said "the plan lacks nothing" while questions were
+  open; "lacks nothing" meant only that no section was missing. It now says that, and names the open questions.
+  Making a workflow from such a plan stays allowed. The plan's two readers are named as what they are: two calls on
+  the plan's own model, each without the other's answer.
+- **`halo mcp --help` and `halo mcp serve --help` say "for MCP clients"**, not "for any MCP client". What
+  `halo_capabilities` answers about a host that needs a key says what the code does and what a search in tests
+  found, not that the key can appear nowhere.
+
+### Fixed
+
+- **Tab then Enter that reach Halo together answer the waiting card.** A Tab in the box turns to a card that waits.
+  The turn was made a moment after the key arrived, so an Enter right behind the Tab went to the box, answered
+  nothing, and the card kept waiting. The Tab is now taken where it arrives. Found by this project's real-use check,
+  which pressed the two keys an instant apart on one Windows run; sent together on purpose the Enter was lost in 9
+  of 10 tries before the fix, and is taken every time after it (6 of 6 and 2 of 2 on Windows).
+- **Ctrl+C on `halo workflows run` ends the run as stopped.** It ended with a Python traceback, the system's own
+  exit code and no receipt (seen on 3.6.0.32 in a real terminal on Windows). Now what the run started is ended, its
+  receipt is written and printed in the same words as every other end (`stopped by you`), and it exits 1, as the
+  exit codes say. A second Ctrl+C while it ends ends it at once, still with 1 and no traceback. Ctrl+Break on
+  Windows is taken the same way. `halo workflows try` stops its throwaway run the way Studio's Stop does, and a
+  stopped Try it says the same end words, in the terminal and in Studio's head.
+- **On Auto a workflow run that ran to its end is no longer called failed.** Its member in Agents -> 4 · Live and in
+  Session's drawing said `failed` and its group counted `1 failed`, while the Feed said the run's end words. The
+  member, its hover and its card now say the end words, the group counts it as `1 not a success`, and the line of
+  what it does now reads `ran to its end in` and its time. While the pointer rests on the drawing the member keeps
+  its height and says how the run ended; it takes the whole end words when the pointer leaves. The drawer's
+  Dismiss, the Activity log, the steer line and a run's box on a map of yours say the end words too; the Agent
+  panel's state says how the run ended (the whole end words on hover).
+- **A step that was stopped reads `stopped`.** Its row in the workflow's box read `failed`, while the box's own
+  count, the Feed and the receipt said stopped. It is drawn in the colour of a step that ended, not of one not yet
+  reached. A step that failed still reads `failed`.
+- **A Try it is not called failed in Attention when its run did not fail.** Its row said `Try it failed` for a run
+  that ran to its end or was stopped at a cap; it now says how the run ended, as its end words do (`Try it ran to
+  its end, not a success`, `Try it stopped at a cap`), with the reason under it as before. Halo's own journal line
+  for a run that was not a success says the run's end words too.
+- **A planner press in the instant after a call ends is taken.** A call wrote its last line, the page showed it, and
+  the plan was handed back a moment later: an answer or a Review sent in between was refused with "it is asking"
+  though nothing was running. A person is rarely that fast; a script is, and one test failed that way once on
+  Linux. The press now waits for the hand-back, a second at most. While a call really runs it is refused at once,
+  and so is a second press while the first is still being taken (a double press of Again starts one call). A press
+  that was waiting when Studio closed is refused and starts nothing.
+- **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
+  answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
+  cost cap ended still says the cap, as before, whichever of the step's agents is listed first.
+- **The installer no longer lets uv's own installer edit your shell startup files.** On a machine with no `uv`,
+  Halo's installer installs it, and uv's own installer then added PATH lines to `~/.profile` and `~/.zshrc`
+  without asking, also under `--no-modify-path`, though Halo's installer says it asks first (on Windows its text
+  says it changes the user PATH). uv's installer is now run with its own switches that tell it to change nothing;
+  the one change left is Halo's own step, which asks. On Windows the value those switches had in your session is
+  put back afterwards. On Linux the fault was seen, and the patched script was shown, in a home made from nothing
+  with no terminal, to leave no startup file. The Windows script got the same switch by reading it; it was not run.
+  The documented one-line installer itself was not run from nothing for this release. If an earlier install added
+  those lines, they only put `~/.local/bin` on your PATH. With no terminal to ask in, the installer's question is
+  now answered no quietly; it used to end with a line about `/dev/tty`.
+- **A usage error of `halo workflows run` or `try` exits 1** (it could not start). It gave 2, the code of a run that
+  ran to its end with its task not met.
+- The exit codes of `halo workflows run` are written in one place and printed and documented from it, word for word,
+  with one sentence on when Halo's own errors (its folder, a file of its own) give 2 without a run's end words.
+
+### Corrected in the README, the docs and the earlier notes
+
+- **Sentences that said more than their evidence are corrected, and the trail is kept.** An independent reading of
+  the evidence found sentences in the README, the docs and the notes of 3.6.0.32 and 3.6.0.30 that claimed more
+  than any real run had shown (one model across several machines, picking a model by what succeeded, "any MCP
+  client", "verified" outcomes, "independent" readers, runs said to be on a release they were not made on, exit
+  codes no file had recorded). Each is corrected to what was shown. `docs/CORRECTIONS.md` lists every one: where it
+  stood, what it said word for word, what it says now, what the evidence was.
+- **Released notes are not rewritten.** Under each wrong paragraph of the notes of 3.6.0.32 and 3.6.0.30 a line
+  that starts `Correction (2026-11-29, in 3.6.0.33):` is added; the released lines stay as they were.
+- **`docs/KNOWN-LIMITS.md`, new**: the limits of this release in plain words, and first of all what has not been
+  run for real for it.
+- **What Halo's rules decide, and what they do not** (`docs/ARCHITECTURE-permissions.md`, new section). Modes,
+  rules, hooks, a pack's policy and command consent decide whether a tool call runs; for a shell command Halo
+  checks the paths it can read in the command's own text. A command that was allowed runs with your own rights: it
+  can read and write wherever the system lets you, start other programs and reach the network, and a path inside a
+  script or behind an interpreter's `-c` is not seen. None of them is isolation, a sandbox or a security boundary;
+  a working folder and a worktree are not either.
+- The list of what command consent never lifts says which item was run for real (one) and which are tested on
+  stand-ins only, and that a command under consent can itself change files.
+
+### Not verified in the making
+
+- No capability is called validated by this release. The runs that would show it are made on this release's own
+  tag, after it, against conditions written down before any of them.
+- The new words of a run's end were built and tested with stand-ins, and the pictures of the Feed and of Live in the
+  making were of rows put into a session. Late in the making a few real runs on one cheap cloud model were made on
+  this code to try the tooling that will collect the evidence: they found two of the faults fixed just above (the
+  member on Auto, the stopped step); the Try it row was found by reading the code while fixing them. They are not
+  validation and nothing here rests on them.
+- The Ctrl+C tests and the Tab/Enter check used a real terminal on Windows and on Linux, with a stand-in model.
+  Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a run, before its
+  session exists, is tested only at its guard.
+- Nothing was run on a real Mac; the macOS tests ran on hosted machines only.
+
 ## [3.6.0.32] - 2026-11-29
 
 A workflow run says what really happened and may run commands when you allow it for that run; other tools get one
@@ -49,11 +166,16 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 - **The tester's run counts.** In Test first, Bug fix and the workflow Halo makes from a plan, the tester's last
   step now has a check of its own, asked once: the run's outcome is the answer of an agent that did not build, as
   well as the builder's.
+  Correction (2026-11-29, in 3.6.0.33): that agent runs on the same model as the builder and answers by its own
+  word: a second assessment, not independent evidence.
 - **`halo mcp serve` is the server the Claude Code plugin starts**: one server, the same tools, for any MCP
   client, with or without the plugin. The old raw tools (a shell, file writes, with no question from Halo) are
   off; `halo mcp serve --old-tools` still gives them FOR THIS RELEASE ONLY, says so on every start, and goes with
   the next. With hand-outs off a client is offered `halo_capabilities` alone, and the server opens no socket.
   A client is named by its own name in Studio, never "Claude Code" unless it says so.
+  Correction (2026-11-29, in 3.6.0.33): no real client was run on 3.6.0.32; Claude Code through the plugin was
+  run for real on 3.6.0.30; "any MCP client" is the design, not a shown fact (other clients are tested on
+  stand-ins).
 - **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
   a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
 - **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was
@@ -91,16 +213,26 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 - 3.6.0.31's shorter request was checked after its release on three real cloud models: the same outcome on every
   one of ten one-line asks, the same kinds of tools, and 22 to 26 percent fewer prompt tokens for an ask. Its own
   notes say no real cloud model was called: that was true when they were written.
+  Correction (2026-11-29, in 3.6.0.33): the record of that check was not kept with this release's evidence, and the
+  per cent figure is not in the record that exists.
 - `halo workflows run bug-fix` on a real cloud model, this release's code, three ways. In a home that lets
   changes run, with consent: the coder fixed the bug, the tester ran the reproduction and the tests and said yes;
   a success, exit 0. The same home without consent: every command refused, the tester said no; exit 2. A home at
   default with consent: the agent made its change with commands, its refused Edit calls stand; exit 3.
+  Correction (2026-11-29, in 3.6.0.33): the three runs were made, but no saved file records an exit code: "exit 0",
+  "exit 2" and "exit 3" here were not recorded from those runs.
 - A plan, its two reviewers, the workflow made from it and its run, through Studio's own routes on a real cloud
   model, this release's code: without consent the run said "task: not met, not a success" (seven refused
   commands; the coder had said yes to its own checks, the tester said no); with consent it said "a success", and
   the agents' own records hold the test runs ("Ran 4 tests ... OK").
+  Correction (2026-11-29, in 3.6.0.33): that run was a trial on the candidate before its last fixes, and its saved
+  command records hold no results. The run on the released code was made after the tag: without consent 13
+  commands were refused and the run was not a success; with consent 8 commands ran, among them the tests ("Ran 4
+  tests ... OK"); the second run found the first run's files and built nothing new.
 - On the release before this one: the window sweep on a real graphics card, and a real Claude Code session
   handing a read-only task to a local model with Studio showing the session and its worker.
+  Correction (2026-11-29, in 3.6.0.33): those runs were made on 3.6.0.30, two releases before this one; nothing
+  about hand-outs or the sweep was run on 3.6.0.32.
 
 ### Not verified in the making
 
@@ -150,6 +282,8 @@ Sent once: a session on a cloud model stops sending the same thing twice, about 
 ## [3.6.0.30] - 2026-11-28
 
 Review before ready: two independent readers read a finished plan, and you accept or reject what they object to.
+  Correction (2026-11-29, in 3.6.0.33): the two readers are two calls on the plan's own model, each without the
+  other's answer: a second assessment, not independent evidence.
 
 ### Added
 
@@ -168,6 +302,9 @@ Review before ready: two independent readers read a finished plan, and you accep
   You may review again, at most three reviews a plan; what you rejected is not raised again in the same
   words. Your goal and your decisions stay yours: a reader's change cannot rewrite them, and a question you
   left unanswered stays open.
+  Correction (2026-11-29, in 3.6.0.33): in real runs the line said the plan lacks nothing with one and with two
+  questions still open; "lacks nothing" means no part of the plan is missing (its goal, who it is for, its tasks
+  with their files and checks, when it is done), not that no question is open.
 - A review has a Stop and ends with Studio like a round's call; a review that stopped offers Ask again (the
   two calls once more) with its own words. The plan's cap holds: when the first reader's call takes the plan
   to its cap, what that reader said is kept and a note says the second was not asked.
@@ -729,83 +866,3 @@ kind that was found while closing it. No new feature. Nothing changes on macOS o
   Halo is gone, so nothing outlives Halo; but the helper would not have "started nothing".
 - The new tests have not run on a hosted Windows machine before the push; the hosted run follows it.
 - Every Known limit of 3.6.0.21 still holds, except its first (closed here).
-
-## [3.6.0.21] - 2026-11-25
-
-Left-overs, and checks that tell the truth. No new feature. The small faults the last two reviews named are
-closed, and five checks that went red on a slow test machine while the product was right now measure what they
-mean to measure.
-
-### Fixed
-
-- **A load Halo saw, or a window it measured, counts only under the server it was seen under.** 3.6.0.20 lets a
-  measured window, and a window a session saw sit wholly on the card, raise a memory estimate that is too low. Both
-  were trusted after an Ollama upgrade or a change of the settings that change the size of the same window (the
-  cache type, how many requests the server takes at once, `OLLAMA_GPU_OVERHEAD`), so the first session after such
-  a change could ask for a window that no longer fits. Each record now keeps the server's version and the settings
-  Halo can see, and is used only when they are today's. (For a server on another machine Halo sees its version
-  only; `OLLAMA_GPU_OVERHEAD` is read from Halo's own environment.) A measurement made before this release keeps
-  its window. A window that 3.6.0.20 only saw sit on the card, without a measurement, no longer raises the estimate
-  after the update; `halo local measure <model>` settles it.
-- **A local session keeps what you paste.** A lean request leaves out the list of the other tool servers' tools
-  (3.6.0.20); it also dropped any message of yours that happened to begin with that list's first words. Only the
-  list itself, exactly as Halo writes it, is left out now.
-- **The line that tells a local model how to reach a server's tool is true.** It said every such tool can be called
-  by its name; only a tool named `mcp__...` can. It now reads `- ToolSearch "<words>" finds a server's tool; a tool
-  named mcp__... can also be called by its name.`
-- **No "Exception ignored in atexit callback" after a forced end.** Once Halo's closing procedure has run, nothing
-  new is started (3.6.0.18). When it ran first on another thread (a hard end after the grace, a closed console),
-  a pack's exit hook or a stop that tried to start a program printed a traceback on the way out. The start is
-  still refused; the refusal is now taken quietly. With `HALO_CLOSE_TRACE` on, one trace line names what was
-  refused.
-- **The wait between two changes of the model pool never counts a change as lying in the future.** A change stamped
-  a moment after the clock's reading (the stamp is rounded) read "-0 min ago" and added that moment to the
-  ten-minute wait. It is now zero seconds ago.
-
-### Changed
-
-- What a local model is sent: the one ToolSearch line above, and a pasted message that begins like the tools list
-  stays in the request. Nothing else; a session on a large-window model is sent what 3.6.0.20 sent, byte for byte.
-
-### Tests
-
-Each of the first four went red on a hosted test machine in the last three releases although the product was
-right; each was made wrong on purpose once to see the new check still fail, and then run ten times.
-
-- A browser test of Studio's Live view counts the redraws a scroll causes. It counted while the page's own clock
-  and live feed kept running, so a tick could land in one of its two counts (red about one run in three on macOS).
-  The page's clock and feed are held still while it counts; a redraw the scroll itself causes is still counted.
-- The real-use step that builds an agent and reads its "ready" card waited 15 and 30 seconds for a turn and then
-  blamed the card's words. It waits the checker's own budget for a turn, and a turn that is still running is said
-  as that.
-- Budgets of CPU time (an idle Studio page: 5 % of one core; Studio's two start checks: 5 CPU-seconds each) are
-  now set against the speed of the machine they run on, measured in the same run with a fixed piece of work (never
-  under the budget, at most four times it); the line says the factor when it is not 1.
-- A redraw test counted a read that Studio's file watcher makes after the redraw. It now sends the Builder's
-  message before the file is written, so the page must draw from that message alone, and counts only reads
-  before the redraw.
-- New, not one of the four: a session on a large-window model WITH other tool servers is driven through the same
-  path a real turn takes and compared with what it must be sent (3.6.0.20 proved this for one function only).
-- Two more, from this release's own first run on the hosted machines (each read, neither the product's doing in a
-  way a person would meet). The real-use check gave `halo init` ten seconds to reach the browser; on a hosted
-  Windows machine, where that start goes through a helper, they ran out once: it has forty-five, and the wait
-  ends as soon as the browser is asked. And a test that sets the wait between two changes of the model pool to
-  zero was still told to wait ("-0 min ago"): see Fixed.
-- And one from the run on the version's own commit: the test that proves `halo local prompt` starts nothing
-  compared the NUMBER of threads before and after, and failed when a thread an earlier test had left ended in
-  between. It now looks for a new thread.
-
-### Known limits
-
-- **Windows, inside a Job that lets nothing leave (a CI runner, a service): a hard kill of Halo in the instant it
-  starts the helper that opens your browser can leave that helper behind,** a PowerShell that is suspended and does
-  nothing. A test caught it once on a hosted Windows machine while this release was made. It has been there
-  since 3.6.0.18, and no other way out is affected (Ctrl+C, a closed terminal, a quit). The next release closes it.
-- When the notice of a file write reaches Studio before the Builder's own message about it (a slow machine), the
-  newly built box is drawn without its "new" tag. Seen while fixing the redraw test; not fixed here.
-- A browser page's own errors still do not fail a test: only one in five of the test drivers collects them. On the
-  one full pass made for this release no page error was seen.
-- A tool server whose name contains two underscores in a row is listed under a cut name in a local model's lines.
-- The hosted Windows and macOS test machines were not available for the checks above before the push; the ten
-  runs of each were made on Linux.
-- Every Known limit of 3.6.0.20 still holds.

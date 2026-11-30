@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.33] - unreleased
+## [3.6.0.33] - 2026-11-30
 
 Corrections only: what a workflow run says about itself, what the README, the docs and the earlier notes claimed, and
 two faults found by running Halo for real. No new capability.
