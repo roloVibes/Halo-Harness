@@ -48,11 +48,10 @@ const standIn = (raws: string[], ended: number): AutoGroup => ({ n: 0, key: "", 
  *  present, each count written as `members`, the cost eight characters) or of its all-done form at "59 min". */
 export function countsRows(members: number, width: number): number {
   const k = Math.max(1, members), cost = "$".padEnd(COST_CH, "0");
-  // 3.6.0.33 S2: the failed member a run's ended node that was not a success, so "{n} not a success" (the longer word)
-  // stands where "{n} failed" stood; a group holding both a failed helper and such a run grows its line by a row
-  const every = standIn(COUNTED, 0);
-  every.members = every.members.map((m) => (m.raw === "failed" ? { ...m, end: "-", success: false } : m));
-  const parts = countParts(every).map((p) => p.text);
+  // 3.6.0.33 S2: the held rows are NOT raised for "{n} not a success" (a run's ended node that was not a success): the
+  // longest form stays the one with "{f} failed", so no group changes its height at any width because of that word. A
+  // line that holds it beside every other part wraps into one more row then (the line wraps, nothing is cut).
+  const parts = countParts(standIn(COUNTED, 0)).map((p) => p.text);
   const all = [...parts.slice(0, -1).map((t) => t.replace(/^\d+/, String(k))), cost].join(" · ");
   const done = doneLine(standIn(Array(k).fill("done"), 1 + 59 * 60)).replace(/\S*\$\S*/, cost);
   return Math.max(wrapRows(all, width), wrapRows(done, width));

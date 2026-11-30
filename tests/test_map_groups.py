@@ -558,10 +558,9 @@ const out = {member: [M.gw.memberLine(m), M.gw.memberState(m)], g4: M.gw.g4Lines
         M.now.nowOf({raw: "failed", started: 100, ended: 161}, 200000).text,
         M.now.nowOf({raw: "done", started: 100, ended: 161, life: ""}, 200000).text],
   life: [m.life, at("sq-a").life, at("k9").life || ""],
-  longest: M.room.wrapRows(D.longest, 176) <= M.room.countsRows(4, 176)};
+  own: [120, 176, 240, 400].map((w) => [M.room.wrapRows(M.gw.countsLine(one), w), M.room.countsRows(1, w)])};
 console.log(JSON.stringify(out));"""
-    longest = f"4 agents · 4 working · 4 queued · 4 waiting on you · 4 done · 4 stopped · 4 not a success · $0.0000"
-    got = _run(["og", "gw", "now", "room"], js, {"rows": rows, "mixed": mixed, "longest": longest})
+    got = _run(["og", "gw", "now", "room"], js, {"rows": rows, "mixed": mixed})
     ctx.check(f"S1 the member's two lines say the run's end words, got {got.get('member')}",
               got.get("member") == ["bug-fix · Goal: square bug-fix", RUN_END_B])
     ctx.check(f"S1 its hover (G4) says them and never 'failed', got {got.get('g4')}",
@@ -583,8 +582,14 @@ console.log(JSON.stringify(out));"""
                                  f"failed after 1{NB}min", "", f"failed after 1{NB}min", f"done in 1{NB}min"])
     ctx.check(f"S3 the member carries its run's lifecycle, a plain member none, got {got.get('life')}",
               got.get("life") == ["done", "done", ""])
-    ctx.check("S2 the counts line's held rows hold its longest form with 'not a success' where 'failed' stands",
-              got.get("longest") is True)
+    # Rewritten to the truth (2026-11-29): the first form of S2 raised the held rows for the longer word, which made
+    # EVERY group's head a row taller at the least width and moved the members under a resting pointer (the Linux VM's
+    # tests.test_studio_live_now went red, 3 times of 3). The held rows are as they were before S; a run's own line fits.
+    room = (SRC / MODS["room"]).read_text(encoding="utf-8")
+    ctx.check(f"S2 the held rows are not raised for 'not a success' (the longest form is built as before), and the line "
+              f"of a run's own group fits them at every width, got {got.get('own')}",
+              "const parts = countParts(standIn(COUNTED, 0)).map((p) => p.text);" in room
+              and all(need <= held for need, held in got.get("own") or [[1, 0]]))
     member = (SRC / "routes/crew/map/GroupMember.tsx").read_text(encoding="utf-8")
     step_in = (SRC / "routes/crew/map/StepIn.tsx").read_text(encoding="utf-8")
     ctx.check("S3 a member's NOW (and the card's) is read with its run's lifecycle",
