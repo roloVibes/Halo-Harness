@@ -292,9 +292,14 @@ def test_the_sentences_corrected_in_3_6_0_34_stand_no_more_and_each_has_its_entr
               "Was: \"A finished plan can be read by two readers before it says **ready**: an architect" in corr
               and "the first form of this entry" in corr and "Was: the two readers named with no word on what they are." in corr)
     notes = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    at, older = notes.find("## [3.6.0.34] - unreleased"), notes.find("## [3.6.0.33] - 2026-11-30")
+    # The heading reads "- unreleased" until the release script dates it in the version commit: both forms are the
+    # section. (The first form of this check asked for "unreleased" alone, so it failed on the version commit of
+    # 3.6.0.34 itself, on every system, and the release run tagged nothing: a test must hold after its own release.)
+    import re
+    head = re.search(r"^## \[3\.6\.0\.34\] - (unreleased|\d{4}-\d{2}-\d{2})$", notes, re.MULTILINE)
+    at, older = (head.start() if head else -1), notes.find("## [3.6.0.33] - 2026-11-30")
     sec = notes[at:older] if 0 <= at < older else ""
-    ctx.check("CHANGELOG.md: a 3.6.0.34 section, unreleased, above 3.6.0.33", bool(sec))
+    ctx.check("CHANGELOG.md: a 3.6.0.34 section (unreleased, or dated by its release) above 3.6.0.33", bool(sec))
     ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
     for head in ("### Fixed", "### Corrected in the README, the docs and the earlier notes", "### Not verified in the making"):
         ctx.check(f"it has {head!r}", f"\n{head}\n" in sec)

@@ -320,8 +320,21 @@ def _held(c, rig, rows: Rows, a: str, b: str) -> dict:
         c.wait(f"{FEED}?.dataset.sid === '{a}' && {FEED_LINES}.some((l) => (l.dataset.key || '').includes('|{a}|'))", 30)
         if case == "row":
             mine = f"{FEED_LINES}.filter((l) => (l.dataset.key || '').includes('|{a}|'))"
-            c.click_on(f"{mine}.pop().querySelector('[data-testid=\"session-live-time\"]')")
-            c.wait(f"{mine}.some((l) => l.dataset.target)", 10)  # the row is the Steer box's target now
+            # 3.6.0.34: the OLDEST row of A is clicked and the target mark is awaited on THAT row, the click made again
+            # when it did not land. Before, the newest row was clicked and the wait was "some row of A is marked": with
+            # no target chosen the Steer box's target is main, and main's newest row carries the mark by itself, so that
+            # wait could pass with no click at all. A click that did not land then left nothing of his to hold the page,
+            # the newer session took it, and the step said so: the red seen on Windows CI (3.6.0.32) and on Linux CI
+            # (3.6.0.34), shown by making the click miss on purpose. An older row is marked only by a click on it.
+            first = f"{mine}[0]"
+            for _ in range(3):
+                c.click_on(f"{first}.querySelector('[data-testid=\"session-live-time\"]')")
+                try:
+                    c.wait(f"!!{first}?.dataset.target", 5)  # the row he clicked is the Steer box's target now
+                    break
+                except TimeoutError:
+                    continue
+            c.wait(f"!!{first}?.dataset.target", 5)
         else:
             open_steer(c)
             c.js(f"(() => {{ const t = {AREA}; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, "
