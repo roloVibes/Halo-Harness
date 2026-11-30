@@ -8,6 +8,53 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.34] - unreleased
+
+Corrections of words only: sentences of the docs, and words Halo prints, that a reading of 3.6.0.33 found saying
+more than was shown. No new capability, and no behaviour changed.
+
+### Fixed
+
+- **Halo no longer calls a sub-agent's worktree isolated.** The note an Agent tool's result carries when a
+  sub-agent's worktree is kept says "this sub-agent's own worktree"; with no git on PATH, `--worktree` and a
+  sub-agent's option `isolation: worktree` say that git is needed to give it its own worktree; a log line says the
+  same. A worktree is a second checkout, not isolation. The option keeps its name (`isolation`, Claude Code's own
+  key).
+- **Studio's refusal of the Pool preset as a role says what a pool is for** (one model too big for any one card),
+  not that it serves one model across its members.
+
+### Corrected in the README, the docs and the earlier notes
+
+- **The corrections list is whole.** The two places the independent review found supported (`docs/PLANNER.md:170-173`
+  and the table of `halo_capabilities`) have their entries, and the 3.6.0.33 entry for `docs/PLANNER.md:204` quotes
+  the earlier sentence word for word, its first form kept beside it.
+- **Sentences the review marked "not supported" that were still left are corrected**: the pool's line in the
+  commands index, "any program that speaks MCP" in Companion Mode, the glossary's pool (and its packaged copy),
+  "of any other client", the Studio pool page's line, and "verified outcomes" in the coach pack's README and three
+  other pages. Each now says what its corrected copies say.
+- **The limits page**: that a running Studio refuses a request made with an old launch token has not been shown in
+  a real run (the 401 and the 403 are the design, tested on stand-ins); a few real runs were made on 3.6.0.33's code
+  to try the tooling that collects the evidence, and they are not validation; `--old-tools` is still there, with
+  no release named for it to go; a named agent beside an unnamed one is tested on stand-ins.
+- **No sentence says a secret cannot appear somewhere.** Eight pages (Studio's security and Setup pages, Databricks,
+  the handbook, config, the secrets of an isolated lane, the bug report, Copilot) say what Halo does with the value,
+  by design, and what was shown: tested on stand-ins.
+- **A narrowed tool list is a tool-level restriction, not isolation** (`docs/SUPERVISE.md`, "Isolated workers"; the
+  heading and its anchor stay).
+- **Consent's list**: its path item says "a path Halo can read in the command's own text", and the items tested on
+  stand-ins name an agent's Write too. Each place that describes a rule, a mode or a pack's policy links to what
+  these rules decide and what they do not.
+- Under the 3.6.0.32 notes' `--old-tools` paragraph a dated correction says the option is still there and that
+  when it goes is the project owner's decision. `docs/CORRECTIONS.md` lists every sentence: where it stood, what it
+  said word for word, what it says now.
+
+### Not verified in the making
+
+- Words only: no run of Halo was made for these corrections. The printed words are checked by tests on stand-ins,
+  seen red on 3.6.0.33's words first. The other copies of each corrected sentence were found by searching for
+  patterns: a sentence in words no pattern names can still be there.
+- No capability is called validated by this release.
+
 ## [3.6.0.33] - 2026-11-30
 
 Corrections only: what a workflow run says about itself, what the README, the docs and the earlier notes claimed, and
@@ -184,6 +231,9 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   Correction (2026-11-29, in 3.6.0.33): no real client was run on 3.6.0.32; Claude Code through the plugin was
   run for real on 3.6.0.30; "any MCP client" is the design, not a shown fact (other clients are tested on
   stand-ins).
+  Correction (2026-11-30, in 3.6.0.34): `halo mcp serve --old-tools` is still there in 3.6.0.33 and in 3.6.0.34,
+  deprecated as before; it did not go with the next release. When it goes is the project owner's decision, not
+  made yet.
 - **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
   a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
 - **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was

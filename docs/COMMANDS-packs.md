@@ -318,7 +318,8 @@ releases the lower claims it pre-empts first, one line each, then claims every p
 `contributes.policy` has a runtime mode and policy hooks, recorded in `~/.halo/packs/.data/<id>/mode.json`. Every
 session asks the armed policies before each matching tool call (R2): a deny refuses it with the pack's line, an ask
 goes to the approval card, an allow leaves it to your permissions as before. These verbs write the record, run a
-verdict dry and read the verdicts back.
+verdict dry and read the verdicts back. What these rules decide, and what they do not:
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 ### `halo pack mode`
 

@@ -112,11 +112,11 @@ as `/local add` / `/local forget`), the runtime `halo local serve` prefers (`hug
 models the folders hold), read again after every save.
 
 **The key rule.** A key travels from the browser to Studio once, in the body of one request over
-loopback with Studio's token; Studio writes it to the env file and never sends it back: no answer, line or
-state carries it, only `set`, its source and its last four characters. config.json never holds a key: a
-key for an Ollama host, an endpoint or a local server goes to the env file as `HALO_SECRET_<KIND>_<NAME>`
-and config.json keeps that name. Removing a host, an endpoint or a server leaves its variable in the env
-file (the answer names it). The env file is `HALO_ENV_FILE`, else `~/.config/halo/env`; the Providers
+loopback with Studio's token; Studio writes it to the env file and does not send it back: Setup's answers, lines
+and state carry only `set`, its source and its last four characters (by design; tested on stand-ins). config.json
+never holds a key: a key for an Ollama host, an endpoint or a local server goes to the env file as
+`HALO_SECRET_<KIND>_<NAME>` and config.json keeps that name. Removing a host, an endpoint or a server leaves its
+variable in the env file (the answer names it). The env file is `HALO_ENV_FILE`, else `~/.config/halo/env`; the Providers
 block names its path.
 
 ### The Copilot card (3.3.17.0 R2)

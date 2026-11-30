@@ -252,10 +252,12 @@ Claude Code itself uses (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`,
 convention (`https://<workspace>/ai-gateway/anthropic` splits into the bare
 workspace root plus the gateway path), and maps the default model and bare
 `opus`/`sonnet`/`haiku` through it -- `run halo` and it drives the
-same models Claude Code would. **Nothing about the real workspace ever
-leaves the box**: the hostname and token live only in the local env file
-(or wherever Claude Code's own settings already put them) and are never
-written into a session log, a cache file, or printed by `doctor`.
+same models Claude Code would. **Where the real workspace is kept**: by
+design the hostname and token are kept only in the local env file (or
+wherever Claude Code's own settings already put them); Halo does not write
+them into a session log or a cache file, and `doctor` does not print them.
+This is tested on stand-ins; no search for them was made in a real run for
+this release.
 
 **Discovery, not a vendored list.** `halo models --refresh` (or
 `init --provider databricks`) lists the workspace's own serving endpoints and caches
@@ -407,6 +409,9 @@ payload or `find -exec`, a tool's global options (`git -C x push`, `docker
 Glob. An allow rule matches exactly as before and auto mode with no rules
 still allows. A rule that does not parse is reported (a line at startup,
 `/permissions`, `halo doctor`) instead of silently doing nothing.
+
+What these rules decide, and what they do not:
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 **Plan mode** (Shift+Tab to it, `/plan on`, or `--permission-mode plan`)
 runs every read -- Read, Glob, Grep, read-only Bash, WebFetch, WebSearch,

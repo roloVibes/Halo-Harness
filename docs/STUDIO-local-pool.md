@@ -78,8 +78,8 @@ The Library's tenth preset, **Pool**, replaces the rows with the pool catalog's 
 keeps its card and its fit on the host picked (46 GB on a 24 GB card spills: the reason to pool) and adds the pool
 badge -- "pool: fits (2 nodes, 32k Q8_0)", "pool: 1 node holds it", "pool: no" -- with its verdict and preview under
 the row. Its Download is the hub row's own; a pool row has no Pull to an Ollama host and the preset no Save as role
-template (the pool serves one model across its members, it fills no lineup role). The bundle line shows the members'
-head ("2 of 2 members with their VRAM read, 60.0 GB free; ...").
+template (a pool is for one model too big for any one card; it fills no lineup role). The bundle line shows the
+members' head ("2 of 2 members with their VRAM read, 60.0 GB free; ...").
 
 ## The routes
 

@@ -191,6 +191,119 @@ def test_the_notes_of_3_6_0_33_say_who_found_what_and_what_was_shown(ctx: Ctx):
               and "Found by running the documented line" not in flat)
 
 
+# 3.6.0.34 W (gate line M1 on v3.6.0.33): each sentence corrected, as (file, words that stood in v3.6.0.33, words
+# now, the place its entry in docs/CORRECTIONS.md names). Released lines are never among them.
+_W_LINK = ("What these rules decide, and what they do not: [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md"
+           "#what-these-rules-decide-and-what-they-do-not)")
+_W_CORRECTED = (
+    ("docs/COMMANDS.md", "you put several machines' GPUs together for one model",
+     "you want the commands for a pool (several machines' GPUs for one model; not run for real for this release)",
+     "`docs/COMMANDS.md:66`"),
+    ("docs/GUEST.md", "(Claude Code, or any program that speaks MCP)",
+     "another harness (Claude Code, or another program that speaks MCP) is the orchestrator", "`docs/GUEST.md:6-7`"),
+    ("docs/GLOSSARY.md", "whose GPU memory serves one model together",
+     "whose GPU memory is built to serve one model together, for a model too big for any one card; it is tested on "
+     "stand-ins", "`docs/GLOSSARY.md:288`"),
+    ("halo_harness/templates/glossary/GLOSSARY.md", "whose GPU memory serves one model together",
+     "whose GPU memory is built to serve one model together, for a model too big for any one card; it is tested on "
+     "stand-ins", "`halo_harness/templates/glossary/GLOSSARY.md:288`"),
+    ("docs/GUEST.md", "and of any other client", "and of a client of `halo mcp serve`", "`docs/GUEST.md:3`"),
+    ("docs/README.md", "and of any other client", "and of a client of `halo mcp serve`", "`docs/README.md:143`"),
+    ("docs/STUDIO-local-pool.md", "(the pool serves one model across its members, it fills no lineup role)",
+     "(a pool is for one model too big for any one card; it fills no lineup role)", "`docs/STUDIO-local-pool.md:81`"),
+    ("halo_harness/models_library/presets_save.py", "the pool serves one model across its members",
+     "a pool is for one model too big for any one card", "`halo_harness/models_library/presets_save.py:43`"),
+    ("docs/MODELS-engines.md", "the pool, which spreads one model across several machines instead",
+     "the pool, built to spread one model across several machines instead (tested on stand-ins", "`docs/MODELS-engines.md:5`"),
+    ("halo_harness/templates/packs/coach/README.md", "verified outcomes", "replanning and outcomes as the agents report "
+     "them stay", "`halo_harness/templates/packs/coach/README.md:37`"),
+    ("docs/PACKS.md", "verified outcomes", "replanning and outcomes as the agents report them stay", "`docs/PACKS.md:650`"),
+    ("docs/ARCHITECTURE-modules.md", "verified outcomes", "outcomes as the agents report them, and routing by measured "
+     "success (tested on stand-ins)", "`docs/ARCHITECTURE-modules.md:227`"),
+    ("docs/EXTENSION_API.md", "verified outcomes", "the coach reads the outcomes the agents report through",
+     "`docs/EXTENSION_API.md:1276`"),
+    ("docs/KNOWN-LIMITS.md", "seen in browser tests with a stand-in model only", "a few real runs made on 3.6.0.33's "
+     "code to try the tooling that collects the evidence; those runs are not validation", "`docs/KNOWN-LIMITS.md:74-75`"),
+    ("docs/KNOWN-LIMITS.md", "asks for a command was not exercised", "asks for a command is tested on stand-ins; it was "
+     "not run for real", "`docs/KNOWN-LIMITS.md:43-45`"),
+    ("docs/KNOWN-LIMITS.md", "is there for this one release only", "is deprecated and still there; when it goes is not "
+     "decided", "`docs/KNOWN-LIMITS.md:109`"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "a running Studio refusing a request made with an old launch token (one from an "
+     "earlier start)", "`docs/KNOWN-LIMITS.md:8-21`"),
+    ("docs/STUDIO-security.md", "A request without it is a 401.", "is a 401 (by design; tested on stand-ins)",
+     "`docs/STUDIO-security.md:26-27`"),
+    ("docs/STUDIO-security.md", "token is a 403, and", "token is a 403 (by design; tested on stand-ins), and",
+     "`docs/STUDIO-security.md:32-35`"),
+    ("docs/STUDIO-security.md", "The token never leaves the machine", "The page sends the token only to this server",
+     "`docs/STUDIO-security.md:32-35`"),
+    ("docs/DATABRICKS.md", "ever leaves the box", "no search for them was made in a real run for this release",
+     "`docs/DATABRICKS.md:54-59`"),
+    ("docs/HANDBOOK.md", "ever leaves the box", "no search for them was made in a real run for this release",
+     "`docs/HANDBOOK.md:255-258`"),
+    ("docs/CONFIG.md", "Databricks token is never written into", "A tool's own output can still carry one into a "
+     "transcript", "`docs/CONFIG.md:660-665`"),
+    ("docs/ISOLATION.md", "never a file, never a transcript, never a frame", "not into a file, a transcript or a frame "
+     "of its own (by design; tested on stand-ins", "`docs/ISOLATION.md:169-170`"),
+    ("docs/COMMANDS-sessions.md", "never survives into the report", "in the tests a planted fake key was found in the "
+     "report from none of these sources", "`docs/COMMANDS-sessions.md:322-323`"),
+    ("docs/PROVIDERS-copilot.md", "never a log line, never the transcript", "Halo does not write it to a log line or "
+     "the transcript (by design; tested on stand-ins)", "`docs/PROVIDERS-copilot.md:68-69`"),
+    ("docs/STUDIO-setup.md", "never sends it back: no answer, line or state carries it", "does not send it back: "
+     "Setup's answers, lines and state carry only", "`docs/STUDIO-setup.md:115-116`"),
+    ("docs/SUPERVISE.md", "\x00", "A narrowed tool list (`tools.capabilities`) is a tool-level restriction, not "
+     "isolation", "`docs/SUPERVISE.md:258-263`"),
+    ("docs/STUDIO-workflows.md", "Edit rule denies, a command your own", "Edit rule denies (a path Halo can read in the "
+     "command's own text), a command your own", "`docs/STUDIO-workflows.md:189`"),
+    ("docs/STUDIO-workflows.md", "\x00", "an agent's Write refused under consent", "`docs/STUDIO-workflows.md:199-201`"),
+    ("docs/ARCHITECTURE.md", "\x00", "| What these rules decide, and what they do not · Permissions:", "`docs/ARCHITECTURE.md:53`"),
+) + tuple((f, "\x00", _W_LINK, place) for f, place in (
+    ("docs/HANDBOOK.md", "`docs/HANDBOOK.md:381-409`"), ("docs/COMMANDS-main.md", "`docs/COMMANDS-main.md:132-135`"),
+    ("docs/SLASH-COMMANDS-session.md", "`docs/SLASH-COMMANDS-session.md:280-282`"),
+    ("docs/CONFIG.md", "`docs/CONFIG.md:62-75`"), ("docs/CONFIG.md", "`docs/CONFIG.md:516-534`"),
+    ("docs/COMMANDS-main-io.md", "`docs/COMMANDS-main-io.md:97-114`"), ("docs/PACKS.md", "`docs/PACKS.md:587-604`"),
+    ("docs/COMMANDS-packs.md", "`docs/COMMANDS-packs.md:315-330`")))
+
+
+@test
+def test_the_sentences_corrected_in_3_6_0_34_stand_no_more_and_each_has_its_entry(ctx: Ctx):
+    """3.6.0.34 W (gate line M1 found them on v3.6.0.33; rule R5 a to e): every sentence corrected no longer stands
+    in the tree, says what is true now, and has its entry in docs/CORRECTIONS.md's 3.6.0.34 section. The two rows the
+    review found supported get an entry too; the PLANNER.md:204 entry quotes its earlier sentence word for word. The
+    notes: a 3.6.0.34 section, unreleased, above 3.6.0.33; under 3.6.0.32's `--old-tools` paragraph a dated
+    correction. Red on v3.6.0.33: no 3.6.0.34 section, and 27 of the old sentences stood (COMMANDS.md:66 among
+    them); none of the new ones was there."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    new = corr[corr.find("## Corrected in 3.6.0.34 (2026-11-30)"):corr.find("## Corrected in 3.6.0.33")]
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.34 section, newest first", "Corrected in 3.6.0.34 (2026-11-30)" in new)
+    for rel, was, now, place in _W_CORRECTED:
+        text = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was!r} no longer stands", was == "\x00" or norm(was) not in text)
+        ctx.check(f"{rel}: it says {now!r}", norm(now) in text)
+        ctx.check(f"{place} has its entry in the 3.6.0.34 section", f"**{place}" in new)
+    ctx.check("the link sentence stands twice on CONFIG.md",
+              norm((REPO / "docs" / "CONFIG.md").read_text(encoding="utf-8")).count(norm(_W_LINK)) == 2)
+    for place in ("`docs/PLANNER.md:170-173`", "`halo_harness/guest/capabilities.py:35-43`"):
+        at = new.find(f"**{place}")
+        ctx.check(f"{place}: the review found it supported, and it has its entry",
+                  at >= 0 and "Now: the same (the review found it supported)" in new[at:at + 1500])
+    ctx.check("the PLANNER.md:204 entry quotes the earlier sentence word for word, its first form kept",
+              "Was: \"A finished plan can be read by two readers before it says **ready**: an architect" in corr
+              and "the first form of this entry" in corr and "Was: the two readers named with no word on what they are." in corr)
+    notes = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = notes.find("## [3.6.0.34] - unreleased"), notes.find("## [3.6.0.33] - 2026-11-30")
+    sec = notes[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.34 section, unreleased, above 3.6.0.33", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Fixed", "### Corrected in the README, the docs and the earlier notes", "### Not verified in the making"):
+        ctx.check(f"it has {head!r}", f"\n{head}\n" in sec)
+    s32 = notes[notes.find("## [3.6.0.32]"):notes.find("## [3.6.0.31]")]
+    ctx.check("under 3.6.0.32's --old-tools paragraph: a dated correction that it is still there",
+              "FOR THIS RELEASE ONLY" in s32 and "Correction (2026-11-30, in 3.6.0.34): `halo mcp serve --old-tools` is "
+              "still there" in s32)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

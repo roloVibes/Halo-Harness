@@ -51,12 +51,13 @@ and merged onto every Databricks request, on top of the default
 the env, or a future `--header` flag) always wins by header name,
 case-insensitively.
 
-**Nothing about the real workspace ever leaves the box**: the hostname and
-token live only in the local env file (or wherever Claude Code's own
-settings already put them) and are never written into a session log, a
-cache file, or printed by `doctor` -- `doctor --work` shows header **names**
-only, never values, and the workspace root itself is the only thing echoed
-back.
+**Where the real workspace is kept**: by design the hostname and token are
+kept only in the local env file (or wherever Claude Code's own settings
+already put them); Halo does not write them into a session log or a cache
+file, and `doctor` does not print them -- `doctor --work` shows header
+**names** only, not values, and the workspace root itself is the only thing
+echoed back. This is tested on stand-ins; no search for them was made in a
+real run for this release.
 
 ## `halo init --provider databricks`
 

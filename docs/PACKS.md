@@ -601,7 +601,8 @@ card with that line; an `allow` leaves the call to your permissions as before. A
 sees the result and may pass it, redact it (the model sees the pack's version; the audit keeps the original's
 sha256) or drop it. Every verdict is on the call's tool line (the TUI, Studio's Session feed, the transcript), on
 the pack's row in the Pack Manager, and in `halo pack policy log`. With no pack armed nothing changes; a pack
-without policies and modes is untouched.
+without policies and modes is untouched. What these rules decide, and what they do not:
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 ## The reference pack
 
@@ -647,8 +648,8 @@ coach` (a finished run's cards, Ask, Apply after one confirm, Undo, probes, the 
 (`packs.settings.coach.<key>`) and one `halo doctor` row. `halo orchestra coach` hands over
 to its verb. `halo pack install coach`, `halo pack enable coach --grant-all` (`cli:coach`, `cli:improve`, `doctor`,
 `studio-script`, `studio-routes`). With it off each verb says in one line that the coach is a pack now, and the old keys
-`coach.*` and `improve.*` are ignored. The supervisor, replanning and verified outcomes stay in the core; [its
-README](../halo_harness/templates/packs/coach/README.md) has the rest.
+`coach.*` and `improve.*` are ignored. The supervisor, replanning and outcomes as the agents report them stay in the
+core; [its README](../halo_harness/templates/packs/coach/README.md) has the rest.
 
 ## The design pack
 

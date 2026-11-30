@@ -633,6 +633,51 @@ def test_f14_dirty_worktree_kept_and_surfaced_when_child_ends(ctx: Ctx):
         _end(mock)
 
 
+@test
+def test_a_kept_worktree_is_called_the_sub_agents_own_never_isolated(ctx: Ctx):
+    """3.6.0.34 W-e3 (the owner's clarification 4: a worktree is not isolation): the note an Agent tool's result
+    carries for a kept worktree says "this sub-agent's own worktree", and no word Halo prints or logs from
+    `agent/subagent.py` or `worktree.py` calls a worktree isolated. The option's name `isolation: worktree` (Claude
+    Code's own key) stays. Red on v3.6.0.33: "(this sub-agent's isolated worktree ..." twice, "install git to use
+    worktree isolation", "the unused isolation worktree"."""
+    import ast
+    from types import SimpleNamespace
+    import halo_harness.shadow as shadow
+    from halo_harness.agent.subagent import _finalize_child_isolation_worktree
+    wt = Path(tempfile.mkdtemp(prefix="w-own-wt-", dir=os.environ.get("BRIDGE_TEST_HOME") or None))
+    child = SimpleNamespace(_isolation_worktree_path=wt, _isolation_worktree_branch="halo-worktree-x",
+                            _isolation_worktree_repo_root=None)
+    real = shadow.git_status_dirty_paths
+    try:
+        shadow.git_status_dirty_paths = lambda _p: {"new_work.txt"}
+        dirty = _finalize_child_isolation_worktree(child)
+
+        def _fails(_p):
+            raise OSError("git unreachable")
+        shadow.git_status_dirty_paths = _fails
+        unknown = _finalize_child_isolation_worktree(child)
+    finally:
+        shadow.git_status_dirty_paths = real
+    ctx.check(f"a dirty kept tree: the sub-agent's own worktree, got {dirty!r}",
+              dirty == (f"(this sub-agent's own worktree has uncommitted changes and was kept at {wt} on branch "
+                        f"halo-worktree-x -- remove it yourself with `halo worktree rm {wt}` once you're done with it)"))
+    ctx.check(f"a tree whose status could not be read: the same words, got {unknown!r}",
+              unknown == f"(this sub-agent's own worktree at {wt} was kept -- its status could not be checked)")
+    root = Path(__file__).resolve().parent.parent / "halo_harness"
+    said = []
+    for rel in ("agent/subagent.py", "worktree.py"):
+        tree = ast.parse((root / rel).read_text(encoding="utf-8"))
+        docs = {id(n.body[0].value) for n in ast.walk(tree)
+                if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body
+                and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
+                low = n.value.lower()
+                if any(w in low for w in ("isolated worktree", "worktree isolation", "isolation worktree")):
+                    said.append(f"{rel}:{n.lineno}: {n.value!r}")
+    ctx.check(f"no printed or logged string of these files calls a worktree isolation, got {said}", not said)
+
+
 # ---- finding 18 (major): --permission-prompt-tool's wire shape ------------
 
 class _FakeMcpResult:

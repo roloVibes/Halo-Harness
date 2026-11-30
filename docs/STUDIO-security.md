@@ -24,15 +24,18 @@ Problems; a save that fails leaves the file untouched.
   loopback peer.
 - Every API call carries a per-launch token (the `#t=` fragment in the URL
   `halo studio` prints; the page keeps it in session storage and sends it as
-  a bearer header). A request without it is a 401.
+  a bearer header). A request without it, or with a wrong one, is a 401
+  (by design; tested on stand-ins).
 - A request carrying an `Origin` header that is not this server's own is a
   403, so a page on another site cannot drive Studio even with the port.
 - **One exception to the bearer header: `/api/events`.** A browser's
   `EventSource` cannot send headers, so the live feed takes the same
   per-launch token in the query (`?t=`), compared in constant time; a
-  missing or wrong token is a 403, and the loopback, Host and Origin checks
-  are the same as for every other call. The token never leaves the machine
-  and the response is `Cache-Control: no-store`.
+  missing or wrong token is a 403 (by design; tested on stand-ins), and the
+  loopback, Host and Origin checks are the same as for every other call.
+  The page sends the token only to this server, on loopback, and the
+  response is `Cache-Control: no-store` (by design; tested on stand-ins);
+  `halo studio --no-open` prints it ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#the-terminal)).
 - **The sessions routes (3.0.4.0).** `GET /api/sessions` lists the live
   sessions in `~/.halo/run/sessions.json`: `[{session_id, title, cwd, mode,
   kind, started, pid, status: idle|busy|waiting|unknown, busy, pending,

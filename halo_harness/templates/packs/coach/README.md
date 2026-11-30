@@ -34,5 +34,5 @@ set the pack's own keys instead. The coach's files stay where they were (`~/.hal
 
 What changed with the move: the TUI's `/improve` card review and its once-a-session hint left (the pack's `/improve`
 prints what `halo improve` prints), and Studio's Coach panel writes a card's change itself after the confirm instead of
-staging it in the bio form or the plan canvas. The supervisor, replanning and verified outcomes stay in Halo's core;
-the pack reads outcomes through `halo_harness.ext.core` (`outcomes.records`).
+staging it in the bio form or the plan canvas. The supervisor, replanning and outcomes as the agents report them stay
+in Halo's core; the pack reads outcomes through `halo_harness.ext.core` (`outcomes.records`).

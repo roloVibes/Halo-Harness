@@ -429,7 +429,7 @@ def _build_child_session(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: st
                 from halo_harness.worktree import remove_worktree
                 remove_worktree(wt_path, repo_root_hint=runtime.parent.cwd)
             except Exception:
-                log.warning("could not remove the unused isolation worktree %s", wt_path)
+                log.warning("could not remove the sub-agent's unused worktree %s", wt_path)
         raise
 
 
@@ -1392,11 +1392,11 @@ def _finalize_child_isolation_worktree(child) -> "Optional[str]":
     except Exception:
         dirty = None
     if dirty:  # a real, non-empty set of uncommitted changes
-        return (f"(this sub-agent's isolated worktree has uncommitted changes and was kept at "
+        return (f"(this sub-agent's own worktree has uncommitted changes and was kept at "
                 f"{wt_path}{f' on branch {branch}' if branch else ''} -- remove it yourself with "
                 f"`halo worktree rm {wt_path}` once you're done with it)")
     if dirty is None:  # could not determine (not a repo somehow, git unreachable, ...) -- never guess
-        return f"(this sub-agent's isolated worktree at {wt_path} was kept -- its status could not be checked)"
+        return f"(this sub-agent's own worktree at {wt_path} was kept -- its status could not be checked)"
     try:
         from halo_harness.worktree import remove_worktree
         # review finding 28: `remove_worktree` now deletes the worktree's

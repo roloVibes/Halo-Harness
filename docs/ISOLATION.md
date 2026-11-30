@@ -166,8 +166,10 @@ At spawn, `isolation/secrets.py` reads each ref with the broker:
 `1password` runs `op read <ref>` (the 1Password CLI on PATH; `account`
 becomes `--account <account>`); `env` reads `ENV:<KEY>` from the
 environment Halo started in (for tests and for people without a broker; it
-is not a secret store). The values go into the worker's environment only:
-never a file, never a transcript, never a frame. The lane file and the
+is not a secret store). Halo puts the values into the worker's environment
+only, not into a file, a transcript or a frame of its own (by design;
+tested on stand-ins; no search for them was made in a real run for this
+release). The lane file and the
 report keep the broker and a count. The worker's environment also names
 the keys (`HALO_SECRET_KEYS`), so its own `tool_child_env` strips them from
 every tool child (Bash, PowerShell, MCP, hooks) unless

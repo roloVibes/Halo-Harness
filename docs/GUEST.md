@@ -1,12 +1,12 @@
 # Halo for another harness: Claude Code, and other MCP clients
 
-Read this when another harness should use Halo (Claude Code, or another program that speaks MCP; Claude Code through the plugin was run for real on 3.6.0.30, other MCP clients are tested on stand-ins only): the one MCP server and its two ways in, what Studio shows of a Claude Code session (watch only) and of any other client, how a bounded task is handed to your own local models, and a five-minute check you run yourself.
+Read this when another harness should use Halo (Claude Code, or another program that speaks MCP; Claude Code through the plugin was run for real on 3.6.0.30, other MCP clients are tested on stand-ins only): the one MCP server and its two ways in, what Studio shows of a Claude Code session (watch only) and of a client of `halo mcp serve`, how a bounded task is handed to your own local models, and a five-minute check you run yourself.
 
 Halo is used in two ways. In **Native Mode** Halo is the orchestrator: you work in a Halo session (the terminal or
-Studio) and its main hands work to its agents. In **Companion Mode** another harness (Claude Code, or any program that
-speaks MCP) is the orchestrator and hands authorized, bounded work to Halo through Halo's MCP server, and Studio shows
-that work. These are two words for how you work, not two apps and not a setting: the same Halo does both. Claude
-Code through the plugin was run for real on 3.6.0.30; other MCP clients are tested on stand-ins only.
+Studio) and its main hands work to its agents. In **Companion Mode** another harness (Claude Code, or another program
+that speaks MCP) is the orchestrator and hands authorized, bounded work to Halo through Halo's MCP server, and Studio
+shows that work. These are two words for how you work, not two apps and not a setting: the same Halo does both.
+Claude Code through the plugin was run for real on 3.6.0.30; other MCP clients are tested on stand-ins only.
 
 ## One server, two ways in
 

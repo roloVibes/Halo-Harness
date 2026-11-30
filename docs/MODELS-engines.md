@@ -2,7 +2,7 @@
 
 Read this when you run (or want to run) a local engine beyond llama-server and mlx_lm.server -- FreeToken, Strata or TensorFold -- and need to know what Halo does with it, how to install it, whether a model fits your box, what the steward reads in its log, or how to add another engine.
 
-Part of [Models](MODELS.md), which lists every part. The steward's side of every local server: [MODELS-steward-servers.md](MODELS-steward-servers.md); the pool, which spreads one model across several machines instead: [POOL.md](POOL.md).
+Part of [Models](MODELS.md), which lists every part. The steward's side of every local server: [MODELS-steward-servers.md](MODELS-steward-servers.md); the pool, built to spread one model across several machines instead (tested on stand-ins; not run for real for this release): [POOL.md](POOL.md).
 
 ## One adapter, one table (3.3.13.0)
 

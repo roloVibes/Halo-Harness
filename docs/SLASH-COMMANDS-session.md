@@ -280,6 +280,8 @@ every other surface degrades silently to the pre-0e behavior. Set it with
 ### `/permissions`
 Shows the active permission mode and the allow/ask/deny rule counts.
 `[TUI-only]`: opens an interactive rules dialog instead of a text summary.
+What these rules decide, and what they do not:
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 ### `/plan [on|off|status]` `[TUI-only switch]`
 Halo 3.2.2.0 R4. `/plan on` switches to plan mode (the same as Shift+Tab

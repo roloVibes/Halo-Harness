@@ -18,7 +18,9 @@ for this release:
 - the documented installer, from nothing, on any system;
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session;
 - what 3.6.0.31's shorter request (each request sent once) saves: no record of the runs that measured it is kept with
-  the evidence.
+  the evidence;
+- a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
+  of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
 **Every check of a workflow is an agent's own word, on the run's own model.** No check is a command Halo runs and
 reads by its exit code. The builder answers its own check; the tester's check, where a workflow has one, is another
@@ -42,7 +44,8 @@ yourself.
   them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 - **Of what consent never lifts, one case was seen in a real run**: Edit in a home at `default`. A deny rule, an ask
   rule, a hook, a pack's policy, restricted mode, plan mode and a tool the agent does not have are tested on
-  stand-ins. A named agent beside an unnamed one that asks for a command was not exercised.
+  stand-ins. A named agent beside an unnamed one that asks for a command is tested on stand-ins; it was not run for
+  real.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for.
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
@@ -72,7 +75,8 @@ yourself.
 ## Studio
 
 - **No person has run a workflow from Studio for this release.** The real runs were driven through Studio's own
-  routes by a script; how the page shows a run's end has been seen in browser tests with a stand-in model only.
+  routes by a script. How the page shows a run's end has been seen in browser tests with a stand-in model, and in a
+  few real runs made on 3.6.0.33's code to try the tooling that collects the evidence; those runs are not validation.
 - **A Session view opened after a run ended shows an empty feed** ("Waiting for the agents"): the feed holds what
   arrives while the page is open. Keep the page open through a run, or read the run's receipt.
 - **In a run without consent the Feed shows `waits on you` for a moment at each refused command.** Nobody can answer
@@ -106,7 +110,7 @@ yourself.
   own, and a `studio.json` file can stay behind. What these do to a later install is not known.
 - **The Claude Code plugin's scope**: in the one real run, enabling it printed `scope: project`, yet a second folder
   listed it as enabled; how that run's installed copy was made was not recorded.
-- **`halo mcp serve --old-tools`** (the raw tools) is there for this one release only.
+- **`halo mcp serve --old-tools`** (the raw tools) is deprecated and still there; when it goes is not decided yet.
 
 ## Installing and systems
 

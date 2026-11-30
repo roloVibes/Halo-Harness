@@ -10,6 +10,290 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.34 (2026-11-30)
+
+Every place is the file and line as of tag `v3.6.0.33`. A reading of 3.6.0.33 against the criteria of the stable
+release found these sentences. Each entry is dated 2026-11-30 and was corrected in 3.6.0.34.
+
+### This list itself
+
+- **`docs/PLANNER.md:170-173`**
+  - Was: "Each step runs as the agent it names (the coder stays the coder, whatever the plan's words), and the run's
+    end says three things apart (3.6.0.32): it ran to its end, its task met / not met / not known, and how that is
+    known (self-reported: the coder's and the tester's own word), with the commands that ran and the calls that were
+    refused counted from each agent's own record."
+  - Now: the same (the review found it supported).
+  - The evidence: every real receipt says "verified: self-reported".
+  - Checked 2026-11-30, in 3.6.0.34.
+- **`halo_harness/guest/capabilities.py:35-43`** (the table `halo_capabilities` answers from)
+  - Was: `"describe_installation": {"tool": "halo_capabilities", "maturity": "tested", "record": ""},`
+    `"discover_models": {"tool": "halo_models", "maturity": "tested", "record": ""},`
+    `"hand_out": {"tool": "halo_hand_out", "maturity": "tested", "record": ""},`
+    `"read_job": {"tool": "halo_job", "maturity": "tested", "record": ""},`
+    `"read_result_in_parts": {"tool": "halo_job_result", "maturity": "tested", "record": ""},`
+    `"stop_job": {"tool": "halo_job_stop", "maturity": "tested", "record": ""},`
+    `"keyed_local_hosts": {"tool": "halo_hand_out", "maturity": "tested", "record": ""},`
+  - Now: the same (the review found it supported).
+  - The evidence: every row says `tested` and none `validated`; no row has a recorded real run behind it.
+  - Checked 2026-11-30, in 3.6.0.34.
+- **`docs/CORRECTIONS.md`, the entry for `docs/PLANNER.md:204`** (in the 3.6.0.33 section below)
+  - Was: a description in place of the earlier sentence.
+  - Now: the earlier sentence word for word, from tag `v3.6.0.32`; the description is kept beside it, marked as the
+    first form of that entry.
+  - Corrected 2026-11-30, in 3.6.0.34.
+
+### Sentences the review marked "not supported" that were still left
+
+- **`docs/COMMANDS.md:66`** (the pool's row in the commands index)
+  - Was: "you put several machines' GPUs together for one model: list or edit the pool's members, ..."
+  - Now: "you want the commands for a pool (several machines' GPUs for one model; not run for real for this release):
+    list or edit the pool's members, ...", as `docs/COMMANDS-pool.md:3` says.
+  - The evidence: no run of the pool recorded; this copy was missed in 3.6.0.33.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/GUEST.md:6-7`**
+  - Was: "In **Companion Mode** another harness (Claude Code, or any program that speaks MCP) is the orchestrator and
+    hands authorized, bounded work to Halo through Halo's MCP server, and Studio shows that work."
+  - Now: "In **Companion Mode** another harness (Claude Code, or another program that speaks MCP) is the orchestrator
+    ...", as line 3 of the page says; the paragraph still ends "Claude Code through the plugin was run for real on
+    3.6.0.30; other MCP clients are tested on stand-ins only."
+  - The evidence: Claude Code through the plugin: a real run on 3.6.0.30; other clients: tests with stand-ins only.
+  - Corrected 2026-11-30, in 3.6.0.34 (3.6.0.33 had kept the words and added the last sentence).
+- **`docs/GUEST.md:3`** and **`docs/README.md:143`** (its line in the docs map)
+  - Was: "... what Studio shows of a Claude Code session (watch only) and of any other client, how a bounded task is
+    handed ..."
+  - Now: "... what Studio shows of a Claude Code session (watch only) and of a client of `halo mcp serve`, how ..."
+  - The evidence: no real run with a client other than Claude Code.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/GLOSSARY.md:288`** and its packaged copy **`halo_harness/templates/glossary/GLOSSARY.md:288`**
+  - Was: "A pool (3.3.8.0) is a set of paired hosts whose GPU memory serves one model together, for a model too big
+    for any one card."
+  - Now: "A pool (3.3.8.0) is a set of paired hosts whose GPU memory is built to serve one model together, for a model
+    too big for any one card; it is tested on stand-ins, and no real run of it is recorded for this release.", as
+    `docs/POOL.md:5-6` says.
+  - The evidence: tests with stand-ins only.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/MODELS-engines.md:5`**
+  - Was: "the pool, which spreads one model across several machines instead: [POOL.md](POOL.md)."
+  - Now: "the pool, built to spread one model across several machines instead (tested on stand-ins; not run for real
+    for this release): [POOL.md](POOL.md)."
+  - The evidence: as for the glossary.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/STUDIO-local-pool.md:81`**
+  - Was: "(the pool serves one model across its members, it fills no lineup role)"
+  - Now: "(a pool is for one model too big for any one card; it fills no lineup role)", what the pool is for, as
+    `docs/POOL.md:3` says.
+  - The evidence: as for the glossary.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`halo_harness/models_library/presets_save.py:43`** (what Studio answers when the Pool preset is saved as a role)
+  - Was: "the Pool preset fills no role: the pool serves one model across its members (halo pool recommend)"
+  - Now: "the Pool preset fills no role: a pool is for one model too big for any one card (halo pool recommend)"
+  - The evidence: as for the glossary.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`halo_harness/templates/packs/coach/README.md:37`** and **`docs/PACKS.md:650`**
+  - Was: "The supervisor, replanning and verified outcomes stay in Halo's core;" (in PACKS.md "... stay in the core;")
+  - Now: "The supervisor, replanning and outcomes as the agents report them stay in Halo's core;" (and "... in the
+    core;")
+  - The evidence: every real receipt says "verified: self-reported" (as for `README.md:122` in 3.6.0.33).
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/ARCHITECTURE-modules.md:227`**
+  - Was: "verified outcomes and measured routing -- `outcomes/transcript.py` (a transcript's tool calls ..."
+  - Now: "outcomes as the agents report them, and routing by measured success (tested on stand-ins) --
+    `outcomes/transcript.py` (a transcript's tool calls ...", as `docs/OUTCOMES.md:1` says.
+  - The evidence: as for the coach's README; routing by measured success has no real run recorded.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/EXTENSION_API.md:1276`**
+  - Was: "(the coach reads verified outcomes through `outcomes.records` only)"
+  - Now: "(the coach reads the outcomes the agents report through `outcomes.records` only)"
+  - The evidence: as for the coach's README.
+  - Corrected 2026-11-30, in 3.6.0.34.
+
+### The limits page, and Studio's launch token
+
+- **`docs/KNOWN-LIMITS.md:8-21`** ("Not run for real for this release")
+  - Was: the list without the launch token.
+  - Now: added, nothing removed: "a running Studio refusing a request made with an old launch token (one from an
+    earlier start): the 401 and the 403 of [STUDIO-security.md](STUDIO-security.md) are the design, tested on
+    stand-ins."
+  - The evidence: no real run shows a live Studio refusing an earlier start's token.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/STUDIO-security.md:26-27`**
+  - Was: "A request without it is a 401."
+  - Now: "A request without it, or with a wrong one, is a 401 (by design; tested on stand-ins)."
+  - The evidence: tests with stand-ins only.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/STUDIO-security.md:32-35`**
+  - Was: "a missing or wrong token is a 403, and the loopback, Host and Origin checks are the same as for every other
+    call. The token never leaves the machine and the response is `Cache-Control: no-store`."
+  - Now: "a missing or wrong token is a 403 (by design; tested on stand-ins), and the loopback, Host and Origin checks
+    are the same as for every other call. The page sends the token only to this server, on loopback, and the
+    response is `Cache-Control: no-store` (by design; tested on stand-ins); `halo studio --no-open` prints it
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#the-terminal))."
+  - The evidence: tests with stand-ins; `halo studio --no-open` prints the token by design, so "never leaves the
+    machine" said more than Halo does.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/KNOWN-LIMITS.md:74-75`**
+  - Was: "The real runs were driven through Studio's own routes by a script; how the page shows a run's end has been
+    seen in browser tests with a stand-in model only."
+  - Now: "The real runs were driven through Studio's own routes by a script. How the page shows a run's end has been
+    seen in browser tests with a stand-in model, and in a few real runs made on 3.6.0.33's code to try the tooling
+    that collects the evidence; those runs are not validation."
+  - The evidence: the notes of 3.6.0.33 ("Not verified in the making") tell of those runs; the page said less.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/KNOWN-LIMITS.md:43-45`**
+  - Was: "A named agent beside an unnamed one that asks for a command was not exercised."
+  - Now: "A named agent beside an unnamed one that asks for a command is tested on stand-ins; it was not run for
+    real."
+  - The evidence: a test with a stand-in model refuses the other agent's command; `docs/STUDIO-workflows.md:201`
+    marks it so. "Was not exercised" read as never tested.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/KNOWN-LIMITS.md:109`**
+  - Was: "**`halo mcp serve --old-tools`** (the raw tools) is there for this one release only."
+  - Now: "**`halo mcp serve --old-tools`** (the raw tools) is deprecated and still there; when it goes is not decided
+    yet."
+  - The evidence: the same was said of 3.6.0.32; the option is still in 3.6.0.33 and 3.6.0.34.
+  - Corrected 2026-11-30, in 3.6.0.34.
+
+### Secrets: what Halo does with them, and what was shown
+
+- **`docs/DATABRICKS.md:54-59`**
+  - Was: "**Nothing about the real workspace ever leaves the box**: the hostname and token live only in the local env
+    file (or wherever Claude Code's own settings already put them) and are never written into a session log, a cache
+    file, or printed by `doctor` -- `doctor --work` shows header **names** only, never values, and the workspace root
+    itself is the only thing echoed back."
+  - Now: "**Where the real workspace is kept**: by design the hostname and token are kept only in the local env file
+    (...); Halo does not write them into a session log or a cache file, and `doctor` does not print them -- `doctor
+    --work` shows header **names** only, not values, ... This is tested on stand-ins; no search for them was made in
+    a real run for this release."
+  - The evidence: tests with stand-ins; no real Databricks run for this release.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/HANDBOOK.md:255-258`**
+  - Was: "**Nothing about the real workspace ever leaves the box**: the hostname and token live only in the local env
+    file (or wherever Claude Code's own settings already put them) and are never written into a session log, a cache
+    file, or printed by `doctor`."
+  - Now: the same words as `docs/DATABRICKS.md` now has, up to "`doctor` does not print them", then "This is tested
+    on stand-ins; no search for them was made in a real run for this release."
+  - The evidence: as for `docs/DATABRICKS.md`.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/CONFIG.md:660-665`**
+  - Was: "A provider API key or Databricks token is never written into a session log, a cache file, or a
+    `doctor`/`--config`/`stats` line -- `redact()` keeps the first four characters and elides the rest; `halo export
+    --sanitize`/`/export --sanitize` additionally scrub anything that slipped into a transcript via a tool's own
+    output (a Bash `env` dump, a Read of a settings file)."
+  - Now: "By design Halo does not write a provider API key or Databricks token into a session log, a cache file, or a
+    `doctor`/`--config`/`stats` line -- `redact()` keeps the first four characters and elides the rest (tested on
+    stand-ins). A tool's own output can still carry one into a transcript (a Bash `env` dump, a Read of a settings
+    file): `halo export --sanitize`/`/export --sanitize` scrub that from what they export."
+  - The evidence: tests with stand-ins; the page's own next words told of a key reaching a transcript, so the two
+    now agree.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/ISOLATION.md:169-170`**
+  - Was: "The values go into the worker's environment only: never a file, never a transcript, never a frame."
+  - Now: "Halo puts the values into the worker's environment only, not into a file, a transcript or a frame of its
+    own (by design; tested on stand-ins; no search for them was made in a real run for this release)."
+  - The evidence: tests with stand-ins only.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/COMMANDS-sessions.md:322-323`**
+  - Was: "a planted fake key never survives into the report from any of these sources."
+  - Now: "in the tests a planted fake key was found in the report from none of these sources (tested on stand-ins;
+    no search was made in a real run for this release)."
+  - The evidence: a test with a planted key; what a test did not find was said as "never".
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/PROVIDERS-copilot.md:68-69`**
+  - Was: "the **refresh token** in the env file as `HALO_SECRET_COPILOT_REFRESH` (never `config.json`, never a log
+    line, never the transcript);"
+  - Now: "the **refresh token** in the env file as `HALO_SECRET_COPILOT_REFRESH`, not `config.json`, and Halo does not
+    write it to a log line or the transcript (by design; tested on stand-ins);"
+  - The evidence: tests with stand-ins only.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/STUDIO-setup.md:115-116`**
+  - Was: "Studio writes it to the env file and never sends it back: no answer, line or state carries it, only `set`,
+    its source and its last four characters."
+  - Now: "Studio writes it to the env file and does not send it back: Setup's answers, lines and state carry only
+    `set`, its source and its last four characters (by design; tested on stand-ins)."
+  - The evidence: tests with stand-ins only; "no line" read as any line anywhere.
+  - Corrected 2026-11-30, in 3.6.0.34.
+
+### Boundaries: a worktree, a tool list, consent's list, the rules
+
+- **`halo_harness/agent/subagent.py:1395`** and **`:1399`** (an Agent tool's result, printed)
+  - Was: "(this sub-agent's isolated worktree has uncommitted changes and was kept at ..." and "(this sub-agent's
+    isolated worktree at {path} was kept -- its status could not be checked)"
+  - Now: "(this sub-agent's own worktree has uncommitted changes and was kept at ..." and "(this sub-agent's own
+    worktree at {path} was kept -- its status could not be checked)"
+  - The evidence: a worktree is a second checkout, not isolation (`docs/ARCHITECTURE-permissions.md`).
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`halo_harness/agent/subagent.py:432`** (a log line)
+  - Was: "could not remove the unused isolation worktree %s"
+  - Now: "could not remove the sub-agent's unused worktree %s"
+  - The evidence: as above.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`halo_harness/worktree.py:62`** (printed by `--worktree` and for a sub-agent's `isolation: worktree`)
+  - Was: "git not found on PATH -- install git to use worktree isolation"
+  - Now: "git not found on PATH -- install git to give a sub-agent its own worktree (the option named `isolation:
+    worktree`) or to use `--worktree`"
+  - The evidence: as above; the option keeps its name (`isolation`, Claude Code's own key).
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/SUPERVISE.md:258-263`** ("## Isolated workers": the heading and its anchor stay)
+  - Was: "... so a lineup or bio that declares `isolation: container | user`, `secrets: broker` or
+    `tools.capabilities` holds under the supervisor too ([ISOLATION.md](ISOLATION.md))."
+  - Now: the same, then: "A narrowed tool list (`tools.capabilities`) is a tool-level restriction, not isolation: it
+    decides which tools a worker is given, not what an allowed command can reach."
+  - The evidence: a tool list decides which tool calls run, not what an allowed command reaches.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/STUDIO-workflows.md:189`**
+  - Was: "a command reaching a path a Read or Edit rule denies,"
+  - Now: "a command reaching a path a Read or Edit rule denies (a path Halo can read in the command's own text),"
+  - The evidence: a path inside a script or behind `python -c` is not seen (said on the same page, fifteen lines on).
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/STUDIO-workflows.md:199-201`**
+  - Was: "... `--restricted`, a tool the agent does not have, and another agent of the run, a helper, a later run or
+    main."
+  - Now: "... `--restricted`, a tool the agent does not have, an agent's Write refused under consent, and another
+    agent of the run, a helper, a later run or main."
+  - The evidence: a test with a stand-in model refuses a maker's Write under consent; only an Edit was run for real.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/ARCHITECTURE.md:53`** (the index row of the rules' page)
+  - Was: "Permissions: grammar, modes, and what "auto" means here · Hooks protocol · ..."
+  - Now: "What these rules decide, and what they do not · Permissions: grammar, modes, and what "auto" means here ·
+    ..."
+  - The evidence: the page's first section was not named in its row.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- Where a rule, a mode or a pack's policy is described without the boundary, one sentence is added, nothing removed:
+  "What these rules decide, and what they do not: [ARCHITECTURE-permissions.md](...)". Each "Was" is the sentence it
+  now follows, which stays as it was:
+  - **`docs/HANDBOOK.md:381-409`**: "A rule that does not parse is reported (a line at startup, `/permissions`,
+    `halo doctor`) instead of silently doing nothing."
+  - **`docs/COMMANDS-main.md:132-135`**: "... a name not of the workflow, an agent with no command tool, or the
+    option with no name at all, and the run does not start (one line says why)."
+  - **`docs/SLASH-COMMANDS-session.md:280-282`**: "`[TUI-only]`: opens an interactive rules dialog instead of a text
+    summary."
+  - **`docs/CONFIG.md:62-75`**: "There is no separate freestanding `hooks.json` for an ordinary user/project outside
+    a plugin."
+  - **`docs/CONFIG.md:516-534`**: "Never touches `~/.claude/settings.json` -- `halo config set permission_mode auto`
+    (or any of the four modes) sets the same key directly without re-running `init`."
+  - **`docs/COMMANDS-main-io.md:97-114`** (under `--permission-mode`): "See `docs/ARCHITECTURE.md`'s permissions
+    section for exactly what each mode allows/asks/denies -- there is no classifier or heuristic layered on top of
+    any of them."
+  - **`docs/PACKS.md:587-604`**: "With no pack armed nothing changes; a pack without policies and modes is
+    untouched."
+  - **`docs/COMMANDS-packs.md:315-330`**: "These verbs write the record, run a verdict dry and read the verdicts
+    back."
+  - The evidence: what a rule, a mode or a pack's policy decides, and what an allowed command can still do, was one
+    link away or more from these places.
+  - Corrected 2026-11-30, in 3.6.0.34.
+
+### The released notes
+
+Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction is added under it.
+
+- **`CHANGELOG.md:181-182`** (3.6.0.32)
+  - Was, and stays: "`halo mcp serve --old-tools` still gives them FOR THIS RELEASE ONLY, says so on every start,
+    and goes with the next."
+  - Added: "Correction (2026-11-30, in 3.6.0.34): `halo mcp serve --old-tools` is still there in 3.6.0.33 and in
+    3.6.0.34, deprecated as before; it did not go with the next release. When it goes is the project owner's
+    decision, not made yet."
+  - The evidence: the option is in the code of 3.6.0.33 and of 3.6.0.34.
+
 ## Corrected in 3.6.0.33 (2026-11-29)
 
 Every place is the file and line as of tag `v3.6.0.32`. "Tests with stand-ins only" means the tests use a fake model,
@@ -64,7 +348,12 @@ a fake server or a fake client, and no real run of it is recorded for the releas
   - The evidence: one item run for real; the others tests with stand-ins only.
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/PLANNER.md:204`**
-  - Was: the two readers named with no word on what they are.
+  - Was: "A finished plan can be read by two readers before it says **ready**: an architect (does it hang together,
+    is anything over-built, what is missing) and a critic (what will break, which task has no real check, which
+    assumption carries too much)." (the sentence at `docs/PLANNER.md:202-204` of tag `v3.6.0.32`, quoted word for
+    word on 2026-11-30, in 3.6.0.34)
+  - The first form of this entry (3.6.0.33) gave in its place: "Was: the two readers named with no word on what they
+    are."
   - Now: added: "The two readers are two calls on the plan's own model, each without the other's answer: two
     assessments by one model, never a second kind of proof."
   - The evidence: in the real runs both readers ran on the plan's own model.
@@ -203,10 +492,13 @@ a fake server or a fake client, and no real run of it is recorded for the releas
 - **`docs/GUEST.md:6-8`**
   - Was: "In **Companion Mode** another harness (Claude Code, or any program that speaks MCP) is the orchestrator and
     hands authorized, bounded work to Halo through Halo's MCP server, and Studio shows that work."
-  - Now: the same, and after the paragraph's last sentence: "Claude Code through the plugin was run for real on
-    3.6.0.30; other MCP clients are tested on stand-ins only."
+  - In 3.6.0.33 (the first form of this entry): the sentence kept as it was, and after the paragraph's last
+    sentence: "Claude Code through the plugin was run for real on 3.6.0.30; other MCP clients are tested on stand-ins
+    only."
+  - Now (2026-11-30, in 3.6.0.34): "(Claude Code, or another program that speaks MCP)" in place of "(Claude Code, or
+    any program that speaks MCP)", and the added sentence stays: see the 3.6.0.34 section above.
   - The evidence: as for line 1.
-  - Corrected in 3.6.0.33 (2026-11-29).
+  - Corrected in 3.6.0.33 (2026-11-29), and again in 3.6.0.34 (2026-11-30).
 - **`docs/GUEST.md:15`**
   - Was: "both give the same six tools, the same jobs and the same sealed worker:"
   - Now: "both give the same six tools, the same jobs and the same worker (what it is given and refused: "A sealed

@@ -72,7 +72,9 @@ overridden -- every matching hook from every layer runs); a plugin's own
 shell `command` gets the path as its shell reads it, forward slashes on
 Windows; `args` and the rest get it as it is -- docs/ARCHITECTURE-permissions.md
 "Hooks protocol"). There is no separate freestanding
-`hooks.json` for an ordinary user/project outside a plugin.
+`hooks.json` for an ordinary user/project outside a plugin. What these
+rules decide, and what they do not:
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 ### CLAUDE.md / AGENTS.md / rules / memory
 
@@ -531,7 +533,8 @@ mode, highest first:
 `halo doctor` prints the effective mode and which layer decided it.
 Never touches `~/.claude/settings.json` -- `halo config set
 permission_mode auto` (or any of the four modes) sets the same key directly
-without re-running `init`.
+without re-running `init`. What these rules decide, and what they do not:
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 As of the H14c fixpass (finding 9), this step (and the default-model pick
 just before it) only ever writes a value you actually chose THIS run --
@@ -657,12 +660,12 @@ breakdown; the status bar appends "· saved $x" to the cost segment. See
 - `~/.claude/.credentials.json` -- **never opened at all**, not even to
   check it exists. The claude.ai connectors bridge's login check reads
   only `claude auth status`'s own JSON output.
-- A provider API key or Databricks token is never written into a session
-  log, a cache file, or a `doctor`/`--config`/`stats` line -- `redact()`
-  keeps the first four characters and elides the rest; `halo export
-  --sanitize`/`/export --sanitize` additionally scrub anything that slipped
-  into a transcript via a tool's own output (a Bash `env` dump, a Read of a
-  settings file).
+- By design Halo does not write a provider API key or Databricks token
+  into a session log, a cache file, or a `doctor`/`--config`/`stats` line
+  -- `redact()` keeps the first four characters and elides the rest (tested
+  on stand-ins). A tool's own output can still carry one into a transcript
+  (a Bash `env` dump, a Read of a settings file): `halo export
+  --sanitize`/`/export --sanitize` scrub that from what they export.
 - An `ollama.hosts`/`huggingface.endpoints`/`huggingface.local_servers` key
   saved through `halo init`'s tabs is never written into `config.json` as
   plaintext either (fix pass C-1) -- it goes into the same shared env file

@@ -285,7 +285,7 @@ A verdict (3.3.7.0 R5) is a bundle's honest answer before anything downloads: re
 
 ## pool
 
-A pool (3.3.8.0) is a set of paired hosts whose GPU memory serves one model together, for a model too big for any one card. Its members live in `~/.halo/pool/pool.json` (a paired host by its name, `local`, or a worker's address with its rpc-server port); each member's free VRAM comes from its host card. It adds capacity, not speed: a model one node holds runs there. `halo pool members | recommend | verdict | scan | preflight | status | stop`, `halo local serve --pool <model>` and Local -> Pool (Warm, Stop); the running pool is the `huggingface.local_servers` entry named `pool` (`hf:local/<model>@pool`).
+A pool (3.3.8.0) is a set of paired hosts whose GPU memory is built to serve one model together, for a model too big for any one card; it is tested on stand-ins, and no real run of it is recorded for this release. Its members live in `~/.halo/pool/pool.json` (a paired host by its name, `local`, or a worker's address with its rpc-server port); each member's free VRAM comes from its host card. It adds capacity, not speed: a model one node holds runs there. `halo pool members | recommend | verdict | scan | preflight | status | stop`, `halo local serve --pool <model>` and Local -> Pool (Warm, Stop); the running pool is the `huggingface.local_servers` entry named `pool` (`hf:local/<model>@pool`).
 
 ## rpc-server
 

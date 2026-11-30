@@ -65,9 +65,10 @@ URL too, then listens once on `127.0.0.1` for the redirect and waits up to 5 min
 headless Kali, `HALO_NO_BROWSER`) or with `--device`, it prints a code and `https://microsoft.com/devicelogin` instead:
 type the code on any device. Studio's Setup -> Providers has the same Sign in on its Copilot card.
 
-What is kept: the **refresh token** in the env file as `HALO_SECRET_COPILOT_REFRESH` (never `config.json`, never a log
-line, never the transcript); **access tokens** only in memory, refreshed 60 s before they expire; who signed in and
-until when in `~/.halo/copilot/account.json` (no token). `halo copilot signout` removes all three.
+What is kept: the **refresh token** in the env file as `HALO_SECRET_COPILOT_REFRESH`, not `config.json`, and Halo
+does not write it to a log line or the transcript (by design; tested on stand-ins); **access tokens** only in memory,
+refreshed 60 s before they expire; who signed in and until when in `~/.halo/copilot/account.json` (no token).
+`halo copilot signout` removes all three.
 
 ## Ask from the terminal
 

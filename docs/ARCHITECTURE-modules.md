@@ -224,7 +224,8 @@ R2 (replanning while it runs): `supervise/drift.py` (when a run drifts), `superv
 `supervise/replan_apply.py` (the plan written into the run), `supervise/replan_rows.py` (the owner's answer).
 
 **Outcomes** (`halo_harness/outcomes/`, Halo 3.1.8.0 R3, docs/OUTCOMES.md):
-verified outcomes and measured routing -- `outcomes/transcript.py` (a
+outcomes as the agents report them, and routing by measured success (tested on stand-ins) --
+`outcomes/transcript.py` (a
 transcript's tool calls with their results; a session's log file),
 `outcomes/kinds.py` (the task kinds and what a test run looks like),
 `outcomes/evidence.py` (`gather` -> Evidence, evidence.json),

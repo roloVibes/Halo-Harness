@@ -1273,7 +1273,7 @@ problems.
 
 Status: **draft** (Halo 3.4.0.0, API 1.3). `halo_harness.ext.core` is the one door the shipped packs that left the
 core in 3.4.0.0 (first-run, coach) use to reach the Orchestra engine, the lineups, the checks, the run folders and the
-writers they always drove (the coach reads verified outcomes through `outcomes.records` only):
+writers they always drove (the coach reads the outcomes the agents report through `outcomes.records` only):
 `core.module(name)` is `halo_harness.<name>` and `core.get(name, attr)` one name of it, for a `name` in
 `core.REACHABLE` (any other raises ValueError naming the rule). These are Halo's own modules as they are in the Halo
 the pack ships with: they follow Halo's version, not the extension API's, so a third-party pack does not build on them.

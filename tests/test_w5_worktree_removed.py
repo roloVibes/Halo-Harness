@@ -88,6 +88,11 @@ def test_create_worktree_with_no_git_on_path_returns_a_clean_error_never_raises(
         ctx.check(f"no worktree created, never raises, got path={path}", path is None)
         ctx.check(f"a clean, specific error message naming git, got {err!r}",
                   err is not None and "git" in err.lower())
+        # 3.6.0.34 W-e3: a worktree is a second checkout, not isolation; the option keeps its name. Red on
+        # v3.6.0.33: "install git to use worktree isolation".
+        ctx.check(f"it says git gives a sub-agent its own worktree, naming the option by its name, got {err!r}",
+                  err == ("git not found on PATH -- install git to give a sub-agent its own worktree (the option "
+                          "named `isolation: worktree`) or to use `--worktree`"))
     finally:
         if old_path is None:
             os.environ.pop("PATH", None)

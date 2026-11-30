@@ -59,7 +59,8 @@ def create_worktree(cwd: Path, name: Optional[str], *, state_dir: Path) -> "tupl
     # installed at all" case its own precise message rather than the
     # generic "not inside a git repository" one below).
     if shutil.which("git") is None:
-        return None, "git not found on PATH -- install git to use worktree isolation"
+        return None, ("git not found on PATH -- install git to give a sub-agent its own worktree (the option named "
+                      "`isolation: worktree`) or to use `--worktree`")
     root = repo_root(cwd)
     if root is None:
         return None, "the current directory is not inside a git repository"

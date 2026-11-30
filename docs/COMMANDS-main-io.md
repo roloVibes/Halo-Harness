@@ -98,7 +98,8 @@ halo -p --setting-sources user "hi"
 What: the session's starting permission mode (`manual` is a display alias
 for `default`). See `docs/ARCHITECTURE.md`'s permissions section for exactly
 what each mode allows/asks/denies -- there is no classifier or heuristic
-layered on top of any of them.
+layered on top of any of them. What these rules decide, and what they do
+not: [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 ```sh
 halo -p --permission-mode auto "hi"
 ```

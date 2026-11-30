@@ -260,7 +260,10 @@ guard. A goal with no workflow replans as above.
 Halo 3.1.8.0 R5. A goal's Orchestra run starts its workers through the same
 `spawn_worker` as `halo orchestra run`, so a lineup or bio that declares
 `isolation: container | user`, `secrets: broker` or `tools.capabilities`
-holds under the supervisor too ([ISOLATION.md](ISOLATION.md)). A lane that
+holds under the supervisor too ([ISOLATION.md](ISOLATION.md)). A narrowed
+tool list (`tools.capabilities`) is a tool-level restriction, not
+isolation: it decides which tools a worker is given, not what an allowed
+command can reach. A lane that
 cannot run as declared (no docker or podman here, no `op`, a scoped user
 on Windows, a ref that cannot be read) stops with its one line; the run
 stops with `lane <n>: <line>` and the goal fails with `failure.kind:
