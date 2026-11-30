@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.34] - unreleased
+## [3.6.0.34] - 2026-11-30
 
 Corrections of words only: sentences of the docs, and words Halo prints, that a reading of 3.6.0.33 found saying
 more than was shown. No new capability, and no behaviour changed.

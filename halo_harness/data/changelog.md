@@ -1,5 +1,62 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.34] - 2026-11-30
+
+Corrections of words only: sentences of the docs, and words Halo prints, that a reading of 3.6.0.33 found saying
+more than was shown. No new capability, and no behaviour changed.
+
+### Fixed
+
+- **Halo no longer calls a sub-agent's worktree isolated.** The note an Agent tool's result carries when a
+  sub-agent's worktree is kept says "this sub-agent's own worktree"; with no git on PATH, `--worktree` and a
+  sub-agent's option `isolation: worktree` say that git is needed to give it its own worktree; a log line says the
+  same. A worktree is a second checkout, not isolation. The option keeps its name (`isolation`, Claude Code's own
+  key).
+- **Studio's refusal of the Pool preset as a role says what a pool is for** (one model too big for any one card),
+  not that it serves one model across its members.
+- **`halo mcp serve --old-tools` no longer says its tools "go with the next release".** They were still there in
+  the next one. The line it prints on every start, the option's `--help` text, the line
+  `python -m halo_harness.mcp.serve` prints and `docs/COMMANDS-mcp.md` now say they will go in a later release.
+
+### Corrected in the README, the docs and the earlier notes
+
+- **The corrections list is whole.** The two places the independent review found supported (`docs/PLANNER.md:170-173`
+  and the table of `halo_capabilities`) have their entries, and the 3.6.0.33 entry for `docs/PLANNER.md:204` quotes
+  the earlier sentence word for word, its first form kept beside it.
+- **Sentences the review marked "not supported" that were still left are corrected**: the pool's line in the
+  commands index, "any program that speaks MCP" in Companion Mode, the glossary's pool (and its packaged copy),
+  "of any other client", the Studio pool page's line, and "verified outcomes" in the coach pack's README and three
+  other pages. Each now says what its corrected copies say.
+- **The limits page**: that a running Studio refuses a request made with an old launch token has not been shown in
+  a real run (the 401 and the 403 are the design, tested on stand-ins); a few real runs were made on 3.6.0.33's code
+  to try the tooling that collects the evidence, and they are not validation; `--old-tools` is still there, with
+  no release named for it to go; a named agent beside an unnamed one is tested on stand-ins.
+- **No sentence says a secret cannot appear somewhere.** Eight pages (Studio's security and Setup pages, Databricks,
+  the handbook, config, the secrets of an isolated lane, the bug report, Copilot) say what Halo does with the value,
+  by design, and what was shown: tested on stand-ins.
+- **A narrowed tool list is a tool-level restriction, not isolation** (`docs/SUPERVISE.md`, "Isolated workers"; the
+  heading and its anchor stay).
+- **Consent's list**: its path item says "a path Halo can read in the command's own text", and the items tested on
+  stand-ins name an agent's Write too. Eight places that describe a rule, a mode or a pack's policy now link to
+  what these rules decide and what they do not (other pages that name a mode or a rule have no such link).
+- Under the 3.6.0.32 notes' `--old-tools` paragraph a dated correction says the option is still there and that
+  when it goes is the project owner's decision. `docs/CORRECTIONS.md` lists every sentence: where it stood, what it
+  said word for word, what it says now.
+
+### Not verified in the making
+
+- Words only: no run of Halo was made for these corrections. The printed words are checked by tests on stand-ins,
+  seen red on 3.6.0.33's words first. The other copies of each corrected sentence were found by searching for
+  patterns: a sentence in words no pattern names can still be there.
+- The line `--worktree` prints when Halo cannot make the worktree was not run: only the function that words it is
+  tested. No model was run with the Agent tool's new words ("own worktree"), so whether a model reads them
+  differently is not known.
+- One independent review read these changes before the tag, and the commit that answered it was read again. They
+  found three more places that named "the next release" for `--old-tools` (corrected above), and that a sentence
+  this release had added about a path behind a variable said more than Halo does and is taken out: the permissions
+  page says there what it said in 3.6.0.33, and what Halo does with such a path is not described.
+- No capability is called validated by this release.
+
 ## [3.6.0.33] - 2026-11-30
 
 Corrections only: what a workflow run says about itself, what the README, the docs and the earlier notes claimed, and
@@ -176,6 +233,9 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   Correction (2026-11-29, in 3.6.0.33): no real client was run on 3.6.0.32; Claude Code through the plugin was
   run for real on 3.6.0.30; "any MCP client" is the design, not a shown fact (other clients are tested on
   stand-ins).
+  Correction (2026-11-30, in 3.6.0.34): `halo mcp serve --old-tools` is still there in 3.6.0.33 and in 3.6.0.34,
+  deprecated as before; it did not go with the next release. When it goes is the project owner's decision, not
+  made yet.
 - **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
   a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
 - **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was
@@ -814,55 +874,3 @@ moment named in the Known limits of 3.6.0.22 is closed. Nothing changes on macOS
 - Not tried before the push: a hosted machine's own outer Job, other installers' launchers, a real service, a real
   browser.
 - Every other Known limit of 3.6.0.22 still holds.
-
-## [3.6.0.22] - 2026-11-27
-
-A closing release, Windows only. The hole a test caught while 3.6.0.21 was made is closed, and a second of the same
-kind that was found while closing it. No new feature. Nothing changes on macOS or Linux.
-
-### Fixed
-
-- **Windows, inside a Job that lets nothing leave (a CI runner, a service, some terminals): a hard kill of Halo in
-  the instant it started the helper that opens your browser left that helper behind,** a PowerShell that was
-  suspended and did nothing, for good. Halo started the helper suspended, put it into its own Job and only then
-  let it run; killed between those two steps, the helper was in no Job of Halo's and nobody was left to wake it or
-  end it. Now the helper is started awake, and the first thing it does is wait for one word from Halo on a pipe of
-  its own. Halo writes the word once the helper is in its Job. A Halo that is gone before that closes the pipe by
-  being gone, and the helper leaves at once, having started nothing. It was there since 3.6.0.18 and named in
-  3.6.0.21's Known limits. The same helper starts a program you asked to keep (a background job, for one)
-  inside such a Job, so that start is covered too.
-- **The same for the short probe** that asks whether a program may leave the Jobs Halo is in (once per process,
-  before a browser or a kept program is started). It was a `cmd` created suspended and ended at once; a hard kill
-  while it was up left a suspended `cmd.exe`. It now waits on a pipe of its own in the same way and ends when the
-  pipe closes. It runs with `/d`, so no AutoRun command of yours runs inside it.
-
-### Tests
-
-- Halo is killed hard exactly between the helper's start and its adoption, and nothing is left. The kill is put
-  there on purpose (the test holds the starter in that instant), never hoped for. A helper whose adoption fails is
-  gone and has started nothing; a healthy start still starts the program exactly once. A hard kill while the probe
-  is up leaves nothing; the probe passes `/d`. The two hard-kill tests are red on 3.6.0.21.
-- Real use, on a Windows PC: a real `halo init` in a scratch home, inside a Job that lets nothing leave, with a
-  stand-in for the browser. Killed hard in that exact instant, 3.6.0.21 left the helper both times of two; this
-  release left nothing five times of five, and nothing at sixteen other instants from the address line to a second
-  after it. The browser was asked once where the start had been let through, never twice, and not at all where
-  the kill came first.
-- Healthy starts are as fast as before.
-- The helper's script is checked as text: the wait for the word is its first act, and it never asks PowerShell
-  for its piped input (PowerShell would then read Halo's word itself).
-
-### Known limits
-
-- **Windows: a child joins its Job a brief moment after it is started, not at its start.** The moment is the time
-  Halo takes to put it in: usually far under a second, longer on a busy machine. A hard kill of Halo in exactly
-  that moment leaves that child, and anything it started in that moment, outside the Job. A server that reads from
-  Halo ends when its pipe closes, a tool's command runs to its own end, and Halo's own children watch for Halo and
-  close within two seconds; but a browser that Halo runs itself is started suspended and would stay so until you
-  end it. Found while closing the hole above; it has been so since Halo first used a Job (3.6.0.0), and nothing
-  has been seen left this way. Closing it means starting every child inside the Job from its first instruction,
-  which changes the base of how Halo starts programs: it is the next release's first job.
-- Not tried: a PowerShell in Constrained Language mode. If the helper's read of the word is refused there, the
-  helper does not wait for it and goes on to the start. The program's own starter still refuses to run it once
-  Halo is gone, so nothing outlives Halo; but the helper would not have "started nothing".
-- The new tests have not run on a hosted Windows machine before the push; the hosted run follows it.
-- Every Known limit of 3.6.0.21 still holds, except its first (closed here).
