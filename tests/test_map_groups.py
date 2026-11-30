@@ -1345,8 +1345,10 @@ console.log(JSON.stringify({held: [r.heldRows(204), r.heldRows(156), r.heldRows(
     ctx.check(f"the state line's held rows: kimi-k3 at 156 2, at 204 1, alone at 156 1, got {got.get('state')}",
               got.get("state") == [2, 1, 1])
     member = (SRC / "routes/crew/map/GroupMember.tsx").read_text(encoding="utf-8")
-    ctx.check("GroupMember holds map-member-state's rows from stateRows and NOW's from its kept rows",
-              "minHeight: stateRows(m.model" in member and "minHeight: fit.rows * 17" in member)
+    # rewritten to the truth (R2-S4): the state line's rows are a kept ref started at stateRows (nowRoom.ts stateFit)
+    ctx.check("GroupMember holds map-member-state's rows from stateRows (kept, never shrinking) and NOW's from its kept rows",
+              "useRef<Kept>({ rows: stateRows(m.model, text), grown: false })" in member
+              and "minHeight: sf.rows * 17" in member and "minHeight: fit.rows * 17" in member)
 
 
 @test
