@@ -88,7 +88,14 @@ function WithoutPathEdits([scriptblock]$Run) {
         [Environment]::SetEnvironmentVariable($n, "1", "Process")
     }
     try { & $Run }
-    finally { foreach ($n in $was.Keys) { [Environment]::SetEnvironmentVariable($n, $was[$n], "Process") } }
+    finally {
+        foreach ($n in $was.Keys) {
+            # A name that was unset is REMOVED again: handing a null back through SetEnvironmentVariable gives an empty
+            # text, and PowerShell 7.5 and later keep that as a set, empty value.
+            if ($null -eq $was[$n]) { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
+            else { Set-Item "Env:$n" $was[$n] }
+        }
+    }
 }
 
 function Confirm($prompt) {
