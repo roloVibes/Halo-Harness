@@ -22,6 +22,8 @@ more than was shown. No new capability, and no behaviour changed.
   key).
 - **Studio's refusal of the Pool preset as a role says what a pool is for** (one model too big for any one card),
   not that it serves one model across its members.
+- **`halo mcp serve --old-tools` no longer says its tools "go with the next release".** They were still there in
+  the next one. The line it prints on every start now says they will go in a later release.
 
 ### Corrected in the README, the docs and the earlier notes
 
@@ -43,7 +45,8 @@ more than was shown. No new capability, and no behaviour changed.
   heading and its anchor stay).
 - **Consent's list**: its path item says "a path Halo can read in the command's own text", and the items tested on
   stand-ins name an agent's Write too. Each place that describes a rule, a mode or a pack's policy links to what
-  these rules decide and what they do not.
+  these rules decide and what they do not, and that page now also names a path behind a variable, or made only
+  when the command runs, among those no path rule holds for.
 - Under the 3.6.0.32 notes' `--old-tools` paragraph a dated correction says the option is still there and that
   when it goes is the project owner's decision. `docs/CORRECTIONS.md` lists every sentence: where it stood, what it
   said word for word, what it says now.

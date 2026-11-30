@@ -112,7 +112,9 @@ def test_serve_tool_crash_is_a_clean_mcp_error_not_a_dead_server(ctx: Ctx):
                   next(s for s in mgr.status() if s["name"] == "halo-serve")["state"] == "connected")
 
 
-OLD_LINE = ("halo mcp serve --old-tools: deprecated; these tools go with the next release. They hand the client a shell "
+# 3.6.0.34: the line said "these tools go with the next release"; they were still there in the next two. It now says
+# only what is true whichever release takes them out: when they go is the owner's decision.
+OLD_LINE = ("halo mcp serve --old-tools: deprecated; these tools will go in a later release. They hand the client a shell "
             "(Bash, PowerShell) and file writes (Write, Edit, NotebookEdit) with no question from Halo, keep no state "
             "and show nothing in Studio. Without --old-tools, halo mcp serve is Halo's hand-out server "
             "(docs/COMMANDS-mcp.md).")
@@ -128,8 +130,8 @@ def _stderr_of_a_start(cwd: Path, *flags: str) -> str:
 
 @test
 def test_old_tools_say_on_every_start_that_they_go_and_why(ctx: Ctx):
-    """Decision 1: the option says, on every start, to stderr, that its tools are deprecated, go with the next release,
-    and why. The default start says nothing of them."""
+    """Decision 1: the option says, on every start, to stderr, that its tools are deprecated, will go in a later
+    release, and why. The default start says nothing of them."""
     cwd = Path(tempfile.mkdtemp(prefix="halo-serve-old-"))
     for n in (1, 2):
         err = _stderr_of_a_start(cwd, "--old-tools")

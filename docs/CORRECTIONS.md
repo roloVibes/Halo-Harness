@@ -294,6 +294,35 @@ Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction 
     decision, not made yet."
   - The evidence: the option is in the code of 3.6.0.33 and of 3.6.0.34.
 
+### Three more sentences, and three places in this list
+
+- **`halo_harness/mcp_cli.py:938`** (printed on every start of `halo mcp serve --old-tools`)
+  - Was: "halo mcp serve --old-tools: deprecated; these tools go with the next release."
+  - Now: "halo mcp serve --old-tools: deprecated; these tools will go in a later release."
+  - The evidence: the option was still there in the next release and in this one.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/ARCHITECTURE-permissions.md:20-21`**
+  - Was: "A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or used
+    by a program the command starts is not seen, so no path rule holds for it."
+  - Now: "A path inside a script the command runs, behind a variable, made only when the command runs, behind an
+    interpreter's `-c` or `-e` (`python -c "..."`), or used by a program the command starts is not seen, so no path
+    rule holds for it."
+  - The evidence: Halo reads the paths in a command's own text; a variable's value and a path made while the command
+    runs are not in that text.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/STUDIO-setup.md:116`**
+  - Was: "config.json never holds a key: a key for an Ollama host, an endpoint or a local server goes to the env file
+    as `HALO_SECRET_<KIND>_<NAME>` and config.json keeps that name."
+  - Now: "By design config.json holds no key: a key for an Ollama host, an endpoint or a local server goes to the env
+    file as `HALO_SECRET_<KIND>_<NAME>` and config.json keeps that name."
+  - The evidence: tests with stand-ins only; "never" read as a fact about every case.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- Three entries of 3.6.0.33 below named a place a line or two off, or left a link out of the sentence they quote.
+  Their text stays as it was written; the places as they stand in `v3.6.0.32`: the entry `README.md:112-113` is
+  lines 111-112 there; the entry `docs/PLANNER.md:228-229` starts at line 227; the "Was" of
+  `docs/MODELS-references.md:189-190` is quoted with its link to ROLES.md, and its "Now" in the page has none
+  because bios are gone. Found by the independent readers of this release's candidate (2026-11-30).
+
 ## Corrected in 3.6.0.33 (2026-11-29)
 
 Every place is the file and line as of tag `v3.6.0.32`. "Tests with stand-ins only" means the tests use a fake model,

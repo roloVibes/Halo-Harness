@@ -17,8 +17,9 @@ a command), and the paths it can see there (a redirect, the operands of a reader
 
 **What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
 your own rights: it can read and write wherever the operating system lets your user, start other programs and reach
-the network. A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or
-used by a program the command starts is not seen, so no path rule holds for it. A refused Edit therefore does not mean
+the network. A path inside a script the command runs, behind a variable, made only when the command runs, behind
+an interpreter's `-c` or `-e` (`python -c "..."`), or used by a program the command starts is not seen, so no path
+rule holds for it. A refused Edit therefore does not mean
 the file stayed as it was while commands may run: an allowed command can change it.
 
 **The words.** A mode, a rule, command consent, a working folder and a worktree are none of them isolation, a sandbox
