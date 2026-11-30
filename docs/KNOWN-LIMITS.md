@@ -114,6 +114,9 @@ yourself.
   no known cause; their tests print more when they fail, which is not a fix.
 - **Linux: no real install or session was run for this release**; the whole suite runs there in CI.
 - **The documented one-line installer has not been run from nothing** on any system for this release.
+- **On Windows the installer can clear two settings of your PowerShell session.** When its install of Halo fails, it
+  tries once more with the system's certificate store and afterwards removes `UV_SYSTEM_CERTS` and `UV_NATIVE_TLS`
+  from the session, also when you had set them yourself. Set them again if you use them.
 - **Closing was checked on Windows, on graceful ends only.** A hard kill of Halo, or of the bridge, in a real run has
   not been checked, and "what Halo started" in that check is Halo's own list. After a crash, `halo ps` lists what
   Halo recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.
