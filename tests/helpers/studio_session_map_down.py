@@ -318,35 +318,85 @@ def _held(c, rig, rows: Rows, a: str, b: str) -> dict:
         rows.idle(b, started=time.time() - 600)
         _page(c, rig, "mode=session")
         c.wait(f"{FEED}?.dataset.sid === '{a}' && {FEED_LINES}.some((l) => (l.dataset.key || '').includes('|{a}|'))", 30)
+        click = None
         if case == "row":
             mine = f"{FEED_LINES}.filter((l) => (l.dataset.key || '').includes('|{a}|'))"
-            # 3.6.0.34: the OLDEST row of A is clicked and the target mark is awaited on THAT row, the click made again
-            # when it did not land. Before, the newest row was clicked and the wait was "some row of A is marked": with
-            # no target chosen the Steer box's target is main, and main's newest row carries the mark by itself, so that
-            # wait could pass with no click at all. A click that did not land then left nothing of his to hold the page,
-            # the newer session took it, and the step said so: the red seen on Windows CI (3.6.0.32) and on Linux CI
-            # (3.6.0.34), shown by making the click miss on purpose. An older row is marked only by a click on it.
+            # 3.6.0.34: the OLDEST row of A is clicked and the target mark is awaited on THAT row. Before, the newest
+            # row was clicked and the wait was "some row of A is marked": with no target chosen the Steer box's target
+            # is main, and main's newest row carries the mark by itself, so that wait could pass with no click at all.
+            # A click that did not land then left nothing of his to hold the page, and the step read "the newer
+            # session took the page": the words of the red seen on Windows CI (3.6.0.32) and on Linux CI (3.6.0.34).
+            # Making the click miss on purpose gives that red field for field; that the click missed on CI is NOT
+            # shown. So the click is RECORDED, not trusted (the review of 3.6.0.34, R34-S2 and R34-N1): whether the
+            # row carried the mark before any click (it must not: only then does the mark prove the click); how many
+            # clicks it took (the test asks for ONE: a second click is never passed over in silence); and, for a click
+            # that did not mark the row, where the row stood before it, just after it and five seconds later, and
+            # what lay under the click's point. A row that moved is this rig's race; a row that stood still under the
+            # click and was not marked would be Halo's fault. The step first waits for the Feed to stop filling in
+            # (`settled`): the record's first run on the PC showed the row moving under the click.
             first = f"{mine}[0]"
+            stamp = f"{first}.querySelector('[data-testid=\"session-live-time\"]')"
+
+            def into_view() -> None:  # what click_on does first: an element out of sight is scrolled to
+                c.js(f"""(() => {{ const e = {stamp}; if (!e) return 0; const r = e.getBoundingClientRect();
+                  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                  const at = x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight ? document.elementFromPoint(x, y) : null;
+                  if (r.width && (!at || !(e === at || e.contains(at) || at.contains(e)))) e.scrollIntoView({{block: 'center', inline: 'center'}});
+                  return 1; }})()""")
+
+            def look() -> dict:
+                return c.js(f"""(() => {{ const e = {stamp}; if (!e) return {{gone: true}}; const r = e.getBoundingClientRect();
+                  const x = r.left + r.width / 2, y = r.top + r.height / 2; const at = document.elementFromPoint(x, y);
+                  return {{ x: Math.round(x), y: Math.round(y), rows: {mine}.length, marked: !!{first}.dataset.target,
+                    under: at ? (at.dataset.testid || at.tagName) : null,
+                    on_it: !!at && (e === at || e.contains(at) || at.contains(e)) }}; }})()""") or {}
+
+            def settled() -> dict:
+                """The Feed has stopped filling in: five looks in a row, a quarter second apart, agree on how many rows
+                A has and on where its first row stands (20 s at the most). SEEN on the PC with this record, the first
+                time it ran: 6 rows before the click, 9 just after, the row 241 px higher and out of sight, the click
+                gone to where it had been. The step used to click as soon as ONE row of A was there."""
+                last, same, looks, now = None, 0, 0, {}
+                for _ in range(80):
+                    now, looks = look(), looks + 1
+                    key = (now.get("rows"), now.get("x"), now.get("y"))
+                    same = same + 1 if key == last else 0
+                    if same >= 4:
+                        break
+                    last = key
+                    time.sleep(0.25)
+                return {"rows": now.get("rows"), "looks": looks, "still": same >= 4}
+
+            settle = settled()
+            click = {"settled": settle, "marked_before": bool(look().get("marked")), "clicks": 0, "misses": []}
             for _ in range(3):
-                c.click_on(f"{first}.querySelector('[data-testid=\"session-live-time\"]')")
+                into_view()
+                before = look()
+                c.click_on(stamp)
+                click["clicks"] += 1
+                just_after = look()
                 try:
                     c.wait(f"!!{first}?.dataset.target", 5)  # the row he clicked is the Steer box's target now
                     break
                 except TimeoutError:
-                    continue
-            c.wait(f"!!{first}?.dataset.target", 5)
+                    click["misses"].append({"before": before, "just_after": just_after, "later": look()})
+            click["marked"] = bool(look().get("marked"))
         else:
             open_steer(c)
             c.js(f"(() => {{ const t = {AREA}; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, "
                  "'wait for the tests'); t.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()")
+        # What holds the page, read BEFORE the newer session comes and again after. (3.6.0.32 read it only after: when
+        # the page has moved, the newer session has no lines, so that reading could only say zero, and on the second
+        # red, 3.6.0.34, it told nothing.) This is a record, not a fix.
+        holds = (f"(() => ({{ target_rows: {FEED_LINES}.filter((l) => l.dataset.target).length, lines: {FEED_LINES}.length, "
+                 f"steer_box: (() => {{ try {{ return !!{AREA}; }} catch (e) {{ return false; }} }})() }}))()")
+        held_before = c.js(holds)
         rows.set(b, started=time.time() + 180)
         _reload(c, rows, 2)
         got = _feed(c)
-        # 3.6.0.32: seen once on Windows CI (the "row" case: the page had moved to B; cause not known). What was holding
-        # the page when it was read, so the next red says more than the session's id: this is not a fix.
-        got["held_by"] = c.js(f"(() => ({{ target_rows: {FEED_LINES}.filter((l) => l.dataset.target).length, "
-                              f"lines: {FEED_LINES}.length, "
-                              f"steer_box: (() => {{ try {{ return !!{AREA}; }} catch (e) {{ return false; }} }})() }}))()")
+        got["held_before"], got["held_by"] = held_before, c.js(holds)
+        if click is not None:
+            got["click"] = click
         out[f"held_{case}"] = got
     c.js(f"(() => {{ const t = {AREA}; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); "
          "t.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()")

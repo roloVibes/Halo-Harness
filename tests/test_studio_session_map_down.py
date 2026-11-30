@@ -251,6 +251,11 @@ def test_feed_names_its_session_and_shows_its_lines_only(ctx: Ctx):
     ctx.check(f"the chip's room fits '12 other sessions running' as well as '1 other session running' (no re-wrap), got {w}",
               len(w) == 2 and w[0] > 0 and abs(w[0] - w[1]) < 1)
     hr, ht, hf = (_ran(ctx, got, k) for k in ("held_row", "held_typing", "held_freed"))
+    # 3.6.0.34 (the review's R34-S2, R34-N1): the click itself is checked, apart from what the page did afterwards. A
+    # second click is a finding with its record (where the row stood, what lay under the click), never passed over.
+    ck = hr.get("click") or {}
+    ctx.check(f"the row he clicked was not the Steer box's target before, and became it at his ONE click, got {ck}",
+              ck.get("marked_before") is False and ck.get("clicks") == 1 and ck.get("marked") is True and not ck.get("misses"))
     ctx.check(f"he clicked a row of A (the Steer box's target): a newer B does not take the page, got {hr}", hr.get("sid") == a)
     ctx.check(f"he is typing into the open Steer box: a newer B does not take the page, got {ht}", ht.get("sid") == a)
     ctx.check(f"the Steer box emptied: the next read follows B, got {hf}", hf.get("sid") == b)

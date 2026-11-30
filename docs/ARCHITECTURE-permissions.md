@@ -17,10 +17,13 @@ a command), and the paths it can see there (a redirect, the operands of a reader
 
 **What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
 your own rights: it can read and write wherever the operating system lets your user, start other programs and reach
-the network. A path inside a script the command runs, behind a variable, made only when the command runs, behind
-an interpreter's `-c` or `-e` (`python -c "..."`), or used by a program the command starts is not seen, so no path
-rule holds for it. A refused Edit therefore does not mean
-the file stayed as it was while commands may run: an allowed command can change it.
+the network. A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or
+used by a program the command starts is not seen, so no path rule holds for it. Nor does an Edit rule hold for a
+path the command writes that stands behind a variable or is made only when the command runs (`> $OUT/notes.txt`,
+`> $(...)`): Halo does not see it. (A reader is the other way round: with a Read path deny rule set, a command that
+reads a path Halo cannot work out, `cat $X/notes.txt`, is refused. `~`, `$HOME` and `$PWD` are filled in and
+checked.) A refused Edit therefore does not mean the file stayed as it was while commands may run: an allowed
+command can change it.
 
 **The words.** A mode, a rule, command consent, a working folder and a worktree are none of them isolation, a sandbox
 or a security boundary: they decide which tool calls Halo makes, not what an allowed command can reach. Separation

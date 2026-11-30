@@ -63,7 +63,7 @@ def _home_env() -> dict:
 # ---- the old raw tools: only with --old-tools ------------------------------------------------------------------------
 @test
 def test_serve_lists_the_curated_tool_subset(ctx: Ctx):
-    """`--old-tools` (deprecated, for this one release): the old curated subset, as release 2.0.1 gave it."""
+    """`--old-tools` (deprecated; still there): the old curated subset, as release 2.0.1 gave it."""
     with running_manager(_serve_config(REPO_DIR, "--old-tools")) as mgr:
         status = next(s for s in mgr.status() if s["name"] == "halo-serve")
         ctx.check(f"connected, got {status}", status["state"] == "connected")
@@ -139,8 +139,29 @@ def test_old_tools_say_on_every_start_that_they_go_and_why(ctx: Ctx):
     err = _stderr_of_a_start(cwd)
     ctx.check(f"the default start: no word of the old tools, got {err[-400:]!r}", "--old-tools" not in err)
     doc = " ".join((REPO_DIR / "docs" / "COMMANDS-mcp.md").read_text(encoding="utf-8").split())
-    ctx.check("COMMANDS-mcp.md names the option and its security limits in plain words",
-              "--old-tools" in doc and "no question from Halo" in doc and "with the next release" in doc)
+    ctx.check("COMMANDS-mcp.md names the option and its security limits in plain words, and no release for it to go",
+              "--old-tools" in doc and "no question from Halo" in doc
+              and "these tools will go in a later release (which one is not decided)" in doc
+              and "go with the next release" not in doc and "for this one release" not in doc)
+
+
+@test
+def test_no_place_says_the_old_tools_go_with_the_next_release(ctx: Ctx):
+    """3.6.0.34, the review of its own changes (finding R34-M1): the line printed on a start had been corrected, and
+    three other places still named "the next release" for these tools: the option's help text, the line
+    `python -m halo_harness.mcp.serve` prints, and docs/COMMANDS-mcp.md (checked just above). The tools were still
+    there in the next two releases; when they go is the owner's decision. Red on 4be6a42e: the help text and the
+    moved line said "gone in the next release" and "gone with the next release"."""
+    env = {**os.environ, "OLLAMA_HOST": "http://127.0.0.1:9", "HALO_NO_UPDATER": "1", "PYTHONIOENCODING": "utf-8"}
+    p = subprocess.run([sys.executable, "-m", "halo_harness", "mcp", "serve", "--help"], capture_output=True,
+                       cwd=str(REPO_DIR), env=env, timeout=120)
+    helped = " ".join(p.stdout.decode("utf-8", "replace").split())
+    ctx.check(f"--help: deprecated, to go in a later release, no release named; got {helped[-420:]!r}",
+              "--old-tools" in helped and "deprecated; will go in a later release" in helped
+              and "next release" not in helped)
+    from halo_harness.mcp.serve import MOVED_LINE
+    ctx.check(f"the line `python -m halo_harness.mcp.serve` prints: the same, got {MOVED_LINE!r}",
+              "deprecated; they will go in a later release" in MOVED_LINE and "next release" not in MOVED_LINE)
 
 
 @test

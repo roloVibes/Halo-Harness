@@ -950,7 +950,7 @@ def _cmd_serve(rest: list) -> int:
                                                  "to your own local models (docs/GUEST.md).")
     parser.add_argument("--cwd", default=None, help="the project folder (default: this folder)")
     parser.add_argument("--old-tools", action="store_true",
-                        help="deprecated, gone in the next release: the old raw tools (a shell and file writes with no "
+                        help="deprecated; will go in a later release: the old raw tools (a shell and file writes with no "
                              "question from Halo)")
     args = parser.parse_args(rest)
     cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd()

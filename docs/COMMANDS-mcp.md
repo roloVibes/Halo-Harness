@@ -127,8 +127,8 @@ mcp serve` (with the Claude Code plugin you need not: it starts this server
 itself). What a worker may do, the caps, what Studio shows and what a client
 without the plugin does not get: [GUEST.md](GUEST.md).
 
-`--old-tools` is deprecated, for this one release: these tools go with the
-next release, and every start says so in one line on stderr. It gives the old
+`--old-tools` is deprecated: these tools will go in a later release (which one
+is not decided), and every start says so in one line on stderr. It gives the old
 raw tools instead (Bash/PowerShell, Read, Write, Edit, Glob, Grep,
 NotebookEdit, TodoWrite, WebFetch). Their security limits, in plain words:
 they hand the client a shell and file writes with no question from Halo

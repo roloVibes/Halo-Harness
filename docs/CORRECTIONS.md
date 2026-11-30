@@ -217,9 +217,9 @@ release found these sentences. Each entry is dated 2026-11-30 and was corrected 
 
 - **`halo_harness/agent/subagent.py:1395`** and **`:1399`** (an Agent tool's result, printed)
   - Was: "(this sub-agent's isolated worktree has uncommitted changes and was kept at ..." and "(this sub-agent's
-    isolated worktree at {path} was kept -- its status could not be checked)"
+    isolated worktree at {wt_path} was kept -- its status could not be checked)"
   - Now: "(this sub-agent's own worktree has uncommitted changes and was kept at ..." and "(this sub-agent's own
-    worktree at {path} was kept -- its status could not be checked)"
+    worktree at {wt_path} was kept -- its status could not be checked)"
   - The evidence: a worktree is a second checkout, not isolation (`docs/ARCHITECTURE-permissions.md`).
   - Corrected 2026-11-30, in 3.6.0.34.
 - **`halo_harness/agent/subagent.py:432`** (a log line)
@@ -305,11 +305,18 @@ Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction 
 - **`docs/ARCHITECTURE-permissions.md:20-21`**
   - Was: "A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or used
     by a program the command starts is not seen, so no path rule holds for it."
-  - Now: "A path inside a script the command runs, behind a variable, made only when the command runs, behind an
-    interpreter's `-c` or `-e` (`python -c "..."`), or used by a program the command starts is not seen, so no path
-    rule holds for it."
-  - The evidence: Halo reads the paths in a command's own text; a variable's value and a path made while the command
-    runs are not in that text.
+  - Now: the sentence as it was, and after it: "Nor does an Edit rule hold for a path the command writes that
+    stands behind a variable or is made only when the command runs (`> $OUT/notes.txt`, `> $(...)`): Halo does not
+    see it. (A reader is the other way round: with a Read path deny rule set, a command that reads a path Halo
+    cannot work out, `cat $X/notes.txt`, is refused. `~`, `$HOME` and `$PWD` are filled in and checked.)"
+  - The first form of this entry (2026-11-30, in no release) put "behind a variable, made only when the command
+    runs," into the sentence's own list of paths that are not seen. That was wrong for a reader, and the review of
+    this release's changes found it.
+  - The evidence: the engine, asked for its decision (no command run). Under one Edit deny rule a redirect, `tee`,
+    `rm`, `Set-Content` and `Remove-Item` to a path behind a variable are allowed, and the same write is refused
+    when the path stands in the command's own text or under `$PWD`. Under one Read deny rule `cat` and
+    `Get-Content` of a path behind a variable are refused (`permissions.py`: `_bash_write_deny_hit`,
+    `_bash_unit_read_hit`; `tests/test_whatsnew.py`).
   - Corrected 2026-11-30, in 3.6.0.34.
 - **`docs/STUDIO-setup.md:116`**
   - Was: "config.json never holds a key: a key for an Ollama host, an endpoint or a local server goes to the env file
@@ -323,6 +330,35 @@ Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction 
   lines 111-112 there; the entry `docs/PLANNER.md:228-229` starts at line 227; the "Was" of
   `docs/MODELS-references.md:189-190` is quoted with its link to ROLES.md, and its "Now" in the page has none
   because bios are gone. Found by the independent readers of this release's candidate (2026-11-30).
+
+### Found by the review of this release's own changes
+
+One independent review read this release's changes before its tag. It found three more places that named "the next
+release" for `--old-tools`, the wrong first form of the entry for `docs/ARCHITECTURE-permissions.md:20-21` above, and
+two quotes in this list that were not word for word (the Agent tool's line, where `{path}` stood for `{wt_path}`; and
+the first form of the 3.6.0.33 entry for `docs/GUEST.md:6-8`): both quotes are set right in place.
+
+- **`halo_harness/mcp_cli.py:953`** (the option's `--help` text, printed)
+  - Was: "deprecated, gone in the next release: the old raw tools (a shell and file writes with no question from
+    Halo)"
+  - Now: "deprecated; will go in a later release: the old raw tools (a shell and file writes with no question from
+    Halo)"
+  - The evidence: the option is in the code of 3.6.0.33 and of 3.6.0.34; when it goes is not decided.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`halo_harness/mcp/serve.py:89-90`** (printed by `python -m halo_harness.mcp.serve`)
+  - Was: "the old raw tools start only with `halo mcp serve --old-tools` (deprecated, gone with the next release)"
+  - Now: "the old raw tools start only with `halo mcp serve --old-tools` (deprecated; they will go in a later
+    release)"
+  - The evidence: as for the `--help` text.
+  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/COMMANDS-mcp.md:130-131`**
+  - Was: "`--old-tools` is deprecated, for this one release: these tools go with the next release, and every start
+    says so in one line on stderr."
+  - Now: "`--old-tools` is deprecated: these tools will go in a later release (which one is not decided), and every
+    start says so in one line on stderr."
+  - The evidence: as for the `--help` text; the line a start prints was corrected in the entry for
+    `halo_harness/mcp_cli.py:938` above, and until this entry the page still said what that line no longer says.
+  - Corrected 2026-11-30, in 3.6.0.34.
 
 ## Corrected in 3.6.0.33 (2026-11-29)
 
@@ -522,9 +558,9 @@ a fake server or a fake client, and no real run of it is recorded for the releas
 - **`docs/GUEST.md:6-8`**
   - Was: "In **Companion Mode** another harness (Claude Code, or any program that speaks MCP) is the orchestrator and
     hands authorized, bounded work to Halo through Halo's MCP server, and Studio shows that work."
-  - In 3.6.0.33 (the first form of this entry): the sentence kept as it was, and after the paragraph's last
+  - In 3.6.0.33 (the first form of this entry, word for word): "Now: the same, and after the paragraph's last
     sentence: "Claude Code through the plugin was run for real on 3.6.0.30; other MCP clients are tested on stand-ins
-    only."
+    only.""
   - Now (2026-11-30, in 3.6.0.34): "(Claude Code, or another program that speaks MCP)" in place of "(Claude Code, or
     any program that speaks MCP)", and the added sentence stays: see the 3.6.0.34 section above.
   - The evidence: as for line 1.

@@ -23,7 +23,8 @@ more than was shown. No new capability, and no behaviour changed.
 - **Studio's refusal of the Pool preset as a role says what a pool is for** (one model too big for any one card),
   not that it serves one model across its members.
 - **`halo mcp serve --old-tools` no longer says its tools "go with the next release".** They were still there in
-  the next one. The line it prints on every start now says they will go in a later release.
+  the next one. The line it prints on every start, the option's `--help` text, the line
+  `python -m halo_harness.mcp.serve` prints and `docs/COMMANDS-mcp.md` now say they will go in a later release.
 
 ### Corrected in the README, the docs and the earlier notes
 
@@ -44,9 +45,10 @@ more than was shown. No new capability, and no behaviour changed.
 - **A narrowed tool list is a tool-level restriction, not isolation** (`docs/SUPERVISE.md`, "Isolated workers"; the
   heading and its anchor stay).
 - **Consent's list**: its path item says "a path Halo can read in the command's own text", and the items tested on
-  stand-ins name an agent's Write too. Each place that describes a rule, a mode or a pack's policy links to what
-  these rules decide and what they do not, and that page now also names a path behind a variable, or made only
-  when the command runs, among those no path rule holds for.
+  stand-ins name an agent's Write too. Eight places that describe a rule, a mode or a pack's policy now link to
+  what these rules decide and what they do not (other pages that name a mode or a rule have no such link). That
+  page now also says what holds for a path behind a variable or made only when the command runs: no Edit rule
+  holds for one a command writes; a command that reads one is refused when a Read path deny rule is set.
 - Under the 3.6.0.32 notes' `--old-tools` paragraph a dated correction says the option is still there and that
   when it goes is the project owner's decision. `docs/CORRECTIONS.md` lists every sentence: where it stood, what it
   said word for word, what it says now.
@@ -56,6 +58,13 @@ more than was shown. No new capability, and no behaviour changed.
 - Words only: no run of Halo was made for these corrections. The printed words are checked by tests on stand-ins,
   seen red on 3.6.0.33's words first. The other copies of each corrected sentence were found by searching for
   patterns: a sentence in words no pattern names can still be there.
+- The line `--worktree` prints when Halo cannot make the worktree was not run: only the function that words it is
+  tested. No model was run with the Agent tool's new words ("own worktree"), so whether a model reads them
+  differently is not known.
+- One independent review read these changes before the tag. It found three more places that named "the next
+  release" for `--old-tools`, and a sentence of this release's own about a path behind a variable that was wrong for
+  a reader; both are corrected above. What it did not look at stays unlooked at: no model run, and the browser
+  helper on Linux and macOS only through the suites.
 - No capability is called validated by this release.
 
 ## [3.6.0.33] - 2026-11-30
