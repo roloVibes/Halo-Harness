@@ -189,7 +189,7 @@ export function AgentGlance() {
   const text = outputOf(st.entries) || ref.a.last_text || "";
   return (
     <div className="glance fa-glance">
-      <div className="glance-kicker mono" title={endWords(ref.a) || undefined}>{(endHow(ref.a) || String(ref.a.state || "")).toUpperCase()} ·{agentCost(ref.s, ref.a.cost_usd, ref.a)}</div>
+      <div className="glance-kicker mono" title={endWords(ref.a) || undefined}>{(endHow(ref.a) || String(ref.a.state || "")).toUpperCase()} · {agentCost(ref.s, ref.a.cost_usd, ref.a)}</div>
       <div className="glance-text">{ref.a.name || ref.a.agent_id}</div>
       <div className="glance-hint mono">{nowText(ref.a)}</div>
       {text && <div className="fa-glance-text"><Typed text={short(text, 240)} live={isLive(ref.a)} /></div>}

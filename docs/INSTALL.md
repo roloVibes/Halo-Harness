@@ -44,7 +44,9 @@ steps by hand.
 installer offers to run `uv tool update-shell`, which appends a PATH line to
 your shell startup file (`~/.bashrc`, `~/.zshrc`, ...; on Windows it changes the
 user PATH). It asks first (auto-yes under `--yes`), lets uv print the file it
-changed, and `--dry-run` only prints the command. Pass `--no-modify-path`
+changed, and `--dry-run` only prints the command. With no terminal to ask in,
+`install-halo.sh` takes the answer as no: nothing is edited and the line to add
+yourself is printed. Pass `--no-modify-path`
 (`-NoModifyPath` on Windows) or set `HALO_NO_MODIFY_PATH=1` to leave your startup
 files alone and add `export PATH="$HOME/.local/bin:$PATH"` yourself.
 

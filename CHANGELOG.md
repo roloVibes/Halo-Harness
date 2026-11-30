@@ -55,28 +55,36 @@ two faults found by running Halo for real. No new capability.
 - **On Auto a workflow run that ran to its end is no longer called failed.** Its member in Agents -> 4 · Live and in
   Session's drawing said `failed` and its group counted `1 failed`, while the Feed said the run's end words. The
   member, its hover and its card now say the end words, the group counts it as `1 not a success`, and the line of
-  what it does now reads `ran to its end in` and its time. The drawer's Dismiss, the Agent panel's state, the
-  Activity log, the steer line and a run's box on a map of yours say the end words too.
+  what it does now reads `ran to its end in` and its time. While the pointer rests on the drawing the member keeps
+  its height and says how the run ended; it takes the whole end words when the pointer leaves. The drawer's
+  Dismiss, the Activity log, the steer line and a run's box on a map of yours say the end words too; the Agent
+  panel's state says how the run ended (the whole end words on hover).
 - **A step that was stopped reads `stopped`.** Its row in the workflow's box read `failed`, while the box's own
-  count, the Feed and the receipt said stopped. A step that failed still reads `failed`.
-- **A Try it that ran to its end is not called failed in Attention.** Its row said `Try it failed`; it now says
-  `Try it ran to its end, not a success`, with the reason under it as before. Halo's own journal line for a run
-  that was not a success says the run's end words too.
+  count, the Feed and the receipt said stopped. It is drawn in the colour of a step that ended, not of one not yet
+  reached. A step that failed still reads `failed`.
+- **A Try it is not called failed in Attention when its run did not fail.** Its row said `Try it failed` for a run
+  that ran to its end or was stopped at a cap; it now says how the run ended, as its end words do (`Try it ran to
+  its end, not a success`, `Try it stopped at a cap`), with the reason under it as before. Halo's own journal line
+  for a run that was not a success says the run's end words too.
 - **A planner press in the instant after a call ends is taken.** A call wrote its last line, the page showed it, and
   the plan was handed back a moment later: an answer or a Review sent in between was refused with "it is asking"
   though nothing was running. A person is rarely that fast; a script is, and one test failed that way once on
-  Linux. The press now waits for the hand-back, a second at most. While a call really runs it is refused at once.
+  Linux. The press now waits for the hand-back, a second at most. While a call really runs it is refused at once,
+  and so is a second press while the first is still being taken (a double press of Again starts one call). A press
+  that was waiting when Studio closed is refused and starts nothing.
 - **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
   answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
-  cost cap ended still says the cap, as before.
+  cost cap ended still says the cap, as before, whichever of the step's agents is listed first.
 - **The installer no longer lets uv's own installer edit your shell startup files.** On a machine with no `uv`,
-  Halo's installer installs it, and uv's own installer then added PATH lines to `~/.profile` and `~/.zshrc` (on
-  Windows, changed the user PATH) without asking, also under `--no-modify-path`, though Halo's installer says it
-  asks first. uv's installer is now run with its own switch that tells it to change nothing; the one change left is
-  Halo's own step, which asks. Found by running the documented line in a home that held nothing, on Linux; shown
-  fixed the same way (no startup file written). If an earlier install added those lines, they only put
-  `~/.local/bin` on your PATH. With no terminal to ask in, the installer's question is now answered no quietly; it
-  used to end with a line about `/dev/tty`.
+  Halo's installer installs it, and uv's own installer then added PATH lines to `~/.profile` and `~/.zshrc`
+  without asking, also under `--no-modify-path`, though Halo's installer says it asks first (on Windows its text
+  says it changes the user PATH). uv's installer is now run with its own switches that tell it to change nothing;
+  the one change left is Halo's own step, which asks. On Windows the value those switches had in your session is
+  put back afterwards. On Linux the fault was seen, and the patched script was shown, in a home made from nothing
+  with no terminal, to leave no startup file. The Windows script got the same switch by reading it; it was not run.
+  The documented one-line installer itself was not run from nothing for this release. If an earlier install added
+  those lines, they only put `~/.local/bin` on your PATH. With no terminal to ask in, the installer's question is
+  now answered no quietly; it used to end with a line about `/dev/tty`.
 - **A usage error of `halo workflows run` or `try` exits 1** (it could not start). It gave 2, the code of a run that
   ran to its end with its task not met.
 - The exit codes of `halo workflows run` are written in one place and printed and documented from it, word for word,
@@ -109,8 +117,9 @@ two faults found by running Halo for real. No new capability.
   tag, after it, against conditions written down before any of them.
 - The new words of a run's end were built and tested with stand-ins, and the pictures of the Feed and of Live in the
   making were of rows put into a session. Late in the making a few real runs on one cheap cloud model were made on
-  this code to try the tooling that will collect the evidence: they found the three faults fixed just above (the
-  member on Auto, the stopped step, the Try it row). They are not validation and nothing here rests on them.
+  this code to try the tooling that will collect the evidence: they found two of the faults fixed just above (the
+  member on Auto, the stopped step); the Try it row was found by reading the code while fixing them. They are not
+  validation and nothing here rests on them.
 - The Ctrl+C tests and the Tab/Enter check used a real terminal on Windows and on Linux, with a stand-in model.
   Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a run, before its
   session exists, is tested only at its guard.

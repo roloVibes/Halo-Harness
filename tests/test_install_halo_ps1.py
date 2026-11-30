@@ -83,21 +83,46 @@ def test_install_halo_ps1_dry_run_clone_path_never_touches_the_filesystem(ctx: C
 
 @test
 def test_install_halo_ps1_installs_uv_without_letting_it_edit_the_user_path(ctx: Ctx):
-    """3.6.0.33 (found on Linux by the documented line in a home that held nothing; the Windows script had the same
-    gap): with no uv on the machine, uv's own installer changes the user PATH without asking, though this script says
-    it asks first and that -NoModifyPath changes nothing. uv's installer is now run with its own switch
-    (UV_NO_MODIFY_PATH = 1), put back afterwards. Read from the script's text: a test must not run uv's installer.
-    Red on v3.6.0.32: the switch is nowhere in the script."""
+    """3.6.0.33 (the fault seen on Linux, with the Linux script, in a home made from nothing; the Windows script was
+    given the same switch by reading, it was not run): with no uv on the machine, uv's own installer edits the user
+    PATH without asking, though this script says it asks first. uv's installer is run with every name the pinned
+    install.ps1 reads to leave the user PATH alone (UV_NO_MODIFY_PATH, INSTALLER_NO_MODIFY_PATH), each set to 1.
+    Rewritten to the truth (R2-S9, R2-N2): under the documented `irm ... | iex` this script runs in the person's own
+    session, so the value each name had before is PUT BACK afterwards (it was removed). The wrapper (WithoutPathEdits)
+    is run here in real PowerShell with a stand-in for uv's installer (a Python child that prints what it was given):
+    never uv's installer itself. Red on 6dfbdb93: there is no wrapper; one name; the person's value was removed."""
     text = SCRIPT.read_text(encoding="utf-8")
     start = text.find('Say "uv not found: installing it')
     end = text.find("uv still not on PATH", start)
     block = text[start:end] if start >= 0 and end > start else ""
     ctx.check("the block that installs uv is found", bool(block) and "install.ps1 | iex" in block)
-    at_set, at_run = block.find("$env:UV_NO_MODIFY_PATH = "), block.find("install.ps1 | iex")
-    ctx.check(f"UV_NO_MODIFY_PATH is set to 1 before uv's installer runs, got {block!r}",
-              0 <= at_set < at_run and '$env:UV_NO_MODIFY_PATH = "1"' in block)
-    ctx.check("and it is taken back after, so nothing later inherits it",
-              block.find("Remove-Item Env:UV_NO_MODIFY_PATH") > at_run)
+    ctx.check(f"uv's installer runs inside the wrapper, and no name is removed outright, got {block!r}",
+              "WithoutPathEdits { powershell -ExecutionPolicy ByPass -Command \"irm https://astral.sh/uv/" in block
+              and "Remove-Item Env:UV_NO_MODIFY_PATH" not in text and "Remove-Item Env:INSTALLER_NO_MODIFY_PATH" not in text)
+    at = text.find("function WithoutPathEdits")
+    fn = text[at:text.find("\n}\n", at) + 3] if at >= 0 else ""
+    ctx.check("the wrapper is found", fn.startswith("function WithoutPathEdits") and fn.endswith("}\n"))
+    if sys.platform != "win32" and not shutil.which("pwsh"):
+        raise SkipTest("no PowerShell to run the wrapper in")
+    exe = _require_powershell()
+    scratch = Path(tempfile.mkdtemp(prefix="install-halo-ps1-path-"))
+    try:
+        child = f"& '{sys.executable}' -c \"import os; print('child', *(os.environ.get(n, '-') for n in " \
+                f"('UV_NO_MODIFY_PATH', 'INSTALLER_NO_MODIFY_PATH')))\""
+        show = "Write-Output ('after ' + $(if ($null -eq $env:UV_NO_MODIFY_PATH) {'-'} else {$env:UV_NO_MODIFY_PATH}) + ' ' + " \
+               "$(if ($null -eq $env:INSTALLER_NO_MODIFY_PATH) {'-'} else {$env:INSTALLER_NO_MODIFY_PATH}))"
+        probe = scratch / "probe.ps1"
+        probe.write_text("$env:UV_NO_MODIFY_PATH = 'mine'\nRemove-Item Env:INSTALLER_NO_MODIFY_PATH -ErrorAction "
+                         f"SilentlyContinue\n{fn}\nWithoutPathEdits {{ {child} }}\n{show}\n"
+                         f"try {{ WithoutPathEdits {{ throw 'the installer failed' }} }} catch {{ }}\n{show}\n", encoding="utf-8")
+        r = subprocess.run([exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(probe)], capture_output=True,
+                           text=True, timeout=120)
+        lines = [x.strip() for x in r.stdout.splitlines() if x.strip()]
+        ctx.check(f"uv's installer is given both names as 1; the person's own value is put back and an unset name stays "
+                  f"unset, also when the installer fails, got {lines} {r.stderr[-400:]!r}",
+                  lines == ["child 1 1", "after mine -", "after mine -"])
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 @test

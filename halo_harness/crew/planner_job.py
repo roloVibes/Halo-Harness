@@ -33,6 +33,7 @@ class Turn:
         self.path = path
         self.stop = threading.Event()
         self.done = threading.Event()
+        self.ended = threading.Event()  # 3.6.0.33: set just before the turn's last line (`_last`); claim_soon reads it
         self.why = "stop"
 
 
@@ -56,21 +57,22 @@ SOON_S = 1.0
 def claim_soon(w: dict, name: str, wait_s: float = SOON_S) -> Optional[Turn]:
     """3.6.0.33: claim(), for a press. A call writes its last line (the view shows it) and gives the turn back a moment
     later (`_turn`: say, then release): a press that arrives in between found the turn held and was refused, though no
-    call was running any more. When the turn is held and the record no longer says a call is running, wait for it to
-    come back (at most `wait_s`), then claim. While a call really runs (the record says asking) nothing waits: None."""
+    call was running any more. When the held turn has said, or is saying, its last line (`ended`), wait for it to
+    come back (at most `wait_s`), then claim. Any other held turn (a call that really runs, or another press between
+    its own claim and its line) is refused at once: None, and nothing waits. A turn Studio's end stopped (`why`
+    closed) is never followed by a fresh one: None."""
     turn = claim(w, name)
     if turn is not None:
         return turn
-    path = plan_store.journal(w, name)
     with _LOCK:
-        held = RUNNING.get(str(path))
-    if held is not None:
-        try:
-            if planner.replay(plan_store.read(path))["state"] == "asking":
-                return None
-        except Exception:
-            return None
-        held.done.wait(wait_s)
+        held = RUNNING.get(str(plan_store.journal(w, name)))
+    if held is None:
+        return claim(w, name)
+    if not held.ended.is_set() or held.why == "closed":
+        return None
+    held.done.wait(wait_s)
+    if held.why == "closed":
+        return None
     return claim(w, name)
 
 
@@ -107,6 +109,12 @@ def run(turn: Turn, w: dict, name: str, cwd, state_dir, publish=None) -> None:
                      daemon=True).start()
 
 
+def _last(turn: Turn, w, name, entry: dict, publish) -> dict:
+    """The turn's last line: `ended` is set just before it is said, so a press from then on waits for the hand-back."""
+    turn.ended.set()
+    return say(w, name, entry, publish)
+
+
 def _turn(turn: Turn, w, name, cwd, state_dir, publish) -> None:
     try:
         st = planner.replay(plan_store.read(turn.path))
@@ -114,37 +122,37 @@ def _turn(turn: Turn, w, name, cwd, state_dir, publish) -> None:
             from halo_harness.crew import plan_review
             entry = plan_review.turn(turn, st, w, name, cwd, state_dir, keep=planner._unanswered(st))  # noqa: SLF001
             if entry is not None and _owns(turn):
-                say(w, name, entry, publish)
+                _last(turn, w, name, entry, publish)
             return
         finish = (st.get("turn") or {}).get("kind") == "finish"
         model, user = st["model"], planner.record(st)
         text = planner.SYSTEM + user
         f = planner_window.facts(model, state_dir, cwd, system=planner.SYSTEM, user=user, max_tokens=planner.MAX_TOKENS)
         if f is not None and not planner_window.fits(f, text):  # never a cut record: nothing is sent
-            say(w, name, planner.final_without_call(st, W.WHY_WINDOW) if finish else
-                {"e": "stopped", "why": "window", "line": W.RECORD_TOO_BIG.format(window=f.get("window") or 0)}, publish)
+            _last(turn, w, name, planner.final_without_call(st, W.WHY_WINDOW) if finish else
+                  {"e": "stopped", "why": "window", "line": W.RECORD_TOO_BIG.format(window=f.get("window") or 0)}, publish)
             return
         spend = planner_cap.path_of(w, name)
         est = planner_cap.estimate(model, planner_window.tokens(text))
         capped = planner_cap.cap_line(spend, est["usd"])
         if capped:
-            say(w, name, planner.final_without_call(st, W.WHY_CAP) if finish else
-                {"e": "stopped", "why": "cap", "line": capped}, publish)
+            _last(turn, w, name, planner.final_without_call(st, W.WHY_CAP) if finish else
+                  {"e": "stopped", "why": "cap", "line": capped}, publish)
             return
         got = _call(turn, model, user, spend, est["usd"], state_dir, cwd)
         if not _owns(turn):  # the plan's turn is no longer this one (its Studio's record of it is gone): write nothing
             return
         if turn.stop.is_set():
-            say(w, name, {"e": "stopped", "why": turn.why, "line": W.CLOSED if turn.why == "closed" else W.STOPPED},
-                publish)
+            _last(turn, w, name, {"e": "stopped", "why": turn.why, "line": W.CLOSED if turn.why == "closed" else W.STOPPED},
+                  publish)
         elif "error" in got:
-            say(w, name, {"e": "stopped", "why": "failed", "line": W.FAILED.format(error=got["error"])}, publish)
+            _last(turn, w, name, {"e": "stopped", "why": "failed", "line": W.FAILED.format(error=got["error"])}, publish)
         else:
-            say(w, name, planner.take(st, got.get("text")), publish)
+            _last(turn, w, name, planner.take(st, got.get("text")), publish)
     except Exception as e:  # the record stays whole: the turn says it ended, Ask again is the way on
         try:
-            say(w, name, {"e": "stopped", "why": "failed", "line": W.FAILED.format(error=f"{type(e).__name__}: {e}"[:200])},
-                publish)
+            _last(turn, w, name, {"e": "stopped", "why": "failed",
+                                  "line": W.FAILED.format(error=f"{type(e).__name__}: {e}"[:200])}, publish)
         except Exception:
             pass
     finally:

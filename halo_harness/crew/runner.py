@@ -172,6 +172,8 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             if failed:
                 rec["state"] = "failed"
                 n, c = failed[0]
+                if getattr(backend, "_capped", False):  # R2-S7: its watcher cut the calls: the line says the cap's call
+                    n, c = next(((n2, c2) for n2, c2 in failed if (c2.error or "").startswith("stopped at the cap")), (n, c))
                 return _end("failed", f"step {i} ({step.get('name')}): {n} failed: {c.error or 'no reply'}", started, say, hand or carry)
             if most == 1 and not isinstance(step.get("repeat"), dict):
                 break

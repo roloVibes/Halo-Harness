@@ -5,6 +5,7 @@
 // (main on Auto). Pure: no React, no DOM, no store, no clock of its own (tests/test_map_groups.py runs it in node).
 // STATE_WORDS lives here (LitBits.tsx re-exports it) so the words of a box's state are written once.
 import { whyOf } from "../live/groups";
+import { howOf } from "../live/nowWords";
 import type { BoxState } from "./overlay";
 import type { AutoGroup, Member } from "./overlayGroups";
 import { waitWhat } from "./truth";
@@ -79,6 +80,9 @@ export const memberLine = (m: Member): string => (m.description ? `${m.who} · G
 export const memberWord = (m: Member): string =>
   m.end || (m.raw === "queued" ? "queued" : m.raw === "stopped" ? "stopped" : STATE_WORDS[m.state]);
 export const memberState = (m: Member): string => (m.model ? `${m.model} · ${memberWord(m)}` : memberWord(m));
+/** R2-S4: a run's member's short state line, "{model} · {how it ended}" (the end words' first part), while the drawing
+ *  is held and the whole words do not fit its rows (nowRoom.ts stateFit). */
+export const memberShort = (m: Member): string => (m.model ? `${m.model} · ${howOf(m.end || "")}` : howOf(m.end || ""));
 /** B2 a child of a child's third line: its parent member's who and description. */
 export const startedBy = (who: string, task: string): string => `started by ${who}: ${task}`;
 export const moreMembers = (n: number): string => `+${n} more`;

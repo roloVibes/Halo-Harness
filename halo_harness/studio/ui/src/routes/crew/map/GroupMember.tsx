@@ -5,13 +5,15 @@
 // step-in card on it (stepInTarget.ts, the same why line). [Save as an agent] only on a member no saved agent is.
 // 3.6.0.13 L2a L2b: under those lines, what it does NOW in words (nowLine.ts; `data-now` its colour, live-now.css), in
 // rows held from the first draw (nowRoom.ts: two, one growth when the drawing is not held, else "a tool · {s}"); the
-// state line holds the rows of its longest words too, so the member keeps its height but for NOW's one growth.
+// state line holds the rows of its longest words too, so the member keeps its height but for NOW's one growth and, for
+// a run's member, its state line's one growth at its run's end (nowRoom.ts stateFit: never while the drawing is held;
+// then "{model} · {how it ended}", the whole end words in the hover).
 import { useContext, useRef, type MouseEvent } from "react";
 import { useHover } from "../../../lib/hover/useHover";
 import { g4Lines, memberLine, memberState, thirdLine } from "./groupWords";
 import { saveAsAgent } from "./LitBits";
 import { nowWords } from "./nowLine";
-import { heldRows, nowFit, stateRows, type Kept } from "./nowRoom";
+import { heldRows, nowFit, stateFit, stateRows, type Kept } from "./nowRoom";
 import { RunCtx, useNowOf } from "./runParts";
 import type { AutoGroup, Member } from "./overlayGroups";
 import type { Hit } from "./stepInTarget";
@@ -22,8 +24,12 @@ export function GroupMember({ g, m, sid, width, now, pick, sel, hidden }: Props)
   const text = width - 20; // its border (1, left 3) and padding (8 + 8): styles/map-down.css .mp-member
   const nw = useNowOf(m.aid, m.raw, m.started, m.ended, m.life); // 3.6.0.33 S3: a run's ended node follows its run
   const kept = useRef<Kept>({ rows: heldRows(text), grown: false }); // kept for the helper's life, never shrinks
-  const fit = nowFit(nw, text, kept.current, !!useContext(RunCtx)?.held);
+  const held = !!useContext(RunCtx)?.held;
+  const fit = nowFit(nw, text, kept.current, held);
   kept.current = fit.kept;
+  const sk = useRef<Kept>({ rows: stateRows(m.model, text), grown: false }); // R2-S4: the state line's, never shrinks
+  const sf = stateFit(m, text, sk.current, held);
+  sk.current = sf.kept;
   const hv = useHover("map", `${sid}:${m.aid}`, () => (
     <div className="mp-hover" data-testid="session-map-hover">
       {g4Lines(m, now, nowWords(nw)).map((x, i) => (
@@ -41,7 +47,7 @@ export function GroupMember({ g, m, sid, width, now, pick, sel, hidden }: Props)
     <div className="mp-member" data-member={m.aid} data-state={m.state} data-raw={m.raw} data-selected={sel ? "" : undefined} hidden={hidden}
          style={{ width }} {...hv.props} onClick={click} title={hv.titles ? `${memberLine(m)}: ${memberState(m)}` : undefined}>
       <span className="mp-member-line" data-testid="map-member-line">{memberLine(m)}</span>
-      <span className="mp-member-state mono" data-testid="map-member-state" style={{ minHeight: stateRows(m.model, text) * 17 }}>{memberState(m)}</span>
+      <span className="mp-member-state mono" data-testid="map-member-state" style={{ minHeight: sf.rows * 17 }}>{sf.text}</span>
       {third && <span className="mp-member-by" data-testid="map-member-by">{third}</span>}
       <span className="mp-member-now mono" data-testid="map-member-now" data-now={nw.kind} style={{ minHeight: fit.rows * 17 }}>
         {fit.text}{fit.secs && <span className="mp-clock-secs">{fit.secs}</span>}

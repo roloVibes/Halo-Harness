@@ -311,9 +311,17 @@ console.log(JSON.stringify(out));""" % (T0 + 60)
     ctx.check(f"a step that failed still says failed, got {got.get('failed')}", got.get("failed") == {"group": bad, "block": bad})
     ctx.check(f"a step with a stopped row and a failed row says failed, got {got.get('a_failed_row_too')}",
               got.get("a_failed_row_too") == {"group": bad, "block": bad})
-    ctx.check("the step's word is drawn as it is (truthBits stepRow) and a stopped step keeps the plain text colour",
+    # Rewritten to the truth (R2-N1): "no rule" was taken for the plain colour, but a step's base colour is --muted, the
+    # colour of a step not yet reached. A stopped step is drawn as an ended step: the colour a done step has (--text), in
+    # both places a step's colour is set (a workflow's block, a group's steps); no new colour.
+    css = (SRC / "styles/map-down.css").read_text(encoding="utf-8")
+    rules = [r for r in css.split("}") if "data-state=stopped]" in r and ".mp-step" in r]
+    ctx.check(f"the step's word is drawn as it is (truthBits stepRow) and a stopped step takes a done step's colour "
+              f"(--text) where a block's and a group's steps are coloured, got {[r.strip()[:160] for r in rules]}",
               "state].filter(Boolean).join" in (SRC / MODS["tb"]).read_text(encoding="utf-8")
-              and "data-state=stopped" not in (SRC / "styles/map-down.css").read_text(encoding="utf-8"))
+              and len(rules) == 2 and all("color: var(--text)" in r and "data-state=done]" in r for r in rules)
+              and any(".mp-block .mp-step[data-state=stopped]" in r for r in rules)
+              and any(".mp-group-steps .mp-step[data-state=stopped]" in r for r in rules))
 
 
 @test
@@ -594,6 +602,73 @@ console.log(JSON.stringify(out));"""
     step_in = (SRC / "routes/crew/map/StepIn.tsx").read_text(encoding="utf-8")
     ctx.check("S3 a member's NOW (and the card's) is read with its run's lifecycle",
               "useNowOf(m.aid, m.raw, m.started, m.ended, m.life)" in member and "endLife(a)" in step_in)
+
+
+RUN_END_D = "stopped at a cap · task: not known · verified: none · not a success"
+
+
+@test
+def test_a_runs_member_keeps_its_state_rows_when_its_run_ends(ctx: Ctx):
+    """3.6.0.33 R2-S4 (the review's probe p2): a run's member said its state word in the rows its state line holds from
+    the first draw (nowRoom.ts stateRows); at its run's end it says the end words, which need up to five rows at Auto's
+    member widths. In NOW's form (a held form, one growth): the line keeps the rows it had (never shrinking); when the
+    whole words need more and the drawing is not held it grows once to hold them; while held and they do not fit it says
+    `{model} · {how it ended}` (the end words' first part; the model left out when there is none) in the rows it had,
+    and takes the whole words when the hold ends. A member that is not a run's node keeps every word and row."""
+    rows = [MAIN, _run_node("sq-b", 1, "failed", "done", False, RUN_END_B),
+            _run_node("sq-a", 2, "done", "done", True, RUN_END_A, n=3),
+            _run_node("sq-c", 3, "failed", "failed", False, RUN_END_C, n=4),
+            _run_node("sq-m", 4, "failed", "capped", False, RUN_END_D, n=5, model="kimi-k3"),
+            kid("k9", 5, step="1", task="look", key="task:look", n=6, desc="look", name="coder", state="failed", model="kimi-k3")]
+    js = """const gs = M.og.autoGroups(D.rows, {});
+const out = [];
+for (const block of [260, 320, 420, 560]) {
+  const text = M.lit.groupBox(block).member - 20;
+  for (const g of gs) for (const m of g.members) {
+    const start = {rows: M.room.stateRows(m.model, text), grown: false};
+    const held = M.room.stateFit(m, text, start, true);
+    const free = M.room.stateFit(m, text, start, false);
+    const back = M.room.stateFit(m, text, held.kept, false);
+    const again = M.room.stateFit(m, text, back.kept, true);
+    out.push({block, who: m.aid, start: start.rows, need: M.room.wrapRows(M.gw.memberState(m), text),
+              whole: M.gw.memberState(m), held: [held.text, held.rows, M.room.wrapRows(held.text, text)],
+              free: [free.text, free.rows], back: [back.text, back.rows, back.kept.grown], again: [again.text, again.rows]});
+  }
+}
+console.log(JSON.stringify(out));"""
+    got = _run(["og", "gw", "room", "lit"], js, {"rows": rows})
+    got = got if isinstance(got, list) else []
+    short = {"sq-b": "ran to its end", "sq-a": "ran to its end", "sq-c": "failed", "sq-m": "kimi-k3 · stopped at a cap"}
+    ctx.check(f"every member at every width was read, got {len(got)}", len(got) == 20)
+    ctx.check(f"the probe's case: at every width the long end words need more rows than the line holds, got "
+              f"{[(r['block'], r['start'], r['need']) for r in got if r['who'] == 'sq-b']}",
+              all(r["need"] > r["start"] for r in got if r["who"] == "sq-b"))
+    for r in got:
+        who, start, need, whole = r["who"], r["start"], r["need"], r["whole"]
+        if who == "k9":
+            ctx.check(f"a member that is not a run's node keeps its words and rows held or not, got {r}",
+                      [r["held"][:2], r["free"], r["back"][:2], r["again"]] == [[whole, start]] * 4)
+            continue
+        fits = need <= start
+        # where "{model} · {how it ended}" would itself take a row more ("stopped at a cap" is two characters longer
+        # than "waiting on you"), the model is left out too: the line never grows while held
+        say = short[who] if who != "sq-m" or r["block"] != 420 else "stopped at a cap"
+        ctx.check(f"{who} at {r['block']}: held, it keeps its rows and says the short form when the words do not fit, "
+                  f"got {r['held']} (start {start}, need {need})",
+                  r["held"][1] == start and r["held"][0] == (whole if fits else say) and r["held"][2] <= start)
+        ctx.check(f"{who} at {r['block']}: not held, the whole words, grown once to hold them, got {r['free']}",
+                  r["free"] == [whole, max(start, need)])
+        ctx.check(f"{who} at {r['block']}: the hold ends: the whole words, its one growth, got {r['back']}",
+                  r["back"] == [whole, max(start, need), not fits])
+        ctx.check(f"{who} at {r['block']}: held again later: the whole words in the rows it grew to, got {r['again']}",
+                  r["again"] == [whole, max(start, need)])
+    member = (SRC / "routes/crew/map/GroupMember.tsx").read_text(encoding="utf-8")
+    room = (SRC / MODS["room"]).read_text(encoding="utf-8")
+    ctx.check("the member draws its state line from stateFit with a kept ref started at stateRows, and the two headers "
+              "say so",
+              "stateFit(m, text, sk.current, held)" in member and "useRef<Kept>({ rows: stateRows(m.model, text), grown: false })"
+              in member and "minHeight: sf.rows * 17" in member and "the member keeps its height but for NOW's one growth."
+              not in member and "a run's member" in member and "a run's member" in room)
 
 
 @test

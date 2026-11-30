@@ -323,6 +323,9 @@ console.log(JSON.stringify({{helpers: ov.helpers.map((h) => [h.aid, h.state, h.e
             "crew/map/Feed.tsx": ["said: endWords(a.row) || undefined"]}
     for p, needles in want.items():
         ctx.check(f"{p} says a run's node's end words where it said its state word", all(n in src[p] for n in needles))
+    # R2-S5: the glance's kicker keeps its separator's space on both sides for every agent ("RUNNING · $0.0100")
+    ctx.check("the glance's kicker reads '{STATE} · {cost}', a space on both sides of the separator",
+              ".toUpperCase()} · {agentCost(ref.s, ref.a.cost_usd, ref.a)}</div>" in src["fleet/Agent.tsx"])
 
 
 @test

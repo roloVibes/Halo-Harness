@@ -164,6 +164,33 @@ def test_a_release_refreshes_the_packaged_copy(ctx: Ctx):
               "## [9.1.0] - 2026-03-03" in data and data.index("9.1.0") < data.index("9.0.1"))
 
 
+@test
+def test_the_notes_of_3_6_0_33_say_who_found_what_and_what_was_shown(ctx: Ctx):
+    """3.6.0.33, the second review (R2-M1, R2-N4, R2-S9): the release's notes say no more than was shown. The real runs
+    found two faults (the member on Auto, the stopped step); the Try it row was found by reading the code. The Agent
+    panel's state says how the run ended, the whole end words on hover. The installer: on Linux the fault was seen and
+    the patched script shown, in a home made from nothing with no terminal, to leave no startup file; the Windows
+    script got the same switch by reading, not by a run; the documented one-line installer was not run from nothing.
+    Lines of the section at most 118 characters. Red on 6dfbdb93: "found the three faults"."""
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at = text.find("## [3.6.0.33]")
+    sec = text[at:text.find("\n## [", at + 1)] if at >= 0 else ""
+    flat = " ".join(sec.split())
+    ctx.check("the section is found", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    ctx.check("the real runs found two faults; the Try it row was found by reading the code",
+              "they found two of the faults fixed just above (the member on Auto, the stopped step); the Try it row was "
+              "found by reading the code while fixing them." in flat and "three faults" not in flat)
+    ctx.check("the Agent panel's state says how the run ended, the whole end words on hover",
+              "the Agent panel's state says how the run ended (the whole end words on hover)" in flat)
+    ctx.check("the installer note says what was shown and what was not",
+              "On Linux the fault was seen, and the patched script was shown, in a home made from nothing with no "
+              "terminal, to leave no startup file." in flat
+              and "The Windows script got the same switch by reading it; it was not run." in flat
+              and "The documented one-line installer itself was not run from nothing for this release." in flat
+              and "Found by running the documented line" not in flat)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

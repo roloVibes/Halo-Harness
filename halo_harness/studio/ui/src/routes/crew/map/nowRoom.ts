@@ -2,11 +2,15 @@
 // the box ONCE, when the drawing is not held (hold.ts), and it keeps that height for the helper's life (main's: the
 // session's); while held, and for later words needing more than it has, NOW reads the held form "a tool · {s}" (one row)
 // and the whole words go to the hover at once. The state line "{model} · {state}" holds the rows of its longest words
-// ("waiting on you") from the first draw too, so a member never grows when it starts waiting. Text is 12 px mono: 7.2 px a
-// character; the seconds sit in their 10ch slot. Pure: no React, no DOM (tests/test_map_groups.py runs it in node).
+// ("waiting on you") from the first draw too, so a member never grows when it starts waiting. 3.6.0.33 R2-S4:
+// a run's member says its run's end words at its run's end (`stateFit`, NOW's form): it keeps the rows its state line
+// had, grows ONCE to hold the whole words when the drawing is not held, and while held reads "{model} · {how it ended}".
+// Text is 12 px mono: 7.2 px a character; the seconds sit in their 10ch slot. Pure: no React, no DOM
+// (tests/test_map_groups.py runs it in node).
+import { howOf } from "../live/nowWords";
 import { WAIT_WORD } from "../live/waits";
-import { countParts, doneLine, STATE_WORDS } from "./groupWords";
-import type { AutoGroup } from "./overlayGroups";
+import { countParts, doneLine, memberShort, memberState, STATE_WORDS } from "./groupWords";
+import type { AutoGroup, Member } from "./overlayGroups";
 import { waitWhat } from "./truth";
 import { toolClock, waitClock } from "./truthBits";
 
@@ -65,4 +69,17 @@ export function nowFit(now: { text: string; secs: string }, width: number, kept:
   if (!held && !k.grown) return { text: now.text, secs: now.secs, rows: need, kept: { rows: need, grown: true } };
   const text = toolClock(WAIT_WORD.tool, "");
   return { text: now.secs ? text : text.replace(/ · $/, ""), secs: now.secs, rows: k.rows, kept: k };
+}
+
+/** R2-S4: member `m`'s state line in a text `width` with its kept rows (started at stateRows, never shrinking), `held`
+ *  while the drawing is held. A member that is not a run's node: its words in stateRows, as before. */
+export function stateFit(m: Member, width: number, kept: Kept, held: boolean): { text: string; rows: number; kept: Kept } {
+  const whole = memberState(m), base = stateRows(m.model, width);
+  if (!m.end) return { text: whole, rows: base, kept };
+  const k: Kept = { rows: Math.max(kept.rows, base), grown: kept.grown };
+  const need = wrapRows(whole, width);
+  if (need <= k.rows) return { text: whole, rows: k.rows, kept: k };
+  if (!held && !k.grown) return { text: whole, rows: need, kept: { rows: need, grown: true } };
+  const short = memberShort(m); // its model left out too when even that would take a row more than it has
+  return { text: wrapRows(short, width) <= k.rows ? short : howOf(m.end), rows: k.rows, kept: k };
 }

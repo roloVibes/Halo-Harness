@@ -1351,6 +1351,154 @@ def test_a_press_right_after_a_calls_last_line_is_taken(ctx: Ctx):
         finally:
             gate.set()
         _settled(rig, v["name"])
+    # R2-S1, R2-S3: the moment between a press's own claim and its line is not the hand-back moment. A second press
+    # then is refused at once and never waits: a double press of Again starts one call (A), and a press while the
+    # first press's call really runs waits for nothing (B). The first press is held in that moment until the second
+    # press was answered or began to wait for the turn: no clock decides it.
+    from halo_harness.crew import plan_store
+
+    def two_presses(rig, path, body, kind):
+        real_say = planner_job.say
+        in_say, either, go, waited = (threading.Event() for _ in range(4))
+        got: dict = {}
+
+        class Seen(threading.Event):
+            def wait(self, timeout=None):
+                waited.set()
+                either.set()
+                return super().wait(timeout)
+
+        def say(w, n, entry, publish=None):
+            if entry.get("e") == kind and not in_say.is_set():
+                for t in list(planner_job.RUNNING.values()):
+                    t.done = Seen()  # a press that waits for this turn to come back is seen waiting
+                in_say.set()
+                go.wait(30)
+            return real_say(w, n, entry, publish)
+
+        def press(k):
+            got[k] = rig.api("POST", path, body)
+            if k == "second":
+                either.set()
+        planner_job.say = say
+        try:
+            first = threading.Thread(target=press, args=("first",))
+            first.start()
+            in_say.wait(30)
+            second = threading.Thread(target=press, args=("second",))
+            second.start()
+            either.wait(30)
+            go.set()
+            first.join(30)
+            second.join(30)
+        finally:
+            planner_job.say = real_say
+            go.set()
+        return got.get("first") or (None, {}), got.get("second") or (None, {}), waited.is_set()
+
+    def ended(rig, name):
+        w = plan_store.where(rig.proj, rig.state)
+        _settled(rig, name)
+        end = time.monotonic() + 30
+        while planner_job.running(w, name) and time.monotonic() < end:
+            time.sleep(0.02)
+        return [e.get("e") for e in plan_store.read(plan_store.journal(w, name))]
+    refused = W.E_NOT_ANSWERING.format(state="asking")
+    with CrewRig() as rig:  # A: two Again presses on a stopped plan; the first call ends fast (junk -> stopped)
+        rig.studio()
+        fake = _plan_rig(rig, Fake(shape="junk"))
+        _st, v = _start(rig, depth="quick")
+        name = v["name"]
+        ended(rig, name)
+        n0 = len(fake.calls)
+        (s1, b1), (s2, b2), waited = two_presses(rig, f"planner/plan/{name}/again", {}, "again")
+        lines = ended(rig, name)
+        ctx.check(f"A: a second Again in the first press's own moment is refused at once and starts no call, got "
+                  f"{s1} {s2} {b2.get('error')!r} waited={waited} calls={len(fake.calls) - n0} {lines}",
+                  s1 == 200 and s2 == 409 and b2.get("error") == refused and not waited
+                  and len(fake.calls) - n0 == 1 and lines == ["start", "stopped", "again", "stopped"])
+    gate = threading.Event()
+    with CrewRig() as rig:  # B: two answer presses; the first press's call really runs (the stand-in holds it open)
+        rig.studio()
+        _plan_rig(rig)
+        _st, v = _start(rig, depth="quick")
+        name = v["name"]
+        ended(rig, name)
+        fake = _plan_rig(rig, Fake(hold=gate))
+        try:
+            (s1, b1), (s2, b2), waited = two_presses(rig, f"planner/plan/{name}/answer",
+                                                     {"round": 1, "answers": _answers(v, "pick", "pick", "pick")}, "answer")
+        finally:
+            gate.set()
+        lines = ended(rig, name)
+        ctx.check(f"B: a press while the first press's call runs is refused and waits for nothing, got {s1} {s2} "
+                  f"{b2.get('error')!r} waited={waited} calls={len(fake.calls)} {lines}",
+                  s1 == 200 and s2 == 409 and b2.get("error") == refused and not waited
+                  and len(fake.calls) == 1 and lines == ["start", "round", "answer", "final"])
+
+
+@test
+def test_a_press_waiting_for_the_turn_when_studio_ends_starts_nothing(ctx: Ctx):
+    """3.6.0.33 R2-S2: a press that waits for a turn that wrote its last line (planner_job.claim_soon) while Studio
+    ends (server_close -> planner_job.stop_all: the turn's `why` is `closed`) is refused: it claims no fresh turn,
+    writes no line and sends no call after Studio's end. The turn gives itself back only once Studio's end stopped
+    it, and Studio is closed only once the press waits: no clock decides it."""
+    import threading
+    import time
+    from halo_harness.crew import plan_store, planner_job, planner_words as W
+    from tests.helpers.planner_fake import Fake
+    real = planner_job.release
+    waiting = threading.Event()
+
+    class Seen(threading.Event):
+        def wait(self, timeout=None):
+            waiting.set()
+            return super().wait(timeout)
+
+    def late(turn):  # its last line is written and shown; the turn comes back when Studio's end stops it
+        turn.stop.wait(30)
+        real(turn)
+    rig = CrewRig().__enter__()
+    try:
+        rig.studio()
+        fake = _plan_rig(rig, Fake(shape="junk"))
+        _st, v = _start(rig, depth="quick")
+        name = v["name"]
+        w = plan_store.where(rig.proj, rig.state)
+        end = time.monotonic() + 30
+        while planner_job.running(w, name) and time.monotonic() < end:
+            time.sleep(0.02)
+        planner_job.release = late
+        st1, _v1 = rig.api("POST", f"planner/plan/{name}/again", {})
+        v2 = _settled(rig, name)
+        for t in list(planner_job.RUNNING.values()):
+            t.done = Seen()
+        n = len(fake.calls)
+        out: dict = {}
+
+        def press():
+            out["second"] = rig.api("POST", f"planner/plan/{name}/again", {})
+        p = threading.Thread(target=press)
+        p.start()
+        ctx.check(f"the second press waits for the turn that said its last line, got {st1} {v2.get('state')}",
+                  waiting.wait(30) and st1 == 200 and v2.get("state") == "stopped")
+        planner_job.release = real
+        rig.server.shutdown()
+        rig.server.server_close()  # Studio's end: planner_job.stop_all
+        rig.server = None
+        p.join(30)
+        end = time.monotonic() + 30
+        while planner_job.running(w, name) and time.monotonic() < end:
+            time.sleep(0.02)
+        s2, b2 = out.get("second") or (None, {})
+        lines = [e.get("e") for e in plan_store.read(plan_store.journal(w, name))]
+        ctx.check(f"after Studio's end the waiting press is refused, sends no call and writes no line, got {s2} "
+                  f"{b2.get('error')!r} calls after the end {len(fake.calls) - n} {lines}",
+                  s2 == 409 and b2.get("error") == W.E_NOT_ANSWERING.format(state="asking")
+                  and len(fake.calls) == n and lines == ["start", "stopped", "again", "stopped"])
+    finally:
+        planner_job.release = real
+        rig.__exit__(None, None, None)
 
 
 @test

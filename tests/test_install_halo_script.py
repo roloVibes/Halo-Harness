@@ -187,7 +187,8 @@ def test_install_halo_sh_lets_uv_bring_a_python_when_none_here_is_new_enough(ctx
 
 @test
 def test_install_halo_sh_installs_uv_without_letting_it_edit_startup_files(ctx: Ctx):
-    """3.6.0.33, found by running the documented line in a home that held nothing: with no uv on the machine, uv's own
+    """3.6.0.33, found on the Linux VM in a home made from nothing (the fault seen; the patched script then shown, with
+    no terminal, to leave no startup file; the documented one-line installer itself not run): with no uv, uv's own
     installer added PATH lines to `.profile` and `.zshrc` without asking, though this script says it asks first and
     that `--no-modify-path` edits no startup file. uv's installer is now always run with its own switch
     (UV_NO_MODIFY_PATH=1); the one change to a startup file left is step 5's, which asks first. Read from the script's
@@ -216,6 +217,20 @@ def test_install_halo_sh_without_a_terminal_answers_no_and_prints_no_error(ctx: 
                        stdin=subprocess.DEVNULL, start_new_session=True)
     ctx.check(f"the answer is no, got stdout={p.stdout!r}", p.stdout.strip() == "rc=1")
     ctx.check(f"nothing is printed as an error, got stderr={p.stderr!r}", p.stderr.strip() == "")
+
+
+@test
+def test_install_md_says_the_path_question_is_answered_no_without_a_terminal(ctx: Ctx):
+    """3.6.0.33 R2-N2: docs/INSTALL.md says the PATH step asks first; it also says that with no terminal to ask in the
+    answer is no (nothing is edited; the line to add by hand is printed), as the script does: its `confirm` answers no
+    with no terminal (the test above) and step 5 then prints the export line. Red on 6dfbdb93: the page did not say it."""
+    page = " ".join((REPO_DIR / "docs" / "INSTALL.md").read_text(encoding="utf-8").split())
+    text = SCRIPT.read_text(encoding="utf-8")
+    ctx.check("the page says it asks first and, with no terminal to ask in, the answer is no",
+              "It asks first" in page and "With no terminal to ask in, `install-halo.sh` takes the answer as no: nothing "
+              "is edited and the line to add yourself is printed." in page)
+    ctx.check("and the script prints that line when nothing was edited",
+              'if [ "$ON_PATH" = 0 ] && [ "$PATH_EDITED" = 0 ]; then' in text and 'export PATH="$HOME/.local/bin:$PATH"' in text)
 
 
 if __name__ == "__main__":

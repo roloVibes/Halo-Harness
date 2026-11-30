@@ -25,6 +25,9 @@ L7b (S3, S5)
 9. The card open in Agents -> Live, the section left by its key: the sheet closes and none of its listeners is left.
 3.6.0.15 F11
 10. A pointer that already rests where the drawing draws its root holds it (data-held), with no pointer move after.
+3.6.0.33 R2-S4
+11. A run's member that ends under a resting pointer moves no rect and says how its run ended; the whole end words once
+    the pointer leaves.
 Run: python -m tests.test_studio_live_now
 """
 from __future__ import annotations
@@ -264,6 +267,26 @@ def test_a_pointer_that_already_rests_holds_the_drawing(ctx: Ctx):
               d.get("card_shown") is True and (on.get("at") or {}).get("member") == "e1" and on.get("held") == "1")
     ctx.check(f"the drawer closed and opened again under the pointer resting on the member: a new root, held, got {again}",
               again.get("old") is False and (again.get("at") or {}).get("in_root") is True and again.get("held") == "1")
+
+
+@test
+def test_a_runs_member_that_ends_under_a_resting_pointer_moves_no_rect(ctx: Ctx):
+    """3.6.0.33 R2-S4: a workflow run's node on Auto (a group's member) ends while the pointer rests on the drawing; its
+    run's end words need more rows than its state line holds. No rect moves while the pointer rests and the line says
+    the short form ("ran to its end": how it ended; the node has no model); once the pointer leaves, the whole end
+    words, and the member has grown to hold them. In Session's drawer and in Agents -> Live."""
+    from tests.helpers.studio_live_now_steps import RUN_END
+    d = _ran(ctx, "runheld")
+    for view in ("session", "live"):
+        v = d.get(view) or {}
+        first, left = v.get("first") or [0, 0, 0, 0], v.get("left") or [0, 0, 0, 0]
+        ctx.check(f"{view}: the pointer rests on the drawing and the run's member says its state word, got {v.get('held')!r} "
+                  f"{v.get('before')!r}", v.get("held") == "1" and v.get("before") == "working")
+        ctx.check(f"{view}: the run ends under the resting pointer: no rect moved, the short form, got {v.get('changed')} "
+                  f"{v.get('held_text')!r}", v.get("ended_shown") is True and v.get("changed") == []
+                  and v.get("held_text") == "ran to its end")
+        ctx.check(f"{view}: the pointer left: the whole end words, the member grown to hold them, got {v.get('left_text')!r} "
+                  f"{first} -> {left}", v.get("whole") is True and v.get("left_text") == RUN_END and left[3] > first[3])
 
 
 if __name__ == "__main__":

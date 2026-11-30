@@ -16,7 +16,9 @@ export const endWords = (a: Ended): string =>
 
 /** 3.6.0.33 S5: how the run ended, the first of its end words ("ran to its end"), for a slot of a word or two (the Agent
  *  panel's pill and its glance's kicker), else "". */
-export const endHow = (a: Ended): string => endWords(a).split(" · ")[0];
+export const endHow = (a: Ended): string => howOf(endWords(a));
+/** How a run ended, from its end words: their first part ("ran to its end"; a run's member's short form, R2-S4). */
+export const howOf = (words: string): string => words.split(" · ")[0];
 
 /** 3.6.0.33 S3: the run's lifecycle (`square.life`: done, failed, capped, stopped) once its node ended, else "": a
  *  member's NOW follows it (map/nowLine.ts), never the row's state. */

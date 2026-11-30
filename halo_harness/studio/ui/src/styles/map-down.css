@@ -77,7 +77,7 @@
    a block on no box sits on a full-width row; the working step in the accent, a failed one in the bad hue */
 :is(.mp-down, .ag-run) .mp-block .mp-step { display: block; font-size: 12px; line-height: 18px; overflow-wrap: anywhere; color: var(--muted); }
 :is(.mp-down, .ag-run) .mp-block .mp-step[data-state=working] { color: var(--accent); }
-:is(.mp-down, .ag-run) .mp-block .mp-step[data-state=done] { color: var(--text); }
+:is(.mp-down, .ag-run) .mp-block .mp-step[data-state=done], :is(.mp-down, .ag-run) .mp-block .mp-step[data-state=stopped] { color: var(--text); }
 :is(.mp-down, .ag-run) .mp-block .mp-step[data-state=failed] { color: var(--bad); }
 /* R15 the children inside their box: a row each; a child no line brought is dashed (R17): plain on the default map, in
    --off-map on a map of his */
@@ -205,7 +205,7 @@
 .mp-group-members { display: flex; flex-wrap: wrap; gap: 8px; }
 .mp-group-steps .mp-step { display: block; font-size: 12px; line-height: 18px; overflow-wrap: anywhere; color: var(--muted); cursor: pointer; }
 .mp-group-steps .mp-step[data-state=working] { color: var(--accent); }
-.mp-group-steps .mp-step[data-state=done] { color: var(--text); }
+.mp-group-steps .mp-step[data-state=done], .mp-group-steps .mp-step[data-state=stopped] { color: var(--text); }
 .mp-group-steps .mp-step[data-state=failed] { color: var(--bad); }
 .mp-member { box-sizing: border-box; display: flex; flex-direction: column; min-height: 48px; padding: 6px 8px; border: 1px solid var(--line);
   border-left: 3px solid var(--line-strong); border-radius: 6px; background: var(--surface); cursor: pointer; min-width: 0; }

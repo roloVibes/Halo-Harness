@@ -634,6 +634,13 @@ def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx)
         T.finish(r, [])
         ctx.check(f"{label}: want {want}, got {(T.words(r), T.exit_code(r))}; refused {r.refused}",
                   (T.words(r), T.exit_code(r)) == want and [d["kind"] for d in r.refused] == ["blocking"])
+    # R2-S8: case A is a limit a person meets (any command of the answering agent counts, not the check's own): written
+    page = " ".join((Path(__file__).resolve().parent.parent / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8").split())
+    work = page[page.find("## Workflows and their runs"):page.find("## Studio")]
+    ctx.check("the limits page says, under the workflows' limits, that a yes reads met when any command of the answering "
+              "agent ran in the deciding round though its test command was refused, listed as blocking, exit 3",
+              "**A yes can read `met` when the check's own test command was refused.**" in work
+              and "The refusal is listed as blocking, and the run exits 3." in work)
     ctx.check("two checks that could not run are counted together",
               T.known_words("none", [{"refused": 1}, {"refused": 3}]) == "none (2 checks could not run: 4 commands refused)")
 
@@ -837,6 +844,8 @@ def test_a_cost_cap_is_not_a_persons_stop(ctx: Ctx):
                  "step 1 (Do it): implementer failed: stopped at the cap: its cost passed the $1.0000 left"),
                 ("the cap of one of two side by side (both share the abort)", ["implementer", "tester"], False, "failed",
                  "stopped at the cap: its cost passed the $0.5000 left"),
+                ("the same with the capped agent listed second (R2-S7)", ["tester", "implementer"], False, "failed",
+                 "step 1 (Do it): implementer failed: stopped at the cap: its cost passed the $0.5000 left"),
                 ("a person's stop while the cap also trips", ["implementer"], True, "stopped", "stopped by you during step 1")):
             parent = SimpleNamespace(abort=threading.Event())
             backend = runner_session.SessionBackend(SimpleNamespace(parent=parent, agents={}), "t", "capwf",

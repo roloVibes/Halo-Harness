@@ -45,6 +45,9 @@ yourself.
   stand-ins. A named agent beside an unnamed one that asks for a command was not exercised.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for.
+- **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
+  answers the check ran to its end in the round that decided the step (an install, say), its yes reads `met`, even
+  if its test command was then refused. The refusal is listed as blocking, and the run exits 3.
 - **A step whose check cannot be met repeats up to its limit** (three rounds by default in a workflow made from a
   plan). A run without the consent its checks need takes longer before it ends.
 - **A workflow has built working code from a folder with no code once**: one small project, on one cloud model, on

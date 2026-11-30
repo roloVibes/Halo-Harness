@@ -26,6 +26,8 @@ set they skip, and `window.__step()` runs each once (a step of the clock, never 
     resthold (3.6.0.15 F11) the drawer opened from the keyboard under a resting pointer, then narrowed by its keys, then a
              39-character tool: data-held, every rect, then the pointer leaves; then resting on the member (its hover card)
              and the drawer closed and opened again from the keyboard under it
+    runheld  (3.6.0.33 R2-S4) a run's node ends while the pointer rests on the drawing: every rect and its state line;
+             then the pointer leaves (Session's drawer, then Agents -> Live)
 
     python -m tests.helpers.studio_live_now_steps [step ...]
 The last stdout line is a JSON object of what it saw.
@@ -705,7 +707,69 @@ def resthold(c, rig, rows: Rows, a: str, b: str) -> dict:
     return {"resthold": out}
 
 
-STEPS = (s2now, rest, reduced, s3slot, s3rings, fold, height, s5held, seen_ended, resthold)
+# ---- R2-S4: a run's member ends under a resting pointer --------------------------------------------------------------
+RUN_END = ("ran to its end · task: not known · verified: none (2 checks could not run: 5 commands refused) · not a "
+           "success")
+
+
+def _state_of(root: str, aid: str) -> str:
+    return f"({root}?.querySelector('[data-member={aid}] > [data-testid=map-member-state]')?.textContent || '')"
+
+
+def _runheld_one(c, rig, rows: Rows, a: str, b: str, view: str) -> dict:
+    t0 = time.time() - 30
+    main = _main(rows, a, state="running", current="Agent: run bug-fix", since=t0, started=t0)
+    node = mk("sq-1", "bug-fix", "square bug-fix", "square bug-fix", 1, model="", since=t0)
+    node.update(kind="square", current="", cost_usd=0.0045, square={"name": "bug-fix", "engine": "steps"})
+    below = mk("q3", "coder", "fix the form", "fix the login bug", 2, model="glm-5", since=t0)
+    go(c, rig, rows, a, b, [main, node, below])
+    c.wait(f"{M}.querySelectorAll('[data-member]').length === 2", 20)
+    if view == "live":
+        to_live(c, 2)
+    root = VIEWS[view][0]
+    frames(c, 6)
+    c.js("window.__held = true; 1")
+    out: dict = {}
+    try:
+        rest_on(c, f"{root}.querySelector('[data-box=main]')")
+        out["held"] = (c.js(f"document.querySelector('{P} [data-testid=live-frame]')?.dataset.held || ''") if view == "live"
+                       else "1" if c.js(f"!!{M}?.querySelector('[data-box=main]')?.matches(':hover')") else "")
+        out["before"] = c.js(_state_of(root, "sq-1"))
+        first = _rects(c, view)
+        out["first"] = first.get("m:sq-1")
+        ended = {**node, "state": "failed", "last_text": RUN_END, "ended": time.time(),
+                 "square": {"name": "bug-fix", "engine": "steps", "end": RUN_END, "life": "done", "success": False}}
+        put(rows, a, [main, ended, below])  # the run ends while the pointer rests on main
+        out["ended_shown"] = bool(wait_or(c, f"{_state_of(root, 'sq-1')}.startsWith('ran to its end')", 20))
+        changed: list = []
+        for _ in range(5):
+            c.js("window.__step()")
+            frames(c, 2)
+            got = _rects(c, view)
+            if got != first:
+                changed.append({k: [first.get(k), got.get(k)] for k in set(first) | set(got) if first.get(k) != got.get(k)})
+                first = got
+        out["changed"] = changed[:4]
+        out["held_text"] = c.js(_state_of(root, "sq-1"))
+        c.mouse("mouseMoved", 2 if view == "live" else 1439, 899 if view != "live" else 400)
+        c.js("window.__step(); 1")
+        out["whole"] = bool(wait_or(c, f"{_state_of(root, 'sq-1')} === {json.dumps(RUN_END)}", 15))
+        frames(c, 4)
+        out["left_text"] = c.js(_state_of(root, "sq-1"))
+        out["left"] = _rects(c, view).get("m:sq-1")
+    finally:
+        c.js("window.__held = false; 1")
+    return out
+
+
+def runheld(c, rig, rows: Rows, a: str, b: str) -> dict:
+    """R2-S4: a workflow run's node on Auto ends (its run's end words, longer than its state line's rows) while the
+    pointer rests on the drawing: every rect, the state line's words; then the pointer leaves (Session's drawer, then
+    Agents -> Live)."""
+    return {"runheld": {v: _runheld_one(c, rig, rows, a, b, v) for v in ("session", "live")}}
+
+
+STEPS = (s2now, rest, reduced, s3slot, s3rings, fold, height, s5held, seen_ended, resthold, runheld)
 
 
 class LiveNowDriver(MapDownDriver):

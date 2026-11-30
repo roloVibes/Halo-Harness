@@ -78,6 +78,19 @@ function UvInstall {
     finally { Remove-Item Env:UV_SYSTEM_CERTS, Env:UV_NATIVE_TLS -ErrorAction SilentlyContinue }
 }
 
+# uv's own installer (the pinned install.ps1) leaves the user PATH alone when UV_NO_MODIFY_PATH or
+# INSTALLER_NO_MODIFY_PATH is set: both are set for its run. Under `irm ... | iex` this script runs in your own session,
+# so the value each had before is put back afterwards (an unset one stays unset), also when the installer fails.
+function WithoutPathEdits([scriptblock]$Run) {
+    $was = @{}
+    foreach ($n in @("UV_NO_MODIFY_PATH", "INSTALLER_NO_MODIFY_PATH")) {
+        $was[$n] = [Environment]::GetEnvironmentVariable($n, "Process")
+        [Environment]::SetEnvironmentVariable($n, "1", "Process")
+    }
+    try { & $Run }
+    finally { foreach ($n in $was.Keys) { [Environment]::SetEnvironmentVariable($n, $was[$n], "Process") } }
+}
+
 function Confirm($prompt) {
     if ($Yes) { return $true }
     if ($DryRun) { Write-Host "DRY RUN: would ask: $prompt [y/N]"; return $false }
@@ -106,11 +119,10 @@ if (-not (Have "uv")) {
         Say "DRY RUN: uv not found -- would install it: irm https://astral.sh/uv/$UvInstallerVersion/install.ps1 | iex"
     } else {
         Say "uv not found: installing it from https://astral.sh/uv"
-        # 3.6.0.33: uv's own installer is told not to change the user PATH (its own switch). Left to itself it changed
-        # it without asking, also under -NoModifyPath. The one change is step 5's below, which asks first.
-        $env:UV_NO_MODIFY_PATH = "1"
-        powershell -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/$UvInstallerVersion/install.ps1 | iex"
-        Remove-Item Env:UV_NO_MODIFY_PATH -ErrorAction SilentlyContinue
+        # 3.6.0.33: uv's own installer is told not to change the user PATH (its own switches, WithoutPathEdits above).
+        # By its text, left to itself it adds its folder to the user PATH without asking, also under -NoModifyPath.
+        # The one change is step 5's below, which asks first.
+        WithoutPathEdits { powershell -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/$UvInstallerVersion/install.ps1 | iex" }
         $env:PATH = "$HOME\.local\bin;$env:PATH"
         if (-not (Have "uv")) { Write-Host "uv still not on PATH; open a new terminal and re-run."; exit 1 }
     }

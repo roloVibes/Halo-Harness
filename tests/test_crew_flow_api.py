@@ -379,6 +379,27 @@ def test_the_try_it_record_of_a_run_that_is_not_a_success(ctx: Ctx):
             trial.recent = was
         ctx.check(f"a Try it that {state} (its run's end: {flow}) keeps its word, got {[r['what'] for r in rows]}",
                   [r["what"] for r in rows] == [say])
+    # 3.6.0.33 R2-S6: a record with end words says how the run ended by their first part, for every ending (a capped
+    # run's record is `failed` with flow_state `capped`); `, not a success` only after "ran to its end"; done: finished
+    tail = " · task: no check · verified: none · not a success"
+    for state, flow, ok, words, say in (
+            ("failed", "capped", False, "stopped at a cap" + tail, "Try it stopped at a cap: workflow ship · $0.0100"),
+            ("stopped", "stopped", False, "stopped by you" + tail, "Try it stopped by you: workflow ship · $0.0100"),
+            ("failed", "failed", False, "failed" + tail, "Try it failed: workflow ship · $0.0100"),
+            ("failed", "done", False, "ran to its end" + tail, "Try it ran to its end, not a success: workflow ship · $0.0100"),
+            ("done", "done", True, "ran to its end · task: met · verified: self-reported · a success",
+             "Try it finished: workflow ship · $0.0100")):
+        from halo_harness.crew import trial
+        from halo_harness.live import crew_attention
+        was = trial.recent
+        trial.recent = lambda home=None, s=state, f=flow, o=ok, wd=words: [
+            {"id": "t3", "kind": "workflow", "agent": "ship", "state": s, "flow_state": f, "success": o, "words": wd,
+             "cost_usd": 0.01, "line": "why"}]
+        try:
+            rows = [r for r in crew_attention._rows(None, {"id": "h", "local": True}, {}, 0.0) if r["kind"] == "crew_try"]
+        finally:
+            trial.recent = was
+        ctx.check(f"a Try it whose run {flow} says {say!r}, got {[r['what'] for r in rows]}", [r["what"] for r in rows] == [say])
 
 
 @test
