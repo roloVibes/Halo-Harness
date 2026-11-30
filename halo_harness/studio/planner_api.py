@@ -119,7 +119,7 @@ def _with_turn(req, entry_of):
     w, name = _w(req), req.params["name"]
     if planner.replay(plan_store.read(plan_store.journal(w, name)))["plan"] is None:
         return 404, {"error": W.E_NO_PLAN}
-    turn = planner_job.claim(w, name)
+    turn = planner_job.claim_soon(w, name)  # 3.6.0.33: a call that wrote its last line gives the turn back a moment later
     if turn is None:
         return 409, {"error": W.E_NOT_ANSWERING.format(state="asking")}
     try:

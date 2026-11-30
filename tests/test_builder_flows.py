@@ -1300,6 +1300,60 @@ def _done_record(rig, name: str, tasks: list) -> None:
 
 
 @test
+def test_a_press_right_after_a_calls_last_line_is_taken(ctx: Ctx):
+    """3.6.0.33: a planner call writes its last line (the view shows it) and gives the plan's one turn back a moment
+    later (planner_job._turn: say, then release). A press that arrived in between (an answer right after the questions
+    showed, Review right after the plan finished) was refused 409 though no call was running any more: seen once on
+    Linux CI as this module's "both junk" review test failing with "None None". The route now waits for the turn to
+    come back (planner_job.claim_soon, at most a second) when the record no longer says a call is running. Here that
+    moment is made 0.3 s wide. A press while a call really runs is refused at once, as before."""
+    import time
+    from halo_harness.crew import planner_job, planner_words as W
+    real = planner_job.release
+
+    def late(turn):
+        time.sleep(0.3)  # the call's thread, held here after its last line was written and shown
+        real(turn)
+    planner_job.release = late
+    try:
+        with CrewRig() as rig:
+            rig.studio()
+            _plan_rig(rig)
+            _st, v = _start(rig, depth="quick")
+            name = v["name"]
+            st1, v1 = rig.api("POST", f"planner/plan/{name}/answer", {"round": 1, "answers": _answers(v, "pick", "pick", "pick")})
+            ctx.check(f"the answer sent right after the questions showed is taken, got {v.get('state')} {st1} {v1.get('error')!r}",
+                      v.get("state") == "answering" and st1 == 200)
+            done = _settled(rig, name)
+            st3, v3 = rig.api("POST", f"planner/plan/{name}/review", {})
+            ctx.check(f"Review sent right after the plan finished is taken, got {done.get('state')} {st3} {v3.get('error')!r}",
+                      done.get("state") == "done" and st3 == 200)
+            after = _settled(rig, name)
+            ctx.check(f"and its review ran to its end, got {after.get('state')} {(after.get('review') or {}).get('n')}",
+                      after.get("state") == "done" and (after.get("review") or {}).get("n") == 1)
+            time.sleep(0.5)  # the last held release ends before the rig goes
+    finally:
+        planner_job.release = real
+    import threading
+    from tests.helpers.planner_fake import Fake
+    gate = threading.Event()
+    with CrewRig() as rig:  # a call that REALLY runs (the stand-in holds it open): the press is refused, and at once
+        rig.studio()
+        fake = _plan_rig(rig, Fake(hold=gate))
+        try:
+            st, v = rig.api("POST", "planner/start", {"goal": "a price list for the shop", "depth": "quick"})
+            fake.entered.wait(20)
+            t0 = time.monotonic()
+            st2, v2 = rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": []})
+            took = time.monotonic() - t0
+            ctx.check(f"a press while a call really runs is refused at once, got {st} {st2} {v2.get('error')!r} in {took:.2f} s",
+                      st == 200 and st2 == 409 and v2.get("error") == W.E_NOT_ANSWERING.format(state="asking") and took < 0.5)
+        finally:
+            gate.set()
+        _settled(rig, v["name"])
+
+
+@test
 def test_planner_review_is_two_calls_with_two_texts_and_one_record_neither_holding_the_others_reply(ctx: Ctx):
     from halo_harness.crew import plan_review, planner_words as W
     from tests.helpers.planner_fake import ARCHITECT_SAYS, CRITIC_SAYS, SHARED

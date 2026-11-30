@@ -50,6 +50,30 @@ def claim(w: dict, name: str) -> Optional[Turn]:
         return turn
 
 
+SOON_S = 1.0
+
+
+def claim_soon(w: dict, name: str, wait_s: float = SOON_S) -> Optional[Turn]:
+    """3.6.0.33: claim(), for a press. A call writes its last line (the view shows it) and gives the turn back a moment
+    later (`_turn`: say, then release): a press that arrives in between found the turn held and was refused, though no
+    call was running any more. When the turn is held and the record no longer says a call is running, wait for it to
+    come back (at most `wait_s`), then claim. While a call really runs (the record says asking) nothing waits: None."""
+    turn = claim(w, name)
+    if turn is not None:
+        return turn
+    path = plan_store.journal(w, name)
+    with _LOCK:
+        held = RUNNING.get(str(path))
+    if held is not None:
+        try:
+            if planner.replay(plan_store.read(path))["state"] == "asking":
+                return None
+        except Exception:
+            return None
+        held.done.wait(wait_s)
+    return claim(w, name)
+
+
 def _owns(turn: Turn) -> bool:
     with _LOCK:
         return RUNNING.get(str(turn.path)) is turn

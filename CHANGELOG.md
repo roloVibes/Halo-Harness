@@ -62,6 +62,10 @@ two faults found by running Halo for real. No new capability.
 - **A Try it that ran to its end is not called failed in Attention.** Its row said `Try it failed`; it now says
   `Try it ran to its end, not a success`, with the reason under it as before. Halo's own journal line for a run
   that was not a success says the run's end words too.
+- **A planner press in the instant after a call ends is taken.** A call wrote its last line, the page showed it, and
+  the plan was handed back a moment later: an answer or a Review sent in between was refused with "it is asking"
+  though nothing was running. A person is rarely that fast; a script is, and one test failed that way once on
+  Linux. The press now waits for the hand-back, a second at most. While a call really runs it is refused at once.
 - **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
   answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
   cost cap ended still says the cap, as before.
