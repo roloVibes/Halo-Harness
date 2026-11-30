@@ -255,7 +255,11 @@ def word(c, rig, rows: Rows, a: str, b: str) -> dict:
 
 def same(c, rig, rows: Rows, a: str, b: str) -> dict:
     from tests.helpers.studio_map_live import MAP
-    _body(rig, "shop", MAP)
+    # 3.6.0.34: this first write goes through _told. Studio's watcher reports a write up to about 1.8 s later (longer on
+    # a slow runner); as a plain write its notice could land between this step's clock start and the new box's draw, and
+    # the step then counted it as "the watcher was first" (`raced`), though it names a version the page already holds.
+    # Seen once on Windows CI (the release run of 3.6.0.33) and shown by sending that late notice on purpose.
+    _told(rig, "shop", lambda: _body(rig, "shop", MAP))
     _on_shop(rig, rows, a, b)
     _open(c, rig, f"mode=session&session={a}&open=session-map")
     c.wait(f"!!{DRAWN} && {BOXES}.length > 1", 30)
