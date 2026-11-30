@@ -259,8 +259,9 @@ release found these sentences. Each entry is dated 2026-11-30 and was corrected 
   - The evidence: the page's first section was not named in its row.
   - Corrected 2026-11-30, in 3.6.0.34.
 - Where a rule, a mode or a pack's policy is described without the boundary, one sentence is added, nothing removed:
-  "What these rules decide, and what they do not: [ARCHITECTURE-permissions.md](...)". Each "Was" is the sentence it
-  now follows, which stays as it was:
+  "What these rules decide, and what they do not:
+  [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)." Each
+  "Was" is the sentence it now follows, which stays as it was:
   - **`docs/HANDBOOK.md:381-409`**: "A rule that does not parse is reported (a line at startup, `/permissions`,
     `halo doctor`) instead of silently doing nothing."
   - **`docs/COMMANDS-main.md:132-135`**: "... a name not of the workflow, an agent with no command tool, or the

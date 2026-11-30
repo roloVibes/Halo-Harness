@@ -58,9 +58,12 @@ def _check_file_links(path: Path) -> "list[str]":
             # file_part here would only happen for a target that was
             # JUST "#..." (already caught) -- defensive, not reachable.
         resolved = (path.parent / file_part).resolve()
+        # 3.6.0.34: Windows drops trailing dots and spaces from a path part ("docs/..." is "docs" there), so such a
+        # target passed on Windows and was broken on Linux and macOS: it is called broken on every system.
+        odd = any(p not in (".", "..") and p.rstrip(". ") != p for p in file_part.replace("\\", "/").split("/"))
         # A link to a directory (e.g. "[docs/](..)") is valid on GitHub too
         # -- it renders that directory's own file listing.
-        if not resolved.is_file() and not resolved.is_dir():
+        if odd or (not resolved.is_file() and not resolved.is_dir()):
             line_no = text.count("\n", 0, m.start()) + 1
             problems.append(f"{path.relative_to(REPO_DIR)}:{line_no}: broken relative link {target!r} "
                              f"-> {resolved} does not exist")
@@ -75,6 +78,27 @@ def test_no_broken_relative_links_in_readme_and_docs(ctx: Ctx):
     for path in files:
         all_problems.extend(_check_file_links(path))
     ctx.check("no broken relative links found:\n  " + "\n  ".join(all_problems), not all_problems)
+
+
+@test
+def test_a_link_that_only_windows_resolves_is_broken_on_every_system(ctx: Ctx):
+    """3.6.0.34: a quoted sentence in docs/CORRECTIONS.md held the link `[...](...)`. Windows drops trailing dots from
+    a path, so `docs/...` resolved to `docs` itself and this check passed there, and on the PC's gate, while the Linux
+    and macOS suites rightly went red in CI. A path part that ends in a dot or a space (other than `.` and `..`) is
+    now called broken on every system; real links to a file, a folder and the parent folder still pass."""
+    import tempfile
+    made = Path(tempfile.mkdtemp(prefix="docs-links-", dir=str(REPO_DIR / "docs")))
+    try:
+        (made / "real.md").write_text("x\n", encoding="utf-8")
+        page = made / "page.md"
+        page.write_text("[a](...)\n[b](real.md)\n[c](..)\n[d](./real.md#part)\n[e](real.md.)\n[f](.../real.md)\n", encoding="utf-8")
+        got = _check_file_links(page)
+        bad = sorted(x.split("broken relative link ")[1].split(" ->")[0] for x in got)
+        ctx.check(f"the three links that end a path part in a dot are broken, the three real ones pass, got {bad}",
+                  bad == ["'...'", "'.../real.md'", "'real.md.'"])
+    finally:
+        import shutil
+        shutil.rmtree(made, ignore_errors=True)
 
 
 @test
