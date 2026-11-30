@@ -46,9 +46,7 @@ more than was shown. No new capability, and no behaviour changed.
   heading and its anchor stay).
 - **Consent's list**: its path item says "a path Halo can read in the command's own text", and the items tested on
   stand-ins name an agent's Write too. Eight places that describe a rule, a mode or a pack's policy now link to
-  what these rules decide and what they do not (other pages that name a mode or a rule have no such link). That
-  page now also says what holds for a path behind a variable or made only when the command runs: no Edit rule
-  holds for one a command writes; a command that reads one is refused when a Read path deny rule is set.
+  what these rules decide and what they do not (other pages that name a mode or a rule have no such link).
 - Under the 3.6.0.32 notes' `--old-tools` paragraph a dated correction says the option is still there and that
   when it goes is the project owner's decision. `docs/CORRECTIONS.md` lists every sentence: where it stood, what it
   said word for word, what it says now.
@@ -61,10 +59,10 @@ more than was shown. No new capability, and no behaviour changed.
 - The line `--worktree` prints when Halo cannot make the worktree was not run: only the function that words it is
   tested. No model was run with the Agent tool's new words ("own worktree"), so whether a model reads them
   differently is not known.
-- One independent review read these changes before the tag. It found three more places that named "the next
-  release" for `--old-tools`, and a sentence of this release's own about a path behind a variable that was wrong for
-  a reader; both are corrected above. What it did not look at stays unlooked at: no model run, and the browser
-  helper on Linux and macOS only through the suites.
+- One independent review read these changes before the tag, and the commit that answered it was read again. They
+  found three more places that named "the next release" for `--old-tools` (corrected above), and that a sentence
+  this release had added about a path behind a variable said more than Halo does and is taken out: the permissions
+  page says there what it said in 3.6.0.33, and what Halo does with such a path is not described.
 - No capability is called validated by this release.
 
 ## [3.6.0.33] - 2026-11-30

@@ -302,22 +302,24 @@ Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction 
   - Now: "halo mcp serve --old-tools: deprecated; these tools will go in a later release."
   - The evidence: the option was still there in the next release and in this one.
   - Corrected 2026-11-30, in 3.6.0.34.
-- **`docs/ARCHITECTURE-permissions.md:20-21`**
-  - Was: "A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or used
-    by a program the command starts is not seen, so no path rule holds for it."
-  - Now: the sentence as it was, and after it: "Nor does an Edit rule hold for a path the command writes that
-    stands behind a variable or is made only when the command runs (`> $OUT/notes.txt`, `> $(...)`): Halo does not
-    see it. (A reader is the other way round: with a Read path deny rule set, a command that reads a path Halo
-    cannot work out, `cat $X/notes.txt`, is refused. `~`, `$HOME` and `$PWD` are filled in and checked.)"
-  - The first form of this entry (2026-11-30, in no release) put "behind a variable, made only when the command
-    runs," into the sentence's own list of paths that are not seen. That was wrong for a reader, and the review of
-    this release's changes found it.
-  - The evidence: the engine, asked for its decision (no command run). Under one Edit deny rule a redirect, `tee`,
-    `rm`, `Set-Content` and `Remove-Item` to a path behind a variable are allowed, and the same write is refused
-    when the path stands in the command's own text or under `$PWD`. Under one Read deny rule `cat` and
-    `Get-Content` of a path behind a variable are refused (`permissions.py`: `_bash_write_deny_hit`,
-    `_bash_unit_read_hit`; `tests/test_whatsnew.py`).
-  - Corrected 2026-11-30, in 3.6.0.34.
+- **`docs/ARCHITECTURE-permissions.md:20-21`** (not changed in the end: it stands as in 3.6.0.33)
+  - Stands: "A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or
+    used by a program the command starts is not seen, so no path rule holds for it."
+  - Two forms of it were written while this release was made. Neither is in a release; each said more than Halo
+    does; both are taken out, and the page says nothing of a path behind a variable.
+  - The first form (2026-11-30): "A path inside a script the command runs, behind a variable, made only when the
+    command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or used by a program the command starts
+    is not seen, so no path rule holds for it." Its evidence then: "Halo reads the paths in a command's own text; a
+    variable's value and a path made while the command runs are not in that text." Wrong for a reader Halo knows:
+    with a Read path deny rule set, `cat $X/notes.txt` is refused. Found by the review of this release's changes.
+  - The second form (2026-11-30): the sentence as it stands, and after it: "Nor does an Edit rule hold for a path
+    the command writes that stands behind a variable or is made only when the command runs (`> $OUT/notes.txt`,
+    `> $(...)`): Halo does not see it. (A reader is the other way round: with a Read path deny rule set, a command
+    that reads a path Halo cannot work out, `cat $X/notes.txt`, is refused. `~`, `$HOME` and `$PWD` are filled in
+    and checked.)" Wrong twice: a read by a program Halo does not know as a reader, or of a relative name after
+    `cd $X`, is not refused; and an Edit rule does refuse a write under `~`, `$HOME` or `$PWD`. Found by the check
+    of the commit that answered the review.
+  - The evidence: the engine, asked for its decisions (no command run), by the review and by its check.
 - **`docs/STUDIO-setup.md:116`**
   - Was: "config.json never holds a key: a key for an Ollama host, an endpoint or a local server goes to the env file
     as `HALO_SECRET_<KIND>_<NAME>` and config.json keeps that name."
@@ -333,10 +335,11 @@ Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction 
 
 ### Found by the review of this release's own changes
 
-One independent review read this release's changes before its tag. It found three more places that named "the next
-release" for `--old-tools`, the wrong first form of the entry for `docs/ARCHITECTURE-permissions.md:20-21` above, and
-two quotes in this list that were not word for word (the Agent tool's line, where `{path}` stood for `{wt_path}`; and
-the first form of the 3.6.0.33 entry for `docs/GUEST.md:6-8`): both quotes are set right in place.
+One independent review read this release's changes before its tag, and the commit that answered it was read again.
+They found three more places that named "the next release" for `--old-tools`; that both forms of a sentence written
+for `docs/ARCHITECTURE-permissions.md:20-21` said more than Halo does (see that entry above: the sentence stands as in
+3.6.0.33); and two quotes in this list that were not word for word (the Agent tool's line, where `{path}` stood for
+`{wt_path}`; and the first form of the 3.6.0.33 entry for `docs/GUEST.md:6-8`): both quotes are set right in place.
 
 - **`halo_harness/mcp_cli.py:953`** (the option's `--help` text, printed)
   - Was: "deprecated, gone in the next release: the old raw tools (a shell and file writes with no question from

@@ -316,57 +316,45 @@ def _section_3634(notes: str) -> str:
 
 @test
 def test_what_the_review_of_3_6_0_34_found_is_set_right(ctx: Ctx):
-    """3.6.0.34, the one independent review of its own five commits (gate line M6). R34-M2: the permissions page had
-    come to say that a path behind a variable "is not seen, so no path rule holds for it". That is so for a path a
-    command WRITES; for a reader it is the other way round: with a Read path deny rule set, a command that reads a
-    path Halo cannot work out is refused. The page says both, and the engine is asked here (no command runs).
-    R34-M1: three more places named "the next release" for `--old-tools` (tests/test_mcp_serve.py checks the
-    words); each has its entry. R34-S1, R34-N4, R34-N5: the notes say eight places got the link, not each; two quotes
-    of the corrections list are word for word; two more things are named as not verified. Red on 4be6a42e."""
+    """3.6.0.34: one independent review of its own commits (gate line M6), and a check of the commit that answered
+    it. R34-M2, then R2-M1: a sentence this release had added to the permissions page, about a path behind a
+    variable, said more than Halo does, in its first form (such a path "is not seen, so no path rule holds": a
+    reader Halo knows IS refused under a Read path deny rule) and in its second (a command that reads such a path
+    "is refused": not when the program is one Halo does not know as a reader, nor a relative name after `cd $X`).
+    The clause is taken out: the sentence stands as it stood in 3.6.0.33, and the page says nothing of a variable.
+    The corrections list keeps both forms word for word. R34-M1: three more places named "the next release" for
+    `--old-tools` (tests/test_mcp_serve.py checks the words); each has its entry. R34-S1, R34-N4, R34-N5: the notes
+    say eight places got the link, not each; two quotes of the corrections list are word for word; two more things
+    are named as not verified. Red on 4be6a42e, and on 643cc6b2 (the second form)."""
     def norm(s: str) -> str:
         return " ".join(s.split())
     page = norm((REPO / "docs" / "ARCHITECTURE-permissions.md").read_text(encoding="utf-8"))
-    ctx.check("the page no longer lists a path behind a variable among those simply not seen",
-              "behind a variable, made only when the command runs, behind an interpreter's" not in page)
-    ctx.check("it says no Edit rule holds for such a path a command writes",
-              "Nor does an Edit rule hold for a path the command writes that stands behind a variable or is made only "
-              "when the command runs" in page)
-    ctx.check("it says a reader of such a path is refused when a Read path deny rule is set, and what is filled in",
-              "with a Read path deny rule set, a command that reads a path Halo cannot work out, `cat $X/notes.txt`, "
-              "is refused. `~`, `$HOME` and `$PWD` are filled in and checked." in page)
-
-    from halo_harness import permissions as P
-    proj = Path(tempfile.mkdtemp(prefix="whatsnew-rules-"))
-    (proj / "secret.txt").write_text("x", encoding="utf-8")
-
-    def asked(rule: str, tool: str, command: str) -> str:
-        deny = [P.parse_rule(rule, source="user", base_dir=proj, action="deny")]
-        eng = P.PermissionEngine(mode="bypassPermissions", cwd=proj, deny_rules=deny, ask_rules=[], allow_rules=[])
-        return eng.decide(tool, {"command": command}).action
-
-    readers = {(t, c): asked("Read(secret.txt)", t, c) for t, c in (
-        ("Bash", "cat $X/secret.txt"), ("Bash", "cat $(echo secret.txt)"), ("PowerShell", "Get-Content $x/secret.txt"),
-        ("Bash", "cat $PWD/secret.txt"))}
-    ctx.check(f"under one Read deny rule a reader of a path behind a variable, made as it runs, or under $PWD is "
-              f"refused, got {readers}", set(readers.values()) == {"deny"})
-    writers = {(t, c): asked("Edit(secret.txt)", t, c) for t, c in (
-        ("Bash", "echo hi > $X/secret.txt"), ("Bash", "echo hi > $(echo secret.txt)"),
-        ("Bash", "echo hi | tee $X/secret.txt"), ("Bash", "rm $X/secret.txt"),
-        ("PowerShell", "Set-Content $x/secret.txt hi"), ("PowerShell", "Remove-Item $x/secret.txt"))}
-    ctx.check(f"under one Edit deny rule a writer to a path behind a variable or made as it runs is NOT refused, "
-              f"got {writers}", set(writers.values()) == {"allow"})
-    seen = {c: asked("Edit(secret.txt)", "Bash", c) for c in ("echo hi > secret.txt", "echo hi > $PWD/secret.txt")}
-    ctx.check(f"the same rule refuses the write when the path is in the command's own text or under $PWD, got {seen}",
-              set(seen.values()) == {"deny"})
+    ctx.check("the permissions page's sentence stands as it stood in 3.6.0.33",
+              "the network. A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "
+              "\"...\"`), or used by a program the command starts is not seen, so no path rule holds for it. A refused "
+              "Edit therefore does not mean the file stayed as it was while commands may run" in page)
+    ctx.check("the page says nothing of a path behind a variable (neither form that said more than Halo does)",
+              "behind a variable" not in page and "Halo cannot work out" not in page and "$X" not in page)
 
     corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
     new = corr[corr.find("## Corrected in 3.6.0.34 (2026-11-30)"):corr.find("## Corrected in 3.6.0.33")]
     for place in ("`halo_harness/mcp_cli.py:953`", "`halo_harness/mcp/serve.py:89-90`", "`docs/COMMANDS-mcp.md:130-131`"):
         ctx.check(f"{place} has its entry in the 3.6.0.34 section", f"**{place}" in new)
     at = new.find("**`docs/ARCHITECTURE-permissions.md:20-21`")
-    ctx.check("the permissions page's entry keeps its first form beside the sentence that stands now",
-              at >= 0 and "The first form of this entry (2026-11-30, in no release)" in new[at:at + 2400]
-              and "Nor does an Edit rule hold for a path the command writes" in new[at:at + 2400])
+    entry = new[at:at + 3200] if at >= 0 else ""
+    ctx.check("the permissions page's entry says the sentence stands as in 3.6.0.33",
+              "not changed in the end: it stands as in 3.6.0.33" in entry)
+    ctx.check("it keeps the first form word for word, with the evidence that form gave",
+              "\"A path inside a script the command runs, behind a variable, made only when the command runs, behind "
+              "an interpreter's `-c` or `-e` (`python -c \"...\"`), or used by a program the command starts is not "
+              "seen, so no path rule holds for it.\"" in entry
+              and "\"Halo reads the paths in a command's own text; a variable's value and a path made while the "
+              "command runs are not in that text.\"" in entry)
+    ctx.check("it keeps the second form word for word",
+              "\"Nor does an Edit rule hold for a path the command writes that stands behind a variable or is made "
+              "only when the command runs (`> $OUT/notes.txt`, `> $(...)`): Halo does not see it. (A reader is the "
+              "other way round: with a Read path deny rule set, a command that reads a path Halo cannot work out, "
+              "`cat $X/notes.txt`, is refused. `~`, `$HOME` and `$PWD` are filled in and checked.)\"" in entry)
     ctx.check("the quote of the Agent tool's line is word for word ({wt_path})",
               "isolated worktree at {wt_path} was kept" in corr and "worktree at {path} was kept" not in corr)
     ctx.check("the 3.6.0.33 entry for GUEST.md:6-8 quotes its first form word for word",
@@ -379,9 +367,10 @@ def test_what_the_review_of_3_6_0_34_found_is_set_right(ctx: Ctx):
     ctx.check("the notes say eight places got the link, not each place",
               "Eight places that describe a rule, a mode or a pack's policy now link" in sec
               and "Each place that describes a rule" not in sec)
-    ctx.check("the notes say what holds for a path behind a variable, for a writer and for a reader",
-              "no Edit rule holds for one a command writes; a command that reads one is refused when a Read path "
-              "deny rule is set" in sec and "among those no path rule holds for" not in sec)
+    ctx.check("the notes claim nothing about a path behind a variable but that the added sentence is taken out",
+              "among those no path rule holds for" not in sec and "is refused when a Read path deny rule is set" not in sec
+              and "a sentence this release had added about a path behind a variable said more than Halo does and is "
+              "taken out" in sec)
     ctx.check("not verified: the line `--worktree` prints was not run, and no model read the Agent tool's new words",
               "was not run: only the function that words it is tested" in sec
               and "No model was run with the Agent tool's new words" in sec)

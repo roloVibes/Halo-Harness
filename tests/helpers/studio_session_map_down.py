@@ -330,10 +330,12 @@ def _held(c, rig, rows: Rows, a: str, b: str) -> dict:
             # shown. So the click is RECORDED, not trusted (the review of 3.6.0.34, R34-S2 and R34-N1): whether the
             # row carried the mark before any click (it must not: only then does the mark prove the click); how many
             # clicks it took (the test asks for ONE: a second click is never passed over in silence); and, for a click
-            # that did not mark the row, where the row stood before it, just after it and five seconds later, and
-            # what lay under the click's point. A row that moved is this rig's race; a row that stood still under the
-            # click and was not marked would be Halo's fault. The step first waits for the Feed to stop filling in
-            # (`settled`): the record's first run on the PC showed the row moving under the click.
+            # that did not mark the row, where the row stood before it, just after it and five seconds later, what
+            # lay under the click's point, and whether a click event REACHED the row. A row that moved, or a click
+            # that never reached the row, is this rig's; a click that reached the row and left it unmarked would be
+            # Halo's fault (a row standing still under the point is not enough to say so: a lost click looks the
+            # same). The step first waits for the Feed to stop filling in (`settled`): the record's first run on the
+            # PC showed the row moving under the click.
             first = f"{mine}[0]"
             stamp = f"{first}.querySelector('[data-testid=\"session-live-time\"]')"
 
@@ -345,29 +347,40 @@ def _held(c, rig, rows: Rows, a: str, b: str) -> dict:
                   return 1; }})()""")
 
             def look() -> dict:
+                # `reached`: the click events that came to the first row since the watch below was set on it (a click
+                # that never reaches the row is the rig's; one that reaches it and leaves it unmarked is Halo's)
                 return c.js(f"""(() => {{ const e = {stamp}; if (!e) return {{gone: true}}; const r = e.getBoundingClientRect();
                   const x = r.left + r.width / 2, y = r.top + r.height / 2; const at = document.elementFromPoint(x, y);
                   return {{ x: Math.round(x), y: Math.round(y), rows: {mine}.length, marked: !!{first}.dataset.target,
                     under: at ? (at.dataset.testid || at.tagName) : null,
-                    on_it: !!at && (e === at || e.contains(at) || at.contains(e)) }}; }})()""") or {}
+                    on_it: !!at && (e === at || e.contains(at) || at.contains(e)),
+                    reached: window.__heldRowClicks || 0, watched: !!{first}.__heldRowWatch,
+                    loads: performance.getEntriesByType('resource').length }}; }})()""") or {}
 
             def settled() -> dict:
-                """The Feed has stopped filling in: five looks in a row, a quarter second apart, agree on how many rows
-                A has and on where its first row stands (20 s at the most). SEEN on the PC with this record, the first
-                time it ran: 6 rows before the click, 9 just after, the row 241 px higher and out of sight, the click
-                gone to where it had been. The step used to click as soon as ONE row of A was there."""
+                """The Feed has stopped filling in: for three seconds (thirteen looks, a quarter second apart) neither the
+                number of A's rows nor the place of its first row changed (40 s at the most). SEEN on the PC with this
+                record, the first time it ran: 6 rows before the click, 9 just after, the row 241 px higher and out of
+                sight, the click gone to where it had been: each agent's rows come with their own answer. The step
+                used to click as soon as ONE row of A was there. Stillness is a sign, not the state (the page's other
+                reads go on, so the count of answers, `loads`, is recorded and not waited on): `still` is checked by
+                the test, and a click that lands on a row yet to move is a red whose record shows the rows before
+                and after."""
                 last, same, looks, now = None, 0, 0, {}
-                for _ in range(80):
+                for _ in range(160):
                     now, looks = look(), looks + 1
                     key = (now.get("rows"), now.get("x"), now.get("y"))
                     same = same + 1 if key == last else 0
-                    if same >= 4:
+                    if same >= 12:
                         break
                     last = key
                     time.sleep(0.25)
-                return {"rows": now.get("rows"), "looks": looks, "still": same >= 4}
+                return {"rows": now.get("rows"), "looks": looks, "still": same >= 12}
 
             settle = settled()
+            c.js(f"""(() => {{ const r = {first}; window.__heldRowClicks = 0;
+              if (r && !r.__heldRowWatch) {{ r.__heldRowWatch = true; r.addEventListener('click', () => {{ window.__heldRowClicks += 1; }}, true); }}
+              return 1; }})()""")
             click = {"settled": settle, "marked_before": bool(look().get("marked")), "clicks": 0, "misses": []}
             for _ in range(3):
                 into_view()
@@ -380,7 +393,8 @@ def _held(c, rig, rows: Rows, a: str, b: str) -> dict:
                     break
                 except TimeoutError:
                     click["misses"].append({"before": before, "just_after": just_after, "later": look()})
-            click["marked"] = bool(look().get("marked"))
+            end = look()
+            click["marked"], click["reached"] = bool(end.get("marked")), end.get("reached")
         else:
             open_steer(c)
             c.js(f"(() => {{ const t = {AREA}; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, "
