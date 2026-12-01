@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.35] - unreleased
+## [3.6.0.35] - 2026-11-30
 
 One fix, found by a validating run on 3.6.0.34. No new capability.
 
