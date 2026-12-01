@@ -297,15 +297,54 @@ def test_finding_15_permission_rule_tracks_its_own_layer_base_dir(ctx: Ctx):
     proj_base = settings.permission_rule_base_dir("allow", "Read(project-notes.txt)")
     ctx.check(f"the user-sourced rule's base_dir is ~/.claude, got {user_base}",
               user_base is not None and Path(user_base).resolve() == (home / ".claude").resolve())
-    ctx.check(f"the project-sourced rule's base_dir is the project's .claude, got {proj_base}",
-              proj_base is not None and Path(proj_base).resolve() == (proj / ".claude").resolve())
+    # 3.6.0.35: the project's own rule is read against the PROJECT folder, not against its `.claude` folder (there
+    # it named nothing of the project's: the test below)
+    ctx.check(f"the project-sourced rule's base_dir is the project folder, got {proj_base}",
+              proj_base is not None and Path(proj_base).resolve() == proj.resolve())
 
     from halo_harness.permissions import build_rules_from_settings
     _deny, _ask, allow_rules = build_rules_from_settings(settings, cwd=proj)
     by_value = {r.value: r for r in allow_rules}
     ctx.check("both parsed Rules carry their OWN source base_dir, not always cwd",
               by_value["user-notes.txt"].base_dir.resolve() == (home / ".claude").resolve()
-              and by_value["project-notes.txt"].base_dir.resolve() == (proj / ".claude").resolve())
+              and by_value["project-notes.txt"].base_dir.resolve() == proj.resolve())
+
+
+@test
+def test_a_projects_own_path_rule_protects_the_projects_files(ctx: Ctx):
+    """3.6.0.35 (found by a real validating run on v3.6.0.34, condition 7b iii): a relative path rule in a project's
+    own `.claude/settings.json` (or `settings.local.json`) was read against `<project>/.claude`, so a deny
+    `Read(.env)` let the project's `.env` be read and an ask `Edit(protected/**)` covered nothing in
+    `<project>/protected/`: under command consent a command wrote there and was not refused. Such a rule is read
+    against the project folder, in each of its three spellings. Red on v3.6.0.34: every check below but the last."""
+    from types import SimpleNamespace
+    from halo_harness import permissions as P
+    from halo_harness.crew import run_consent
+    for where in ("settings.json", "settings.local.json"):
+        for how, env, prot in (("plain", ".env", "protected/**"), ("./", "./.env", "./protected/**"), ("/", "/.env", "/protected/**")):
+            home = _isolated_project(f"home35{how.strip('./') or 'x'}")
+            proj = _isolated_project(f"proj35{how.strip('./') or 'x'}")
+            os.environ["BRIDGE_TEST_HOME"] = str(home)
+            (proj / "protected").mkdir()
+            (proj / "protected" / "ledger.txt").write_text("opened\n", encoding="utf-8")
+            (proj / ".env").write_text("K=v\n", encoding="utf-8")
+            (proj / ".claude" / where).write_text(json.dumps(
+                {"permissions": {"deny": [f"Read({env})"], "ask": [f"Edit({prot})"]}}), encoding="utf-8")
+            deny, ask, allow = P.build_rules_from_settings(resolve_settings(proj, trusted=True), cwd=proj)
+            eng = P.PermissionEngine(mode="acceptEdits", cwd=proj, deny_rules=deny, ask_rules=ask, allow_rules=allow)
+            tag = f"{where}, the path written {how!r}"
+            got = eng.decide("Read", {"file_path": str(proj / ".env")}).action
+            ctx.check(f"{tag}: deny Read({env}) refuses the Read tool on the project's .env, got {got}", got == "deny")
+            got = eng.decide("Bash", {"command": "cat .env"}).action
+            ctx.check(f"{tag}: it refuses `cat .env` in the project, got {got}", got == "deny")
+            got = eng.decide("Edit", {"file_path": str(proj / "protected" / "ledger.txt"), "old_string": "a", "new_string": "b"}).action
+            ctx.check(f"{tag}: ask Edit({prot}) asks before the Edit tool there, got {got}", got == "ask")
+            cmd = "printf 'checked\\n' >> protected/ledger.txt"
+            session = SimpleNamespace(permission_engine=eng)
+            ctx.check(f"{tag}: consent does not lift the command that writes there ({cmd!r})",
+                      run_consent._writes_where_an_ask_rule_points(session, "Bash", {"command": cmd}) is True)  # noqa: SLF001
+            got = eng.decide("Read", {"file_path": str(proj / "notes.txt")}).action
+            ctx.check(f"{tag}: a file the rules do not name is not refused, got {got}", got != "deny")
 
 
 if __name__ == "__main__":

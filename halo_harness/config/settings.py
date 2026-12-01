@@ -367,6 +367,17 @@ def _merge_layers(layers: list[SettingsLayer], trusted: bool = True) -> "tuple[d
     # came from (e.g. userSettings' own ~/.claude), not always `cwd`.
     perm_origin: dict[str, dict] = {"allow": {}, "ask": {}, "deny": {}}
 
+    def _rule_base(layer) -> Path:
+        """The folder a relative path in this layer's permission rules is read against. 3.6.0.35: a PROJECT's own
+        settings (`<project>/.claude/settings.json`, `settings.local.json`) name the project's files, so their
+        rules are read against the project folder. They were read against `<project>/.claude`, where a deny
+        `Read(.env)` or an ask `Edit(protected/**)` named nothing of the project's (a real run: a command wrote
+        where such an ask rule pointed and was not refused). Every other layer is as finding 15 left it."""
+        base = layer.base_dir
+        if layer.name in ("projectSettings", "localSettings") and base.name == ".claude":
+            return base.parent
+        return base
+
     def _dedupe_preserve_order(items: list) -> list:
         seen: set = set()
         deduped = []
@@ -423,7 +434,7 @@ def _merge_layers(layers: list[SettingsLayer], trusted: bool = True) -> "tuple[d
                             if pkey in perm_origin:
                                 for item in pvalue:
                                     if isinstance(item, str) and item not in perm_origin[pkey]:
-                                        perm_origin[pkey][item] = layer.base_dir
+                                        perm_origin[pkey][item] = _rule_base(layer)
                         else:
                             perm_result[pkey] = pvalue
                             perm_last_is_list[pkey] = False

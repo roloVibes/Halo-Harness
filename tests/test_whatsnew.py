@@ -376,6 +376,30 @@ def test_what_the_review_of_3_6_0_34_found_is_set_right(ctx: Ctx):
               and "No model was run with the Agent tool's new words" in sec)
 
 
+@test
+def test_the_notes_of_3_6_0_35_say_the_fix_and_the_limits_page_says_the_other_order(ctx: Ctx):
+    """3.6.0.35: one fix (a project's own path rule is read against the project folder; tests/test_settings.py holds
+    the behaviour) and one sentence on the limits page (a check's test command refused FIRST, another command run
+    afterwards: a yes reads `met` and a success, a no reads `not met`). The section's heading is unreleased until
+    its release dates it: both forms are the section, and it stays the section when a newer one stands above it."""
+    notes = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    head = re.search(r"^## \[3\.6\.0\.35\] - (unreleased|\d{4}-\d{2}-\d{2})$", notes, re.MULTILINE)
+    older = re.search(r"^## \[3\.6\.0\.34\] - \d{4}-\d{2}-\d{2}$", notes, re.MULTILINE)
+    sec = notes[head.start():older.start()] if head and older and head.start() < older.start() else ""
+    flat = " ".join(sec.split())
+    ctx.check("CHANGELOG.md: a 3.6.0.35 section (unreleased, or dated by its release) above 3.6.0.34", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    ctx.check("it says what was wrong and what is so now",
+              "was read against `<project>/.claude`, not against the project folder" in flat
+              and "Such a rule is now read against the project folder." in flat)
+    ctx.check("it says what was not looked at", "Rules in your own user settings" in flat and "not looked at" in flat)
+    limits = " ".join((REPO / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8").split())
+    ctx.check("the limits page says the other order, and that it was seen with a no in a real run",
+              "In the other order (the test command refused first, another command of that agent run afterwards) the "
+              "refusal reads as recovered" in limits and "its yes reads `met` and the run a success (exit 0), and its no "
+              "reads `not met`: seen with a no in one real run on 3.6.0.34" in limits)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

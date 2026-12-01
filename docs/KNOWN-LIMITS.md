@@ -50,7 +50,12 @@ yourself.
   even when the second did not do what the first was for.
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
   answers the check ran to its end in the round that decided the step (an install, say), its yes reads `met`, even
-  if its test command was then refused. The refusal is listed as blocking, and the run exits 3.
+  if its test command was then refused. The refusal is listed as blocking, and the run exits 3. In the other order
+  (the test command refused first, another command of that agent run afterwards) the refusal reads as recovered
+  (the limit above), so its yes reads `met` and the run a success (exit 0), and its no reads `not met`: seen with a
+  no in one real run on 3.6.0.34 (a deny rule refused the tests, the agent listed the folder and answered no; no
+  test had run, and the change was in fact right). The words say `self-reported` either way: they never call such a
+  command proof that a test passed. Read the refused commands of a step before you trust its yes or its no.
 - **A step whose check cannot be met repeats up to its limit** (three rounds by default in a workflow made from a
   plan). A run without the consent its checks need takes longer before it ends.
 - **A workflow has built working code from a folder with no code once**: one small project, on one cloud model, on

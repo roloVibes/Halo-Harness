@@ -8,6 +8,36 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.35] - unreleased
+
+One fix, found by a validating run on 3.6.0.34. No new capability.
+
+### Fixed
+
+- **A path rule in a project's own settings file protects the project's files.** A relative path in a rule from
+  `<project>/.claude/settings.json` or `settings.local.json` (`Read(.env)`, `Edit(protected/**)`, also written with
+  `./` or a leading `/`) was read against `<project>/.claude`, not against the project folder. A deny `Read(.env)`
+  there did not refuse reading the project's `.env`, and an ask `Edit(protected/**)` did not ask before a change in
+  `<project>/protected/`; under command consent a command that wrote there was not refused (seen in a real run).
+  Such a rule is now read against the project folder. It stood the other way since at least 2.0.0. A rule that
+  names a command (`Bash(python:*)`) was not affected. Rules in your own user settings
+  (`~/.claude/settings.json`) are read as before, against `~/.claude`: that was not looked at for this release.
+
+### Said on the limits page
+
+- **A check whose test command was refused first**: when another command of the checking agent runs afterwards, its
+  yes reads `met` and the run a success, and its no reads `not met` (seen with a no in one real run on 3.6.0.34).
+  The page already said that "recovered" is counted by kind and that a yes can read `met` after a refused test
+  command; it now says this order too. Nothing in how a run is settled changed.
+
+### Not verified in the making
+
+- The fix is tested with Halo's own loader of settings and the permission engine, in scratch projects, for the
+  three spellings and both project files; no model was run for it. The real run that showed the fault is made
+  again on this release's tag before any decision on it.
+- A relative path rule in your user settings, a rooted one (`//...`) and a home one (`~/...`) were not run.
+- No capability is called validated by this release.
+
 ## [3.6.0.34] - 2026-11-30
 
 Corrections of words only: sentences of the docs, and words Halo prints, that a reading of 3.6.0.33 found saying
