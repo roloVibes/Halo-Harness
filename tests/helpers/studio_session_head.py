@@ -58,7 +58,7 @@ def head(c, rig) -> dict:
     out["row"] = _row(c)
     w = f"{HEAD}.querySelector('[data-testid=\"session-feed-words\"]')"
     out["words"] = c.js(f"(() => {{ const e = {w}; if (!e) return null; const s = getComputedStyle(e); return {{ text: e.textContent, title: e.title, "
-                        "nowrap: s.whiteSpace === 'nowrap', ellipsis: s.textOverflow === 'ellipsis' }}; })()")
+                        "nowrap: s.whiteSpace === 'nowrap', ellipsis: s.textOverflow === 'ellipsis' }; })()")
     out["others"] = c.js(f"!!{HEAD}.querySelector('[data-testid=\"session-feed-others\"]')")
     # a pin's chip comes: the buttons at the row's end do not move
     tag = f"{LINES}.filter((l) => l.dataset.key === '{lv.key('tester')}').pop().querySelector('[data-testid=\"session-live-tag\"]')"
@@ -82,6 +82,10 @@ def head(c, rig) -> dict:
                             "return { key: b.dataset.key, pause: t('session-live-pause'), stop: t('session-live-stop') }; })()")
     out["main_key"] = lv.key("main")
     c.key("Escape")
+    close = f"{BOX}?.querySelector('[data-testid=\"session-live-steer-close\"]')"
+    if c.js(f"!!{close}"):  # the box closed and the keyboard out of its field (typing a steer holds the view by design)
+        c.click_on(close)
+    c.js("document.activeElement?.blur(); 1")
     chip = f"{HEAD}.querySelector('[data-testid=\"session-live-pinned\"]')"
     if c.js(f"!!{chip}"):  # the row's steer pinned main: every agent again
         c.click_on(chip)
@@ -172,25 +176,25 @@ def full(c, rig) -> dict:
     lv.think("implementer", "fA", "".join(f"Line {i}: the rounding goes before the tax.\n" for i in range(14)), end=True, ms=900)
     lv.talk("main", "implementer", "".join(f"Task line {i}: fix the discount order.\n" for i in range(14)))
     lv.state("docs", state="done", last_text="".join(f"hand-back {i:04d} " for i in range(200)))  # 3000 characters
-    lv.say("researcher", "TEXT5K " + "x" * 4993)
+    lv.say("researcher", "TEXT5K " + "x" * 4987 + " END5K")  # found by its end (a cut start would lose TEXT5K)
     lv.tool("tester", "Bash", "full-t1", "cat big.txt")
     lv.result("tester", "full-t1", "\n".join(f"R6K line {i:04d} " + "y" * 40 for i in range(120)))  # 6000 characters
     lv.tool("tester", "Bash", "full-t2", "cat huge.txt")
     lv.result("tester", "full-t2", "\n".join(f"R25K line {i:04d} " + "z" * 40 for i in range(500)))  # 25500 characters
-    lv.say("reviewer", "TEXT25K " + "w" * 24992)
-    c.wait(f"!!{_of('thinking', 'Line 13')} && !!{_of('talk', 'Task line 13')} && !!{_of('output', 'hand-back 0199')} && "
-           f"!!{_of('text', 'TEXT25K')} && !!{_of('tool', 'huge.txt')}?.querySelector('[data-testid=\"session-live-result\"]')", 20)
+    lv.say("reviewer", "TEXT25K " + "w" * 24985 + " END25K")  # its start is cut: found by its end
+    c.wait(f"!!{_of('thinking', 'Line 13')} && !!{_of('talk', 'Task line 13')} && !!{_of('output', 'hand-back 0000')} && "
+           f"!!{_of('text', 'END25K')} && !!{_of('tool', 'huge.txt')}?.querySelector('[data-testid=\"session-live-result\"]')", 20)
     time.sleep(0.5)
     out["think8"] = _clamp(c, _of("thinking", "Line 13"), "live-think-text")
     out["talk8"] = _clamp(c, _of("talk", "Task line 13"), "live-talk-text")
-    o = _of("output", "hand-back 0199")
+    o = _of("output", "hand-back 0000")
     out["out_cut"] = c.js(f"[{o}.querySelector('.slv-out-text').textContent.length, {o}.querySelector('[data-testid=\"live-show-all\"]')?.textContent || '']")
     if (out.get("out_cut") or [0, ""])[1]:
         c.click_on(f"{o}.querySelector('[data-testid=\"live-show-all\"]')")
     time.sleep(0.3)
     out["out_all"] = c.js(f"[{o}.querySelector('.slv-out-text').textContent.length, {o}.querySelector('[data-testid=\"live-show-all\"]')?.textContent || '']")
-    out["text5k"] = c.js(f"{_of('text', 'TEXT5K')}.querySelector('[data-testid=\"session-live-text\"]').textContent.length")
-    t25 = c.js(f"{_of('text', 'TEXT25K')}.querySelector('[data-testid=\"session-live-text\"]').textContent")
+    out["text5k"] = c.js(f"{_of('text', 'END5K')}.querySelector('[data-testid=\"session-live-text\"]').textContent.length")
+    t25 = c.js(f"{_of('text', 'END25K')}.querySelector('[data-testid=\"session-live-text\"]').textContent")
     out["text25k"] = [len(t25 or ""), (t25 or "")[:160]]
     for word in ("big.txt", "huge.txt"):  # open each tool row the way a person does
         c.click_on(f"{_of('tool', word)}.querySelector('[data-testid=\"session-live-tool\"]')")
