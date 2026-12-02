@@ -49,7 +49,8 @@ function Item({ s, on, busy, pack }: { s: SectionDef; on: boolean; busy: boolean
     >
       <span className="rail-icon">
         <Icon name={ICONS[s.id] ?? "diamond"} />
-        {s.id === "session" && live > 0 && <span className="rail-live-dot" data-testid="rail-live" aria-hidden="true" />}      </span>
+        {s.id === "session" && live > 0 && <span className="rail-live-dot" data-testid="rail-live" aria-hidden="true" />}
+      </span>
       <span className="tab-label rail-item-text">{s.title}</span>
     </button>
   );
