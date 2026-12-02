@@ -2067,6 +2067,15 @@ def test_idle_cpu_judges_the_share_and_the_timers(ctx: Ctx):
                       f"it added {live}"])
     got = z.judge_idle(0.01, dict(ok, C=None), live)
     ctx.check(f"a count missing: exactly the hook's line, got {got}", got == ["the page's timers could not be counted"])
+    # 3.6.0.36: the pin is also the page's WHOLE count with Live open. Up to 3.6.0.35 the pinned difference was 2
+    # because count A held the Session timeline's own clock, which stops when Session is left; with each clock named
+    # (the Linux VM, 2026-12-02) Live's three clocks and the page's six timers are the same on 3.6.0.35 and 3.6.0.36.
+    total = getattr(z, "LIVE_TOTAL", None)
+    ctx.check(f"the pins: Live adds 3 and the page runs 6 with it, got {live} and {total}", live == 3 and total == 6)
+    more = {k: v + [500] for k, v in ok.items()}
+    got = z.judge_idle(0.01, more, live)
+    ctx.check(f"one timer more on the whole page (in A and in B alike): the whole count's line alone, got {got}",
+              got == ["with Agents -> Live open the page runs 7 interval timers; it ran 6 before"])
 
 
 @test

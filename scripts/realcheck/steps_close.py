@@ -320,7 +320,15 @@ COUNT = "window.__rci ? [...window.__rci.values()] : null"
 # released 3.6.0.12 (before 3.6.0.13's drawing) with this step copied over, and checked equal on 3.6.0.13 and on
 # 3.6.0.14's tree, three runs each: two timers of 1000 ms every time (A: 500, 1000, 6000, 15000 ms on Session). Pinned:
 # a higher count is a timer added; never raise it to make the step pass.
-LIVE_INTERVALS = 2
+# 3.6.0.36, measured again with each one-second clock NAMED by the component that asks for it (the Linux VM,
+# 2026-12-02, on 3.6.0.35 and on 3.6.0.36's tree): with Live open the page runs SIX timers on both (500, 6000, 15000
+# and three of 1000 ms: LiveLit's two and LiveRun's one). Live has always added three. The difference read 2 because
+# count A held one more clock, the Session timeline's, which stops when Session is left; since 3.6.0.36 that strip is
+# not drawn until its button turns it on, so A no longer holds it (A: 500, 6000, 15000) and the same six timers read
+# as 3 added. Nothing was added. The pin is therefore ALSO the page's whole count with Live open (LIVE_TOTAL), which
+# no change on Session can move: a seventh timer fails the step whatever A is.
+LIVE_INTERVALS = 3
+LIVE_TOTAL = 6
 IDLE_WAIT_S = 60.0 if sys.platform == "win32" else 30.0
 LIVE_DONE = "[data-testid=live-group] [data-member][data-state=done]"  # 3.6.0.12 and 3.6.0.13 both draw data-state
 
@@ -330,7 +338,7 @@ def _timers(n: int) -> str:
 
 
 def judge_idle(share: float, counts: dict, live_added: int = LIVE_INTERVALS, seconds: float = 60.0,
-               factor: float = 1.0) -> list:
+               factor: float = 1.0, total=LIVE_TOTAL) -> list:
     """What a person saw of the idle minute ([] when right): the share of one core against 5% times this machine's
     speed factor (3.6.0.21 T3: tests/helpers/cpu_factor.py, measured in the same run, 1 to 4), and the page's live
     interval timers -- A before Live, B with Live, C with the box open, D closed, E after the minute (a list of periods
@@ -352,6 +360,8 @@ def judge_idle(share: float, counts: dict, live_added: int = LIVE_INTERVALS, sec
         bad.append(f"the idle minute ended with {_timers(e - b)} more")
     if b - a != live_added:
         bad.append(f"Agents -> Live added {_timers(b - a)}; before the drawing it added {live_added}")
+    elif total is not None and b != total:  # 3.6.0.36: the whole page with Live open, whatever Session holds
+        bad.append(f"with Agents -> Live open the page runs {_timers(b)}; it ran {total} before")
     return bad
 
 
