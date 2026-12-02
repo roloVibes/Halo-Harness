@@ -100,16 +100,43 @@ class ObserveMixin:
 
     def conversation_reset(self) -> None:
         """3.6.0.23 PV after the review: `/clear` and an in-app resume start another conversation, so main's row drops
-        its `plan` and `objective` (the row's other fields stay) and is published (Session.clear, pump_resume)."""
+        its `plan` and `objective` (the row's other fields stay) and is published (Session.clear, pump_resume).
+        3.6.0.36 point 11: the tree becomes the tree of the new conversation: every helper not at work (done, failed,
+        stopped) goes with what was kept for it, unless a row under it is still at work (that one stays, and every row
+        above it up to main); the group numbers start again from 1; main's turn counters go back to "before main's
+        first turn". Nothing on disk is touched (each helper's transcript stays in the old session's folder)."""
+        from halo_harness.agent.agent_registry import LIVE_STATES
         with self.lock:
             row = self.rows.get(self.root_id)
             if row is None:
                 return
+            keep = {self.root_id}
+            for aid, r in self.rows.items():
+                if r.get("state") in LIVE_STATES:
+                    keep.update(self.lineage(aid))
+            gone = [aid for aid in self.rows if aid not in keep]
+            for aid in gone:
+                self._drop(aid)
+            self.__dict__.pop("group_n", None)
             before = dict(row)
             row["plan"] = row["plan_count"] = row["objective"] = None
+            row["turn"] = row["turn_total"] = None
             self._todo_in.pop(self.root_id, None)
             pub = self._commit(self.root_id, row, before, force=True)
         self._publish(pub)
+
+    def _drop(self, aid: str) -> None:
+        """Under the lock: one finished helper leaves the tree with everything kept for it (point 11)."""
+        self.rows.pop(aid, None)
+        timer = self._held.pop(aid, None)
+        if timer is not None:
+            timer.cancel()
+        for table in (self._live, self._think, self._inflight, self._todo_in, self._last_pub, self._reason, self._said,
+                      self._sessions, self.__dict__.get("_talk_open") or {}):
+            table.pop(aid, None)
+        self.followed.discard(aid)
+        self._helped.discard(aid)
+        self.controls.clear(aid)  # its pause, stop, cut and inbox (the row is gone: nothing is published)
 
     def observe(self, aid: str, ev) -> None:
         kind, data = getattr(ev, "kind", ""), getattr(ev, "data", None) or {}

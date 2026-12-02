@@ -306,6 +306,63 @@ def test_an_in_app_resume_drops_mains_plan_and_objective(ctx: Ctx):
     _check_empty(ctx, tree, frames, "after a resume")
 
 
+def _helper(session, aid: str, words: str, parent=None) -> None:
+    """A child of `parent` (main when None) on the real path (register_child -> groups.add_in_group), its group by `words`."""
+    from halo_harness.agent.agent_hooks import register_child
+    register_child(parent or session, NS(log=None, opt_ins=None, agent_id=aid), agent_id=aid, spec=NS(name="general-purpose"),
+                   model="or:mock/m", role="reader", task_text=f"{words}\ndo it", group_task=words)
+
+
+@test
+def test_clear_starts_the_agent_tree_of_a_new_conversation(ctx: Ctx):
+    """3.6.0.36 point 11 (the owner: "when clear occurs the previous auto workflow is still there - its a new session and the
+    workflow should reset"): `/clear` keeps main and what is still at work (with every row above it), drops every finished
+    helper with what was kept for it, numbers the new conversation's groups from 1 and blanks main's turn counters."""
+    from halo_harness.agent.agent_registry import tree_for
+    session = _real_session()
+    tree = tree_for(session)
+    tree.started("main", session, "Fix the basket discount order today")
+    tree.turn_begun()
+    _helper(session, "h-done", "Fix the tests")
+    _helper(session, "h-failed", "Read the logs")
+    _helper(session, "h-run", "Watch the build")
+    _helper(session, "h-up", "Check the links")  # done itself, but a child of it is still at work
+    _helper(session, "h-up-kid", "Check one link", parent=NS(agent_id="h-up", _agent_tree=tree))
+    for aid in ("h-done", "h-failed", "h-run", "h-up", "h-up-kid"):
+        tree.helper_started(aid)
+    tree.started("h-run", NS(model_ref=None), "Watch the build")
+    tree.started("h-up-kid", NS(model_ref=None), "Check one link")
+    tree.follow("h-done", True)
+    _reply(tree, "h-done", "all green")
+    for aid, state in (("h-done", "done"), ("h-failed", "failed"), ("h-up", "done")):
+        tree.update(aid, state=state)
+    tree.turn_done()
+    before = tree.row("main")
+    ctx.check(f"set up: main counted its turn, got {before.get('turn')} {before.get('turn_total')}",
+              (before.get("turn") or {}).get("helpers") == 4 and dict(tree.__dict__.get("group_n") or {}))
+    session.clear()
+    ids = [r["agent_id"] for r in tree.public_rows()]
+    ctx.check(f"main, the one at work and the done row above a live child stay; the finished ones go, got {ids}",
+              ids == ["main", "h-run", "h-up", "h-up-kid"])
+    gone = ("h-done", "h-failed")
+    kept = {"_live": tree._live, "_think": tree._think, "_inflight": tree._inflight, "_said": tree._said,
+            "_reason": tree._reason, "_sessions": tree._sessions, "_last_pub": tree._last_pub, "_held": tree._held,
+            "followed": tree.followed, "_helped": tree._helped}
+    left = {k: [a for a in gone if a in v] for k, v in kept.items() if any(a in v for a in gone)}
+    ctx.check(f"nothing is kept for a dropped helper, got {left}", not left)
+    ctx.check(f"the group numbers start again, got {tree.__dict__.get('group_n')}", not tree.__dict__.get("group_n"))
+    row = tree.row("main")
+    ctx.check(f"main's turn counters are blank (before main's first turn), got {row.get('turn')} {row.get('turn_total')}",
+              row.get("turn") is None and row.get("turn_total") is None)
+    ctx.check(f"main's own row stays, got {row.get('task')!r}", row.get("task") == "Fix the basket discount order today")
+    _helper(session, "n-1", "Fix the tests")  # the words of a dropped helper's group
+    rows = {r["agent_id"]: r for r in tree.public_rows()}
+    group = rows["n-1"]["spawn"]["group"]
+    beside = [a for a, r in rows.items() if a != "n-1" and ((r.get("spawn") or {}).get("group") or {}).get("key") == group["key"]]
+    ctx.check(f"a new helper with an old helper's words is group 1 with no old member beside it, got {group} {beside}",
+              group["n"] == 1 and not beside)
+
+
 @test
 def test_a_steered_slash_line_keeps_what_was_typed_when_it_becomes_a_turn(ctx: Ctx):
     """Fault 3 after the review: a slash line typed while a turn runs is steered as its body; when no safe point took

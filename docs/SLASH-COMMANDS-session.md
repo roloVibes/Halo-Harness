@@ -13,7 +13,12 @@ prompts), one line each, alphabetically, with its description.
 ### `/clear`
 Starts a genuinely new session: fires `SessionEnd(clear)` then
 `SessionStart(clear)`, builds a fresh session log, and clears the visible
-transcript -- not just a view reset. Bare `-p` prints a no-op note (each
+transcript -- not just a view reset. The agents Studio draws start again too
+(3.6.0.36): the helpers that finished leave the drawing (a helper still at
+work stays), the groups count from 1 again and main's turn counts start over;
+each helper's transcript stays in the old session's folder. An in-app
+`/resume` of another session does the same; `/fork` keeps the conversation,
+so it keeps its agents. Bare `-p` prints a no-op note (each
 `-p` call is already a single fresh turn with nothing to clear).
 
 ### `/compact [instructions]`

@@ -155,7 +155,7 @@ the same loopback control socket every Halo session opens.
   one the first line names (Claude Code's own session start comes before the bridge is up). A line whose folder is
   not the session's project folder (or one inside it), or of another session id than the session's, is dropped and
   counted; `halo guest status` prints the count. A /clear or a resume starts another id in the same session: the
-  plan and the objective start again.
+  plan and the objective start again, and the finished sub-agents leave the tree (one still at work stays; 3.6.0.36).
 - **Which Agent call started which sub-agent.** Paired by order and type; when that is not sure: "goal not known".
 - **The order of async hooks.** Lines carry a time stamp and are ordered by it; a tool's result that comes before
   its call is paired by the tool's id.
