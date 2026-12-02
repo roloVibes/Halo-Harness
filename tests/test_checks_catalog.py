@@ -168,6 +168,19 @@ def test_hello_tests_every_model_set_up(ctx: Ctx):
         ok, lines = C.run_one("hello", _ctx(model="ol:tiny:1b"))
         ctx.check(f"a provider already covered gets no extra model; never an extra local one, got {seen} {lines}",
                   ok and seen == ["ol:tiny:1b", "or:v/m"] and lines[0] == "2 of 2 models answered pong")
+    seen.clear()
+
+    def no_list():
+        raise RuntimeError("the env file cannot be read")
+    from halo_harness import init_providers
+    from halo_harness.crew import in_use
+    with _patched(in_use, role_table=lambda cwd=None, state_dir=None: {}), \
+            _patched(init_providers, configured_providers=no_list), _patched(init_cli, _run_live_pong=pong):
+        ok, lines = C.run_one("hello", _ctx(model="or:v/m"))
+        ctx.check(f"the providers set up cannot be listed: the default is still called, and the check is red and says "
+                  f"that the other providers were not looked at (never a silent pass), got {ok} {seen} {lines}",
+                  not ok and seen == ["or:v/m"] and lines[0].startswith("1 of 1 model answered pong")
+                  and any("could not be listed (RuntimeError)" in line for line in lines))
 
 
 @test

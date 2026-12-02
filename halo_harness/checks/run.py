@@ -99,7 +99,11 @@ def _provider_of(ref: str) -> str:
         return provider_of(ref)
 
 
-def hello_models(ctx) -> "list[str]":
+NOT_LISTED = ("the providers set up could not be listed ({why}), so no other provider's default model was called: "
+              "only the default model and the map's models were")
+
+
+def hello_models(ctx, problems=None) -> "list[str]":
     """3.6.0.36 A2a: the models the hello check calls, each once: the default model, then each model the map in use
     pins to an agent (`gym_candidates`), then one model for each other cloud provider set up that none of those
     covers, its default (`PROVIDER_DEFAULT_MODEL`). Never an extra local model: one is called only when it is the
@@ -115,8 +119,9 @@ def hello_models(ctx) -> "list[str]":
             if ref and provider not in covered and ref not in models and not is_local(ref):
                 models.append(ref)
                 covered.add(provider)
-    except Exception:
-        pass
+    except Exception as exc:  # never a silent pass on fewer models: run_hello turns red and says so
+        if problems is not None:
+            problems.append(NOT_LISTED.format(why=type(exc).__name__))
     return models
 
 
@@ -157,7 +162,8 @@ def run_hello(ctx) -> "list[str]":
     if not ctx.model:
         return ["skipped: no default model is set yet (halo init sets one)"]
     from halo_harness import init_cli
-    models = hello_models(ctx)
+    problems: list = []
+    models = hello_models(ctx, problems)
     lines, failed = [], []
     for ref in models:
         ok, line = init_cli._run_live_pong(ref, Path(ctx.cwd), timeout=HELLO_TIMEOUT_S)
@@ -166,8 +172,8 @@ def run_hello(ctx) -> "list[str]":
         lines.append(line if line.startswith("model=") else f"{ref}: {line}")
     passed = len(models) - len(failed)
     head = f"{passed} of {len(models)} model{'s' if len(models) > 1 else ''} answered pong"
-    if failed:
-        raise CheckFailed([f"{head}; failed: {', '.join(failed)}", *lines,
+    if failed or problems:
+        raise CheckFailed([head + (f"; failed: {', '.join(failed)}" if failed else ""), *lines, *problems,
                            "Next: `halo doctor` explains what's missing."])
     return [head, *lines]
 
