@@ -32,6 +32,21 @@ def _asked(asked: list, n: int, wait: float = 10.0) -> list:
     return list(asked)
 
 
+def _line(c, expr: str) -> list:
+    """The first drawn line of the inline element `expr` (a long path wraps: its bounding box's middle can be another
+    word of the row), scrolled into view: [left, top, right, bottom] and what a press at its middle reaches."""
+    c.js(f"({expr}).scrollIntoView({{block: 'center'}}), 1")
+    time.sleep(0.2)
+    return c.js(f"(() => {{ const r = ({expr}).getClientRects()[0]; const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);"
+                f" return [r.left, r.top, r.right, r.bottom, at === ({expr}) || ({expr}).contains(at)]; }})()") or [0, 0, 0, 0, False]
+
+
+def _press(c, expr: str) -> bool:
+    r = _line(c, expr)
+    c.click((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
+    return bool(r[4])
+
+
 def paths(c, rig) -> dict:
     from halo_harness import reveal
     from tests.helpers.studio_live_rig import Live
@@ -65,15 +80,15 @@ def _scene(c, rig, lv, asked: list) -> dict:
     out["want_paths"] = [str(report), str(rig.proj / "basket.py"), str(gone)]
     out["tool_paths"] = c.js(f"[...{TOOL_ROW}.querySelectorAll('{PATHS}')].map((e) => [e.closest('.slv-target, .slv-result') ? e.closest('.slv-target, .slv-result').className : '', e.textContent])")
     first = f"{TEXT_ROW}.querySelectorAll('{PATHS}')[0]"
-    r = c.rect(first)
-    c.drag(r[0] + 2, r[1] + r[3] / 2, r[0] + r[2] - 2, r[1] + r[3] / 2)
+    r = _line(c, first)
+    c.drag(r[0] + 2, (r[1] + r[3]) / 2, r[2] - 2, (r[1] + r[3]) / 2)
     out["drag_selected"] = c.js("String(window.getSelection())")
     out["drag_asked"] = _asked(asked, 1, 2.0)
     c.js("window.getSelection().removeAllRanges(), 1")
-    c.click_on(first)
+    out["click_on_path"] = _press(c, first)
     out["click_asked"] = _asked(asked, 1)
     out["row_chosen"] = c.js(f"{TEXT_ROW}.dataset.target || ''")
-    c.click_on(f"{TEXT_ROW}.querySelectorAll('{PATHS}')[2]")
+    _press(c, f"{TEXT_ROW}.querySelectorAll('{PATHS}')[2]")
     _asked(asked, 2)
     try:
         c.wait(f"!!{TEXT_ROW}.querySelector('{PATHS}[data-why]')", 10)
@@ -82,7 +97,7 @@ def _scene(c, rig, lv, asked: list) -> dict:
     out["why"] = c.js(f"{TEXT_ROW}.querySelector('{PATHS}[data-why]')?.dataset.why || ''")
     out["why_shown"] = c.js(f"(() => {{ const e = {TEXT_ROW}.querySelector('{PATHS}[data-why]'); return e ? getComputedStyle(e, '::after').content : ''; }})()")
     out["text_after"] = c.js(f"{body}.textContent")
-    c.click_on(f"{TOOL_ROW}.querySelector('.slv-target {PATHS}')")
+    _press(c, f"{TOOL_ROW}.querySelector('.slv-target {PATHS}')")
     out["tool_asked"] = _asked(asked, 3)
     out["tool_opened"] = c.js(f"{TOOL_ROW}.querySelector('.slv-tool').dataset.open || ''")
     return out

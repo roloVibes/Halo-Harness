@@ -434,7 +434,7 @@ def test_a_full_path_in_a_row_opens_its_folder_on_a_click(ctx: Ctx):
     ctx.check(f"a drag over a path selects it and asks nothing, got {got.get('drag_selected')!r} {got.get('drag_asked')}",
               bool(got.get("drag_selected")) and got.get("drag_asked") == [])
     ctx.check(f"a click asks Studio to show that path, once, and does not choose the row, got {got.get('click_asked')} "
-              f"{got.get('row_chosen')!r}", got.get("click_asked") == want[:1] and not got.get("row_chosen"))
+              f"{got.get('row_chosen')!r} (the press reached the path: {got.get('click_on_path')})", got.get("click_asked") == want[:1] and not got.get("row_chosen"))
     ctx.check(f"a path Studio could not show says why under it, got {got.get('why')!r} {got.get('why_shown')!r}",
               got.get("why") == got.get("not_here") and got.get("not_here") in str(got.get("why_shown")))
     tp = got.get("tool_paths") or []
