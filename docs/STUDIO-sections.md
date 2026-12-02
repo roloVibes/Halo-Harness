@@ -64,8 +64,13 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    (3.6.0.36): how many agents work and how many lines, the chip of a pin,
    the mode word, the session in words (cut with "...", whole on hover; "N
    other sessions running" while another runs opens the list of sessions),
-   then **Follow**, **Timeline**, **Screenshot** and **Export** (the session
-   export: the session as one Markdown file). **Timeline** (off until you
+   then **Follow**, **Full output**, **Timeline**, **Screenshot** and
+   **Export** (the session export: the session as one Markdown file).
+   **Full output** shows every row whole, the rows that come later too (no
+   **show all**, every tool result open; this browser keeps the choice). A
+   hand-back shows its first 1800 characters, then **show all**. The Feed
+   keeps 20000 characters of a text or a tool's result; past that the row
+   says where it is cut, and the session's transcript has it all. **Timeline** (off until you
    turn it on; this browser keeps the choice) draws Activity's timeline
    strip for this session under the head, one lane per live agent over 5,
    15 or 60 minutes (a lane click shows only that agent). Follow is on from the start: scroll up (or
@@ -78,7 +83,7 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    lines stay in the column; the full log is in Activity.
    **Thinking you can see** (3.3.16.2): a model's reasoning is its own kind,
    `THINK`, one row per thought however many pieces it streams in: muted
-   italic on a thin violet rule, a caret while it grows, four lines with
+   italic on a thin violet rule, a caret while it grows, eight lines with
    **show all** for the rest (the row grows), and once the agent acts, a small
    suffix with how long it thought and, when the provider reports them, its
    tokens (`thought 4.2 s · 812 tokens`). A model with no thinking shows no
@@ -96,7 +101,7 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    `HAND-BACK` (a child's last words to its parent), `STEER` (one agent steering
    another; your own steer stays `YOU`), `SQUARE` (a Workflow square's hand-off
    and what came back, the square named) or `HAND-OVER` (Hand to... another
-   machine, the machine named); the words clamp at four lines like a thought.
+   machine, the machine named); the words clamp at eight lines like a thought.
    A hand-back is one row: when the agent's OUT block ("done, its last words")
    is already there with nothing of its own after it, that block becomes the
    TALK row; an OUT that would land after a TALK hand-back is not added. The

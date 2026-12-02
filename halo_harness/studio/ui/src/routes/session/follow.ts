@@ -15,7 +15,9 @@ import { sess, useSession } from "./store";
 
 export type Follow = { following: boolean; fresh: number; onScroll: () => void };
 
-export function useFollow(scroller: RefObject<HTMLDivElement | null>, shown: LiveLine[]): Follow {
+/** `full` (3.6.0.36, the head's Full output): the rows grow or shrink at once, so a following column goes to the newest
+ *  row again then too. */
+export function useFollow(scroller: RefObject<HTMLDivElement | null>, shown: LiveLine[], full = false): Follow {
   const follow = useSession((s) => s.follow);
   const composing = useSession((s) => s.composing);
   const holding = useSession((s) => s.hold);
@@ -33,7 +35,7 @@ export function useFollow(scroller: RefObject<HTMLDivElement | null>, shown: Liv
       el.scrollTop += top - 8;
       pauseFollow();
     }
-  }, [shown, following, holding, scroller]);
+  }, [shown, following, holding, scroller, full]);
   useLayoutEffect(() => {
     if (chosenAt) scroller.current?.querySelector<HTMLElement>("[data-target]")?.scrollIntoView({ block: "nearest" });
   }, [chosenAt, scroller]);

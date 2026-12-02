@@ -1,11 +1,12 @@
 // A TALK row's body (3.3.16.2, the owner: "we see models conversing with each other and that's its own label"): the
 // row's tag is the speaker; the body starts with an arrow and the listener's tag (an agent of the session, or the
 // machine a hand-over went to), the reason as a small mono caps word (TASK, HAND-BACK, STEER, SQUARE, HAND-OVER),
-// then the words clamped to four lines with "show all". A hand-back is drawn as the OUT block it replaces (one row:
+// then the words clamped to eight lines (3.6.0.36; it was four) with "show all", whole while Full output is on. A hand-back is drawn as the OUT block it replaces (one row:
 // liveTalk.ts), so the user's "done, its last words" and the parent's message are the same row.
 import type { LiveLine } from "../shared/liveFeed";
 import { hueOf } from "../shared/hues";
-import { Clamp } from "./LiveThink";
+import { Clamp, FEED_LINES } from "./LiveThink";
+import { useFullOutput } from "./feedView";
 
 export const WHY_WORD: Record<string, string> = { task: "TASK", "hand-back": "HAND-BACK", steer: "STEER", square: "SQUARE", "hand-over": "HAND-OVER" };
 
@@ -25,13 +26,14 @@ export function TalkHead({ l }: { l: LiveLine }) {
 }
 
 export function TalkBody({ l }: { l: LiveLine }) {
+  const whole = useFullOutput(); // 3.6.0.36: the head's Full output
   if (!l.talk) return null;
   const cut = l.talk.cut ? ` (the first ${l.text.length} of ${l.talk.chars || "more"} characters: the transcript has it all)` : "";
   const back = l.talk.why === "hand-back";
   return (
     <div className={back ? "slv-talk slv-out" : "slv-talk"} data-why={l.talk.why} data-state={back ? "done" : undefined} data-testid="live-talk">
       <TalkHead l={l} />
-      <Clamp text={l.text + cut} className="slv-talk-text" testid="live-talk-text" />
+      <Clamp text={l.text + cut} lines={FEED_LINES} whole={whole} className="slv-talk-text" testid="live-talk-text" />
     </div>
   );
 }

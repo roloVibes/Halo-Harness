@@ -29,6 +29,8 @@ import { findSession, parseKey, useFleet } from "../fleet/store";
 import { patchPanel } from "../../lib/workspace/persist";
 import type { LiveKind, LiveLine } from "../shared/liveFeed";
 import { ThinkBody } from "./LiveThink";
+import { OutBlock } from "./LiveOut";
+import { useFullOutput } from "./feedView";
 import { TalkBody } from "./LiveTalk";
 import { ToolRow } from "./LiveTool";
 import { WhyChip } from "./LiveWhy";
@@ -128,6 +130,8 @@ function AskCard({ l }: { l: LiveLine }) {
 type BodyProps = { l: LiveLine; live: boolean; name: string; led?: LiveLine; ledN?: number };
 
 function Body({ l, live, name, led, ledN }: BodyProps) {
+  const full = useFullOutput(); // 3.6.0.36: the head's Full output: every row whole
+  const cut = (t: string, n: number) => (full ? t : short(t, n));
   switch (l.kind) {
     case "thinking":
       return <ThinkBody l={l} live={live} led={led} ledN={ledN} />;
@@ -138,23 +142,18 @@ function Body({ l, live, name, led, ledN }: BodyProps) {
     case "ask":
       return <AskCard l={l} />;
     case "output":
-      return (
-        <div className="slv-out" data-state={l.state}>
-          <div className="slv-out-head mono">{l.state === "done" ? "DONE · ITS LAST WORDS" : "HANDS BACK"}</div>
-          <div className="slv-out-text" data-reply="">{short(l.text, 900)}</div>
-        </div>
-      );
+      return <OutBlock l={l} />;
     case "spawn":
-      return <div className="slv-note mono" data-kind="spawn">◉ {short(l.text, 200)}</div>;
+      return <div className="slv-note mono" data-kind="spawn">◉ {cut(l.text, 200)}</div>;
     case "pack":
-      return <div className="slv-note" data-kind="pack" data-testid="session-live-pack">{short(l.text, 260)}</div>;
+      return <div className="slv-note" data-kind="pack" data-testid="session-live-pack">{cut(l.text, 260)}</div>;
     case "asked":
-      return <div className="slv-note"><span className="mono muted">asked: </span>{short(l.text, 260)}</div>;
+      return <div className="slv-note"><span className="mono muted">asked: </span>{cut(l.text, 260)}</div>;
     case "you":
-      return <div className="slv-you" data-testid="live-steer-row"><span className="mono">↳ steer to {l.to || name}: </span>{short(l.text, 260)}</div>;
+      return <div className="slv-you" data-testid="live-steer-row"><span className="mono">↳ steer to {l.to || name}: </span>{cut(l.text, 260)}</div>;
     case "state":
     case "error":
-      return <div className="slv-state mono" data-state={l.state || (l.kind === "error" ? "failed" : "")}>{short(l.text, 260)}</div>;
+      return <div className="slv-state mono" data-state={l.state || (l.kind === "error" ? "failed" : "")}>{cut(l.text, 260)}</div>;
     case "text":
       return <ReplyText text={l.text} className="slv-text" testid="session-live-text" kind={l.kind} typing={live} />;
     default:

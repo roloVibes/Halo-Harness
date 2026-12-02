@@ -47,7 +47,7 @@ import { useFollow } from "./follow";
 import { chooseTarget, followAgain, pauseFollow, setPin, steerAgent, targetRow, useStripScope, useSteerTarget } from "./steer";
 import { chosenSession, sess, useSession } from "./store";
 import { feedOf } from "./pick";
-import { useTimelineShown } from "./feedView";
+import { useFullOutput, useTimelineShown } from "./feedView";
 import { TraceExport } from "./TraceExport";
 import { shortModel } from "../../lib/modelName";
 import { WORDS } from "../crew/map/truthWords";
@@ -99,7 +99,8 @@ export function LiveDetail() {
     .filter(pair ? (l) => !!l.talk && pairOf(l.talk) === pair : () => true), [all, pin, here, sid, pair]);
   const shown = useMemo(() => (lines.length > VIEW ? lines.slice(-VIEW) : lines), [lines]);
   const targetN = useMemo(() => targetRow(shown, target, held), [shown, target, held]);
-  const { following, fresh, onScroll } = useFollow(scroller, shown);
+  const full = useFullOutput(); // 3.6.0.36: every row whole; Follow keeps the newest row in view when it turns on or off
+  const { following, fresh, onScroll } = useFollow(scroller, shown, full);
   const onPin = useCallback((k: string) => setPin(k), []);
   const onTarget = useCallback((l: LiveLine) => chooseTarget(l.key, l.n), []);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -120,7 +121,7 @@ export function LiveDetail() {
   const onFollow = () => (sess.get().follow ? pauseFollow() : followAgain());
   return (
     <div className="slv" data-testid="session-live-detail" data-follow={following || undefined} data-pinned={pin || undefined} data-target={target || undefined}
-         data-steer={open || undefined} data-timeline={timeline || undefined} onKeyDown={onKey}>
+         data-steer={open || undefined} data-timeline={timeline || undefined} data-full={full || undefined} onKeyDown={onKey}>
       <LiveHead working={working} count={lines.length} onFollow={onFollow} following={following} />
       {phases && (
         <div className="slv-strip">

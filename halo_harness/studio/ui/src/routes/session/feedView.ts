@@ -15,8 +15,20 @@ function read(key: string): boolean {
   }
 }
 
-const view = createStore<{ timeline: boolean }>({ timeline: read(TIMELINE) });
+// Point 7 (the owner: "add a button to show the full output so i can follow the full output ... there should be a button
+// to completely show full output"): while the head's Full output is on ("1"; absent: off) every row of the Feed is whole,
+// the rows that arrive later too.
+const FULL = "halo.studio.session-full-output";
+
+const view = createStore<{ timeline: boolean; full: boolean }>({ timeline: read(TIMELINE), full: read(FULL) });
 export const useTimelineShown = (): boolean => useStore(view, (s) => s.timeline);
+export const useFullOutput = (): boolean => useStore(view, (s) => s.full);
+
+export function toggleFullOutput(): void {
+  const full = !view.get().full;
+  view.update(() => ({ full }));
+  writeLocal(FULL, full ? "1" : "0");
+}
 
 export function toggleTimeline(): void {
   const timeline = !view.get().timeline;

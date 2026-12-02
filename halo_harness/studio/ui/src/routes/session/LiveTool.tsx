@@ -2,8 +2,8 @@
 // tool rows"): one row that reads like the Fleet log's ("runs Bash", what it
 // runs on, the time ticking while it runs), then the first line of its result
 // when it lands. A click on the row (Enter or Space with the focus on it)
-// opens the whole result under it, up to the first 4000 characters, and
-// closes it again; only rows with more than that first line open.
+// opens the whole result under it, up to the first 20000 characters (3.6.0.36; past them it says where it is cut), and
+// closes it again; only rows with more than that first line open. 3.6.0.36: while the head's Full output is on, it is open.
 // 3.3.10.0 R2: a call a pack's policy answered carries the verdict line under it.
 // 3.6.0.17 N2: a running `!` command's row carries its own Stop (as its row in the Prompt panel does), just before the
 // elapsed time, so the time keeps its place at the row's end when the Stop goes; a model's tool rows have none.
@@ -12,6 +12,7 @@ import { short } from "../orchestra/format";
 import { localId, parseKey, useFleet, useNow } from "../fleet/store";
 import type { LiveLine } from "../shared/liveFeed";
 import { BrowserShot } from "./BrowserShot";
+import { useFullOutput } from "./feedView";
 import { BANG_STOP, BANG_STOP_TITLE, isBang } from "./promptWords";
 import { stopBang } from "./promptSend";
 
@@ -24,15 +25,17 @@ export function dur(ms: number): string {
 export function ToolRow({ l }: { l: LiveLine }) {
   const now = useNow(!l.ended, 1000);
   const mine = useFleet((s) => parseKey(l.key).h === localId(s)); // a peer harness's `!` is not this Studio's to stop (its own door has no such session)
-  const [open, setOpen] = useState(false);
+  const [clicked, setOpen] = useState(false);
+  const full = useFullOutput(); // 3.6.0.36: the head's Full output: the result open, whole, in no small scrolling box
+  const open = clicked || full;
   const took = l.ended && l.t0 && l.ended > l.t0 + 400 ? dur(l.ended - l.t0) : "";
   const more = (!!l.full && l.full.trim() !== (l.result || "").trim()) || !!l.pic;
-  const toggle = () => more && setOpen((o) => !o);
+  const toggle = () => more && !full && setOpen((o) => !o);
   return (
     <div className="slv-tool" data-running={!l.ended || undefined} data-error={l.error || undefined} data-open={(more && open) || undefined} data-more={more || undefined}>
       <div className="slv-tool-head" data-testid="session-live-tool" onClick={toggle} role={more ? "button" : undefined} tabIndex={more ? 0 : undefined} aria-expanded={more ? open : undefined}
            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && more && (e.preventDefault(), e.stopPropagation(), toggle())}
-           title={more ? (open ? "Close the result" : "Open the whole result") : undefined}>
+           title={more && !full ? (open ? "Close the result" : "Open the whole result") : undefined}>
         <span className="slv-runs">runs</span>
         <span className="slv-tool-name mono">{l.tool}</span>
         {l.target && <span className="slv-target mono" title={l.target}>{short(l.target, 90)}</span>}

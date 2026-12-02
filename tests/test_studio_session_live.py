@@ -341,6 +341,71 @@ def test_the_timeline_is_off_until_its_button_and_the_browser_keeps_the_choice(c
 
 
 @test
+def test_a_thought_and_a_talk_show_eight_lines_and_a_cut_hand_back_says_show_all(ctx: Ctx):
+    """3.6.0.36, point 7a (the owner: "the studio live feed is too short e.g., i want a few more lines before being cut off
+    and i have to click show more"): eight lines (were four); a hand-back about twice as long (1800 characters, 19em;
+    were 900, 9.5em) and, when cut, the same show all / show less (it was cut with no control)."""
+    r, got = _driver("full")
+    _ran(ctx, r, got)
+    for k in ("think8", "talk8"):
+        v = got.get(k) or {}
+        ctx.check(f"{k}: fourteen lines clamped at eight with show all, got {v}", v.get("cut") is True and v.get("lines") == 8 and v.get("more") == "show all")
+    cut, whole = got.get("out_cut") or [0, ""], got.get("out_all") or [0, ""]
+    ctx.check(f"the 3000-character hand-back: about 1800 shown, show all, got {cut}", 1700 <= cut[0] <= 1810 and cut[1] == "show all")
+    ctx.check(f"show all: all of it, then show less, got {whole}", whole[0] in (2999, 3000) and whole[1] == "show less")
+    src = (REPO / "halo_harness" / "studio" / "ui" / "src" / "routes" / "fleet" / "StreamViews.tsx").read_text(encoding="utf-8")
+    ctx.check("the Agents inspector's thoughts keep four lines (its Clamp takes no lines=)", "<Clamp " in src and "lines=" not in src)
+
+
+@test
+def test_full_output_shows_every_row_whole_and_new_rows_too(ctx: Ctx):
+    """3.6.0.36, point 7b (the owner: "add a button to show the full output so i can follow the full output ... there
+    should be a button to completely show full output")."""
+    r, got = _driver("full")
+    _ran(ctx, r, got)
+    ctx.check(f"the head's Full output, off, its title, nothing kept, got {got.get('button')}",
+              got.get("button") == ["Full output", "false", "Show every row in full, and keep doing so for new rows", None])
+    f = got.get("full_on") or {}
+    ctx.check(f"on: kept in this browser; the thought, the talk, a thought that came after, all whole, got {f}",
+              f.get("kept") == "1" and f.get("think") is True and f.get("talk") is True and f.get("later") is True)
+    ctx.check(f"on: the hand-back whole, the tool's result open, whole, in no small scrolling box, got {f}",
+              f.get("out") in (2999, 3000) and (f.get("tool_open") or 0) >= 6000 and f.get("tool_box") == "none")
+    ctx.check(f"on: Follow keeps the newest row in view, got {f}", f.get("follow") == "true" and f.get("at_bottom") is True)
+    off = got.get("full_off") or {}
+    ctx.check(f"off again: kept off, the thought clamped at eight again, got {off}", off.get("kept") == "0" and (off.get("think") or {}).get("lines") == 8)
+
+
+@test
+def test_texts_and_results_are_kept_to_20000_characters_and_a_cut_says_where_the_whole_is(ctx: Ctx):
+    """3.6.0.36, point 7c ("completely"): the browser kept the last 1600 characters of a text and the first 4000 of a
+    result (silently: "..."); now 20000, and past them the row says so at the cut and where the whole text is."""
+    r, got = _driver("full")
+    _ran(ctx, r, got)
+    ctx.check(f"a 5000-character text whole, got {got.get('text5k')}", got.get("text5k") == 5000)
+    t = got.get("text25k") or [0, ""]
+    ctx.check(f"a 25000-character text: the last 20000 kept, the start says it is cut and where it all is, got {t}",
+              t[0] == 20000 and str(t[1]).startswith("[cut here: the Feed keeps the last 20000 characters of this text; the session's transcript has it all]"))
+    ctx.check(f"a 6599-character result whole (it was cut at 4000), got {got.get('r6k')}", got.get("r6k") == 6599)
+    r25 = got.get("r25k") or [0, ""]
+    ctx.check(f"a 27999-character result: the first 20000, then where it is cut and where it all is, got {r25}",
+              str(r25[1]).endswith("[cut here: the Feed keeps the first 20000 of 27999 characters of this result; the session's transcript has them all]"))
+
+
+@test
+def test_three_hundred_long_rows_with_full_output_keep_the_page_usable(ctx: Ctx):
+    """3.6.0.36, point 7d: 300 tool rows of 4000 characters each with Full output on. The measure is a count (rows and
+    characters on the page), never a time: every row is in the page, every result open, the newest row in view, and a
+    click on Full output is still taken (the test's last step)."""
+    r, got = _driver("full")
+    _ran(ctx, r, got)
+    f = got.get("flood") or {}
+    ctx.check(f"300 more rows, every result open, over a million characters on the page, the newest in view, got {f}",
+              (f.get("rows") or 0) >= 300 and (f.get("open") or 0) >= 300 and (f.get("chars") or 0) >= 1_000_000
+              and f.get("follow") == "true" and f.get("at_bottom") is True)
+    ctx.check("Full output turned off again afterwards (the page still answered a click)", (got.get("full_off") or {}).get("kept") == "0")
+
+
+@test
 def test_the_committed_gifs_loop_at_1500x900_under_3mb(ctx: Ctx):
     for name in ("studio-session.gif",):  # 3.6.0.0 R5: the Roles GIF went with Cast
         path = REPO / "docs" / "media" / name

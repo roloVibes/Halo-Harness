@@ -28,8 +28,10 @@ export type OpenTool = { tool: string; id: string; t0: number };
 export type LiveState = { lines: LiveLine[]; open: Record<AgentKey, OpenTool>; started: boolean };
 
 export const MAX_LINES = 1500;
-const TEXT_MAX = 1600;
-const FULL_MAX = 4000;
+// 3.6.0.36 (the owner: "there should be a button to completely show full output"): 20000 characters a text and a tool's result
+// (were 1600 and 4000); past them the row says where it is cut and where the whole is (CUT_START, fullOf).
+const TEXT_MAX = 20000;
+const FULL_MAX = 20000;
 const JOIN_LINES = 8;
 const JOIN_MS = 6000;
 let seq = 0;
@@ -52,9 +54,17 @@ export function useLive<S>(select: (s: LiveState) => S): S {
   return useStore(live, select);
 }
 
-const keepEnd = (t: string) => (t.length > TEXT_MAX ? "..." + t.slice(-(TEXT_MAX - 3)) : t);
+/** The words a text past TEXT_MAX starts with: its start is cut there (the same words however often it is cut again). */
+export const CUT_START = `[cut here: the Feed keeps the last ${TEXT_MAX} characters of this text; the session's transcript has it all] `;
+const keepEnd = (t: string) => {
+  if (t.length <= TEXT_MAX) return t;
+  const rest = t.startsWith(CUT_START) ? t.slice(CUT_START.length) : t;
+  return CUT_START + rest.slice(-(TEXT_MAX - CUT_START.length));
+};
 export const firstLine = (t: string | undefined) => String(t || "").split(/\r?\n/).map((x) => x.trim()).find(Boolean)?.slice(0, 160) || "";
-const fullOf = (t: string | undefined) => (String(t || "").length > FULL_MAX ? String(t).slice(0, FULL_MAX) + "\n..." : String(t || "")).replace(/\s+$/, "");
+const fullOf = (t: string | undefined) => (String(t || "").length > FULL_MAX
+  ? String(t).slice(0, FULL_MAX) + `\n... [cut here: the Feed keeps the first ${FULL_MAX} of ${String(t).length} characters of this result; the session's transcript has them all]`
+  : String(t || "")).replace(/\s+$/, "");
 
 type NewLine = Omit<LiveLine, "n" | "t0"> & { t0?: number };
 

@@ -56,9 +56,9 @@ def think(c, rig, lv) -> dict:
     c.wait(f"!!{row}", 10)
     out["kind_label"] = c.js(f"{row}.querySelector('[data-testid=\"session-live-kind\"]').textContent")
     out["streaming"] = c.js(f"{text}.dataset.typing === 'true'")
-    for i in range(7):
+    for i in range(11):  # 3.6.0.36: past eight lines (the Feed's clamp; it was four and seven steps)
         lv.think("implementer", "tA", f"Step {i}: rounding happens before tax, so the discount has to apply first or the cent goes missing.\n")
-    c.wait(f"{text}.textContent.includes('Step 6')", 10)
+    c.wait(f"{text}.textContent.includes('Step 10')", 10)
     out["one_row"] = c.js(f"{of_kind('think', impl)}.length")
     out["clamped"] = c.js(f"[{text}.scrollHeight > {text}.clientHeight + 4, Math.round({text}.clientHeight / parseFloat(getComputedStyle({text}).lineHeight))]")
     more = f"{row}.querySelector('[data-testid=\"live-show-all\"]')"

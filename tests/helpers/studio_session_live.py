@@ -171,7 +171,7 @@ class LiveDriver(Driver):
     def session(self, c):
         from tests.helpers.studio_session_rig import StudioSessionRig
         with StudioSessionRig() as rig:
-            if self.argv[:1] in (["head"], ["timeline"]):  # 3.6.0.36 (tests/helpers/studio_session_head.py)
+            if self.argv[:1] in (["head"], ["timeline"], ["full"]):  # 3.6.0.36 (tests/helpers/studio_session_head.py)
                 from tests.helpers import studio_session_head as h
                 yield ((getattr(h, self.argv[0]), (c, rig)),)
                 return

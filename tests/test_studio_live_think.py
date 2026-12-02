@@ -57,8 +57,9 @@ def test_a_thought_streams_as_one_think_row_and_clamps(ctx: Ctx):
     _ran(ctx, r, got)
     ctx.check(f"its KIND is THINK, got {got.get('kind_label')!r}", got.get("kind_label") == "THINK")
     ctx.check("a caret while it grows", got.get("streaming") is True)
-    ctx.check(f"eight chunks are ONE row, got {got.get('one_row')}", got.get("one_row") == 1)
-    ctx.check(f"clamped at four lines, got {got.get('clamped')}", got.get("clamped") == [True, 4])
+    ctx.check(f"twelve chunks are ONE row, got {got.get('one_row')}", got.get("one_row") == 1)
+    # 3.6.0.36 (the owner: "i want a few more lines before being cut off"): rewritten from four lines to eight
+    ctx.check(f"clamped at eight lines, got {got.get('clamped')}", got.get("clamped") == [True, 8])
     ctx.check(f"show all on the row, got {got.get('show_all')!r}", got.get("show_all") == "show all")
     ctx.check(f"show all shows it whole and the row grows, got {got.get('expanded')}", got.get("expanded") == [True, True])
 

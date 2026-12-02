@@ -92,7 +92,10 @@
   background: var(--surface-2); min-width: 0; }
 .slv-out[data-state="done"] { border-left-color: var(--ok); }
 .slv-out-head { font-size: 12px; letter-spacing: .1em; color: var(--muted); }
-.slv-out-text { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.5em; overflow: hidden; }
+.slv-out-text { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 19em; overflow: hidden; } /* 3.6.0.36: was 9.5em */
+.slv-out .slv-more { justify-self: start; }
+/* 3.6.0.36: whole (its "show all", or the head's Full output); with Full output a tool's result is in no small scrolling box */
+.slv-out[data-whole] .slv-out-text, .slv[data-full] .slv-full { max-height: none; overflow: visible; }
 .slv-note { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .slv-note[data-kind="spawn"] { color: var(--accent-2); }
 .slv-you { font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
