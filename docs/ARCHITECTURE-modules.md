@@ -22,7 +22,9 @@ this list against the tree.
   key, and Studio's single answer to it), `studio/model.py` (what Studio
   shows, built from the wizard's and the CLI's functions)
 - the live feed: `studio/events.py` (the registry watcher), `studio/events_sse.py`
-  (`GET /api/events`), `studio/feed_kinds.py` (the frame kinds it asks for)
+  (`GET /api/events`), `studio/feed_kinds.py` (the frame kinds it asks for); 3.6.0.36: `studio/files_api.py`
+  (`POST /api/files/reveal`: a full path clicked in the Feed opens the file manager at its folder, behind the owner
+  proof; it asks `halo_harness/reveal.py`, which the terminal's `tui/path_click.py` asks too)
 - Roles and models: `studio/roles_api.py`,
   `studio/models_api.py` (the coach's routes left with the coach pack in 3.4.0.0); the live sessions: `studio/sessions_api.py` (3.3.11.0 R1: the Prompt panel's
   sends with their receipts, its slash list and the receipts' rows: `studio/sessions_prompt_api.py`; the session's

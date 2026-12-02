@@ -55,7 +55,7 @@ export function TraceExport({ where }: { where: "head" | "timeline" }) {
   };
   return (
     <Button size="sm" variant="ghost" icon={<Icon name="file" />} disabled={!sid || busy} onClick={() => void go()} data-testid="trace-export" data-where={where}
-            aria-label="Export" title={sid ? `Export: save this session export as one Markdown file: halo-trace-${sid}-<date>.md` : "No session chosen yet"}>
+            aria-label="Export" title={sid ? `Export. Save this session export as one Markdown file: halo-trace-${sid}-<date>.md` : "No session chosen yet"}>
       {where === "head" ? null : "Export"}
     </Button>
   );

@@ -817,7 +817,7 @@ def _step_pick_permission_mode(args, console: Console) -> str:
 # Step 5: live pong
 # ---------------------------------------------------------------------------
 
-def _pong_timer(seconds: float, fire) -> "threading.Timer":
+def _pong_timer(seconds: float, fire):
     """3.6.0.36 A2d: the clock that bounds one pong (a test puts a stand-in here)."""
     import threading
     timer = threading.Timer(seconds, fire)
