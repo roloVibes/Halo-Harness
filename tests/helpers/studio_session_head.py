@@ -33,7 +33,8 @@ def _row(c) -> dict:
     """The head's height and the tops and bottoms of the things drawn in it (the plan's list, open on a click, aside)."""
     return c.js(f"""(() => {{ const h = {HEAD}, hr = h.getBoundingClientRect();
       const kids = [...h.children].filter((e) => !e.classList.contains('slv-plan') && e.getBoundingClientRect().width > 0);
-      return {{ height: Math.round(hr.height), tops: kids.map((e) => Math.round(e.getBoundingClientRect().top - hr.top)),
+      return {{ height: Math.round(hr.height), width: Math.round(hr.width), widths: kids.map((e) => Math.round(e.getBoundingClientRect().width)),
+               tops: kids.map((e) => Math.round(e.getBoundingClientRect().top - hr.top)),
                bottoms: kids.map((e) => Math.round(hr.bottom - e.getBoundingClientRect().bottom)) }}; }})()""") or {}
 
 
@@ -196,13 +197,13 @@ def full(c, rig) -> dict:
     out["text5k"] = c.js(f"{_of('text', 'END5K')}.querySelector('[data-testid=\"session-live-text\"]').textContent.length")
     t25 = c.js(f"{_of('text', 'END25K')}.querySelector('[data-testid=\"session-live-text\"]').textContent")
     out["text25k"] = [len(t25 or ""), (t25 or "")[:160]]
-    for word in ("big.txt", "huge.txt"):  # open each tool row the way a person does
-        c.click_on(f"{_of('tool', word)}.querySelector('[data-testid=\"session-live-tool\"]')")
-    time.sleep(0.4)
-    r6, r25 = (c.js(f"{_of('tool', w)}.querySelector('[data-testid=\"session-live-full\"]')?.textContent || ''") or "" for w in ("big.txt", "huge.txt"))
-    out["r6k"], out["r25k"] = len(r6), [len(r25), r25[-220:]]
-    for word in ("big.txt", "huge.txt"):  # closed again before Full output
-        c.click_on(f"{_of('tool', word)}.querySelector('[data-testid=\"session-live-tool\"]')")
+    # the clicks above may have scrolled the column (a scroll up pauses Follow): back to the newest row, following
+    c.js(f"{SCROLL}.scrollTop = {SCROLL}.scrollHeight; 1")
+    try:
+        c.wait(f"{COL}.dataset.follow === 'true' && 1", 5)
+    except TimeoutError:
+        pass
+    out["follow_before"] = c.js(f"{COL}.dataset.follow || ''")
     # Full output on: every row whole; a row that comes after it too; Follow holds the newest row
     c.click_on(FULL_BTN)
     c.wait(f"{FULL_BTN}.getAttribute('aria-pressed') === 'true' && 1", 5)
@@ -219,6 +220,9 @@ def full(c, rig) -> dict:
                       "tool_open": c.js(f"!!{tool6} && {tool6}.textContent.length"), "tool_box": c.js(f"getComputedStyle({tool6}).maxHeight"),
                       "follow": c.js(f"{COL}.dataset.follow || ''"),
                       "at_bottom": c.js(f"{SCROLL}.scrollHeight - {SCROLL}.scrollTop - {SCROLL}.clientHeight < 30")}
+    # 7c, read from the open results (Full output opens every tool row; the click-to-open row has its own test)
+    r6, r25 = (c.js(f"{_of('tool', w)}.querySelector('[data-testid=\"session-live-full\"]')?.textContent || ''") or "" for w in ("big.txt", "huge.txt"))
+    out["r6k"], out["r25k"] = len(r6), [len(r25), r25[-220:]]
     out.update(flood_full(c, lv))
     c.click_on(FULL_BTN)
     c.wait(f"{FULL_BTN}.getAttribute('aria-pressed') === 'false' && 1", 30)
@@ -231,10 +235,14 @@ def full(c, rig) -> dict:
 def flood_full(c, lv) -> dict:
     """7d: 300 tool rows with a 4000-character result each, Full output on: the rows and characters the page holds, and
     that it still answers (the newest row in view, a click on Full output taken)."""
+    has = lambda i: (f"{LINES}.some((l) => l.querySelector('.slv-target')?.textContent.trim() === 'flood-{i}' "  # noqa: E731
+                     "&& l.querySelector('[data-testid=\"session-live-full\"]'))")
     for i in range(300):
         lv.tool(("tester", "docs")[i % 2], "Bash", f"fl-{i}", f"flood-{i}")
         lv.result(("tester", "docs")[i % 2], f"fl-{i}", "\n".join(f"flood {i} line {j:03d} " + "q" * 60 for j in range(50)))
-    c.wait(f"{LINES}.some((l) => l.textContent.includes('flood-299') && l.querySelector('[data-testid=\"session-live-full\"]'))", 60)
+        if i % 25 == 24:  # paced as the live scene's flood is: the page takes each batch before the next
+            c.wait(has(i), 60)
+    c.wait(has(299), 60)
     time.sleep(1.0)
     return {"flood": c.js(f"""(() => {{ const s = {SCROLL};
       return {{ rows: {LINES}.length, open: s.querySelectorAll('[data-testid=\"session-live-full\"]').length, chars: s.textContent.length,
