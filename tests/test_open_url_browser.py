@@ -363,6 +363,102 @@ def test_a_member_halo_never_starts_the_shells_browser_inside_its_own_job(ctx: C
               and f.get("got") is True and f.get("seen") == [URL])
 
 
+class _Started:
+    """Stands in for subprocess.Popen in halo_harness.reveal: writes the start down, starts nothing."""
+    seen: list = []
+
+    def __init__(self, args, **kw):
+        _Started.seen.append((list(args), kw))
+
+
+def _reveal(path, platform, env=None):
+    from halo_harness import reveal
+    _Started.seen = []
+    return reveal.reveal(path, platform=platform, env={} if env is None else env, start=_Started), list(_Started.seen)
+
+
+@test
+def test_reveal_shows_only_a_full_path_that_exists_and_never_touches_a_network_path(ctx: Ctx):
+    """3.6.0.36: a clicked path opens the file manager at its folder (halo_harness/reveal.py)."""
+    from halo_harness import reveal
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "my report.md"
+        f.write_text("x", encoding="utf-8")
+        ctx.check("an existing full path is taken, quotes around it dropped",
+                  reveal.target(f) == f and reveal.target(f'"{f}"') == f)
+        ctx.check("a folder is taken too", reveal.target(tmp) == Path(tmp))
+        ctx.check("a missing file, a relative path, an empty text, a text with a line break: not taken",
+                  reveal.target(Path(tmp) / "gone.md") is None and reveal.target("docs/x.md") is None
+                  and reveal.target("") is None and reveal.target(f"{f}\nmore") is None)
+    asked = []
+    saved = Path.exists
+    Path.exists = lambda self, *a, **k: asked.append(str(self)) or False
+    try:
+        got = [reveal.target("\\\\gpu-box\\share\\x.txt"), reveal.target("//gpu-box/share/x.txt")]
+    finally:
+        Path.exists = saved
+    ctx.check(f"a network path is refused before anything asks whether it exists, got {got}, asked {asked}",
+              got == [None, None] and asked == [])
+
+
+@test
+def test_reveal_starts_the_file_manager_as_the_persons_own_program(ctx: Ctx):
+    from halo_harness import closing, reveal
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "my report.md"
+        f.write_text("x", encoding="utf-8")
+        os.environ["HALO_OWNER"] = "4242-0123456789"
+        os.environ[closing.WATCH] = "4242:1"
+        try:
+            why, seen = _reveal(f, "win32")
+            args, kw = seen[0] if seen else ([], {})
+            ctx.check(f"Windows: explorer by its full path, the file selected, the path one argument, got {args}",
+                      why == "" and len(seen) == 1 and args[1:] == ["/select,", str(f)]
+                      and os.path.isabs(args[0]) and args[0].lower().endswith("explorer.exe"))
+            ctx.check("no shell, nothing to read or write, and none of Halo's owner variables in its environment",
+                      not kw.get("shell") and kw.get("stdin") == subprocess.DEVNULL
+                      and kw.get("stdout") == subprocess.DEVNULL and kw.get("stderr") == subprocess.DEVNULL
+                      and "HALO_OWNER" not in kw.get("env", {"HALO_OWNER": 1}) and closing.WATCH not in kw.get("env", {}))
+            why, seen = _reveal(tmp, "win32")
+            ctx.check(f"Windows, a folder: the folder itself opens, got {seen and seen[0][0][1:]}",
+                      why == "" and seen[0][0][1:] == [str(Path(tmp))])
+            why, seen = _reveal(f, "darwin")
+            ctx.check(f"macOS: open -R on the file, got {seen and seen[0][0]}",
+                      why == "" and seen[0][0] == ["/usr/bin/open", "-R", str(f)])
+            saved_which = reveal.shutil.which
+            reveal.shutil.which = lambda name: "/usr/bin/xdg-open" if name == "xdg-open" else None
+            try:
+                why, seen = _reveal(f, "linux", env={"DISPLAY": ":0"})
+                ctx.check(f"Linux: the folder that holds the file opens, got {seen and seen[0][0]}",
+                          why == "" and seen[0][0] == ["/usr/bin/xdg-open", str(f.parent)])
+                why, seen = _reveal(f, "linux", env={})
+                ctx.check(f"Linux with no display: nothing starts, and the reason is said, got {why!r}",
+                          seen == [] and "DISPLAY" in why)
+                reveal.shutil.which = lambda name: None
+                why, seen = _reveal(f, "linux", env={"DISPLAY": ":0"})
+                ctx.check(f"Linux without xdg-open: nothing starts, and the reason is said, got {why!r}",
+                          seen == [] and "xdg-open" in why)
+            finally:
+                reveal.shutil.which = saved_which
+            why, seen = _reveal(f, "win32", env={"SSH_CONNECTION": "x"})
+            ctx.check(f"over SSH: nothing starts, got {why!r}", seen == [] and "SSH" in why)
+            why, seen = _reveal(Path(tmp) / "gone.md", "win32")
+            ctx.check(f"a path that is not there: nothing starts, got {why!r}", seen == [] and why == reveal.NOT_HERE)
+            saved_stop = closing.stop_asked
+            closing.stop_asked = lambda: True
+            try:
+                why, seen = _reveal(f, "win32")
+            finally:
+                closing.stop_asked = saved_stop
+            ctx.check(f"while Halo is closing: nothing starts, got {why!r}", seen == [] and "closing" in why)
+        finally:
+            os.environ.pop("HALO_OWNER", None)
+            os.environ.pop(closing.WATCH, None)
+    src = (REPO / "halo_harness" / "reveal.py").read_text(encoding="utf-8")
+    ctx.check("the file manager is never written into the ledger of what Halo must end (no register call)",
+              "register" not in src.split('"""', 2)[2] and "start_persons" in src)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
