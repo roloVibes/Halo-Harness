@@ -1,6 +1,6 @@
 // Truth first (3.3.18.0 "The living canvas", the owner: "I always see like unused older version of orchestrations that
 // aren't even happening ... I'd love to see what is actually happening"): what is drawn as PRESENT (3.6.0.0 R5: the Map
-// and the rail's badge read it; Live's canvas is gone). Pure, plus the
+// reads it; Live's canvas is gone; 3.6.0.36 point 9: the rail's badge went). Pure, plus the
 // small set of failed agents the owner dismissed.
 //
 //   live      queued, running, waiting, paused: drawn
@@ -15,8 +15,7 @@
 //   a part    of a mission only while the mission runs or is being planned (useLiveNodes.ts)
 //
 // A harness counts while it is this one or online: an away member's last announce is not "now".
-import { useMemo } from "react";
-import { DONE_MS, useFleet } from "../../fleet/store";
+import { DONE_MS } from "../../fleet/store";
 import type { Harness } from "../../fleet/types";
 import type { LiveNode } from "./liveModel";
 import { createStore, useStore } from "../../../lib/store";
@@ -58,21 +57,6 @@ export function present(nodes: LiveNode[], doneAt: Record<string, number>, now: 
     for (let x: LiveNode | undefined = n; x && !keep.has(x.id); x = x.parent ? byId.get(x.parent) : undefined) keep.add(x.id);
   }
   return nodes.filter((n) => keep.has(n.id) || n.kind === "machine");
-}
-
-/** The agents at work now across the harnesses that count (the rail's Agents badge). */
-export function liveCount(harnesses: Harness[]): number {
-  let n = 0;
-  for (const h of harnesses) {
-    if (!harnessNow(h)) continue;
-    for (const s of h.sessions || []) for (const a of s.agents || []) if (LIVE_STATES.includes(String(a.state || ""))) n += 1;
-  }
-  return n;
-}
-
-export function useLiveCount(): number {
-  const harnesses = useFleet((s) => s.harnesses);
-  return useMemo(() => liveCount(harnesses), [harnesses]);
 }
 
 /** The session a view opens on: the one asked for while it is listed, else the newest with an agent at work, else the newest. */

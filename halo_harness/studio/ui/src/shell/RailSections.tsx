@@ -2,9 +2,9 @@
 // button per section (the six core ones, then the packs' own under a thin
 // divider with the diamond), an icon each and the title as its tooltip and
 // accessible name; the label shows only while the rail is expanded. The
-// current one is lit; Session carries a dot while a session is live here,
-// Agents the number of agents at work across the fleet (3.3.16.0 R2: Fleet's
-// count, the section folded into Agents). A row prints no shortcut: Alt+N lives in
+// current one is lit; Session carries a dot while a session is live here
+// (3.6.0.36 point 9: the number of agents at work on the Agents icon went, the
+// owner: "not useful"). A row prints no shortcut: Alt+N lives in
 // shell/keys.ts, the palette's Go to hints and the ? help (the row keeps it as
 // `data-kbd` for the drivers, never drawn). The buttons are a
 // vertical tablist and keep `data-testid="section-tab"` (they replaced the
@@ -18,7 +18,6 @@ import { Icon } from "../lib/ui";
 import { goSection, studio, useStore, type SectionId } from "../lib/store";
 import { useRecent } from "../lib/motion";
 import { useSections, type SectionDef } from "../routes";
-import { useLiveCount } from "../routes/crew/live/now"; // 3.3.18.0: live now only (an away member's last rows are not)
 import { startFleet } from "../routes/fleet/sync";
 
 const ICONS: Record<string, string> = {
@@ -34,7 +33,6 @@ function useBusy(): Partial<Record<SectionId, boolean>> {
 
 function Item({ s, on, busy, pack }: { s: SectionDef; on: boolean; busy: boolean; pack: boolean }) {
   const live = useStore(studio, (st) => st.feed.sessions.length);
-  const count = useLiveCount();
   return (
     <button
       role="tab"
@@ -51,16 +49,14 @@ function Item({ s, on, busy, pack }: { s: SectionDef; on: boolean; busy: boolean
     >
       <span className="rail-icon">
         <Icon name={ICONS[s.id] ?? "diamond"} />
-        {s.id === "session" && live > 0 && <span className="rail-live-dot" data-testid="rail-live" aria-hidden="true" />}
-        {s.id === "agents" && count > 0 && <span className="rail-count mono" data-testid="rail-fleet-count" data-count={count} aria-hidden="true" />}
-      </span>
+        {s.id === "session" && live > 0 && <span className="rail-live-dot" data-testid="rail-live" aria-hidden="true" />}      </span>
       <span className="tab-label rail-item-text">{s.title}</span>
     </button>
   );
 }
 
 export function RailSections() {
-  useEffect(() => startFleet(), []); // the live count on the Agents icon, in every section
+  useEffect(() => startFleet(), []); // the live store Session and Agents read, from every section
   const section = useStore(studio, (s) => s.section);
   const all = useSections();
   const busy = useBusy();

@@ -6,7 +6,7 @@
 // and its layout, and the keys. 3.1.6.0 R6: the section keys' hint reads the registry's first and last key.
 // 3.3.16.0 R1: the TEAM cell went with Team's board; in Agents the layout and the status line are the view's own
 // workspace's (Cast's Roles, Runs' Orchestra). 3.3.16.0 R2 "the Fleet fold": the FLEET cell went with the section --
-// the decisions waiting are counted on Session's Attention button, the agents at work the count on Agents' rail icon, the missions
+// the decisions waiting are counted on Session's Attention button, the agents at work the count on Agents' rail icon (gone in 3.6.0.36), the missions
 // running Runs' list. 3.4.1.2 (SERVERS-4): VIEW ONLY on a page Studio served without the owner salt (a tab a page or a
 // script opened, a browser that sends no Fetch Metadata); 3.6.0.6 P: the cell reads VIEW ONLY, its hover the sentence, and
 // the way out is the notice row's Make this tab yours (lib/ui/OwnerTab.tsx).

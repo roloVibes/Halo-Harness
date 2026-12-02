@@ -115,6 +115,39 @@ def rail(c, url, ctx) -> dict:
     return out
 
 
+# 3.6.0.36 point 9: GET live answers with two agents at work (a stand-in in the page; the rest of the API is real)
+BUSY_LIVE = """(() => {
+  const f = window.fetch.bind(window);
+  window.__liveAsks = 0;
+  const busy = {harnesses: [{id: "here", local: true, online: true, name: "here", sessions: [{session_id: "s-busy",
+    agents: [{agent_id: "main", role: "main", state: "running"}, {agent_id: "a1", parent: "main", state: "running"}]}]}]};
+  window.fetch = (u, init) => {
+    const s = String(u && u.href || u);
+    if (new URL(s, location.href).pathname.endsWith("/api/live")) {
+      window.__liveAsks += 1;
+      return Promise.resolve(new Response(JSON.stringify(busy), {status: 200, headers: {"Content-Type": "application/json"}}));
+    }
+    return f(u, init);
+  };
+})();"""
+AGENTS_ITEM = q(".rail [data-testid=section-tab][data-tab-id=agents]")
+NUMBERS = (f"[...{AGENTS_ITEM}.querySelectorAll('*')].map((e) => [e.textContent, getComputedStyle(e, '::after').content, "
+           "getComputedStyle(e, '::before').content].join(' ')).concat([" + AGENTS_ITEM + ".textContent]).filter((t) => /\\d/.test(t))")
+
+
+def rail_no_count(c, url, ctx) -> dict:
+    """3.6.0.36 point 9: with two agents at work, the Agents icon in the rail shows no number."""
+    c.call("Page.enable")
+    ident = (c.call("Page.addScriptToEvaluateOnNewDocument", source=BUSY_LIVE) or {}).get("identifier", "")
+    try:
+        load(c, ctx, "settings", "Settings", "&tour=off")
+        asks = c.wait("(window.__liveAsks || 0) > 0 && window.__liveAsks", 20)
+        time.sleep(1.0)
+        return {"agents_icon_numbers": [bool(asks), c.js(NUMBERS)]}
+    finally:
+        c.call("Page.removeScriptToEvaluateOnNewDocument", identifier=ident)
+
+
 def _settings(c, panel: str) -> None:
     btn = q(f'[data-panel="{panel}"] [data-testid=panel-menu-btn]')
     bar = q(f'.section-view:not([hidden]) [data-testid=viewbar-btn][data-panel="{panel}"]')
@@ -232,7 +265,7 @@ class QuietDriver(Driver):
         srv, url = serve(state, True)
         base, frag = url.split("?", 1)[0], url.split("#", 1)[1]
         ctx = {"state": state, "srv": srv, "base": base, "frag": frag}
-        steps = (fresh,) if which == "fresh" else (sections, rail, auto_tab, inspector, focus)
+        steps = (fresh,) if which == "fresh" else (sections, rail, rail_no_count, auto_tab, inspector, focus)
         try:
             yield tuple((fn, (c, url, ctx)) for fn in steps)
         finally:

@@ -101,6 +101,8 @@ def test_the_icon_rail(ctx: Ctx):
     ctx.check(f"remembered across a reload both ways, got {got.get('rail_after_reload')} / {got.get('rail_back')}",
               got.get("rail_after_reload") == ["open", 176] and got.get("rail_back") == ["icons", 52, "icons"])
     ctx.check(f"Alt+4 and a click still switch, got {got.get('alt4')} {got.get('click_team')}", got.get("alt4") == "local" and got.get("click_team") == "agents")
+    ctx.check(f"3.6.0.36 point 9: two agents at work (GET live read), and no number on or around the Agents icon, got {got.get('agents_icon_numbers')}",
+              got.get("agents_icon_numbers") == [True, []])
 
 
 @test

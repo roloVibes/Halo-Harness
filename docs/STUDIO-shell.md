@@ -80,7 +80,7 @@ The classic plain-JS page (`/legacy/`) is gone since 3.0.7.0 R2: every section i
   before): one 40 x 40 icon per
   section, its title as the tooltip, the current one in the accent with a
   2 px bar at its left edge, a square on Session
-  while a session is live, the number of agents at work on Agents, the packs'
+  while a session is live (no number on Agents: 3.6.0.36), the packs'
   own sections under a thin divider with the diamond. The rows print no key:
   `Alt+N` is in the palette's **Go to** and in **How this works**. The
   chevron at its foot expands it to 176 px (3.3.15.0; 200 px before; remembered per browser,

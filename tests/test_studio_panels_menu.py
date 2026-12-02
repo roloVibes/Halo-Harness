@@ -56,6 +56,23 @@ def test_the_rail_source_holds_sections_only(ctx: Ctx):
 
 
 @test
+def test_the_agents_icon_carries_no_number(ctx: Ctx):
+    """3.6.0.36 point 9 (the owner: "agent tab - remove the numbers that show up around the icon for that, not
+    useful"): the Agents icon in the rail draws no count of agents at work. The store the count read still starts in
+    every section (it feeds Session and Agents), and Session's green dot (not a number) stays."""
+    rail = (UI / "shell" / "RailSections.tsx").read_text(encoding="utf-8")
+    for gone in ("rail-count", "rail-fleet-count", "data-count", "useLiveCount", "liveCount"):
+        ctx.check(f"RailSections.tsx has no {gone}", gone not in rail)
+    css = (UI / "styles" / "shell.css").read_text(encoding="utf-8")
+    ctx.check("no .rail-count rule left in shell.css", ".rail-count" not in css)
+    ctx.check("the fleet store still starts from the rail", "useEffect(() => startFleet(), [])" in rail)
+    ctx.check("Session's live dot is still drawn", 'data-testid="rail-live"' in rail)
+    now = (UI / "routes" / "crew" / "live" / "now.ts").read_text(encoding="utf-8")
+    ctx.check("nothing is left to count for the rail (liveCount / useLiveCount went)",
+              "liveCount" not in now and "useLiveCount" not in now)
+
+
+@test
 def test_the_view_bar_names_and_opens(ctx: Ctx):
     got = _got(ctx)
     ctx.check(f"Agents' bar on the Map: the left drawer, the Map and its tab, the right drawer, every drawer closed, got {got.get('rows')}",

@@ -77,8 +77,6 @@
 .rail-icon { position: relative; display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; }
 /* the badges: a 7 px square while a session is live, the agents at work, an amber square while the digest waits */
 .rail-live-dot { position: absolute; top: -4px; right: -6px; width: 7px; height: 7px; border-radius: 1px; background: var(--ok); }
-.rail-count { position: absolute; top: -8px; right: -12px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: var(--r-badge); font: 700 12px/15px var(--mono); text-align: center; color: var(--accent-ink); background: var(--accent); }
-.rail-count::after { content: attr(data-count); }
 .rail-divider { width: 22px; height: 1px; margin: 5px auto; background: var(--line-soft); }
 .app[data-rail="open"] .rail-divider { width: auto; margin: 5px 4px; }
 .rail-away-dot { position: absolute; bottom: -6px; right: -8px; width: 9px; height: 9px; border-radius: var(--r-badge); background: var(--warn); }
