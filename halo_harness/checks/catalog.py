@@ -51,8 +51,9 @@ CHECKS = (
      "writes": "the catalog caches under ~/.halo and ~/.halo/studio/models-refresh.json"},
     {"key": "hello", "title": "Hello", "default_on": True, "run": R.run_hello,
      "what": "one one-turn call to every model set up, one after another, each of which answers pong: your default "
-             "model, each model the map in use gives an agent, and the default model of each other cloud provider "
-             "you set up",
+             "model, each model the map in use gives an agent, and Halo's default model of Databricks, OpenRouter "
+             "and Anthropic when that provider is set up and none of those models is its own (a model of any "
+             "other provider is called when it is the default or on the map)",
      "cost": "one tiny call per model", "time": "seconds per model (2 minutes at most each)",
      "writes": "one session log per model, as every halo -p run does"},
     {"key": "steward", "title": "Steward candidates", "default_on": False, "run": S.run_steward,
