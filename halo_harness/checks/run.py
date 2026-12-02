@@ -7,7 +7,8 @@ failed:
 
     doctor   doctor.run_checks                      fails on a MISSING line
     catalog  studio.models_refresh.refresh          fails when no provider's list came back
-    hello    init_cli._run_live_pong (the pong)     fails without a valid reply
+    hello    init_cli._run_live_pong (the pong)     on each model set up (hello_models); fails when any model
+                                                    gives no valid reply within HELLO_TIMEOUT_S
     gym      gym_run.run_gym(quick=True)            fails when every model came back with only errors
 """
 
@@ -40,16 +41,27 @@ def is_local(ref: str) -> bool:
     return is_local_ref_string(ref)
 
 
+def _call_usd(ref: str, tokens_in: int, tokens_out: int, rows: dict):
+    """One call's price in dollars at the catalog's price; 0.0 for a local model; None when the catalog has none."""
+    if is_local(ref):
+        return 0.0
+    from halo_harness.providers.model_enumeration import price_of as _price
+    row = rows.get(ref)
+    pin, pout = _price(row, "price_in_per_m"), _price(row, "price_out_per_m")
+    if pin is None or pout is None:
+        return None
+    return (tokens_in * pin + tokens_out * pout) / 1_000_000
+
+
 def call_price(ref: str, tokens_in: int, tokens_out: int, rows=None) -> str:
     """"free (local)", "about $X at <ref>'s catalog price" or "price unknown for <ref>"."""
     if is_local(ref):
         return "free (a local model)"
-    from halo_harness.providers.model_enumeration import price_of as _price, rows_by_ref
-    row = (rows_by_ref() if rows is None else rows).get(ref)
-    pin, pout = _price(row, "price_in_per_m"), _price(row, "price_out_per_m")
-    if pin is None or pout is None:
+    from halo_harness.providers.model_enumeration import rows_by_ref
+    usd = _call_usd(ref, tokens_in, tokens_out, rows_by_ref() if rows is None else rows)
+    if usd is None:
         return f"price unknown for {ref} (the catalog has no price for it)"
-    return f"about ${(tokens_in * pin + tokens_out * pout) / 1_000_000:.4f} at {ref}'s catalog price"
+    return f"about ${usd:.4f} at {ref}'s catalog price"
 
 
 # -- doctor -------------------------------------------------------------------
@@ -78,10 +90,65 @@ def run_catalog(ctx) -> "list[str]":
 
 
 # -- hello --------------------------------------------------------------------
-def hello_cost(ctx) -> str:
+def _provider_of(ref: str) -> str:
+    try:
+        from halo_harness.model import parse_model_ref
+        return parse_model_ref(ref, {}).provider
+    except Exception:
+        from halo_harness.studio.models_fallback import provider_of
+        return provider_of(ref)
+
+
+def hello_models(ctx) -> "list[str]":
+    """3.6.0.36 A2a: the models the hello check calls, each once: the default model, then each model the map in use
+    pins to an agent (`gym_candidates`), then one model for each other cloud provider set up that none of those
+    covers, its default (`PROVIDER_DEFAULT_MODEL`). Never an extra local model: one is called only when it is the
+    default or pinned by the map (loading another could push the loaded one off the card)."""
     if not ctx.model:
+        return []
+    models = gym_candidates(ctx)
+    covered = {_provider_of(m) for m in models}
+    try:
+        from halo_harness.init_providers import PROVIDER_DEFAULT_MODEL, configured_providers
+        for provider in configured_providers():
+            ref = PROVIDER_DEFAULT_MODEL.get(provider)
+            if ref and provider not in covered and ref not in models and not is_local(ref):
+                models.append(ref)
+                covered.add(provider)
+    except Exception:
+        pass
+    return models
+
+
+def hello_cost(ctx, rows=None) -> str:
+    """One model: "one tiny call, <its price>"; more: their count, the sum, then each model's price (an unknown one
+    stays unknown and is left out of the sum, a local one is free)."""
+    models = hello_models(ctx)
+    if not models:
         return "nothing: no default model is set yet"
-    return "one tiny call, " + call_price(ctx.model, *HELLO_TOKENS)
+    if rows is None and not all(is_local(m) for m in models):
+        from halo_harness.providers.model_enumeration import rows_by_ref
+        rows = rows_by_ref()
+    if len(models) == 1:
+        return "one tiny call, " + call_price(models[0], *HELLO_TOKENS, rows=rows)
+    usd = {m: _call_usd(m, *HELLO_TOKENS, rows or {}) for m in models}
+    known = [u for u in usd.values() if u is not None]
+    unknown = len(models) - len(known)
+    if not known:
+        total = "price unknown"
+    elif all(is_local(m) for m in models):
+        total = "free (local models)"
+    elif not unknown:
+        total = f"about ${sum(known):.4f} in all"
+    else:
+        total = f"about ${sum(known):.4f} for the priced ones, {unknown} price{'s' if unknown > 1 else ''} unknown"
+    each = "; ".join(f"{m}: " + ("free (a local model)" if is_local(m) else "price unknown" if usd[m] is None
+                                 else f"about ${usd[m]:.4f}") for m in models)
+    return f"{len(models)} tiny calls, one per model, {total}: {each}"
+
+
+#: 3.6.0.36 A2d: one pong's bound, in seconds; a model still silent then is stopped and its line says so.
+HELLO_TIMEOUT_S = 120
 
 
 def run_hello(ctx) -> "list[str]":
@@ -90,10 +157,19 @@ def run_hello(ctx) -> "list[str]":
     if not ctx.model:
         return ["skipped: no default model is set yet (halo init sets one)"]
     from halo_harness import init_cli
-    ok, line = init_cli._run_live_pong(ctx.model, Path(ctx.cwd))
-    if not ok:
-        raise CheckFailed([line, "Next: `halo doctor` explains what's missing."])
-    return [line]
+    models = hello_models(ctx)
+    lines, failed = [], []
+    for ref in models:
+        ok, line = init_cli._run_live_pong(ref, Path(ctx.cwd), timeout=HELLO_TIMEOUT_S)
+        if not ok:
+            failed.append(ref)
+        lines.append(line if line.startswith("model=") else f"{ref}: {line}")
+    passed = len(models) - len(failed)
+    head = f"{passed} of {len(models)} model{'s' if len(models) > 1 else ''} answered pong"
+    if failed:
+        raise CheckFailed([f"{head}; failed: {', '.join(failed)}", *lines,
+                           "Next: `halo doctor` explains what's missing."])
+    return [head, *lines]
 
 
 # -- gym ----------------------------------------------------------------------

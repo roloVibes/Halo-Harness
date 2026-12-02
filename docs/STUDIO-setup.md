@@ -167,7 +167,7 @@ one row each with what it does, what it costs, how long it takes and what it wri
 |---|---|---|---|---|
 | Doctor | your config, your files and that halo is on PATH (`halo doctor`) | free | seconds | nothing |
 | Model catalog | every set-up provider's model list (`halo models --refresh`) | free (network) | seconds | the catalog caches |
-| Hello | one one-turn call to the default model, which answers pong | one tiny call, priced from the catalog | seconds | one session log |
+| Hello | one one-turn call to every model set up, which answers pong: the default model, each model the map in use gives an agent, the default model of each other cloud provider set up | one tiny call per model, summed from the catalog (free on a local model) | seconds per model, 2 minutes at most each | one session log per model |
 | Steward candidates | 3.3.7.0 R5: sets `ollama.steward.model` to the best local candidate (with none installed, pulls the one it names); ticked by default when an installed one fits | free, or the download it names | seconds | `ollama.steward.model` |
 | Model gym, quick | `halo gym --quick` on the models listed under the row (local models only) | free for local models | minutes per model | a card per model under `~/.halo/gym/` |
 

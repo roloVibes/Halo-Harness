@@ -221,7 +221,7 @@ Halo 3.2.2.0: the checks Halo offers after setup, the same list as `halo
 check` and the wizard's Summary, run off the UI thread with their lines in
 the transcript: each check's title, what it does, what it costs and how
 long it takes, then its result lines. No flag runs doctor, the catalog
-refresh and the hello call (the default-on three); `--gym` runs `halo gym
+refresh and the hello calls, one per model set up (the default-on three); `--gym` runs `halo gym
 --quick` on `--models` (default: your default model and the start lineup's
 models; local models only); `--explain` prints the five rows and runs
 nothing. `--start` says the guided first run is the first-run pack's (3.4.0.0). See `docs/COMMANDS-init.md` (`halo check`).

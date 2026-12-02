@@ -817,12 +817,23 @@ def _step_pick_permission_mode(args, console: Console) -> str:
 # Step 5: live pong
 # ---------------------------------------------------------------------------
 
-def _run_live_pong(model_raw: str, cwd: Path) -> "tuple[bool, str]":
+def _pong_timer(seconds: float, fire) -> "threading.Timer":
+    """3.6.0.36 A2d: the clock that bounds one pong (a test puts a stand-in here)."""
+    import threading
+    timer = threading.Timer(seconds, fire)
+    timer.daemon = True
+    return timer
+
+
+def _run_live_pong(model_raw: str, cwd: Path, timeout: "Optional[float]" = None) -> "tuple[bool, str]":
     """Builds a real (bare) session for `model_raw` and drives one turn
     in-process (never shells out to `halo` itself), capturing the
     JSON result into an in-memory stream rather than real stdout -- the
     printed summary line is built from THAT (model/provider/reply/cost),
-    so a key/token is never anywhere near what this function prints."""
+    so a key/token is never anywhere near what this function prints.
+    3.6.0.36 A2d: with `timeout`, a model that has not answered within it is
+    stopped by the session's own interrupt (`session.abort`, what Esc sets)
+    and the line says it ran out of time; the wizard's pong passes none."""
     import io
     import json as json_mod
     try:
@@ -838,11 +849,20 @@ def _run_live_pong(model_raw: str, cwd: Path) -> "tuple[bool, str]":
     stream = io.StringIO()
     sink = PrintModeSink(output_format="json", session_id=build.session_log.session_id,
                           model=build.model_ref.raw, stream=stream, permission_denials=session.permission_denials)
+    ran_out = []
+    timer = None
+    if timeout is not None:
+        timer = _pong_timer(timeout, lambda: (ran_out.append(True), session.abort.set()))
+        timer.start()
     try:
         exit_code = sink.consume(session.turn("Reply with the single word pong"))
     except Exception as e:
+        if ran_out:
+            return False, f"model={model_raw} ran out of time: no answer within {timeout:g} s, so Halo stopped the call"
         return False, f"live call failed: {type(e).__name__}: {e}"
     finally:
+        if timer is not None:
+            timer.cancel()
         try:
             session._fire_session_end("quit")
         except Exception:
@@ -856,6 +876,8 @@ def _run_live_pong(model_raw: str, cwd: Path) -> "tuple[bool, str]":
                 mcp_manager.close_all()
             except Exception:
                 pass
+    if ran_out:
+        return False, f"model={model_raw} ran out of time: no answer within {timeout:g} s, so Halo stopped the call"
     try:
         obj = json_mod.loads(stream.getvalue())
     except ValueError:

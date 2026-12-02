@@ -65,7 +65,7 @@ export const SETUP_HELP: Record<string, Help> = {
     ),
   },
   "setup-check": {
-    about: "Check this setup: the doctor, the model catalog, a hello on the default model, the gym, the guided first run.",
+    about: "Check this setup: the doctor, the model catalog, a hello on every model set up, the gym, the guided first run.",
     help: lines(
       "Each row says what the check does, what it costs, how long it takes and what it writes; doctor, catalog and hello are ticked.",
       "Run the ticked checks runs them in order as one job; each row shows its state and its lines as they come.",

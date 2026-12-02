@@ -266,7 +266,7 @@ Under the lineup lines, the Summary lists the checks Halo offers after
 setup, one row each: its title, then in muted text what it does, what it
 costs, how long it takes and what it writes. The rows and their defaults:
 **Doctor** (on), **Model catalog** (on), **Hello**, one one-turn call to
-your default model (on), **Model gym, quick** (off; the models it would
+every model set up (on), **Model gym, quick** (off; the models it would
 run on are listed under the rows, local ones ticked: the gym does not run
 cloud models) and **The guided first run** (off; `halo start`, one real
 Orchestra run that rehearses your lineup on your models; 3.3.15.0: only for

@@ -6,7 +6,7 @@ and the console setup read this one list.
     CHECKS   five entries, in this order (the first three on by default):
              doctor   your config, files and PATH                 free, seconds
              catalog  every provider's model list                 free (network), seconds
-             hello    one one-turn call to your default model     one tiny call
+             hello    one one-turn call to every model set up     one tiny call per model
              steward  3.3.7.0 R5: the steward candidates          free, or the download it names; on by default
                       (checks/steward.py)                         when an installed one fits (`default_keys(ctx)`)
              gym      `halo gym --quick` on the models you pick   free for local models, minutes each
@@ -50,8 +50,11 @@ CHECKS = (
      "cost": "free (network)", "time": "seconds (6 s per provider at most)",
      "writes": "the catalog caches under ~/.halo and ~/.halo/studio/models-refresh.json"},
     {"key": "hello", "title": "Hello", "default_on": True, "run": R.run_hello,
-     "what": "one one-turn call to your default model, which answers pong",
-     "cost": "one tiny call", "time": "seconds", "writes": "one session log, as every halo -p run does"},
+     "what": "one one-turn call to every model set up, one after another, each of which answers pong: your default "
+             "model, each model the map in use gives an agent, and the default model of each other cloud provider "
+             "you set up",
+     "cost": "one tiny call per model", "time": "seconds per model (2 minutes at most each)",
+     "writes": "one session log per model, as every halo -p run does"},
     {"key": "steward", "title": "Steward candidates", "default_on": False, "run": S.run_steward,
      "what": "finds the local models that could run the steward here and sets ollama.steward.model to the best one "
              "(halo ollama steward candidates); with none installed, it pulls the known-good small one it names",

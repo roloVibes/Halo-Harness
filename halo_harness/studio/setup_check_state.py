@@ -116,7 +116,7 @@ def _costs(ctx, rows: dict) -> dict:
     from halo_harness.checks import run as R
     out = {}
     try:
-        out["hello"] = ("one tiny call, " + R.call_price(ctx.model, *R.HELLO_TOKENS, rows=rows)) if ctx.model else R.hello_cost(ctx)
+        out["hello"] = R.hello_cost(ctx, rows=rows)
     except Exception as e:
         out["hello"] = f"one tiny call (the price could not be read: {type(e).__name__})"
     try:  # 3.3.7.0 R5: the steward candidates row: free, or the download it names
