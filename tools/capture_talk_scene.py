@@ -35,6 +35,7 @@ def thinking(c, rig, lv, png: Path) -> int:
     open_session(c, rig)
     _pick(c, lv.key("implementer"))
     time.sleep(0.4)
+    c.click_on(f"{COL}.querySelector('[data-testid=\"session-live-timeline-toggle\"]')")  # 3.6.0.36: the strip is off by default
     c.click_on(f"{COL}.querySelector('[data-testid=\"fleet-span-5\"]')")  # five minutes: the phases have room
     for tid, pieces, ms, tokens, (tool, call, target) in THOUGHTS:
         for p in pieces:

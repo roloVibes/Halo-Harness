@@ -11,7 +11,7 @@
 // has with tool running too within the session tab. More of insight and
 // ability to jump in and steer"), top to bottom: the head (LiveHead.tsx; 3.6.0.36: one
 // row, no picks), Fleet's timeline strip for
-// this session (a lane click pins its agent), the lines with Fleet's time and
+// this session (a lane click pins its agent; 3.6.0.36: drawn only while the head's Timeline is on, feedView.ts), the lines with Fleet's time and
 // KIND columns, and the Steer box at the foot (LiveSteer.tsx: the pinned agent,
 // else the session's main agent, with Pause and Stop). 3.6.0.11: the box is off
 // until asked for (the header's Steer, a row's steer, `s` on a row) and x or Esc
@@ -47,6 +47,7 @@ import { useFollow } from "./follow";
 import { chooseTarget, followAgain, pauseFollow, setPin, steerAgent, targetRow, useStripScope, useSteerTarget } from "./steer";
 import { chosenSession, sess, useSession } from "./store";
 import { feedOf } from "./pick";
+import { useTimelineShown } from "./feedView";
 import { TraceExport } from "./TraceExport";
 import { shortModel } from "../../lib/modelName";
 import { WORDS } from "../crew/map/truthWords";
@@ -90,7 +91,8 @@ export function LiveDetail() {
   const target = useSteerTarget().key;
   const scroller = useRef<HTMLDivElement>(null);
   const links = useMemo(() => linkThoughts(all), [all]);
-  const phases = useMemo(() => phaseMap(all), [all]);
+  const timeline = useTimelineShown(); // 3.6.0.36: off by default; while off nothing is computed for it
+  const phases = useMemo(() => (timeline ? phaseMap(all) : null), [all, timeline]);
   const pair = useSession((s) => s.pair);
   const open = useSession((s) => s.steer);
   const lines = useMemo(() => all.filter(pin ? (l) => l.key === pin : feedOf(here, sid))
@@ -118,12 +120,14 @@ export function LiveDetail() {
   const onFollow = () => (sess.get().follow ? pauseFollow() : followAgain());
   return (
     <div className="slv" data-testid="session-live-detail" data-follow={following || undefined} data-pinned={pin || undefined} data-target={target || undefined}
-         data-steer={open || undefined} onKeyDown={onKey}>
+         data-steer={open || undefined} data-timeline={timeline || undefined} onKeyDown={onKey}>
       <LiveHead working={working} count={lines.length} onFollow={onFollow} following={following} />
-      <div className="slv-strip">
-        <Timeline scope={strip} onPick={onPin} marked={target} verb={`show only it in the ${WORDS.feed} (again: everyone)`} testid="session-live-timeline" extra={<TraceExport where="timeline" />}
-                  phases={phases} onPhase={toThought} />
-      </div>
+      {phases && (
+        <div className="slv-strip">
+          <Timeline scope={strip} onPick={onPin} marked={target} verb={`show only it in the ${WORDS.feed} (again: everyone)`} testid="session-live-timeline" extra={<TraceExport where="timeline" />}
+                    phases={phases} onPhase={toThought} />
+        </div>
+      )}
       <div className="slv-rows">
         <div className="slv-scroll" ref={scroller} onScroll={onScroll} onMouseLeave={() => setHover("")} data-testid="session-live-scroll" tabIndex={-1}>
           {lines.length > VIEW && (

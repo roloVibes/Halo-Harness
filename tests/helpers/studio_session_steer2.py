@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 
-from tests.helpers.studio_session_steer import AREA, BOX, COL, LINES, MAIN_ROW, PINNED, STEER_CLOSE, box, clear_field, hover, open_steer, pin_row, unpin
+from tests.helpers.studio_session_steer import AREA, BOX, COL, LINES, MAIN_ROW, PINNED, STEER_CLOSE, box, clear_field, hover, open_steer, pin_row, timeline_on, unpin
 
 HEAD = f"{COL}.querySelector('[data-testid=\"session-live-head\"]')"
 ROW_STEER = f"{MAIN_ROW}.querySelector('[data-testid=\"session-live-steer-tag\"]')"
@@ -74,6 +74,7 @@ def strip(c, lv) -> dict:
     """The strip's lanes are this session's live agents; a click on the tester's lane pins it."""
     out: dict = {}
     unpin(c)
+    timeline_on(c)  # 3.6.0.36: off by default
     here = f"{lv.hid}|{lv.sid}|"
     # 3.6.0.0 R5: the old tree's nodes went; the session's live agents come from the rig's own record of them
     live = sorted(lv.key(n) for n in lv.live_names()) if hasattr(lv, "live_names") else None

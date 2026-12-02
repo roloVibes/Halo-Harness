@@ -46,6 +46,17 @@ SENT = "check the tax rule before the discount"
 MAIN_ROW = f"({LINES}.filter((l) => (l.dataset.key || '').endsWith('|main')).pop() || {LINES}.pop())"
 
 
+TIMELINE = f"{COL}.querySelector('[data-testid=\"session-live-timeline-toggle\"]')"
+
+
+def timeline_on(c) -> None:
+    """3.6.0.36 (the owner: "have that as a button ... default off"): the strip is drawn once the head's Timeline is on."""
+    c.wait(f"!!{TIMELINE} && 1", 30)
+    if c.js(f"{TIMELINE}.getAttribute('aria-pressed') !== 'true'"):
+        c.click_on(TIMELINE)
+    c.wait(f"!!{COL}.querySelector('[data-testid=\"session-live-timeline\"]') && 1", 10)
+
+
 def unpin(c) -> None:
     """Take the pin off the way a person does: the head's "only <agent> x" chip."""
     if c.js(f"!!{PINNED}"):

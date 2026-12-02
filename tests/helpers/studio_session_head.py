@@ -96,3 +96,45 @@ def head(c, rig) -> dict:
     except TimeoutError:
         out["back"] = False
     return out
+
+
+STRIP = f"{COL}.querySelector('.slv-strip')"
+TL_KEY = "halo.studio.session-timeline"
+
+
+def _strip(c) -> dict:
+    btn = f"{HEAD}.querySelector('[data-testid=\"session-live-timeline-toggle\"]')"
+    return c.js(f"({{ strip: !!{STRIP}, lanes: !!{COL}.querySelector('[data-testid=\"session-live-timeline\"]'), "
+                f"pressed: {btn}?.getAttribute('aria-pressed') ?? null, title: {btn}?.title ?? null, label: {btn}?.textContent.trim() ?? null, "
+                f"kept: localStorage.getItem('{TL_KEY}') }})") or {}
+
+
+def timeline(c, rig) -> dict:
+    """Point 8 (the owner: "the timeline in studio session, cool but little usefulness, have that as a button if a user
+    wants to see that but default off"): no strip at load; the head's Timeline draws it and this browser keeps the
+    choice (a reload draws it again); a second click hides it."""
+    out: dict = {}
+    c.go(rig.url("session"))
+    c.wait(f"!!{COL} && !!{HEAD}", 40)
+    time.sleep(1.0)
+    out["at_load"] = _strip(c)
+    btn = f"{HEAD}.querySelector('[data-testid=\"session-live-timeline-toggle\"]')"
+    if c.js(f"!!{btn}"):
+        c.click_on(btn)
+        try:
+            c.wait(f"!!{STRIP} && 1", 10)
+        except TimeoutError:
+            pass
+    out["on"] = _strip(c)
+    c.go(rig.url("session"))
+    c.wait(f"!!{COL} && !!{HEAD}", 40)
+    time.sleep(1.0)
+    out["reloaded"] = _strip(c)
+    if c.js(f"!!{btn}"):
+        c.click_on(btn)
+        try:
+            c.wait(f"!{STRIP} && 1", 10)
+        except TimeoutError:
+            pass
+    out["off"] = _strip(c)
+    return out

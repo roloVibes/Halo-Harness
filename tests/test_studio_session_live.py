@@ -324,6 +324,23 @@ def test_follow_is_on_at_load_and_the_newest_row_takes_it_again(ctx: Ctx):
 
 
 @test
+def test_the_timeline_is_off_until_its_button_and_the_browser_keeps_the_choice(ctx: Ctx):
+    """3.6.0.36, point 8 (the owner: "the timeline in studio session, cool but little usefulness, have that as a button if
+    a user wants to see that but default off unless a user wants to see that")."""
+    r, got = _driver("timeline")
+    _ran(ctx, r, got)
+    a, on, back, off = (got.get(k) or {} for k in ("at_load", "on", "reloaded", "off"))
+    ctx.check(f"at load: no strip, the head's Timeline not pressed, its title, nothing kept, got {a}",
+              a.get("strip") is False and a.get("lanes") is False and a.get("pressed") == "false" and a.get("title") == "Show the timeline"
+              and a.get("label") == "Timeline" and a.get("kept") is None)
+    ctx.check(f"a click draws it, pressed, kept in this browser, got {on}", on.get("strip") is True and on.get("lanes") is True and on.get("pressed") == "true" and on.get("kept") == "1")
+    ctx.check(f"a reload draws it again, got {back}", back.get("strip") is True and back.get("pressed") == "true")
+    ctx.check(f"a second click hides it, got {off}", off.get("strip") is False and off.get("pressed") == "false" and off.get("kept") == "0")
+    src = (REPO / "halo_harness" / "studio" / "ui" / "src" / "routes" / "session" / "Live.tsx").read_text(encoding="utf-8")
+    ctx.check("while hidden nothing is computed for it (phaseMap only when shown)", "timeline ? phaseMap(all) : null" in src)
+
+
+@test
 def test_the_committed_gifs_loop_at_1500x900_under_3mb(ctx: Ctx):
     for name in ("studio-session.gif",):  # 3.6.0.0 R5: the Roles GIF went with Cast
         path = REPO / "docs" / "media" / name

@@ -118,7 +118,7 @@ this** on the Feed puts Live aside; **Show both** (or Live's button in the view 
 
 ## Export: the session export, one Markdown file
 
-**Export** sits on the Live column's header and on its timeline strip. It
+**Export** sits on the Feed's head (and on its timeline strip while the head's **Timeline** shows it). It
 saves the chosen session as one Markdown file the browser downloads,
 `halo-trace-<session id>-<yyyy-mm-dd-hhmm>.md`:
 

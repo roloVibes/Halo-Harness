@@ -60,14 +60,15 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    row, "runs Bash", what it runs on and its time ticking while it runs,
    then the first line of its result; click the row and its whole result
    opens under it. An output or a hand-back is a block; an ask is an amber
-   card with its `A` / `R` / `S` / `O` answers. Above the lines sits Activity's
-   timeline strip for this session, one lane per live agent over 5, 15 or
-   60 minutes (a lane click shows only that agent). The head is one row
+   card with its `A` / `R` / `S` / `O` answers. The head is one row
    (3.6.0.36): how many agents work and how many lines, the chip of a pin,
    the mode word, the session in words (cut with "...", whole on hover; "N
    other sessions running" while another runs opens the list of sessions),
-   then **Follow**, **Screenshot** and **Export** (the session export: the
-   session as one Markdown file). Follow is on from the start: scroll up (or
+   then **Follow**, **Timeline**, **Screenshot** and **Export** (the session
+   export: the session as one Markdown file). **Timeline** (off until you
+   turn it on; this browser keeps the choice) draws Activity's timeline
+   strip for this session under the head, one lane per live agent over 5,
+   15 or 60 minutes (a lane click shows only that agent). Follow is on from the start: scroll up (or
    type a steer) and the view holds, **N new rows · follow** or a scroll back
    to the newest row brings you back. Click a tag and the column shows only
    that agent; the tag again, its chip's x (or `Esc`) shows everyone. A row's
@@ -162,8 +163,8 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
 
 **Panels.** Live (`session-live`): every agent of the session its header names at once (3.6.0.36: "N other sessions running"
 opens the list while another runs; Session follows the newest session you start unless you picked one, never while the Prompt box holds text), what it types,
-runs, hands back and asks, in the live log's columns under this session's
-timeline strip, with the Steer box at its foot. Since 3.6.0.23 the Feed panel's title bar, after its own words, says
+runs, hands back and asks, in the live log's columns (under this session's timeline strip while the head's
+Timeline is on), with the Steer box at its foot. Since 3.6.0.23 the Feed panel's title bar, after its own words, says
 the session's **Objective** on one line (the first line of your latest prompt of four words or more, or the slash line
 you typed for a skill or a command; a short reply such as "yes" keeps it; a long one ends with "..." and its hover
 shows it whole) and then a plan chip: "Plan 3 of 7" (steps done of all) once main keeps a to-do list, "no plan yet"

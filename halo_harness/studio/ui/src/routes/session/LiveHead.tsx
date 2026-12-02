@@ -3,8 +3,8 @@
 // first draw: how many agents work and how many lines it holds, the "only <agent>" chip while one is pinned and the pair
 // chip while narrowed to one pair's talk (each takes its narrowing off), the mode word (ModeWord.tsx) and the offline
 // chip (OfflineChip.tsx), the session it shows in words (FeedSession.tsx: cut with "...", the whole in its hover; "N
-// other sessions running" opens the list only while another runs), then at the row's end Follow, Screenshot and Export
-// (TraceExport.tsx). Follow is on from the load; scrolling up pauses it, the newest row again takes it back (follow.ts).
+// other sessions running" opens the list only while another runs), then at the row's end Follow, Timeline (the strip
+// under the head, off until turned on: feedView.ts), Screenshot and Export (TraceExport.tsx). Follow is on from the load; scrolling up pauses it, the newest row again takes it back (follow.ts).
 // Steering opens from a row ("steer ▸", `s` on a row) or Screenshot; the Steer box keeps Pause and Stop. 3.3.6.0 R6:
 // Screenshot captures the display of the machine the session's harness runs on and attaches it to the next steer
 // (steerImage.ts): from a Mac or Kali driving this Studio, it is this PC's screen.
@@ -19,6 +19,7 @@ import { chosenSession, sess, useSession } from "./store";
 import { TraceExport } from "./TraceExport";
 import { FeedPlan } from "./FeedPlan";
 import { FeedSession } from "./FeedSession";
+import { toggleTimeline, useTimelineShown } from "./feedView";
 import { guestLine, isGuest } from "./promptWords";
 
 /** 3.3.16.2: Live narrowed to one pair's talk (Conversations' "show in Live"); the chip shows everything again. */
@@ -52,6 +53,17 @@ function ShotButton() {
   );
 }
 
+/** 3.6.0.36 (point 8): the timeline strip under the head, off until turned on here (kept for this browser: feedView.ts). */
+function TimelineToggle() {
+  const on = useTimelineShown();
+  return (
+    <Button size="sm" variant={on ? "primary" : "ghost"} icon={<Icon name="pulse" />} aria-pressed={on} data-testid="session-live-timeline-toggle"
+            onClick={toggleTimeline} title="Show the timeline">
+      Timeline
+    </Button>
+  );
+}
+
 function OfflineSlot() {
   const ss = useFleet(chosenSession);
   const local = useFleet((s) => (s.scope.harness || "local") === "local");
@@ -80,6 +92,7 @@ export function LiveHead({ working, count, onFollow, following }: { working: num
                 onClick={onFollow} title="Keep the newest line in view; scrolling up pauses it, scrolling back to the newest line takes it again">
           Follow
         </Button>
+        <TimelineToggle />
         <ShotButton />
         <TraceExport where="head" />
       </div>

@@ -1,7 +1,7 @@
 """tests.helpers.studio_session_plan -- 3.6.0.23 PV, the plan view of Session's Feed, in the live scene of
 tests/helpers/studio_session_live.py (headless Chrome, the Linux VM). After the first CI run (the coordinator's
 ruling): the objective and the plan chip sit in the Feed panel's TITLE BAR from the first draw; the Feed's head and
-the Timeline's top (`.slv-strip`) do not move with no objective, a long one (an ellipsis in the bar, its hover whole)
+the top of the rows under the head (`.slv-rows`; the Timeline's `.slv-strip` until 3.6.0.36 hid it by default) do not move with no objective, a long one (an ellipsis in the bar, its hover whole)
 or a plan arriving (the list closed); a click on the chip opens the list (the one move, the objective whole at its
 top), a change of states keeps its height, the fold survives a reload, a click closes it."""
 from __future__ import annotations
@@ -17,7 +17,7 @@ CHIP = f"{BAR}?.querySelector('[data-testid=\"session-plan-chip\"]')"
 LIST = "document.querySelector('[data-testid=\"session-plan-list\"]')"
 OPEN_OBJ = "(document.querySelector('[data-testid=\"session-plan-objective-words\"]')?.textContent || '')"
 WORDS = f"({OBJ}?.querySelector('[data-testid=\"session-objective-words\"]')?.textContent || '')"
-TOP = "Math.round(document.querySelector('.slv-strip').getBoundingClientRect().top * 10) / 10"
+TOP = "Math.round(document.querySelector('.slv-rows').getBoundingClientRect().top * 10) / 10"  # 3.6.0.36: the strip is off by default
 HEAD = "Math.round(document.querySelector('.slv-head').getBoundingClientRect().height * 10) / 10"
 BAR_H = f"Math.round(({BAR}?.getBoundingClientRect().height || 0) * 10) / 10"
 STEPS = ["Read basket.py", "Fix the discount order", "Run the basket suite"]

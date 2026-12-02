@@ -106,8 +106,10 @@ def view(c, lv) -> dict:
 
 def timeline(c, lv) -> dict:
     """The lane in phases; a thinking segment's click scrolls the column to that thought."""
+    from tests.helpers.studio_session_steer import timeline_on
     out: dict = {}
     impl = lv.key("implementer")
+    timeline_on(c)  # 3.6.0.36: the strip is off until the head's Timeline turns it on
     lane = f"document.querySelector('[data-testid=\"session-live-timeline\"] [data-testid=\"fleet-lane\"][data-key=\"{impl}\"]')"
     c.wait(f"!!{lane}?.querySelector('[data-phase=\"thinking\"]')", 10)
     out["phases"] = c.js(f"[...new Set([...{lane}.querySelectorAll('[data-testid=\"live-phase\"]')].map((s) => s.dataset.phase))].sort()")
