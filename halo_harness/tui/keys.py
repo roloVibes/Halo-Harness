@@ -51,9 +51,9 @@ MODE_DESCRIPTIONS = {
 # Ctrl+C "double press to quit" window (2.0.7 round 7c: 3 s).
 DOUBLE_CTRL_C_WINDOW_S = 3.0
 
-# Auto-grow bounds for PromptInput (D-TUI: "1-8 lines").
-PROMPT_MIN_LINES = 1
-PROMPT_MAX_LINES = 8
+# Auto-grow bounds for PromptInput (D-TUI: "1-8 lines"; 3.6.0.36 point 6, "a little larger": 3-12 rows).
+PROMPT_MIN_LINES = 3
+PROMPT_MAX_LINES = 12
 
 # A run this long or longer collapses into one FoldedHistory placeholder
 # widget (D-TUI scope C/U5: "old turns folded after 300 widgets").

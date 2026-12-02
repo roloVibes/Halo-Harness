@@ -3692,8 +3692,40 @@ def test_auto_grow_counts_wrapped_rows_not_logical_lines(ctx: Ctx):
             ctx.check(f"exactly one logical line (no newlines typed), got {app.prompt_input.document.line_count}",
                       app.prompt_input.document.line_count == 1)
             height = app.prompt_input.styles.height.value if app.prompt_input.styles.height else 0
-            ctx.check(f"auto-grow reflects WRAPPED rows (>1), not the single logical line, got height={height}",
-                      height > 1)
+            from halo_harness.tui.keys import PROMPT_MIN_LINES
+            ctx.check(f"auto-grow reflects WRAPPED rows (more than the empty box's {PROMPT_MIN_LINES}), not the single "
+                      f"logical line, got height={height}", height > PROMPT_MIN_LINES)
+    asyncio.run(body())
+
+
+@test
+def test_the_typing_box_is_three_rows_when_empty_and_grows_to_twelve(ctx: Ctx):
+    """3.6.0.36 point 6 ("can we make that typing box a little larger?"): 3 rows when empty (was 1), up to 12 (was 8),
+    the prompt sign on the first text row."""
+    from textual.geometry import Region
+    from halo_harness.tui.keys import PROMPT_MAX_LINES, PROMPT_MIN_LINES
+    ctx.check(f"the limits are 3 and 12, got {PROMPT_MIN_LINES} and {PROMPT_MAX_LINES}",
+              (PROMPT_MIN_LINES, PROMPT_MAX_LINES) == (3, 12))
+
+    async def body():
+        app = await _mounted(FakeController())
+        async with app.run_test(size=(80, 40)) as pilot:
+            await pilot.pause(0.2)
+            box = app.prompt_input
+            ctx.check(f"the empty box is 3 rows tall, got {box.region.height}", box.region.height == 3)
+            glyph = app.query_one("#prompt-glyph")
+            rows = [strip.text for strip in glyph.render_lines(Region(0, 0, glyph.size.width, glyph.size.height))]
+            ctx.check(f"the prompt sign is on the first text row, got {rows} at y={glyph.region.y} (box y={box.region.y})",
+                      glyph.region.y == box.region.y and rows and "❯" in rows[0])
+            box.text = "\n".join(f"line {i}" for i in range(20))
+            await pilot.pause(0.2)
+            row = app.query_one("#prompt-row")
+            ctx.check(f"a long draft grows the box to 12 rows, got {box.region.height}", box.region.height == 12)
+            ctx.check(f"the row holds the 12 rows and the line above them, got {row.region.height}",
+                      row.region.height == 13)
+            box.text = ""
+            await pilot.pause(0.2)
+            ctx.check(f"emptied, it is 3 rows again, got {box.region.height}", box.region.height == 3)
     asyncio.run(body())
 
 

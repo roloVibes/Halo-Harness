@@ -194,7 +194,7 @@ AssistantText MarkdownFence {
 
 #prompt-row {
     height: auto;
-    max-height: 10;
+    max-height: 14;
     background: $bridge-surface;
     border-top: solid $bridge-border;
 }
@@ -203,14 +203,14 @@ AssistantText MarkdownFence {
     width: 2;
     color: $bridge-accent;
     text-style: bold;
-    content-align: center middle;
+    content-align: center top;
 }
 
 #prompt-input {
     width: 1fr;
     height: auto;
-    min-height: 1;
-    max-height: 8;
+    min-height: 3;
+    max-height: 12;
     background: $bridge-surface;
     border: none;
 }

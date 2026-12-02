@@ -361,7 +361,7 @@ get the most out of it, on any of them.
   system clipboard and you want the fallback active too.
 - **Resize**: the layout re-flows live (Textual's own resize handling);
   nothing halo does needs a restart after resizing a pane/window,
-  including the prompt's own auto-grow (1-8 rows, wrap-aware).
+  including the prompt's own auto-grow (3 rows when empty, up to 12, wrap-aware).
 - **Ctrl+Z / `fg`**: halo never binds Ctrl+Z itself, so it reaches
   your shell as the normal Unix job-control suspend (SIGTSTP); `fg` resumes
   the TUI cleanly with no hang or redraw glitch (Textual repaints on
