@@ -75,6 +75,7 @@ def pin_row(c, key: str) -> None:
 def open_steer(c, timeout: float = 30) -> None:
     """3.6.0.11: the box is off until asked for. 3.6.0.36: a row's "steer ▸" opens it (main's newest row, else the
     newest row); the pin that click makes is taken off again, so the box talks to main as the head's Steer did."""
+    c.wait(f"!!{COL} && 1", timeout)  # the Feed drawn (the page may still be loading)
     if c.js(f"!!{BOX}"):
         return
     c.wait(f"!!{MAIN_ROW} && 1", timeout)

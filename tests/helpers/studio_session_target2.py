@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import time
 
-from tests.helpers.studio_session_steer import AGENT_PICK, AREA, BOX, COL, LINES
+from tests.helpers.studio_session_steer import AREA, BOX, COL, LINES, timeline_on
 from tests.helpers.studio_session_target import PILL, press
 
 LIVE = ("queued", "running", "waiting", "paused")
@@ -32,7 +32,10 @@ def keys(c, lv) -> dict:
     c.type_text("KEEP")
     c.wait(f"{AREA}.value === 'KEEP' && 1", 5)  # the text has landed before Tab (Windows run 43145508827: '')
     before = c.js(TARGET_KEY)
-    live = c.js(f"[...{AGENT_PICK}.options].filter((o) => o.value && !o.disabled).map((o) => o.value)") or []  # R5: the picker's own
+    # 3.6.0.36: the agent pick went; the live agents in the order Tab walks them are the timeline's lanes (turned on)
+    timeline_on(c)
+    c.js(f"{AREA}.focus(); 1")
+    live = c.js(f"[...{COL}.querySelectorAll('[data-testid=\"session-live-timeline\"] [data-testid=\"fleet-lane\"]')].map((l) => l.dataset.key)") or []
     out["tab_live"], out["tab_before"] = live, before
     out["tab_expected"] = live[(live.index(before) + 1) % len(live)] if before in live else (live[0] if live else "")
     press(c, "Tab", "Tab", 9)
@@ -78,7 +81,8 @@ def export(c, rig) -> dict:
     """Export on the header: the browser gets halo-trace-<sid>-<stamp>.md, its text the route's trace."""
     from halo_harness.session_trace_cli import find_session_log, trace_for_path
     out: dict = {"sid": rig.act.session_id}
-    out["buttons"] = c.js(f"[...{COL}.querySelectorAll('[data-testid=\"trace-export\"]')].map((b) => [b.dataset.where, b.textContent.trim(), !b.disabled])")
+    timeline_on(c)  # 3.6.0.36: the strip (and its Export) is drawn once the head's Timeline is on
+    out["buttons"] = c.js(f"[...{COL}.querySelectorAll('[data-testid=\"trace-export\"]')].map((b) => [b.dataset.where, b.textContent.trim(), !b.disabled, b.getAttribute('aria-label')])")
     c.js(HOOK)
     path, why = find_session_log(rig.act.session_id)
     out["log_found"] = why or "found"

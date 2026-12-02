@@ -125,8 +125,10 @@
 .slv-steer .fa-mode button { padding: 2px 10px; font-size: 12px; }
 .fa-steer-extra { display: inline-flex; gap: 8px; } /* R7: 8 px between neighbours */
 .slv-head .fac-filters { gap: 8px; }
-/* 3.6.0.36: the head's five buttons by their words alone (no icons), so the row holds them beside the counts */
-.slv-head .fac-filters .btn > :is(svg, .icon) { display: none; }
+/* 3.6.0.36: one row holds them all: Follow, Full output and Timeline by their words, Screenshot and Export by their icons
+   (their names in their hovers), the counts in the body's font */
+.slv-head .fac-filters .btn-sm { padding: 0 6px; }
+.slv-head .slv-counts { font-family: inherit; font-variant-numeric: tabular-nums; }
 .slv-steer-to { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
 .slv-steer-to .rail-label { color: var(--accent); }
 .slv-steer-name { font-size: 12px; font-weight: 700; color: var(--hc, var(--accent)); text-shadow: 0 0 8px color-mix(in srgb, var(--hc, var(--accent)) 45%, transparent);

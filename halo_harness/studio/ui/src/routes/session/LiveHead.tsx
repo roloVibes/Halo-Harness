@@ -40,15 +40,14 @@ function ShotButton() {
   const hid = useFleet((s) => s.scope.harness || "local");
   const busy = useSteerImage((s) => s.busy);
   return (
-    <Button size="sm" variant="ghost" icon={<Icon name="eye" />} disabled={!ss || busy || isGuest(ss)} data-testid="session-live-screenshot"
+    <Button size="sm" variant="ghost" icon={<Icon name="eye" />} disabled={!ss || busy || isGuest(ss)} data-testid="session-live-screenshot" aria-label="Screenshot"
             onClick={() => {
               if (!ss) return;
               openSteer(); // 3.6.0.11: the capture is the open box's chip
               void takeScreenshot(hid, ss.session_id, ss.model);
             }}
-            title={!ss ? "No session to attach a screenshot to" : isGuest(ss) ? guestLine(ss) : "Capture the screen of the machine this session's harness runs on (a Mac " +
+            title={!ss ? "No session to attach a screenshot to" : isGuest(ss) ? guestLine(ss) : "Screenshot: capture the screen of the machine this session's harness runs on (a Mac " +
               "or Kali driving this Studio captures this PC's screen) and attach it to your next steer"}>
-      {busy ? "Capturing..." : "Screenshot"}
     </Button>
   );
 }
@@ -57,7 +56,7 @@ function ShotButton() {
 function TimelineToggle() {
   const on = useTimelineShown();
   return (
-    <Button size="sm" variant={on ? "primary" : "ghost"} icon={<Icon name="pulse" />} aria-pressed={on} data-testid="session-live-timeline-toggle"
+    <Button size="sm" variant={on ? "primary" : "ghost"} aria-pressed={on} data-testid="session-live-timeline-toggle"
             onClick={toggleTimeline} title="Show the timeline">
       Timeline
     </Button>
@@ -68,7 +67,7 @@ function TimelineToggle() {
 function FullToggle() {
   const on = useFullOutput();
   return (
-    <Button size="sm" variant={on ? "primary" : "ghost"} icon={<Icon name="file" />} aria-pressed={on} data-testid="session-live-full-output"
+    <Button size="sm" variant={on ? "primary" : "ghost"} aria-pressed={on} data-testid="session-live-full-output"
             onClick={toggleFullOutput} title="Show every row in full, and keep doing so for new rows">
       Full output
     </Button>
@@ -99,7 +98,7 @@ export function LiveHead({ working, count, onFollow, following }: { working: num
       <OfflineSlot />
       <FeedSession />
       <div className="fac-filters slv-picks">
-        <Button size="sm" variant={following ? "primary" : "ghost"} icon={<Icon name="follow" />} aria-pressed={following} data-testid="session-live-follow"
+        <Button size="sm" variant={following ? "primary" : "ghost"} aria-pressed={following} data-testid="session-live-follow"
                 onClick={onFollow} title="Keep the newest line in view; scrolling up pauses it, scrolling back to the newest line takes it again">
           Follow
         </Button>

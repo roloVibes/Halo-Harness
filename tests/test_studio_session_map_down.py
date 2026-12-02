@@ -262,7 +262,11 @@ def test_feed_names_its_session_and_shows_its_lines_only(ctx: Ctx):
               ck.get("marked_before") is False and ck.get("clicks") == 1 and ck.get("marked") is True and not ck.get("misses"))
     ctx.check(f"he clicked a row of A (the Steer box's target): a newer B does not take the page, got {hr}", hr.get("sid") == a)
     ctx.check(f"he is typing into the open Steer box: a newer B does not take the page, got {ht}", ht.get("sid") == a)
-    ctx.check(f"the Steer box emptied: the next read follows B, got {hf}", hf.get("sid") == b)
+    # 3.6.0.36 (the owner: "steer button above the feed we do not need, a user can click steer in the feed"): rewritten
+    # from "the Steer box emptied: the next read follows B". The head's Steer opened the box without choosing anyone; now
+    # only a row's steer opens it, and that chooses A's agent by hand (store.ts hisAgent: "an agent he chose, a pin, a
+    # steer target"), so the page stays his pick, A, once the box is empty too
+    ctx.check(f"the Steer box emptied: the page stays on A, the session whose row's steer he used, got {hf}", hf.get("sid") == a)
 
 
 # -- 3.6.0.2 batch 7: the default pick selects an agent again; a stale pick is given up; the drawing's timer is cleared --

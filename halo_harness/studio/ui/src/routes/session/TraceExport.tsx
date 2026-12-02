@@ -43,6 +43,8 @@ export async function exportTrace(sid: string): Promise<boolean> {
   }
 }
 
+/** 3.6.0.36: in the Feed's head it is its icon alone (its name in aria-label, what it does in its title), so the head's
+ *  one row holds it; on the timeline strip it keeps its word. */
 export function TraceExport({ where }: { where: "head" | "timeline" }) {
   const sid = useStripScope().session || "";
   const [busy, setBusy] = useState(false);
@@ -53,8 +55,8 @@ export function TraceExport({ where }: { where: "head" | "timeline" }) {
   };
   return (
     <Button size="sm" variant="ghost" icon={<Icon name="file" />} disabled={!sid || busy} onClick={() => void go()} data-testid="trace-export" data-where={where}
-            title={sid ? `Save this session export as one Markdown file: halo-trace-${sid}-<date>.md` : "No session chosen yet"}>
-      Export
+            aria-label="Export" title={sid ? `Export: save this session export as one Markdown file: halo-trace-${sid}-<date>.md` : "No session chosen yet"}>
+      {where === "head" ? null : "Export"}
     </Button>
   );
 }

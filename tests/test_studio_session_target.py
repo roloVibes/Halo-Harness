@@ -135,8 +135,11 @@ def test_export_downloads_the_sessions_trace(ctx: Ctx):
     r, got = _driver()
     _ran(ctx, r, got)
     where = {b[0]: b for b in got.get("buttons") or []}
-    ctx.check(f"Export on the header and on the timeline, got {got.get('buttons')}",
-              set(where) == {"head", "timeline"} and all(b[1] == "Export" and b[2] is True for b in where.values()))
+    # 3.6.0.36: rewritten to the truth: the head's Export is its icon (its name in aria-label; the head is one row), the
+    # timeline strip's keeps its word, and the strip is drawn once the head's Timeline is on
+    ctx.check(f"Export on the head (its icon, named Export) and on the timeline (its word), got {got.get('buttons')}",
+              set(where) == {"head", "timeline"} and all(b[2] is True and b[3] == "Export" for b in where.values())
+              and where["head"][1] == "" and where["timeline"][1] == "Export")
     sid = got.get("sid")
     ctx.check(f"the name, got {got.get('name')!r}", re.fullmatch(rf"halo-trace-{re.escape(str(sid))}-\d{{4}}-\d\d-\d\d-\d{{4}}\.md", str(got.get("name"))) is not None)
     ctx.check(f"its text is the session's trace, the route's bytes, got {got.get('head')!r} {got.get('log_found')!r}",
