@@ -33,11 +33,12 @@ def _asked(asked: list, n: int, wait: float = 10.0) -> list:
 
 
 def _line(c, expr: str) -> list:
-    """The first drawn line of the inline element `expr` (a long path wraps: its bounding box's middle can be another
-    word of the row), scrolled into view: [left, top, right, bottom] and what a press at its middle reaches."""
+    """The widest drawn line of the inline element `expr` (a long path wraps: its bounding box's middle can be another
+    word of the row, and its first fragment can be an empty one at the end of the line before), scrolled into view:
+    [left, top, right, bottom] and whether a press at its middle reaches it."""
     c.js(f"({expr}).scrollIntoView({{block: 'center'}}), 1")
     time.sleep(0.2)
-    return c.js(f"(() => {{ const r = ({expr}).getClientRects()[0]; const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);"
+    return c.js(f"(() => {{ const r = [...({expr}).getClientRects()].sort((x, y) => y.width - x.width)[0]; const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);"
                 f" return [r.left, r.top, r.right, r.bottom, at === ({expr}) || ({expr}).contains(at)]; }})()") or [0, 0, 0, 0, False]
 
 
