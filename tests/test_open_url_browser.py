@@ -17,6 +17,7 @@ Run: python -m tests.test_open_url_browser
 """
 from __future__ import annotations
 
+import ntpath
 import os
 import subprocess
 import sys
@@ -417,7 +418,8 @@ def test_reveal_starts_the_file_manager_as_the_persons_own_program(ctx: Ctx):
             args, kw = seen[0] if seen else ([], {})
             ctx.check(f"Windows: explorer by its full path, the file selected, the path one argument, got {args}",
                       why == "" and len(seen) == 1 and args[1:] == ["/select,", str(f)]
-                      and os.path.isabs(args[0]) and args[0].lower().endswith("explorer.exe"))
+                      and ntpath.isabs(args[0]) and "/" not in args[0]
+                      and args[0].lower().endswith("\\explorer.exe"))
             ctx.check("no shell, nothing to read or write, and none of Halo's owner variables in its environment",
                       not kw.get("shell") and kw.get("stdin") == subprocess.DEVNULL
                       and kw.get("stdout") == subprocess.DEVNULL and kw.get("stderr") == subprocess.DEVNULL

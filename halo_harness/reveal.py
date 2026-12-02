@@ -41,7 +41,7 @@ def target(path) -> Optional[Path]:
 def _program(platform: str) -> Optional[str]:
     """The file manager's starter by its full path (never a bare name looked up beside the current folder)."""
     if platform.startswith("win"):
-        return os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "explorer.exe")
+        return (os.environ.get("SystemRoot") or r"C:\Windows").rstrip("\\/") + "\\explorer.exe"
     if platform == "darwin":
         return "/usr/bin/open"
     return shutil.which("xdg-open")
