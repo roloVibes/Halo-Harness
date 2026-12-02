@@ -240,8 +240,10 @@ def test_feed_names_its_session_and_shows_its_lines_only(ctx: Ctx):
     fa, fb = _ran(ctx, got, "feed_a"), _ran(ctx, got, "feed_b")
     a, b = got.get("rig_sid"), _b()
     ctx.check(f"A shown: the head names A and the Feed holds A's lines only, got {fa}", fa.get("sid") == a and fa.get("sids") == [a])
-    ctx.check(f"B shown: the head names B in the header's words with Change session, got {fb}",
-              fb.get("sid") == b and " · " in (fb.get("words") or "") and fb.get("change") is True)
+    # 3.6.0.36 (the owner: "change session button - what does that do? idk if we even need that"): rewritten from "with
+    # Change session" to the truth: no Change session in the head; the "1 other session running" chip opens the list
+    ctx.check(f"B shown: the head names B in the header's words, no Change session, the chip opens the list of both, got {fb}",
+              fb.get("sid") == b and " · " in (fb.get("words") or "") and fb.get("change") is False and fb.get("list") == 2)
     ctx.check(f"B shown: no line of A in the Feed, got {fb.get('sids')}", a not in (fb.get("sids") or []))
     ctx.check(f"B shown, A open: the chip says '1 other session running', got {fb.get('others')!r}", fb.get("others") == "1 other session running")
     fn = _ran(ctx, got, "feed_newer")

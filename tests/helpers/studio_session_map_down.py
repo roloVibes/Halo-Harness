@@ -290,6 +290,15 @@ def feed(c, rig, rows: Rows, a: str, b: str) -> dict:
         pass
     _reload(c, rows)
     shown_b = _feed(c)
+    # 3.6.0.36: the head's Change session went; "1 other session running" is the head's door to the same list
+    chip = f"{FEED}?.querySelector('[data-testid=\"session-feed-others\"]')"
+    if c.js(f"!!{chip}"):
+        c.click_on(chip)
+        try:
+            shown_b["list"] = c.wait("document.querySelectorAll('[data-testid=\"prompt-pick-item\"]').length", 5)
+        except TimeoutError:
+            shown_b["list"] = 0
+        c.key("Escape")
     # the owner's case: Session shows A by itself, then he starts a newer session (B): Session follows it and says so
     _page(c, rig, "mode=session")
     c.wait(f"{FEED}?.dataset.sid === '{a}'", 30)

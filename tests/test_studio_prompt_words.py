@@ -543,10 +543,16 @@ def test_a_session_of_another_mcp_client_never_reads_claude_code(ctx: Ctx):
 def test_the_session_pages_draw_no_prompt_box_steer_or_cost_for_a_guest(ctx: Ctx):
     """3.6.0.25 G, read in the source (the browser half is tests/test_studio_session.py): the Prompt panel's foot is the
     watch-only line, the Steer box is that line, Steer and Screenshot are disabled, the cost is "not known"."""
-    src = {n: (WORDS.parent / n).read_text(encoding="utf-8") for n in ("Prompt.tsx", "LiveSteer.tsx", "LiveHead.tsx", "Cost.tsx")}
+    src = {n: (WORDS.parent / n).read_text(encoding="utf-8") for n in ("Prompt.tsx", "LiveSteer.tsx", "LiveHead.tsx", "Cost.tsx", "LiveRows.tsx")}
     ctx.check("Prompt: the line instead of the composer", "isGuest(ss) ? <div" in src["Prompt.tsx"] and "prompt-watch-only" in src["Prompt.tsx"])
     ctx.check("LiveSteer: the line instead of the box", "if (isGuest(ss))" in src["LiveSteer.tsx"] and "session-live-watch-only" in src["LiveSteer.tsx"])
-    ctx.check("LiveHead: Steer and Screenshot disabled", src["LiveHead.tsx"].count("isGuest(") == 3 and "disabled={!t.key || watch}" in src["LiveHead.tsx"])
+    # 3.6.0.36 (the owner: "steer button above the feed we do not need"): rewritten from "LiveHead: Steer and Screenshot
+    # disabled" to the truth: the head has no Steer; Screenshot is disabled there, and a row's "steer ▸" (LiveRows.tsx)
+    # is disabled with the watch-only line for a guest's row, as the head's Steer was
+    ctx.check("LiveHead: no Steer, Screenshot disabled", "session-live-steer-open" not in src["LiveHead.tsx"]
+              and src["LiveHead.tsx"].count("isGuest(") == 2 and "disabled={!ss || busy || isGuest(ss)}" in src["LiveHead.tsx"])
+    ctx.check("LiveRows: a guest's row's steer disabled with the line", "return isGuest(row) ? guestLine(row) : \"\";" in src["LiveRows.tsx"]
+              and "onClick={() => steerAgent(k)} disabled={!!guest}" in src["LiveRows.tsx"] and "title={guest || `Steer" in src["LiveRows.tsx"])
     ctx.check("Cost: not known, twice", src["Cost.tsx"].count("if (isGuest(ss))") == 2 and "NOT_KNOWN" in src["Cost.tsx"])
 
 

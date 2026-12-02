@@ -38,20 +38,40 @@ COL = "document.querySelector('[data-testid=\"session-live-detail\"]')"
 LINES = "[...document.querySelectorAll('[data-testid=\"session-live-line\"]')]"
 BOX = f"{COL}.querySelector('[data-testid=\"session-live-steer\"]')"
 AREA = f"{BOX}.querySelector('[data-testid=\"fleet-steer\"]')"
-AGENT_PICK = f"{COL}.querySelector('[data-testid=\"session-live-agent\"]')"
-KIND_PICK = f"{COL}.querySelector('[data-testid=\"session-live-kind-pick\"]')"
-STEER_OPEN = f"{COL}.querySelector('[data-testid=\"session-live-steer-open\"]')"  # 3.6.0.11: the header's Steer
+PINNED = f"{COL}.querySelector('[data-testid=\"session-live-pinned\"]')"  # "only <agent> x": a click takes the pin off
 STEER_CLOSE = f"{BOX}.querySelector('[data-testid=\"session-live-steer-close\"]')"
 SENT = "check the tax rule before the discount"
+# 3.6.0.36 (the owner: "steer button above the feed we do not need, a user can click steer in the feed"): the head has
+# no Steer, no agent pick and no kind pick; the box opens from a row's "steer ▸", a tag pins, the chip unpins
+MAIN_ROW = f"({LINES}.filter((l) => (l.dataset.key || '').endsWith('|main')).pop() || {LINES}.pop())"
+
+
+def unpin(c) -> None:
+    """Take the pin off the way a person does: the head's "only <agent> x" chip."""
+    if c.js(f"!!{PINNED}"):
+        c.click_on(PINNED)
+        c.wait(f"!{COL}.dataset.pinned && 1", 5)
+
+
+def pin_row(c, key: str) -> None:
+    """Pin `key` the way a person does: a click on the tag of its newest row."""
+    tag = f"{LINES}.filter((l) => l.dataset.key === '{key}').pop().querySelector('[data-testid=\"session-live-tag\"]')"
+    c.js(f"{tag}.scrollIntoView({{block: 'center'}}); 1")
+    c.click_on(tag)
+    c.wait(f"{COL}.dataset.pinned === '{key}' && 1", 5)
 
 
 def open_steer(c, timeout: float = 30) -> None:
-    """3.6.0.11: the box is off until asked for: the header's Steer opens it (once the session is there to steer)."""
+    """3.6.0.11: the box is off until asked for. 3.6.0.36: a row's "steer ▸" opens it (main's newest row, else the
+    newest row); the pin that click makes is taken off again, so the box talks to main as the head's Steer did."""
     if c.js(f"!!{BOX}"):
         return
-    c.wait(f"!!{STEER_OPEN} && !{STEER_OPEN}.disabled && 1", timeout)
-    c.click_on(STEER_OPEN)
+    c.wait(f"!!{MAIN_ROW} && 1", timeout)
+    btn = f"{MAIN_ROW}.querySelector('[data-testid=\"session-live-steer-tag\"]')"
+    hover(c, f"{MAIN_ROW}.querySelector('[data-testid=\"session-live-tag\"]')", btn)
+    c.click_on(btn)
     c.wait(f"!!{AREA} && 1", 10)
+    unpin(c)
 
 
 def clear_field(c) -> None:
@@ -163,8 +183,8 @@ def tag_steer(c, lv) -> dict:
     time.sleep(0.2)
     out["tag_steer"] = box(c)
     out["res_key"] = res
-    out["pick_after_tag"] = c.js(f"{AGENT_PICK}.value")
-    pick(c, AGENT_PICK, "")
+    out["pick_after_tag"] = c.js(f"{PINNED}?.textContent.trim() || ''")  # 3.6.0.36: the chip names the pin
+    unpin(c)
     out["pick_cleared"] = c.wait(f"!{COL}.dataset.pinned && {BOX}.dataset.key === '{lv.key('main')}' && 'main'", 5) or False
     return out
 

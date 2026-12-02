@@ -2,14 +2,14 @@
 // the button, and, open, every open session in the header's words (<folder> · <title> · started HH:MM · in a terminal),
 // newest first, the current one marked; choosing one sets the pick (a pick by hand: store.ts never moves it by itself).
 // The list hangs under the nearest positioned box (.spp-head, .slv-head, .sco-change). `chip` (the Feed's head: "{n}
-// other sessions running") is a second door to the same list. `useWatched`: the pick, the open rows and, when the
+// other sessions running", 3.6.0.36: only while another runs, and the head's only door) opens the same list. `useWatched`: the pick, the open rows and, when the
 // watched session ended while another runs, the line Cost and Prompt say in place of "No session here yet".
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../lib/ui";
 import { useFleet } from "../fleet/store";
 import type { SessionRow } from "../fleet/types";
 import { choseInList, lastRow, openOrder } from "./pick";
-import { CHANGE_SESSION, endedLine, headParts, NO_TERMINAL, othersLine, WATCH_ONLY } from "./promptWords";
+import { CHANGE_SESSION, endedLine, headParts, NO_TERMINAL, WATCH_ONLY } from "./promptWords";
 import { chosenSession, localSessions, openSession, useSession } from "./store";
 
 const NONE: SessionRow[] = []; // one empty list: a selector that made a new one each read would never settle
@@ -56,19 +56,23 @@ function SessionList({ rows, pick, keep, onDone }: { rows: SessionRow[]; pick: s
   );
 }
 
+/** The Change session button, or, given `chip` (the Feed's head, 3.6.0.36), the "{n} other sessions running" chip in its
+ *  place: drawn only while another session is open (`chip` empty: nothing). Either opens the same list. */
 export function ChangeSession({ rows, pick, testid, chip }: { rows: SessionRow[]; pick: string; testid: string; chip?: string }) {
   const [open, setOpen] = useState(false);
   const doors = useRef<HTMLSpanElement>(null);
+  useEffect(() => void (chip === "" && setOpen(false)), [chip]);
+  if (chip === "") return null;
   return (
     <>
       <span className="chg-doors" ref={doors}>
-        {chip !== undefined && ( // its room is kept while no other session runs (hidden), so the button never moves
-          <button type="button" className="slv-others mono" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="session-feed-others"
-                  data-on={!!chip || undefined} aria-hidden={!chip || undefined} tabIndex={chip ? undefined : -1}>{chip || othersLine(1)}</button>
+        {chip !== undefined ? (
+          <button type="button" className="slv-others mono" onClick={() => setOpen(!open)} aria-expanded={open} data-testid={testid} data-on="">{chip}</button>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} disabled={!rows.length} aria-expanded={open} data-testid={testid}>
+            {CHANGE_SESSION}
+          </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} disabled={!rows.length} aria-expanded={open} data-testid={testid}>
-          {CHANGE_SESSION}
-        </Button>
       </span>
       {open && <SessionList rows={rows} pick={pick} keep={doors} onDone={() => setOpen(false)} />}
     </>

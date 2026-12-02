@@ -19,7 +19,8 @@ long; `thinking` while it works between tools; `waiting on you`, `paused`,
 or its end state; `idle` when nothing runs.
 
 The target is, in this order: the agent you chose, else the agent you
-pinned (its tag, its lane, the agent pick), else the session's main agent.
+pinned (its tag, its lane, its row's **steer ▸**), else the session's main agent. The
+Feed's head has no Steer button (3.6.0.36): a row's **steer ▸**, `s` on a row or **Screenshot** opens the box.
 You choose it by:
 
 - **clicking a row** in the column (its time, kind or text; the tag still

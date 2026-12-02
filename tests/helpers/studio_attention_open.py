@@ -73,16 +73,16 @@ STUB = """(() => {
 SV = ".section-view[data-section=\\\"session\\\"]"
 PROBE = f"""(() => {{
   const sec = {Q}('.section-view:not([hidden])')?.dataset.section || '';
-  const pick = {Q}("{SV} [data-testid=session-live-agent]");
+  const feed = {Q}("{SV} [data-testid=session-feed-session]");  // 3.6.0.36: the head's words name it (the agent pick went)
   const btn = {Q}("{SV} [data-testid=viewbar-btn][data-panel=session-attention]");
   const row = {Q}("{SV} .ws-cell[data-panel=session-attention] [data-testid=fleet-attn-row][aria-selected=true]");
-  const sessions = pick ? [...new Set([...pick.options].map((o) => o.value.split('|')[1]).filter(Boolean))] : [];
+  const sessions = feed?.dataset.sid ? [feed.dataset.sid] : [];
   const live = {Q}("{SV} [data-testid=viewbar-btn][data-panel=session-map]");
   const box = sec === 'agents' ? {Q}('[data-part=live] [data-box][data-selected]') : {Q}("{SV} [data-testid=session-lit-box][data-selected]");
   const card = sec === 'agents' ? {Q}('[data-part=live] [data-testid=map-step-in]') : box?.closest('.mp-down')?.querySelector('[data-testid=map-step-in]');
   return {{ section: sec, view: {Q}('[data-testid=agents]')?.dataset.view || '', live_open: live ? live.getAttribute('aria-pressed') === 'true' : null,
            box: box ? box.dataset.box : '', feed_ask: !![...document.querySelectorAll('[data-testid=session-live-ask] [data-testid=session-live-key]')].find((e) => e.offsetParent), ask_keys: card ? card.querySelectorAll('[data-testid=map-step-in-ask] [data-testid=map-step-in-ask-key]').length : 0,
-           pin: pick ? pick.value : null, sessions, attn_open: btn ? btn.getAttribute('aria-pressed') === 'true' : null,
+           pin: {Q}("{SV} [data-testid=session-live-detail]")?.dataset.pinned || '', sessions, attn_open: btn ? btn.getAttribute('aria-pressed') === 'true' : null,
            row: row ? row.dataset.id : '', keys: row ? [...row.querySelectorAll('[data-testid=fleet-attn-key]')].map((k) => k.dataset.key) : [],
            truth: {Q}('[data-part=live] [data-testid=live-truth]')?.dataset.state || '',
            toasts: [...document.querySelectorAll('.toast:not([data-leaving]) .toast-text')].map((t) => t.textContent) }};
@@ -170,9 +170,8 @@ def _pick_map(c, name: str) -> str:
 def _unpin(c) -> None:
     """Between two alert cases: the Feed back to every agent, Attention and the Live drawer closed (Session, then back
     where it was), so the next landing is news."""
-    pick = f"{Q}('{SV.replace(chr(92), '')} [data-testid=\"session-live-agent\"]')"
-    c.js(f"(() => {{ const s = {pick}; if (!s) return 0; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '');"
-         " s.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()")
+    chip = f"{Q}('{SV.replace(chr(92), '')} [data-testid=\"session-live-pinned\"]')"  # 3.6.0.36: the agent pick went
+    c.js(f"(() => {{ const s = {chip}; if (!s) return 0; s.click(); return 1; }})()")
     btn = f"{Q}('{SV.replace(chr(92), '')} [data-testid=\"viewbar-btn\"][data-panel=\"session-attention\"]')"
     for panel in ("session-attention", "session-map"):
         b = btn.replace("session-attention", panel)
@@ -196,11 +195,11 @@ class Ctx:
         self.row = ""
 
 
-SHOWS = "[...({q}('{sv} [data-testid=\"session-live-agent\"]')?.options || [])].some((o) => o.value.includes('{sid}'))"
+SHOWS = "({q}('{sv} [data-testid=\"session-feed-session\"]')?.dataset.sid || '') === '{sid}'"
 
 
 def _shows(sid: str) -> str:
-    """Session shows the session `sid` (the Live column's agent pick lists its agents)."""
+    """Session shows the session `sid` (3.6.0.36: the Feed head's session words name it; the agent pick went)."""
     return SHOWS.format(q=Q, sv=SV.replace(chr(92), ""), sid=sid)
 
 

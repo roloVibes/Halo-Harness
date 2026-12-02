@@ -171,6 +171,10 @@ class LiveDriver(Driver):
     def session(self, c):
         from tests.helpers.studio_session_rig import StudioSessionRig
         with StudioSessionRig() as rig:
+            if self.argv[:1] == ["head"]:  # 3.6.0.36 (tests/helpers/studio_session_head.py)
+                from tests.helpers.studio_session_head import head
+                yield ((head, (c, rig)),)
+                return
             yield ((live, (c, rig)),)
 
 

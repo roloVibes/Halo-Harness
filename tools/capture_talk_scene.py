@@ -24,9 +24,9 @@ THOUGHTS = (
 
 
 def _pick(c, key: str) -> None:
-    pick = f"{COL}.querySelector('[data-testid=\"session-live-agent\"]')"
-    c.js(f"(() => {{ const s = {pick}; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; "
-         f"set.call(s, {json.dumps(key)}); s.dispatchEvent(new Event('change', {{bubbles: true}})); }})()")
+    """3.6.0.36: the agent pick went; a tag of the agent's row pins it (none yet: every agent)."""
+    tag = f"[...{COL}.querySelectorAll('[data-testid=\"session-live-tag\"]')].find((t) => t.dataset.key === {json.dumps(key)})"
+    c.js(f"(() => {{ const t = {tag}; if (t) t.click(); }})()")
 
 
 def thinking(c, rig, lv, png: Path) -> int:
@@ -35,7 +35,6 @@ def thinking(c, rig, lv, png: Path) -> int:
     open_session(c, rig)
     _pick(c, lv.key("implementer"))
     time.sleep(0.4)
-    c.click_on(f"{COL}.querySelector('[data-testid=\"live-think-view\"]')")
     c.click_on(f"{COL}.querySelector('[data-testid=\"fleet-span-5\"]')")  # five minutes: the phases have room
     for tid, pieces, ms, tokens, (tool, call, target) in THOUGHTS:
         for p in pieces:
@@ -53,10 +52,7 @@ def thinking(c, rig, lv, png: Path) -> int:
 
 
 def _talk_only(c) -> None:
-    """The kind pick on talk: the TALK rows alone."""
-    pick = f"{COL}.querySelector('[data-testid=\"session-live-kind-pick\"]')"
-    c.js(f"(() => {{ const s = {pick}; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; "
-         "set.call(s, 'talk'); s.dispatchEvent(new Event('change', {bubbles: true})); })()")
+    """3.6.0.36: the kind pick went; the TALK rows stand among every row (Conversations shows them alone)."""
 
 
 def _everyone(c) -> None:
@@ -64,10 +60,7 @@ def _everyone(c) -> None:
     pinned = f"{COL}.querySelector('[data-testid=\"session-live-pinned\"]')"
     if c.js(f"!!{pinned}"):
         c.click_on(pinned)
-    view = f"{COL}.querySelector('[data-testid=\"live-think-view\"]')"
-    if c.js(f"{view}.getAttribute('aria-pressed') === 'true'"):
-        c.click_on(view)
-    c.wait(f"!{COL}.dataset.pinned && !{COL}.dataset.think", 5)
+    c.wait(f"!{COL}.dataset.pinned && 1", 5)
 
 
 def talk(c, rig, lv, png: Path) -> int:

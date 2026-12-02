@@ -75,11 +75,12 @@ def test_the_steer_box_is_off_until_asked_for_and_x_or_esc_closes_it(ctx: Ctx):
     _ran(ctx, r, got)
     a = got.get("at_load") or {}
     ctx.check(f"at load: no box, no data-steer, the foot takes no room, got {a}", a.get("box") is False and a.get("data_steer") is False and a.get("foot_h") == 0)
-    ctx.check(f"the header's Steer button, not pressed, its title names main, got {a}",
-              a.get("label") == "Steer" and a.get("pressed") == "false" and a.get("title") == "Steer main: the picked row's agent, else main")
+    # 3.6.0.36 (the owner: "steer button above the feed we do not need, a user can click steer in the feed"): rewritten
+    # from "the header's Steer button" to the truth: no Steer in the head; a row's "steer ▸" opens the box
+    ctx.check(f"no Steer button in the head, got {a}", a.get("head_steer") == 0)
     o = got.get("opened") or {}
-    ctx.check(f"Steer opens the box on main, the keyboard in it, got {o}",
-              o.get("key") == got.get("main_key") and o.get("focused") is True and o.get("data_steer") == "true" and o.get("pressed") == "true")
+    ctx.check(f"main's row's steer opens the box on main, the keyboard in it, got {o}",
+              o.get("key") == got.get("main_key") and o.get("focused") is True and o.get("data_steer") == "true")
     ctx.check(f"the close button says what it does, got {got.get('close_words')}", got.get("close_words") == ["Close the steer box (Esc)", "Close the steer box (Esc)"])
     ctx.check(f"x closes it and the rows take its room, got {got.get('closed')!r}, grew {got.get('grew')} px",
               got.get("closed") == "closed" and (got.get("grew") or 0) >= 100)
@@ -117,8 +118,10 @@ def test_steer_on_a_tags_hover_pins_it_and_focuses_the_box(ctx: Ctx):
     t = got.get("tag_steer") or {}
     ctx.check(f"the click: the researcher pinned, the box to it, the keyboard in it, got {t}",
               t.get("pinned") == got.get("res_key") and t.get("key") == got.get("res_key") and str(t.get("head")).lower() == "steer researcher" and t.get("focused") is True)
-    ctx.check(f"the agent pick follows the pin; every agent goes back to main, got {got.get('pick_after_tag')} {got.get('pick_cleared')}",
-              got.get("pick_after_tag") == got.get("res_key") and got.get("pick_cleared") == "main")
+    # 3.6.0.36: rewritten from "the agent pick follows the pin" (the pick went): the head's chip names the pin, its x
+    # shows every agent again and the box goes back to main
+    ctx.check(f"the chip names the pin; its x goes back to main, got {got.get('pick_after_tag')!r} {got.get('pick_cleared')}",
+              str(got.get("pick_after_tag")).startswith("only researcher") and got.get("pick_cleared") == "main")
 
 
 @test
@@ -128,21 +131,21 @@ def test_the_strip_has_a_lane_per_live_agent_and_a_lane_click_pins(ctx: Ctx):
     lanes = got.get("lanes") or []
     ctx.check(f"one lane per live agent of this session, got {len(lanes)} for {len(got.get('live_nodes') or [])}",
               len(lanes) >= 6 and lanes == got.get("live_nodes") and got.get("spans") == ["5 min", "15 min", "60 min"])
-    ctx.check(f"a lane click pins the tester: the lane lit, the pick and the box follow, got {got.get('lane_pinned')} {got.get('lane_lit')} {got.get('pick_after_lane')}",
-              got.get("lane_pinned") == got.get("tester_key") and got.get("lane_lit") is True and got.get("pick_after_lane") == got.get("tester_key")
+    # 3.6.0.36: rewritten from "the pick follows" and "the agent pick's rows" (the pick went): the head's chip names it
+    ctx.check(f"a lane click pins the tester: the lane lit, the chip and the box follow, got {got.get('lane_pinned')} {got.get('lane_lit')} {got.get('pick_after_lane')!r}",
+              got.get("lane_pinned") == got.get("tester_key") and got.get("lane_lit") is True and str(got.get("pick_after_lane")).startswith("only tester")
               and got.get("box_after_lane") == got.get("tester_key"))
-    rows = got.get("pick_rows") or []
-    ctx.check(f"the agent pick: every agent, then each agent of the session, main first, got {len(rows)}", rows[:2] == ["", got.get("main_key")] and len(rows) == len(lanes) + 1)
 
 
 @test
-def test_the_kind_pick_hides_the_text_rows(ctx: Ctx):
+def test_the_head_has_no_pick_and_every_kind_of_row_shows(ctx: Ctx):
+    # 3.6.0.36 (the owner: "the drop down options above the live feed are not necessary"): rewritten from
+    # test_the_kind_pick_hides_the_text_rows: the kind pick and the agent pick are gone, every kind of row shows
     r, got = _driver()
     _ran(ctx, r, got)
-    before, tools, after = (got.get(k) or {} for k in ("kinds_before", "kinds_tools", "kinds_after"))
-    ctx.check(f"text rows were there, got {before}", (before.get("text") or 0) >= 1 and (before.get("tool") or 0) >= 1)
-    ctx.check(f"tools: only tool rows and your steer, got {tools}", set(tools) <= {"tool", "you"} and tools.get("tool") == before.get("tool"))
-    ctx.check(f"every kind brings them back, got {after}", after == before)
+    before = got.get("kinds_before") or {}
+    ctx.check(f"text rows and tool rows both show, got {before}", (before.get("text") or 0) >= 1 and (before.get("tool") or 0) >= 1)
+    ctx.check(f"no drop-down in the head, got {got.get('head_selects')}", got.get("head_selects") == 0)
 
 
 @test

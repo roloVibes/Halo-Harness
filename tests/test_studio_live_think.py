@@ -82,13 +82,14 @@ def test_why_on_the_action_row_opens_the_thought_before_it(ctx: Ctx):
 
 
 @test
-def test_the_thinking_view_reads_one_mind_as_a_column(ctx: Ctx):
+def test_no_thinking_view_the_thoughts_stand_among_every_row(ctx: Ctx):
+    # 3.6.0.36 (the owner: "remove thinking button"): rewritten from test_the_thinking_view_reads_one_mind_as_a_column
+    # to the truth: the button and its view are gone; THINK rows stand among the tool and text rows
     r, got = _driver("think")
     _ran(ctx, r, got)
-    ctx.check(f"off by default, got {got.get('view_off')!r}", got.get("view_off") == "false")
-    rows = got.get("view_rows") or []
-    ctx.check(f"thought, what it did, thought, what it did, got {rows}", rows == [["think", "impl"], ["tool", "impl"], ["think", "impl"], ["tool", "impl"]])
-    ctx.check("the feed is narrower than every row", got.get("view_fewer") is True)
+    ctx.check(f"no Thinking button, no Thinking view, got {got.get('view_button')} {got.get('data_think')}",
+              got.get("view_button") is False and got.get("data_think") is False)
+    ctx.check(f"think, tool and text rows in one column, got {got.get('view_kinds')}", {"think", "tool", "text"} <= set(got.get("view_kinds") or []))
 
 
 @test

@@ -277,6 +277,53 @@ def test_the_objective_and_the_plan_chip_in_the_feed_title_bar(ctx: Ctx):
 
 
 @test
+def test_the_feed_head_is_one_row_with_follow_screenshot_and_export(ctx: Ctx):
+    """3.6.0.36, point 10 (the owner: "session tab has many buttons that take space and we do not need - steer button
+    above the feed we do not need ... remove thinking button; the drop down options above the live feed are not
+    necessary; change session button - what does that do? ... that entire section about the live feed takes up space
+    and should be removed or shrunk"): tests/helpers/studio_session_head.py."""
+    r, got = _driver("head")
+    _ran(ctx, r, got)
+    ctl = got.get("controls") or []
+    gone = ("session-live-steer-open", "live-think-view", "session-live-agent", "session-live-kind-pick", "session-feed-change", "select")
+    ctx.check(f"no Steer, Thinking, agent pick, kind pick or Change session in the head, got {ctl}", bool(ctl) and not any(g in ctl for g in gone))
+    ends = ["session-live-follow", "session-live-screenshot", "trace-export"]
+    ctx.check(f"Follow, Screenshot and Export, in that order, got {ctl}", [x for x in ctl if x in ends] == ends)
+    ctx.check(f"no LIVE word, got {got.get('kicker')}", got.get("kicker") == [])
+    for k in ("row", "row_pinned"):
+        row = got.get(k) or {}
+        ctx.check(f"{k}: one row, every part within 8 px of the head's top, the head at most 44 px high, got {row}",
+                  bool(row.get("tops")) and max(row["tops"]) <= 8 and row.get("height", 99) <= 44)
+    w = got.get("words") or {}
+    ctx.check(f"the session in words on that row: one line, cut with an ellipsis, the whole line in its hover, got {w}",
+              w.get("nowrap") is True and w.get("ellipsis") is True and " · " in str(w.get("title")))
+    ctx.check(f"with no other session open, no 'other sessions running' chip, got {got.get('others')}", got.get("others") is False)
+    a, b = got.get("ends_first") or {}, got.get("ends_pinned") or {}
+    ctx.check(f"the buttons hold still while 41 lines arrive and a pin's chip comes, got {a} {b}", len(a) == 3 and a == b)
+
+
+@test
+def test_a_rows_steer_opens_the_steer_box_with_pause_and_stop(ctx: Ctx):
+    """3.6.0.36, point 10 (the owner: "a user can click steer in the feed if they want to steer something")."""
+    r, got = _driver("head")
+    _ran(ctx, r, got)
+    s = got.get("row_steer") or {}
+    ctx.check(f"main's row's steer: the box on main, Pause and Stop in it, got {s}",
+              s.get("key") == got.get("main_key") and s.get("pause") == "Pause" and s.get("stop") == "Stop")
+
+
+@test
+def test_follow_is_on_at_load_and_the_newest_row_takes_it_again(ctx: Ctx):
+    """3.6.0.36, point 10 (the owner: "live button that follows what's hapening should be on by default"): on at load
+    (store.ts `follow: true`); a scroll up pauses it; a scroll back to the newest row follows again (follow.ts onScroll)."""
+    r, got = _driver("head")
+    _ran(ctx, r, got)
+    ctx.check(f"on at load, the button pressed, got {got.get('follow_at_load')}", got.get("follow_at_load") == ["true", "true"])
+    ctx.check(f"a scroll up pauses it, the newest row again follows, got {got.get('paused')!r} {got.get('back')!r}",
+              got.get("paused") == "paused" and got.get("back") == "following")
+
+
+@test
 def test_the_committed_gifs_loop_at_1500x900_under_3mb(ctx: Ctx):
     for name in ("studio-session.gif",):  # 3.6.0.0 R5: the Roles GIF went with Cast
         path = REPO / "docs" / "media" / name

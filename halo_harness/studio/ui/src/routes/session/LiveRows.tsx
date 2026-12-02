@@ -25,7 +25,7 @@ import { replySource } from "../../lib/copyText";
 import { clock, short } from "../orchestra/format";
 import { answerRow } from "../fleet/extras";
 import { panels, usePanels, type AttnRow } from "../fleet/pstore";
-import { parseKey } from "../fleet/store";
+import { findSession, parseKey, useFleet } from "../fleet/store";
 import { patchPanel } from "../../lib/workspace/persist";
 import type { LiveKind, LiveLine } from "../shared/liveFeed";
 import { ThinkBody } from "./LiveThink";
@@ -33,6 +33,7 @@ import { TalkBody } from "./LiveTalk";
 import { ToolRow } from "./LiveTool";
 import { WhyChip } from "./LiveWhy";
 import { REPLY_TITLE, ReplyText } from "./ReplyText";
+import { guestLine, isGuest } from "./promptWords";
 import { steerAgent } from "./steer";
 import { WhyButton } from "./Why";
 
@@ -54,7 +55,14 @@ const DEFAULT_KEYS: Record<string, Record<string, string>> = {
 };
 export const GLYPH: Record<string, string> = { running: "●", queued: "○", waiting: "◆", paused: "❚❚", done: "✓", failed: "✕", stopped: "■" };
 
+/** 3.6.0.36: a guest's (Claude Code's, an MCP client's) row offers its steer disabled, with the watch-only line, as the
+ *  head's Steer did before it went: such a session takes no steer. */
 function Tag({ k, who, onPin }: { k: string; who: Who; onPin: (k: string) => void }) {
+  const guest = useFleet((s) => {
+    const { h, s: sid } = parseKey(k);
+    const row = findSession(s, h, sid)?.s;
+    return isGuest(row) ? guestLine(row) : "";
+  });
   return (
     <span className="slv-who">
       <button type="button" className="slv-tag mono" data-testid="session-live-tag" data-hc={who.hc} data-state={who.state} data-key={k}
@@ -62,8 +70,8 @@ function Tag({ k, who, onPin }: { k: string; who: Who; onPin: (k: string) => voi
         <span className="slv-glyph" aria-hidden="true">{GLYPH[who.state] || "·"}</span>
         <span className="slv-name">{short(who.name, 18)}</span>
       </button>
-      <button type="button" className="slv-steer-tag mono" data-testid="session-live-steer-tag" tabIndex={-1} onClick={() => steerAgent(k)}
-              title={`Steer ${who.name}: the Steer box at the bottom, addressed to it`}>
+      <button type="button" className="slv-steer-tag mono" data-testid="session-live-steer-tag" tabIndex={-1} onClick={() => steerAgent(k)} disabled={!!guest}
+              title={guest || `Steer ${who.name}: the Steer box at the bottom, addressed to it`}>
         steer ▸
       </button>
     </span>

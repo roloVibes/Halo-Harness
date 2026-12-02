@@ -53,7 +53,14 @@ def look(c, server, bridge) -> dict:
         raise TimeoutError(f"{e}; the page: {seen}") from None
     out["watch_line"] = c.wait(f"{Q}('[data-testid=\"prompt-watch-only\"]')?.textContent", 15)
     out["prompt_input"] = c.js(f"!!{Q}('[data-testid=\"prompt-input\"]')")
-    out["steer_disabled"] = c.js(f"{Q}('[data-testid=\"session-live-steer-open\"]')?.disabled")
+    # 3.6.0.36: the head's Steer went; a guest's rows offer their "steer ▸" disabled, with the watch-only line
+    tags = "[...document.querySelectorAll('[data-testid=\"session-live-steer-tag\"]')]"
+    try:
+        c.wait(f"{tags}.length > 0 && 1", 15)
+    except TimeoutError:
+        pass  # the read below says what was there
+    out["steer_disabled"] = c.js(f"{tags}.length > 0 && {tags}.every((b) => b.disabled && b.title.includes('watch only'))")
+    out["head_steer"] = c.js(f"!!{Q}('[data-testid=\"session-live-steer-open\"]')")
     out["shot_disabled"] = c.js(f"{Q}('[data-testid=\"session-live-screenshot\"]')?.disabled")
     out["steer_box"] = c.js(f"!!{Q}('[data-testid=\"session-live-steer\"]')")
     from halo_harness.remote import registry

@@ -62,11 +62,17 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    opens under it. An output or a hand-back is a block; an ask is an amber
    card with its `A` / `R` / `S` / `O` answers. Above the lines sits Activity's
    timeline strip for this session, one lane per live agent over 5, 15 or
-   60 minutes (a lane click shows only that agent); the header has an
-   agent pick and a kind pick (tools, text, states, asks; your own steers
-   always show) beside Follow, and **Export** (the session export: the session as one Markdown file). Follow is on: scroll up (or type a steer) and the view
-   holds, **N new rows · follow** brings you back. Click a tag (or pick the agent) and the
-   column shows only that agent; the tag again (or `Esc`) shows everyone.
+   60 minutes (a lane click shows only that agent). The head is one row
+   (3.6.0.36): how many agents work and how many lines, the chip of a pin,
+   the mode word, the session in words (cut with "...", whole on hover; "N
+   other sessions running" while another runs opens the list of sessions),
+   then **Follow**, **Screenshot** and **Export** (the session export: the
+   session as one Markdown file). Follow is on from the start: scroll up (or
+   type a steer) and the view holds, **N new rows · follow** or a scroll back
+   to the newest row brings you back. Click a tag and the column shows only
+   that agent; the tag again, its chip's x (or `Esc`) shows everyone. A row's
+   **steer ▸** (or `s` on a row) opens the Steer box at the foot, with Pause
+   and Stop.
    Hover a line and that agent's node lights on the map. The newest 500
    lines stay in the column; the full log is in Activity.
    **Thinking you can see** (3.3.16.2): a model's reasoning is its own kind,
@@ -79,12 +85,10 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    it led to (`then ran Edit basket.py`, `then answered`) and jumps there, and
    **why?** on that action row opens the thought that preceded it right under
    the row (with **what the model saw** beside it, the turn's postmortem).
-   **Thinking** beside Follow shows only the thoughts and what each led to,
-   for everyone or the agent you pinned: one mind read as a column. The
-   timeline's lanes are drawn by phase: thinking (violet), running a tool
-   (cyan), writing (green), waiting on you (amber), idle (a thin line); hover
-   a segment for its length, click a thinking one and the column scrolls to
-   that thought. The kind pick has **think** and **talk** too.
+   The timeline's lanes are drawn by phase: thinking (violet), running a
+   tool (cyan), writing (green), waiting on you (amber), idle (a thin line);
+   hover a segment for its length, click a thinking one and the column
+   scrolls to that thought.
    **Agents talking** (3.3.16.2): one agent's words to another are a `TALK`
    row: the speaker's tag, an arrow, the listener's tag and why it was said,
    `TASK` (a parent hands a child its task; the SPAWN row keeps its one line),
@@ -104,7 +108,7 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    answers. Click a message to see its row in Live; **show in Live** narrows
    Live to that pair (its chip in Live's header shows everything again).
 
-   ![Live with the Thinking view on: the implementer's thoughts, each linked to the Edit or Read it led to, and its timeline lane in phases](media/studio-thinking.png)
+   ![Live pinned to the implementer: its thoughts, each linked to the Edit or Read it led to, and its timeline lane in phases](media/studio-thinking.png)
 
    ![Live with TALK rows (main hands the researcher a task, the researcher hands back, a square hand-off) and the Conversations panel open on the main and researcher thread](media/studio-talk.png)
 3. **Steer from the column**: Steer (the header button, a row's steer, or `s` on a row) opens the Steer box at the
@@ -156,8 +160,8 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    or on a phone through an SSH forward of Studio's port; Settings -> Studio -> Alerts can add one browser notification
    when something starts waiting on you ([STUDIO-live.md](STUDIO-live.md#the-glance)).
 
-**Panels.** Live (`session-live`): every agent of the session its header names at once (3.6.0.11: with Change session;
-Session follows the newest session you start unless you picked one, never while the Prompt box holds text), what it types,
+**Panels.** Live (`session-live`): every agent of the session its header names at once (3.6.0.36: "N other sessions running"
+opens the list while another runs; Session follows the newest session you start unless you picked one, never while the Prompt box holds text), what it types,
 runs, hands back and asks, in the live log's columns under this session's
 timeline strip, with the Steer box at its foot. Since 3.6.0.23 the Feed panel's title bar, after its own words, says
 the session's **Objective** on one line (the first line of your latest prompt of four words or more, or the slash line

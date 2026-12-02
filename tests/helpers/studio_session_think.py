@@ -95,19 +95,12 @@ def why(c, lv, impl: str) -> dict:
 
 
 def view(c, lv) -> dict:
-    """The Thinking view: only thoughts and what each led to; off again, every row."""
+    """3.6.0.36 (the owner: "remove thinking button"): no Thinking button and no Thinking view; THINK rows stand among
+    every other row."""
     out: dict = {}
-    impl, res = lv.key("implementer"), lv.key("researcher")
-    btn = "document.querySelector('[data-testid=\"live-think-view\"]')"
-    out["view_off"] = c.js(f"{btn}.getAttribute('aria-pressed')")
-    before = c.js(f"{LINES}.length")
-    c.click_on(btn)
-    c.wait(f"{COL}.dataset.think === 'true'", 5)
-    time.sleep(0.3)
-    out["view_rows"] = c.js(f"{LINES}.map((l) => [{BODY}.dataset.kind, l.dataset.key === '{impl}' ? 'impl' : l.dataset.key === '{res}' ? 'res' : 'other'])")
-    out["view_fewer"] = c.js(f"{LINES}.length") < before
-    c.click_on(btn)
-    c.wait(f"!{COL}.dataset.think", 5)
+    out["view_button"] = c.js("!!document.querySelector('[data-testid=\"live-think-view\"]')")
+    out["data_think"] = c.js(f"{COL}.hasAttribute('data-think')")
+    out["view_kinds"] = c.js(f"[...new Set({LINES}.map((l) => {BODY}.dataset.kind))].sort()")
     return out
 
 

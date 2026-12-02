@@ -164,8 +164,10 @@ def test_a_claude_code_session_is_drawn_as_a_session_watch_only(ctx: Ctx):
     ctx.check(f"the header names Claude Code, watch only: {head!r}", "Claude Code" in head and "watch only" in head)
     ctx.check(f"no Prompt box, the watch-only line: {got.get('watch_line')!r}",
               got.get("prompt_input") is False and str(got.get("watch_line") or "").startswith("Claude Code · watch only"))
-    ctx.check("Steer and Screenshot are disabled, no Steer box",
-              got.get("steer_disabled") is True and got.get("shot_disabled") is True and got.get("steer_box") is False)
+    # 3.6.0.36: the head's Steer went (steering opens from a row): rewritten to the rows' "steer ▸", disabled for a guest
+    ctx.check(f"every row's steer and Screenshot are disabled, no Steer in the head, no Steer box, got {got.get('steer_disabled')} "
+              f"{got.get('shot_disabled')} {got.get('head_steer')} {got.get('steer_box')}",
+              got.get("steer_disabled") is True and got.get("shot_disabled") is True and got.get("head_steer") is False and got.get("steer_box") is False)
     row = got.get("row") or {}
     ctx.check(f"the registry row: kind guest, its parent Claude Code's: {row}",
               row.get("kind") == "guest" and str(row.get("parent") or "").startswith("claude-code:"))

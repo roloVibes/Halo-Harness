@@ -34,7 +34,7 @@ const EMPTY = "No agent has spoken to another yet: when main hands a task to an 
 
 /** Live shows row `n`: the filters that hide it are cleared first. */
 function showRow(n: number): void {
-  if (!document.querySelector(`[data-testid="session-live-scroll"] [data-n="${n}"]`)) sess.update(() => ({ pin: "", kind: "", think: false, pair: "" }));
+  if (!document.querySelector(`[data-testid="session-live-scroll"] [data-n="${n}"]`)) sess.update(() => ({ pin: "", pair: "" }));
   sess.update(() => ({ follow: false }));
   window.setTimeout(() => goRow(n), 30);
 }
@@ -59,7 +59,7 @@ function Thread({ p }: { p: Pair }) {
     <div className="conv-thread" data-testid="conv-thread">
       <div className="conv-thread-head">
         <span className="rail-label mono">{short(p.aName, 18)} ↔ {short(p.bName, 18)}</span>
-        <button type="button" className="og-link mono" data-testid="conv-show-live" onClick={() => sess.update(() => ({ pair: p.id, kind: "", think: false, pin: "", follow: true }))}>
+        <button type="button" className="og-link mono" data-testid="conv-show-live" onClick={() => sess.update(() => ({ pair: p.id, pin: "", follow: true }))}>
           show in the {WORDS.feed}
         </button>
       </div>

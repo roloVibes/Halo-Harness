@@ -9,8 +9,8 @@
 // agent's node on the map. The DOM holds the newest VIEW lines; older ones are
 // in Activity. 3.1.7.0 R1 (the owner, from the Fleet view: "I want what fleet
 // has with tool running too within the session tab. More of insight and
-// ability to jump in and steer"), top to bottom: the header with the agent
-// and kind picks beside Follow (LiveHead.tsx), Fleet's timeline strip for
+// ability to jump in and steer"), top to bottom: the head (LiveHead.tsx; 3.6.0.36: one
+// row, no picks), Fleet's timeline strip for
 // this session (a lane click pins its agent), the lines with Fleet's time and
 // KIND columns, and the Steer box at the foot (LiveSteer.tsx: the pinned agent,
 // else the session's main agent, with Pause and Stop). 3.6.0.11: the box is off
@@ -22,8 +22,7 @@
 // a focused row, chooses it); the column stops following while you compose
 // or have scrolled up (follow.ts: the "N new rows · follow" pill); Export
 // downloads the session's trace (TraceExport.tsx). 3.3.16.2: THINK and TALK rows; each action row knows the thought
-// before it (liveThink.ts linkThoughts, one pass per change); Thinking (LiveHead.tsx) shows only thoughts and their
-// acts; the timeline draws each lane by phase (phases.ts) and a thinking segment's click scrolls to its thought.
+// before it (liveThink.ts linkThoughts, one pass per change); the timeline draws each lane by phase (phases.ts) and a thinking segment's click scrolls to its thought.
 import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import type { MotionState } from "../../lib/motion";
 import { Empty } from "../../lib/ui";
@@ -33,13 +32,13 @@ import { short } from "../orchestra/format";
 import { Timeline } from "../fleet/Timeline";
 import { allAgents, fleet, isLive, localId, useFleet } from "../fleet/store";
 import { useLive, type LiveLine } from "../shared/liveFeed";
-import { linkThoughts, type Links } from "../shared/liveThink";
+import { linkThoughts } from "../shared/liveThink";
 import { pairOf } from "../shared/liveTalk";
 import { goRow } from "./LiveThink";
 import { phaseMap, type PhaseSeg } from "./phases";
 import { hueOf } from "../shared/hues";
 import { startLiveTree } from "../shared/liveTree";
-import { kindIn, LiveHead } from "./LiveHead";
+import { LiveHead } from "./LiveHead";
 import { answerAsk, LiveRow, type Who } from "./LiveRows";
 import { LiveSteer } from "./LiveSteer";
 import { LivePreflight } from "./LivePreflight";
@@ -73,8 +72,6 @@ function useWho(): Map<string, Who> {
   }, [harnesses]);
 }
 
-/** The Thinking view: the thoughts, what each led to, and your own steers. */
-const thinkIn = (links: Links) => (l: LiveLine) => l.kind === "thinking" || l.kind === "you" || links.thoughtOf.has(l.n);
 const toThought = (p: PhaseSeg) => {
   pauseFollow();
   if (p.n) window.setTimeout(() => goRow(p.n!), 0);
@@ -87,19 +84,17 @@ export function LiveDetail() {
   const sid = useFleet((s) => chosenSession(s)?.session_id || s.scope.session || ""); // an ended pick: its lines
   const all = useLive((s) => s.lines);
   const pin = useSession((s) => s.pin);
-  const kind = useSession((s) => s.kind);
   const held = useSession((s) => s.held);
   const who = useWho();
   const strip = useStripScope();
   const target = useSteerTarget().key;
   const scroller = useRef<HTMLDivElement>(null);
-  const think = useSession((s) => s.think);
   const links = useMemo(() => linkThoughts(all), [all]);
   const phases = useMemo(() => phaseMap(all), [all]);
   const pair = useSession((s) => s.pair);
   const open = useSession((s) => s.steer);
-  const lines = useMemo(() => all.filter(pin ? (l) => l.key === pin : feedOf(here, sid)).filter(kindIn(kind)).filter(think ? thinkIn(links) : () => true)
-    .filter(pair ? (l) => !!l.talk && pairOf(l.talk) === pair : () => true), [all, pin, here, sid, kind, think, links, pair]);
+  const lines = useMemo(() => all.filter(pin ? (l) => l.key === pin : feedOf(here, sid))
+    .filter(pair ? (l) => !!l.talk && pairOf(l.talk) === pair : () => true), [all, pin, here, sid, pair]);
   const shown = useMemo(() => (lines.length > VIEW ? lines.slice(-VIEW) : lines), [lines]);
   const targetN = useMemo(() => targetRow(shown, target, held), [shown, target, held]);
   const { following, fresh, onScroll } = useFollow(scroller, shown);
@@ -122,8 +117,8 @@ export function LiveDetail() {
   const lastN = shown[shown.length - 1]?.n;
   const onFollow = () => (sess.get().follow ? pauseFollow() : followAgain());
   return (
-    <div className="slv" data-testid="session-live-detail" data-follow={following || undefined} data-pinned={pin || undefined} data-kind={kind || undefined} data-target={target || undefined}
-         data-think={think || undefined} data-steer={open || undefined} onKeyDown={onKey}>
+    <div className="slv" data-testid="session-live-detail" data-follow={following || undefined} data-pinned={pin || undefined} data-target={target || undefined}
+         data-steer={open || undefined} onKeyDown={onKey}>
       <LiveHead working={working} count={lines.length} onFollow={onFollow} following={following} />
       <div className="slv-strip">
         <Timeline scope={strip} onPick={onPin} marked={target} verb={`show only it in the ${WORDS.feed} (again: everyone)`} testid="session-live-timeline" extra={<TraceExport where="timeline" />}
@@ -137,9 +132,8 @@ export function LiveDetail() {
             </button>
           )}
           {!shown.length && (
-            <Empty title={pin || kind || think || pair ? "Nothing of that yet" : "Waiting for the agents"} testid="session-live-empty"
-                   body={think ? "No thought yet: a model that thinks shows its reasoning here as it comes; a model with none shows nothing."
-                     : kind ? "No line of that kind yet: every kind shows them all." : "Every agent's text, tool calls and output land here the moment they happen: start or steer a session in a terminal (halo)."} />
+            <Empty title={pin || pair ? "Nothing of that yet" : "Waiting for the agents"} testid="session-live-empty"
+                   body="Every agent's text, tool calls and output land here the moment they happen: start or steer a session in a terminal (halo)." />
           )}
           {shown.map((l) => {
             const led = l.kind === "thinking" ? links.led.get(l.n) : undefined;
