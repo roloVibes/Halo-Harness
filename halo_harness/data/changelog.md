@@ -1,5 +1,79 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.36] - 2026-12-02
+
+Eleven points from the owner's own use of 3.6.0.35. Nothing new is stored by this version: 3.6.0.35 reads everything
+it writes, so `halo update --to v3.6.0.35` goes back. Studio's two new view choices (Full output, Timeline) are kept
+in the browser only.
+
+### Changed
+
+- **Halo looks for local model servers only when you chose them.** Unless you set one up (an Ollama host, a local
+  server entry, the `OLLAMA_HOST` variable, or a probe port list), nothing local is contacted when a model list is
+  built (Studio's models, Roles, `/model`, `halo models`), when Setup opens, by `halo doctor` (also inside
+  `halo init`), by a models refresh or Setup's Check, by the Local tab, or at the end of `halo ollama` and
+  `halo local --terminal`. Each of these says in one line that no local server is set up. What you ask for still
+  runs: Setup's "Find Ollama servers" and "Scan this network", `halo ollama discover [--lan]`, a pool scan, adding a
+  host by its address, and a turn on a local model you name. A setup that already has an Ollama host works as
+  before.
+- **The Hello check tests more than one model.** Setup's Check step, `halo check` and `/check` now call, one after
+  another: your default model, each model the map in use gives an agent, and Halo's default model of Databricks,
+  OpenRouter and Anthropic when that provider is set up and none of those models is its own. A model of any other
+  provider is called when it is the default or on the map; a local model is never added on top. One line per model;
+  the check is red when any fails and its first line names them. The price is shown before it runs (the number of
+  tiny calls and their sum; an unknown price stays unknown). A model silent for 2 minutes is stopped and its line
+  says so.
+- **Setup shows every workflow.** Setup's Map step (what `halo init` opens) lists under the maps every workflow Halo
+  has, "Workflows (N)": the eight that ship, yours, the project's and an enabled pack's, each with where it comes
+  from and what it is for. It is the list `halo workflows list` prints, read-only; nothing is chosen there.
+- **A click on a full path opens its folder.** In the terminal's transcript and in Session's Feed in Studio, a click
+  on a full path of a file or folder that exists opens the system's file manager at the folder that holds it (the
+  file selected on Windows and macOS). A drag over a path still copies it and never opens anything. A path that is
+  not there, a network path, or a place where no window can open gets one quiet line saying why. From Studio the
+  window opens on the machine that runs Studio (the route needs the owner proof, like every route that starts a
+  program). In the terminal a Windows path that a reply's Markdown drew without a backslash (the one before a name
+  that begins with punctuation, as in `\.config` or `\_temp`) is found as it is on disk.
+- **The terminal's chat box is larger and takes a click anywhere.** It is 3 rows tall when empty (was 1) and grows
+  to 12 (was 8). A click on any part of it, the empty room and the prompt sign included, gives it the keys and the
+  blinking cursor; a click on the transcript no longer takes the keys away (Tab still reaches the transcript).
+- **Session's Feed has a one-row head.** Gone: the Steer button, the Thinking button, the agent and kind
+  drop-downs, Change session and the LIVE word. Left: the counts, the "only <agent> x" chip while it applies, the
+  mode, the session, Follow, Full output, Timeline, Screenshot, Export (the last two as icons). To steer, use
+  "steer ▸" on a row or the `s` key; the Steer box with Pause and Stop opens at the Feed's foot as before. "N other
+  sessions running" shows only while another session is open and opens the list of sessions.
+- **The Feed shows more, and has Full output.** A thought and a message between agents show 8 lines before "show
+  all" (was 4); a hand-back shows about twice as much and has "show all" when it is longer (it was cut with no way
+  to see the rest). Full output shows every row whole, the later rows too, with every tool result open. The Feed
+  keeps up to 20000 characters of a text or result (was 1600 and 4000); a row cut beyond that says so and that the
+  session's transcript has it all.
+- **The Session timeline is behind a button.** The strip is not drawn until the head's Timeline button turns it on.
+- **No number on the Agents icon** in Studio's left rail. Agents' own tabs and the drawing are unchanged.
+
+### Fixed
+
+- **`/clear` starts the agents' drawing fresh.** After `/clear` (and an in-app resume of another session) Agents and
+  Session's live drawer kept every finished helper of the conversation before and went on counting its groups, so
+  a new helper could land in an old group's box. The finished helpers now leave, the groups count from 1 and main's
+  turn counts start over. A helper still at work stays, with the rows above it. Nothing on disk is touched.
+- **A click whose report arrives in two halves (Windows).** A mouse report split right after its first character,
+  with a pause between the halves, was read as an Esc key and the click or its release was lost (a lost release
+  left the cursor hidden). Such a report now waits for its rest, half a second at most.
+- **The file name at the end of a path in a reply** (for example `report.md`) no longer opens a web page when
+  clicked in the terminal.
+
+### Not verified in the making
+
+- The report "only the exact left corner of the terminal gives the cursor back" was not reproduced: no fault that
+  depends on the column was found. The click and focus changes above were made and tested with Textual's pilot;
+  whether the split report was the cause on the owner's terminal is not known.
+- Not seen in a real Windows Terminal, and not run on macOS. No real file manager was opened in any test. No real
+  model was called for the Hello check: the 2-minute stop uses the session's own interrupt and was shown with a
+  stand-in.
+- The Studio changes were driven in headless Chrome on Linux only, on the test rigs, not in a session of real work.
+- With the Steer button gone from the head there is no one-click way to main's Pause and Stop when no row of main is
+  in view.
+- At the Feed's default width the session's name in the head has almost no room; the whole line is in its hover.
+
 ## [3.6.0.35] - 2026-11-30
 
 One fix, found by a validating run on 3.6.0.34. No new capability.
@@ -790,62 +864,3 @@ And a Claude Code session shows in Studio, watch only.
   it). A real session was tried on Windows only; macOS and Linux by tests. Claude Code handing work to agents
   Halo runs is the next step, not in this release.
 - Every Known limit of 3.6.0.24 still holds.
-
-## [3.6.0.24] - 2026-11-28
-
-The plan of a session. Session now says what the session is for and shows the plan written out with what is done;
-every agent card says what that agent is for. No model is sent anything new for it.
-
-### Added
-
-- **Session shows the objective and the plan.** In the Feed's title bar, after "FEED main · full": "Objective"
-  with your latest ask (a "yes" or a "go on" keeps the one before; for a slash command it is the line you typed),
-  and a chip, "Plan 3 of 7". It takes no room from the feed. A click on the chip opens the plan above the
-  Timeline: the objective whole, then one line per step with its state as a mark and a word (done, doing, to do);
-  the step in progress stands out and says what is being done. Another click closes it, and your choice is kept.
-  A hover on the chip says the step in progress. The plan is main's own to-do list exactly as main last wrote it:
-  nothing is guessed. When main has written none the chip says "no plan yet".
-- **Every agent card says its goal.** In Agents -> Live and in Session's map a card's first line reads
-  "researcher · Goal: read the failing test": the words the agent was given when it was started. A hover adds
-  "started for: ..." with the step that was in progress at that moment in the plan of whoever started it (main,
-  or the helper that started this one), when there was one.
-- Each agent's to-do list is kept on its own row. The map's "plan: N of M done" line and the Feed's plan filter
-  show main's; nothing fed them before this release, so they show a real plan for the first time, and keep it
-  across a page reload.
-- `/clear` and a resume inside the app clear the objective and the plan with the conversation they belonged to.
-- A list of more than thirty steps: the chip and the map's line count all of them; the list shows thirty (the
-  step in progress always among them) and says how many are not shown.
-- Other machines you share status with (federation, the `status` level) get an agent's state as before, not the
-  words of its plan or objective.
-
-### Changed
-
-- While main writes its plan, its "doing" line says "TodoWrite: plan of N steps" (it showed the raw list).
-- A card whose first line was already full grows by one line with the word "Goal" (the box grows before a word is
-  cut).
-
-### Tests
-
-- The page in a real browser (the Linux machine): the title bar holds the objective and the chip at the first
-  draw; the Feed's head and the Timeline stay where they are with no objective, a long one, and a plan arriving;
-  a click opens the list, a change of states keeps its height, the fold survives a reload; the card's first line.
-- What the checks found before this release, each with its test now: a skill's slash command put the skill's own
-  first line under "Objective" (in the terminal app, in a headless run, and when typed while a turn ran); the
-  plan of a cleared or left conversation stayed on the page; a list over thirty steps was cut without a word.
-- The first build put the objective in a row of its own at the top of the Feed. The run on the hosted machines
-  showed what that cost: the feed lost lines, and its own click and copy tests failed. The objective and the chip
-  moved into the title bar and the list opens on a click; those tests are green again, unchanged.
-- What a model is sent is pinned and unchanged.
-
-### Known limits
-
-- In a narrow Feed the title bar cuts a long objective with an ellipsis; a hover, or the open list, says it whole.
-- After a resumed session the plan is shown again only once main writes its list again ("no plan yet" until then).
-- When main empties its list, the chip says "no plan yet" again.
-- The fold is one choice for the browser: opened in one session, the list is open in the next.
-- A model that writes no to-do list (many small local models) shows the objective only. Halo does not tell a
-  model to write one.
-- Not in this release: the task board that sub-agents share, a click on a step that shows only what was done for
-  it, a receipt per finished step, the plan in the terminal app, editing the objective by hand.
-- The page was driven by the same two events a real to-do call sends; no browser on Windows or macOS drew it.
-- Every Known limit of 3.6.0.23 still holds.

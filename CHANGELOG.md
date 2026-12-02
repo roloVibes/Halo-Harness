@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.36] - unreleased
+## [3.6.0.36] - 2026-12-02
 
 Eleven points from the owner's own use of 3.6.0.35. Nothing new is stored by this version: 3.6.0.35 reads everything
 it writes, so `halo update --to v3.6.0.35` goes back. Studio's two new view choices (Full output, Timeline) are kept
