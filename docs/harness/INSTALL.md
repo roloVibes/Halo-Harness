@@ -347,6 +347,9 @@ get the most out of it, on any of them.
   just receives whatever tmux forwards; toggle it in tmux itself
   (`tmux set -g mouse off` for a session) if you want the terminal's native
   selection to be the DEFAULT instead of needing Shift.
+  A click on the transcript leaves the keys in the chat box (Tab still reaches it), and a click anywhere on
+  the chat box -- its rows, the prompt sign, the line above it -- gives it the keys and the blinking cursor
+  back; a click that is not on the text puts the cursor at the end of the text.
 - **Clipboard (OSC 52)**: Ctrl+C on a selected transcript run copies via
   OSC 52, which works over SSH and through tmux (with tmux's own
   `set -g set-clipboard on`, the default) without any extra tooling. As a

@@ -75,6 +75,7 @@ _ORPHAN_TAILS = re.compile(r"^(?:\[?<?[\d;]*;\d{1,3}[Mm])+$")
 _STRAY_HEAD = re.compile(r"\x1b\[<[\d;]*(?=\x1b|\Z)")
 _REPORT_HEAD = re.compile(r"\x1b\[<[\d;]*\Z")
 HEAD_PATIENCE_S = 2.0   # how long a held report head waits for its tail
+LEAD_PATIENCE_S = 0.5   # how long a held ESC (or ESC [) of a terminal's report (virtual-key 0) waits for its tail
 SETTLE_S = 0.06         # a window drag is over when no size record came for this long
 
 
@@ -102,23 +103,29 @@ class PendingInput:
     def __init__(self, clock=time.monotonic) -> None:
         self.held = ""
         self.held_since = 0.0
+        self.held_synthetic = False
         self._clock = clock
 
-    def push(self, text: str) -> str:
+    def push(self, text: str, *, synthetic_esc: bool = False) -> str:
         """Prepend what was held, hold back an incomplete trailing
-        sequence, return what the parser may see now."""
-        text = self.held + text
-        self.held = ""
+        sequence, return what the parser may see now. `synthetic_esc`:
+        the batch's last ESC came in a record with virtual-key 0 (the lead
+        of a report the terminal sent, not the Esc key)."""
+        before, synthetic_before = self.held, self.held_synthetic
+        text = before + text
+        self.held, self.held_synthetic = "", False
         m = _INCOMPLETE_TAIL.search(text)
         if m is not None and len(text) - m.start() <= self.MAX_HELD:
             self.held = text[m.start():]
             self.held_since = self._clock()
+            self.held_synthetic = synthetic_before if m.start() < len(before) else synthetic_esc
             text = text[:m.start()]
         return drop_orphan_tails(text)
 
     def flush(self) -> str:
         """The console went quiet. A held lone ESC was a real Esc key and
-        is released; a held report head keeps waiting for its tail (the
+        is released (one whose record had virtual-key 0 is a report's lead
+        and first waits up to `LEAD_PATIENCE_S`); a held report head keeps waiting for its tail (the
         other half of a split report can be tens of ms behind on a busy
         machine) and is dropped, never typed, once `HEAD_PATIENCE_S` is up;
         any other partial sequence is released as before."""
@@ -129,7 +136,11 @@ class PendingInput:
                 return ""
             self.held = ""
             return ""
-        held, self.held = self.held, ""
+        if self.held_synthetic and self._clock() - self.held_since < LEAD_PATIENCE_S:
+            # 3.6.0.36 point 5: a report's lead (ESC, ESC [) is not an Esc key: released on quiet, the click's press
+            # or release was lost (and its tail dropped). It waits for its tail; released as before if none comes.
+            return ""
+        held, self.held, self.held_synthetic = self.held, "", False
         return held
 
 
@@ -219,6 +230,7 @@ def install() -> bool:
                     read_input_records = input_records[: read_count.value]
                     del keys[:]
                     new_size = None
+                    esc_synthetic = False
                     for input_record in read_input_records:
                         event_type = input_record.EventType
                         if event_type == KEY_EVENT:
@@ -228,12 +240,14 @@ def install() -> bool:
                             key = key_event.uChar.UnicodeChar
                             if keep_key_record(key, key_event.wVirtualKeyCode, key_event.dwControlKeyState):
                                 append_key(key)
+                                if key == "\x1b":
+                                    esc_synthetic = key_event.wVirtualKeyCode == 0
                         elif event_type == WINDOW_BUFFER_SIZE_EVENT:
                             size = input_record.Event.WindowBufferSizeEvent.dwSize
                             new_size = (size.X, size.Y)
                     if keys:
                         raw = "".join(keys).encode("utf-16", "surrogatepass").decode("utf-16")
-                        text = pending.push(raw)
+                        text = pending.push(raw, synthetic_esc=esc_synthetic)
                         if trace_path:
                             _trace(trace_path, raw, text, pending.held)
                         if text:

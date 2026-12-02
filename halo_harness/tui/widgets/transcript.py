@@ -503,6 +503,8 @@ class Transcript(VerticalScroll):
     distinct, grouped block instead of silently merging into the main
     session's own transcript flow."""
 
+    FOCUS_ON_CLICK = False  # 3.6.0.36 point 5: a click leaves the keys in the chat box; Tab still reaches it
+
     def __init__(self, **kwargs) -> None:
         super().__init__(id="transcript", **kwargs)
         self._history: "list" = []  # every tracked widget, oldest first

@@ -258,6 +258,22 @@ class PromptInput(TextArea):
             self.move_cursor((0, len(self.text)))
         self._auto_grow()
 
+    async def _on_mouse_down(self, event: events.MouseDown) -> None:
+        """3.6.0.36 point 5: a press where no character is drawn (right of or under the text) puts the cursor at the
+        end of the text; a press on the text puts it on that character, as before."""
+        await super()._on_mouse_down(event)  # TextArea's: the cursor, the selection start, the mouse captured
+        # Textual walks the classes and would run TextArea's handler a second time after this one; the walk stops
+        # here, and the one handler after it (Widget's: the "mouse.down" broker) is run as Textual would.
+        event.prevent_default()
+        from textual.widget import Widget
+        await Widget._on_mouse_down(self, event)
+        scroll_x, scroll_y = self.scroll_offset
+        pressed = (event.x - self.gutter_width + scroll_x - self.gutter.left, event.y + scroll_y - self.gutter.top)
+        drawn = self.wrapped_document.location_to_offset(self.get_target_document_location(event))
+        if (drawn.x, drawn.y) != pressed:
+            from textual.widgets.text_area import Selection
+            self.selection = Selection.cursor(self.document.end)
+
     # ---- auto-grow 1-8 lines -------------------------------------------
 
     def _auto_grow(self) -> None:

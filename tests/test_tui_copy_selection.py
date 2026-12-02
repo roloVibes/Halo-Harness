@@ -361,6 +361,79 @@ def test_no_transcript_card_takes_the_focus_on_a_click(ctx: Ctx):
         ctx.check(f"{cls.__name__} does not take it on a click", cls.FOCUS_ON_CLICK is False)
 
 
+# ---- 3.6.0.36 point 5: a click gives the typing cursor back -----------------------------------------------------
+
+
+@test
+def test_a_click_on_the_transcript_leaves_the_keys_in_the_chat_box(ctx: Ctx):
+    from halo_harness.tui.widgets.pending_dock import PendingDock
+    from halo_harness.tui.widgets.transcript import Transcript
+    for cls in (Transcript, PendingDock):
+        ctx.check(f"{cls.__name__} can still take the focus from the keyboard", cls.can_focus is True)
+        ctx.check(f"{cls.__name__} does not take it on a click", cls.FOCUS_ON_CLICK is False)
+
+    async def body():
+        with _Env():
+            _fake, app = _app()
+            async with app.run_test(size=(100, 50)) as pilot:
+                first, _last = await _two_replies(app, pilot)
+                para = _leaf_with(first, "ALPHA-ONE")
+                app.prompt_input.focus()
+                await pilot.pause(0.05)
+                await pilot.click(offset=_cell(para, "ALPHA-ONE"))
+                await pilot.pause(0.1)
+                ctx.check(f"the chat box keeps the keys, got {app.focused!r}", app.focused is app.prompt_input)
+                for key in ("slash", "c", "o", "p", "y"):
+                    await pilot.press(key)
+                await pilot.pause(0.1)
+                ctx.check(f"the chat box holds /copy, got {app.prompt_input.text!r}", app.prompt_input.text == "/copy")
+    _run(body())
+
+
+@test
+def test_a_click_anywhere_on_the_typing_box_gives_it_the_keys(ctx: Ctx):
+    """Every place of the box (the line above it, the prompt sign, every row far left, middle, far right), the box 1
+    and 3 rows tall, the terminal 80 and 200 wide, each after the transcript took the keys: the box has them again;
+    a click that was not on the text puts the cursor at the end of the text."""
+    async def body():
+        with _Env():
+            for size in ((80, 24), (200, 40)):
+                for draft in ("", "hello", "a\nb\nc"):
+                    _fake, app = _app()
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.pause(0.2)
+                        box = app.prompt_input
+                        box.text = draft
+                        await pilot.pause(0.1)
+                        row = app.query_one("#prompt-row").region
+                        glyph = app.query_one("#prompt-glyph").region
+                        area = box.content_region
+                        places = {"the line above": (row.x + size[0] // 2, row.y),
+                                  "the line above, far right": (row.right - 1, row.y),
+                                  "the prompt sign": (glyph.x, area.y),
+                                  "far left of the first row": (area.x, area.y),
+                                  "the middle of the first row": (area.x + area.width // 2, area.y),
+                                  "far right of the first row": (area.right - 1, area.y),
+                                  "the middle of the last row": (area.x + area.width // 2, area.bottom - 1),
+                                  "far right of the last row": (area.right - 1, area.bottom - 1)}
+                        for name, at in places.items():
+                            app.transcript.focus()
+                            await pilot.pause(0.05)
+                            await pilot.click(offset=at)
+                            await pilot.pause(0.05)
+                            where = f"{size[0]}x{size[1]}, draft {draft!r}, {name} {at}"
+                            ctx.check(f"{where}: the box has the keys, got {app.focused!r}", app.focused is box)
+                            ctx.check(f"{where}: the cursor shows again (no selection left open)", not box._selecting)
+                            if not (draft and name == "far left of the first row"):
+                                ctx.check(f"{where}: the cursor is at the end of the text, got {box.cursor_location}",
+                                          box.cursor_location == box.document.end)
+                        await pilot.press("z")
+                        await pilot.pause(0.05)
+                        ctx.check(f"{size}, draft {draft!r}: a key types into the box, got {box.text!r}",
+                                  box.text.endswith("z"))
+    _run(body())
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

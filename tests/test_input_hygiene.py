@@ -194,6 +194,54 @@ def test_a_split_report_head_waits_for_its_tail_and_is_never_typed(ctx: Ctx):
 
 
 @test
+def test_a_report_split_right_after_its_esc_is_never_lost(ctx: Ctx):
+    """3.6.0.36 point 5: a click's press or release split after its ESC (or ESC [) with a quiet console between the
+    halves was released as an Escape key and its tail dropped: the click was lost, or its release was, and the box
+    stayed selecting with its cursor hidden. The ESC of a terminal's report comes in a record with virtual-key 0; it
+    now waits for its tail like a report head. A real Esc key (virtual-key 27) is released on quiet as before."""
+    import textual._parser as tp
+    from textual._xterm_parser import XTermParser
+    from halo_harness.tui.win32_input import LEAD_PATIENCE_S
+    for x, y in ((5, 5), (95, 96), (150, 40), (223, 224), (300, 60)):
+        press, release = f"\x1b[<0;{x};{y}M", f"\x1b[<0;{x};{y}m"
+        whole = press + release
+        cuts = [1, 2, len(press) + 1, len(press) + 2]
+        for cut in cuts:
+            now = [100.0]
+            stage = PendingInput(clock=lambda: now[0])
+            parser = XTermParser()
+            out = []
+
+            def feed(text):
+                if text:  # the input thread feeds nothing when there is nothing (an empty feed ends the parser)
+                    out.extend(parser.feed(text))
+            feed(stage.push(whole[:cut], synthetic_esc=True))
+            now[0] += 0.03
+            feed(stage.flush())
+            now[0] += 0.2
+            feed(stage.flush())
+            feed(stage.push(whole[cut:], synthetic_esc=True))
+            real = tp.get_time
+            tp.get_time = lambda: real() + 10
+            try:
+                out.extend(parser.tick())
+            finally:
+                tp.get_time = real
+            got = [(type(e).__name__, getattr(e, "x", None), getattr(e, "y", None)) for e in out]
+            ctx.check(f"cell {x},{y} cut at {cut}: one press and its release, got {got}",
+                      got == [("MouseDown", x - 1, y - 1), ("MouseUp", x - 1, y - 1)])
+    now = [100.0]
+    stage = PendingInput(clock=lambda: now[0])
+    stage.push("\x1b", synthetic_esc=False)
+    now[0] += 0.03
+    ctx.check("a real Esc key is still released on quiet", stage.flush() == "\x1b")
+    stage.push("\x1b", synthetic_esc=True)
+    now[0] += LEAD_PATIENCE_S + 0.1
+    ctx.check("a report lead whose tail never comes is released as before, not lost", stage.flush() == "\x1b")
+    ctx.check("the patience is short", 0 < LEAD_PATIENCE_S <= HEAD_PATIENCE_S)
+
+
+@test
 def test_a_head_left_without_its_tail_leaves_the_batch(ctx: Ctx):
     report = "\x1b[<36;80;20M"
     ctx.check("a head running into the next report goes", drop_orphan_tails("\x1b[<35;7" + report) == report)

@@ -2616,6 +2616,9 @@ class BridgeApp(App):
             if card_focus.before_key(self, event):
                 return
         await super().on_event(event)
+        if isinstance(event, events.MouseDown):
+            from halo_harness.tui import box_click
+            box_click.after_press(self, event)  # 3.6.0.36 point 5: the line above the box and its sign give it the keys
 
     def action_interrupt_or_quit(self) -> None:
         """2.0.7 round 7c (rolo: "I need Ctrl+C for copying"). The FIRST

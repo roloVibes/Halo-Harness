@@ -40,6 +40,7 @@ class PendingDock(VerticalScroll):
     card types bind it themselves)."""
 
     BINDINGS = [Binding("o", "open_pager", "Pager", show=False)]
+    FOCUS_ON_CLICK = False  # 3.6.0.36 point 5: a click leaves the keys in the chat box; Tab still reaches it
 
     DEFAULT_CSS = """
     PendingDock {
