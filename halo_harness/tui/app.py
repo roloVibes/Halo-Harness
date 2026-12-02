@@ -2619,6 +2619,9 @@ class BridgeApp(App):
         if isinstance(event, events.MouseDown):
             from halo_harness.tui import box_click
             box_click.after_press(self, event)  # 3.6.0.36 point 5: the line above the box and its sign give it the keys
+        if isinstance(event, (events.MouseDown, events.MouseMove, events.MouseUp)):
+            from halo_harness.tui import path_click
+            path_click.after_event(self, event)  # 3.6.0.36 point 4: a plain click on a full path shows its folder
 
     def action_interrupt_or_quit(self) -> None:
         """2.0.7 round 7c (rolo: "I need Ctrl+C for copying"). The FIRST

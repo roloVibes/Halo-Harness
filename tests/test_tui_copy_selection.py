@@ -10,7 +10,10 @@ The contract:
     SOURCE; Ctrl+C with nothing selected copies the last reply and says so;
   * a drag copies at once when the mouse is let go ("Copied the selection (N characters)"), once per selection; a
     plain click copies nothing; Ctrl+C copies the same selection again and never arms the quit window;
-  * a click on a transcript card leaves the keyboard in the chat box; Tab and the card's own keys still work.
+  * a click on a transcript card leaves the keyboard in the chat box; Tab and the card's own keys still work;
+  * 3.6.0.36 point 4: a plain click on a full path anywhere in the transcript asks the file manager to show it (a
+    stand-in: never a real file manager), a path that cannot be shown gets one quiet status line, a drag over a path
+    stays a copy.
 """
 from __future__ import annotations
 
@@ -432,6 +435,198 @@ def test_a_click_anywhere_on_the_typing_box_gives_it_the_keys(ctx: Ctx):
                         ctx.check(f"{size}, draft {draft!r}: a key types into the box, got {box.text!r}",
                                   box.text.endswith("z"))
     _run(body())
+
+
+# ---- 3.6.0.36 point 4: a click on a full path shows its folder in the file manager --------------------------------
+# The owner: "when halo gives a full path of a deliverable or file, can it launch the file explorer when clicked and go
+# to the folder that hosts that file?" The file manager is never started here: `reveal.reveal` is a stand-in.
+
+
+class _Reveal:
+    """`halo_harness.reveal.reveal` replaced: records each path asked for and answers `answer` (None: the real
+    answer, with the program's start replaced, so nothing is ever started)."""
+
+    def __init__(self, answer: "str | None" = ""):
+        import halo_harness.reveal as reveal_mod
+        self.mod, self.real, self.answer = reveal_mod, reveal_mod.reveal, answer
+        self.asked: list = []
+        self.started: list = []
+
+    def __enter__(self):
+        def stand_in(path, **kw):
+            self.asked.append(str(path))
+            if self.answer is not None:
+                return self.answer
+            return self.real(path, start=lambda argv, **k: self.started.append(argv))
+        self.mod.reveal = stand_in
+        return self
+
+    def __exit__(self, *exc):
+        self.mod.reveal = self.real
+        return False
+
+
+def _cell_at_text(app, widget, col: int, line: int = 0) -> "tuple[int, int]":
+    """The screen cell where Textual draws character `col` of line `line` of `widget`'s text (wrapping included)."""
+    from textual.geometry import Offset
+    area = widget.content_region
+    for y in range(area.y, area.bottom):
+        for x in range(area.x, area.right):
+            w, off = app.screen.get_widget_and_offset_at(x, y)
+            if w is widget and off == Offset(col, line):
+                return x, y
+    raise AssertionError(f"character {col} of line {line} is not drawn in {widget!r}")
+
+
+def _long_file() -> str:
+    """A file whose full path is longer than a 100-column terminal is wide (its reply wraps it over rows)."""
+    base = Path(tempfile.mkdtemp(prefix="reveal-"))
+    deep = base / ("folder-with-a-rather-long-name-" + "one" * 8) / ("folder-with-a-rather-long-name-" + "two" * 8)
+    deep.mkdir(parents=True)
+    (deep / "deliverable-report-final.md").write_text("x", encoding="utf-8")
+    return str(deep / "deliverable-report-final.md")
+
+
+@test
+def test_a_click_on_a_full_path_anywhere_in_the_transcript_shows_it_in_the_file_manager(ctx: Ctx):
+    """A reply's text, inline code, a code block, a path wrapped over rows, a tool card's head and body, a note: a
+    plain click on the path asks the file manager to show exactly that path; the keys stay in the chat box, nothing
+    is copied, nothing is said."""
+    path = str(REPO_DIR / "halo_harness" / "reveal.py")
+    long_path = _long_file()
+    async def body():
+        with _Env() as env, _Reveal() as rv:
+            _fake, app = _app()
+            async with app.run_test(size=(100, 60)) as pilot:
+                await pilot.pause(0.2)
+                await app.transcript.add_user("ASK")
+                await app.transcript.append_text(1, 0, f"Wrote PLAIN-AT {path}.\n\nINLINE-AT `{path}` here.\n\n"
+                                                       f"```\n{path}\n```\n\nWRAPPED-AT {long_path} end")
+                from halo_harness.tui.widgets.cards import ToolCard
+                card = ToolCard(tool_use_id="t-1", header=f"⏺ Write({path})")
+                await app.transcript.mount_tool_card(card)
+                card.set_result(ok=True, summary="1 line", content=f"BODY-AT {path}")
+                note = await app.transcript.add_note(f"NOTE-AT {path}")
+                await pilot.pause(0.3)
+                reply = [w for w in app.transcript.widgets_in_order() if type(w).__name__ == "AssistantText"][0]
+                code = [w for w in [reply, *reply.walk_children()]
+                        if w.region.height and _full_text(w).strip() == path][-1]
+                wrapped = _leaf_with(reply, "WRAPPED-AT")
+                head = f"⏺ Write({path})"
+                places = {"a reply's text": (_leaf_with(reply, "PLAIN-AT"), len("Wrote PLAIN-AT ") + 3, 0, path),
+                          "inline code": (_leaf_with(reply, "INLINE-AT"), len("INLINE-AT ") + len(path) - 2, 0, path),
+                          "a code block": (code, len(path) // 2, 0, path),
+                          "a path wrapped over rows": (wrapped, len("WRAPPED-AT ") + len(long_path) - 3, 0, long_path),
+                          "a tool card's head": (card, head.index(path) + 2, 0, path),
+                          "a tool card's body": (card, len("  BODY-AT ") + 4, 2, path),
+                          "a note": (note, len("NOTE-AT ") + len(path) - 1, 0, path)}
+                cells = {name: _cell_at_text(app, w, col, line) for name, (w, col, line, _p) in places.items()}
+                if wrapped is not None:
+                    first = _cell_at_text(app, wrapped, len("WRAPPED-AT "))
+                    ctx.check(f"the long path is drawn over two rows ({first} .. {cells['a path wrapped over rows']})",
+                              cells["a path wrapped over rows"][1] > first[1])
+                notices = _capture(app)
+                opened: list = []  # Textual's Markdown makes "report.md" a web link ("http://report.md"): never opened
+                app.open_url = lambda url, **kw: opened.append(url)
+                for name, (_w, _col, _line, want) in places.items():
+                    rv.asked.clear()
+                    await pilot.click(offset=cells[name])
+                    await pilot.pause(0.05)
+                    ctx.check(f"{name}: the file manager was asked for {want!r}, got {rv.asked}", rv.asked == [want])
+                    ctx.check(f"{name}: the keys stay in the chat box, got {app.focused!r}",
+                              app.focused is app.prompt_input)
+                await app.workers.wait_for_complete()
+                ctx.check(f"no web page was opened for a path, got {opened}", opened == [])
+                ctx.check(f"nothing was copied, got {env.sink}", env.sink == [])
+                ctx.check(f"nothing was said, got {notices} / {app.status_bar.notice_shown()!r}",
+                          not notices and not app.status_bar.notice_shown())
+                ctx.check(f"no other screen was opened, got {type(app.screen).__name__}", app.screen is app.screen_stack[0])
+    _run(body())
+
+
+@test
+def test_a_click_on_a_path_that_cannot_be_shown_says_why_in_one_quiet_line(ctx: Ctx):
+    """A path by its look that is not on this machine: the file manager is not started, the status bar says why.
+    The same when the file manager cannot open here (no display, an SSH session): the reason is the line."""
+    missing = str(Path(tempfile.mkdtemp(prefix="reveal-")) / "no-such-folder" / "gone-report.md")
+    path = str(REPO_DIR / "halo_harness" / "reveal.py")
+    async def body():
+        with _Env():
+            import halo_harness.reveal as reveal_mod
+            _fake, app = _app()
+            async with app.run_test(size=(100, 50)) as pilot:
+                await pilot.pause(0.2)
+                note = await app.transcript.add_note(f"GONE-AT {missing}")
+                here = await app.transcript.add_note(f"HERE-AT {path}")
+                await pilot.pause(0.2)
+                notices = _capture(app)
+                with _Reveal(None) as rv:
+                    await pilot.click(offset=_cell_at_text(app, note, len("GONE-AT ") + 4))
+                    await pilot.pause(0.05)
+                    shown = app.status_bar.notice_shown() or ""
+                    ctx.check(f"the reveal was asked for the path as written, got {rv.asked}", rv.asked == [missing])
+                    ctx.check(f"nothing was started, got {rv.started}", rv.started == [])
+                    ctx.check(f"one line names the reason, got {shown!r}", reveal_mod.NOT_HERE in shown)
+                with _Reveal("no window can open here (an SSH session)") as rv:
+                    await pilot.click(offset=_cell_at_text(app, here, len("HERE-AT ") + 4))
+                    await pilot.pause(0.05)
+                    shown = app.status_bar.notice_shown() or ""
+                    ctx.check(f"the SSH reason is the line, got {shown!r}", "an SSH session" in shown)
+                ctx.check(f"never a dialog, got {type(app.screen).__name__}", app.screen is app.screen_stack[0])
+                ctx.check(f"never a toast, got {notices}", notices == [])
+    _run(body())
+
+
+@test
+def test_a_click_on_ordinary_text_or_a_drag_over_a_path_shows_nothing(ctx: Ctx):
+    """A click on words that are no path: nothing asked, nothing said. A drag over a path stays a copy."""
+    path = str(REPO_DIR / "halo_harness" / "reveal.py")
+    async def body():
+        with _Env() as env, _Reveal() as rv:
+            _fake, app = _app()
+            async with app.run_test(size=(100, 50)) as pilot:
+                first, _last = await _two_replies(app, pilot)
+                note = await app.transcript.add_note(f"DRAG-AT {path} tail")
+                await pilot.pause(0.2)
+                notices = _capture(app)
+                await pilot.click(offset=_cell(_leaf_with(first, "ALPHA-ONE"), "ALPHA-ONE"))
+                await pilot.pause(0.05)
+                ctx.check(f"a click on words asks nothing, got {rv.asked}", rv.asked == [])
+                ctx.check(f"and says nothing, got {notices} / {app.status_bar.notice_shown()!r}",
+                          not notices and not app.status_bar.notice_shown())
+                start = len("DRAG-AT ")
+                await _drag(pilot, _cell_at_text(app, note, start), _cell_at_text(app, note, start + len(path) - 1))
+                from textual import events
+                app.screen.post_message(events.TextSelected())
+                await pilot.pause(0.1)
+                await app.workers.wait_for_complete()
+                ctx.check(f"a drag over a path asks the file manager nothing, got {rv.asked}", rv.asked == [])
+                ctx.check(f"a drag over a path copies it, got {env.sink}", env.sink and path in env.sink[-1])
+    _run(body())
+
+
+@test
+def test_which_path_a_clicked_line_holds_at_the_clicked_character(ctx: Ctx):
+    """The pattern (a drive path with either slash, a POSIX path from "/", "~/..."), the candidate that covers the
+    clicked character, the longest that names something that exists (a path with spaces), trailing punctuation off."""
+    from halo_harness.tui.path_click import path_at
+    there = {"C:\\w\\out.txt", "C:/w/out.txt", "/srv/data/x.md", "~/notes/a.md", "C:\\Program Files\\App\\a.txt",
+             "C:\\w", "C:\\w\\out.txt."}  # Windows answers "exists" with a trailing dot too
+    target = (lambda text: Path(text) if text in there else None)
+    cases = [("Wrote C:\\w\\out.txt.", "out", ("C:\\w\\out.txt", True)),
+             ("⏺ Write(C:/w/out.txt)", "out", ("C:/w/out.txt", True)),
+             ("see /srv/data/x.md, then", "data", ("/srv/data/x.md", True)),
+             ("open ~/notes/a.md now", "notes", ("~/notes/a.md", True)),
+             ("in C:\\Program Files\\App\\a.txt here", "App", ("C:\\Program Files\\App\\a.txt", True)),
+             ("Wrote C:\\w\\gone.txt", "gone", ("C:\\w\\gone.txt", False)),
+             ("plain words here", "words", (None, False)),
+             ("go to https://example.com/a/b now", "example", (None, False)),
+             ("this and/or that", "/or", (None, False)),
+             ("type /help to see", "help", (None, False)),
+             ("C:\\w\\out.txt done", "done", (None, False))]
+    for line, word, want in cases:
+        got = path_at(line, line.index(word) + 1, target=target)
+        ctx.check(f"{line!r} clicked in {word!r}: want {want}, got {got}", got == want)
 
 
 if __name__ == "__main__":

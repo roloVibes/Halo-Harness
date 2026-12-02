@@ -456,6 +456,12 @@ class AssistantText(Markdown):
         from)."""
         return self.raw_text
 
+    def on_markdown_link_clicked(self, event) -> None:
+        """3.6.0.36 point 4: Textual's Markdown makes "report.md" of a full path a web link ("http://report.md"); a
+        click that showed the path in the file manager (tui/path_click.py) opens no web page."""
+        if getattr(self.app, "_path_click_shown", False):
+            event.prevent_default()
+
     def start_stream(self) -> None:
         # `Markdown.get_stream` is a classmethod taking the widget as an
         # explicit arg (`Markdown.get_stream(self)`) -- NOT an ordinary
