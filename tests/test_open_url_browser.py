@@ -571,6 +571,35 @@ def test_the_feeds_full_paths_are_found_by_the_harness_platform(ctx: Ctx):
         ctx.check(f"{name}: the parts joined are the text again, each path drawn as written", g.get("joined") is True and g.get("same") is True)
 
 
+CLICK_JS = """
+const m = await import(%s);
+const f = m.isPathClick;
+console.log(JSON.stringify({plain: f([10, 10], [12, 11], ""), moved: f([10, 10], [60, 10], ""), down: f([10, 10], [10, 30], ""),
+  selected: f([10, 10], [10, 10], "report.md"), keys: f(null, null, ""), keysSelected: f(null, null, "x"), noPress: f(null, [5, 5], "")}));
+"""
+
+
+@test
+def test_a_press_that_moved_is_a_drag_and_never_opens_a_folder(ctx: Ctx):
+    """3.6.0.36, point 4: a path in the Feed opens its folder on a CLICK. A press that moved before its release is a
+    drag (he is selecting), whether or not the browser selected anything: a drag that begins at the very left edge of
+    a wrapped line selects nothing in Chrome (measured 2026-12-02), and it opened the folder."""
+    import json
+    from tests.helpers import node_ts
+    src = REPO / "halo_harness" / "studio" / "ui" / "src" / "lib" / "fullPaths.ts"
+    got = node_ts.run(CLICK_JS % json.dumps(src.resolve().as_uri())) or {}
+    if not got:
+        raise SkipTest("no node that runs .ts")
+    ctx.check(f"a press and release in place, nothing selected, is a click; so is Enter or Space, got {got}",
+              got.get("plain") is True and got.get("keys") is True and got.get("noPress") is True)
+    ctx.check(f"a press that moved (sideways or down) is no click, even with nothing selected, got {got}",
+              got.get("moved") is False and got.get("down") is False)
+    ctx.check(f"a selection is no click, got {got}", got.get("selected") is False and got.get("keysSelected") is False)
+    ui = (REPO / "halo_harness" / "studio" / "ui" / "src" / "routes" / "session" / "PathText.tsx").read_text(encoding="utf-8")
+    ctx.check("the Feed's path control asks that rule, with where the press began",
+              "isPathClick(" in ui and "onMouseDown" in ui)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

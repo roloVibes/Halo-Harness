@@ -72,3 +72,15 @@ export function pathParts(text: string, os: PathOs | null): PathPart[] {
   if (from < text.length || !out.length) out.push({ text: text.slice(from) });
   return out;
 }
+
+const DRAG_PX = 4;
+
+/** Whether a press on a path is a click that opens its folder: the release where the press began (within a few
+ *  pixels) and nothing selected. A press that moved is a drag, he is selecting, whether or not the browser selected
+ *  anything (a drag that begins at the very left edge of a wrapped line selects nothing in Chrome). `down`/`up` are
+ *  null for the keyboard (Enter, Space) and for a click with no press seen. */
+export function isPathClick(down: [number, number] | null, up: [number, number] | null, selected: string): boolean {
+  if (selected !== "") return false;
+  if (!down || !up) return true;
+  return Math.hypot(up[0] - down[0], up[1] - down[1]) <= DRAG_PX;
+}

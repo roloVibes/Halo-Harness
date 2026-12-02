@@ -627,6 +627,27 @@ def test_which_path_a_clicked_line_holds_at_the_clicked_character(ctx: Ctx):
     for line, word, want in cases:
         got = path_at(line, line.index(word) + 1, target=target)
         ctx.check(f"{line!r} clicked in {word!r}: want {want}, got {got}", got == want)
+    # A reply's Markdown eats the backslash before a name that begins with punctuation ("\_temp", "\.config", "\-old"
+    # read as an escaped character): the path is DRAWN without it. The click finds the path that is on disk (seen on
+    # the Windows CI runner, whose temp folder is D:\a\_temp).
+    disk = {"D:\\", "D:\\a", "D:\\a\\_temp", "D:\\a\\_temp\\.cfg", "D:\\a\\_temp\\.cfg\\my-report.md", "D:\\a\\_temp\\x-y",
+            "D:\\a\\_temp\\x-y\\out.md"}
+    asked: list = []
+
+    def on_disk(text):
+        asked.append(text)
+        return Path(text) if text in disk else None
+    for line, word, want in (("Wrote D:\\a_temp.cfg\\my-report.md.", "report", ("D:\\a\\_temp\\.cfg\\my-report.md", True)),
+                             ("see D:\\a_temp\\x-y\\out.md now", "out", ("D:\\a\\_temp\\x-y\\out.md", True)),
+                             ("Wrote D:\\a_temp.cfg\\gone.md", "gone", ("D:\\a_temp.cfg\\gone.md", False)),
+                             ("Wrote Q:\\a_temp.cfg\\my-report.md", "report", ("Q:\\a_temp.cfg\\my-report.md", False))):
+        asked.clear()
+        got = path_at(line, line.index(word) + 1, target=on_disk)
+        ctx.check(f"{line!r} clicked in {word!r}: want {want}, got {got} after {len(asked)} looks", got == want and len(asked) < 80)
+    ctx.check(f"a drive that is not there is asked about, never searched, got {asked}", len(asked) <= 6)
+    for line, word, want in (("see /srv_data/x.md, then", "x.md", ("/srv_data/x.md", False)),):
+        got = path_at(line, line.index(word) + 1, target=target)
+        ctx.check(f"a POSIX path is never changed (no backslash was there to eat): {line!r}, got {got}", got == want)
 
 
 if __name__ == "__main__":

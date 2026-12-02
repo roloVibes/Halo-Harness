@@ -36,9 +36,11 @@ in the browser only.
   from and what it is for. It is the list `halo workflows list` prints, read-only; nothing is chosen there.
 - **A click on a full path opens its folder.** In the terminal's transcript and in Session's Feed in Studio, a click
   on a full path of a file or folder that exists opens the system's file manager at the folder that holds it (the
-  file selected on Windows and macOS). A drag over a path still copies it. A path that is not there, a network
-  path, or a place where no window can open gets one quiet line saying why. From Studio the window opens on the
-  machine that runs Studio (the route needs the owner proof, like every route that starts a program).
+  file selected on Windows and macOS). A drag over a path still copies it and never opens anything. A path that is
+  not there, a network path, or a place where no window can open gets one quiet line saying why. From Studio the
+  window opens on the machine that runs Studio (the route needs the owner proof, like every route that starts a
+  program). In the terminal a Windows path that a reply's Markdown drew without a backslash (the one before a name
+  that begins with punctuation, as in `\.config` or `\_temp`) is found as it is on disk.
 - **The terminal's chat box is larger and takes a click anywhere.** It is 3 rows tall when empty (was 1) and grows
   to 12 (was 8). A click on any part of it, the empty room and the prompt sign included, gives it the keys and the
   blinking cursor; a click on the transcript no longer takes the keys away (Tab still reaches the transcript).

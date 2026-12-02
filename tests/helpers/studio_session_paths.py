@@ -38,8 +38,14 @@ def _line(c, expr: str) -> list:
     [left, top, right, bottom] and whether a press at its middle reaches it."""
     c.js(f"({expr}).scrollIntoView({{block: 'center'}}), 1")
     time.sleep(0.2)
-    return c.js(f"(() => {{ const r = [...({expr}).getClientRects()].sort((x, y) => y.width - x.width)[0]; const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);"
-                f" return [r.left, r.top, r.right, r.bottom, at === ({expr}) || ({expr}).contains(at)]; }})()") or [0, 0, 0, 0, False]
+    # Each line box cut to what can be SEEN of it: a tool row's target is cut with "..." and the path's own box goes on
+    # past the cut, under what lies beside the row (a long temp folder, as macOS has: the press landed on another panel)
+    return c.js(f"(() => {{ const el = ({expr}); let rs = [...el.getClientRects()].map((q) => [q.left, q.top, q.right, q.bottom]);"
+                " for (let a = el.parentElement; a; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;"
+                "   const b = a.getBoundingClientRect(); rs = rs.map(([l, t, r, u]) => [Math.max(l, b.left), Math.max(t, b.top), Math.min(r, b.right), Math.min(u, b.bottom)]); }"
+                " rs = rs.filter(([l, t, r, u]) => r - l > 4 && u - t > 4).sort((x, y) => (y[2] - y[0]) - (x[2] - x[0]));"
+                " const r = rs[0]; if (!r) return [0, 0, 0, 0, false];"
+                " const at = document.elementFromPoint((r[0] + r[2]) / 2, (r[1] + r[3]) / 2); return [r[0], r[1], r[2], r[3], at === el || el.contains(at)]; })()") or [0, 0, 0, 0, False]
 
 
 def _press(c, expr: str) -> bool:
@@ -82,10 +88,18 @@ def _scene(c, rig, lv, asked: list) -> dict:
     out["tool_paths"] = c.js(f"[...{TOOL_ROW}.querySelectorAll('{PATHS}')].map((e) => [e.closest('.slv-target, .slv-result') ? e.closest('.slv-target, .slv-result').className : '', e.textContent])")
     first = f"{TEXT_ROW}.querySelectorAll('{PATHS}')[0]"
     r = _line(c, first)
-    c.drag(r[0] + 2, (r[1] + r[3]) / 2, r[2] - 2, (r[1] + r[3]) / 2)
+    mid = (r[1] + r[3]) / 2
+    # The selecting drag begins 12 px inside the path: a press 2 px inside the first character at the left edge of a
+    # wrapped line starts no selection in Chrome (measured 2026-12-02 with a temp folder as long as macOS's: every
+    # other start selected). That drag is the second one here: nothing selected, and still no click.
+    c.drag(r[0] + 12, mid, r[2] - 2, mid)
     out["drag_selected"] = c.js("String(window.getSelection())")
     out["drag_asked"] = _asked(asked, 1, 2.0)
     c.js("window.getSelection().removeAllRanges(), 1")
+    c.js(f"({first}).style.userSelect = 'none', 1")  # a drag the browser selects nothing for, made so for this one drag
+    c.drag(r[0] + 12, mid, r[2] - 2, mid)
+    out["bare_drag"] = [c.js("String(window.getSelection())"), _asked(asked, 1, 2.0)]
+    c.js(f"({first}).style.userSelect = '', window.getSelection().removeAllRanges(), 1")
     out["click_on_path"] = _press(c, first)
     out["click_asked"] = _asked(asked, 1)
     out["row_chosen"] = c.js(f"{TEXT_ROW}.dataset.target || ''")
@@ -98,7 +112,7 @@ def _scene(c, rig, lv, asked: list) -> dict:
     out["why"] = c.js(f"{TEXT_ROW}.querySelector('{PATHS}[data-why]')?.dataset.why || ''")
     out["why_shown"] = c.js(f"(() => {{ const e = {TEXT_ROW}.querySelector('{PATHS}[data-why]'); return e ? getComputedStyle(e, '::after').content : ''; }})()")
     out["text_after"] = c.js(f"{body}.textContent")
-    _press(c, f"{TOOL_ROW}.querySelector('.slv-target {PATHS}')")
+    out["tool_reached"] = _press(c, f"{TOOL_ROW}.querySelector('.slv-target {PATHS}')")
     out["tool_asked"] = _asked(asked, 3)
     out["tool_opened"] = c.js(f"{TOOL_ROW}.querySelector('.slv-tool').dataset.open || ''")
     return out

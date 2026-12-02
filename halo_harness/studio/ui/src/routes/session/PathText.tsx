@@ -9,7 +9,7 @@
 // none: the path is not on this machine.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { api } from "../../lib/api";
-import { pathOs, pathParts } from "../../lib/fullPaths";
+import { isPathClick, pathOs, pathParts } from "../../lib/fullPaths";
 import { parseKey, useFleet } from "../fleet/store";
 
 const WHY_MS = 6000;
@@ -27,9 +27,13 @@ function PathLink({ text, path }: { text: string; path: string }) {
   const [why, setWhy] = useState("");
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const down = useRef<[number, number] | null>(null);
   const go = (e: MouseEvent | KeyboardEvent) => {
     e.stopPropagation();
-    if (String(window.getSelection() || "") !== "") return; // a drag that selected it: he is copying
+    const began = down.current;
+    down.current = null;
+    // a drag is no click: he is selecting it to copy, whether or not the browser selected anything
+    if (!isPathClick(began, "clientX" in e ? [e.clientX, e.clientY] : null, String(window.getSelection() || ""))) return;
     window.clearTimeout(timer.current);
     setWhy("");
     api.post<{ ok: boolean; why?: string }>("files/reveal", { path })
@@ -41,7 +45,8 @@ function PathLink({ text, path }: { text: string; path: string }) {
   };
   return (
     <span role="button" tabIndex={0} className="slv-path" data-testid="session-live-path" data-why={why || undefined} title={why || PATH_TITLE}
-          onClick={go} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go(e))}>
+          onMouseDown={(e) => (down.current = [e.clientX, e.clientY])}
+          onClick={go} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (down.current = null), go(e))}>
       {text}
     </span>
   );

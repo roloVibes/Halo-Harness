@@ -433,14 +433,21 @@ def test_a_full_path_in_a_row_opens_its_folder_on_a_click(ctx: Ctx):
               got.get("text_before") == got.get("said") and got.get("text_after") == got.get("said"))
     ctx.check(f"a drag over a path selects it and asks nothing, got {got.get('drag_selected')!r} {got.get('drag_asked')}",
               bool(got.get("drag_selected")) and got.get("drag_asked") == [])
+    ctx.check(f"a drag the browser selected nothing for is still a drag: nothing is asked, got {got.get('bare_drag')}",
+              got.get("bare_drag") == ["", []])
     ctx.check(f"a click asks Studio to show that path, once, and does not choose the row, got {got.get('click_asked')} "
               f"{got.get('row_chosen')!r} (the press reached the path: {got.get('click_on_path')})", got.get("click_asked") == want[:1] and not got.get("row_chosen"))
     ctx.check(f"a path Studio could not show says why under it, got {got.get('why')!r} {got.get('why_shown')!r}",
               got.get("why") == got.get("not_here") and got.get("not_here") in str(got.get("why_shown")))
     tp = got.get("tool_paths") or []
+    # the target is drawn cut at 90 characters ("…" at its end) when the path is longer: the control is then that cut
+    # text and still asks for the whole path (the click below); the result always carries it whole
+    drawn = tp[0][1] if tp else ""
+    target_ok = drawn == want[0] or (len(want[0]) > 90 and drawn.endswith("…") and len(drawn) > 60 and want[0].startswith(drawn[:-1]))
     ctx.check(f"a tool row's target and result carry the path as a control, got {tp}",
-              [p[1] for p in tp] == [want[0], want[0]] and "slv-target" in tp[0][0] and "slv-result" in tp[1][0])
-    ctx.check(f"a click on the target asks for it and does not open the tool row, got {got.get('tool_asked')} {got.get('tool_opened')!r}",
+              len(tp) == 2 and target_ok and tp[1][1] == want[0] and "slv-target" in tp[0][0] and "slv-result" in tp[1][0])
+    ctx.check(f"a click on the target asks for it and does not open the tool row, got {got.get('tool_asked')} {got.get('tool_opened')!r} "
+              f"(the press reached the path: {got.get('tool_reached')})",
               (got.get("tool_asked") or [])[2:] == want[:1] and not got.get("tool_opened"))
     src = (REPO / "halo_harness" / "studio" / "ui" / "src" / "routes" / "session" / "PathText.tsx").read_text(encoding="utf-8")
     ctx.check("a row of another machine's harness (a peer) gets no control: only a local harness's rows are read",

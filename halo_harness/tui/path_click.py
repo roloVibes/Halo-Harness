@@ -50,13 +50,55 @@ def _ends(line: str, start: int) -> list:
     return out
 
 
+_EATEN = set("!\"#$%&'()*+,-./:;<=>?@[]^_`{|}~")  # the characters a Markdown backslash escapes
+_LOOKS = 60  # at most this many "is it there?" questions to put the eaten backslashes back, for one click
+
+
+def _backslashes_back(cand: str, target: Callable, looks: list) -> Optional[str]:
+    """A Windows path in a reply's plain text is DRAWN without the backslash before a name that begins with
+    punctuation: Markdown reads `\\_`, `\\.`, `\\-` as an escaped character, so `D:\\work\\.config\\x` shows as
+    `D:\\work.config\\x`. The path as it is on disk: a backslash put back before such a character wherever the
+    folder up to it exists. None when the drive is not there, when nothing was eaten, or when no such path exists.
+    `looks` counts the questions (one list for the whole click)."""
+    if not re.match(r"[A-Za-z]:\\.", cand):
+        return None
+
+    def there(text: str) -> bool:
+        looks.append(text)
+        return len(looks) <= _LOOKS and target(text) is not None
+
+    def walk(prefix: str, rest: str, changed: bool) -> Optional[str]:
+        cut = rest.find("\\")
+        name, tail = (rest, None) if cut < 0 else (rest[:cut], rest[cut + 1:])
+        if name and there(prefix + name):  # as it is drawn
+            if tail is None or tail == "":
+                if changed:
+                    return prefix + rest
+            else:
+                got = walk(prefix + name + "\\", tail, changed)
+                if got is not None:
+                    return got
+        for i in range(1, len(name)):  # a backslash was eaten before this character
+            if name[i] in _EATEN and there(prefix + name[:i]):
+                got = walk(prefix + name[:i] + "\\", rest[i:], True)
+                if got is not None:
+                    return got
+        return None
+    if not there(cand[:3]):  # the drive itself: a drive that is not there is asked about once, never searched
+        return None
+    return walk(cand[:3], cand[3:], False)
+
+
 def path_at(line: str, col: int, *, target: Optional[Callable] = None) -> "tuple[Optional[str], bool]":
     """The path in `line` that covers character `col`: `(text, True)` for the longest candidate `target` answers a
-    path for; `(text, False)` when the text there is a path by its look only; `(None, False)` for other text."""
+    path for (a Windows path whose backslashes a reply's Markdown ate is answered as it is on disk); `(text, False)`
+    when the text there is a path by its look only; `(None, False)` for other text."""
     if target is None:
         from halo_harness.reveal import target
     best: Optional[str] = None
+    best_len = 0
     looks: Optional[str] = None
+    asked: list = []
     for start in _starts(line):
         if start > col:
             break
@@ -65,9 +107,12 @@ def path_at(line: str, col: int, *, target: Optional[Callable] = None) -> "tuple
             raw = line[start:end]
             # the punctuation off first: Windows answers "exists" for "file.txt." too (a trailing dot is dropped)
             for cand in (raw.rstrip(_TRAILING), raw):
-                if cand and start <= col < start + len(cand) and target(cand) is not None:
-                    if best is None or len(cand) > len(best):
-                        best = cand
+                if not cand or not start <= col < start + len(cand):
+                    continue
+                found = cand if target(cand) is not None else _backslashes_back(cand, target, asked)
+                if found is not None:
+                    if len(cand) > best_len:
+                        best, best_len = found, len(cand)
                     break
         if ends:
             first = line[start:ends[0]].rstrip(_TRAILING)
