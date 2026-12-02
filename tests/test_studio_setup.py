@@ -252,6 +252,18 @@ def test_the_map_step(ctx: Ctx):
 
 
 @test
+def test_the_map_step_lists_every_workflow(ctx: Ctx):
+    """3.6.0.36 D point 1 ("init doesnt show all of the available workflows"): under the maps, "Workflows (N)" and a
+    row for every workflow (every shipped one at least), each row whole."""
+    got = _got(ctx)
+    flows, shipped = got.get("flows") or [], got.get("flows_shipped") or []
+    ctx.check(f"the head counts the rows drawn, got {got.get('flows_head')!r} {len(flows)}",
+              got.get("flows_head") == f"Workflows ({len(flows)})")
+    ctx.check(f"every shipped workflow drawn, got {flows} vs {shipped}", len(shipped) == 8 and all(n in flows for n in shipped))
+    ctx.check(f"no row's text is cut, got {got.get('flows_cut')}", got.get("flows_cut") == [])
+
+
+@test
 def test_a_write_from_outside_shows(ctx: Ctx):
     got = _got(ctx)
     ctx.check(f"config.json written outside the page: the strip follows, got {got.get('outside_strip')!r}", got.get("outside_strip") == "acceptEdits")

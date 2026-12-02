@@ -4,6 +4,7 @@
 // highlighted row's preview is the map in words (GET setup/team/<name>/preview: main, each box, each line's When).
 // Apply writes `crew.map` (POST setup/team {map}, as `halo maps use`); Apply on Auto unsets it. Edit on the Map opens
 // it in Agents -> 3 · Map (not on Auto: no plan to edit). A5: his old file's row (OldRow) opens and copies only.
+// 3.6.0.36 D point 1: under the maps every workflow, read-only (MapFlows.tsx).
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { goSection } from "../../lib/store";
@@ -13,6 +14,7 @@ import { copyName, copyOld } from "../crew/map/oldCopy";
 import { DEFAULT_MAP, isAuto } from "../crew/map/truthWords";
 import { mapWord } from "./words";
 import { BlockFoot, useLoadState, Waiting } from "./BlockFoot";
+import { MapFlows } from "./MapFlows";
 import { NONE, pick, shownOf, useSetup, type MapRow } from "./store";
 
 const ONE_MODEL = "one-model";
@@ -99,6 +101,7 @@ export function TeamDetail() {
           </pre>
         </div>
       </div>
+      <MapFlows />
       <BlockFoot block="team" label="Apply" what="halo maps use <name>" />
     </div>
   );

@@ -54,6 +54,7 @@ export const SETUP_HELP: Record<string, Help> = {
       "Auto (the default): each task goes to agents main picks, each on a model picked for it. One model for everything: roles off, no map.",
       "Any other map gives each job its own agent and model; the preview shows its boxes and lines.",
       "Apply writes the map (crew.map in ~/.halo/config.json, as halo maps use does); Edit opens it in Agents -> 3 · Map.",
+      "Under the maps, Workflows (N) lists every workflow, as halo workflows list does: the ones that ship, yours, this project's and an enabled pack's. Read-only: you run one from Agents -> 2 · Workflows.",
     ),
   },
   "setup-linux": {

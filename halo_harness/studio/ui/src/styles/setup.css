@@ -69,6 +69,12 @@
 .su-lineup-desc { flex-basis: 100%; font-size: 12px; overflow-wrap: anywhere; padding-left: 22px; }
 .su-lineup-problem { flex-basis: 100%; margin: 0 0 0 22px; padding: 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px;
   color: var(--bad); background: var(--bg-2); border-radius: var(--radius-sm); } /* 3.6.0.11 SM: the saved map's problems */
+/* 3.6.0.36 D point 1: the Map step's workflows, read-only, under the maps; a row grows, a text is never cut */
+.su-flows { display: grid; gap: 4px; align-content: start; min-width: 0; margin-top: 10px; }
+.su-flow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 5px 8px; border: 1px solid var(--line);
+  border-radius: var(--radius); min-width: 0; font-size: 13px; }
+.su-flow-name { font-weight: 600; overflow-wrap: anywhere; }
+.su-flow-for { flex-basis: 100%; font-size: 12px; overflow-wrap: anywhere; white-space: normal; }
 .su-in-use { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .su-preview { display: grid; gap: 4px; align-content: start; min-width: 0; }
 .su-preview-lines { margin: 0; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--bg-2);

@@ -158,6 +158,12 @@ and Refresh answer on their own lines under the block or the card, never in a to
 under the header on every section, clear of the Back / Next foot). Picking a map on the Map step answers in
 one line too (3.6.0.0 R5: lineups and `halo teams apply` are gone).
 
+**The Map step's workflows** (3.6.0.36). Under the maps, **Workflows (N)** lists every workflow, the same rows
+`halo workflows list` prints, in its order: the ones that ship with Halo, yours, this project's and an enabled
+pack's, each with where it comes from and what it is for, whole (a name of yours that hides a shipped one shows
+both, the second marked shadowed). The list is read-only: nothing is picked or written there. You run a workflow
+from Agents -> 2 · Workflows (Run it), or with `halo workflows run <name> <request>`.
+
 ## Check and Linux fixes (3.3.0.0 R3)
 
 **Check** is the five checks Halo offers after setup (the same list as [`halo check`](COMMANDS-init.md#halo-check-halo-3220)),

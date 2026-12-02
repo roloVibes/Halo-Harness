@@ -10,6 +10,7 @@ import { onFilesChanged } from "../../lib/filesLive";
 import { createStore, setSectionStatus, useStore } from "../../lib/store";
 import type { CardFields } from "../shared/ModelCard";
 import type { PackSetup } from "./packSetup";
+import type { FlowRow } from "./flowWords";
 
 export type ThemeRow = { name: string; palette: Record<string, string> };
 export type ModeRow = { id: string; label: string; note: string };
@@ -46,7 +47,7 @@ export type SetupData = {
   themes: ThemeRow[];
   permission_modes: ModeRow[];
   /** 3.6.0.11 SM: `runs` the map a new session starts (`auto` when the saved one has a problem), `problems` its lines. */
-  team: { active: string; source: string; runs?: string; problems?: string[]; maps: MapRow[] };
+  team: { active: string; source: string; runs?: string; problems?: string[]; maps: MapRow[]; workflows?: FlowRow[] };
   models: ModelRow[];
   providers: Record<string, ProviderInfo>;
   env_file: string;

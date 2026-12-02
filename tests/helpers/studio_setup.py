@@ -182,8 +182,16 @@ def team(c, url, ctx) -> dict:
            "first_name": c.js(_text(f"{first} .su-lineup-name")),
            "first_chips": c.js(f"[...({q(first)}?.querySelectorAll('.og-chip') || [])].map((x) => x.textContent)"),
            "labels": c.js(qa("[data-testid=setup-map] .su-lineup-name") + ".map((x) => x.textContent)"),
-           "in_use": c.js(qa("[data-testid=setup-map][data-active]") + ".map((r) => r.dataset.name)"),
-           "team_by": choose(c, row, f"{q(row + ' input')}.checked")}
+           "in_use": c.js(qa("[data-testid=setup-map][data-active]") + ".map((r) => r.dataset.name)")}
+    # 3.6.0.36 D point 1: under the maps every workflow, read-only, each row whole (no box cuts its text)
+    from halo_harness.crew import store
+    flows, head = qa("[data-testid=setup-flow]"), _text("[data-testid=setup-flows-head]")
+    out["flows_head"] = c.wait(f"{head}.startsWith('Workflows (') && {head}", 15)
+    out["flows"] = c.js(flows + ".map((r) => r.dataset.name)")
+    out["flows_cut"] = c.js(flows + ".filter((r) => [r, ...r.children].some((x) => x.scrollWidth > x.clientWidth + 1"
+                            " || x.scrollHeight > x.clientHeight + 1)).map((r) => r.dataset.name)")
+    out["flows_shipped"] = sorted(p.stem for p in (store.SHIPPED / "workflows").glob("*.yaml"))
+    out["team_by"] = choose(c, row, f"{q(row + ' input')}.checked")
     out["preview"] = c.wait(f"{_text('[data-testid=setup-team-preview]')}.includes('ship-it') && {_text('[data-testid=setup-team-preview]')}.split('\\n')[0]", 15)
     out["team_save_by"] = save(c, "team")
     out["team_strip"] = c.wait(f"{_cell('lineup')} === 'ship-it' && {_cell('lineup')}", 10)

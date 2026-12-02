@@ -122,12 +122,18 @@ def map_rows(cwd=None, state_dir=None) -> list:
 
 
 def team_block(cwd=None, state_dir=None) -> dict:
-    """The Map step (its block id stays `team`: `halo setup team`, `?block=team`): the map in use and every map."""
+    """The Map step (its block id stays `team`: `halo setup team`, `?block=team`): the map in use and every map; 3.6.0.36
+    D point 1: under them every workflow, read-only, the rows `halo workflows list` prints (crew_cli_parts.list_rows)."""
     from halo_harness.crew.compile import in_use
+    from halo_harness.crew.store import scope_words
+    from halo_harness.crew_cli_parts import list_rows
     name, source = in_use(None, cwd)
     active = name or ONE_MODEL
     runs, problems = _runs(name, active, cwd, state_dir)
-    return {"active": active, "source": source, "runs": runs, "problems": problems, "maps": map_rows(cwd, state_dir)}
+    flows = [{"name": x["name"], "where": scope_words(x["scope"]), "for": x["for"], "shadowed": x["shadowed"]}
+             for x in list_rows("workflow", cwd, state_dir)]
+    return {"active": active, "source": source, "runs": runs, "problems": problems, "maps": map_rows(cwd, state_dir),
+            "workflows": flows}
 
 
 def _runs(name, active: str, cwd, state_dir) -> "tuple[str, list]":

@@ -170,6 +170,33 @@ def test_watch_it_in_live_or_nothing_runs(ctx: Ctx):
 
 
 @test
+def test_setup_map_step_draws_every_workflow(ctx: Ctx):
+    """3.6.0.36 D point 1 ("init doesnt show all of the available workflows"): the Map step draws, under the maps,
+    "Workflows (N)" and one row per workflow of the server's answer (team_block's `workflows`), in its order, each
+    `for` whole and a shadowed name marked as `halo workflows list` marks it; the one line says where one is run."""
+    from tests.helpers.crew_rig import CrewRig
+    with CrewRig() as rig:
+        from halo_harness.studio.setup_state import team_block
+        rows = team_block(rig.proj, rig.state).get("workflows") or []
+    rows = rows + [{"name": "code", "where": "yours", "for": "x " * 90, "shadowed": True}]
+    setup = SRC / "setup"
+    out = node(f"const rows = {json.dumps(rows)}; out.head = F.flowsHead(rows); out.lines = F.flowLines(rows); out.line = F.FLOWS_LINE;",
+               F=setup / "flowWords.ts")
+    lines = out.get("lines") or []
+    ctx.check(f"the head with the count, got {out.get('head')!r}", len(rows) >= 9 and out.get("head") == f"Workflows ({len(rows)})")
+    ctx.check(f"one row per workflow, in order, got {[x.get('name') for x in lines]}", [x.get("name") for x in lines] == [r["name"] for r in rows])
+    ctx.check("every `for` whole", [x.get("text") for x in lines] == [r["for"] for r in rows])
+    ctx.check(f"where it comes from; shadowed marked, got {[x.get('chip') for x in lines][-2:]}",
+              lines[-1].get("chip") == "yours (shadowed)" and lines[0].get("chip") == rows[0]["where"])
+    ctx.check(f"the one line, got {out.get('line')!r}", "Agents -> 2 · Workflows" in str(out.get("line")))
+    flows, team = (setup / "MapFlows.tsx").read_text(encoding="utf-8"), (setup / "Team.tsx").read_text(encoding="utf-8")
+    ctx.check("MapFlows draws flowLines of the answer, the Map step draws MapFlows under the maps",
+              "flowLines(rows).map(" in flows and "s.data?.team.workflows" in flows and "<MapFlows />" in team
+              and team.index("<MapFlows />") > team.index('role="radiogroup"'))
+    ctx.check("read-only: nothing on the list picks or writes", not re.search(r"onClick|onChange|<input|api\.", flows))
+
+
+@test
 def test_switcher_rows_auto_first(ctx: Ctx):
     """A8, A13, W14: Auto (the default) first, his maps, the project's, the shipped ones "(ships with Halo)"; each keeps
     the picker's own facts; never "starter", never "· in use"."""

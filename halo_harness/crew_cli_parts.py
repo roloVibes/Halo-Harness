@@ -17,21 +17,31 @@ from pathlib import Path
 TABS = {"agent": "1 · Agents", "workflow": "2 · Workflows", "map": "3 · Map"}
 
 
+def list_rows(kind: str, cwd, state_dir=None) -> list:
+    """The rows `halo <kind>s list` prints, in its order (3.6.0.36 D point 1: the ONE source of that list and of Setup's
+    Map step's workflows, studio/setup_state.team_block): `name`, `scope`, `for` (what it does; a workflow's whole),
+    `shadowed` (an earlier row has the name) and the file's row itself as `row`."""
+    from halo_harness.crew import store
+    seen, out = set(), []
+    for r in store.rows(kind, cwd=cwd, state_dir=state_dir):
+        what = str(r.get("does") or r.get("for") or "").strip().replace("\n", " ")
+        what = what if kind == "workflow" else what[:70]  # 3.6.0.32 W: a workflow's `for` whole (what it does, when to pick it)
+        out.append({"name": r["name"], "scope": r["_scope"], "for": what, "shadowed": r["name"] in seen, "row": r})
+        seen.add(r["name"])
+    return out
+
+
 def print_list(kind: str, cwd: Path, extra=None) -> int:
     from halo_harness.crew import store
-    rows = store.rows(kind, cwd=cwd)
+    rows = list_rows(kind, cwd)
     if not rows:
         print(f"no {kind}s (the ones that ship with Halo are missing: check the install)")
         return 0
-    seen = set()
-    for r in rows:
-        shadowed = r["name"] in seen
-        seen.add(r["name"])
-        what = str(r.get("does") or r.get("for") or "").strip().replace("\n", " ")
+    for x in rows:
+        r, what = x["row"], x["for"]
         bad = f"  problem: {r['_problems'][0]}" if r.get("_problems") else ""
         more = f"  {extra(r)}" if extra else ""
-        what = what if kind == "workflow" else what[:70]  # 3.6.0.32 W: a workflow's `for` whole (what it does, when to pick it)
-        print(f"  {r['name']:<22} {store.scope_words(r['_scope'], short=True):<8}{' (shadowed)' if shadowed else ''} {what}{more}{bad}")
+        print(f"  {r['name']:<22} {store.scope_words(r['_scope'], short=True):<8}{' (shadowed)' if x['shadowed'] else ''} {what}{more}{bad}")
         said = store.own_copy_line(r) if kind == "workflow" else ""
         if said:  # 3.6.0.32 W ruling 5: his file says own_copy: true; what a run does today, under its row
             print(f"    {said}")

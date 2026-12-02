@@ -476,6 +476,54 @@ def test_setup_and_switcher_rows_auto_first_one_model_last(ctx: Ctx):
         ctx.check("no label holds starter", not any("starter" in str(r.get("label")).lower() for r in rows))
 
 
+def _flow(folder: Path, name: str, does: str) -> None:
+    from halo_harness.crew import store
+    store.write_text(folder / f"{name}.yaml", store.dump(
+        {"format": "workflow/1", "name": name, "for": does, "steps": [{"name": "Do it", "agents": ["coder"]}]}))
+
+
+@test
+def test_setup_map_step_lists_every_workflow_as_workflows_list_does(ctx: Ctx):
+    """3.6.0.36 D point 1 ("init doesnt show all of the available workflows"): the Map step's answer carries every
+    workflow (the shipped ones, his, the project's, an enabled pack's), read-only, each `for` whole, in the order
+    `halo workflows list` prints them, from the same rows (a shadowed name twice, the second marked); the maps and
+    config.json are untouched."""
+    with CrewRig() as rig, _Trusted():
+        rig.with_pack()
+        from halo_harness.crew import store
+        from halo_harness.crew_cli_parts import print_list
+        from halo_harness.studio.setup_state import map_rows, team_block
+        long = "Reads the brief, then " + "checks every claim against its source and says which hold, " * 4 + "end."
+        _flow(rig.state / "crew" / "workflows", "mine", long)
+        _flow(rig.state / "crew" / "workflows", "code", "his own code")
+        _flow(rig.proj / ".halo" / "crew" / "workflows", "proj-flow", "the project's")
+        cfg = rig.state / "config.json"
+        before = cfg.read_bytes() if cfg.is_file() else None
+        got = team_block(rig.proj, rig.state)
+        rows = got.get("workflows")
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            print_list("workflow", rig.proj)
+        printed = [ln.split()[0] for ln in buf.getvalue().splitlines() if ln.startswith("  ") and not ln.startswith("    ")]
+        names = [r.get("name") for r in rows or []]
+        ctx.check(f"the answer lists the workflows in `halo workflows list`'s order, got {names} vs {printed}",
+                  isinstance(rows, list) and names == printed and len(names) >= 12)
+        shipped = sorted(p.stem for p in (store.SHIPPED / "workflows").glob("*.yaml"))
+        ctx.check(f"every shipped workflow, got {names}", len(shipped) == 8 and all(n in names for n in shipped))
+        by = {(r.get("name"), r.get("where")): r for r in rows or []}
+        ctx.check(f"his, whole, from yours, got {by.get(('mine', 'yours'))}", (by.get(("mine", "yours")) or {}).get("for") == long)
+        ctx.check(f"the project's, got {[k for k in by if k[0] == 'proj-flow']}", ("proj-flow", "project") in by)
+        ctx.check(f"the pack's, got {[k for k in by if '--' in str(k[0])]}", ("doc-review--review-docs", "pack") in by)
+        code = [(r.get("where"), r.get("shadowed")) for r in rows or [] if r.get("name") == "code"]
+        ctx.check(f"code twice: his first, the shipped one shadowed, got {code}",
+                  code == [("yours", False), ("ships with Halo", True)])
+        bug = next((r for r in rows or [] if r.get("name") == "bug-fix"), {})
+        want = str((store.read(store.SHIPPED / "workflows" / "bug-fix.yaml") or {}).get("for") or "").strip().replace("\n", " ")
+        ctx.check(f"a shipped `for` whole, got {bug.get('for')!r}", bool(want) and bug.get("for") == want)
+        ctx.check("the maps are the Map step's rows still", got.get("maps") == map_rows(rig.proj, rig.state))
+        ctx.check("nothing written", (cfg.read_bytes() if cfg.is_file() else None) == before)
+
+
 @test
 def test_his_starter_file_listed_by_scope_never_run(ctx: Ctx):
     """A5: his own old starter.yaml / auto.yaml is listed among his maps as "{name} · your copy from before" (Setup) and
