@@ -175,6 +175,10 @@ class LiveDriver(Driver):
                 from tests.helpers import studio_session_head as h
                 yield ((getattr(h, self.argv[0]), (c, rig)),)
                 return
+            if self.argv[:1] == ["paths"]:  # 3.6.0.36 point 4 (tests/helpers/studio_session_paths.py)
+                from tests.helpers.studio_session_paths import paths
+                yield ((paths, (c, rig)),)
+                return
             yield ((live, (c, rig)),)
 
 

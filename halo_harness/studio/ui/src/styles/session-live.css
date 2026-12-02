@@ -196,3 +196,8 @@
 .chg-doors { display: inline-flex; align-items: center; gap: 6px; }
 .slv-others { width: calc(25ch + 18px); max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; padding: 2px 8px; border-radius: 99px; /* fits "99 other sessions running" */ font-size: 12px; cursor: pointer; color: var(--text); background: var(--accent-soft); border: 1px solid var(--line); }
 .sco-change { position: relative; display: flex; justify-content: center; width: min(560px, 100%); margin: 0 auto; }
+/* 3.6.0.36: a full path in a row opens its folder on a click (routes/session/PathText.tsx); Studio's reason, when it could
+   not, reads as one quiet line under it (from data-why: no text of the row) */
+.slv-path { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; border-radius: 2px; }
+.slv-path:hover, .slv-path:focus-visible { color: var(--accent); outline: none; background: var(--accent-soft); }
+.slv-path[data-why]::after { content: attr(data-why); display: block; font-size: 12px; font-style: normal; color: var(--muted); white-space: normal; }

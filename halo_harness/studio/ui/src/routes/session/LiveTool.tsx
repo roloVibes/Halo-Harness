@@ -4,6 +4,7 @@
 // when it lands. A click on the row (Enter or Space with the focus on it)
 // opens the whole result under it, up to the first 20000 characters (3.6.0.36; past them it says where it is cut), and
 // closes it again; only rows with more than that first line open. 3.6.0.36: while the head's Full output is on, it is open.
+// 3.6.0.36: a full path in its target or its result opens its folder on a click (PathText.tsx).
 // 3.3.10.0 R2: a call a pack's policy answered carries the verdict line under it.
 // 3.6.0.17 N2: a running `!` command's row carries its own Stop (as its row in the Prompt panel does), just before the
 // elapsed time, so the time keeps its place at the row's end when the Stop goes; a model's tool rows have none.
@@ -13,6 +14,7 @@ import { localId, parseKey, useFleet, useNow } from "../fleet/store";
 import type { LiveLine } from "../shared/liveFeed";
 import { BrowserShot } from "./BrowserShot";
 import { useFullOutput } from "./feedView";
+import { PathText } from "./PathText";
 import { BANG_STOP, BANG_STOP_TITLE, isBang } from "./promptWords";
 import { stopBang } from "./promptSend";
 
@@ -38,7 +40,7 @@ export function ToolRow({ l }: { l: LiveLine }) {
            title={more && !full ? (open ? "Close the result" : "Open the whole result") : undefined}>
         <span className="slv-runs">runs</span>
         <span className="slv-tool-name mono">{l.tool}</span>
-        {l.target && <span className="slv-target mono" title={l.target}>{short(l.target, 90)}</span>}
+        {l.target && <span className="slv-target mono" title={l.target}><PathText text={short(l.target, 90)} whole={l.target} k={l.key} /></span>}
         {isBang(l.id) && !l.ended && mine && (
           <button type="button" className="og-link" data-testid="session-live-bang-stop" title={BANG_STOP_TITLE}
                   onKeyDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), void stopBang(parseKey(l.key).s))}>{BANG_STOP}</button>
@@ -48,12 +50,12 @@ export function ToolRow({ l }: { l: LiveLine }) {
         {l.result !== undefined && (
           <div className="slv-result mono" data-testid="session-live-result">
             {more && <span className="slv-caret" aria-hidden="true">{open ? "▾ " : "▸ "}</span>}
-            {l.error ? "✕ " : "→ "}{l.result}
+            {l.error ? "✕ " : "→ "}<PathText text={l.result} k={l.key} />
           </div>
         )}
       </div>
       {more && open && l.pic && <BrowserShot path={l.pic} />}
-      {more && open && <pre className="slv-full mono" data-testid="session-live-full">{l.full}</pre>}
+      {more && open && <pre className="slv-full mono" data-testid="session-live-full"><PathText text={l.full || ""} k={l.key} /></pre>}
     </div>
   );
 }

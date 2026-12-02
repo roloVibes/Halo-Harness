@@ -2,6 +2,7 @@
 # owner = 403 without the owner proof; pack = a pack page's own route (packs/<id>/... through the pack's server, or
 # pack/<id>/publish|attention). A new route fails tests/test_studio_owner_routes.py until it is added here.
 owner PUT ^layout/(?P<name>[^/]+)$
+owner POST ^files/reveal$
 owner POST ^models/refresh$
 owner POST ^models/test$
 owner POST ^models/lane$

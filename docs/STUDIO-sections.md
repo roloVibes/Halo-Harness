@@ -79,6 +79,12 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    that agent; the tag again, its chip's x (or `Esc`) shows everyone. A row's
    **steer ▸** (or `s` on a row) opens the Steer box at the foot, with Pause
    and Stop.
+   A full path in a row (its text, its inline code, a tool's target or
+   result) is underlined: click it and the file manager opens the folder
+   that holds it, the file selected where the system can. It opens on the
+   machine that runs Studio, not the one you sit at; when it cannot, the
+   reason reads under the path for a few seconds. A drag over a path selects
+   it, to copy. A path of another machine's session is plain text.
    Hover a line and that agent's node lights on the map. The newest 500
    lines stay in the column; the full log is in Activity.
    **Thinking you can see** (3.3.16.2): a model's reasoning is its own kind,

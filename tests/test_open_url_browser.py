@@ -8,7 +8,10 @@ anyone running `realcheck --installed`. BROWSER is read as Python's webbrowser r
 by os.pathsep, each one a program given the URL as its last argument, or a command line whose %s is the URL; when
 BROWSER names programs and none starts, no other browser opens in their place.
 
-Nothing here opens a real browser: every spawn is recorded by a stand-in Popen, and the one real start (Windows, in a
+3.6.0.36: halo_harness/reveal.py shows a clicked full path in the file manager; Studio's POST files/reveal asks it
+(studio/files_api.py) behind the owner proof, and lib/fullPaths.ts finds the paths in a Session Feed row.
+
+Nothing here opens a real browser or a file manager: every spawn is recorded by a stand-in Popen, and the one real start (Windows, in a
 Job) runs realcheck's stand-in browser, which writes the URL to a file and exits.
 Run: python -m tests.test_open_url_browser
 """
@@ -457,6 +460,113 @@ def test_reveal_starts_the_file_manager_as_the_persons_own_program(ctx: Ctx):
     src = (REPO / "halo_harness" / "reveal.py").read_text(encoding="utf-8")
     ctx.check("the file manager is never written into the ledger of what Halo must end (no register call)",
               "register" not in src.split('"""', 2)[2] and "start_persons" in src)
+
+
+@test
+def test_studios_reveal_route_needs_the_owner_proof_and_takes_only_a_path(ctx: Ctx):
+    """3.6.0.36, point 4 (Studio half): POST files/reveal {path} shows the path in the file manager of the machine that
+    runs Studio, through halo_harness.reveal.reveal (a stand-in here: nothing opens), behind the loopback rule and the
+    owner proof; it answers {ok: true} or {ok: false, why}."""
+    import json
+    import threading
+    from halo_harness import reveal
+    from halo_harness.studio.owner_proof import HEADER, NEEDS_OWNER, header_for
+    from halo_harness.studio.server import start_server
+    from tests.helpers import kept_http
+    from tests.helpers.config_seed import ConfigHome
+    asked: list = []
+    saved = reveal.reveal
+    reveal.reveal = lambda path, **kw: asked.append((path, kw)) or ("" if "here" in str(path) else reveal.NOT_HERE)
+    try:
+        with ConfigHome() as home:
+            srv = start_server(port=0, cwd=home.home, state_dir=home.state)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            port = srv.server_address[1]
+            token = {"Authorization": "Bearer " + srv.token, "Content-Type": "application/json"}
+            owner = {**token, HEADER: header_for(srv)}
+
+            def post(body, heads, host=None):
+                raw = json.dumps(body).encode("utf-8")
+                h = {**heads, "Content-Length": str(len(raw)), **({"Host": host} if host else {})}
+                st, data, _ = kept_http.request(port, "POST", "/api/files/reveal", raw, h, who=srv.token)
+                try:
+                    return st, json.loads(data.decode("utf-8") or "{}")
+                except ValueError:
+                    return st, {}
+            try:
+                where = "~/work/here/report.md"
+                got = post({"path": where}, owner)
+                ctx.check(f"with the proof: reveal is asked for that path alone, the answer is ok, got {got} {asked}",
+                          got == (200, {"ok": True}) and asked == [(where, {})])
+                asked.clear()
+                got = post({"path": "~/work/gone.md"}, owner)
+                ctx.check(f"a path reveal refuses: ok false and reveal's own reason, got {got}",
+                          got == (200, {"ok": False, "why": reveal.NOT_HERE}) and len(asked) == 1)
+                asked.clear()
+                got = post({"path": where}, token)
+                ctx.check(f"the token without the owner proof: 403 and nothing is asked of reveal, got {got} {asked}",
+                          got[0] == 403 and got[1].get("error") == NEEDS_OWNER and asked == [])
+                got = post({"path": where}, owner, host=f"gpu-box:{port}")
+                ctx.check(f"a request naming another host: refused and nothing asked, got {got[0]} {asked}",
+                          got[0] == 403 and asked == [])
+                bad = [post(b, owner)[0] for b in ({"path": where, "app": "calc.exe"}, {"path": 7}, {}, [where])]
+                ctx.check(f"a body that is not exactly {{path: text}}: 422 and nothing asked, got {bad} {asked}",
+                          bad == [422] * 4 and asked == [])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+    finally:
+        reveal.reveal = saved
+
+
+PATH_CASES = {  # (the harness's os word, the row's text, the full paths it holds)
+    "win backslashes, the full stop after it is not the path's": ("windows", "Wrote C:\\work\\out\\report.md.", ["C:\\work\\out\\report.md"]),
+    "win forward slashes, two on a line": ("windows", "see D:/work/a.txt, then e:\\x\\y", ["D:/work/a.txt", "e:\\x\\y"]),
+    "win inline code holds spaces": ("windows", "the file `C:\\My Files\\a b.md` is ready", ["C:\\My Files\\a b.md"]),
+    "win in brackets and quotes": ("windows", "(C:\\a\\b) and \"C:\\Program Files\\Halo\"", ["C:\\a\\b", "C:\\Program Files\\Halo"]),
+    "win: a drive alone, a url, a word with a colon, a posix path": ("windows", "C:\\ and C: file:///C:/x/y abc:/q /srv/work/x", []),
+    "posix home path, the full stop is not the path's": ("linux", "saved to /srv/work/out/report.md.", ["/srv/work/out/report.md"]),
+    "posix: one part only, a url, relative paths, a network path": ("darwin", "/tmp https://example.com/a/b a/b/c ../x/y ./x/y //gpu-box/share/x", []),
+    "posix tilde": ("linux", "open ~/notes/a.md or ~ or ~x/y", ["~/notes/a.md"]),
+    "posix inline code with spaces, in brackets": ("darwin", "`/srv/work/My Docs/a.md` (/var/log/x.log)", ["/srv/work/My Docs/a.md", "/var/log/x.log"]),
+    "posix: a drive path is not one here": ("linux", "C:\\a\\b and D:/x/y", []),
+    "a path cut by the row's ellipsis is no full path": ("linux", "reads /srv/work/very/lo\u2026", []),
+    "an unknown harness: no paths": ("", "C:\\a\\b /srv/work/x", []),
+    "a path on a line of its own": ("linux", "done:\n/etc/halo/x.conf\nnext", ["/etc/halo/x.conf"]),
+}
+
+PATH_JS = """
+const m = await import(%s);
+const out = {};
+for (const [name, [os, text]] of Object.entries(%s)) {
+  const parts = m.pathParts(text, m.pathOs(os));
+  out[name] = {joined: parts.map((p) => p.text).join("") === text, paths: parts.filter((p) => p.path).map((p) => p.path),
+               same: parts.filter((p) => p.path).every((p) => p.text === p.path)};
+}
+out.os = ["windows", "linux", "darwin", "freebsd", "", null].map((w) => m.pathOs(w));
+console.log(JSON.stringify(out));
+"""
+
+
+@test
+def test_the_feeds_full_paths_are_found_by_the_harness_platform(ctx: Ctx):
+    """3.6.0.36, point 4: lib/fullPaths.ts finds the full paths in a row's text (a drive path on a Windows harness; on
+    macOS or Linux a path from / with at least two parts, or ~/...), and the parts joined are the text again."""
+    import json
+    from tests.helpers import node_ts
+    src = REPO / "halo_harness" / "studio" / "ui" / "src" / "lib" / "fullPaths.ts"
+    if not src.is_file():
+        ctx.check("lib/fullPaths.ts is there", False)
+        return
+    got = node_ts.run(PATH_JS % (json.dumps(src.resolve().as_uri()), json.dumps({k: v[:2] for k, v in PATH_CASES.items()}))) or {}
+    if not got:
+        raise SkipTest("no node that runs .ts")
+    ctx.check(f"the harness's os word: windows, then posix for the others, none when unknown, got {got.get('os')}",
+              got.get("os") == ["windows", "posix", "posix", "posix", None, None])
+    for name, (_os, _text, want) in PATH_CASES.items():
+        g = got.get(name) or {}
+        ctx.check(f"{name}: the paths {want}, got {g.get('paths')}", g.get("paths") == want)
+        ctx.check(f"{name}: the parts joined are the text again, each path drawn as written", g.get("joined") is True and g.get("same") is True)
 
 
 if __name__ == "__main__":

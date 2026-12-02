@@ -90,6 +90,8 @@ yourself.
 - **Attention can say two agents are both editing a file when the first one's session has ended**: an edit counts
   for 15 minutes across sessions.
 - **A model picked in Studio switches the session's model** in tests with stand-ins; no real run of it is recorded.
+- **A path clicked in Session's Feed opens its folder on the machine that runs Studio**, not on the one you sit at:
+  reach that Studio from another machine and the file manager opens there.
 - **On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
   Session showed that session and its worker. Look in Session for a Claude Code session.
 

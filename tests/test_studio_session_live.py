@@ -27,6 +27,7 @@ mid-work) plus three extra agents and scripted feed frames
 10. (3.6.0.17 N2) a running `!` command's row carries its own Stop; a model's tool row none.
 11. (3.6.0.23 PV) the objective and the plan chip in the Feed's title bar, the Feed's head unmoved; the plan's list
     opens on a click (the one move), the fold kept across a reload.
+12. (3.6.0.36, point 4) a full path in a row is a control: a click asks Studio to open its folder (a stand-in here).
 Run: python -m tests.test_studio_session_live
 """
 from __future__ import annotations
@@ -418,6 +419,32 @@ def test_the_committed_gifs_loop_at_1500x900_under_3mb(ctx: Ctx):
     for name in ("studio-session.png", "studio-session-live.png"):
         path = REPO / "docs" / "media" / name
         ctx.check(f"docs/media/{name}: a PNG under 1 MB", path.is_file() and path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and path.stat().st_size < 1024 * 1024)
+
+
+@test
+def test_a_full_path_in_a_row_opens_its_folder_on_a_click(ctx: Ctx):
+    """3.6.0.36, point 4 (the owner: "when halo gives a full path of a deliverable or file, can it launch the file
+    explorer when clicked and go to the folder that hosts that file?"); the file manager is a stand-in (nothing opens)."""
+    r, got = _driver("paths")
+    _ran(ctx, r, got)
+    want = got.get("want_paths") or ["?"]
+    ctx.check(f"the text row's full paths, plain and in inline code, are controls, got {got.get('text_paths')}", got.get("text_paths") == want)
+    ctx.check(f"the row's text is what was said, character for character, got {got.get('text_before')!r}",
+              got.get("text_before") == got.get("said") and got.get("text_after") == got.get("said"))
+    ctx.check(f"a drag over a path selects it and asks nothing, got {got.get('drag_selected')!r} {got.get('drag_asked')}",
+              bool(got.get("drag_selected")) and got.get("drag_asked") == [])
+    ctx.check(f"a click asks Studio to show that path, once, and does not choose the row, got {got.get('click_asked')} "
+              f"{got.get('row_chosen')!r}", got.get("click_asked") == want[:1] and not got.get("row_chosen"))
+    ctx.check(f"a path Studio could not show says why under it, got {got.get('why')!r} {got.get('why_shown')!r}",
+              got.get("why") == got.get("not_here") and got.get("not_here") in str(got.get("why_shown")))
+    tp = got.get("tool_paths") or []
+    ctx.check(f"a tool row's target and result carry the path as a control, got {tp}",
+              [p[1] for p in tp] == [want[0], want[0]] and "slv-target" in tp[0][0] and "slv-result" in tp[1][0])
+    ctx.check(f"a click on the target asks for it and does not open the tool row, got {got.get('tool_asked')} {got.get('tool_opened')!r}",
+              (got.get("tool_asked") or [])[2:] == want[:1] and not got.get("tool_opened"))
+    src = (REPO / "halo_harness" / "studio" / "ui" / "src" / "routes" / "session" / "PathText.tsx").read_text(encoding="utf-8")
+    ctx.check("a row of another machine's harness (a peer) gets no control: only a local harness's rows are read",
+              "h?.local ? pathOs(h.os) : null" in src)
 
 
 if __name__ == "__main__":

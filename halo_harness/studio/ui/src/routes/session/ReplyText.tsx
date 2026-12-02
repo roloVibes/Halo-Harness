@@ -6,6 +6,7 @@
 import { useRef } from "react";
 import { CopyButton } from "../../lib/ui";
 import { segments, type Code } from "../../lib/copyText";
+import { PathText } from "./PathText";
 
 export const REPLY_TITLE = "Copy: this reply as the agent wrote it, onto the clipboard (nothing is written anywhere else)";
 const CODE_TITLE = "Copy: this block's code only, its indentation kept, onto the clipboard (nothing is written anywhere else)";
@@ -30,13 +31,16 @@ function edge(t: string, before: boolean, after: boolean): string {
   return after ? s.replace(/\r?\n$/, "") : s;
 }
 
-type Props = { text: string; className: string; testid: string; kind?: string; typing?: boolean };
+/** 3.6.0.36: `k` (the Session Feed's row key) makes each full path of the prose, inline code included, a control that
+ *  opens its folder (PathText.tsx); the Prompt panel's feed passes none. */
+type Props = { text: string; className: string; testid: string; kind?: string; typing?: boolean; k?: string };
 
-export function ReplyText({ text, className, testid, kind, typing }: Props) {
+export function ReplyText({ text, className, testid, kind, typing, k }: Props) {
   const segs = segments(text);
+  const prose = (t: string, i: number) => (k ? <PathText key={i} text={t} k={k} /> : t);
   return (
     <div className={className} data-testid={testid} data-kind={kind} data-typing={typing || undefined} data-reply="">
-      {segs.map((s, i) => (s.code ? <Block key={i} s={s} /> : edge(s.text, i > 0, i < segs.length - 1)))}
+      {segs.map((s, i) => (s.code ? <Block key={i} s={s} /> : prose(edge(s.text, i > 0, i < segs.length - 1), i)))}
     </div>
   );
 }

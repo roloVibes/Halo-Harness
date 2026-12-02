@@ -24,7 +24,9 @@ Feed's head has no Steer button (3.6.0.36): a row's **steer ▸**, `s` on a row 
 You choose it by:
 
 - **clicking a row** in the column (its time, kind or text; the tag still
-  pins, a tool row that opens still opens, an ask's keys still answer);
+  pins, a tool row that opens still opens, an ask's keys still answer, a
+  full path opens its folder on the machine that runs Studio:
+  [Session](STUDIO-sections.md#session));
 - **clicking a node** on the map;
 - **`s`** on a focused row (the row becomes the target and the field gets
   the keyboard);

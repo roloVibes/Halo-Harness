@@ -33,7 +33,7 @@ export function TalkBody({ l }: { l: LiveLine }) {
   return (
     <div className={back ? "slv-talk slv-out" : "slv-talk"} data-why={l.talk.why} data-state={back ? "done" : undefined} data-testid="live-talk">
       <TalkHead l={l} />
-      <Clamp text={l.text + cut} lines={FEED_LINES} whole={whole} className="slv-talk-text" testid="live-talk-text" />
+      <Clamp text={l.text + cut} lines={FEED_LINES} whole={whole} className="slv-talk-text" testid="live-talk-text" k={l.key} />
     </div>
   );
 }

@@ -90,6 +90,8 @@ from .roles_api import ROUTES as _ROLES_ROUTES  # noqa: E402  (3.0.7.0 R2: gym, 
 ROUTES[len(ROUTES):] = _ROLES_ROUTES
 from .doctor_config_api import ROUTES as _DOCTOR_CONFIG_ROUTES  # noqa: E402  (3.1.1.0 R2: doctor/config)
 ROUTES[len(ROUTES):] = _DOCTOR_CONFIG_ROUTES
+from .files_api import ROUTES as _FILES_ROUTES  # noqa: E402  (3.6.0.36: files/reveal, a clicked path's folder)
+ROUTES[len(ROUTES):] = _FILES_ROUTES
 
 _PREFIXES = (("media", "halo_harness.studio.media_api", "dispatch_media"),
              ("sessions", "halo_harness.studio.sessions_api", "dispatch_sessions"),

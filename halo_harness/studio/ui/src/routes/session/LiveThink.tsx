@@ -10,6 +10,7 @@ import type { LiveLine } from "../shared/liveFeed";
 import { ledWords, thoughtTook } from "../shared/liveThink";
 import { askWhy } from "./Why";
 import { useFullOutput } from "./feedView";
+import { PathText } from "./PathText";
 
 /** 3.6.0.36 (the owner: "i want a few more lines before being cut off"): a thought or a talk in the Session Feed shows
  *  eight lines before "show all" (the Agents inspector's Clamp keeps its four). */
@@ -17,7 +18,7 @@ export const FEED_LINES = 8;
 
 /** Text clamped to `lines` lines with show all / show less when it overflows; `caret` while it grows. 3.6.0.36: `whole`
  *  (the Feed's Full output) draws it whole with no control. */
-export function Clamp({ text, caret = false, lines = 4, whole = false, className = "", testid }: { text: string; caret?: boolean; lines?: number; whole?: boolean; className?: string; testid?: string }) {
+export function Clamp({ text, caret = false, lines = 4, whole = false, className = "", testid, k }: { text: string; caret?: boolean; lines?: number; whole?: boolean; className?: string; testid?: string; k?: string }) {
   const [all, setAll] = useState(false);
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -29,7 +30,7 @@ export function Clamp({ text, caret = false, lines = 4, whole = false, className
   return (
     <div className={"slv-clamp " + className} data-open={open || undefined}>
       <div ref={box} className="slv-clamp-text" style={open ? undefined : { WebkitLineClamp: lines }} data-testid={testid} data-typing={caret || undefined}>
-        {text}
+        {k ? <PathText text={text} k={k} /> : text}
       </div>
       {!whole && (over || all) && (
         <button type="button" className="og-link mono slv-more" data-testid="live-show-all" aria-expanded={all} onClick={() => setAll(!all)}>
@@ -59,7 +60,7 @@ export function ThinkBody({ l, live, led, ledN = 0 }: { l: LiveLine; live: boole
   const whole = useFullOutput();
   return (
     <div className="slv-think" data-done={l.done || undefined}>
-      <Clamp text={l.text} caret={l.tid ? !l.done : live} lines={FEED_LINES} whole={whole} className="slv-think-text" testid="live-think-text" />
+      <Clamp text={l.text} caret={l.tid ? !l.done : live} lines={FEED_LINES} whole={whole} className="slv-think-text" testid="live-think-text" k={l.key} />
       {(took || words) && (
         <div className="slv-think-foot mono">
           {took && <span className="slv-think-took" data-testid="live-think-took">{took}</span>}
@@ -85,7 +86,7 @@ export function WhyThought({ l, thought, extra }: { l: LiveLine; thought: LiveLi
         <button type="button" className="og-link mono" onClick={() => void askWhy(l)} title="Why this answer? What the model saw for this turn (the Inspector shows it)">what the model saw</button>
         {extra}
       </div>
-      <Clamp text={thought.text} lines={FEED_LINES} whole={whole} className="slv-think-text" />
+      <Clamp text={thought.text} lines={FEED_LINES} whole={whole} className="slv-think-text" k={thought.key} />
     </div>
   );
 }

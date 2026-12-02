@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { short } from "../orchestra/format";
 import type { LiveLine } from "../shared/liveFeed";
 import { useFullOutput } from "./feedView";
+import { PathText } from "./PathText";
 
 export const OUT_CHARS = 1800;
 
@@ -22,7 +23,7 @@ export function OutBlock({ l }: { l: LiveLine }) {
   return (
     <div className="slv-out" data-state={l.state} data-whole={whole || undefined}>
       <div className="slv-out-head mono">{l.state === "done" ? "DONE · ITS LAST WORDS" : "HANDS BACK"}</div>
-      <div ref={box} className="slv-out-text" data-reply="">{whole ? l.text : short(l.text, OUT_CHARS)}</div>
+      <div ref={box} className="slv-out-text" data-reply=""><PathText text={whole ? l.text : short(l.text, OUT_CHARS)} k={l.key} /></div>
       {!full && (over || all) && (
         <button type="button" className="og-link mono slv-more" data-testid="live-show-all" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? "show less" : "show all"}

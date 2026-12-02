@@ -30,6 +30,7 @@ import { patchPanel } from "../../lib/workspace/persist";
 import type { LiveKind, LiveLine } from "../shared/liveFeed";
 import { ThinkBody } from "./LiveThink";
 import { OutBlock } from "./LiveOut";
+import { PathText } from "./PathText";
 import { useFullOutput } from "./feedView";
 import { TalkBody } from "./LiveTalk";
 import { ToolRow } from "./LiveTool";
@@ -131,7 +132,7 @@ type BodyProps = { l: LiveLine; live: boolean; name: string; led?: LiveLine; led
 
 function Body({ l, live, name, led, ledN }: BodyProps) {
   const full = useFullOutput(); // 3.6.0.36: the head's Full output: every row whole
-  const cut = (t: string, n: number) => (full ? t : short(t, n));
+  const cut = (t: string, n: number) => <PathText text={full ? t : short(t, n)} k={l.key} />; // 3.6.0.36: its full paths open their folder
   switch (l.kind) {
     case "thinking":
       return <ThinkBody l={l} live={live} led={led} ledN={ledN} />;
@@ -155,9 +156,9 @@ function Body({ l, live, name, led, ledN }: BodyProps) {
     case "error":
       return <div className="slv-state mono" data-state={l.state || (l.kind === "error" ? "failed" : "")}>{cut(l.text, 260)}</div>;
     case "text":
-      return <ReplyText text={l.text} className="slv-text" testid="session-live-text" kind={l.kind} typing={live} />;
+      return <ReplyText text={l.text} className="slv-text" testid="session-live-text" kind={l.kind} typing={live} k={l.key} />;
     default:
-      return <div className="slv-text" data-kind={l.kind} data-typing={live || undefined}>{l.text}</div>;
+      return <div className="slv-text" data-kind={l.kind} data-typing={live || undefined}><PathText text={l.text} k={l.key} /></div>;
   }
 }
 
