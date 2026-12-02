@@ -183,8 +183,11 @@ def folder_line() -> "list[str]":
 def _detect_now() -> None:
     from halo_harness.config.paths import background_net_disabled
     from halo_harness.providers.local_models import detection_summary_lines
+    from halo_harness.providers.ollama_guard import NOT_SET_UP_SETUP, local_opted_in
     if background_net_disabled():
         lines = ["Ollama, local servers and the GPU were not probed (no network in this run)."]
+    elif not local_opted_in():  # 3.6.0.36: nobody chose local model servers, so nothing is looked for
+        lines = [NOT_SET_UP_SETUP]
     else:
         try:
             lines = detection_summary_lines()

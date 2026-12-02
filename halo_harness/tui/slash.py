@@ -957,7 +957,8 @@ def _ollama_analyses(args: str) -> list:
     if "--host" in tokens:
         idx = tokens.index("--host")
         host_filter = tokens[idx + 1] if idx + 1 < len(tokens) else None
-    hosts = resolve_ollama_hosts()
+    from halo_harness.providers.ollama_guard import not_chosen
+    hosts = [h for h in resolve_ollama_hosts() if not not_chosen(h)]  # 3.6.0.36: never the made-up host, unchosen
     if host_filter:
         hosts = [h for h in hosts if h.name.lower() == host_filter.lower()]
     elif names:

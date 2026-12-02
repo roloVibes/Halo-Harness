@@ -51,8 +51,11 @@ framing: "the PC's Ollama serves the LAN, but the Mac has its own Ollama
 models that are NOT shared on the network" -- this command tunes THIS
 machine on its own terms, never the LAN one).
 
-**You should see**: a reachability line for the default host
-(`http://127.0.0.1:11434` unless `OLLAMA_HOST` says otherwise), the Ollama
+With no `ollama.hosts` entry and no `OLLAMA_HOST` it says that no Ollama
+host is set up: run `halo ollama discover --add` first (3.6.0.36).
+
+**You should see**: a reachability line for the host you added
+(`http://127.0.0.1:11434` for this Mac's own Ollama), the Ollama
 version, loaded-model count, and a per-OS tuning checklist as plain
 sentences -- `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`,
 `OLLAMA_CONTEXT_LENGTH`, keep-alive, and a line about the Ollama menu-bar
@@ -79,7 +82,7 @@ whether you've ever used the Ollama menu-bar app's own settings UI.
 halo local
 ```
 
-**You should see**: a merged list with a `Ollama (default)` group showing
+**You should see**: a merged list with an `Ollama (...)` group (the host you added) showing
 `qwen2.5:7b` (or whatever you've pulled), and a `Hugging Face Hub cache`
 group -- empty unless you've already used `hf download`/LM Studio/mlx_lm
 on this Mac before.

@@ -100,7 +100,9 @@ as a manual entry instead. Overridable for tests (or an unusual setup)
 by `huggingface.local_probe_ports` (a config.json int list) or
 `HF_LOCAL_PROBE_PORTS` (a comma-separated env var, wins when both are
 set); honours `BRIDGE_TEST_NO_BACKGROUND_NET` like every other background
-probe in this codebase. A manual entry is never probed in the background
+probe in this codebase. 3.6.0.36: the model lists run it only when you chose local model servers (an
+`ollama.hosts` or `huggingface.local_servers` entry, `OLLAMA_HOST`, or one of those port lists); otherwise
+Halo looks for no local server by itself. A manual entry is never probed in the background
 -- only on demand, via `/local refresh` -- using this SAME `GET /v1/
 models` call with its own `api_key` as the bearer. Most of these servers
 fix their context length at launch time rather than per request (research
@@ -152,7 +154,7 @@ style folder (`config.json` beside `*.safetensors`), each become one row.
 or `halo local [--refresh]` (CLI) merge THREE sources into one list, in
 this order, with a group label per source/host: each configured Ollama
 host's catalog (round 3's analysis, loaded-now and fit included), running
-Hugging Face local servers (auto-detected, always; manual entries too,
+Hugging Face local servers (auto-detected once chosen, see above; manual entries too,
 but only probed for real on `/local refresh` -- a bare open shows them as
 "configured, not probed yet"), and the Hugging Face Hub cache. Columns:
 size, quant (Ollama only -- not reported by `/v1/models` or derivable from

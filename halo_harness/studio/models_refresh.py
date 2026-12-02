@@ -130,7 +130,10 @@ def jobs_for(state_dir, env, local: bool = True) -> list:
         elif detected:
             out.append((label_for(provider), provider, f"a key is here but the provider is off: halo providers enable {provider}"))
     from halo_harness.providers.ollama import resolve_ollama_hosts
+    from halo_harness.providers.ollama_guard import not_chosen
     for host in resolve_ollama_hosts(env) if local else ():
+        if not_chosen(host, env):  # 3.6.0.36: the made-up host while nobody chose local servers is not asked
+            continue
         out.append((f"Ollama ({host.name})", "ollama", _ollama(host)))
     return out
 

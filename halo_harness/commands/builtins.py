@@ -642,14 +642,15 @@ def _cmd_ollama(args: str, facade: HeadlessFacade) -> str:
     from halo_harness.providers.ollama_panel import analyze_host, format_host_analysis
     force = "--refresh" in tokens
     names = [t for t in tokens if t != "--refresh"]
-    hosts = resolve_ollama_hosts()
+    from halo_harness.providers.ollama_guard import NOT_SET_UP_OLLAMA, not_chosen
+    hosts = [h for h in resolve_ollama_hosts() if not not_chosen(h)]  # 3.6.0.36: never the made-up host, unchosen
     if names:
         wanted = {n.lower() for n in names}
         hosts = [h for h in hosts if h.name.lower() in wanted]
         if not hosts:
             return f"/ollama: no configured host matching {', '.join(names)!r}"
     if not hosts:
-        return "No Ollama hosts configured."
+        return NOT_SET_UP_OLLAMA
     return "\n\n".join(format_host_analysis(analyze_host(h, force=force)) for h in hosts)
 
 

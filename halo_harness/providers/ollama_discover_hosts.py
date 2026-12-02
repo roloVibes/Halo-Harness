@@ -97,8 +97,12 @@ def add_hosts(found: "Iterable[Found]", names: "Optional[Iterable[str]]" = None,
 
 def found_not_added(env=None, *, force: bool = False) -> "list[Found]":
     """The local servers the 60 s discovery cache knows that are not
-    `ollama.hosts` entries yet (never raises)."""
+    `ollama.hosts` entries yet (never raises). 3.6.0.36: none, and nothing
+    looked at, while nobody chose local model servers."""
+    from halo_harness.providers.ollama_guard import local_opted_in
     try:
+        if not local_opted_in(env):
+            return []
         return [r for r in discover_local_cached(env=env, force=force) if not r.configured]
     except Exception:
         return []
@@ -112,8 +116,11 @@ def found_not_added_lines(env=None, *, force: bool = False) -> "list[str]":
 def local_summary_lines(env=None, *, force: bool = False) -> "list[str]":
     """One line per local Ollama found, for the wizard's detection
     summary: "Ollama at 127.0.0.1:11434: 3 models" / "...: 1 model, not
-    added"."""
+    added". 3.6.0.36: none while nobody chose local model servers."""
+    from halo_harness.providers.ollama_guard import local_opted_in
     try:
+        if not local_opted_in(env):
+            return []
         rows = discover_local_cached(env=env, force=force)
     except Exception:
         return []

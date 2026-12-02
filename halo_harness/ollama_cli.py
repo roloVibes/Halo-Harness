@@ -55,7 +55,8 @@ def cmd_ollama(argv: list) -> int:
                          help="bypass the short-TTL catalog cache and re-read /api/tags+/api/show now")
     args = parser.parse_args(argv)
 
-    hosts = resolve_ollama_hosts()
+    from halo_harness.providers.ollama_guard import NOT_SET_UP_OLLAMA, not_chosen
+    hosts = [h for h in resolve_ollama_hosts() if not not_chosen(h)]  # 3.6.0.36: never the made-up host, unchosen
     if args.host:
         hosts = [h for h in hosts if h.name.lower() == args.host.lower()]
         if not hosts:
@@ -63,7 +64,7 @@ def cmd_ollama(argv: list) -> int:
                   f"~/.halo/config.json, or docs/MODELS.md's Ollama section)", file=sys.stderr)
             return 1
     if not hosts:
-        print("No Ollama hosts configured.", file=sys.stderr)
+        print(NOT_SET_UP_OLLAMA)
         return 0
     for i, host in enumerate(hosts):
         if i:
@@ -203,7 +204,8 @@ def cmd_ollama_doctor(argv: list) -> int:
     parser.add_argument("--host", default=None, help="only this configured host (by name), not every one")
     args = parser.parse_args(argv)
 
-    hosts = resolve_ollama_hosts()
+    from halo_harness.providers.ollama_guard import NOT_SET_UP_OLLAMA, not_chosen
+    hosts = [h for h in resolve_ollama_hosts() if not not_chosen(h)]  # 3.6.0.36: never the made-up host, unchosen
     if args.host:
         hosts = [h for h in hosts if h.name.lower() == args.host.lower()]
         if not hosts:
@@ -211,7 +213,7 @@ def cmd_ollama_doctor(argv: list) -> int:
                   f"~/.halo/config.json)", file=sys.stderr)
             return 1
     if not hosts:
-        print("No Ollama hosts configured.", file=sys.stderr)
+        print(NOT_SET_UP_OLLAMA)
         return 0
     for i, host in enumerate(hosts):
         if i:

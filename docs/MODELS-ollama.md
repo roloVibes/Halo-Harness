@@ -32,7 +32,11 @@ num_parallel_hint, api_key}`. With no entries configured at all, Halo
 synthesizes exactly one default host from `OLLAMA_HOST` (Ollama's own env
 var; a bare `host:port` is normalized to a full URL) falling back to
 `127.0.0.1:11434`, picking up an ambient `OLLAMA_API_KEY` for that one
-host's `api_key` too (Ollama Cloud). Every non-loopback host is treated as
+host's `api_key` too (Ollama Cloud). That made-up host serves a turn on an
+`ol:` model you name; nothing else reads it by itself (the model lists,
+Setup, `halo doctor`, `halo ollama`, the refresh) until you chose local
+model servers: an `ollama.hosts` or `huggingface.local_servers` entry,
+`OLLAMA_HOST`, or a probe port list (3.6.0.36). Every non-loopback host is treated as
 unauthenticated by definition unless its own `api_key` is set -- Ollama
 itself has no auth mechanism at all; a reverse-proxy/bearer setup on a LAN
 host is the user's own responsibility, never assumed.
@@ -226,7 +230,9 @@ assumed since Ollama exposes no per-model KV-quant field), not
 independently re-derived this round; the panel's own help text repeats
 this origin note. `halo doctor` gains a lightweight one-line-per-host
 Ollama section (reachable, version, loaded count only -- never the full
-per-model `/api/show` fan-out the richer panel does).
+per-model `/api/show` fan-out the richer panel does). With nothing set up
+it is one `[OK]` row: "Ollama: not set up. Halo looks for local model
+servers only after you add one (halo init, or Setup in Studio)." (3.6.0.36).
 
 **Host setup checklist (`halo ollama doctor [--host NAME]`, round 5b part
 2)**: the SAME per-host analysis above, plus the documented host-tuning

@@ -58,7 +58,15 @@ def _cmd_default(argv: list) -> int:
                          help="bypass the Ollama catalog's short-TTL cache and probe every configured "
                               "huggingface.local_servers entry (skipped otherwise -- see docs/MODELS.md)")
     args = parser.parse_args(argv)
-    print(format_local_view(build_local_view(refresh=args.refresh)))
+    from halo_harness.providers.ollama_guard import NOT_SET_UP_LOCAL, local_opted_in
+    rows = build_local_view(refresh=args.refresh)
+    if not local_opted_in():  # 3.6.0.36: nothing was looked for; the folders on disk still show
+        if rows:
+            print(format_local_view(rows))
+            print()
+        print(NOT_SET_UP_LOCAL)
+        return 0
+    print(format_local_view(rows))
     # Halo 3.2.3.0 R2: an Ollama on this machine that is not an ollama.hosts entry yet
     from halo_harness.providers.ollama_discover_hosts import found_not_added_lines
     found = found_not_added_lines(force=args.refresh)

@@ -109,7 +109,9 @@ written); a token-only save keeps the host already set.
 **Local models**: the model folders (`huggingface.model_dirs`: type a path and Add folder, Remove; the same
 as `/local add` / `/local forget`), the runtime `halo local serve` prefers (`huggingface.preferred_runtime`:
 `llama-server` or `mlx_lm`), and what is on this machine now (the wizard's detection lines plus how many
-models the folders hold), read again after every save.
+models the folders hold), read again after every save. Until you chose local model servers (an Ollama host or a
+local server under Providers, `OLLAMA_HOST`, or a probe port list) Halo looks for none and the lines say so
+(3.6.0.36).
 
 **The key rule.** A key travels from the browser to Studio once, in the body of one request over
 loopback with Studio's token; Studio writes it to the env file and does not send it back: Setup's answers, lines

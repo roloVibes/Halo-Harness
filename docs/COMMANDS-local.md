@@ -105,13 +105,12 @@ each configured Ollama host's own catalog (same analysis `halo ollama`
 shows), running Hugging Face local servers (auto-detected on the default
 ports plus any configured `huggingface.local_servers` entry), and the
 Hugging Face Hub cache (models on disk, from `hf download`, not
-necessarily being served by anything right now). Bare `halo local` never
-probes a MANUAL Hugging Face local-server entry over the network (shown
-as "configured, not probed yet" instead) -- `--refresh` additionally
-probes every one of those, and bypasses the Ollama catalog's own short
-TTL cache; auto-detected servers are probed either way (background-probe-
-gated, same `BRIDGE_TEST_NO_BACKGROUND_NET` seam every other probe in this
-codebase honours). Round 5c adds a fourth source to that merged list:
+necessarily being served by anything right now). Bare `halo local` never probes a MANUAL Hugging Face
+local-server entry over the network (shown as "configured, not probed yet" instead) -- `--refresh` additionally
+probes every one of those, and bypasses the Ollama catalog's own short TTL cache; auto-detected servers are
+probed either way (never under `BRIDGE_TEST_NO_BACKGROUND_NET`), only once you chose local model servers
+(3.6.0.36: an `ollama.hosts` or `huggingface.local_servers` entry, `OLLAMA_HOST`, or a probe port list); with
+none, one closing line says so and names `halo ollama discover`. Round 5c adds a fourth source to that merged list:
 every `.gguf` file/safetensors or MLX folder found under `huggingface.
 model_dirs` (`/local add`/`forget` manage that list, below), each row
 carrying its format, size, and -- read from the file itself -- trained

@@ -265,8 +265,9 @@ def build_local_view(*, refresh: bool = False, env: Optional[dict] = None, state
     probe every configured manual `huggingface.local_servers` entry (bare
     `/local` skips both -- the Ollama catalog's own short TTL cache
     answers instantly, and a manual entry shows "configured, not probed"
-    instead of a live reachable/model list). Auto-detection always runs
-    (gated only by `BRIDGE_TEST_NO_BACKGROUND_NET`, never by `refresh`).
+    instead of a live reachable/model list). Auto-detection runs only when
+    the person chose local model servers (`ollama_guard.local_opted_in`, 3.6.0.36;
+    and never under `BRIDGE_TEST_NO_BACKGROUND_NET`), never by `refresh`.
     3.3.0.0 R3 `cached`: no probe at all -- each Ollama host's rows come from
     the catalog its last read cached, the auto-detected servers from the last
     detection (providers/local_models_cached.py); a page read opens no
@@ -277,8 +278,8 @@ def build_local_view(*, refresh: bool = False, env: Optional[dict] = None, state
     rows: "list[LocalModelRow]" = []
     from halo_harness.providers.ollama import resolve_ollama_hosts
     from halo_harness.providers import local_models_cached as cache
-    from halo_harness.providers.ollama_guard import skip_default
-    hosts = [h for h in resolve_ollama_hosts(env) if not skip_default(h)]  # 3.3.5.0 R3: the test flag's made-up host
+    from halo_harness.providers.ollama_guard import local_opted_in, skip_default
+    hosts = [h for h in resolve_ollama_hosts(env) if not skip_default(h, env)]  # 3.6.0.36: the made-up host, unchosen
     if cached:
         for host in hosts:
             rows.extend(cache.ollama_cached_rows(host, state_dir))
@@ -287,7 +288,8 @@ def build_local_view(*, refresh: bool = False, env: Optional[dict] = None, state
     from halo_harness.providers.huggingface import resolve_huggingface_local_servers
     from halo_harness.providers.huggingface_local_probe import auto_detect_local_servers, probe_manual_server
     refresh = refresh and not cached
-    detected = cache.cached_detected_servers() if cached else auto_detect_local_servers(env=env, force=refresh)
+    detected = cache.cached_detected_servers() if cached else (
+        auto_detect_local_servers(env=env, force=refresh) if local_opted_in(env) else [])  # 3.6.0.36: only when chosen
     for i, info in enumerate(detected):
         rows.extend(_hf_server_rows(info, reachable=True, addressable=(i == 0)))
     for server in resolve_huggingface_local_servers():

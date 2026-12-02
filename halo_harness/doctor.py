@@ -999,6 +999,9 @@ def _check_ollama_hosts() -> "list[tuple[str, str]]":
         hosts = resolve_ollama_hosts()
     except Exception as e:
         return [("ollama_hosts", f"{WARN} Ollama: could not resolve configured hosts ({type(e).__name__}: {e})")]
+    from halo_harness.providers.ollama_guard import NOT_SET_UP_DOCTOR, not_chosen
+    if any(not_chosen(h) for h in hosts):  # 3.6.0.36: only the made-up host, and nobody chose local servers
+        return [("ollama_hosts", f"{OK} {NOT_SET_UP_DOCTOR}")]
     entries: "list[tuple[str, str]]" = []
     for host in hosts:
         cid = f"ollama_host_{host.name}"
