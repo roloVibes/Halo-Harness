@@ -180,9 +180,9 @@
    session is open; the list hangs under the head. Cost's ended line holds Change session (.sco-change). */
 .slv-head { position: relative; }
 .slv-session { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.slv-session-words { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.slv-session-words { flex: 0 100 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .slv-session-words .spp-moved { display: inline; }
-.slv-session .chg-doors { flex: none; }
+.slv-session .chg-doors { flex: 0 1 auto; min-width: 0; } /* the chip gives way after the words, cut with "..." (whole in its hover) */
 /* PV after the first CI run: the objective and the chip in the Feed panel's title bar (one line, the bar's height kept) */
 .slv-bar-plan { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .slv-objective-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -194,5 +194,5 @@
 .slv-plan { flex: 1 1 100%; min-width: 0; }
 .slv-plan-objective { font-size: 12px; overflow-wrap: anywhere; margin-bottom: 4px; } /* the objective whole, wrapping */
 .chg-doors { display: inline-flex; align-items: center; gap: 6px; }
-.slv-others { min-width: calc(25ch + 18px); text-align: center; padding: 2px 8px; border-radius: 99px; /* fits "99 other sessions running" */ font-size: 12px; cursor: pointer; color: var(--text); background: var(--accent-soft); border: 1px solid var(--line); }
+.slv-others { width: calc(25ch + 18px); max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; padding: 2px 8px; border-radius: 99px; /* fits "99 other sessions running" */ font-size: 12px; cursor: pointer; color: var(--text); background: var(--accent-soft); border: 1px solid var(--line); }
 .sco-change { position: relative; display: flex; justify-content: center; width: min(560px, 100%); margin: 0 auto; }

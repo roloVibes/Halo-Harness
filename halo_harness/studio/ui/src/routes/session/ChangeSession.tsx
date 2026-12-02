@@ -67,7 +67,7 @@ export function ChangeSession({ rows, pick, testid, chip }: { rows: SessionRow[]
     <>
       <span className="chg-doors" ref={doors}>
         {chip !== undefined ? (
-          <button type="button" className="slv-others mono" onClick={() => setOpen(!open)} aria-expanded={open} data-testid={testid} data-on="">{chip}</button>
+          <button type="button" className="slv-others mono" onClick={() => setOpen(!open)} aria-expanded={open} data-testid={testid} data-on="" title={`${chip}: the list of sessions`}>{chip}</button>
         ) : (
           <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} disabled={!rows.length} aria-expanded={open} data-testid={testid}>
             {CHANGE_SESSION}
