@@ -292,8 +292,8 @@ def test_the_feed_head_is_one_row_with_follow_screenshot_and_export(ctx: Ctx):
     ctx.check(f"no LIVE word, got {got.get('kicker')}", got.get("kicker") == [])
     for k in ("row", "row_pinned"):
         row = got.get(k) or {}
-        ctx.check(f"{k}: one row, every part within 8 px of the head's top, the head at most 44 px high, got {row}",
-                  bool(row.get("tops")) and max(row["tops"]) <= 8 and row.get("height", 99) <= 44)
+        ctx.check(f"{k}: one row, every part within 12 px of the head's top (a second row starts 30 px down), the head at most "
+                  f"44 px high, got {row}", bool(row.get("tops")) and max(row["tops"]) <= 12 and row.get("height", 99) <= 44)
     w = got.get("words") or {}
     ctx.check(f"the session in words on that row: one line, cut with an ellipsis, the whole line in its hover, got {w}",
               w.get("nowrap") is True and w.get("ellipsis") is True and " · " in str(w.get("title")))
