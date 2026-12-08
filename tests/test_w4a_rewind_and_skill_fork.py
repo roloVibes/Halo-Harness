@@ -213,6 +213,83 @@ def test_bash_shadow_puts_back_a_tracked_clean_file_from_git(ctx: Ctx):
 
 
 @test
+def test_a_helpers_bash_in_its_worktree_never_lets_a_rewind_delete_mains_untracked_file(ctx: Ctx):
+    """3.6.0.37 (F3, data loss): a helper with its own worktree runs a Bash command. Its "before" was taken in the
+    worktree and its "after" in main's folder, so every untracked file of main's folder looked made by the command
+    and a later rewind deleted it. Driven through a real Session (the stand-in helper, its cwd the worktree) and
+    the terminal's own recorder (main's cwd)."""
+    from types import SimpleNamespace
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.loop import Session
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.providers.stream import ProviderCreds
+    from halo_harness.shadow import ShadowStore, drain_jobs
+    from halo_harness.tui.dispatch import _maybe_record_shadow_step
+    from tests.helpers.fake_home import build_fake_home
+    from tests.helpers.mock_openai import MockUpstream, SCENARIOS, ScriptedTurns
+
+    main = Path(tempfile.mkdtemp(prefix="f3-main-"))
+    for args in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"]):
+        subprocess.run(["git", *args], cwd=str(main), check=True)
+    (main / "README.md").write_text("hi\n", encoding="utf-8")
+    subprocess.run(["git", "add", "README.md"], cwd=str(main), check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=str(main), check=True)
+    worktree = Path(tempfile.mkdtemp(prefix="f3-wt-")) / "wt"
+    subprocess.run(["git", "worktree", "add", "-q", str(worktree)], cwd=str(main), check=True,
+                   capture_output=True)
+    mine = main / "my-notes.txt"
+    mine.write_text("the person's own untracked file", encoding="utf-8")
+
+    SCENARIOS["f3-wt-bash"] = ScriptedTurns([
+        [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+         {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function",
+          "function": {"name": "Bash", "arguments": json.dumps({"command": "echo hi > made.txt"})}}]}}]},
+         {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}],
+        [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+         {"choices": [{"index": 0, "delta": {"content": "done"}}]},
+         {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]])
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+    try:
+        os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+        os.environ["BRIDGE_OPENROUTER_BASE_URL"] = mock.base_url
+        model = "or:mock/f3-wt-bash"
+        helper = Session(
+            cwd=worktree, model_ref=parse_model_ref(model), model_profile=ModelProfile(),
+            creds=ProviderCreds(base_url=mock.base_url, api_key="k"),
+            state_dir=Path(tempfile.mkdtemp(prefix="f3-state-")), model_label=model,
+            session_context=SessionContext(cwd=worktree, model_label=model, bare=True),
+            openrouter_base_url=mock.base_url, max_turns=4,
+            permission_engine=PermissionEngine(mode="bypassPermissions", cwd=worktree), agents={}, routes={},
+        )
+        evs = list(helper.turn("make a file"))
+    finally:
+        mock.stop()
+        os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+        os.environ.pop("BRIDGE_TEST_HOME", None)
+    ready = next((e for e in evs if e.kind == "tool_use_ready" and e.data.get("id") == "call_1"), None)
+    result = next((e for e in evs if e.kind == "tool_result" and e.data.get("id") == "call_1"), None)
+    ctx.check("the helper's command ran in its worktree", (worktree / "made.txt").is_file() and result is not None)
+    if result is None or ready is None:
+        return
+    store_dir = Path(tempfile.mkdtemp(prefix="f3-shadow-"))
+    app = SimpleNamespace(controller=SimpleNamespace(shadow_dir=store_dir), cwd=main,
+                          _pending_tool_inputs={"call_1": ("Bash", ready.data["input"], None)})
+    _maybe_record_shadow_step(app, "call_1", bool(result.data.get("ok")), result.data.get("bash_shadow_before"),
+                              turn=result.turn, shadow=result.shadow)
+    drain_jobs(10.0)
+    store = ShadowStore(store_dir)
+    recorded = [p for s in store.steps for p in s.get("files") or []]
+    ctx.check(f"main's untracked file is not in the helper's step, got {recorded}",
+              not any(Path(p).name == "my-notes.txt" for p in recorded))
+    while store.undo() is not None:
+        pass
+    ctx.check("after undoing every step, main's untracked file is still there", mine.is_file())
+    ctx.check("and the file the helper's command made is deleted", not (worktree / "made.txt").exists())
+
+
+@test
 def test_f9_w6a_git_status_dirty_paths_from_a_subdirectory_resolves_correctly(ctx: Ctx):
     """finding 9 (W6a): `git status --porcelain` paths are relative to the
     REPO ROOT, never to `cwd` -- joining straight to `cwd` (the old code)

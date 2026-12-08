@@ -8059,6 +8059,7 @@ class Session:
                     # (`_finalize_tool_result`), never through the log.
                     from halo_harness.shadow import git_status_dirty_paths
                     item["_bash_shadow_before"] = git_status_dirty_paths(self.cwd)
+                    item["_shadow"] = {"cwd": str(self.cwd)}  # 3.6.0.37 F3: the "after" is taken in the same folder
                 else:  # 3.6.0.37 P1: a Write/Edit/NotebookEdit target's bytes from BEFORE the call, same place
                     from halo_harness.shadow_record import capture_before
                     item["_shadow"] = capture_before(name, item["input"])

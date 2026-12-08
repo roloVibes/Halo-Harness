@@ -110,23 +110,25 @@ def _maybe_record_shadow_step(app, tool_id, ok: bool, bash_shadow_before=None, t
         return
     name, input_data = info[0], info[1]
     if name == "Bash":
-        _maybe_record_bash_shadow_step(app, name, input_data, ok, bash_shadow_before, turn)
+        _maybe_record_bash_shadow_step(app, name, input_data, ok, bash_shadow_before, turn,
+                                       cwd=(shadow or {}).get("cwd"))
         return
     from halo_harness.shadow_record import record_tool_step
     record_tool_step(app.controller, name, input_data, ok, shadow, turn=turn)
 
 
-def _maybe_record_bash_shadow_step(app, name, input_data, ok: bool, before, turn=None) -> None:
+def _maybe_record_bash_shadow_step(app, name, input_data, ok: bool, before, turn=None, cwd=None) -> None:
     if not ok or before is None:
         return
     from halo_harness.shadow import enqueue_job
-    enqueue_job(lambda: _bash_shadow_after_worker(app, before, turn))  # finding 69: the shared FIFO worker
+    enqueue_job(lambda: _bash_shadow_after_worker(app, before, turn, cwd))  # finding 69: the shared FIFO worker
 
 
-def _bash_shadow_after_worker(app, before: dict, turn=None) -> None:
-    """The Bash half, on the shadow worker: `shadow_record.record_bash_step` does the work."""
+def _bash_shadow_after_worker(app, before: dict, turn=None, cwd=None) -> None:
+    """The Bash half, on the shadow worker: `shadow_record.record_bash_step` does the work. `cwd` (3.6.0.37 F3):
+    the folder the command ran in, where its "before" was taken (a helper's worktree is not main's folder)."""
     from halo_harness.shadow_record import record_bash_step
-    record_bash_step(app.controller, app.cwd, before, turn=turn)
+    record_bash_step(app.controller, cwd or app.cwd, before, turn=turn)
 
 
 def _to_latest(app) -> None:
