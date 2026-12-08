@@ -91,8 +91,10 @@ class ChildResult:
 
 
 def split_task_result(content: str) -> "tuple[str, Optional[str]]":
-    """`(inner text, task_id)` from a `<task_result>`-wrapped hand-back."""
-    m = _TASK_HEAD.match(content or "")
+    """`(inner text, task_id)` from a `<task_result>`-wrapped hand-back (3.6.0.37 P5: without Halo's record line)."""
+    from halo_harness.outcomes.handback_line import strip
+    content = strip(content or "")
+    m = _TASK_HEAD.match(content)
     if not m:
         return (content or "").strip(), None
     inner = _TASK_TAIL.sub("", content[m.end():])

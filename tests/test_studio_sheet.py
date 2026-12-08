@@ -230,6 +230,9 @@ def test_last_said_keeps_naming_the_agent_read_at_the_click(ctx: Ctx):
     ctx.check(f"at the open: 'Last said by {name} at ...', got {first}", bool(first) and re.fullmatch(pat, first[0]) is not None)
     ctx.check(f"another row chosen: the same line, still naming {name}, got {then}", then[:1] == first[:1])
     ctx.check(f"ONE read of the tail at the click, got {d.get('tails')}", d.get("tails") == 1)
+    from tests.helpers.studio_sheet_steps import RECORD
+    ctx.check(f"3.6.0.37 P5: Halo's record of the helper under its words, once, got {d.get('record')}",
+              d.get("record") == [RECORD])
 
 
 if __name__ == "__main__":

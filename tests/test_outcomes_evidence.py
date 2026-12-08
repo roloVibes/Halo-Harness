@@ -167,6 +167,128 @@ def test_the_files_written_at_the_end_and_their_lines(ctx: Ctx):
                   and row["outcome"] == "done" and row["evidence"] == str(where))
 
 
+def _ev(**kw) -> dict:
+    return dict({"transcript": True, "tests": [], "written": [], "diff": {"files": [], "added": 0, "removed": 0}}, **kw)
+
+
+def _t(command, exit_, passed=None, failed=()):
+    return {"command": command, "exit": exit_, "passed": passed, "failed": list(failed), "tail": ""}
+
+
+@test
+def test_the_hand_back_line_says_what_halo_read_in_each_case(ctx: Ctx):
+    """3.6.0.37 P5: the one line Halo writes first inside a helper's <task_result>, from its evidence.json: test runs
+    (exit and counts as the command printed them) and files written; "not known" where the record says nothing."""
+    from halo_harness.outcomes.handback_line import LINE_CAP, NOT_KNOWN, line
+    cases = [
+        (_ev(tests=[_t("python -m pytest -q", 0, 12)], written=["src/a.py", "b.py"],
+             diff={"files": ["src/a.py", "b.py"], "added": 40, "removed": 3}), 1,
+         "[Halo's record: tests: `python -m pytest -q` exit 0, 12 passed · written: src/a.py, b.py (+40 -3)]"),
+        (_ev(tests=[_t("npm test", None)]), 1, "[Halo's record: tests: `npm test` exit not known · written: no file]"),
+        (_ev(), 1, "[Halo's record: tests: none run · written: no file]"),
+        (_ev(), 2, "[Halo's record over its 2 runs: tests: none run · written: no file]"),
+        (_ev(written=["a.py", "b.py"], diff={"files": ["a.py", "b.py"], "added": 0, "removed": 0}), 1,
+         "[Halo's record: tests: none run · written: a.py, b.py (line counts not known)]"),
+        (_ev(tests=[_t("pytest -q", 1, 3, ["test_a", "test_b"])]), 1,
+         "[Halo's record: tests: `pytest -q` exit 1, 3 passed, failing: test_a, test_b · written: no file]"),
+        (None, 1, NOT_KNOWN),
+        ({"transcript": False}, 1, NOT_KNOWN),
+    ]
+    for ev, runs, want in cases:
+        got = line(ev, runs=runs)
+        ctx.check(f"the line for {ev} (runs {runs}): want {want!r}, got {got!r}", got == want)
+    ctx.check("the not-known words", NOT_KNOWN == "[Halo's record: not known -- the record of its calls could not be read]")
+    long_cmd = "python -m pytest " + "tests/test_" + "x" * 120 + ".py"
+    many = _ev(tests=[_t(f"pytest t{i}", 0, i) for i in range(5)] + [_t(long_cmd, 0, 1)],
+               written=[f"f{i}.py" for i in range(5)], diff={"files": [], "added": 7, "removed": 1})
+    got = line(many)
+    want = ("[Halo's record: tests: `pytest t3` exit 0, 3 passed; `pytest t4` exit 0, 4 passed; `" + long_cmd[:87] + "...` exit 0, 1 passed and 3 more"
+            " · written: f0.py, f1.py, f2.py and 2 more (+7 -1)]")
+    ctx.check(f"three tests (the last ones), a command cut at 90, three files, then 'and N more': got {got!r}", got == want)
+    huge = _ev(tests=[_t("pytest", 1, 0, ["test_" + "y" * 300, "test_" + "z" * 300])])
+    got = line(huge)
+    ctx.check(f"capped at LINE_CAP ({LINE_CAP}) and still one closed line, got {len(got)}",
+              LINE_CAP == 600 and len(got) == LINE_CAP and got.endswith("...]") and "\n" not in got)
+    ctx.check("one line even when a failing name carries a line break",
+              "\n" not in line(_ev(tests=[_t("pytest", 1, 0, ["a\nb"])])))
+
+
+@test
+def test_programs_that_read_a_hand_back_read_it_without_halos_line(ctx: Ctx):
+    """3.6.0.37 P5 (C5-4): /review's split, a workflow step's unwrap and a map chain's hop read today's text byte for
+    byte; a workflow check "contains passed" never matches Halo's own words."""
+    from halo_harness.agent.subagent import _wrap_task_result
+    from halo_harness.crew.checks import check_expectation
+    from halo_harness.crew.map_run import hop_prompt
+    from halo_harness.crew.runner_session import unwrap
+    from halo_harness.outcomes.handback_line import strip
+    from halo_harness.review.agents import split_task_result
+    rec = "[Halo's record: tests: `pytest -q` exit 0, 12 passed · written: a.py (+4 -0)]"
+    body = "Fixed the basket.\n\nnotes"
+    old, new = _wrap_task_result(body, "abc123"), _wrap_task_result(body, "abc123", record=rec)
+    ctx.check(f"the line is the first line inside the tag, got {new!r}",
+              new == f'<task_result task_id="abc123">\n{rec}\n{body}\n</task_result>')
+    ctx.check("strip gives today's text back, byte for byte", strip(new) == old)
+    notice = f"[Background sub-agent 'w' finished (task_id=abc123)]\n{new}"
+    ctx.check("and inside a background notice", strip(notice) == f"[Background sub-agent 'w' finished (task_id=abc123)]\n{old}")
+    two = f"--- child 1/2 (task_id=a) ---\n{_wrap_task_result('x', 'a', record=rec)}\n\n--- child 2/2 (task_id=b) ---\n" \
+          f"{_wrap_task_result('y', 'b', record=rec)}"
+    ctx.check("and in each section of a fan-out", strip(two) == f"--- child 1/2 (task_id=a) ---\n{_wrap_task_result('x', 'a')}"
+              f"\n\n--- child 2/2 (task_id=b) ---\n{_wrap_task_result('y', 'b')}")
+    ctx.check("/review's split reads today's text", split_task_result(new) == split_task_result(old) == (body, "abc123"))
+    ctx.check("a workflow step reads today's text", unwrap(new) == unwrap(old) == body)
+    ctx.check("a map chain's hop reads today's text", hop_prompt("t", new, "b") == hop_prompt("t", old, "b"))
+    ctx.check("a workflow's 'contains passed' never matches Halo's words",
+              check_expectation(unwrap(new), "passed") is False and "passed" in new)
+
+
+@test
+def test_the_sheet_gets_the_record_of_a_finished_helper(ctx: Ctx):
+    """3.6.0.37 P5: the control socket's agent_tail adds `record` (the line without its brackets) for a finished helper
+    whose evidence.json is beside its transcript; nothing for a running one or one with no record file."""
+    from halo_harness.outcomes.evidence import Evidence, write
+    from halo_harness.remote.agent_tail import cmd_tail
+    folder = Path(tempfile.mkdtemp(prefix="ev-tail-")) / "subagents"
+    folder.mkdir(parents=True)
+    tr = folder / "agent-abc.jsonl"
+    nodes = [{"type": "user", "content": [{"type": "text", "text": "go"}]},
+             {"type": "assistant", "content": [{"type": "text", "text": "done"}]},
+             {"type": "user", "content": [{"type": "text", "text": "more"}]},
+             {"type": "user", "content": [{"type": "text", "text": "x"}], "kind": "steer"},
+             {"type": "assistant", "content": [{"type": "text", "text": "done again"}]}]
+    tr.write_text("\n".join(json.dumps(n) for n in nodes) + "\n", encoding="utf-8")
+    state = {"abc": "done"}
+
+    class _Tree:
+        root_id = "main-1"
+
+        def row(self, aid):
+            return {"transcript": str(tr)} if aid == "abc" else {}
+
+        def state_of(self, aid):
+            return state[aid]
+
+        def session_of(self, aid):
+            return None
+
+        def public_rows(self):
+            return []
+
+    handle = type("H", (), {"session_id": "s-1", "session": None})()
+    got = cmd_tail(handle, _Tree(), {"agent_id": "abc"})
+    ctx.check(f"no record file: no record key, got {sorted(got)}", "record" not in got)
+    write(folder / "agent-abc.evidence.json", Evidence(transcript=True, written=["a.py"]))
+    got = cmd_tail(handle, _Tree(), {"agent_id": "abc"})
+    ctx.check(f"the record over its two runs (a steer is no run), got {got.get('record')!r}",
+              got.get("record") == "Halo's record over its 2 runs: tests: none run · written: a.py (line counts not known)")
+    state["abc"] = "running"
+    ctx.check("a running helper: no record", "record" not in cmd_tail(handle, _Tree(), {"agent_id": "abc"}))
+    state["abc"] = "failed"
+    (folder / "agent-abc.evidence.json").write_text("{not json", encoding="utf-8")
+    ctx.check("an unreadable record: not known", cmd_tail(handle, _Tree(), {"agent_id": "abc"}).get("record")
+              == "Halo's record: not known -- the record of its calls could not be read")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

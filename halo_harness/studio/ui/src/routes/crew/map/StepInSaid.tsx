@@ -10,7 +10,7 @@ import { SAID_WAIT_MS, saidOpen } from "./sheetPlace";
 import type { Target } from "./stepInTarget";
 import type { Said } from "./truthBits";
 
-type Tail = { events?: { kind?: string; text?: string; ts?: number }[] };
+type Tail = { events?: { kind?: string; text?: string; ts?: number }[]; record?: string };
 
 /** The agent the sheet reads and its name as its row shows it (3.6.0.15 F8: the block names whose words it shows): the
  *  chosen row's at the click, else a member's own, else main's; null: nothing to read. */
@@ -35,20 +35,24 @@ export function useSaid(sid: string, who: { aid: string; name: string } | null):
     const ctl = new AbortController();
     const timer = setTimeout(() => setWaited(SAID_WAIT_MS), SAID_WAIT_MS);
     api.get<Tail>(`sessions/${encodeURIComponent(sid)}/agents/${encodeURIComponent(aid)}/tail`, { n: 20, kinds: "text,thinking,handback" }, ctl.signal)
-      .then((r) => dropped || setGot({ events: r?.events || [], who: who?.name }), (e) => dropped || setGot({ error: e instanceof Error ? e.message : String(e) }))
+      .then((r) => dropped || setGot({ events: r?.events || [], who: who?.name, record: r?.record || "" }), (e) => dropped || setGot({ error: e instanceof Error ? e.message : String(e) }))
       .finally(() => clearTimeout(timer));
     return () => { dropped = true; clearTimeout(timer); ctl.abort(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return { got, ready: !aid || saidOpen(got !== "reading", waited) };
 }
 
-/** Its lines: the said line, then (after a cut text) where the rest is; `late`: the answer that came after the open. */
-export function StepInSaid({ lines, late }: { lines: string[]; late?: boolean }) {
+/** Its lines: the said line, then (after a cut text) where the rest is; `late`: the answer that came after the open;
+ *  `record` (3.6.0.37 P5): Halo's record of a finished helper, under its words. */
+export function StepInSaid({ lines, late, record }: { lines: string[]; late?: boolean; record?: string }) {
   if (!lines.length) return null;
   return (
-    <div className="mp-step-in-said" data-testid="map-step-in-said" data-late={late || undefined}>
-      <p className="mp-step-in-said-text mono">{lines[0]}</p>
-      {lines[1] && <p className="mp-step-in-state mono" data-testid="map-step-in-said-rest">{lines[1]}</p>}
-    </div>
+    <>
+      <div className="mp-step-in-said" data-testid="map-step-in-said" data-late={late || undefined}>
+        <p className="mp-step-in-said-text mono">{lines[0]}</p>
+        {lines[1] && <p className="mp-step-in-state mono" data-testid="map-step-in-said-rest">{lines[1]}</p>}
+      </div>
+      {record && <p className="mp-step-in-state mono" data-testid="map-step-in-record">{record}</p>}
+    </>
   );
 }

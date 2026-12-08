@@ -34,4 +34,10 @@ def cmd_tail(handle, tree, req: dict) -> dict:
     path = (tree.row(aid) or {}).get("transcript")
     nodes = session.log.nodes() if session is not None else (_agent_log_nodes(Path(path)) if path else [])
     final = aid != tree.root_id and tree.state_of(aid) in FINISHED
-    return {"agent_id": aid, "events": tail(entries_from_nodes(nodes, final=final), n, kinds)}
+    out = {"agent_id": aid, "events": tail(entries_from_nodes(nodes, final=final), n, kinds)}
+    if final:  # 3.6.0.37 P5: Halo's record of a finished helper, from the evidence.json beside its transcript
+        from halo_harness.outcomes.handback_line import for_transcript
+        record = for_transcript(path or getattr(getattr(session, "log", None), "path", None), nodes)
+        if record:
+            out["record"] = record
+    return out

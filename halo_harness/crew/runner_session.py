@@ -128,8 +128,11 @@ _WRAP = re.compile(r"^\s*<task_result[^>]*>\s*(.*?)\s*</task_result>\s*$", re.S)
 
 
 def unwrap(text: str) -> str:
-    """The child's reply without the Agent tool's `<task_result>` wrapper (the next step reads the words)."""
-    m = _WRAP.match(text or "")
+    """The child's reply without the Agent tool's `<task_result>` wrapper (the next step reads the words) and without
+    Halo's record line (3.6.0.37 P5: a step's check never reads Halo's words)."""
+    from halo_harness.outcomes.handback_line import strip
+    text = strip(text or "")
+    m = _WRAP.match(text)
     return m.group(1).strip() if m else (text or "").strip()
 
 

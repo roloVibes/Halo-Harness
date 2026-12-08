@@ -232,6 +232,7 @@ transcript's tool calls with their results; a session's log file),
 `outcomes/kinds.py` (the task kinds and what a test run looks like),
 `outcomes/evidence.py` (`gather` -> Evidence, evidence.json),
 `outcomes/lines.py` (the evidence lines a person and the judge read),
+`outcomes/handback_line.py` (3.6.0.37: Halo's record line, first inside a helper's hand-back),
 `outcomes/lane.py` (a lane's evidence, the gate's once-only send-back, the
 judge's block), `outcomes/session.py` (a sub-agent's evidence and outcome
 at its end), `outcomes/records.py` (outcomes.jsonl), `outcomes/measured.py`

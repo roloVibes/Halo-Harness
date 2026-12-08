@@ -851,6 +851,8 @@ async def _apply_event_inner(app, event) -> None:
         # this stays the plain "finished: NAME" note for that case.
         preview = data.get("result_preview")
         suffix = f" -- {preview} (see /tasks)" if preview else ""
+        record = data.get("record")  # 3.6.0.37 P5: Halo's record of the helper, the note's second line
+        suffix += f"\n  {record}" if isinstance(record, str) and record else ""
         widget = await app.transcript.add_note(f"← sub-agent finished: {data.get('name', '?')}{suffix}",
                                                  kind="subagent")
         app.transcript.subagent_marks.append(widget)

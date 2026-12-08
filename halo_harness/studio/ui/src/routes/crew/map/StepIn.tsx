@@ -44,7 +44,7 @@ import { saidWho, StepInSaid, useSaid } from "./StepInSaid";
 import { headingOf, headRoom, modelFor } from "./modelBlock";
 import { StepInModel } from "./StepInModel";
 import { agentRow, endedAt, openInAgents, openMapAt } from "./truth";
-import { saidParts, whyThisModel, type Said } from "./truthBits";
+import { saidParts, saidRecord, whyThisModel, type Said } from "./truthBits";
 import { toldEvery, type Told } from "./turnWords";
 import { useSheet } from "./useSheet";
 
@@ -152,11 +152,11 @@ export function StepIn({ t, where, map, sid, close, onLive, told, groups }: Prop
         {met.current.map((x) => <StepInModel key={x} sid={sid} aid={x} shown={x === aid} heading={headingOf(t.id, chosen?.name || "")} room={room.current} />)}
         <StepInAsks who={t.who} part="open" seen={seen.current.ids} />
         {t.who.map((w) => <WhoRow key={w.key} w={w} chosen={w.key === pick} choose={() => setPick(w.key)} />)}
-        <StepInSaid lines={parts.here} />
+        <StepInSaid lines={parts.here} record={parts.end.length ? "" : saidRecord(said.got)} />
         {toldLine && <p className="mp-step-in-state mono" data-testid="map-step-in-told">{toldLine}</p>}
         <StepInAsks who={t.who} part="later" seen={seen.current.ids} to={cut.current ?? undefined} />
         {cut.current !== null && <>
-          <StepInSaid lines={parts.end} late />
+          <StepInSaid lines={parts.end} late record={saidRecord(said.got)} />
           <StepInAsks who={t.who} part="later" seen={seen.current.ids} from={cut.current} />
         </>}
       </div>

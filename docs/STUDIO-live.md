@@ -47,7 +47,9 @@ A click on a box of a running session's drawing (Agents -> 4 · Live and Session
   the same without it: "Last said at {hh:mm:ss}: {text}", "Last thought at {hh:mm:ss}: {text}", "Last said: {text}" or
   "Last thought: {text}". Else "Nothing said yet.", or "Could not read what it said: {error}". A long text ends where
   the session's reader cut it ("... ({n} more characters)"), and then: "The rest is in the session export: Export on
-  Session's Feed, or halo session export {sid}."
+  Session's Feed, or halo session export {sid}." Under a finished helper's words comes Halo's own record of it, the
+  line main got first in its hand-back without the brackets ("Halo's record: tests: ... · written: ...",
+  [SUBAGENTS.md](SUBAGENTS.md)).
 
 **Session's drawer head holds still.** While the pointer rests on the drawing (or a sheet is open), the head of
 Session's Live drawer (the truth block, the status line, [Open in Agents -> Live] and the zoom) keeps the height it had

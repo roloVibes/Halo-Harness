@@ -28,8 +28,9 @@ def _cut(text, cap: int) -> str:
     return text if len(text) <= cap else text[:cap - 3] + "..."
 
 
-def test_line(t: dict) -> str:
-    bits = [f"`{_cut(t.get('command'), CMD_CAP)}` exit {'?' if t.get('exit') is None else t.get('exit')}"]
+def test_line(t: dict, *, unknown: str = "?") -> str:
+    """`unknown`: the word for an exit that is not known (3.6.0.37 P5's hand-back line says "not known")."""
+    bits = [f"`{_cut(t.get('command'), CMD_CAP)}` exit {unknown if t.get('exit') is None else t.get('exit')}"]
     if isinstance(t.get("passed"), int):
         bits.append(f"{t['passed']} passed")
     failed = t.get("failed") or []

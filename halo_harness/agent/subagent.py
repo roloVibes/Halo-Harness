@@ -1269,12 +1269,18 @@ def _acceptance_critique(spec, role_name: "Optional[str]", team_control, child, 
             f"Failed check: {note}. Re-read the criteria, fix the result, and return it again.")
 
 
-def _record_outcome(parent, child, spec, role_name, team_control, agent_id: str, **verdict) -> None:
+def _record_outcome(parent, child, spec, role_name, team_control, agent_id: str, **verdict) -> str:
     """3.1.8.0 R3: the child's evidence.json beside its transcript and its outcomes.jsonl row
-    (outcomes/session.py; never raises). `verdict`: is_error, stopped, acceptance, stage."""
+    (outcomes/session.py; never raises). `verdict`: is_error, stopped, acceptance, stage. Returns Halo's record line
+    of the child, built from that evidence.json (3.6.0.37 P5, outcomes/handback_line.py)."""
+    from halo_harness.outcomes import handback_line
     from halo_harness.outcomes.session import record_subagent
-    record_subagent(parent, child, spec_name=spec.name, role_name=role_name, team_control=team_control,
-                    agent_id=agent_id, **verdict)
+    row = record_subagent(parent, child, spec_name=spec.name, role_name=role_name, team_control=team_control,
+                          agent_id=agent_id, **verdict)
+    try:
+        return handback_line.for_row(row, child.log.nodes())
+    except Exception:
+        return handback_line.NOT_KNOWN
 
 
 def _rollup_child_cost_into_parent(parent, child, *, agent_id: str, since_index: int = 0,
@@ -1360,12 +1366,19 @@ def _group_task(tool_input: dict) -> str:
     return task if isinstance(task, str) else ""
 
 
-def _wrap_task_result(text: str, task_id: str) -> str:
+def _wrap_task_result(text: str, task_id: str, *, record: str = "") -> str:
     """H6 scope F (OpenCode adopt item): resumable sub-agent tasks -- a
     later `Agent(task_id=..., prompt=...)` resumes the SAME child session
     with its full prior context (via `Session.__init__`'s own resume path,
-    reached because `_child_log_paths` preloads the existing log)."""
-    return f'<task_result task_id="{task_id}">\n{text}\n</task_result>'
+    reached because `_child_log_paths` preloads the existing log).
+    `record` (3.6.0.37 P5): Halo's record line, the first line inside the tag."""
+    return f'<task_result task_id="{task_id}">\n' + (f"{record}\n" if record else "") + f'{text}\n</task_result>'
+
+
+def _plain_record(record: str) -> str:
+    """3.6.0.37 P5: the record line without its brackets, as `subagent_end` carries it (the terminal's note)."""
+    from halo_harness.outcomes.handback_line import plain
+    return plain(record)
 
 
 def _finalize_child_isolation_worktree(child) -> "Optional[str]":
@@ -1671,10 +1684,32 @@ def _run_agent_fanout(*, runtime: AgentRuntime, spec: AgentSpec, tool_id: str, t
     # ~1.5M chars in one tool_result. Capped the same way the single-
     # spawn/resume paths already cap THEIR own result (`RESULT_CAP`,
     # head/tail + a spill file for the full combined text).
-    from halo_harness.tools.truncate import spill_and_truncate
-    combined = spill_and_truncate("\n\n".join(sections), cap=RESULT_CAP,
-                                   session_dir=parent.log.dir / parent.log.session_id, tool_use_id=tool_id)
+    combined = _combine_sections(sections, [new_task_id for _a, new_task_id, _j in prepared],
+                                 session_dir=parent.log.dir / parent.log.session_id, tool_use_id=tool_id)
     return all_events, ToolResult(combined, is_error=any_error)
+
+
+def _combine_sections(sections: list, task_ids: list, *, session_dir, tool_use_id: str) -> str:
+    """The fan-out's sections joined and capped at `RESULT_CAP` (head 60 %, tail 30 %, the whole in a spill file).
+    3.6.0.37 P5: a cut never drops a section's record line -- the line of each section whose start the cut removed
+    follows the cut text as `child i/n (task_id=...): [Halo's record ...]` (all of them at most a third of the cap,
+    each an equal share), and the cut text is made that much shorter, so the whole stays within the cap."""
+    from halo_harness.outcomes.handback_line import found
+    from halo_harness.tools.truncate import spill_and_truncate
+    joined = "\n\n".join(sections)
+    combined = spill_and_truncate(joined, cap=RESULT_CAP, session_dir=session_dir, tool_use_id=tool_use_id)
+    n = len(sections)
+    recs = [(i, found(s.partition("\n")[2])) for i, s in enumerate(sections)]
+    recs = [(i, r) for i, r in recs if r]
+    if combined == joined or not recs:
+        return combined
+    share = (RESULT_CAP // 3) // len(recs) - 1  # all of them together: at most a third of the cap
+    lines = [(i, f"child {i + 1}/{n} (task_id={task_ids[i]}): {r}") for i, r in recs]
+    lines = [(i, ln if len(ln) <= share else ln[:max(0, share - 4)] + "...]") for i, ln in lines]
+    room = RESULT_CAP - sum(len(ln) + 1 for _i, ln in lines) - 2
+    combined = spill_and_truncate(joined, cap=room, session_dir=session_dir, tool_use_id=tool_use_id)
+    kept = [ln for i, ln in lines if "\n".join(sections[i].split("\n", 3)[:3]) not in combined]  # header, tag, line
+    return combined + ("\n\n" + "\n".join(kept) if kept else "")
 
 
 def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: str, new_task_id: str,
@@ -1757,11 +1792,11 @@ def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: s
         _forward_child_escalation_decisions(parent, child, spec)
         with parent._agent_notices_lock:
             parent.permission_denials.extend(child.permission_denials)
-        _record_outcome(parent, child, spec, role_name, runtime.team_control, agent_id, is_error=is_error,
-                        stopped=_inbox_stopped(child))  # 3.1.8.0 R3
+        record = _record_outcome(parent, child, spec, role_name, runtime.team_control, agent_id, is_error=is_error,
+                                 stopped=_inbox_stopped(child))  # 3.1.8.0 R3
         end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name,
                                                   "parent_tool_use_id": tool_id, "task_id": new_task_id,
-                                                  "is_error": is_error})
+                                                  "is_error": is_error, "record": _plain_record(record)})
         end_ev.agent_id = agent_id
         on_event(end_ev)
         if is_error:
@@ -1778,7 +1813,7 @@ def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: s
         worktree_note = _finalize_child_isolation_worktree(child)
         if worktree_note:
             text = f"{text}\n\n{worktree_note}"
-        wrapped = _wrap_task_result(text, new_task_id)
+        wrapped = _wrap_task_result(text, new_task_id, record=record)
         capped = spill_and_truncate(wrapped, cap=RESULT_CAP, session_dir=parent.log.dir / parent.log.session_id,
                                      tool_use_id=f"{tool_id}-{agent_id}")
         return capped, is_error
@@ -2199,8 +2234,8 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                 # reopened later still shows the real outcome, not just
                 # "completed" for both a clean and a failed run alike.
                 _write_meta(meta_path, {"is_error": is_error, "finished": time.time()})
-                _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
-                                stopped=child.abort.is_set() or _inbox_stopped(child), stage=bg_stage)  # 3.1.8.0 R3
+                record = _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
+                                         stopped=child.abort.is_set() or _inbox_stopped(child), stage=bg_stage)
                 # review finding 20: the foreground path always emits `subagent_end`; `_bg_run` never did, so a
                 # live TUI's SubAgentCard never got `card.finish()` and kept ticking "thinking Ns" forever. Reuses
                 # the `bg_sink` the live-ask forwarder resolved (None for `-p`/a bare Session: no change there).
@@ -2210,7 +2245,8 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                                                           # round C: "a one-line result summary and a
                                                           # `/tasks` pointer" -- see tui/dispatch.py's
                                                           # own subagent_end handler.
-                                                          "result_preview": _one_line_preview(text)})
+                                                          "result_preview": _one_line_preview(text),
+                                                          "record": _plain_record(record)})  # 3.6.0.37 P5
                 end_ev.agent_id = agent_id
                 if bg_sink is not None:
                     bg_sink(end_ev)
@@ -2223,7 +2259,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                 if worktree_note:
                     text = f"{text}\n\n{worktree_note}"
                 notice = (f"[Background sub-agent '{spec.name}' finished (task_id={new_task_id}){status_suffix}]\n"
-                          f"{_wrap_task_result(text, new_task_id)}")
+                          f"{_wrap_task_result(text, new_task_id, record=record)}")
                 with parent._agent_notices_lock:
                     parent._pending_agent_notices.append(notice)
                 _bg_finished(parent, f"sub-agent {spec.name}{status_suffix} -- {_one_line_preview(text)}")  # 3.4.1.3
@@ -2350,10 +2386,11 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
     # permission_denials`, the TOP session only) actually surfaces a
     # sub-agent's denied tool calls instead of silently losing them.
     parent.permission_denials.extend(child.permission_denials)
-    _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
-                    stopped=_inbox_stopped(child), acceptance=acceptance_rec, stage=stage_verdict)
+    record = _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
+                             stopped=_inbox_stopped(child), acceptance=acceptance_rec, stage=stage_verdict)
     end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name, "parent_tool_use_id": tool_id,
-                                             "task_id": new_task_id, "is_error": is_error})
+                                             "task_id": new_task_id, "is_error": is_error,
+                                             "record": _plain_record(record)})  # 3.6.0.37 P5
     end_ev.agent_id = agent_id
     if on_event is not None:
         on_event(end_ev)  # H5c finding 8: live too, same reasoning as start_ev above
@@ -2379,7 +2416,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
         text = f"{text}\n\n{worktree_note}"
     if team_note:
         text = f"{text}\n\n{team_note}"
-    wrapped = _wrap_task_result(text, new_task_id)
+    wrapped = _wrap_task_result(text, new_task_id, record=record)
     capped = spill_and_truncate(wrapped, cap=RESULT_CAP, session_dir=parent.log.dir / parent.log.session_id,
                                  tool_use_id=tool_id)
     return [start_ev, *child_events, end_ev], ToolResult(capped, is_error=is_error)
@@ -2523,10 +2560,11 @@ def _resume_task_claimed(runtime: AgentRuntime, task_id: str, tool_input: dict, 
     # fires, in the same order.
     _fire_subagent_hook(child, "SubagentStop")
     _fire_task_hook(parent, "TaskCompleted", task_id=task_id, spec_name=spec.name, description=_desc)
-    _record_outcome(parent, child, spec, role_name, getattr(runtime, "team_control", None), agent_id,
-                    is_error=is_error, stopped=_inbox_stopped(child))  # 3.1.8.0 R3: a resumed task records again
+    record = _record_outcome(parent, child, spec, role_name, getattr(runtime, "team_control", None), agent_id,
+                             is_error=is_error, stopped=_inbox_stopped(child))  # 3.1.8.0 R3: a resumed task records again
     end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name,
-                                           "result_preview": _one_line_preview(text), "task_id": task_id})
+                                           "result_preview": _one_line_preview(text), "task_id": task_id,
+                                           "record": _plain_record(record)})  # 3.6.0.37 P5
     end_ev.agent_id = agent_id
     if on_event is not None:
         on_event(end_ev)
@@ -2549,7 +2587,7 @@ def _resume_task_claimed(runtime: AgentRuntime, task_id: str, tool_input: dict, 
     worktree_note = _finalize_child_isolation_worktree(child)
     if worktree_note:
         text = f"{text}\n\n{worktree_note}"
-    wrapped = _wrap_task_result(text, task_id)
+    wrapped = _wrap_task_result(text, task_id, record=record)
     capped = spill_and_truncate(wrapped, cap=RESULT_CAP, session_dir=parent.log.dir / parent.log.session_id,
                                  tool_use_id=tool_id)
     return child_events, ToolResult(capped, is_error=is_error)

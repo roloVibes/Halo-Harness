@@ -382,6 +382,132 @@ def test_custom_agent_file_role_frontmatter_resolves_from_role_table(ctx: Ctx):
         mock.stop()
 
 
+def _tool_step(tool_id: str, name: str, args: dict):
+    return [
+        {"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+        {"choices": [{"index": 0, "delta": {"tool_calls": [
+            {"index": 0, "id": tool_id, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}},
+        ]}}]},
+        {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+    ]
+
+
+def _record_of(content: str) -> str:
+    """The line right after the hand-back's opening tag (3.6.0.37 P5)."""
+    head, _, rest = content.partition("\n")
+    return rest.partition("\n")[0] if head.startswith("<task_result task_id=") else ""
+
+
+@test
+def test_the_hand_back_carries_halos_record_first_and_a_resume_says_over_its_runs(ctx: Ctx):
+    """3.6.0.37 P5: a helper that runs a test command and writes a file hands back with Halo's own record as the first
+    line inside <task_result>, built from the evidence.json just written; the subagent_end event carries it for the
+    terminal's note; a resume of the same task says "over its 2 runs"."""
+    from halo_harness.outcomes.evidence import load
+    from halo_harness.outcomes.handback_line import line
+    from halo_harness.permissions import PermissionEngine
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    try:
+        scn = "agent-record-line"
+        from tests.helpers.mock_openai import SCENARIOS, ScriptedTurns
+        cmd = "echo 3 passed # pytest"
+        SCENARIOS[scn] = ScriptedTurns([_tool_step("c1", "Bash", {"command": cmd}),
+                                        _tool_step("c2", "Write", {"file_path": str(Path(fh["proj"]) / "a.py"),
+                                                                   "content": "x = 1\n"}),
+                                        _text_chunk("Ran the tests and wrote a.py.")])
+        session = _make_session(fh, scenario=scn, mock=mock)
+        session.permission_engine = PermissionEngine(mode="bypassPermissions", cwd=fh["proj"])
+        events_seen = _run_agent_dispatch(session, "call_1", "general-purpose", "run the tests")
+        content = [e for e in events_seen if e.kind == "tool_result" and e.agent_id is None][0].data.get("content", "")
+        rec = _record_of(content)
+        ev_file = next((session.log.dir / session.log.session_id / "subagents").glob("agent-*.evidence.json"))
+        ctx.check(f"the first line inside the tag is the record of its test run and its file, got {rec!r}",
+                  rec.startswith(f"[Halo's record: tests: `{cmd}` exit 0, 3 passed · written: a.py"))
+        ctx.check("built from the evidence.json just written", rec == line(load(ev_file)))
+        ctx.check("the child's own words follow it", content.split("\n")[2] == "Ran the tests and wrote a.py.")
+        ends = [e for e in events_seen if e.kind == "subagent_end"]
+        ctx.check(f"subagent_end carries the same record without brackets, got {ends[0].data.get('record')!r}",
+                  ends and ends[0].data.get("record") == rec[1:-1])
+        task_id = content.split('task_id="', 1)[1].split('"', 1)[0]
+        tu = {"type": "tool_use", "id": "call_2", "name": "Agent",
+              "input": {"description": "continue", "prompt": "once more", "task_id": task_id}}
+        again = [e for e in session._dispatch_tools(2, [tu])
+                 if e.kind == "tool_result" and e.agent_id is None][0].data.get("content", "")
+        ctx.check(f"a resume's record covers both runs, got {_record_of(again)!r}",
+                  _record_of(again).startswith(f"[Halo's record over its 2 runs: tests: `{cmd}` exit 0, 3 passed · "
+                                               "written: a.py"))
+    finally:
+        mock.stop()
+
+
+@test
+def test_a_background_notice_and_each_fan_out_section_carry_the_record(ctx: Ctx):
+    """3.6.0.37 P5: the background notice's <task_result> and each `count` section start with Halo's record."""
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    none = "[Halo's record: tests: none run · written: no file]"
+    try:
+        scn = "agent-record-bg"
+        from tests.helpers.mock_openai import SCENARIOS, _finish
+        SCENARIOS[scn] = lambda h, b: _finish(h, _text_chunk("background words"))
+        session = _make_session(fh, scenario=scn, mock=mock)
+        _run_agent_dispatch(session, "call_bg", "general-purpose", "bg", extra_input={"run_in_background": True})
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline and not session._pending_agent_notices:
+            time.sleep(0.05)
+        notice = (session._pending_agent_notices or [""])[0]
+        ctx.check(f"the background notice: the record first inside the tag, got {notice!r}",
+                  _record_of(notice.partition("\n")[2]) == none and "background words" in notice)
+        content = [e for e in _run_agent_dispatch(session, "call_fan", "general-purpose", "fan",
+                                                  extra_input={"count": 2}) if e.kind == "tool_result"][0].data["content"]
+        sections = content.split("--- child ")[1:]
+        ctx.check(f"each of the two sections starts with its record, got {content!r}",
+                  len(sections) == 2 and all(_record_of(s.partition("\n")[2]) == none for s in sections))
+    finally:
+        mock.stop()
+
+
+@test
+def test_a_cut_fan_out_keeps_every_sections_record(ctx: Ctx):
+    """3.6.0.37 P5: the combined 30,000 cut of a fan-out drops a middle section's text; its record line stays inside
+    the cut (`child i/n (task_id=...): [Halo's record ...]` after the cut text), and the whole stays within the cap."""
+    from halo_harness.agent.subagent import RESULT_CAP
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    try:
+        scn = "agent-record-cut"
+        from tests.helpers.mock_openai import SCENARIOS, _finish
+        SCENARIOS[scn] = lambda h, b: _finish(h, _text_chunk("long words " * 2300))  # each section longer than the head
+        session = _make_session(fh, scenario=scn, mock=mock)
+        content = [e for e in _run_agent_dispatch(session, "call_cut", "general-purpose", "fan",
+                                                  extra_input={"count": 3}) if e.kind == "tool_result"][0].data["content"]
+        ids = [s.split(")", 1)[0] for s in content.split("(task_id=")[1:]]
+        middle = [i for i in ids if f"child 2/3 (task_id={i})" in content]
+        ctx.check(f"the result was cut and stays within the cap, got {len(content)}",
+                  "characters omitted" in content and len(content) <= RESULT_CAP)
+        last = [i for i in ids if f"child 3/3 (task_id={i})" in content]
+        ctx.check(f"the cut children's records follow the cut text, got the end {content[-400:]!r}",
+                  bool(middle) and bool(last) and content.endswith(
+                      f"\n\nchild 2/3 (task_id={middle[0]}): [Halo's record: tests: none run · written: no file]"
+                      f"\nchild 3/3 (task_id={last[0]}): [Halo's record: tests: none run · written: no file]"))
+        from halo_harness.agent.subagent import _combine_sections, _wrap_task_result
+        rec = "[Halo's record: tests: none run · written: " + ", ".join(["x" * 80] * 3) + " and 9 more (+1 -0)]"
+        many = [f"--- child {i + 1}/300 (task_id=t{i}) ---\n" + _wrap_task_result("w" * 900, f"t{i}", record=rec)
+                for i in range(300)]
+        big = _combine_sections(many, [f"t{i}" for i in range(300)], session_dir=None, tool_use_id=None)
+        ctx.check(f"a batch of 300 long records stays within the cap, got {len(big)}",
+                  len(big) <= RESULT_CAP and big.rstrip().endswith("...]") and "child 300/300 (task_id=t299)" in big)
+        ctx.check("the first child's record stays where it was, in the head",
+                  content.split("\n")[2] == "[Halo's record: tests: none run · written: no file]"
+                  and content.count("[Halo's record") == 3)
+    finally:
+        mock.stop()
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

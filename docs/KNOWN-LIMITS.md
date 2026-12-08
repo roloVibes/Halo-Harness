@@ -27,6 +27,15 @@ reads by its exit code. The builder answers its own check; the tester's check, w
 agent's assessment on the same model, not independent evidence. Before you trust "a success", run the tests
 yourself.
 
+## Helpers (the Agent tool)
+
+- **Halo's record in a hand-back lists test runs and files written, nothing else.** A shell command that is not a
+  test run (a build, a curl, a `git` call) is not listed, and a file changed by a shell command (not by Write or Edit)
+  is not a file written. A test run is a call whose command looks like a test runner (`pytest`, `npm test`, `go
+  test`, ...); its counts are what it printed, never checked further.
+- **"over its N runs" counts every prompt the helper was given** (its task, each resume, an acceptance retry), and the
+  record covers all of them: a resumed helper's record also holds what it did before.
+
 ## Workflows and their runs
 
 - **A stop in the instant after a cost cap cut a call is reported as the cap.** The run ends either way and is not a

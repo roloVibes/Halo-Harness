@@ -107,6 +107,31 @@ The orchestrator's own system prompt (the Agent tool's own guidance
 line, drawn from its `description`) tells the model it may spawn
 several agents in one call this way, and that `/tasks` shows them.
 
+## Halo's record in every hand-back (3.6.0.37)
+
+When a helper hands back, the first line inside its `<task_result>` is written by Halo, not by the helper. It is read
+from the helper's own record (`agent-<id>.evidence.json` beside its transcript, written as it ended):
+
+```
+[Halo's record: tests: `python -m pytest -q` exit 0, 12 passed · written: src/a.py, b.py (+40 -3)]
+```
+
+- **tests**: the last three test runs among its shell calls, each with its exit code and the counts the command
+  printed (then "and N more"); "exit not known" when the call timed out, was stopped or cut; "tests: none run".
+- **written**: the first three files it wrote (then "and N more"), with the lines added and removed when git counted
+  them, else "(line counts not known)"; "written: no file".
+- "over its N runs" when the helper was given more than one prompt (a resume with `task_id`, an acceptance retry):
+  the record covers them all. "[Halo's record: not known -- the record of its calls could not be read]" when no
+  record could be written or read.
+
+Every hand-back carries it: a foreground result, a background helper's notice, a resume and each section of a
+`count`/`batch` result. When the combined `count`/`batch` result is cut to 30,000 characters, the line of each section
+whose start was cut follows the cut text as `child i/n (task_id=...): [Halo's record: ...]`. The line is never shown
+to a program that reads the helper's words: `/review`, a workflow step's next step and its checks, and a map chain's
+next hop read the hand-back without it. The terminal's "sub-agent finished" note shows it as its second line, and
+Studio's sheet on the map shows it under the helper's Last said. What it cannot say:
+[KNOWN-LIMITS.md](KNOWN-LIMITS.md).
+
 ## A helper and an MCP server's tools
 
 A helper may use every tool its parent may use when the helper starts, an MCP server's tools included, within its own

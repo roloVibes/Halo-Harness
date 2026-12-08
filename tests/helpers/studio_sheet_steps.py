@@ -252,10 +252,11 @@ def body(c, rig, rows: Rows, a: str, b: str) -> dict:
 
 # ---- 3.6.0.15 F3 and F8: Pause on a helper that waits on you; Last said names whose words -----------------------------
 @contextmanager
-def answers(rows: Rows):
+def answers(rows: Rows, record: str = ""):
     """Agent commands answered here as a session would (Studio's forward, live_agents_api.forward): a pause SETS a pause on
     the agent (its row's `pause_set`, its state unchanged: a waiting helper holds only after his answer), a resume takes it
-    back; a tail answers with one text of that agent. `log`: the commands in order; `tails`: the tail reads."""
+    back; a tail answers with one text of that agent (and `record`, Halo's record of a finished helper, when given: 3.6.0.37
+    P5). `log`: the commands in order; `tails`: the tail reads."""
     from halo_harness.studio import live_agents_api as la
     orig, got = la.forward, {"log": [], "tails": []}
 
@@ -263,7 +264,8 @@ def answers(rows: Rows):
         aid = fields.get("agent_id")
         if cmd == "agent_tail":
             got["tails"].append(aid)
-            return 200, {"agent_id": aid, "events": [{"kind": "text", "text": f"the words of {aid}", "ts": time.time() - 5}]}
+            return 200, {"agent_id": aid, "events": [{"kind": "text", "text": f"the words of {aid}", "ts": time.time() - 5}],
+                         **({"record": record} if record else {})}
         if cmd in ("pause", "resume") and aid:
             got["log"].append(cmd)
             agents = (rows.fields.get(sid) or {}).get("agents") or []
@@ -306,13 +308,15 @@ def pausing(c, rig, rows: Rows, a: str, b: str) -> dict:
 ROWS_JS = (f"[...({SHEET['live']}?.querySelectorAll('[data-testid=map-step-in-row]') || [])].map((r) => ({{ key: r.dataset.key,"
            " chosen: r.hasAttribute('data-chosen'), text: r.querySelector('[data-testid=map-step-in-row-text]')?.textContent || '' }))")
 SAID_JS = f"[...({SHEET['live']}?.querySelectorAll('[data-testid=map-step-in-said] > p') || [])].map((p) => p.textContent)"
+RECORD = "Halo's record: tests: `pytest -q` exit 0, 3 passed · written: a.py (+4 -0)"  # 3.6.0.37 P5
+RECORD_JS = f"[...({SHEET['live']}?.querySelectorAll('[data-testid=map-step-in-record]') || [])].map((p) => p.textContent)"
 
 
 def said(c, rig, rows: Rows, a: str, b: str) -> dict:
     """Group 1's sheet (r2 named "scout", so its rows read two names): Last said's lines at the open and after another
     row (of another name) is chosen; the rows as they read; the tail reads the click made."""
     out: dict = {}
-    with answers(rows) as got:
+    with answers(rows, record=RECORD) as got:
         t0 = time.time() - 40
         agents = [{**x, "name": "scout", **({"crew": {**x["crew"], "agent": "scout"}} if isinstance(x.get("crew"), dict) else {})}
                   if x.get("agent_id") == "r2" else x for x in s3_rows(rows, a, t0)]
@@ -324,6 +328,7 @@ def said(c, rig, rows: Rows, a: str, b: str) -> dict:
         open_on(c, "live", f"{LW}.querySelector('[data-box=\"group:1\"] [data-testid=map-group-name]')")
         wait_or(c, f"{SAID_JS}.some((t) => t.startsWith('Last said'))", 10)
         out["rows"], out["first"] = c.js(ROWS_JS) or [], c.js(SAID_JS) or []
+        out["record"] = c.js(RECORD_JS) or []
         chosen = next((r for r in out["rows"] if r["chosen"]), {})
         name = (chosen.get("text") or "").split(" · ")[0]
         other = next((r for r in out["rows"] if (r["text"] or "").split(" · ")[0] != name), {})

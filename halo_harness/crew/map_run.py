@@ -89,7 +89,8 @@ def receipt(mc, h: dict, why: str) -> str:
 
 
 def _strip(text: str) -> str:
-    t = re.sub(r"</?task_result>", "", str(text or "")).strip()
+    from halo_harness.outcomes.handback_line import strip  # 3.6.0.37 P5: the next hop reads the helper's words only
+    t = re.sub(r"</?task_result>", "", strip(str(text or ""))).strip()
     return t if len(t) <= HOP_TEXT else t[:HOP_TEXT] + " ..."
 
 

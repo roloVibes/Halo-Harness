@@ -338,6 +338,28 @@ console.log(JSON.stringify(out));"""
 
 
 @test
+def test_the_sheet_draws_halos_record_under_the_helpers_words(ctx: Ctx):
+    """3.6.0.37 P5: the tail's `record` (remote/agent_tail.py, a finished helper's) is kept with the answer and drawn under
+    Last said, where the answer is drawn (in its place, or at the body's end with a late answer); nothing else."""
+    rec = "Halo's record: tests: `pytest -q` exit 0, 3 passed · written: a.py (+4 -0)"
+    js = """const out = {};
+out.got = M.tb.saidRecord({events: [], who: "w", record: D});
+out.none = [M.tb.saidRecord({events: []}), M.tb.saidRecord("reading"), M.tb.saidRecord({error: "x"}), M.tb.saidRecord(null)];
+console.log(JSON.stringify(out));"""
+    got = _run(["tb"], js, rec)
+    ctx.check(f"the record of the answer, got {got.get('got')!r}", got.get("got") == rec)
+    ctx.check(f"no record: '', got {got.get('none')}", got.get("none") == ["", "", "", ""])
+    said = (SRC / "routes/crew/map/StepInSaid.tsx").read_text(encoding="utf-8")
+    sheet = (SRC / "routes/crew/map/StepIn.tsx").read_text(encoding="utf-8")
+    ctx.check("StepInSaid.tsx keeps the tail's record and draws it after the said block",
+              "record: r?.record" in said and 'data-testid="map-step-in-record">{record}</p>' in said
+              and said.index("map-step-in-record") > said.index("map-step-in-said-rest"))
+    ctx.check("StepIn.tsx gives it to the block that draws the answer",
+              '<StepInSaid lines={parts.here} record={parts.end.length ? "" : saidRecord(said.got)} />' in sheet
+              and "<StepInSaid lines={parts.end} late record={saidRecord(said.got)} />" in sheet)
+
+
+@test
 def test_the_said_request_ends_with_the_sheet(ctx: Ctx):
     """O1-6: ONE GET of the tail at the click, aborted and its answer dropped when the sheet goes; one timer, cleared; no
     interval. The request and its timer live in StepInSaid.tsx only."""

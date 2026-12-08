@@ -129,7 +129,9 @@ export const askOffMap = (agent: string): string => `${agent} is not on the map:
 /** 3.6.0.14 O1-6 the sheet's Last said (one GET of the agent's tail at the click): `ts` in seconds, read with its
  *  seconds by the one locale-aware formatter (truthWords.ts clock: "14:02:11", or "2:02:11 PM" where the locale
  *  writes it so). A done helper's last words come back as `handback`: they are what it said. */
-export type Said = "reading" | { events?: { kind?: string; text?: string; ts?: number }[]; who?: string } | { error: string };
+export type Said = "reading" | { events?: { kind?: string; text?: string; ts?: number }[]; who?: string; record?: string } | { error: string };
+/** 3.6.0.37 P5: Halo's record of a finished helper (the tail's `record`, remote/agent_tail.py), drawn under its words. */
+export const saidRecord = (got: Said | null): string => (got && got !== "reading" && "events" in got && got.record) || "";
 export const secsClock = (t: number): string => clock(t, true);
 export const saidReading = "Reading what it said...";
 export function saidLines(got: Said, sid: string): string[] {
