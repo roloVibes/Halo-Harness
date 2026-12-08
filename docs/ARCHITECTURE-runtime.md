@@ -97,7 +97,8 @@ exists. `PreCompact`/`PostCompact` hooks fire around the attempt either way.
 On success, the replacement content re-injects every session-start snapshot
 kind (CLAUDE.md, memory index, environment, a deferred-tools reminder, and
 the active plan file if plan mode is on) plus a "files read this session"
-snapshot, then a verbatim tail of the most recent messages (assistant
+snapshot and the model's todo list (its last TodoWrite, while any item is
+open; at most 30 items), then a verbatim tail of the most recent messages (assistant
 `tool_use`/matching `tool_result` pairs are kept glued together as one atomic
 unit, never split; any `thinking` block in that tail is stripped, since a
 replayed signature is bound to the exact prefix that produced it, which

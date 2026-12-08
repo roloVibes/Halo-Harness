@@ -129,7 +129,7 @@ class _FakeHookRunner:
         self.calls.append({"event": "SessionEnd", "reason": reason})
 
 
-def _new_session(fh, mock, *, model, hook_runner=None, max_turns=10, model_profile=None):
+def _new_session(fh, mock, *, model, hook_runner=None, max_turns=10, model_profile=None, session_log=None):
     from halo_harness.agent.assemble import SessionContext
     from halo_harness.agent.loop import Session
     from halo_harness.model import ModelProfile, parse_model_ref
@@ -146,7 +146,7 @@ def _new_session(fh, mock, *, model, hook_runner=None, max_turns=10, model_profi
         state_dir=Path(tempfile.mkdtemp(prefix="compact-int-")), model_label=model, session_context=session_ctx,
         openrouter_base_url=mock.base_url, max_turns=max_turns,
         permission_engine=PermissionEngine(mode="auto", cwd=fh["proj"]),
-        hook_runner=hook_runner,
+        hook_runner=hook_runner, session_log=session_log,
     )
 
 
@@ -1026,6 +1026,147 @@ def test_h202_compaction_role_effort_is_applied_and_restored(ctx: Ctx):
         mock.stop()
         os.environ.pop("BRIDGE_TEST_HOME", None)
         os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+
+
+_TODO_ARGS: list = []
+
+
+def _scn_todo_write(h, body):
+    """A model that sends TodoWrite(`_TODO_ARGS[0]`), then says "done"; the compaction's ask gets a summary."""
+    msgs = (body or {}).get("messages") or []
+    if msgs and "Primary Request and Intent" in json.dumps(msgs[-1]):
+        text = _GOOD_SUMMARY
+    elif "tool" in [m.get("role") for m in msgs[-2:]]:
+        text = "done"
+    else:
+        args = json.dumps({"todos": _TODO_ARGS[0]})
+        _finish(h, [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+                    {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_todo", "type": "function",
+                     "function": {"name": "TodoWrite", "arguments": args}}]}}]},
+                    {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}])
+        return
+    _finish(h, [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+                {"choices": [{"index": 0, "delta": {"content": text}}]},
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}])
+
+
+SCENARIOS["todo-write"] = _scn_todo_write
+
+_TODOS_OPEN = [{"content": "write the test", "status": "completed", "activeForm": "Writing the test"},
+               {"content": "fix the loop", "status": "in_progress", "activeForm": "Fixing the loop"},
+               {"content": "update the notes", "status": "pending", "activeForm": "Updating the notes"}]
+_TODOS_TEXT = ("Your todo list (your last TodoWrite call; send the whole list when you change it):\n"
+               "[x] write the test\n[~] fix the loop\n[ ] update the notes")
+
+
+@test
+def test_p9_the_todo_list_is_attached_again_after_a_compaction(ctx: Ctx):
+    """3.6.0.37 P9: a compaction re-attached the plan file and the files-read list, not the todo list (it lived on only
+    if the summary kept it). Now a `todos` snapshot comes after files-read, from the session's state, or after a
+    resume from the last successful TodoWrite in the log; completed items stay while any is open; nothing when every
+    item is done; nothing at a session's start, at /clear or on a resume without a compaction. The tool's echo is
+    unchanged and a lean session gets the same text."""
+    from halo_harness.agent.derive import derive_request
+    from halo_harness.agent.log import SessionLog
+    from halo_harness.agent.prompt_lean import active
+    from halo_harness.agent.prompt_wire import shape
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+    small = None
+
+    def _todos(s):
+        return [n for n in s.log.nodes() if n.get("type") == "snapshot" and n.get("kind") == "todos"]
+
+    try:
+        _TODO_ARGS[:] = [_TODOS_OPEN]
+        session = _new_session(fh, mock, model="or:mock/todo-write")
+        small = session.model_profile.__class__(context_tokens=10_000, max_output_tokens=1_000)
+        session.model_profile = small
+        list(session.turn("plan it"))
+        echo = [n for n in session.log.nodes() if n.get("type") == "tool_result" and n.get("tool") == "TodoWrite"]
+        ctx.check(f"the tool's echo is unchanged, got {echo and echo[-1].get('content')!r}",
+                  bool(echo) and echo[-1].get("content") == "Todos updated:\n[x] write the test\n[~] fix the loop\n"
+                                                             "[ ] update the notes")
+        ctx.check("nothing at a session's start or after a TodoWrite", _todos(session) == [])
+
+        # a resumed session (read back from disk) that compacts: the list comes from the log
+        log2 = SessionLog(session.cwd, session_id=session.log.session_id)
+        log2._nodes = log2.read_all()
+        resumed = _new_session(fh, mock, model="or:mock/todo-write", session_log=log2)
+        resumed.model_profile = small
+        ctx.check("nothing on a resume without a compaction", _todos(resumed) == [])
+        _fill_history(resumed)
+        list(resumed._run_compaction(1, trigger="auto"))
+        got = _todos(resumed)
+        ctx.check(f"a resumed session's compaction attaches the list from the log, got {got!r}",
+                  len(got) == 1 and got[0]["content"] == [{"type": "text", "text": _TODOS_TEXT}])
+
+        _fill_history(session)
+        list(session._run_compaction(1, trigger="auto"))
+        nodes = session.log.nodes()
+        got = _todos(session)
+        ctx.check(f"one `todos` snapshot after the compaction, the exact text, got {got!r}",
+                  len(got) == 1 and got[0]["content"] == [{"type": "text", "text": _TODOS_TEXT}])
+        after = nodes[[n.get("type") for n in nodes].index("compacted"):]
+        snaps = [n.get("kind") for n in after if n.get("type") == "snapshot"]
+        ctx.check(f"it is the last snapshot the compaction attaches (after files-read), got {snaps!r}",
+                  bool(snaps) and snaps[-1] == "todos")
+        system, messages, tools = derive_request(session.log, tools=None)
+        as_json = json.dumps(_TODOS_TEXT)[1:-1]
+        ctx.check("the next request carries it", as_json in json.dumps(messages))
+        _ws, wire, _wt = shape(session, system, messages, tools, purpose="preview")
+        ctx.check("a lean session's wire copy carries the same text", active(session) and as_json in json.dumps(wire))
+
+        session.clear()
+        ctx.check("nothing at /clear", _todos(session) == [])
+        _fill_history(session)
+        list(session._run_compaction(1, trigger="auto"))
+        ctx.check("a compaction after /clear does not bring back the list of the cleared conversation",
+                  _todos(session) == [])
+
+        _TODO_ARGS[:] = [[dict(t, status="completed") for t in _TODOS_OPEN]]
+        done = _new_session(fh, mock, model="or:mock/todo-write")
+        done.model_profile = small
+        list(done.turn("finish it"))
+        _fill_history(done)
+        list(done._run_compaction(1, trigger="auto"))
+        ctx.check("nothing when every item is done", _todos(done) == [])
+    finally:
+        mock.stop()
+        os.environ.pop("BRIDGE_TEST_HOME", None)
+        os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+
+
+@test
+def test_p9_todo_snapshot_caps_and_the_log_fallback(ctx: Ctx):
+    """3.6.0.37 P9-c: at most TODO_SNAPSHOT_MAX items (then one line for the rest), an item cut at
+    TODO_ITEM_MAX_CHARS characters; P9-a: from the log, the last SUCCESSFUL TodoWrite, and only a list."""
+    from halo_harness.tools import todowrite as tw
+    ctx.check("the caps are the ruled numbers", (tw.TODO_SNAPSHOT_MAX, tw.TODO_ITEM_MAX_CHARS) == (30, 200))
+    many = [{"content": f"item {i}", "status": "pending", "activeForm": "x"} for i in range(33)]
+    many[0] = {"content": "L" * 250, "status": "in_progress", "activeForm": "x"}
+    text = tw.snapshot_text(many)
+    lines = text.split("\n")
+    ctx.check(f"head + 30 items + the rest's line, got {len(lines)} lines", len(lines) == 32)
+    ctx.check(f"a long item is cut to 200 characters, got {lines[1]!r}", lines[1] == "[~] " + "L" * 197 + "...")
+    ctx.check(f"the rest's line, got {lines[-1]!r}", lines[-1] == "... and 3 more")
+    ctx.check("empty list: nothing", tw.snapshot_text([]) == "" and tw.snapshot_text(None) == "")
+
+    def _call(cid, todos):
+        return {"type": "assistant", "content": [{"type": "tool_use", "id": cid, "name": "TodoWrite",
+                                                  "input": {"todos": todos}}]}
+
+    def _res(cid, err=False):
+        return {"type": "tool_result", "tool_use_id": cid, "content": "x", "is_error": err}
+
+    a = [{"content": "a", "status": "pending", "activeForm": "A"}]
+    b = [{"content": "b", "status": "pending", "activeForm": "B"}]
+    ctx.check("the last successful call wins over a failed later one",
+              tw.last_list_in_log([_call("1", a), _res("1"), _call("2", b), _res("2", err=True)]) == a)
+    ctx.check("a later successful call wins", tw.last_list_in_log([_call("1", a), _res("1"), _call("2", b), _res("2")]) == b)
+    ctx.check("a successful call whose todos is not a list gives nothing (never an older list)",
+              tw.last_list_in_log([_call("1", a), _res("1"), _call("2", '[{"content": "b"}]'), _res("2")]) is None)
+    ctx.check("no TodoWrite: nothing", tw.last_list_in_log([{"type": "user", "content": []}]) is None)
 
 
 if __name__ == "__main__":

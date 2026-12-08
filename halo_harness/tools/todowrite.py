@@ -23,6 +23,47 @@ DESCRIPTION = (
 _VALID_STATUS = ("pending", "in_progress", "completed")
 _BOX = {"pending": "[ ]", "in_progress": "[~]", "completed": "[x]"}
 
+# 3.6.0.37 P9: the list a compaction attaches again (agent/loop.py), in the tool's own words
+TODO_SNAPSHOT_HEAD = "Your todo list (your last TodoWrite call; send the whole list when you change it):"
+TODO_SNAPSHOT_MAX = 30  # items; past it one line says how many more
+TODO_ITEM_MAX_CHARS = 200  # an item's text; a longer one is cut and ends "..."
+
+
+def render_lines(todos: list) -> list:
+    """One box line an item: the tool's echo and the snapshot's lines (a checked list)."""
+    return [f"{_BOX[item['status']]} {item['content']}" for item in todos]
+
+
+def snapshot_text(todos) -> str:
+    """The `todos` snapshot's text; "" when there is no list, it is empty, or every item is completed."""
+    if not isinstance(todos, list):
+        return ""
+    items = [t for t in todos if isinstance(t, dict) and t.get("status") in _BOX and isinstance(t.get("content"), str)]
+    if not any(t["status"] != "completed" for t in items):
+        return ""
+    shown = [dict(t, content=(t["content"] if len(t["content"]) <= TODO_ITEM_MAX_CHARS
+                              else t["content"][:TODO_ITEM_MAX_CHARS - 3] + "..."))
+             for t in items[:TODO_SNAPSHOT_MAX]]
+    lines = [TODO_SNAPSHOT_HEAD] + render_lines(shown)
+    if len(items) > TODO_SNAPSHOT_MAX:
+        lines.append(f"... and {len(items) - TODO_SNAPSHOT_MAX} more")
+    return "\n".join(lines)
+
+
+def last_list_in_log(nodes) -> "list | None":
+    """After a resume: the `todos` of the last TodoWrite call whose result was not an error; None when there is
+    none or its `todos` is not a list (an older list is never used in its place)."""
+    calls, last = {}, None
+    for n in nodes or []:
+        if n.get("type") == "assistant":
+            for b in n.get("content") or []:
+                if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "TodoWrite":
+                    calls[b.get("id")] = b.get("input")
+        elif n.get("type") == "tool_result" and n.get("tool_use_id") in calls and not n.get("is_error"):
+            last = calls[n.get("tool_use_id")]
+    todos = last.get("todos") if isinstance(last, dict) else None
+    return todos if isinstance(todos, list) else None
+
 
 class TodoWriteTool(Tool):
     name = "TodoWrite"
@@ -57,7 +98,6 @@ class TodoWriteTool(Tool):
             return ToolResult("The todos parameter must be a list", is_error=True)
 
         in_progress = 0
-        lines = []
         for i, item in enumerate(todos):
             if not isinstance(item, dict):
                 return ToolResult(f"todos[{i}] must be an object", is_error=True)
@@ -72,11 +112,11 @@ class TodoWriteTool(Tool):
                 return ToolResult(f"todos[{i}].activeForm is required and must be a string", is_error=True)
             if status == "in_progress":
                 in_progress += 1
-            lines.append(f"{_BOX[status]} {content}")
 
         if in_progress > 1:
             return ToolResult(f"At most one todo may be in_progress at a time, got {in_progress}", is_error=True)
 
         if isinstance(getattr(ctx, "bash_state", None), dict):
             ctx.bash_state["todos"] = todos
+        lines = render_lines(todos)
         return ToolResult("Todos updated:\n" + ("\n".join(lines) if lines else "(empty list)"))

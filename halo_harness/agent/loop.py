@@ -2505,6 +2505,7 @@ class Session:
                                      price_cache_read=self.cost_meter.price_cache_read,
                                      price_cache_write=self.cost_meter.price_cache_write)
         self.permission_denials = []
+        self._bash_state.pop("todos", None)  # 3.6.0.37 P9: a compaction never attaches the cleared one's list
 
         initial_tools = (self.tool_registry.definitions_for(self.session_catalog.names)
                           if self.session_catalog is not None else self.tool_registry.definitions())
@@ -5548,6 +5549,11 @@ class Session:
         files_text = build_files_read_snapshot(list(self._read_cache.keys()))
         if files_text:
             self.log.append_snapshot([{"type": "text", "text": files_text}], kind="files_read")
+        from halo_harness.tools.todowrite import last_list_in_log, snapshot_text as _todo_text  # 3.6.0.37 P9
+        _todo_list = self._bash_state.get("todos")
+        todo_text = _todo_text(_todo_list if isinstance(_todo_list, list) else last_list_in_log(self.log.nodes()))
+        if todo_text:
+            self.log.append_snapshot([{"type": "text", "text": todo_text}], kind="todos")
 
         for msg in tail:
             if msg.get("role") == "user":
