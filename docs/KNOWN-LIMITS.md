@@ -112,6 +112,8 @@ yourself.
 - **The head can say "1 other session running" after a run has ended.** What it counts then is not known.
 - **Attention can say two agents are both editing a file when the first one's session has ended**: an edit counts
   for 15 minutes across sessions.
+- **The fallback model an agent's More box saves is not used.** Agents -> 1 · Agents -> More -> FALLBACK MODEL is
+  kept in the agent's file and read by nothing: a helper on that agent gets no fallback model from it.
 - **A model picked in Studio switches the session's model** in tests with stand-ins; no real run of it is recorded.
 - **A path clicked in Session's Feed opens its folder on the machine that runs Studio**, not on the one you sit at:
   reach that Studio from another machine and the file manager opens there.

@@ -143,7 +143,8 @@ provider failure (the primary's retry ladder exhausted on a retryable
 with one `notification` event (visible in the transcript and in
 `--output-format stream-json`) naming the model that failed and the one
 switched to; an entry that fails to resolve, or whose tool catalog is too
-small for the session, is skipped in favour of the next one.
+small for the session, is skipped in favour of the next one. With no flag, settings.json's `fallbackModel`
+is used.
 
 #### `--forward-subagent-text`
 What: accepted; `--output-format stream-json` already forwards a

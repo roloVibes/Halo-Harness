@@ -70,7 +70,8 @@ host as the primary cannot help: keep such a model out of
 
 When a role's primary gateway is in trouble, new work reroutes to a
 healthy alternate so every agent keeps running: fallback candidates
-(the model itself, the CLI `--fallback-model` list, then
+(the model itself, the CLI `--fallback-model` list (or settings'
+`fallbackModel`), then
 `roles.<name>.fallbacks`) are ordered by gateway health -- `open`
 circuit-breakers (a cooldown over 8 s or three consecutive errors) are
 skipped, `degraded` ones are usable, and when every host is open the

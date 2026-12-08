@@ -247,6 +247,19 @@ class Settings:
         owns the actual precedence)."""
         return self._raw.get("subagentModel")
 
+    @property
+    def fallback_models(self) -> list:
+        """P4 (3.6.0.37): `fallbackModel` as the list `--fallback-model` makes: a string is split on commas the
+        same way, a list keeps its non-empty strings, anything else is none. `headless.build_session` uses it
+        for a session started from a command line without the flag."""
+        from halo_harness.cli_flags import _parse_fallback_models
+        value = self._raw.get("fallbackModel")
+        if isinstance(value, str):
+            return _parse_fallback_models(value)
+        if isinstance(value, list):
+            return [m.strip() for m in value if isinstance(m, str) and m.strip()]
+        return []
+
 
 def _read_json_file(path: Path) -> tuple[dict, Optional[SettingsError]]:
     """Read JSON file (utf-8-sig -- a PowerShell 5.1 `Out-File` BOM must not

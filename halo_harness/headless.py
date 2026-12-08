@@ -842,6 +842,10 @@ def build_session(
     claude_json = load_claude_json()
     trusted = is_trusted(cwd, claude_json)
     settings = resolve_settings(cwd, settings_flag=settings_flag, setting_sources=setting_sources, trusted=trusted)
+    # P4: the key is there only when a command line went through cli_flags_from_args (the terminal, -p, Studio's
+    # sessions); a helper, a workflow step or an internal session has none and keeps no settings fallback.
+    if "fallback_models" in cli_flags and not cli_flags["fallback_models"]:
+        cli_flags["fallback_models"] = settings.fallback_models
     claude_json_allowed_tools = lookup_project(claude_json, cwd).get("allowedTools")
     debug_timeline.mark("settings")
 

@@ -235,6 +235,63 @@ def test_f2_fallback_model_flag_reaches_the_tui_session(ctx: Ctx):
         _end_home()
 
 
+def _home_with_fallback_setting(value):
+    fh = _begin_home()
+    path = fh["claude_dir"] / "settings.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["fallbackModel"] = value
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return fh
+
+
+@test
+def test_p4_settings_fallback_model_reaches_a_session_started_without_the_flag(ctx: Ctx):
+    """P4: settings.json's `fallbackModel` is the fallback list of a session built from a command line
+    (the terminal, `-p`, Studio's sessions) that carries no `--fallback-model`."""
+    from halo_harness.tui.bootstrap import build_controller
+
+    fh = _home_with_fallback_setting("dbx:databricks-glm-5-3")
+    try:
+        args = _parsed_args(["--strict-mcp-config", "--cwd", str(fh["proj"]), "--model", "or:mock/model"])
+        controller, _registry, _facade = build_controller(args)
+        got = controller.session.fallback_models
+        ctx.check(f"the setting reached the Session, got {got!r}", got == ["dbx:databricks-glm-5-3"])
+    finally:
+        _end_home()
+
+
+@test
+def test_p4_the_fallback_model_flag_wins_over_the_setting(ctx: Ctx):
+    from halo_harness.tui.bootstrap import build_controller
+
+    fh = _home_with_fallback_setting("dbx:databricks-glm-5-3")
+    try:
+        args = _parsed_args(["--strict-mcp-config", "--cwd", str(fh["proj"]), "--model", "or:mock/model",
+                              "--fallback-model", "or:mock/x"])
+        controller, _registry, _facade = build_controller(args)
+        got = controller.session.fallback_models
+        ctx.check(f"the flag wins, nothing merged, got {got!r}", got == ["or:mock/x"])
+    finally:
+        _end_home()
+
+
+@test
+def test_p4_an_internal_session_does_not_take_the_setting(ctx: Ctx):
+    """P4-a: a session Halo builds for itself (no command line: a helper, a workflow step, an internal session)
+    stays as it was: settings' `fallbackModel` reaches only the sessions the flag reaches."""
+    from halo_harness import headless
+
+    fh = _home_with_fallback_setting(["dbx:databricks-glm-5-3"])
+    try:
+        for flags in (None, {}):
+            build = headless.build_session(cwd=fh["proj"], model_ref_raw="or:mock/model", print_mode=True,
+                                           max_turns=1, cli_flags=flags)
+            got = build.session.fallback_models
+            ctx.check(f"cli_flags={flags!r}: no fallback list from settings, got {got!r}", got == [])
+    finally:
+        _end_home()
+
+
 @test
 def test_f2_plugin_dir_flag_reaches_the_tui_session(ctx: Ctx):
     import tempfile

@@ -347,6 +347,35 @@ def test_a_projects_own_path_rule_protects_the_projects_files(ctx: Ctx):
             ctx.check(f"{tag}: a file the rules do not name is not refused, got {got}", got != "deny")
 
 
+@test
+def test_fallback_model_setting_is_a_list_as_the_flag_makes_it(ctx: Ctx):
+    """P4: settings.json's `fallbackModel` is read as a list: a string is split on commas the way
+    `--fallback-model` is, a list keeps its non-empty strings, anything else gives none."""
+    from halo_harness.config.settings import Settings
+    cases = [("a,b", ["a", "b"]), (" a , ,b ", ["a", "b"]), ("one", ["one"]), (["a", "b"], ["a", "b"]),
+             (["a", "", 5, None, " b "], ["a", "b"]), ("", []), (5, []), ({}, []), (None, [])]
+    for value, want in cases:
+        raw = {} if value is None else {"fallbackModel": value}
+        got = Settings(raw=raw, layers=[], errors=[]).fallback_models
+        ctx.check(f"fallbackModel {value!r} gives {want!r}, got {got!r}", got == want)
+    home = _isolated_project("fbhome")
+    proj = _isolated_project("fbproj")
+    old_home = os.environ.get("BRIDGE_TEST_HOME")
+    os.environ["BRIDGE_TEST_HOME"] = str(home)
+    try:
+        (home / ".claude" / "settings.json").write_text(json.dumps({"fallbackModel": "u1,u2"}), encoding="utf-8")
+        got = resolve_settings(proj).fallback_models
+        ctx.check(f"the user layer's comma list is read, got {got!r}", got == ["u1", "u2"])
+        (proj / ".claude" / "settings.local.json").write_text(json.dumps({"fallbackModel": ["p1"]}), encoding="utf-8")
+        got = resolve_settings(proj).fallback_models
+        ctx.check(f"the highest layer wins whole, never merged, got {got!r}", got == ["p1"])
+    finally:
+        if old_home is None:
+            os.environ.pop("BRIDGE_TEST_HOME", None)
+        else:
+            os.environ["BRIDGE_TEST_HOME"] = old_home
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

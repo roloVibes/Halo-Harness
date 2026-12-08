@@ -43,6 +43,9 @@ discarded by a higher layer setting more); `permissions.allow/ask/deny/
 additionalDirectories` follow the same list-concatenation rule, scoped to
 that one sub-object. `fallbackModel`/`modelPicker`/`availableModels`/
 `modelSettings` are whole-value, highest-layer-wins, never merged field by field.
+`fallbackModel` (a model, a comma list or a list) is the fallback list of a session started from the command
+line or from Studio when `--fallback-model` is not given; the flag wins. Like `model`, it is read from a project
+you have not trusted too. A helper, a workflow step and Halo's own sessions do not take it.
 
 **Trust**: an *untrusted* `project`/`local` layer has `permissions.allow`,
 `permissions.additionalDirectories`, `permissions.defaultMode`, `env`, `hooks`,
