@@ -258,7 +258,9 @@ spawn, judge, clock)`) walks the graph:
 4. **test -> gate** (`orchestra/gate.py`). The goal's `test` command runs on
    the finished branch (the scrubbed tool-child environment, stopped after
    `test_timeout_s` with its whole process tree, the last 40 lines kept).
-   Passing tests finish the run. Failing tests send back each lane whose
+   Passing tests finish the run. A goal with no `test` command runs no test:
+   the run finishes, and its report says the tests are not checked.
+   Failing tests send back each lane whose
    unit names appear in the output, except a lane whose own code calls
    another named lane's unit (its failure is explained by that one); a lane
    at its cap, or output that names no lane, stops the run.
@@ -597,7 +599,7 @@ under it; writing the report also writes one row per lane to
 | `all_branches_merged` | every worker branch is merged into the finished branch |
 | `record_equals_disk` | every claimed unit's text on the finished branch equals the lane's `written` snapshot (a unit in a file the judge resolved may differ and is flagged) |
 | `every_edit_streamed` | every claimed unit went claimed -> writing -> written -> released in claims.jsonl |
-| `tests_pass_finished_branch` | the test command passes on the finished branch |
+| `tests_pass_finished_branch` | the test command passes on the finished branch; with no `test` command nothing runs, the run goes on, and the check reads not checked (`ok` is null) |
 | `goal_done_when` | the DONE WHEN text, echoed (`ok` is null) |
 
 **What the run knows afterwards (3.1.8.0 R4).** The run leaves findings and

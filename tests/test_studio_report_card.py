@@ -7,6 +7,7 @@
 2. Session's bar says the session's permission mode as one word, its meaning on hover, and follows a change;
 3. (3.6.0.3 B) a finished goal run's report is its own drawer page `report:<id>`, "Goal run", from `&run=<id>` and the
    palette; the view bar's drawer button holds still between it and Run a goal.
+4. (3.6.0.37 P10) a goal run with no test command: its tests row and tests word say not checked, never pass.
 Run: python -m tests.test_studio_report_card
 """
 from __future__ import annotations
@@ -74,6 +75,22 @@ def test_a_finished_goal_runs_report_is_its_own_page_from_its_doors(ctx: Ctx):
     ctx.check(f"the goal form's page keeps its title, got {goal.get('title')!r}", goal.get("title") == "Run a goal")
     rects = [(got.get("url") or {}).get("rect"), (got.get("palette") or {}).get("rect"), goal.get("rect")]
     ctx.check(f"the view bar's drawer button holds still on every drawer page, got {rects}", rects[0] is not None and all(r == rects[0] for r in rects))
+
+
+@test
+def test_a_goal_with_no_test_command_reads_not_checked_on_its_report(ctx: Ctx):
+    """3.6.0.37 P10: the tests row of a goal run with no test command has no mark, is read aloud as "not checked" and
+    says why; the facts' tests word says the same, never "pass", and is not cut; the head counts the judged checks;
+    the DONE WHEN echo stays a note."""
+    got = _got(ctx)
+    ctx.check(f"the step ran whole: {got.get('failed')}", not got.get("failed"))
+    n = got.get("not_checked") or {}
+    ctx.check(f"the tests row: info, read as not checked, the dash, its words, got {n.get('row')}",
+              n.get("row") == ["info", "not checked", "—", "not checked: the goal has no test command"])
+    ctx.check(f"the DONE WHEN echo stays a note, got {n.get('done_when')}", n.get("done_when") == ["pass", "not checked", "note"])
+    ctx.check(f"the facts' tests word, uncut, got {n.get('tests')}",
+              n.get("tests") == ["info", "not checked: the goal has no test command", True])
+    ctx.check(f"the head counts the judged checks only, got {n.get('head')}", "1/1 checks" in (n.get("head") or []))
 
 
 @test

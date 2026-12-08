@@ -61,6 +61,7 @@
 .og-facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .og-facts dd[data-ok="true"] { color: var(--ok); }
 .og-facts dd[data-ok="false"] { color: var(--bad); }
+.og-facts dd[data-ok="info"] { white-space: normal; } /* 3.6.0.37 P10: the not-checked words wrap, never cut */
 .og-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
 .og-check { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; align-items: start; }
 .og-check-mark { font-weight: 700; text-align: center; color: var(--muted); }

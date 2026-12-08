@@ -5,7 +5,7 @@
 // lead's shows the whole run. Runs' Workflow, Run grid, Live file, Lanes, Claims and Log panels drew these before.
 import { useEffect } from "react";
 import { Button } from "../../../lib/ui";
-import { elapsed, short } from "../../orchestra/format";
+import { elapsed, short, testsNotChecked, testsWords } from "../../orchestra/format";
 import { NONE, useOrch } from "../../orchestra/store";
 import { loadFile, releaseClaim, stealClaim } from "../../orchestra/sync";
 import type { Lane, RunPayload } from "../../orchestra/types";
@@ -83,7 +83,7 @@ export function TestPage({ data, lane }: { data: RunPayload; lane: Lane | null }
       {lane?.rebased && <p className="mono">re-based on {lane.rebased.onto.map((o) => `lane ${o.lane}`).join(", ")}: tests {lane.rebased.tests_ok ? "pass" : "do not pass"}</p>}
       {lane?.pieces_returned ? <p className="mono">the gate sent this lane back {lane.pieces_returned}x (cap {data.goal.return_cap})</p> : null}
       {gate.length ? <ul className="rp-list mono">{gate.map((e, i) => <li key={i}>{elapsed(e.elapsed_s)} · {e.text}</li>)}</ul> : <p className="muted">The gate has not run{lane ? " on this lane" : ""} yet.</p>}
-      {r && <p className="mono" data-ok={String(r.tests_ok)}>finished branch: tests {r.tests_ok ? "pass" : "do not pass"}</p>}
+      {r && <p className="mono" data-ok={testsNotChecked(r) ? "info" : String(r.tests_ok)}>finished branch: tests {testsWords(r)}</p>}
       {r?.tests_tail && <pre className="rr-tail mono">{r.tests_tail}</pre>}
     </div>
   );

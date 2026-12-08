@@ -13,7 +13,7 @@ import { Button } from "../../../lib/ui";
 import { toast } from "../../../lib/store";
 import { StateBadge } from "../../orchestra/bits";
 import { ArtifactsTab } from "../../orchestra/Artifacts";
-import { CHECK_LABEL, cost, reportText, sha, short } from "../../orchestra/format";
+import { CHECK_LABEL, cost, reportText, sha, short, testsNotChecked, testsWords } from "../../orchestra/format";
 import type { Check, RunPayload } from "../../orchestra/types";
 import { openGoal } from "./door";
 import { ReportCard } from "../live/ReportCard";
@@ -32,7 +32,7 @@ function copy(text: string): void {
 function CheckRow({ c }: { c: Check }) {
   return (
     <li className="og-check" data-ok={c.ok === null ? "info" : String(c.ok)} data-testid="report-check">
-      <span className="og-check-mark" aria-label={c.ok === true ? "pass" : c.ok === false ? "fail" : "note"}>{mark(c.ok)}</span>
+      <span className="og-check-mark" aria-label={c.ok === true ? "pass" : c.ok === false ? "fail" : c.id === "tests_pass_finished_branch" ? "not checked" : "note"}>{mark(c.ok)}</span>
       <span className="og-check-text">
         <span className="og-check-label">{CHECK_LABEL[c.id] || c.id}</span>
         <span className="og-check-detail mono" title={c.detail}>{c.detail}</span>
@@ -93,7 +93,7 @@ export function RunReport({ data, onBack, backTitle }: { data: RunPayload; onBac
       <dl className="og-facts mono">
         <dt>run</dt><dd>{run}</dd>
         {r && <><dt>branch</dt><dd title={r.branch}>{r.branch} {sha(r.finished)}</dd></>}
-        {r && <><dt>tests</dt><dd data-ok={String(r.tests_ok)}>{r.tests_ok ? "pass" : "do not pass"}</dd></>}
+        {r && <><dt>tests</dt><dd data-ok={testsNotChecked(r) ? "info" : String(r.tests_ok)} data-testid="history-report-tests">{testsWords(r)}</dd></>}
       </dl>
       {data.dry_run && (
         <Block title="DRY RUN · THE LEAD'S JOBS" testid="history-report-dry">

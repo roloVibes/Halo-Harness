@@ -64,11 +64,51 @@ def test_run_tests_tail_and_scrubbed_env(ctx: Ctx):
         else:
             os.environ["HALO_ORCHESTRA_RUN"] = old
     lines = result.tail.splitlines()
-    ctx.check(f"exit 3, not ok", result.returncode == 3 and not result.ok)
+    ctx.check("exit 3, not ok", result.returncode == 3 and not result.ok)
     ctx.check(f"only the last {TAIL_LINES} lines kept", len(lines) == TAIL_LINES and lines[0] == "line 61")
     ctx.check("the run variable never reaches the tests", lines[-1] == "RUN=-")
     empty = run_tests(tmp, _goal(""), tmp)
-    ctx.check("no test command counts as passing", empty.ok and empty.command == "")
+    ctx.check("no test command: the gate goes on (the report says not checked)", empty.ok and empty.command == "")
+
+
+@test
+def test_a_goal_with_no_test_command_reads_not_checked(ctx: Ctx):
+    """3.6.0.37 P10: with no test command nothing runs and the gate goes on, but the check reads not checked (`ok`
+    null), and no line of the report, the gate's event or the CLI says the tests pass; a command still reads PASS/FAIL."""
+    import tempfile
+    from halo_harness.orchestra.gate import GateResult, TestResult, run_tests
+    from halo_harness.orchestra.report import NOT_CHECKED_NO_TEST, build_checks, format_report, gate_line
+    tmp = Path(tempfile.mkdtemp(prefix="orch-gate-"))
+    run_dir = tmp / ".halo" / "orchestra" / "r1"
+    run_dir.mkdir(parents=True)
+    goal = _goal("")
+    gate = GateResult(True, run_tests(tmp, goal, tmp), True)
+    ctx.check("the constant's words", NOT_CHECKED_NO_TEST == "not checked: the goal has no test command")
+    ctx.check("the gate still goes on: TestResult and the gate unchanged", gate.tests.ok is True and gate.ok)
+    checks = build_checks(run_dir, goal, [], {}, gate)
+    row = next(c for c in checks if c["id"] == "tests_pass_finished_branch")
+    ctx.check(f"the row is not checked, got {row}",
+              row == {"id": "tests_pass_finished_branch", "ok": None, "detail": "not checked: the goal has no test command"})
+    report = {"run_id": "r1", "status": "finished", "stop_reason": "", "branch": "orchestra/r1", "finished": None,
+              "tests_ok": True, "cost_usd": 0.0, "elapsed_s": 1.0, "lanes": [], "checks": checks}
+    text = format_report(report)
+    lines = text.splitlines()
+    ctx.check(f"the row has the blank mark, never PASS, got {[l for l in lines if 'tests_pass' in l]}",
+              "          tests_pass_finished_branch           not checked: the goal has no test command" in lines)
+    ctx.check(f"the second line says not checked, got {lines[1]!r}",
+              lines[1] == "  tests not checked: the goal has no test command; cost $0.0000; 1.0s")
+    ctx.check("no line says the tests pass", "tests pass" not in text and "PASS  tests_pass" not in text)
+    ctx.check(f"the gate's event line, got {gate_line(gate.tests, 'orchestra/r1')!r}",
+              gate_line(gate.tests, "orchestra/r1") == "tests not checked on orchestra/r1: the goal has no test command")
+    for ok, word, mark in ((True, "pass", "PASS"), (False, "fail", "FAIL")):
+        ran = GateResult(ok, TestResult(ok, 0 if ok else 1, "", "python -m unittest"), True)
+        r = next(c for c in build_checks(run_dir, _goal("python -m unittest"), [], {}, ran) if c["id"] == "tests_pass_finished_branch")
+        text = format_report({**report, "tests_ok": ok, "checks": [r]})
+        ctx.check(f"a command that ran still reads {mark}, got {r}", r["ok"] is ok and f"{mark}  tests_pass_finished_branch" in text
+                  and text.splitlines()[1].startswith(f"  tests {'pass' if ok else 'do not pass'}; cost"))
+        ctx.check(f"its event line says {word}", gate_line(ran.tests, "b") == f"tests {word} on b")
+    old = format_report({**report, "checks": [{"id": "tests_pass_finished_branch", "ok": True, "detail": "no test command"}]})
+    ctx.check("a report written before (ok true) still reads as it did", old.splitlines()[1].startswith("  tests pass; cost"))
 
 
 @test

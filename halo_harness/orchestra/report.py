@@ -12,7 +12,8 @@
 `cost_usd` counts every lane file, a lane a replan replaced included. Check ids (the reel's list): reviewer_fresh, reviewer_applied_by_code_tests_pass,
 no_piece_over_cap, all_branches_merged, record_equals_disk,
 every_edit_streamed, tests_pass_finished_branch, and goal_done_when (the
-DONE WHEN text, echoed; `ok` is null).
+DONE WHEN text, echoed; `ok` is null). `ok` is null for tests_pass_finished_branch too when the goal has no test
+command (3.6.0.37 P10: nothing ran, so it is not checked; the gate goes on and `tests_ok` stays true).
 """
 
 from __future__ import annotations
@@ -36,6 +37,27 @@ def report_path(run_dir) -> Path:
 def load_report(run_dir) -> Optional[dict]:
     data = jsonl.read_json(report_path(run_dir), None)
     return data if isinstance(data, dict) else None
+
+
+# 3.6.0.37 P10: a goal with no test command runs no test; the gate goes on, and the check says so (`ok` null)
+NOT_CHECKED = "not checked"
+NO_TEST_WHY = "the goal has no test command"
+NOT_CHECKED_NO_TEST = f"{NOT_CHECKED}: {NO_TEST_WHY}"
+
+
+def gate_line(tests, branch: str) -> str:
+    """The gate's event line: what the tests did on the finished branch, or that none ran."""
+    if not tests.command:
+        return f"tests {NOT_CHECKED} on {branch}: {NO_TEST_WHY}"
+    return f"tests {'pass' if tests.ok else 'fail'} on {branch}"
+
+
+def tests_words(report: dict) -> str:
+    """The report's tests word: 'pass', 'do not pass', or the tests check's own words when it is not checked."""
+    row = next((c for c in report.get("checks") or [] if c.get("id") == "tests_pass_finished_branch"), None)
+    if row is not None and row.get("ok") is None:
+        return str(row.get("detail") or NOT_CHECKED)
+    return "pass" if report.get("tests_ok") else "do not pass"
 
 
 def _check(cid: str, ok, detail: str) -> dict:
@@ -108,9 +130,9 @@ def build_checks(run_dir, goal, lanes: list, merge: dict, gate) -> list:
                               + (f" ({len(judged)} resolved by the judge)" if judged else "")
                               + (f"; {len(typed)} workflow output(s) and evidence read and checked" if typed else ""))
                              if gate.record_ok else "differs from the record: " + ", ".join(diff)))
-        checks.append(_check("tests_pass_finished_branch", gate.tests.ok,
+        checks.append(_check("tests_pass_finished_branch", gate.tests.ok if gate.tests.command else None,
                              f"`{gate.tests.command}` exit {gate.tests.returncode}" if gate.tests.command else
-                             "no test command"))
+                             NOT_CHECKED_NO_TEST))
     else:
         checks.append(_check("record_equals_disk", False, "the gate did not run"))
         checks.append(_check("tests_pass_finished_branch", False, "the gate did not run"))
@@ -205,7 +227,7 @@ def format_report(report: dict, run_dir=None) -> str:
              + (f" -- {report['stop_reason']}" if report.get("stop_reason") else "")]
     if report.get("finished"):
         lines.append(f"  finished branch {report.get('branch')} at {str(report['finished'])[:12]}")
-    lines.append(f"  tests {'pass' if report.get('tests_ok') else 'do not pass'}; cost "
+    lines.append(f"  tests {tests_words(report)}; cost "
                  f"${float(report.get('cost_usd') or 0):.4f}; {float(report.get('elapsed_s') or 0):.1f}s")
     for lane in report.get("lanes") or []:
         lines.append(f"  lane {lane['lane']:<3} {lane['state']:<9} returned {lane['pieces_returned']}  "

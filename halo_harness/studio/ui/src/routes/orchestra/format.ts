@@ -55,12 +55,24 @@ export const CHECK_LABEL: Record<string, string> = {
   goal_done_when: "DONE WHEN",
 };
 
+/** 3.6.0.37 P10: the tests check is null when the goal has no test command (orchestra/report.py): not checked. */
+export function testsNotChecked(r: Report): boolean {
+  return (r.checks || []).some((c) => c.id === "tests_pass_finished_branch" && c.ok === null);
+}
+
+/** The report's tests word, as `halo orchestra report` says it: pass, do not pass, or the check's not-checked words. */
+export function testsWords(r: Report): string {
+  const row = (r.checks || []).find((c) => c.id === "tests_pass_finished_branch");
+  if (row && row.ok === null) return row.detail || "not checked";
+  return r.tests_ok ? "pass" : "do not pass";
+}
+
 /** The report as plain text, for Copy (the same lines `halo orchestra report` prints). */
 export function reportText(r: Report): string {
   const mark = (ok: boolean | null) => (ok === true ? "PASS" : ok === false ? "FAIL" : "    ");
   const lines = [`run ${r.run_id}: ${r.status}${r.stop_reason ? ` -- ${r.stop_reason}` : ""}`];
   if (r.finished) lines.push(`  finished branch ${r.branch} at ${r.finished.slice(0, 12)}`);
-  lines.push(`  tests ${r.tests_ok ? "pass" : "do not pass"}; cost ${cost(r.cost_usd)}; ${(r.elapsed_s || 0).toFixed(1)}s`);
+  lines.push(`  tests ${testsWords(r)}; cost ${cost(r.cost_usd)}; ${(r.elapsed_s || 0).toFixed(1)}s`);
   for (const l of r.lanes || []) lines.push(`  lane ${String(l.lane).padEnd(3)} ${l.state.padEnd(9)} returned ${l.pieces_returned}  ${cost(l.cost_usd)}  ${l.title}`);
   lines.push("  checks:");
   for (const c of r.checks || []) lines.push(`    ${mark(c.ok)}  ${c.id.padEnd(36)} ${c.detail || ""}`);

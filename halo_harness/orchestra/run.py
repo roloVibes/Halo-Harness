@@ -36,7 +36,7 @@ from halo_harness.orchestra.index import index_file
 from halo_harness.orchestra.lanes import load_lane, step_state
 from halo_harness.orchestra.merge import merge_lanes
 from halo_harness.orchestra.plan import await_plan
-from halo_harness.orchestra.report import load_report, write_report
+from halo_harness.orchestra.report import gate_line, load_report, write_report
 from halo_harness.orchestra.split import Job, StopRun, load_split, split_goal
 from halo_harness.orchestra.stale import StaleLanes
 from halo_harness.orchestra.workers import run_lane, start_workers
@@ -217,7 +217,7 @@ def run(run_dir, *, model_calls: Callable, spawn: Callable, judge: Callable,
             _check_stop(run_dir)
             flow.set("test", "running")
             gate = quality_gate(run_dir, goal, lanes, run_dir / "wt" / "merge", ref=result.branch)
-            run_events.log(run_dir, "gate", f"tests {'pass' if gate.tests.ok else 'fail'} on {result.branch}",
+            run_events.log(run_dir, "gate", gate_line(gate.tests, result.branch),
                            tests_ok=gate.tests.ok, returncode=gate.tests.returncode, record_ok=gate.record_ok,
                            back=gate.back)
             flow.set("test", "done" if gate.tests.ok else "failed")

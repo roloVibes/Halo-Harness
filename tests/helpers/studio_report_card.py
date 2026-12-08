@@ -107,6 +107,46 @@ def run_page(c, page, run: str) -> dict:
     return out
 
 
+RUN_NO_TEST = "20261111-090500-cd34"
+
+
+def seed_no_test(repo: Path) -> None:
+    """3.6.0.37 P10: a copy of the seeded goal run whose goal has no test command, its report as 3.6.0.37 writes it."""
+    import json
+    import shutil
+    from tests.helpers.card_seed import RUN
+    src, run = repo / ".halo" / "orchestra" / RUN, repo / ".halo" / "orchestra" / RUN_NO_TEST
+    shutil.copytree(src, run)
+    for name, change in (("run.json", {"run_id": RUN_NO_TEST}), ("goal.json", {"test": ""})):
+        data = json.loads((run / name).read_text(encoding="utf-8"))
+        (run / name).write_text(json.dumps({**data, **change}), encoding="utf-8")
+    report = json.loads((run / "report.json").read_text(encoding="utf-8"))
+    report.update(run_id=RUN_NO_TEST, tests_ok=True, checks=[
+        {"id": "all_branches_merged", "ok": True, "detail": "1 worker branch(es) merged"},
+        {"id": "tests_pass_finished_branch", "ok": None, "detail": "not checked: the goal has no test command"},
+        {"id": "goal_done_when", "ok": None, "detail": "the tests pass"}])
+    (run / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+
+def not_checked(c, page, repo: Path) -> dict:
+    """3.6.0.37 P10: the report of a goal run with no test command: the tests row unmarked, read aloud as "not
+    checked", its words; the facts' tests word the same words, never "pass"; the head counts the judged checks only."""
+    seed_no_test(repo)
+    open_page(c, page, f"mode=agents&run={RUN_NO_TEST}")
+    c.wait(f"{REPORT}?.dataset.run === '{RUN_NO_TEST}' && {QA}('[data-testid=\"report-check\"]').length === 3", 30)
+    row = ("[...document.querySelectorAll('[data-testid=\"report-check\"]')].find((r) => "
+           "r.querySelector('.og-check-label')?.textContent === 'Tests pass on the finished branch')")
+    tests = f"{Q}('[data-testid=\"history-report-tests\"]')"
+    return {"not_checked": {
+        "row": c.js(f"(() => {{ const r = {row}; return r ? [r.dataset.ok, r.querySelector('.og-check-mark').getAttribute('aria-label'),"
+                    f" r.querySelector('.og-check-mark').textContent, r.querySelector('.og-check-detail').textContent] : null; }})()"),
+        "done_when": c.js("[...document.querySelectorAll('[data-testid=\"report-check\"]')].map((r) => "
+                          "r.querySelector('.og-check-mark').getAttribute('aria-label'))"),
+        "tests": c.js(f"[{tests}?.dataset.ok, {tests}?.textContent, {tests}?.scrollWidth <= {tests}?.clientWidth]"),
+        "head": c.js(f"[...{Q}('.rr-head').querySelectorAll('span.mono')].map((s) => s.textContent)"),
+    }}
+
+
 class _Session:
     """A real Controller behind its control socket, registered in `home`'s sessions in `mode` (no model call)."""
 
@@ -198,7 +238,7 @@ class ReportCardDriver(Driver):
         def page(query: str) -> str:
             return base.replace("/#t=", f"/?{query}&tour=off&level=mid#t=")
         try:
-            yield ((card, (c, page, RUN)), (run_page, (c, page, RUN)), (mode, (c, page)))
+            yield ((card, (c, page, RUN)), (run_page, (c, page, RUN)), (mode, (c, page)), (not_checked, (c, page, repo)))
         finally:
             srv.shutdown()
             srv.server_close()

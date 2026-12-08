@@ -103,6 +103,33 @@ def test_the_word_test_sees_history_at_a_sentences_end(ctx: Ctx):
         ctx.check(f"the word test skips the code {code!r}", SAYS_HISTORY.search(code) is None)
 
 
+@test
+def test_a_goal_with_no_test_command_reads_not_checked_in_studio(ctx: Ctx):
+    """3.6.0.37 P10: Studio's report words read the tests check's null as the CLI does (orchestra/report.py): Copy's
+    second line says not checked, never "tests pass", the row has no mark; a report with a test command is unchanged."""
+    got = node("routes/orchestra/format.ts", """
+const base = {run_id: 'r1', status: 'finished', stop_reason: '', branch: 'orchestra/r1', finished: null, tests_ok: true,
+  cost_usd: 0, elapsed_s: 1, lanes: []};
+const none = {...base, checks: [{id: 'tests_pass_finished_branch', ok: null, detail: 'not checked: the goal has no test command'}]};
+const ran = {...base, checks: [{id: 'tests_pass_finished_branch', ok: true, detail: '`python -m unittest` exit 0'}]};
+const old = {...base, checks: [{id: 'tests_pass_finished_branch', ok: true, detail: 'no test command'}]};
+out.none = M.reportText(none).split('\\n'); out.ran = M.reportText(ran).split('\\n');
+out.words = [M.testsWords(none), M.testsWords(ran), M.testsWords(old), M.testsWords({...base, tests_ok: false, checks: []})];
+out.not = M.testsNotChecked(none); out.not_ran = M.testsNotChecked(ran);
+""")
+    none, ran = got.get("none") or [], got.get("ran") or []
+    ctx.check(f"Copy's second line says not checked, got {none[1:2]}",
+              none[1:2] == ["  tests not checked: the goal has no test command; cost $0.0000; 1.0s"])
+    ctx.check(f"the row has the blank mark, got {none[-1:]}",
+              none[-1:] == ["          tests_pass_finished_branch           not checked: the goal has no test command"])
+    ctx.check("no line says the tests pass", not any("tests pass" in l or "PASS" in l for l in none))
+    ctx.check(f"a command that ran still reads pass and PASS, got {ran}",
+              ran[1].startswith("  tests pass; cost") and ran[-1].startswith("    PASS  tests_pass_finished_branch"))
+    ctx.check(f"the words: not checked / pass / an old report's pass / do not pass, got {got.get('words')}",
+              got.get("words") == ["not checked: the goal has no test command", "pass", "pass", "do not pass"])
+    ctx.check("the tests row's null is read as not checked", got.get("not") is True and got.get("not_ran") is False)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
