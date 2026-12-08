@@ -2,6 +2,7 @@
 fallback, @import expansion incl. 4-hop and fenced skip, comment stripping,
 excludes.
 """
+import json
 import os
 import sys
 import tempfile
@@ -276,6 +277,189 @@ def test_dedup_across_discovery_home_equals_cwd(ctx: Ctx):
             os.environ.pop("BRIDGE_TEST_ANCESTOR_ROOT", None)
         else:
             os.environ["BRIDGE_TEST_ANCESTOR_ROOT"] = old_root
+
+
+_SCOPED_TARGET: list = []
+_SCOPED_BODIES: list = []
+_SCOPED_SUMMARY = "\n".join(f"## {h}\nnotes." for h in (
+    "Primary Request and Intent", "Key Technical Concepts", "Files and Code", "Errors and Fixes", "Pending Jobs",
+    "Current Work", "Next Step", "Critical Context"))
+
+
+def _scn_scoped_read(h, body):
+    """A model that Reads `_SCOPED_TARGET[0]`, then says "done"; the compaction's ask gets a summary."""
+    import json as _json
+    from tests.helpers.mock_openai import _finish
+    _SCOPED_BODIES.append(body)
+    msgs = body.get("messages") or []
+    if msgs and "Primary Request and Intent" in _json.dumps(msgs[-1]):  # the compaction's ask
+        text = _SCOPED_SUMMARY
+    elif "tool" in [m.get("role") for m in msgs[-2:]]:  # the result, or the result and a snapshot after it
+        text = "done"
+    else:
+        args = _json.dumps({"file_path": _SCOPED_TARGET[0]})
+        _finish(h, [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+                    {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": f"call_{len(_SCOPED_BODIES)}",
+                     "type": "function", "function": {"name": "Read", "arguments": args}}]}}]},
+                    {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}])
+        return
+    _finish(h, [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+                {"choices": [{"index": 0, "delta": {"content": text}}]},
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}])
+
+
+@test
+def test_scoped_rule_reaches_the_model_at_the_first_matching_touch(ctx: Ctx):
+    """3.6.0.37 P2: a rule with `paths:` was held back and never delivered (scoped_rules_for had no caller). A real
+    Session, a mock model that Reads a file: the step before the next call logs ONE `scoped_rule` snapshot (the
+    rule's header, why it is given, the rule) and the model's next request carries it; a second matching Read and a
+    Read of another file add nothing; a resumed session knows what was given; after a compaction it comes again at
+    the next touch. The globs are relative to the folder that holds the rule's `.claude`; braces in a comma string
+    are one pattern."""
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.loop import Session
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.providers.stream import ProviderCreds
+    from tests.helpers.mock_openai import MockUpstream, SCENARIOS
+    SCENARIOS["scoped-read"] = _scn_scoped_read
+    root = Path(os.path.realpath(tempfile.mkdtemp(prefix="claude-md-scoped-")))
+    proj, home = root / "proj", root / "home"
+    for rel, text in (("src/a/b.py", "x = 1\n"), ("src/c.py", "y = 2\n"), ("README.md", "readme\n"),
+                      ("web/x.tsx", "t\n"), ("web/x.ts", "t\n"), ("other/web/x.ts", "t\n"),
+                      (".claude/rules/py.md", "---\npaths: [\"src/**/*.py\"]\n---\nPY-RULE-7 use four spaces.\n"),
+                      (".claude/rules/web.md", "---\npaths: \"web/*.{ts,tsx}\"\n---\nWEB-RULE-9\n")):
+        (proj / rel).parent.mkdir(parents=True, exist_ok=True)
+        (proj / rel).write_text(text, encoding="utf-8")
+    (home / ".claude").mkdir(parents=True, exist_ok=True)
+    saved = {k: os.environ.get(k) for k in ("BRIDGE_TEST_HOME", "BRIDGE_TEST_ANCESTOR_ROOT", "BRIDGE_OPENROUTER_BASE_URL")}
+    os.environ["BRIDGE_TEST_HOME"] = str(home)
+    os.environ["BRIDGE_TEST_ANCESTOR_ROOT"] = str(root)
+    mock = MockUpstream().start()
+    try:
+        bundle = discover_instructions(proj, FakeSettings(), trusted=True)
+        web = [r for r in bundle.scoped_rules if "WEB-RULE-9" in r.text]
+        ctx.check(f"P2-f: a comma inside braces does not split the pattern, got {web and web[0].patterns!r}",
+                  bool(web) and web[0].patterns == ["web/*.{ts,tsx}"])
+        hits = lambda rel: sorted(r.path.name for r in bundle.scoped_rules_for(proj / rel))  # noqa: E731
+        ctx.check(f"src/**/*.py matches a file below src/, got {hits('src/a/b.py')}", hits("src/a/b.py") == ["py.md"])
+        ctx.check(f"`**/` matches zero folders too, got {hits('src/c.py')}", hits("src/c.py") == ["py.md"])
+        ctx.check(f"braces: web/x.ts and web/x.tsx, got {hits('web/x.ts')} {hits('web/x.tsx')}",
+                  hits("web/x.ts") == ["web.md"] and hits("web/x.tsx") == ["web.md"])
+        ctx.check(f"a pattern with a folder is anchored at the rule's folder, got {hits('other/web/x.ts')}",
+                  hits("other/web/x.ts") == [])
+        ctx.check("a file outside the rule's folder never matches",
+                  bundle.scoped_rules_for(home / "src" / "x.py") == [])
+
+        os.environ["BRIDGE_OPENROUTER_BASE_URL"] = mock.base_url
+        model = "or:mock/scoped-read"
+
+        def _new(log=None):
+            return Session(cwd=proj, model_ref=parse_model_ref(model), session_log=log,
+                           model_profile=ModelProfile(context_tokens=200_000, max_output_tokens=1_000),
+                           creds=ProviderCreds(base_url=mock.base_url, api_key="k"), state_dir=root / "state",
+                           model_label=model, session_context=SessionContext(cwd=proj, model_label=model),
+                           openrouter_base_url=mock.base_url, max_turns=5,
+                           permission_engine=PermissionEngine(mode="auto", cwd=proj))
+
+        def _scoped(s):
+            return [n for n in s.log.nodes() if n.get("type") == "snapshot" and n.get("kind") == "scoped_rule"]
+
+        session = _new()
+        ctx.check("nothing is given at the start", _scoped(session) == [])
+        _SCOPED_TARGET[:] = [str(proj / "src" / "a" / "b.py")]
+        _SCOPED_BODIES.clear()
+        list(session.turn("read b"))
+        snaps = _scoped(session)
+        ctx.check(f"one scoped_rule snapshot after the Read, got {len(snaps)}", len(snaps) == 1)
+        text = snaps[0]["content"][0]["text"] if snaps else ""
+        want = (f"## {proj / '.claude' / 'rules' / 'py.md'}\n\n(a rule for files matching src/**/*.py; given because"
+                " you touched src/a/b.py)\n\nPY-RULE-7 use four spaces.")
+        ctx.check(f"the exact text, got {text!r}", text == want)
+        ctx.check("the model's next request carries it", len(_SCOPED_BODIES) == 2
+                  and "PY-RULE-7" in json.dumps(_SCOPED_BODIES[1]) and "PY-RULE-7" not in json.dumps(_SCOPED_BODIES[0]))
+        _SCOPED_TARGET[:] = [str(proj / "src" / "c.py")]
+        list(session.turn("read c"))
+        _SCOPED_TARGET[:] = [str(proj / "README.md")]
+        list(session.turn("read the readme"))
+        ctx.check(f"a second match and another file add nothing, got {len(_scoped(session))}",
+                  len(_scoped(session)) == 1)
+        resumed = _new(session.log)
+        _SCOPED_TARGET[:] = [str(proj / "src" / "a" / "b.py")]
+        list(resumed.turn("read b again"))
+        ctx.check(f"a resumed session knows the rule was given, got {len(_scoped(resumed))}", len(_scoped(resumed)) == 1)
+        for i in range(60):
+            resumed.log.append_user([{"type": "text", "text": f"question {i} " + "x" * 400}])
+            resumed.log.append_assistant(content=[{"type": "text", "text": f"answer {i} " + "y" * 400}],
+                                         stop_reason="end_turn")
+        resumed.model_profile = ModelProfile(context_tokens=10_000, max_output_tokens=1_000)  # room to compact
+        list(resumed._run_compaction(1, trigger="auto"))
+        resumed.model_profile = ModelProfile(context_tokens=200_000, max_output_tokens=1_000)
+        nodes = resumed.log.nodes()
+        cut = max(i for i, n in enumerate(nodes) if n.get("type") == "compacted")
+        ctx.check("a compaction does not re-attach it", not any(n.get("kind") == "scoped_rule" for n in nodes[cut:]))
+        _SCOPED_TARGET[:] = [str(proj / "src" / "c.py")]
+        list(resumed.turn("read c after the compaction"))
+        nodes = resumed.log.nodes()
+        again = [n for n in nodes[cut:] if n.get("kind") == "scoped_rule"]
+        ctx.check(f"after the compaction it comes again at the next touch, got {len(again)}", len(again) == 1
+                  and "given because you touched src/c.py" in again[0]["content"][0]["text"])
+    finally:
+        mock.stop()
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+@test
+def test_scoped_rule_caps(ctx: Ctx):
+    """3.6.0.37 P2-e: a rule over SCOPED_RULE_MAX_CHARS is cut at a line end and says where the whole rule is; one
+    step gives at most SCOPED_RULES_STEP_MAX rules; one that did not fit is not given and comes at its next touch."""
+    from halo_harness.agent import scoped_rules as SR
+    from halo_harness.config.claude_md import ScopedRule
+    ctx.check("the caps", (SR.SCOPED_RULE_MAX_CHARS, SR.SCOPED_RULES_STEP_MAX, SR.SCOPED_RULES_STEP_MAX_CHARS)
+              == (8000, 3, 24000))
+    root = Path(os.path.realpath(tempfile.mkdtemp(prefix="claude-md-scoped-caps-")))
+    big = ScopedRule(path=root / "big.md", text="line of text\n" * 700, patterns=["*.py"], base=root)
+    text = SR.block(big, "a.py")
+    body = text.split("\n\n", 2)[2]
+    ctx.check(f"cut at a line end, the cut line names the file, got {body[-80:]!r}",
+              body.endswith("line of text\n[cut at 8,000 characters: the whole rule is " + str(root / "big.md") + "]")
+              and len(body) - len(body.rsplit("\n", 1)[1]) <= SR.SCOPED_RULE_MAX_CHARS)
+
+    class _Log:
+        def __init__(self):
+            self.n = []
+
+        def nodes(self):
+            return list(self.n)
+
+        def append_snapshot(self, content, *, kind):
+            self.n.append({"type": "snapshot", "kind": kind, "content": content})
+
+    class _Ctx:
+        pass
+
+    class _S:
+        pass
+
+    s = _S()
+    s.cwd, s.log, s.session_context = root, _Log(), _Ctx()
+    rules = [ScopedRule(path=root / f"r{i}.md", text=f"RULE-{i}", patterns=["*.py"], base=root) for i in range(4)]
+    s.session_context.instructions = type("B", (), {"scoped_rules": rules})()
+    SR.touched(s, "Read", {"file_path": str(root / "a.py")}, "ok", False)
+    SR.touched(s, "Grep", {"path": str(root)}, str(root / "b.py"), False)
+    SR.touched(s, "Read", {"file_path": str(root / "c.py")}, "No such file", True)
+    ctx.check(f"only the successful Read is queued, got {s._scoped_pending!r}", s._scoped_pending == [str(root / "a.py")])
+    first = SR.step(s) or []
+    ctx.check(f"three rules in one step, got {len(first)}", len(first) == 3 and len(s.log.n) == 1)
+    ctx.check("nothing more until a touch", SR.step(s) is None)
+    SR.touched(s, "Glob", {"pattern": "*.py"}, str(root / "b.py"), False)
+    second = SR.step(s) or []
+    ctx.check(f"the fourth comes at the next touch, a Glob's path, got {second!r}",
+              len(second) == 1 and second[0].endswith("RULE-3"))
 
 
 if __name__ == "__main__":

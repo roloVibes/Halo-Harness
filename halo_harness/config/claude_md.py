@@ -46,6 +46,47 @@ class ScopedRule:
     path: Path
     text: str
     patterns: list
+    # 3.6.0.37 P2 (in memory only): the folder the globs are relative to -- the one that holds the rule's `.claude`
+    # folder; a user rule's (~/.claude/rules) is the session's folder. None: the process's folder.
+    base: "Path | None" = None
+
+
+def _glob_spellings(pat: str) -> list:
+    """`pat` and the spellings in which a `**/` stands for no folder at all (gitignore: `a/**/b` matches `a/b`)."""
+    out = [pat]
+    for p in out:
+        for alt in ([p[3:]] if p.startswith("**/") else []) + ([p.replace("/**/", "/", 1)] if "/**/" in p else []):
+            if alt and alt not in out:
+                out.append(alt)
+    return out
+
+
+def scoped_rule_match(rule: ScopedRule, touched_path) -> "str | None":
+    """3.6.0.37 P2: the touched path relative to the rule's folder (forward slashes) when one of the rule's `paths:`
+    globs matches it, else None. The globs go through the matcher the permission rules use
+    (permissions.path_rule_regex: `**` any depth, `*` one segment, `{a,b}`); a glob with no `/` matches a file name
+    at any depth, one with a `/` is anchored at the rule's folder. Both paths are resolved first (as a permission
+    rule's target is), so the comparison is case-sensitive against the spelling the file system gives."""
+    from halo_harness.permissions import _abs_posix, path_rule_regex
+    base = Path(rule.base) if rule.base is not None else Path.cwd()
+    p = Path(str(touched_path))
+    if not p.is_absolute():
+        p = base / p
+    try:
+        target, root = _abs_posix(p), _abs_posix(base).rstrip("/")
+    except (OSError, ValueError, RuntimeError):
+        return None
+    if not target.startswith(root + "/"):
+        return None
+    for pat in rule.patterns:
+        for spelling in _glob_spellings(str(pat).replace("\\", "/")):
+            try:
+                regex, _is_abs = path_rule_regex(spelling, base, any_depth="/" not in spelling.strip("/"))
+            except (OSError, ValueError, RuntimeError):
+                continue
+            if regex.match(target):
+                return target[len(root) + 1:]
+    return None
 
 
 @dataclass
@@ -60,11 +101,9 @@ class InstructionBundle:
         return "\n\n".join(f"## {f.path}\n\n{f.text}" for f in self.files)
 
     def scoped_rules_for(self, touched_path) -> list:
-        """Rules whose `paths:` glob matches `touched_path` (relative-to-cwd
-        semantics aren't re-derived here -- callers pass whatever path shape
-        the rule's own glob was written against, matched via fnmatch)."""
-        touched = str(touched_path).replace("\\", "/")
-        return [r for r in self.scoped_rules if any(fnmatch.fnmatch(touched, pat) for pat in r.patterns)]
+        """Rules whose `paths:` glob matches `touched_path` (`scoped_rule_match`: an absolute path, or one relative
+        to the rule's own folder)."""
+        return [r for r in self.scoped_rules if scoped_rule_match(r, touched_path) is not None]
 
 
 # ---- fence-aware helpers ----------------------------------------------------
@@ -352,13 +391,23 @@ def _split_paths_field(value) -> list:
     if isinstance(value, list):
         return [str(v).strip() for v in value if str(v).strip()]
     if isinstance(value, str):
-        return [p.strip() for p in value.split(",") if p.strip()]
+        # 3.6.0.37 P2-f: a comma inside braces (`src/*.{ts,tsx}`) is part of its pattern, not a split
+        parts, depth, cur = [], 0, ""
+        for ch in value:
+            depth += (ch == "{") - (ch == "}" and depth > 0)
+            if ch == "," and depth == 0:
+                parts.append(cur)
+                cur = ""
+            else:
+                cur += ch
+        parts.append(cur)
+        return [p.strip() for p in parts if p.strip()]
     return []
 
 
 def _load_rules_dir(
     rules_dir: Path, source: str, *, cwd: Path, trusted: bool, skip_unapproved_silently: bool,
-    warnings: list, out: list, scoped_out: list, seen: set,
+    warnings: list, out: list, scoped_out: list, seen: set, base: "Path | None" = None,
 ) -> None:
     """Load every `*.md` under `rules_dir` (recursively): a file with a
     `paths:` frontmatter key is SCOPED (appended to `scoped_out`, not
@@ -383,7 +432,7 @@ def _load_rules_dir(
         seen.add(resolved)
         text = strip_block_html_comments(body if fm else raw)
         if patterns:
-            scoped_out.append(ScopedRule(path=path, text=text, patterns=patterns))
+            scoped_out.append(ScopedRule(path=path, text=text, patterns=patterns, base=base or rules_dir.parent.parent))
         else:
             _expand_one(path, text, source, cwd=cwd, trusted=trusted,
                         skip_unapproved_silently=skip_unapproved_silently,
@@ -432,7 +481,8 @@ def discover_instructions(
         _load_one(user_path, "user", out=files, **common)
     elif user_path.exists():
         warnings.append(f"excluded by claudeMdExcludes: {user_path}")
-    _load_rules_dir(claude_config_dir() / "rules", "user:rules", out=files, scoped_out=scoped_rules, **common)
+    _load_rules_dir(claude_config_dir() / "rules", "user:rules", out=files, scoped_out=scoped_rules, base=cwd.resolve(),
+                    **common)
 
     # 3. Root-to-leaf ancestor walk.
     for directory in _ancestors_root_to_leaf(cwd):

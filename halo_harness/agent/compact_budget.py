@@ -25,7 +25,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-REINJECTED = ("claude_md", "memory_index", "environment", "roster", "deferred_tools", "plan_mode", "files_read")
+# 3.6.0.37 P2: "scoped_rule" is not appended again; it is here so a kept tail drops it (given again at its next touch)
+REINJECTED = ("claude_md", "memory_index", "environment", "roster", "deferred_tools", "plan_mode", "files_read",
+              "scoped_rule")
 SUMMARY_MAX = 4096
 SUMMARY_MIN = 512
 

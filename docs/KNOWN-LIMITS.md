@@ -119,6 +119,12 @@ yourself.
   listed it as enabled; how that run's installed copy was made was not recorded.
 - **`halo mcp serve --old-tools`** (the raw tools) is deprecated and still there; when it goes is not decided yet.
 
+## Project instructions
+
+- **A CLAUDE.md in a folder below the one you started in is not read.** Halo reads the CLAUDE.md files of the folder
+  you started in and of the folders above it. Start in that folder, or put the text in a `.claude/rules/*.md` file
+  with a `paths:` glob: that rule is given the first time a matching file is read, written or found by a Glob.
+
 ## Installing and systems
 
 - **macOS: nothing was run on a real Mac** for these releases; CI only. Three macOS CI failures seen once each have
