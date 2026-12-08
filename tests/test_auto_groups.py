@@ -475,10 +475,12 @@ def test_s1_fixture_differs_from_3630_only_by_what_was_sent_twice(ctx: Ctx):
     tests/fixtures/map_facts_plain_requests_3630.json (never edited). The only differences, in each of the three
     bodies: the Task tool is gone (Agent stays); the Agent tool's `role` words are other, and no longer; the system
     text LOST its copied tool list and one stale phrase and gained nothing; every other tool, message and field is
-    letter for letter the same. Nothing was added to a request."""
+    letter for letter the same. Nothing was added to a request. (Since 3.6.0.37 "the new bodies" here are 3.6.0.31's
+    recording as it stood through 3.6.0.36, kept as map_facts_plain_requests_3636.json: the one sentence 3.6.0.37
+    corrected is proved by test_p3_fixture_differs_from_3636_only_by_the_skills_sentence below.)"""
     import copy
     import difflib
-    new = json.loads((FIXTURES / "map_facts_plain_requests.json").read_text(encoding="utf-8"))
+    new = json.loads((FIXTURES / "map_facts_plain_requests_3636.json").read_text(encoding="utf-8"))  # as of 3.6.0.36
     old = json.loads((FIXTURES / "map_facts_plain_requests_3630.json").read_text(encoding="utf-8"))
     ctx.check(f"three request bodies in each, got {len(new)} and {len(old)}", len(new) == len(old) == 3)
     name = lambda t: (t.get("function") or t).get("name")  # noqa: E731
@@ -514,6 +516,35 @@ def test_s1_fixture_differs_from_3630_only_by_what_was_sent_twice(ctx: Ctx):
                   and {k: v for k, v in bn.items() if k not in ("tools", "messages")}
                   == {k: v for k, v in bo.items() if k not in ("tools", "messages")})
         ctx.check(f"request {i}: the body is smaller ({len(o):,} -> {len(n):,} characters)", len(n) < len(o))
+
+
+SKILLS_3636 = ("reachable through the Skill tool and, when not marked disable-model-invocation, as a `/name` slash "
+               "command too; listed when any are configured.")
+SKILLS_3637 = ("reachable as a `/name` slash command and, when not marked disable-model-invocation, through the Skill "
+               "tool too; listed when any are configured.")
+
+
+@test
+def test_p3_fixture_differs_from_3636_only_by_the_skills_sentence(ctx: Ctx):
+    """3.6.0.37 P3-d: the system text's Skills sentence said disable-model-invocation hides a skill from the `/name`
+    command; the code hides it from the Skill tool. The sentence was corrected and the plain session's requests
+    recorded once more. The recording as it stood through 3.6.0.36 is kept as
+    tests/fixtures/map_facts_plain_requests_3636.json (never edited). In each of the three bodies the old sentence is
+    there once, the new one replaces it, and with the old one put back the body is 3.6.0.36's letter for letter (the
+    plain session has no skill, so no skills list was added)."""
+    new = json.loads((FIXTURES / "map_facts_plain_requests.json").read_text(encoding="utf-8"))
+    old_path = FIXTURES / "map_facts_plain_requests_3636.json"
+    ctx.check("3.6.0.36's recording is kept", old_path.is_file())
+    if not old_path.is_file():
+        return
+    old = json.loads(old_path.read_text(encoding="utf-8"))
+    ctx.check(f"three request bodies in each, got {len(new)} and {len(old)}", len(new) == len(old) == 3)
+    for i, (n, o) in enumerate(zip(new, old)):
+        ctx.check(f"request {i}: the old sentence once in 3.6.0.36's, the new one once in this recording",
+                  o.count(SKILLS_3636) == 1 and n.count(SKILLS_3637) == 1 and SKILLS_3636 not in n)
+        ctx.check(f"request {i}: with the old sentence back it is 3.6.0.36's letter for letter",
+                  n.replace(SKILLS_3637, SKILLS_3636) == o)
+        ctx.check(f"request {i}: no skills list", "The following skills are available" not in n)
 
 
 # ---- batch 2: every helper's row says its piece of work and its group (B2, B3, B6, B28, B29) ----------------------------

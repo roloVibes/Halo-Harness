@@ -35,11 +35,16 @@ os.environ.setdefault("BRIDGE_TEST_NO_BACKGROUND_NET", "1")
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
 
 test, TESTS = new_registry()
-CLOUD_HASH = "6d780bc7b2d9a00c8ee5ca7dad5f5a9449cb808ee80b84748522036283bbb4fd"  # 3.6.0.31 S1: no copied tool list, the vendor phrase true (re-recorded once)
+CLOUD_HASH = "7c5341a12b822e5409e9628c2326a31daf95269a51df35d67dfda7995378d78a"  # 3.6.0.37 P3-d: the Skills sentence true
+CLOUD_HASH_3636 = "6d780bc7b2d9a00c8ee5ca7dad5f5a9449cb808ee80b84748522036283bbb4fd"  # 3.6.0.31 S1: no copied tool list, the vendor phrase true
 CLOUD_HASH_3630 = "1048ade682d5aa7954e758f5b891a185e535c122633cf02b6caf4ff6923f6924"  # 3.6.0.10 M8: roles ON is the default
 CLOUD_HASH_3601 = "1041e557d192ef0a140fdb5d77d98f3c1600a53e1c3fa3ca578b8d79c5440758"  # 3.6.0.1: Studio's paragraph names agents, workflows, the Map
 ROLES_3601 = ("With custom roles OFF (the default) every sub-agent runs the session model unless the call passes "
               "`model:`; with roles ON the model table (`roles.*`) picks it (`role:`).")
+SKILLS_3636 = ("reachable through the Skill tool and, when not marked disable-model-invocation, as a `/name` slash "
+               "command too; listed when any are configured.")
+SKILLS_3637 = ("reachable as a `/name` slash command and, when not marked disable-model-invocation, through the Skill "
+               "tool too; listed when any are configured.")
 ROLES_M8 = ("With custom roles ON (the default) the model table (`roles.*`) picks a sub-agent's model (`role:`); with "
             "roles OFF it runs the session model unless the call passes `model:`.")
 
@@ -388,13 +393,19 @@ def _put_back_s1(text: str, tools: list, family: str) -> str:
 @test
 def test_a_cloud_model_with_a_large_window_gets_todays_bytes(ctx: Ctx):
     """3.6.0.31 S1: CLOUD_HASH re-recorded once (the cut of rulings 1 and 4 is its only difference: put it back and the
-    bytes are 3.6.0.30's, CLOUD_HASH_3630); the wire copy is the logged text and every tool as it was, Task once."""
+    bytes are 3.6.0.30's, CLOUD_HASH_3630); the wire copy is the logged text and every tool as it was, Task once.
+    3.6.0.37 P3-d: CLOUD_HASH re-recorded once more for the corrected Skills sentence (put the old one back and the
+    bytes are 3.6.0.36's, CLOUD_HASH_3636)."""
     from halo_harness.agent.prompt import build_system_prompt
     tools = [{"name": "Bash", "description": "Runs a command."}, {"name": "Read", "description": "Reads a file."},
              {"name": "Write", "description": "Writes a file."}]
     fixed = build_system_prompt(model_label="ant:claude-opus-5-5", cwd="/work", tool_definitions=tools, family="claude")
-    ctx.check("the assembled prompt's bytes are 3.6.0.31's (a hash pin)",
+    ctx.check("the assembled prompt's bytes are 3.6.0.37's (a hash pin)",
               hashlib.sha256(fixed.encode("utf-8")).hexdigest() == CLOUD_HASH)
+    ctx.check("3.6.0.37 P3-d: the old Skills sentence put back gives 3.6.0.31's (to 3.6.0.36's) bytes: nothing else",
+              fixed.count(SKILLS_3637) == 1 and hashlib.sha256(fixed.replace(SKILLS_3637, SKILLS_3636).encode("utf-8"))
+              .hexdigest() == CLOUD_HASH_3636)
+    fixed = fixed.replace(SKILLS_3637, SKILLS_3636)
     ctx.check("S1's cut put back gives 3.6.0.30's bytes: nothing else changed",
               hashlib.sha256(_put_back_s1(fixed, tools, "claude").encode("utf-8")).hexdigest() == CLOUD_HASH_3630)
     text, defs, (out_text, _m, out_tools) = _cloud_and_lean("ant:claude-opus-5-5", 200000)
@@ -596,7 +607,7 @@ def test_a_real_cloud_main_sends_the_resource_tools_only_with_a_server(ctx: Ctx)
 def test_m8_the_cloud_text_says_roles_are_on_by_default(ctx: Ctx):
     """3.6.0.10 MW rule M8: custom roles are ON by default (roles.py), so the cloud text's "With custom roles OFF (the
     default)" was false. CLOUD_HASH is pinned again once, and that sentence is the ONLY difference: put the old one
-    back (and 3.6.0.31's cut) and the bytes are 3.6.0.1's (CLOUD_HASH_3601)."""
+    back (and 3.6.0.31's cut, and 3.6.0.37's Skills sentence) and the bytes are 3.6.0.1's (CLOUD_HASH_3601)."""
     from halo_harness.agent.prompt import build_system_prompt
     from halo_harness.roles import roles_mode_enabled
     tools = [{"name": "Bash", "description": "Runs a command."}, {"name": "Read", "description": "Reads a file."},
@@ -605,8 +616,9 @@ def test_m8_the_cloud_text_says_roles_are_on_by_default(ctx: Ctx):
     ctx.check("roles are on by default (the scratch home sets none)", roles_mode_enabled() is True)
     ctx.check("the false sentence is gone", ROLES_3601 not in fixed)
     ctx.check("the true one is there, once", fixed.count(ROLES_M8) == 1)
-    ctx.check("only that sentence (and 3.6.0.31's cut, put back) differs from 3.6.0.1's bytes",
-              hashlib.sha256(_put_back_s1(fixed, tools, "claude").replace(ROLES_M8, ROLES_3601).encode("utf-8"))
+    ctx.check("only that sentence (and 3.6.0.31's cut and 3.6.0.37's Skills sentence, put back) differs from 3.6.0.1's",
+              hashlib.sha256(_put_back_s1(fixed.replace(SKILLS_3637, SKILLS_3636), tools, "claude")
+                             .replace(ROLES_M8, ROLES_3601).encode("utf-8"))
               .hexdigest() == CLOUD_HASH_3601)
 
 

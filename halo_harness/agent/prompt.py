@@ -69,8 +69,8 @@ present:
 delivered to you as a user-role message."""
 
 _HARNESS_SELF_DESCRIPTION_TAIL = """- **Skills** -- reusable, packaged instructions for a particular kind of task (the user's own, a \
-project's, or ones synced from Anthropic), reachable through the Skill tool and, when not marked \
-disable-model-invocation, as a `/name` slash command too; listed when any are configured.
+project's, or ones synced from Anthropic), reachable as a `/name` slash command and, when not marked \
+disable-model-invocation, through the Skill tool too; listed when any are configured.
 - **Custom slash commands** -- project- or user-defined `/name` shortcuts that expand into a prompt \
 (optionally after running one pre-approved shell command first); available in this session's prompt \
 box, not directly callable by you.

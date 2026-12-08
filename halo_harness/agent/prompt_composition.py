@@ -33,7 +33,8 @@ TOPICS_HEAD = "## Topic files (read on demand"
 DIR_HEAD = "Memory directory: "
 SUMMARY_MARK = "<compacted-summary>"
 # 3.6.0.37 P2: "scoped_rule" counts here, not as "claude_md": dedupe keeps only the newest block of that part
-HARNESS_KINDS = ("environment", "roster", "deferred_tools", "plan_mode", "files_read", "permission_mode", "scoped_rule")
+HARNESS_KINDS = ("environment", "roster", "deferred_tools", "plan_mode", "files_read", "permission_mode", "scoped_rule",
+                 "skills")
 _DEDUPED = ("memory", "claude_md")
 
 

@@ -406,6 +406,145 @@ def test_skill_never_overrides_builtin(ctx: Ctx):
         env.close()
 
 
+_SKILLS_SUMMARY = "\n".join(f"## {h}\nnotes." for h in (
+    "Primary Request and Intent", "Key Technical Concepts", "Files and Code", "Errors and Fixes", "Pending Jobs",
+    "Current Work", "Next Step", "Critical Context"))
+
+
+def _scn_skills_summary(h, body):
+    from tests.helpers.mock_openai import _finish
+    _finish(h, [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+                {"choices": [{"index": 0, "delta": {"content": _SKILLS_SUMMARY}}]},
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}])
+
+
+@test
+def test_main_is_given_its_list_of_skills(ctx: Ctx):
+    """3.6.0.37 P3: the system text says skills are listed; nothing listed them. Main gets ONE `skills` snapshot
+    (the skills the Skill tool may run, sorted, a description's first sentence) at a new session, after /clear and
+    after a compaction; a helper, a session without the Skill tool and a session with no skill get none; a lean
+    session logs it and its wire copy leaves it out. The system sentence says which way disable-model-invocation
+    hides a skill (from the Skill tool, not from `/name`)."""
+    import json as _json
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.derive import derive_request
+    from halo_harness.agent.loop import Session
+    from halo_harness.agent.prompt_wire import shape
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.providers.stream import ProviderCreds
+    from halo_harness.tools.registry import ToolRegistry, default_tools
+    from tests.helpers.mock_openai import MockUpstream, SCENARIOS
+    from halo_harness.commands import skills as K
+    SCENARIOS["skills-summary"] = _scn_skills_summary
+    env = _Env()
+    old = {k: os.environ.get(k) for k in ("BRIDGE_OPENROUTER_BASE_URL",)}
+    real_discover = K.discover_all_skills
+    inside = str(Path(os.path.realpath(env.root)))
+
+    def _only_this_tree(*a, **k):  # the walk goes up to the drive's root: a skill above the temp folder is not ours
+        return {n: c for n, c in real_discover(*a, **k).items()
+                if c.path is not None and os.path.realpath(c.path).startswith(inside)}
+
+    K.discover_all_skills = _only_this_tree
+    mock = MockUpstream().start()
+    try:
+        env.write("proj/.claude/skills/widget/SKILL.md",
+                  "---\ndescription: Make a widget. It has many parts.\n---\nBuild it.\n")
+        env.write("proj/.claude/skills/hidden/SKILL.md",
+                  "---\ndescription: Hidden one.\ndisable-model-invocation: true\n---\nbody\n")
+        env.write("proj/.claude/skills/bare/SKILL.md", "body only\n")
+        empty = env.root / "empty"
+        empty.mkdir()
+        os.environ["BRIDGE_OPENROUTER_BASE_URL"] = mock.base_url
+        model = "or:mock/skills-summary"
+
+        def _new(cwd, *, depth=0, window=200_000, registry=None):
+            return Session(cwd=cwd, model_ref=parse_model_ref(model), agent_depth=depth,
+                           model_profile=ModelProfile(context_tokens=window, max_output_tokens=1_000),
+                           creds=ProviderCreds(base_url=mock.base_url, api_key="k"), state_dir=env.root / "state",
+                           model_label=model, session_context=SessionContext(cwd=cwd, model_label=model,
+                                                                             tool_registry=registry),
+                           openrouter_base_url=mock.base_url, max_turns=5,
+                           permission_engine=PermissionEngine(mode="auto", cwd=cwd))
+
+        def _skills(s):
+            return [n for n in s.log.nodes() if n.get("type") == "snapshot" and n.get("kind") == "skills"]
+
+        want = "The following skills are available for use with the Skill tool:\n\n- bare\n- widget: Make a widget."
+        session = _new(env.cwd)
+        snaps = _skills(session)
+        ctx.check(f"a new session: one skills snapshot, the exact text, got {snaps and snaps[0]['content']!r}",
+                  len(snaps) == 1 and snaps[0]["content"] == [{"type": "text", "text": want}])
+        sentence = ("reachable as a `/name` slash command and, when not marked disable-model-invocation, through the "
+                    "Skill tool too; listed when any are configured.")
+        ctx.check("the system sentence says the Skill tool is what disable-model-invocation closes",
+                  sentence in " ".join(session.session_context.system_prompt.split()))
+        _sys, messages, tools = derive_request(session.log, tools=None)
+        full = shape(session, _sys, messages, tools, purpose="preview")[1]
+        ctx.check("a full (not lean) wire copy carries it", any(isinstance(b, dict) and b.get("text") == want
+                                                                for m in full for b in (m.get("content") or [])))
+        session.clear()
+        ctx.check("/clear: the fresh log has one", len(_skills(session)) == 1)
+        session.model_profile = ModelProfile(context_tokens=10_000, max_output_tokens=1_000)  # room to compact
+        for i in range(60):
+            session.log.append_user([{"type": "text", "text": f"question {i} " + "x" * 400}])
+            session.log.append_assistant(content=[{"type": "text", "text": f"answer {i} " + "y" * 400}],
+                                         stop_reason="end_turn")
+        list(session._run_compaction(1, trigger="auto"))
+        nodes = session.log.nodes()
+        cut = max([i for i, n in enumerate(nodes) if n.get("type") == "compacted"], default=len(nodes))
+        ctx.check("after a compaction it is re-attached past the marker",
+                  [n.get("content") for n in nodes[cut:] if n.get("kind") == "skills"] == [[{"type": "text",
+                                                                                               "text": want}]])
+        ctx.check("a helper (agent_depth 1) gets none", _skills(_new(env.cwd, depth=1)) == [])
+        no_skill_tool = ToolRegistry([t for t in default_tools() if t.name != "Skill"])
+        ctx.check("a session without the Skill tool gets none", _skills(_new(env.cwd, registry=no_skill_tool)) == [])
+        ctx.check("a session with no skill gets none", _skills(_new(empty)) == [])
+        lean = _new(env.cwd, window=10_000)
+        _sys, messages, tools = derive_request(lean.log, tools=None)
+        from halo_harness.agent.prompt_lean import active
+        wire = shape(lean, _sys, messages, tools, purpose="preview")[1]
+        ctx.check("a lean session logs it and its wire copy leaves it out",
+                  active(lean) and len(_skills(lean)) == 1 and "The following skills" not in _json.dumps(wire))
+    finally:
+        K.discover_all_skills = real_discover
+        mock.stop()
+        env.close()
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+@test
+def test_skills_list_caps(ctx: Ctx):
+    """3.6.0.37 P3-e: at most SKILLS_LIST_MAX lines of skills (the last says how many more), each line at most
+    SKILL_LINE_MAX characters; the first sentence of a description only."""
+    from halo_harness.commands import skills as K
+    ctx.check("the caps", (K.SKILLS_LIST_MAX, K.SKILL_LINE_MAX) == (40, 150))
+    many = {f"s{i:02d}": SlashCommand(name=f"s{i:02d}", description="Does a thing. More words.", kind="prompt",
+                                      source="skill") for i in range(45)}
+    many["long"] = SlashCommand(name="long", description="x" * 400, kind="prompt", source="skill")
+    many["closed"] = SlashCommand(name="closed", description="Closed.", kind="prompt", source="skill",
+                                  model_invocable=False)
+    many[".trash:123:gone"] = SlashCommand(name=".trash:123:gone", description="Deleted.", kind="prompt", source="skill")
+    lines = K.skills_list_text(many).split("\n")
+    ctx.check(f"the heading, a blank line, then 40 lines, got {len(lines)}", lines[:2] == [K.SKILLS_HEAD, ""]
+              and len(lines) == 42)
+    ctx.check(f"the last line counts the rest, got {lines[-1]!r}",
+              lines[-1] == "- and 7 more: the Skill tool finds any skill by its name.")
+    ctx.check(f"a long line is cut at 150, got {[len(x) for x in lines if x.startswith('- long')]}",
+              any(x.startswith("- long: ") and len(x) == 150 and x.endswith("...") for x in lines))
+    ctx.check("first sentence only; a closed skill and one in a hidden folder are not listed",
+              "- s00: Does a thing." in lines and not any("closed" in x or "trash" in x for x in lines))
+    ctx.check("no skill: nothing at all", K.skills_list_text({}) == "" and K.skills_list_text(
+        {"closed": many["closed"]}) == "")
+    ctx.check("the lean cut knows the block, not a paste that only starts like it",
+              K.is_skills_list(K.skills_list_text(many)) and not K.is_skills_list(K.SKILLS_HEAD + "\n\nplease run x"))
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

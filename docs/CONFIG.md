@@ -129,6 +129,10 @@ entirely.
 - **Skills**: `~/.claude/skills/`, `.claude/skills/`, one `SKILL.md` per
   directory. `disable-model-invocation: true` hides a skill from the
   model's own Skill *tool* only -- a user can still always type `/name`.
+  Main is given the list of the skills its Skill tool may run (name and the
+  first sentence of the description; at most 40 lines of 150 characters) at a
+  session's start, after `/clear` and after a compaction; a helper is not, and
+  a local or small-window main (the lean prompt) is not sent it.
 - **Custom commands**: `~/.claude/commands/`, `.claude/commands/`, one
   `.md` file per command. See `docs/SLASH-COMMANDS.md` for the shared
   `$ARGUMENTS`/`` !`cmd` ``/`@path` body-expansion pipeline both of these

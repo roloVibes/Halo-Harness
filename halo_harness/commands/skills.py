@@ -225,6 +225,55 @@ def discover_all_skills(cwd: Path, *, home: Optional[Path] = None, plugin_roots:
     return collected
 
 
+# 3.6.0.37 P3: main's list of the skills it may run (agent/loop.py `_append_skills_snapshot`, kind "skills")
+SKILLS_HEAD = "The following skills are available for use with the Skill tool:"
+SKILLS_LIST_MAX = 40   # lines of skills; past it 39 skills and one line that counts the rest
+SKILL_LINE_MAX = 150   # characters a line; a longer one is cut and ends "..."
+SKILLS_MORE = "- and {n} more: the Skill tool finds any skill by its name."
+
+
+def _first_sentence(text: str) -> str:
+    import re
+    flat = " ".join(str(text or "").split())
+    m = re.match(r"^(.+?[.!?])(\s|$)", flat)
+    return m.group(1) if m else flat
+
+
+def skills_list_text(skills: dict) -> str:
+    """The list of `skills` ({name: SlashCommand}) the Skill tool may run (not `disable-model-invocation`), sorted by
+    name: SKILLS_HEAD, a blank line, then `- <name>: <first sentence of its description>` (`- <name>` without one).
+    "" when there is none."""
+    # a skill in a hidden folder (a part of its name starts with ".", e.g. a `.trash` folder of deleted skills) is
+    # not listed; the Skill tool still finds it by its name
+    names = sorted(n for n, c in (skills or {}).items() if getattr(c, "model_invocable", True)
+                   and not any(part.startswith(".") for part in n.split(":")))
+    if not names:
+        return ""
+    shown = names if len(names) <= SKILLS_LIST_MAX else names[:SKILLS_LIST_MAX - 1]
+    lines = []
+    for n in shown:
+        sentence = _first_sentence(getattr(skills[n], "description", "") or "")
+        line = f"- {n}: {sentence}" if sentence else f"- {n}"
+        lines.append(line if len(line) <= SKILL_LINE_MAX else line[:SKILL_LINE_MAX - 3] + "...")
+    if len(shown) < len(names):
+        lines.append(SKILLS_MORE.format(n=len(names) - len(shown)))
+    return SKILLS_HEAD + "\n\n" + "\n".join(lines)
+
+
+def skills_snapshot_text(cwd: Path, *, plugin_roots: Optional[list] = None) -> str:
+    """`skills_list_text` of every skill `discover_all_skills` finds from `cwd` (the Skill tool's own lookup)."""
+    return skills_list_text(discover_all_skills(cwd, plugin_roots=plugin_roots))
+
+
+def is_skills_list(text) -> bool:
+    """`text` has the shape `skills_list_text` writes (the heading, a blank line, only `- ` lines): the lean wire
+    copy leaves such a block out. A paste that only starts like it is not."""
+    if not isinstance(text, str) or not text.startswith(SKILLS_HEAD + "\n\n"):
+        return False
+    lines = text[len(SKILLS_HEAD) + 2:].split("\n")
+    return bool(lines) and all(line.startswith("- ") and len(line) <= SKILL_LINE_MAX for line in lines)
+
+
 def find_skill(name: str, cwd: Path, *, home: Optional[Path] = None,
                plugin_roots: Optional[list] = None) -> Optional[SlashCommand]:
     """By-name lookup for the Skill TOOL (`tools/skill.py`) -- also

@@ -10,7 +10,9 @@
    tests/test_auto_groups.py::test_r38_fixture_differs_only_by_task proves that is the only difference; in 3.6.0.8 for
    the Browser tool; in 3.6.0.10 (M8) for the kinds at the end of the Agent and Task tools' words (the session now gets
    the agents a new session gets) and the cloud text's true roles sentence, 3.6.0.9's kept as
-   map_facts_plain_requests_3609.json (tests/test_auto_groups.py proves only those differ).
+   map_facts_plain_requests_3609.json (tests/test_auto_groups.py proves only those differ); in 3.6.0.37 (P3-d) for
+   the corrected Skills sentence of the system text, with the workflow run's receipt kept as recorded, 3.6.0.36's kept
+   as map_facts_plain_requests_3636.json (test_p3_fixture_differs_from_3636_only_by_the_skills_sentence).
 
 The tools are `default_tools(platform="linux")` so the one fixture holds on Windows, macOS and Linux (PowerShell is
 win32-only). Mock upstream, a fake spawn for the steps' agents; no real model. Record (only on the base):

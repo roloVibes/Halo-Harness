@@ -1543,6 +1543,7 @@ class Session:
             env_text = session_context.environment_snapshot_text(model_label)
             self.log.append_snapshot([{"type": "text", "text": env_text}], kind="environment")
             self._append_roster_snapshot()
+            self._append_skills_snapshot()  # 3.6.0.37 P3
             # finding 12: the deferred tool NAMES (ToolSearch/deferred-load
             # call site), listed up front exactly once -- Claude Code's own
             # reminder to the model, matching this codebase's OWN
@@ -2157,6 +2158,24 @@ class Session:
         if text:
             self.log.append_snapshot([{"type": "text", "text": text}], kind="roster")
 
+    def _append_skills_snapshot(self) -> None:
+        """3.6.0.37 P3: the skills the Skill tool may run (commands/skills.py `skills_list_text`) as a user-role
+        snapshot of kind `skills`, at the roster's three sites; main only, never a `bare` session, only when this
+        session holds the Skill tool; nothing when there is no skill. A lean wire copy leaves it out
+        (agent/prompt_wire.py)."""
+        if getattr(self, "agent_depth", 0) != 0 or getattr(self.session_context, "bare", False):
+            return
+        names = getattr(self.session_catalog, "names", None) if self.session_catalog is not None else None
+        if self.tool_registry.get("Skill") is None or (names is not None and "Skill" not in names):
+            return
+        try:
+            from halo_harness.commands.skills import skills_snapshot_text
+            text = skills_snapshot_text(self.cwd, plugin_roots=self.plugin_roots)
+        except Exception:
+            text = ""
+        if text:
+            self.log.append_snapshot([{"type": "text", "text": text}], kind="skills")
+
     def _fire_session_start(self, source: str) -> None:
         """H4 scope B: SessionStart(startup|resume|clear|compact) -- `resume`
         fires from `__init__`, `compact` from `_run_compaction`, `clear`
@@ -2505,6 +2524,7 @@ class Session:
         env_text = self.session_context.environment_snapshot_text(self.model_label)
         self.log.append_snapshot([{"type": "text", "text": env_text}], kind="environment")
         self._append_roster_snapshot()
+        self._append_skills_snapshot()  # 3.6.0.37 P3
         if self.session_catalog is not None and self.session_catalog.deferred:
             from halo_harness.agent.catalog import deferred_reminder  # 3.6.0.20 P: the one text (bytes unchanged)
             reminder = deferred_reminder(sorted(self.session_catalog.deferred))
@@ -5511,6 +5531,7 @@ class Session:
         if env_text:
             self.log.append_snapshot([{"type": "text", "text": env_text}], kind="environment")
         self._append_roster_snapshot()
+        self._append_skills_snapshot()  # 3.6.0.37 P3
         if self.session_catalog is not None and self.session_catalog.deferred:
             from halo_harness.agent.catalog import deferred_reminder  # 3.6.0.20 P: the one text (bytes unchanged)
             reminder = deferred_reminder(sorted(self.session_catalog.deferred))

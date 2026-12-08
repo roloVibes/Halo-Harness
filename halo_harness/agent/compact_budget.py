@@ -26,8 +26,9 @@ from __future__ import annotations
 from typing import Optional
 
 # 3.6.0.37 P2: "scoped_rule" is not appended again; it is here so a kept tail drops it (given again at its next touch)
+# 3.6.0.37 P3: "skills" is appended again after a compaction, as the roster is
 REINJECTED = ("claude_md", "memory_index", "environment", "roster", "deferred_tools", "plan_mode", "files_read",
-              "scoped_rule")
+              "scoped_rule", "skills")
 SUMMARY_MAX = 4096
 SUMMARY_MIN = 512
 

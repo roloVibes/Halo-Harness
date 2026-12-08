@@ -178,6 +178,24 @@ def _take_deferred(messages: list) -> tuple:
     return out, counts
 
 
+def _take_skills(messages: list) -> list:
+    """3.6.0.37 P3 (a lean request's wire copy; the log keeps it): every skills list (commands/skills.py
+    `is_skills_list`) taken out of the user messages; a message left with nothing is left out."""
+    from halo_harness.commands.skills import is_skills_list
+    out = []
+    for msg in messages:
+        content = msg.get("content") if isinstance(msg, dict) and msg.get("role") == "user" else None
+        if not isinstance(content, list):
+            out.append(msg)
+            continue
+        keep = [b for b in content if not (isinstance(b, dict) and b.get("type") == "text" and is_skills_list(b.get("text")))]
+        if len(keep) == len(content):
+            out.append(msg)
+        elif keep:
+            out.append({**msg, "content": keep})
+    return out
+
+
 def _front_of_first_user(messages: list, text: str) -> list:
     for i, msg in enumerate(messages):
         if isinstance(msg, dict) and msg.get("role") == "user":
@@ -309,6 +327,7 @@ def _shape(session, system_text: str, messages: list, tools, purpose: str):
     placement = placement_for(session)
     if lean:
         messages, counts = _take_deferred(messages)  # 3.6.0.20 P: the other servers' names out, their counts kept
+        messages = _take_skills(messages)  # 3.6.0.37 P3: a lean main is told nothing about skills (logged, not sent)
         system_text = L.lean_system(session, system_text, counts)  # 3.3.16.1: the instructions, not the reference prose
         messages = _replace_memory(messages, known, lambda t: L.lean_memory_block(session, t))
         known = {**known, "memory": set(known.get("memory", ())) | {L.lean_memory_block(session, t)
