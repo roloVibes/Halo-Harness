@@ -94,6 +94,10 @@ def copy(c, rig) -> dict:
          ".set.call(s, 'reviewer'); s.dispatchEvent(new Event('change', {bubbles: true})); })(); 1")
     out["by"] = c.wait(f"{qa('[data-testid=flow-drawn-by]')}.length === 1 && [{q('[data-testid=flow-repeat-by]')}.value, "
                        f"{q('[data-testid=flow-drawn-by]')}.innerText]", 10)
+    # back to "the step's last agent": the key goes, the drawn line goes (try_it below runs this copy as it was)
+    c.js(f"(() => {{ const s = {q('[data-testid=flow-repeat-by]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')"
+         ".set.call(s, ''); s.dispatchEvent(new Event('change', {bubbles: true})); })(); 1")
+    out["by_off"] = c.wait(f"{qa('[data-testid=flow-drawn-by]')}.length === 0 && {q('[data-testid=flow-repeat-by]')}.value === '' && 'gone'", 10)
     c.js(f"{qa('[data-testid=flow-step-up]')}[1].click(); 1")
     out["moved"] = c.wait(f"{qa('[data-testid=flow-step]')}[0]?.dataset.name === 'Test' && {qa('[data-testid=flow-step]')}.map((s) => s.dataset.name)", 10)
     c.js(f"{qa('[data-testid=flow-step-down]')}[0].click(); 1")
