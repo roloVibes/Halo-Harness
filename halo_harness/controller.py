@@ -1658,9 +1658,28 @@ class Controller:
         """2.0.6 round 6: restore the working tree to the START of `turn`
         (the last step of the previous turn, or the session's own start
         when none). Same return shape as `rewind_apply`."""
+        store = self._shadow_store()
+        if store is None:
+            return None
+        result = store.rewind_to_turn_start(turn)
+        self._keep_shadow_cursor(store)
+        return result
+
+    def _shadow_store(self):
+        """3.6.0.37 (F1): the session's shadow store with the cursor of this controller's last rewind, undo or redo
+        (kept in memory, nothing stored), so a second /undo goes one step further and /redo has something to do.
+        A step recorded since puts the cursor back at the end."""
         from halo_harness.shadow import store_for_controller
         store = store_for_controller(self)
-        return store.rewind_to_turn_start(turn) if store is not None else None
+        kept = (getattr(self, "_shadow_cursor", None) or {}).get(str(getattr(store, "dir", "")))
+        if store is not None and kept is not None and kept[1] == len(store.steps):
+            store.cursor = kept[0]
+        return store
+
+    def _keep_shadow_cursor(self, store) -> None:
+        if getattr(self, "_shadow_cursor", None) is None:
+            self._shadow_cursor = {}
+        self._shadow_cursor[str(store.dir)] = (store.cursor, len(store.steps))
 
     def rewind_not_kept(self, step_id: str) -> list:
         """3.6.0.37 P1: the files a rewind to `step_id` (a step, `session-start`, `turn-<N>-start`) cannot put
@@ -1670,13 +1689,11 @@ class Controller:
         return store.not_kept_for(step_id) if store is not None else []
 
     def rewind_preview_undo(self) -> Optional[dict]:
-        from halo_harness.shadow import store_for_controller
-        store = store_for_controller(self)
+        store = self._shadow_store()
         return store.preview_undo() if store is not None else None
 
     def rewind_preview_redo(self) -> Optional[dict]:
-        from halo_harness.shadow import store_for_controller
-        store = store_for_controller(self)
+        store = self._shadow_store()
         return store.preview_redo() if store is not None else None
 
     def rewind_apply(self, step_id: str, *, verb: str = "rewind") -> Optional[dict]:
@@ -1684,13 +1701,13 @@ class Controller:
         `rewind` node (`agent/log.py`'s own minimal append helper).
         Returns `{"step", "files"}` (`ShadowStore.rewind_to`'s own shape),
         or None if `step_id` matches no recorded step."""
-        from halo_harness.shadow import store_for_controller
-        store = store_for_controller(self)
+        store = self._shadow_store()
         if store is None:
             return None
         result = store.rewind_to(step_id)
         if result is None:
             return None
+        self._keep_shadow_cursor(store)
         try:
             self.session.log.append_rewind(verb=verb, step_id=step_id, files=result.get("files") or [])
         except Exception:

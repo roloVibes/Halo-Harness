@@ -3450,6 +3450,50 @@ def test_write_then_rewind_undo_restores_the_file_via_real_shadow_hook(ctx: Ctx)
 
 
 @test
+def test_undo_twice_then_redo_walks_the_steps_through_the_controller(ctx: Ctx):
+    """3.6.0.37 (F1): the controller builds a new shadow store on every call, so its cursor was always the last
+    step: a second /undo restored the same step again and /redo never had anything to do. The cursor now lives on
+    the controller (in memory) until a new step is recorded."""
+    from halo_harness.shadow import read_before, store_for_controller
+    with tempfile.TemporaryDirectory() as tmp:
+        cwd = Path(tmp)
+        target = cwd / "doc.txt"
+        target.write_text("v0", encoding="utf-8")
+        controller = _real_controller(cwd)
+        for v in ("v1", "v2", "v3"):
+            before = read_before(target)
+            target.write_text(v, encoding="utf-8")
+            store_for_controller(controller).record_step({str(target): v}, label=f"Write {v}", turn=1,
+                                                         before={str(target): before})
+
+        def walk(verb: str) -> None:
+            step = getattr(controller, f"rewind_preview_{verb}")()
+            if step is not None:
+                controller.rewind_apply(step["id"], verb=verb)
+
+        walk("undo")
+        ctx.check(f"the first /undo goes back one step, got {target.read_text(encoding='utf-8')!r}",
+                  target.read_text(encoding="utf-8") == "v2")
+        walk("undo")
+        ctx.check(f"the second /undo goes back one more, got {target.read_text(encoding='utf-8')!r}",
+                  target.read_text(encoding="utf-8") == "v1")
+        walk("redo")
+        ctx.check(f"/redo goes forward one, got {target.read_text(encoding='utf-8')!r}",
+                  target.read_text(encoding="utf-8") == "v2")
+        walk("undo")
+        walk("undo")
+        ctx.check(f"undo past the first step puts back what the file held before it, got "
+                  f"{target.read_text(encoding='utf-8')!r}", target.read_text(encoding="utf-8") == "v0")
+        ctx.check("then nothing is left to undo", controller.rewind_preview_undo() is None)
+        before = read_before(target)
+        target.write_text("v4", encoding="utf-8")
+        store_for_controller(controller).record_step({str(target): "v4"}, label="Write v4", turn=2,
+                                                     before={str(target): before})
+        ctx.check("a new step puts the cursor at its end: nothing to redo",
+                  controller.rewind_preview_redo() is None)
+
+
+@test
 def test_rename_fork_export_stats_via_fake_controller(ctx: Ctx):
     async def body():
         fake = FakeController()
