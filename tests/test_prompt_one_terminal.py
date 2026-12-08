@@ -609,6 +609,7 @@ def test_answered_line_names_label_and_where(ctx: Ctx):
         (("permission", {"action": "allow", "scope": "once"}), "Allow"),
         (("permission", {"action": "allow", "scope": "session"}), "Allow for this session"),
         (("permission", {"action": "allow", "scope": "always"}), "Allow always"),
+        (("permission", {"action": "allow", "scope": "ask"}), "Allow once, always ask"),  # 3.6.0.37 P14
         (("permission", {"action": "deny", "scope": None, "message": ""}), "Deny"),
         (("permission", {"action": "deny", "message": "not that file"}), "Deny: not that file"),
         (("question", {"answer": "red"}), "red"),

@@ -138,7 +138,9 @@ read as that card's keys.
 - **PermissionCard**: `1`/`y` allow once, `2`/`a` allow for the session,
   `3` allow always (writes a rule to `.claude/settings.local.json`), `4`/
   `n`/`Esc` deny (borrows the prompt input for one line of optional
-  feedback first). While it has the focus the status bar shows "permission
+  feedback first); with a suggested rule on the card, `5` allow once and
+  always ask (writes an ask rule to `.claude/settings.local.json`; a helper
+  already running keeps the rules it started with). While it has the focus the status bar shows "permission
   needed: 1 yes · 2 session · 3 always · 4 no"; while it waits, "permission
   needed · Tab goes to it".
 - **QuestionCard**: an option list per question (arrow keys + `Enter`, or

@@ -38,7 +38,7 @@ from typing import Callable, Optional
 from halo_harness import events
 from halo_harness.config.paths import bridge_home, state_slug
 from halo_harness.textlines import split_lines
-from halo_harness.permissions import Decision, add_allow_rule
+from halo_harness.permissions import Decision, add_allow_rule, add_ask_rule
 
 QUIT_DEADLINE_S = 5.0
 QUIT_RESERVE_S = 1.0  # fx jb8: what a leaving halo keeps of closing.QUIT_BUDGET_S for the stops after the worker join
@@ -513,6 +513,15 @@ class Controller:
             self.session.permission_engine.add_session_allow_rule(rule)
             return None
         return add_allow_rule(rule, scope, cwd=self.cwd)
+
+    def add_ask_rule(self, rule: str) -> Optional[Path]:
+        """3.6.0.37 P14 (the card's "Yes, but always ask"): the running session learns `rule` as an ask rule now,
+        then it is written to `<cwd>/.claude/settings.local.json`'s `permissions.ask` (the file "Yes, always" writes;
+        raises `SettingsWriteRefused` as that does). A helper already running keeps the rules it started with."""
+        if not rule:
+            return None
+        self.session.permission_engine.add_session_rule(rule, "ask")
+        return add_ask_rule(rule, "local", cwd=self.cwd)
 
     def answer_permission(self, request_id: str, decision) -> bool:
         """Direct (see class docstring): unblocks the parked worker."""

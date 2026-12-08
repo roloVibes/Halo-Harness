@@ -165,6 +165,10 @@ yourself.
 
 ## The terminal
 
+- **An ask rule from the permission card (`5`, "Yes, but always ask") is today's ask rule.** It asks in plan mode
+  for a write plan mode would refuse; it is skipped in bypassPermissions; a run with no one to ask (`-p`, a
+  workflow) is refused the call; a path ask rule matches at any depth (`Edit(src/**)` also matches `pkg/src/...`);
+  a helper already running keeps the rules it started with. Studio's permission card has no such answer.
 - **`halo studio --no-open` prints Studio's address with its launch token**, by design. A script that saves that
   output keeps a live token: keep such a file private, or end that Studio when you are done.
 - **Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this

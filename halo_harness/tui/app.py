@@ -2298,7 +2298,27 @@ class BridgeApp(App):
             if written:
                 dest = str(self.cwd / ".claude" / "settings.local.json")
                 self.notify(f"Rule(s) added to {dest}: {', '.join(written)}", title="Permission")
+        if scope == "ask" and suggested_rule:
+            self._save_ask_rules([r.strip() for r in suggested_rule.split(", ") if r.strip()])
         return ok
+
+    def _save_ask_rules(self, rules: list) -> None:
+        """3.6.0.37 P14: the card's "Yes, but always ask" -- this call was allowed once (the reply carried no rule);
+        each rule of the suggestion is learned by the running session as an ask rule and written to
+        `permissions.ask` of the file "Yes, always" writes."""
+        from halo_harness.permissions import SettingsWriteRefused
+        written: list = []
+        for rule_text in rules:
+            try:
+                self.controller.add_ask_rule(rule_text)
+                written.append(rule_text)
+            except SettingsWriteRefused as e:
+                self.notify(str(e), severity="error", title="Could not save rule", timeout=8)
+        if written:
+            dest = str(self.cwd / ".claude" / "settings.local.json")
+            self.notify(f"Ask rule added to {dest}: {', '.join(written)}. Halo asks for this every time, also in "
+                        "auto and acceptEdits; bypassPermissions skips it, and a run with no one to ask (-p, a "
+                        "workflow) is refused it.", title="Permission", timeout=12)
 
     # ---- keys ---------------------------------------------------------
 

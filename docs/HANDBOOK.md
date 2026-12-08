@@ -77,7 +77,11 @@ halo                         # full-screen TUI
    `PermissionCard` -- `1` allow once, `2` allow for the rest of this
    session, `3` allow always (writes a rule to
    `.claude/settings.local.json`), `4`/`Esc` deny (optionally typing one
-   line telling the model what to do differently first). `Shift+Tab`
+   line telling the model what to do differently first), and, when the card
+   shows a suggested rule, `5` allow once and always ask (writes an ask rule
+   to `.claude/settings.local.json`: Halo asks for it every time, also in
+   auto and acceptEdits; bypassPermissions skips it; a run with no one to
+   ask, `-p` or a workflow, is refused it). `Shift+Tab`
    cycles into `auto` mode any time you'd rather not be asked at all --
    auto mode allows everything except a rule *you* wrote yourself, never a
    built-in judgment call.

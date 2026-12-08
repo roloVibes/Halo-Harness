@@ -324,8 +324,10 @@ class _AnswerCard(SafeStatic):
 
 class PermissionCard(_AnswerCard, can_focus=True):
     """`on_decide(decision: dict)` fires exactly once with
-    `{"action": "allow"|"deny", "scope": "once"|"session"|"always"|None,
-    "rule": str|None, "message": str}`. `4`/`n`/`escape` doesn't resolve
+    `{"action": "allow"|"deny", "scope": "once"|"session"|"always"|"ask"|None,
+    "rule": str|None, "message": str}`. 3.6.0.37 P14: `5` ("Yes, but always
+    ask", drawn only with a suggested rule) allows this call once and has
+    the App save the rule as an ask rule. `4`/`n`/`escape` doesn't resolve
     immediately -- it asks the App to borrow PromptInput for one line of
     optional feedback first (`resolve_deny_with_message`)."""
 
@@ -334,6 +336,7 @@ class PermissionCard(_AnswerCard, can_focus=True):
         Binding("2,a", "choose_session", "Yes, session", show=False),
         Binding("3", "choose_always", "Yes, always", show=False),
         Binding("4,n,escape", "choose_deny", "No", show=False),
+        Binding("5", "choose_ask", "Yes, but always ask", show=False),
     ]
 
     def __init__(self, *, request_id: str, summary: str, reason: str,
@@ -378,6 +381,8 @@ class PermissionCard(_AnswerCard, can_focus=True):
             lines.append("  Tell Claude what to do differently, or press Enter to skip.")
         else:
             lines.append("  [1] Yes   [2] Yes, session   [3] Yes, always   [4] No")
+            if self.suggested_rule:  # 3.6.0.37 P14: its own line, the five do not fit 80 columns as one
+                lines.append("  [5] Yes, but always ask")
         self.update("\n".join(lines))
 
     def _finish(self, decision: dict) -> None:
@@ -393,6 +398,8 @@ class PermissionCard(_AnswerCard, can_focus=True):
         # own (still-visible-briefly) in-dock rendering.
         glyph = "✓" if decision["action"] == "allow" else "✗"
         scope_bit = f" ({decision.get('scope')})" if decision.get("scope") not in (None, "once") else ""
+        if decision.get("scope") == "ask":
+            outcome, scope_bit = "allowed once, always ask", ""
         self.decision_line = f"{glyph} {outcome}{scope_bit} {self.summary}"
         self.summary = f"{self.summary} -- {outcome}"
         self._refresh()
@@ -409,6 +416,10 @@ class PermissionCard(_AnswerCard, can_focus=True):
     def action_choose_always(self) -> None:
         if not self.done:
             self._finish({"action": "allow", "scope": "always", "rule": self.suggested_rule, "message": ""})
+
+    def action_choose_ask(self) -> None:
+        if not self.done and self.suggested_rule:
+            self._finish({"action": "allow", "scope": "ask", "rule": self.suggested_rule, "message": ""})
 
     def action_choose_deny(self) -> None:
         if self.done:

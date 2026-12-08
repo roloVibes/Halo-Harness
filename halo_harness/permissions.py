@@ -1443,6 +1443,16 @@ def add_allow_rule(rule_text: str, destination: str, *, cwd: Path) -> Path:
     `SettingsWriteRefused` (finding 13) rather than overwriting an
     EXISTING file that fails to parse as a JSON object -- never silently
     replace it with `{"permissions": {"allow": [rule]}}`."""
+    return _add_rule(rule_text, destination, cwd=cwd, key="allow", who="add_allow_rule")
+
+
+def add_ask_rule(rule_text: str, destination: str, *, cwd: Path) -> Path:
+    """3.6.0.37 P14 (the card's "Yes, but always ask"): the same as `add_allow_rule` -- the same files, the same
+    refusals -- into `permissions.ask`; never touches `permissions.allow`."""
+    return _add_rule(rule_text, destination, cwd=cwd, key="ask", who="add_ask_rule")
+
+
+def _add_rule(rule_text: str, destination: str, *, cwd: Path, key: str, who: str) -> Path:
     if destination == "local":
         path = Path(cwd) / ".claude" / "settings.local.json"
     elif destination == "project":
@@ -1451,7 +1461,7 @@ def add_allow_rule(rule_text: str, destination: str, *, cwd: Path) -> Path:
         from halo_harness.config.paths import claude_config_dir
         path = claude_config_dir() / "settings.json"
     else:
-        raise ValueError(f"add_allow_rule: unsupported destination {destination!r} (use 'session' in-memory instead)")
+        raise ValueError(f"{who}: unsupported destination {destination!r} (use 'session' in-memory instead)")
 
     data: dict = {}
     indent: "int | str" = 2
@@ -1477,12 +1487,12 @@ def add_allow_rule(rule_text: str, destination: str, *, cwd: Path) -> Path:
     if not isinstance(perms, dict):
         perms = {}
         data["permissions"] = perms
-    allow_list = perms.get("allow")
-    if not isinstance(allow_list, list):
-        allow_list = []
-        perms["allow"] = allow_list
-    if rule_text not in allow_list:
-        allow_list.append(rule_text)
+    rule_list = perms.get(key)
+    if not isinstance(rule_list, list):
+        rule_list = []
+        perms[key] = rule_list
+    if rule_text not in rule_list:
+        rule_list.append(rule_text)
 
     # finding 20: private temp file, then the OLD file's mode (a 0600
     # `~/.claude/settings.json` holding an `env` token stays 0600).

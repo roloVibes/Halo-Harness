@@ -159,6 +159,9 @@ class FakeController:
     def add_permission_rule(self, rule: str, scope: str) -> None:
         self.added_rules.append((rule, scope))
 
+    def add_ask_rule(self, rule: str) -> None:
+        self.added_rules.append((rule, "ask"))
+
     def answer_permission(self, request_id: str, decision) -> bool:
         if request_id in self.lost_request_ids:
             return False

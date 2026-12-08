@@ -642,6 +642,81 @@ def test_add_allow_rule_user_destination(ctx: Ctx):
             os.environ["BRIDGE_TEST_HOME"] = old_env
 
 
+# ---- 3.6.0.37 P14: "Yes, but always ask" saves an ask rule ------------------------------------------------------
+@test
+def test_p14_the_ask_writer_writes_permissions_ask_and_never_allow(ctx: Ctx):
+    """The card's fifth answer writes each rule into `permissions.ask` of `<project>/.claude/settings.local.json`,
+    the same file and text "Yes, always" writes, through a writer beside the allow writer: deduped, the file's
+    other keys kept, the same refusal on a file that does not parse. Red on v3.6.0.36: no such writer."""
+    tmp = Path(tempfile.mkdtemp(prefix="addrule-ask-"))
+    path = tmp / ".claude" / "settings.local.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"permissions": {"allow": ["Bash(ls:*)"]}, "otherKey": 1}), encoding="utf-8")
+    got = P.add_ask_rule("Bash(git push:*)", "local", cwd=tmp)
+    P.add_ask_rule("Bash(git push:*)", "local", cwd=tmp)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    ctx.check(f"written to the project's settings.local.json, got {got}", got == path)
+    ctx.check(f"the ask list holds the rule once, got {data['permissions']}",
+              data["permissions"].get("ask") == ["Bash(git push:*)"])
+    ctx.check(f"allow untouched, other keys kept, got {data}",
+              data["permissions"]["allow"] == ["Bash(ls:*)"] and data.get("otherKey") == 1)
+    broken = Path(tempfile.mkdtemp(prefix="addrule-ask-broken-"))
+    bpath = broken / ".claude" / "settings.local.json"
+    bpath.parent.mkdir(parents=True)
+    bpath.write_text("{not json", encoding="utf-8")
+    refused = False
+    try:
+        P.add_ask_rule("Bash(git push:*)", "local", cwd=broken)
+    except P.SettingsWriteRefused:
+        refused = True
+    ctx.check("a file that does not parse is refused and left as it was",
+              refused and bpath.read_text(encoding="utf-8") == "{not json")
+    # the terminal's save path: the running session learns the ask rule at once AND the file gets it
+    from types import SimpleNamespace
+    from halo_harness.controller import Controller
+    live = P.PermissionEngine(mode="auto", cwd=tmp)
+    fresh = Path(tempfile.mkdtemp(prefix="addrule-ask-ctl-"))
+    Controller.add_ask_rule(SimpleNamespace(session=SimpleNamespace(permission_engine=live), cwd=fresh),
+                            "Bash(git push:*)")
+    data = json.loads((fresh / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+    ctx.check(f"the controller wrote permissions.ask only, got {data}", data == {"permissions": {"ask": [
+        "Bash(git push:*)"]}})
+    got = live.decide("Bash", {"command": "git push origin main"}).action
+    ctx.check(f"the running session asks at once (auto), got {got}", got == "ask")
+
+
+@test
+def test_p14_an_ask_rule_asks_in_every_mode_but_bypass_and_no_one_to_ask_is_refused(ctx: Ctx):
+    """What the toast and the docs promise is today's engine (P14-c: no engine change): the card's ask rule asks in
+    default, acceptEdits and auto even beside an allow rule of the same text; bypassPermissions skips it; dontAsk and
+    a run with no one to ask (print mode: `-p`, a workflow) refuse the call; in plan mode a write plan mode would
+    refuse is asked instead. The running session learns it at once (`add_session_rule(..., "ask")`)."""
+    probe = P.PermissionEngine(mode="default", cwd=CWD)
+    call = ("Bash", {"command": "git push origin main"})
+    text = probe.suggest_rule(*call)
+    ctx.check(f"the card's suggested rule, got {text!r}", text == "Bash(git push:*)")
+
+    def engine(mode, *, print_mode=False, rule_text=text):
+        return P.PermissionEngine(mode=mode, cwd=CWD, print_mode=print_mode,
+                                  ask_rules=[P.parse_rule(rule_text, source="local", base_dir=CWD, action="ask")],
+                                  allow_rules=[P.parse_rule(rule_text, source="local", base_dir=CWD, action="allow")])
+    for mode, want in (("default", "ask"), ("acceptEdits", "ask"), ("auto", "ask"),
+                       ("bypassPermissions", "allow"), ("dontAsk", "deny")):
+        got = engine(mode).decide(*call).action
+        ctx.check(f"{mode}: {want}, got {got}", got == want)
+    got = engine("default", print_mode=True).decide(*call).action
+    ctx.check(f"no one to ask (print mode): deny, got {got}", got == "deny")
+    write = ("Write", {"file_path": str(CWD / "src" / "a.py"), "content": "x"})
+    write_rule = probe.suggest_rule(*write)
+    got = engine("plan", rule_text=write_rule).decide(*write).action
+    ctx.check(f"plan mode, a write under {write_rule!r}: ask (not deny), got {got}", got == "ask")
+    live = P.PermissionEngine(mode="auto", cwd=CWD,
+                              allow_rules=[P.parse_rule(text, source="local", base_dir=CWD, action="allow")])
+    ctx.check("the running session learns the ask rule", live.add_session_rule(text, "ask"))
+    got = live.decide(*call).action
+    ctx.check(f"learned live, auto asks, got {got}", got == "ask")
+
+
 # ---- PowerShell alias canonicalisation ------------------------------------
 
 @test

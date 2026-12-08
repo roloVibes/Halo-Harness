@@ -12,7 +12,9 @@ export const ANSWERED_WORDS: Record<string, string> = {
 export const INTERRUPTED = "Interrupted.";
 export const STEERING = "↳ steering the running turn…";
 
-const PERMISSION_LABELS: Record<string, string> = { once: "Allow", session: "Allow for this session", always: "Allow always" };
+const PERMISSION_LABELS: Record<string, string> = {
+  once: "Allow", session: "Allow for this session", always: "Allow always", ask: "Allow once, always ask",
+};
 
 const withWords = (base: string, words: unknown): string => {
   const w = String(words ?? "").trim();

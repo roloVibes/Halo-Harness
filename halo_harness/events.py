@@ -441,11 +441,13 @@ def steer_applied(text: str, *, turn: int = 0) -> Event:
 # word); `answered` is the one function both sides call once their claim on the waiting slot won (P73): the
 # terminal's card path with where "terminal", the control socket's answer with where from the request's via.
 ANSWERED_WORDS = {"studio": "Answered in Studio: ", "remote": "Answered remotely: "}
-_PERMISSION_LABELS = {"once": "Allow", "session": "Allow for this session", "always": "Allow always"}
+_PERMISSION_LABELS = {"once": "Allow", "session": "Allow for this session", "always": "Allow always",
+                      "ask": "Allow once, always ask"}
 
 
 def ask_label(kind: str, fields: dict) -> str:
-    """How an answer reads: permission `Allow` / `Allow for this session` / `Allow always` / `Deny` / `Deny: <words>`;
+    """How an answer reads: permission `Allow` / `Allow for this session` / `Allow always` / `Allow once, always ask`
+    (3.6.0.37 P14, the terminal card's `5`) / `Deny` / `Deny: <words>`;
     question the chosen option or typed answer (several joined by `; `); plan `Approve the plan` / `Keep planning`
     / `Keep planning: <words>`; approval `Accept` / `Edit, re-run` / `Edit, re-run: <words>` / `Stop`. Typed words
     are kept whole."""

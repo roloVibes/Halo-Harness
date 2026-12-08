@@ -31,6 +31,7 @@ ROWS = [
     ("permission", {"action": "allow"}),
     ("permission", {"action": "allow", "scope": "session"}),
     ("permission", {"action": "allow", "scope": "always"}),
+    ("permission", {"action": "allow", "scope": "ask"}),  # 3.6.0.37 P14
     ("permission", {"action": "deny"}),
     ("permission", {"action": "deny", "message": "  not in the repo root  "}),
     ("permission", {"action": "deny", "message": "x" * 200}),

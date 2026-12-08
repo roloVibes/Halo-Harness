@@ -334,6 +334,64 @@ def test_n3_words_typed_before_a_card_are_never_its_answer(ctx: Ctx):
     _run(walk)
 
 
+# ---- 3.6.0.37 P14: the fifth answer, "Yes, but always ask" -------------------------------------------------------
+@test
+@real_card_timing
+def test_p14_five_allows_once_and_saves_an_ask_rule_only_with_a_suggested_rule(ctx: Ctx):
+    """A card with a suggested rule has a fifth answer on a line of its own at the end (the four answers' line and
+    `  [5] Yes, but always ask` do not fit 80 columns as one): `5` allows THIS call once (no allow rule learned) and
+    saves the rule as an ask rule; Studio's feed reads it as "Allow once, always ask". A card without a suggested rule
+    has no fifth answer and `5` does nothing. A `5` typed while the box holds his words stays text.
+    Red on v3.6.0.36: no fifth answer."""
+    four = "  [1] Yes   [2] Yes, session   [3] Yes, always   [4] No"
+
+    async def walk(fake, app, pilot, clock):
+        import queue
+        sent: list = []
+
+        class _Sink(queue.Queue):  # the session's event sink: the answer's one `ask_answered` goes here
+            def put(self, item, *a, **k):
+                sent.append(item)
+                super().put(item, *a, **k)
+        fake.events = _Sink()
+        await _ask(app, pilot, _perm("req-1"))
+        card = app.pending_card
+        lines = str(card.render()).splitlines()
+        ctx.check(f"the four answers' line, then the fifth on its own, got {lines[-2:]!r}",
+                  lines[-2:] == [four, "  [5] Yes, but always ask"])
+        ctx.check(f"every line fits 80 columns, got {[len(x) for x in lines]}", all(len(x) <= 78 for x in lines))
+        clock.step(1.0)
+        await pilot.press("5")
+        await pilot.pause(0.2)
+        ctx.check(f"this call allowed once, no allow rule, got {fake.permission_replies}",
+                  _answers(fake) == [("req-1", "allow", None)])
+        ctx.check(f"the rule saved as an ask rule, got {fake.added_rules}",
+                  fake.added_rules == [("Bash(rm:*)", "ask")])
+        labels = [e.data.get("label") for e in sent if e.kind == "ask_answered"]
+        ctx.check(f"the answer's words, got {labels}", labels == ["Allow once, always ask"])
+    _run(walk)
+
+    async def walk_no_rule(fake, app, pilot, clock):
+        await _ask(app, pilot, ev.Event("permission_request", {"id": "req-2", "name": "Bash", "input": {
+            "command": "rm -rf build"}, "reason": "", "suggested_rule": None}, turn=1))
+        lines = str(app.pending_card.render()).splitlines()
+        ctx.check(f"no fifth answer, got {lines[-1]!r}", lines[-1] == four)
+        clock.step(1.0)
+        await pilot.press("5")
+        await pilot.pause(0.2)
+        ctx.check(f"`5` does nothing, got {fake.permission_replies} {fake.added_rules}",
+                  _nothing_answered(fake) and _rid(app.pending_card) == "req-2")
+    _run(walk_no_rule)
+
+    async def walk_text(fake, app, pilot, clock):
+        await _type(pilot, clock, "go on")
+        await _ask(app, pilot, _perm("req-3"))
+        await pilot.press("5")
+        ctx.check(f"`5` is text, got {app.prompt_input.text!r}", app.prompt_input.text == "go on5")
+        ctx.check("no reply", _nothing_answered(fake))
+    _run(walk_text)
+
+
 # ---- N4 (K5, K7, K8), the offer, two questions, the status tag ------------------------------------------------------
 @test
 @real_card_timing
