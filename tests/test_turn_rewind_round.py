@@ -262,6 +262,39 @@ def test_steps_carry_the_turn_for_the_dispatch_path(ctx: Ctx):
 
 
 @test
+def test_a_helpers_step_carries_mains_turn(ctx: Ctx):
+    """3.6.0.37 (F4): a helper's events carry the helper's own turn count (1, 2, ... inside main's turn 3), so its
+    steps were grouped as turn 1 and `/rewind turn 1` mixed them with main's first turn. The terminal's dispatch
+    records a helper's step under the turn main is in."""
+    import asyncio
+    from types import SimpleNamespace
+    from halo_harness import events as ev
+    from halo_harness.shadow import ShadowStore, drain_jobs
+    from halo_harness.tui.dispatch import _apply_event_inner
+
+    tmp = Path(tempfile.mkdtemp(prefix="tc-helper-turn-"))
+    target = _work(tmp, "h.txt", "h1")
+    store_dir = tmp / "store"
+    noop = (lambda *a, **k: None)
+    app = SimpleNamespace(
+        transcript=SimpleNamespace(begin_message=noop, tool_cards={}, phase_wait_target=noop),
+        status_bar=SimpleNamespace(apply_status=noop), controller=SimpleNamespace(shadow_dir=store_dir), cwd=tmp,
+        _pending_tool_inputs={"h-1": ("Write", {"file_path": str(target), "content": "h2"}, None)})
+
+    async def body():
+        await _apply_event_inner(app, ev.Event("message_start", {}, turn=3))
+        target.write_text("h2", encoding="utf-8")
+        await _apply_event_inner(app, ev.Event("tool_result", {"id": "h-1", "ok": True, "summary": "wrote"},
+                                               turn=1, agent_id="helper01",
+                                               shadow={"before": {str(target): b"h1"}}))
+    asyncio.run(body())
+    drain_jobs(10.0)
+    steps = ShadowStore(store_dir).steps
+    ctx.check(f"the helper's step is recorded under main's turn 3, got {[s.get('turn') for s in steps]}",
+              [s.get("turn") for s in steps] == [3])
+
+
+@test
 def test_a_session_edit_carries_its_before_off_the_wire_and_rewinds(ctx: Ctx):
     """The whole path a terminal session takes: a real Session runs Edit on an existing file; the content from
     before the call travels on the tool_result event (never in its data, so never in a frame the control socket

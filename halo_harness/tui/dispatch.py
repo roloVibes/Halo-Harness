@@ -365,6 +365,7 @@ async def _apply_event_inner(app, event) -> None:
         # was still running) -- only the main session's own events
         # (agent_id is None) ever do.
         if agent_id is None:
+            app._shadow_main_turn = turn  # 3.6.0.37 F4: the turn a helper's /rewind step belongs to
             app.status_bar.apply_status({"phase": "thinking"})
             # A turn the remote bridge (or a card) started never went
             # through `_submit_prompt`: Esc must still interrupt it
@@ -457,6 +458,8 @@ async def _apply_event_inner(app, event) -> None:
             # 2.0.6 round 1: the tool round is over -- back to waiting on
             # the model stream's own labels.
             app.transcript.phase_wait_target(turn, None)
+        if agent_id is not None:  # 3.6.0.37 F4: a helper counts its own turns from 1; its step is main's turn's
+            turn = getattr(app, "_shadow_main_turn", None) or turn
         _maybe_record_shadow_step(app, data.get("id"), bool(data.get("ok")), data.get("bash_shadow_before"), turn=turn,
                                   shadow=getattr(event, "shadow", None))
     elif kind == "permission_request":
