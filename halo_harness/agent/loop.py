@@ -7253,7 +7253,7 @@ class Session:
                                             # never logged, UI-event-only, same as `images` just above.
                                             "bash_shadow_before": item.get("_bash_shadow_before"),
                                             **_policy_gate.fields(item)},  # 3.3.10.0 R2: the verdicts, when any
-                           turn=turn_no)
+                           turn=turn_no, shadow=item.pop("_shadow", None))  # 3.6.0.37 P1: in-process only
         return content_for_log, tr.is_error
 
     # ---- interactive permission handshake (U2) ---------------------------
@@ -8059,6 +8059,9 @@ class Session:
                     # (`_finalize_tool_result`), never through the log.
                     from halo_harness.shadow import git_status_dirty_paths
                     item["_bash_shadow_before"] = git_status_dirty_paths(self.cwd)
+                else:  # 3.6.0.37 P1: a Write/Edit/NotebookEdit target's bytes from BEFORE the call, same place
+                    from halo_harness.shadow_record import capture_before
+                    item["_shadow"] = capture_before(name, item["input"])
                 # 0c: a clean slate for exactly the call about to run -- a
                 # cut event left set by an earlier steer (consumed by the
                 # safe point, or forwarded into children) must never

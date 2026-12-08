@@ -885,7 +885,8 @@ class RewindCard(SafeStatic, can_focus=True):
         self.done = False
         self._refresh()
 
-    def _refresh(self) -> None:
+    def _text(self) -> str:
+        from halo_harness.shadow import NOT_KEPT_LINE
         when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.step.get("ts", 0) or 0))
         files = ", ".join(self.step.get("files") or []) or "(no files recorded)"
         lines = [
@@ -893,11 +894,17 @@ class RewindCard(SafeStatic, can_focus=True):
             f"  {self.step.get('label', '')}",
             f"  files: {files}",
         ]
+        # 3.6.0.37 P1 (Q3): a file this rewind would need to put back to its content from before its first edit,
+        # where that content was over the cap
+        lines += [NOT_KEPT_LINE.format(path=p) for p in self.step.get("not_kept") or []]
         if self.done:
             pass
         else:
             lines.append("  [1] Restore   [2] Cancel")
-        self.update("\n".join(lines))
+        return "\n".join(lines)
+
+    def _refresh(self) -> None:
+        self.update(self._text())
 
     def _finish(self, confirmed: bool) -> None:
         self.done = True

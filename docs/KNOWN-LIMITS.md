@@ -173,6 +173,11 @@ yourself.
   output keeps a live token: keep such a file private, or end that Studio when you are done.
 - **Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this
   release has been checked.
+- **`/rewind`, `/undo` and `/redo` put files back, not the conversation**, and only in a terminal session.
+- **What `/rewind` cannot put back to its content from before a change:** a file over 10 MB (its first edit; the
+  confirming card names it); and of a Bash command's changes: a file that was already changed before the command,
+  a file the command deleted or renamed, a file git ignores, and every change made outside a git repo. A file the
+  command made is deleted again, and a tracked file that was clean before it comes back as its last commit holds it.
 
 ## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
 

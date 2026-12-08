@@ -158,13 +158,23 @@ command, both newly-untracked files and a pre-existing tracked file the
 command changed) to a recorded point. In `-p`, this needs the interactive
 confirmation card and is refused with a note. With no `step-id` in the
 TUI, opens a picker; a `RewindCard` always confirms before touching real
-files. Limits: a Bash command run outside a git repo isn't shadow-copied
-at all; a file already dirty before the command that the command modifies
-further isn't separately captured (the before/after diff can't tell "still
-dirty" from "dirtied again"); a rename/copy isn't tracked either.
+files. The content from before each edit is kept, so the first edit can be
+taken back: rewinding to the start of the first turn, or undoing the first
+step, puts each file back to what it held before Halo changed it, and a
+file first changed in a later turn goes back to what it held before that
+turn. A file a step created is deleted. A tracked file that was clean
+before a Bash command comes back as its last commit holds it. `/rewind`
+puts files back, not the conversation. Limits: a file over 10 MB has no
+content from before its first edit (the card says
+`not kept (over 10 MB): <path>`); a Bash command run outside a git repo
+isn't shadow-copied at all; a file already dirty before the command that
+the command modifies further isn't separately captured (the before/after
+diff can't tell "still dirty" from "dirtied again"); a file the command
+deleted, a rename/copy and a file git ignores aren't tracked either.
 
 ### `/undo`, `/redo` `[TUI-only]`
-One step back/forward through the same shadow history `/rewind` uses.
+One step back/forward through the same shadow history `/rewind` uses;
+`/undo` of the first step puts back what its files held before it.
 
 ### `/keybindings`
 Prints the fully-resolved `{context: {chord: action}}` keymap (built-in

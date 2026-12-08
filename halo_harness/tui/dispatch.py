@@ -9,21 +9,13 @@ ever needed.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 from halo_harness.tui.widgets.cards import ApprovalCard, PermissionCard, PlanCard, QuestionCard, _summarize_call
 from halo_harness.tui.widgets.diffview import DiffView
 
 log = logging.getLogger("bridge")
 _SEVERITY = {"error": "error", "warning": "warning"}
-# U5 scope B / W4a: git-shadow snapshots are recorded directly (a single
-# `{path: content}` read, no diffing needed) for these tools -- NotebookEdit
-# added in W4a (same single-known-path shape as Write/Edit, just a
-# different input field name, see `_SHADOW_PATH_FIELD`). Bash is handled
-# separately (`_maybe_record_bash_shadow_step`) via a git-status diff,
-# since a shell command's own target file(s) are not knowable up front.
-_SHADOW_TOOLS = frozenset({"Write", "Edit", "NotebookEdit"})
-_SHADOW_PATH_FIELD = {"Write": "file_path", "Edit": "file_path", "NotebookEdit": "notebook_path"}
+# U5 scope B / W4a: which tools record a `/rewind` step lives in `halo_harness/shadow_record.py` (3.6.0.37).
 # 3.6.0.5 C15: the first words of the lines crew/ready_now.py writes at the end of the Builder's result on Auto (what is
 # ready in this session now, what waits); the Builder's card shows them under its header, so they show while folded
 READY_FIRST_WORDS = ("Ready in this session now:", "Saved for your next session:", "Not run under its name:")
@@ -74,20 +66,9 @@ async def _mount_tool_card(app, data: dict) -> None:
     # decide whether/what to shadow-snapshot; see `_maybe_record_shadow_step`.
     if not hasattr(app, "_pending_tool_inputs"):
         app._pending_tool_inputs = {}
-    # W4a ("steps record files CREATED so undo deletes them"): pre-existence
-    # is only knowable NOW, before the call actually runs -- by the time
-    # `_maybe_record_shadow_step` sees the `tool_result`, Write/NotebookEdit
-    # have already (possibly) created the file.
-    pre_exists = None
-    field = _SHADOW_PATH_FIELD.get(name)
-    if field and isinstance(input_data, dict):
-        path_val = input_data.get(field)
-        if isinstance(path_val, str) and path_val:
-            try:
-                pre_exists = Path(path_val).is_file()
-            except OSError:
-                pre_exists = None
-    app._pending_tool_inputs[tool_id] = (name, input_data, pre_exists)
+    # 3.6.0.37 P1: whether the file was there (and what it held) is read by the session's loop just before the
+    # call and arrives on the tool_result event's `shadow` field; the third slot stays for the tuple's shape.
+    app._pending_tool_inputs[tool_id] = (name, input_data, None)
     # review finding 5: repair can hand a REJECTED tool_use through to
     # `tool_use_ready` with its raw, un-coerced input (e.g. `old_string:
     # null`) -- DiffView's `.splitlines()` on a non-str kills the whole
@@ -113,80 +94,26 @@ def _as_text(value) -> str:
     return str(value)
 
 
-def _read_for_shadow(path: "Path"):
-    """finding 8 (W6a): a binary file (an image, an archive, build output)
-    a Bash command created or modified must round-trip byte-exact through
-    `/rewind`/`/undo`/`/redo` -- reading it as text with `errors="replace"`
-    (the old, unconditional behavior) mangled it the moment it was first
-    captured, before `ShadowStore` even got a chance to store it right.
-    Read as text only when the raw bytes actually ARE valid UTF-8 with no
-    NUL byte; otherwise the raw `bytes` are kept, for `ShadowStore.
-    record_step`/`_restore_commit` to write back with `write_bytes`. `None`
-    (skip this file) only when it can't be read as a file at all."""
-    try:
-        raw = path.read_bytes()
-    except OSError:
-        return None
-    if b"\x00" not in raw:
-        try:
-            return raw.decode("utf-8")
-        except UnicodeDecodeError:
-            pass
-    return raw
-
-
-def _maybe_record_shadow_step(app, tool_id, ok: bool, bash_shadow_before=None, turn=None) -> None:
+def _maybe_record_shadow_step(app, tool_id, ok: bool, bash_shadow_before=None, turn=None, shadow=None) -> None:
     """U5 scope B / W4a: every successful Write/Edit/NotebookEdit records a
     git-shadow snapshot of the file's RESULTING (post-edit) content, keyed
-    to this step, so `/rewind`/`/undo`/`/redo` has something to restore to
-    -- `created=[path]` when `_mount_tool_card` saw it did NOT exist before
-    this call (so undo past this step deletes it, W4a). Bash is handled
-    separately by `_maybe_record_bash_shadow_step`, from `bash_shadow_
-    before` (finding 9 (W6a): the session worker's own SYNCHRONOUS
-    pre-dispatch snapshot, carried here through the `tool_result` event --
-    see `agent/loop.py`'s matching comment -- never a separate Textual
-    worker racing the real command). Best-effort throughout: no real
-    session attached (FakeController), an unreadable file, ... all silently
-    skip -- a shadow snapshot is a convenience, never part of the
-    conversation itself, so it must never turn into an error note."""
+    to this step, so `/rewind`/`/undo`/`/redo` has something to restore to;
+    `shadow` (3.6.0.37 P1) is the event's in-process field with the file's
+    content from before the call. Bash is handled separately by
+    `_maybe_record_bash_shadow_step`, from `bash_shadow_before` (finding 9
+    (W6a): the session worker's own SYNCHRONOUS pre-dispatch snapshot,
+    carried here through the `tool_result` event). The recording itself is
+    `halo_harness/shadow_record.py` (no widgets); best-effort throughout."""
     pending = getattr(app, "_pending_tool_inputs", None)
     info = pending.pop(tool_id, None) if pending else None
     if info is None:
         return
-    name, input_data, pre_exists = info
+    name, input_data = info[0], info[1]
     if name == "Bash":
         _maybe_record_bash_shadow_step(app, name, input_data, ok, bash_shadow_before, turn)
         return
-    if not ok:
-        return
-    if name not in _SHADOW_TOOLS or not isinstance(input_data, dict):
-        return
-    field = _SHADOW_PATH_FIELD.get(name, "file_path")
-    file_path = input_data.get(field)
-    if not isinstance(file_path, str) or not file_path:
-        return
-    try:
-        from halo_harness.shadow import enqueue_job, store_dir_for_controller, store_for_controller
-
-        if store_dir_for_controller(app.controller) is None:
-            return
-        # The file is read NOW (its content right after this edit); the git
-        # work runs on the shared shadow worker (finding 69), never here.
-        content = _read_for_shadow(Path(file_path))
-        if content is None:
-            return
-        created = [file_path] if pre_exists is False else []
-        controller = app.controller
-
-        def _record() -> None:
-            store = store_for_controller(controller)
-            if store is not None:
-                store.record_step({file_path: content}, label=f"{name}({Path(file_path).name})",
-                                   trigger="tool", created=created, turn=turn)
-
-        enqueue_job(_record)
-    except Exception:
-        pass
+    from halo_harness.shadow_record import record_tool_step
+    record_tool_step(app.controller, name, input_data, ok, shadow, turn=turn)
 
 
 def _maybe_record_bash_shadow_step(app, name, input_data, ok: bool, before, turn=None) -> None:
@@ -197,39 +124,9 @@ def _maybe_record_bash_shadow_step(app, name, input_data, ok: bool, before, turn
 
 
 def _bash_shadow_after_worker(app, before: dict, turn=None) -> None:
-    """W5 (carried from W4a): `before`/`after` are now `git_status_
-    dirty_paths`'s own `{path: status_code}` dicts (untracked AND
-    tracked-modified), not just the old untracked-only set -- a path
-    present in `after` but not `before` is something THIS command made
-    dirty, whichever kind. `created` (W4a: "steps record files CREATED so
-    undo deletes them") stays scoped to the `??` subset -- a tracked file
-    that went from clean to modified pre-existed, so undo past this step
-    must restore its PRIOR content, never delete it."""
-    from halo_harness.shadow import git_status_dirty_paths, store_for_controller
-    after = git_status_dirty_paths(app.cwd)
-    if after is None:
-        return
-    new_paths = sorted(p for p in after if p not in before)
-    if not new_paths:
-        return
-    try:
-        store = store_for_controller(app.controller)
-        if store is None:
-            return
-        files = {}
-        created = []
-        for p in new_paths:
-            content = _read_for_shadow(Path(p))
-            if content is None:
-                continue
-            files[p] = content
-            if after.get(p) == "??":
-                created.append(p)
-        if files:
-            label = "Bash(new file(s))" if len(created) == len(files) else "Bash(file changes)"
-            store.record_step(files, label=label, trigger="tool", created=created, turn=turn)
-    except Exception:
-        pass
+    """The Bash half, on the shadow worker: `shadow_record.record_bash_step` does the work."""
+    from halo_harness.shadow_record import record_bash_step
+    record_bash_step(app.controller, app.cwd, before, turn=turn)
 
 
 def _to_latest(app) -> None:
@@ -558,7 +455,8 @@ async def _apply_event_inner(app, event) -> None:
             # 2.0.6 round 1: the tool round is over -- back to waiting on
             # the model stream's own labels.
             app.transcript.phase_wait_target(turn, None)
-        _maybe_record_shadow_step(app, data.get("id"), bool(data.get("ok")), data.get("bash_shadow_before"), turn=turn)
+        _maybe_record_shadow_step(app, data.get("id"), bool(data.get("ok")), data.get("bash_shadow_before"), turn=turn,
+                                  shadow=getattr(event, "shadow", None))
     elif kind == "permission_request":
         # H5c finding 8: a FOREGROUND sub-agent's own "ask" (when its
         # parent session is interactive) is now a LIVE, answerable card

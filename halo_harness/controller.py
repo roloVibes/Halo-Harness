@@ -1662,6 +1662,13 @@ class Controller:
         store = store_for_controller(self)
         return store.rewind_to_turn_start(turn) if store is not None else None
 
+    def rewind_not_kept(self, step_id: str) -> list:
+        """3.6.0.37 P1: the files a rewind to `step_id` (a step, `session-start`, `turn-<N>-start`) cannot put
+        back to their content from before their first edit (over the cap) -- one line each on the card."""
+        from halo_harness.shadow import store_for_controller
+        store = store_for_controller(self)
+        return store.not_kept_for(step_id) if store is not None else []
+
     def rewind_preview_undo(self) -> Optional[dict]:
         from halo_harness.shadow import store_for_controller
         store = store_for_controller(self)

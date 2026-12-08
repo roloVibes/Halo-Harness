@@ -3394,7 +3394,9 @@ def test_write_then_rewind_undo_restores_the_file_via_real_shadow_hook(ctx: Ctx)
         with tempfile.TemporaryDirectory() as tmp:
             cwd = Path(tmp)
             target = cwd / "doc.txt"
-            target.write_text("version 1\n", encoding="utf-8")
+            # 3.6.0.37 P1, rewritten to the truth: each Write really changes the disk, in the order a session
+            # does (the old first Write wrote what the file already held, so the first edit's hole hid)
+            target.write_text("version 0\n", encoding="utf-8")
             controller = _real_controller(cwd)
             app = await _mounted(controller, cwd=str(cwd))
             async with app.run_test(size=(100, 40)) as pilot:
@@ -3403,13 +3405,16 @@ def test_write_then_rewind_undo_restores_the_file_via_real_shadow_hook(ctx: Ctx)
                 await apply_event(app, ev.Event("tool_use_ready", {
                     "id": "w1", "name": "Write", "input": {"file_path": str(target), "content": "version 1\n"},
                     "repaired": False}, turn=1))
-                await apply_event(app, ev.Event("tool_result", {"id": "w1", "ok": True, "summary": "wrote"}, turn=1))
+                target.write_text("version 1\n", encoding="utf-8")
+                await apply_event(app, ev.Event("tool_result", {"id": "w1", "ok": True, "summary": "wrote"}, turn=1,
+                                                shadow={"before": {str(target): b"version 0\n"}}))
 
-                target.write_text("version 2\n", encoding="utf-8")
                 await apply_event(app, ev.Event("tool_use_ready", {
                     "id": "w2", "name": "Write", "input": {"file_path": str(target), "content": "version 2\n"},
                     "repaired": False}, turn=1))
-                await apply_event(app, ev.Event("tool_result", {"id": "w2", "ok": True, "summary": "wrote"}, turn=1))
+                target.write_text("version 2\n", encoding="utf-8")
+                await apply_event(app, ev.Event("tool_result", {"id": "w2", "ok": True, "summary": "wrote"}, turn=1,
+                                                shadow={"before": {str(target): b"version 1\n"}}))
 
                 # review finding 69: snapshots land on the shared shadow worker now.
                 from halo_harness.shadow import drain_jobs

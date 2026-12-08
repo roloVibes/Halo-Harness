@@ -154,6 +154,10 @@ class Event:
     turn: int = 0
     agent_id: Optional[str] = None
     ts: float = field(default_factory=time.time)
+    # 3.6.0.37 P1: in-process only, for `/rewind`'s recorder (`halo_harness/shadow_record.py`): on a Write/Edit/
+    # NotebookEdit `tool_result`, `{"before": {path: bytes | None | shadow.NOT_KEPT}}` read just before the call.
+    # Never in `data`, so no frame, log line or stream-json output carries a file's content from before an edit.
+    shadow: Optional[dict] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.kind not in EVENT_KINDS:

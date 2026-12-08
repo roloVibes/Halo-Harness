@@ -1482,7 +1482,7 @@ async def _show_rewind_confirmation(app, step: dict, verb: str) -> None:
             app.run_worker(lambda: _apply_rewind_worker(app, step["id"], verb), thread=True, name="rewind-apply",
                             group="rewind-apply")
 
-    card = RewindCard(step=step, verb=verb, on_decide=on_decide)
+    card = RewindCard(step=_with_not_kept(app, step), verb=verb, on_decide=on_decide)
     await app.transcript.mount_widget(card)
     app.set_pending_card(card, own_act=True)  # 3.6.0.2 P5 batch 4 (K3): his own command shows it
 
@@ -1514,9 +1514,19 @@ async def _show_turn_rewind_confirmation(app, step: dict, turn_no: int) -> None:
             app.run_worker(lambda: _apply_turn_rewind_worker(app, turn_no), thread=True,
                            name="rewind-turn-apply", group="rewind-turn-apply")
 
-    card = RewindCard(step=step, verb="rewind", on_decide=on_decide)
+    card = RewindCard(step=_with_not_kept(app, step), verb="rewind", on_decide=on_decide)
     await app.transcript.mount_widget(card)
     app.set_pending_card(card, own_act=True)  # 3.6.0.2 P5 batch 4 (K3): his own command shows it
+
+
+def _with_not_kept(app, step: dict) -> dict:
+    """3.6.0.37 P1 (Q3): the card's step plus the files this rewind cannot put back (over the cap); a copy."""
+    fn = getattr(app.controller, "rewind_not_kept", None)
+    try:
+        not_kept = fn(step.get("id") or "") if callable(fn) else []
+    except Exception:
+        not_kept = []
+    return {**step, "not_kept": not_kept} if not_kept else step
 
 
 def _apply_turn_rewind_worker(app, turn_no: int) -> None:

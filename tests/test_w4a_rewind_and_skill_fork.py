@@ -32,7 +32,11 @@ def test_rewind_deletes_a_file_created_by_a_step_once_undone_past(ctx: Ctx):
     existing.write_text("v1", encoding="utf-8")
     new_file = real_dir / "brand_new.txt"
 
-    step1 = store.record_step({str(existing): "v1"}, label="Edit(existing)", trigger="tool", created=[])
+    # 3.6.0.37 P1, rewritten to the truth: each step changes the real disk first (the old version recorded "v1"
+    # over a disk that already held "v1", so "untouched" below could not fail)
+    existing.write_text("v2", encoding="utf-8")
+    step1 = store.record_step({str(existing): "v2"}, label="Edit(existing)", trigger="tool", created=[],
+                              before={str(existing): b"v1"})
     ctx.check("step1 recorded", bool(step1))
     new_file.write_text("created by write", encoding="utf-8")
     step2 = store.record_step({str(new_file): "created by write"}, label="Write(new)", trigger="tool",
@@ -41,11 +45,13 @@ def test_rewind_deletes_a_file_created_by_a_step_once_undone_past(ctx: Ctx):
               step2.get("created") == [str(new_file)])
 
     ctx.check("brand_new.txt exists on disk before undo", new_file.is_file())
+    existing.write_text("changed after step 2", encoding="utf-8")
     result = store.undo()
     ctx.check("undo returned a result", result is not None)
     ctx.check(f"brand_new.txt was deleted by undo, got deleted={result.get('deleted')}",
               str(new_file) in (result.get("deleted") or []) and not new_file.exists())
-    ctx.check("existing.txt (tracked since step1) is untouched", existing.is_file() and existing.read_text() == "v1")
+    ctx.check(f"existing.txt is step1's own content again, got {existing.read_text()!r}",
+              existing.is_file() and existing.read_text() == "v2")
 
     redo_result = store.redo()
     ctx.check(f"redo recreates brand_new.txt (back to step2's own tree), got exists={new_file.exists()}",
@@ -171,6 +177,39 @@ def test_bash_shadow_captures_both_a_new_file_and_a_modified_tracked_file(ctx: C
     result = store.rewind_to(step["id"])
     ctx.check(f"rewind restored tracked.txt's own v2 content, got {tracked.read_text(encoding='utf-8')!r}",
               result is not None and tracked.read_text(encoding="utf-8") == "v2")
+
+
+@test
+def test_bash_shadow_puts_back_a_tracked_clean_file_from_git(ctx: Ctx):
+    """3.6.0.37 P1 (Q4): a tracked file that was clean before a Bash command gets its "before" from git's own
+    objects, so undoing the command's step puts its committed content back and deletes the new file."""
+    from halo_harness.shadow import ShadowStore, drain_jobs, git_status_dirty_paths
+    from halo_harness.tui.dispatch import _maybe_record_bash_shadow_step
+    from types import SimpleNamespace
+
+    repo = Path(tempfile.mkdtemp(prefix="p1-bashgit-"))
+    for args in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                 ["config", "core.autocrlf", "false"]):
+        subprocess.run(["git", *args], cwd=str(repo), check=True)
+    tracked = repo / "tracked.txt"
+    tracked.write_bytes(b"committed\r\nline two\n")
+    subprocess.run(["git", "add", "tracked.txt"], cwd=str(repo), check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=str(repo), check=True)
+    shadow_dir = Path(tempfile.mkdtemp(prefix="p1-bashgit-store-"))
+    app = SimpleNamespace(cwd=repo, controller=SimpleNamespace(shadow_dir=shadow_dir))
+    before = git_status_dirty_paths(repo)
+    tracked.write_bytes(b"changed by the command\n")
+    new_file = repo / "made.txt"
+    new_file.write_text("new", encoding="utf-8")
+    _maybe_record_bash_shadow_step(app, "Bash", {"command": "echo"}, True, before)
+    drain_jobs()
+    store = ShadowStore(shadow_dir)
+    ctx.check(f"one step, got {len(store.steps)}", len(store.steps) == 1)
+    result = store.undo()
+    ctx.check("undo of the command's step does something", result is not None)
+    ctx.check(f"the tracked file holds its committed bytes again, got {tracked.read_bytes()!r}",
+              tracked.read_bytes() == b"committed\r\nline two\n")
+    ctx.check("the file the command made is deleted", not new_file.exists())
 
 
 @test

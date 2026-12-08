@@ -669,14 +669,15 @@ with a live fuzzy text filter (title, first prompt, cwd, model -- `/resume
 matches, or (print mode) lists the ambiguous candidates instead of
 silently guessing, or (interactive) opens that same picker pre-filtered by
 `<text>`; `--fork-session` continues from one without overwriting it;
-`-n`/`--name` labels a session. `/rewind` (and the TUI's undo) restores both the
-conversation log and any file a Write/Edit/NotebookEdit touched, via a
-shadow-copy mechanism, plus a Bash command's own file changes in a git repo
+`-n`/`--name` labels a session. `/rewind` (and the TUI's undo) restores files,
+not the conversation: any file a Write/Edit/NotebookEdit touched, via a
+shadow-copy mechanism that keeps each file's content from before its first
+edit too, plus a Bash command's own file changes in a git repo
 cwd (a `git status` diff before and after the command catches both a
 brand-new file and a pre-existing tracked file the command modified; a
-non-git cwd, a file already dirty before the command, and a rename/copy are
-the documented limits -- see `tui/dispatch.py`'s `_maybe_record_shadow_step`/
-`_bash_shadow_after_worker`). Snapshots are taken on one background worker
+non-git cwd, a file already dirty before the command, a deleted, renamed or
+ignored file, and a file over 10 MB's first edit are the documented limits
+-- see `halo_harness/shadow_record.py`). Snapshots are taken on one background worker
 (never the UI thread), and `/undo`/`/redo`/`/rewind` wait for any still
 queued before they restore. Auto-compaction
 triggers well before the model's real context ceiling (an 80%-of-usable

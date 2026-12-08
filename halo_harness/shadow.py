@@ -15,13 +15,11 @@ safe, collision-free relative path inside the shadow repo (`_mangle`/
 `_unmangle`) so the SAME shadow repo can track files from anywhere the
 session touched, not just one subtree.
 
-Deliberate scope cut (documented, not a bug): rewinding restores the
-CONTENT of every file tracked as of the target step; it does not delete a
-file that was created by a LATER step (that file simply isn't in the
-target commit's tree, so it's left alone). A full create/delete-aware
-rewind is future work -- OpenCode's own `revert` has the same "flags then
-cleans up on the next prompt" asymmetry rather than a true transactional
-undo.
+A file a LATER step created is deleted when rewinding past it (W4a), and
+3.6.0.37 P1: a step also keeps each file's content from BEFORE it (a
+separate commit its `before` key names, when that differs from what the
+shadow holds), so a file first changed after the target goes back to what
+it held before that first change, and the first edit can be undone.
 """
 
 from __future__ import annotations
@@ -43,6 +41,58 @@ from halo_harness.textlines import split_lines
 
 _DRIVE_RE = re.compile(r"^([A-Za-z]):/(.*)$")
 _HASH_RE = re.compile(r"^[0-9a-f]{40,64}$")
+
+# 3.6.0.37 P1 (Q3): the largest file whose content from BEFORE an edit is kept, so its first edit can be put back.
+# Only this "before" copy has a cap (what a step kept AFTER a change has none). Over it the file is "not kept": the
+# confirming card of a rewind that would need it says `  not kept (over 10 MB): <path>`.
+SHADOW_BEFORE_MAX_BYTES = 10 * 1024 * 1024
+NOT_KEPT_LINE = "  not kept (over 10 MB): {path}"
+_NOT_KEPT_PREFIX = "not kept: "  # a line of a before commit's message (the commit is the store's own, never listed)
+_BEFORE_TIMEOUT_S = 5.0  # git's own answer for a Bash command's tracked file; past it: no before, never a hang
+
+
+class _NotKept:
+    def __repr__(self) -> str:
+        return "NOT_KEPT"
+
+
+NOT_KEPT = _NotKept()  # a "before" value: the file was there, over SHADOW_BEFORE_MAX_BYTES
+
+
+def read_before(path) -> "bytes | None | _NotKept":
+    """The bytes a file holds right now, read just before a Write/Edit/NotebookEdit runs: `None` when no file is
+    there (the call creates it), `NOT_KEPT` when it is over `SHADOW_BEFORE_MAX_BYTES`. Raises OSError when a file
+    is there but cannot be read (the caller keeps no before for it)."""
+    p = Path(path)
+    try:
+        size = p.stat().st_size
+    except FileNotFoundError:
+        return None
+    if not p.is_file():
+        raise OSError("not a file")
+    if size > SHADOW_BEFORE_MAX_BYTES:
+        return NOT_KEPT
+    return p.read_bytes()
+
+
+def git_head_before(path) -> "bytes | _NotKept | None":
+    """3.6.0.37 P1 (Q4): a tracked file that was clean before a Bash command held what its commit holds; its bytes
+    as git checks them out (`cat-file --filters`, so a CRLF checkout comes back CRLF). `NOT_KEPT` over the cap;
+    `None` on any error or after `_BEFORE_TIMEOUT_S` (no before: never a failed command, never a hang)."""
+    p = Path(path)
+    spec = f"HEAD:./{p.name}"
+    try:
+        size = subprocess.run(["git", "-C", str(p.parent), "cat-file", "-s", spec], capture_output=True, text=True,
+                              timeout=_BEFORE_TIMEOUT_S)
+        if size.returncode != 0:
+            return None
+        if int(size.stdout.strip() or "0") > SHADOW_BEFORE_MAX_BYTES:
+            return NOT_KEPT
+        blob = subprocess.run(["git", "-C", str(p.parent), "cat-file", "--filters", spec], capture_output=True,
+                              timeout=_BEFORE_TIMEOUT_S)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return blob.stdout if blob.returncode == 0 else None
 
 # vibes/review.md finding 69: snapshots ran git on the TUI thread and raced
 # the Bash snapshot worker (two stores loading/appending the same index).
@@ -220,9 +270,53 @@ class ShadowStore:
 
     # ---- recording ---------------------------------------------------
 
+    def _head(self) -> str:
+        return self._git("rev-parse", "--verify", "-q", "HEAD").stdout.strip()
+
+    def _commit_before(self, before: dict, label: str) -> "Optional[str]":
+        """3.6.0.37 P1: write each file's content from BEFORE this step into the shadow worktree where it differs
+        from what the shadow holds for that path (its first edit, or a change made outside Halo since), and commit
+        that first. A file that was not there is taken out of that commit; one over the cap is named in its message
+        when the shadow never held it. Returns the commit's hash, or None when nothing differed."""
+        changed: "list[str]" = []
+        not_kept: "list[str]" = []
+        for real_path, data in before.items():
+            rel = _mangle(Path(real_path))
+            dest = self.dir / rel
+            try:
+                if data is NOT_KEPT:
+                    if not dest.is_file():
+                        not_kept.append(real_path)
+                    continue
+                if data is None:
+                    if dest.is_file():
+                        dest.unlink()
+                        changed.append(rel)
+                    continue
+                if dest.is_file() and dest.read_bytes() == data:
+                    continue
+                private_mkdir(dest.parent)
+                dest.write_bytes(data)
+            except OSError:
+                continue
+            changed.append(rel)
+        if not changed and not not_kept:
+            return None
+        start = self._head()
+        if changed:
+            self._git("add", "-A", "-f", "--", *changed)
+        message = f"before {label or 'snapshot'}" + "".join(
+            f"\n\n{_NOT_KEPT_PREFIX}{json.dumps(p, ensure_ascii=False)}" for p in sorted(not_kept))
+        committed = self._git("commit", "-q", "--no-verify", "--no-gpg-sign", "--allow-empty", "-m", message)
+        head = self._head()
+        if committed.returncode != 0 or not _HASH_RE.match(head) or head == start:
+            return None
+        return head
+
     @_locked
     def record_step(self, files: "dict[str, str]", *, label: str, trigger: str = "tool",
-                     created: "Optional[list]" = None, turn: "Optional[int]" = None) -> dict:
+                     created: "Optional[list]" = None, turn: "Optional[int]" = None,
+                     before: "Optional[dict]" = None) -> dict:
         """`files`: `{absolute_path_str: resulting_content}` -- the content
         of every file this step touched, AFTER the change. Writes each into
         the shadow repo, commits, and appends one step to the index.
@@ -245,9 +339,17 @@ class ShadowStore:
         cursor moves back past this step -- restoring an EARLIER commit's
         tree, which never had these paths, must also remove them from the
         REAL working tree, not just leave the content of files it DOES
-        track stale."""
+        track stale.
+
+        `before` (3.6.0.37 P1): `{path: bytes | None | NOT_KEPT}`, each
+        file's content from BEFORE this step (`None`: it was not there, so
+        it counts as created). Where it differs from what the shadow holds,
+        it is committed first and the step names that commit as `before`,
+        so a rewind to before this step can put the first edit back."""
         if not files:
             return {}
+        before = {p: b for p, b in (before or {}).items() if p in files}
+        before_hash = self._commit_before(before, label) if before else None
         mangled: "list[str]" = []
         for real_path, content in files.items():
             rel = _mangle(Path(real_path))
@@ -280,7 +382,7 @@ class ShadowStore:
         # exclude files -- the shadow repo exists to snapshot EVERYTHING
         # for `/rewind`, but a recorded .gitignore made later snapshots
         # silently skip matching files, so /rewind could not restore them.
-        before = self._git("rev-parse", "--verify", "-q", "HEAD").stdout.strip()
+        prior = self._head()
         self._git("add", "-A", "-f", "--", *mangled)
         committed = self._git("commit", "-q", "--no-verify", "--no-gpg-sign", "--allow-empty",
                               "-m", label or "snapshot")
@@ -290,9 +392,9 @@ class ShadowStore:
         # "HEAD" on an empty repo) as the step hash would make /undo,
         # /redo and /rewind restore the wrong content
         if committed.returncode != 0 or head.returncode != 0 or not _HASH_RE.match(commit_hash) \
-                or commit_hash == before:
+                or commit_hash == prior:
             return {}
-        created_set = set(created or ()) & set(files)
+        created_set = (set(created or ()) & set(files)) | {p for p, b in before.items() if b is None}
         step = {
             "id": commit_hash[:12], "hash": commit_hash, "ts": time.time(),
             "label": label or "snapshot", "trigger": trigger, "files": sorted(files),
@@ -300,6 +402,8 @@ class ShadowStore:
         }
         if turn is not None:
             step["turn"] = int(turn)
+        if before_hash:
+            step["before"] = before_hash
         self.steps.append(step)
         self.cursor = len(self.steps) - 1
         self._append_index(step)
@@ -339,6 +443,7 @@ class ShadowStore:
                 "turn": turn, "steps": j - i, "files": sorted(files), "created": sorted(created),
                 "first_label": steps[i].get("label") or "snapshot",
                 "rewind_to": (last_step_of_prev_turn or {}).get("id"),
+                "first": steps[i].get("id"),
             })
             last_step_of_prev_turn = steps[j - 1]
             i = j
@@ -355,30 +460,102 @@ class ShadowStore:
         the same `{"step", "files", "deleted"}` shape `rewind_to` does
         (a synthesized pseudo-step for the session-start case), or None
         when the turn has no checkpoints."""
-        cps = {c["turn"]: c for c in self.turn_checkpoints()}
+        first = self._turn_first_index(turn)
+        if first is None:
+            return None
+        restored, deleted = self._rewind_before(first)
+        if first > 0:
+            return {"step": self.steps[first - 1], "files": restored, "deleted": deleted}
+        # 3.6.0.37 P1: the session's own start -- every file back to what it held before its first edit (when
+        # kept), everything a step CREATED goes away
+        return {"step": {"id": "session-start", "label": f"start of turn {turn}", "files": [],
+                         "created": [], "deleted": []},
+                "files": restored, "deleted": deleted}
+
+    def _turn_first_index(self, turn: int) -> "Optional[int]":
+        cps = {c["turn"]: c for c in self.turn_checkpoints()}  # the LAST run of steps with that number
         cp = cps.get(turn)
         if cp is None:
             return None
-        if cp["rewind_to"] is not None:
-            return self.rewind_to(cp["rewind_to"])
-        # the session's own start: nothing to restore, everything CREATED
-        # by any step goes away
+        return next((i for i, s in enumerate(self.steps) if s.get("id") == cp["first"]), None)
+
+    def _rewind_before(self, index: int) -> "tuple[list, list]":
+        """3.6.0.37 P1: the tree as it was just BEFORE `steps[index]` ran: that step's own before commit (or the
+        step before it), then every file first touched at or after it back to its earliest before."""
+        step = self.steps[index]
+        base = step.get("before") or (self.steps[index - 1]["hash"] if index > 0 else None)
+        out = self._restore_range(base, index)
+        self.cursor = index - 1
+        return out
+
+    def _restore_range(self, base: "Optional[str]", start: int) -> "tuple[list, list]":
+        """Restore commit `base` (None: nothing), then each file of `steps[start:]` that commit does not hold, by
+        the step where it first appears: deleted when that step created it, else written back from that step's
+        before commit when it holds the file (not kept otherwise: left as it is)."""
+        restored = self._restore_commit(base) if base else []
+        restored_set = {str(Path(p)) for p in restored}
         deleted: "list[str]" = []
         seen: "set[str]" = set()
-        for step in self.steps:
-            for path in step.get("created") or []:
-                if path in seen:
-                    continue
-                seen.add(path)
+        for step in self.steps[start:]:
+            created = set(step.get("created") or [])
+            for real_path in step.get("files") or []:
+                key = str(Path(real_path))
+                if key in restored_set or key in seen:
+                    continue  # also written at/before the target -- never delete
+                seen.add(key)
                 try:
-                    Path(path).unlink()
-                    deleted.append(path)
+                    if real_path in created:
+                        p = Path(real_path)
+                        if p.is_file():
+                            p.unlink()
+                            deleted.append(real_path)
+                        continue
+                    if step.get("before"):
+                        shown = self._git_bytes("show", f"{step['before']}:{_mangle(Path(real_path))}")
+                        if shown.returncode == 0:
+                            Path(real_path).parent.mkdir(parents=True, exist_ok=True)
+                            Path(real_path).write_bytes(shown.stdout)
+                            restored.append(real_path)
                 except OSError:
-                    pass
-        self.cursor = -1
-        return {"step": {"id": "session-start", "label": f"start of turn {turn}", "files": [],
-                         "created": [], "deleted": []},
-                "files": [], "deleted": deleted}
+                    continue
+        return restored, deleted
+
+    def not_kept_for(self, step_id: str) -> "list[str]":
+        """3.6.0.37 P1 (Q3): the files a rewind to `step_id` would need to put back to their content from before
+        their first edit, where that content was over the cap. `step_id`: a step's id (the tree after it),
+        `session-start`, or `turn-<N>-start`. One git call, only when such a step exists."""
+        if step_id == "session-start":
+            start = 0
+        elif step_id.startswith("turn-") and step_id.endswith("-start") and step_id[5:-6].isdigit():
+            start = self._turn_first_index(int(step_id[5:-6]))
+        else:
+            step = self._find(step_id)
+            start = None if step is None else self.steps.index(step) + 1
+        if start is None:
+            return []
+        held = {str(Path(p)) for s in self.steps[:start] for p in s.get("files") or []}
+        first_at: "dict[str, list]" = {}
+        for step in self.steps[start:]:
+            for p in step.get("files") or []:
+                if str(Path(p)) not in held:
+                    held.add(str(Path(p)))
+                    if step.get("before"):
+                        first_at.setdefault(step["before"], []).append(p)
+        if not first_at:
+            return []
+        shown = self._git("show", "-s", "--format=%H%x00%B%x01", *first_at)
+        out: "list[str]" = []
+        for record in (shown.stdout or "").split("\x01"):
+            commit, _, body = record.strip().partition("\x00")
+            for line in body.splitlines():
+                if line.startswith(_NOT_KEPT_PREFIX):
+                    try:
+                        path = json.loads(line[len(_NOT_KEPT_PREFIX):])
+                    except ValueError:
+                        continue
+                    if path in first_at.get(commit, ()):
+                        out.append(path)
+        return out
 
     def _restore_commit(self, commit_hash: str) -> "list[str]":
         """Checks out EVERY file tracked as of `commit_hash` back to its
@@ -425,41 +602,48 @@ class ShadowStore:
         writes back everything the LATER target's own tree lists). A path
         also written by an earlier-or-equal step is never deleted even if
         it's (wrongly) listed as `created` somewhere -- belt-and-suspenders,
-        though `record_step` itself only ever marks true first-appearances."""
+        though `record_step` itself only ever marks true first-appearances.
+
+        3.6.0.37 P1: a file first touched AFTER the target goes back to
+        its content from before that first touch (its step's `before`
+        commit), when kept. `session-start` is the tree before the first
+        step (`undo` of the first step)."""
+        if step_id == "session-start":
+            if not self.steps:
+                return None
+            restored, deleted = self._rewind_before(0)
+            return {"step": self._start_step(), "files": restored, "deleted": deleted}
         step = self._find(step_id)
         if step is None:
             return None
         target_index = self.steps.index(step)
-        restored = self._restore_commit(step["hash"])
-        restored_set = {str(Path(p)) for p in restored}
-        deleted: "list[str]" = []
-        for later_step in self.steps[target_index + 1:]:
-            for real_path in later_step.get("created") or []:
-                if real_path in restored_set:
-                    continue  # also written at/before the target -- never delete
-                try:
-                    p = Path(real_path)
-                    if p.is_file():
-                        p.unlink()
-                        deleted.append(real_path)
-                except OSError:
-                    continue
+        restored, deleted = self._restore_range(step["hash"], target_index + 1)
         self.cursor = target_index
         return {"step": step, "files": restored, "deleted": deleted}
 
+    def _start_step(self) -> dict:
+        """The pseudo step "before the first step" that `/undo` of the first step confirms against."""
+        first = self.steps[0]
+        return {"id": "session-start", "label": f"before {first.get('label') or 'snapshot'}",
+                "ts": first.get("ts", 0), "files": list(first.get("files") or []), "created": []}
+
+    def _first_can_be_undone(self) -> bool:
+        """A step recorded before 3.6.0.37 has no before: its undo would put nothing back, so none is offered."""
+        first = self.steps[0] if self.steps else {}
+        return bool(first.get("before") or first.get("created"))
+
     def undo(self) -> "Optional[dict]":
-        """Move the cursor one step back and restore to it. `None` if
-        already at (or before) the first step -- nothing left to undo."""
-        if self.cursor <= 0:
-            return None
-        return self.rewind_to(self.steps[self.cursor - 1]["id"])
+        """Move the cursor one step back and restore to it. `None` when
+        nothing is left to undo (3.6.0.37 P1: the first step itself can
+        be undone, back to what its files held before it)."""
+        target = self.preview_undo()
+        return self.rewind_to(target["id"]) if target is not None else None
 
     def redo(self) -> "Optional[dict]":
         """Move the cursor one step forward and restore to it. `None` if
         already at (or past) the last step -- nothing left to redo."""
-        if self.cursor < 0 or self.cursor >= len(self.steps) - 1:
-            return None
-        return self.rewind_to(self.steps[self.cursor + 1]["id"])
+        target = self.preview_redo()
+        return self.rewind_to(target["id"]) if target is not None else None
 
     def _find(self, step_id: str) -> "Optional[dict]":
         for step in self.steps:
@@ -473,12 +657,14 @@ class ShadowStore:
     def preview_undo(self) -> "Optional[dict]":
         """The step `undo()` would restore to, without side effects (the
         confirmation card reads this to show what it's about to do)."""
-        if self.cursor <= 0:
+        if self.cursor < 0 or not self.steps:
             return None
+        if self.cursor == 0:
+            return self._start_step() if self._first_can_be_undone() else None
         return self.steps[self.cursor - 1]
 
     def preview_redo(self) -> "Optional[dict]":
-        if self.cursor < 0 or self.cursor >= len(self.steps) - 1:
+        if self.cursor >= len(self.steps) - 1:
             return None
         return self.steps[self.cursor + 1]
 
