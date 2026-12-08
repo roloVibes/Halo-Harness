@@ -2,7 +2,7 @@
 
 1. side by side: a step's agents run at the same time; each one's reply under its name is the next step's input;
 2. "When it runs": always, only when the task says a word, only when it needs a PDF, only when I ask;
-3. repeat until: one yes/no check by the step's last agent after each round; yes stops it, the receipt says how many
+3. repeat until: one yes/no check by the step's last agent (or its `repeat.by`) after each round; yes stops it, the receipt says how many
    rounds and why; a check that NEVER says yes ends at `max` (and `max` above 10 is held at 10): no unbounded loop;
 4. the caps: the workflow's own max_usd and the session's cap stop the run with one plain line and what was done;
 5. a step naming an agent that does not exist, or one whose file has a problem, stops it before any model call.
@@ -136,6 +136,76 @@ def test_repeat_until_yes_and_never(ctx: Ctx):
     from halo_harness.crew.runner import CEILING, rounds_of
     ctx.check(f"the ceiling holds whatever the file says, got {rounds_of({'repeat': {'until': 'x', 'max': 99}})}",
               rounds_of({"repeat": {"until": "x", "max": 99}}) == CEILING == 10)
+
+
+@test
+def test_a_check_by_another_agent_is_asked_of_it_and_its_no_goes_back(ctx: Ctx):
+    """P8 (3.6.0.37): `repeat.by` names the agent the check is asked of (default: the step's last agent). Its no, with
+    what it said, goes back to the step's agents in the next round (C8-1: in every repeat, a self-check's words too, cut
+    at CHECK_SAID_MAX); the line and the receipt name the agent that answered. The check prompt asks another agent for
+    what is wrong and where; a self-check's prompt stays as it was. A name that is no agent is a problem line before any
+    call; a bad name is the validator's line."""
+    from halo_harness.crew import formats, runner
+    from halo_harness.crew import runner_text as T
+    said = "no: test_total fails, basket.py:12 returns None"
+    n = {"checks": 0}
+
+    def answer(name, prompt):
+        if prompt.startswith("A check after the step"):
+            n["checks"] += 1
+            return "yes, 41 passed" if n["checks"] >= 2 else said
+        return f"{name} ran"
+    step = {"name": "Make it pass", "agents": ["implementer"], "repeat": {"until": "the tests pass", "max": 3, "by": "tester"}}
+    fake = Fake(answer)
+    res, seen = _run(_wf([step]), fake)
+    s = res.steps[0]
+    order = [(nm, "check" if p.startswith("A check") else "step") for nm, p in fake.calls]
+    ctx.check(f"implementer, tester's check, implementer, tester's check, got {order}",
+              order == [("implementer", "step"), ("tester", "check"), ("implementer", "step"), ("tester", "check")])
+    again = [p for nm, p in fake.calls if nm == "implementer"][1]
+    want = ('Round 2: after the last round the check "the tests pass" said no. What this step handed on then:\nimplementer ran\n'
+            "Do the step again and fix what kept the check from saying yes.\n\n"
+            f"What tester said when it answered the check:\n{said}")
+    ctx.check(f"round 2's prompt holds tester's words after the round line, got {again!r}", want in again)
+    ctx.check(f"the line names tester, got {s['stop']!r}", s["stop"] == 'tester said yes to the check after round 2 ("the tests pass")'
+              and res.state == "done" and res.outcome == "met" and res.verification == "self-reported")
+    ctx.check(f"the record names tester, got {s.get('checked_by')}", (s.get("checked_by") or {}).get("agent") == "tester")
+    ctx.check(f"the receipt names tester, got {runner.receipt(res)}",
+              "· implementer · 2 round(s), tester said yes to the check after round 2" in runner.receipt(res)[0])
+    ask = [p for nm, p in fake.calls if nm == "tester"][0]
+    ctx.check(f"the check prompt asks another agent what is wrong and where, got {ask!r}",
+              ask == ('A check after the step "Make it pass". Change nothing. Is this true now: "the tests pass"?\n'
+                      "Look if you need to, then answer with one word first -- yes or no -- and one line why.\n"
+                      "If it is no, then say what is wrong and where, in at most ten lines: the step is done again and "
+                      "its agents are sent these words.\n\nWhat the step handed on:\nimplementer ran"))
+    self_ask = T.check_prompt("the tests pass", "x", {"name": "S", "agents": ["a"]})
+    ctx.check(f"a self-check's prompt stays byte for byte, got {self_ask!r}",
+              self_ask == T.check_prompt("the tests pass", "x", {"name": "S", "agents": ["a"]}, by="a")
+              == ('A check after the step "S". Change nothing. Is this true now: "the tests pass"?\n'
+                  "Look if you need to, then answer with one word first -- yes or no -- and one line why.\n\n"
+                  "What the step handed on:\nx"))
+    # C8-1: a self-check's words go back too, cut at CHECK_SAID_MAX
+    long = "no: " + "x" * 3000
+    selfie = Fake(lambda name, prompt: long if prompt.startswith("A check") else "tried")
+    _run(_wf([{"name": "Loop", "agents": ["tester"], "repeat": {"until": "it holds", "max": 2}}]), selfie)
+    second = [p for nm, p in selfie.calls if not p.startswith("A check")][1]
+    ctx.check(f"a self-check's no goes back too, cut at {T.CHECK_SAID_MAX}, got {second[-200:]!r}",
+              T.CHECK_SAID_MAX == 1200 and second.endswith("What tester said when it answered the check:\n" + T.short(long, 1200)
+                                                             + "\n\nHand on your result: end your reply with it, plainly.")
+              and len(T.short(long, 1200)) == 1200)
+    # the validator and preflight
+    bad = formats.workflow_problems(_wf([{**step, "repeat": {**step["repeat"], "by": "Not A Name"}}]))
+    ctx.check(f"a bad name in by is a problem line, got {bad}",
+              bad == ["step 1 repeat by 'Not A Name': lowercase letters, digits and dashes, starting with a letter, at most 48"])
+    ctx.check("by is optional and a good name is no problem", formats.workflow_problems(_wf([step])) == []
+              and formats.workflow_problems(_wf([{**step, "repeat": {"until": "x", "max": 2}}])) == [])
+    nobody = Fake()
+    res, _ = _run(_wf([{**step, "repeat": {**step["repeat"], "by": "ghost"}}]), nobody)
+    ctx.check(f"an agent in by that does not exist: the run does not start, its line, got {res.line!r}",
+              res.state == "failed" and not nobody.calls
+              and "step 1 (Make it pass): no agent named ghost (make it, or take it out of the step)" in res.line)
+    ctx.check("the workflow's agents include the one that answers a check, in step order, once each",
+              formats.agents_of(_wf([step, {"name": "T", "agents": ["tester", "reader"]}])) == ["implementer", "tester", "reader"])
 
 
 @test

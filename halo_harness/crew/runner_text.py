@@ -1,8 +1,9 @@
 """halo_harness.crew.runner_text -- the words the step runner sends and reads (Halo 3.6.0.0 R2, crew/runner.py).
 
-    step_prompt(wf, step, i, request, carry, prev, rnd, agent)   what one agent of a step is asked
+    step_prompt(wf, step, i, request, carry, prev, rnd, agent, said)   what one agent of a step is asked (said:
+                                      what the check's agent answered last round, P8)
     hand_on(calls) -> text            each agent's reply under its name: the next step's input
-    check_prompt(until, hand, step)   the one yes/no question after a step that repeats
+    check_prompt(until, hand, step, by)   the one yes/no question after a step that repeats, asked of `by`
     said_yes(text) -> bool            the check's answer: its first word is yes
     answer(text) -> str               "yes", "no" (a no that stands alone), or "" (neither: not known)
 
@@ -12,6 +13,8 @@ Everything the agents and the person wrote (the request, what a step handed on) 
 from __future__ import annotations
 
 import re
+
+from halo_harness.crew.formats import checker_of
 
 _YES = re.compile(r"^\W*(yes|no)\b", re.I)
 
@@ -28,7 +31,11 @@ def first_line(text) -> str:
     return ""
 
 
-def step_prompt(wf: dict, step: dict, i: int, request: str, carry: str, prev: str, rnd: int, agent: str) -> str:
+CHECK_SAID_MAX = 1200  # P8 (3.6.0.37): at most this much of the check's answer goes back to the next round
+
+
+def step_prompt(wf: dict, step: dict, i: int, request: str, carry: str, prev: str, rnd: int, agent: str,
+                said: str = "") -> str:
     others = [a for a in step.get("agents") or [] if a != agent]
     lines = [f"You are {agent}, working on step {i} \"{step.get('name')}\" of the workflow {wf.get('name')}"
              f" ({str(wf.get('for') or '').strip()})."]
@@ -45,6 +52,8 @@ def step_prompt(wf: dict, step: dict, i: int, request: str, carry: str, prev: st
         until = str((step.get("repeat") or {}).get("until") or "")
         lines.append(f"Round {rnd}: after the last round the check \"{until}\" said no. What this step handed on then:\n{prev}\n"
                      "Do the step again and fix what kept the check from saying yes.")
+        if str(said or "").strip():  # P8 C8-1: what the agent that answered the check said, labelled as its words
+            lines.append(f"What {checker_of(step)} said when it answered the check:\n{short(said, CHECK_SAID_MAX)}")
     lines.append(f"Hand on {hands or 'your result'}: end your reply with it, plainly.")
     return "\n\n".join(lines)
 
@@ -57,10 +66,15 @@ def hand_on(calls: list) -> str:
     return "\n\n".join(f"{n}:\n{str(c.text or '').strip()}" for n, c in good)
 
 
-def check_prompt(until: str, hand: str, step: dict) -> str:
+def check_prompt(until: str, hand: str, step: dict, by: str = "") -> str:
+    """`by`: the agent asked (P8). When it is not the step's last agent, a no is asked to say what is wrong and where
+    (its words go back to the step's agents); a self-check's prompt is as it always was."""
+    agents = step.get("agents") or []
+    more = ("If it is no, then say what is wrong and where, in at most ten lines: the step is done again and its agents "
+            "are sent these words.\n") if by and (not agents or by != agents[-1]) else ""
     return (f"A check after the step \"{step.get('name')}\". Change nothing. Is this true now: \"{until}\"?\n"
-            "Look if you need to, then answer with one word first -- yes or no -- and one line why.\n\n"
-            f"What the step handed on:\n{hand}")
+            "Look if you need to, then answer with one word first -- yes or no -- and one line why.\n"
+            f"{more}\nWhat the step handed on:\n{hand}")
 
 
 _ALONE = re.compile(r"\W*$|[ \t]*[.,:;!?*_)\u2013\u2014\n-]")

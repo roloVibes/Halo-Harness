@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from halo_harness.crew import store
 from halo_harness.crew.changes import row
-from halo_harness.crew.formats import WORKFLOW, name_problem, workflow_problems
+from halo_harness.crew.formats import WORKFLOW, name_problem, step_agents, workflow_problems
 from halo_harness.crew.store import step_clean
 
 WHEN_WORDS = {"always": "always", "ask": "only when you ask"}
@@ -65,7 +65,7 @@ def step_line(s: dict) -> str:
 def _missing(steps: list, ctx) -> list:
     out: list = []
     for s in steps:
-        for a in (s.get("agents") or []) if isinstance(s, dict) else []:
+        for a in step_agents(s):  # P8: the agent a check is asked of too
             if a not in out and store.load("agent", a, cwd=ctx.get("cwd"), state_dir=ctx.get("state_dir")) is None:
                 out.append(a)
     return out

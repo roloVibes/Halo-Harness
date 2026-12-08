@@ -5,7 +5,8 @@
 
 One agent turn is priced as one typical task on its model's catalog price (crew/trial.py `estimate`: ~20k tokens in,
 ~2k out). The low end: every step that always runs, once, at half a typical task. The high end: every step, each
-round up to its repeat's `max`, plus each round's yes/no check by the step's last agent. An agent on Auto has no price
+round up to its repeat's `max`, plus each round's yes/no check by the agent it is asked of (`repeat.by`, else the
+step's last agent). An agent on Auto has no price
 until Auto picks its model: it is named under `unknown`, and the line says "unknown until the first run". A
 workflow's own `max_usd` caps the high end and is said.
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 from typing import Callable
 
 from halo_harness.crew.changes import use_word
+from halo_harness.crew.formats import checker_of, step_agents
 from halo_harness.crew.runner import rounds_of
 
 
@@ -34,24 +36,23 @@ def band(wf: dict, resolve: Callable, state_dir=None) -> dict:
     auto: list = []
     memo: dict = {}
     steps = [s for s in wf.get("steps") or [] if isinstance(s, dict)]
+
+    def price(n) -> float:
+        u = _usd(resolve(n), state_dir, memo)
+        if u is not None:
+            return float(u)
+        if n not in unknown:
+            unknown.append(n)
+            if str((resolve(n) or {}).get("model") or "auto") == "auto":
+                auto.append(n)
+        return 0.0
     for s in steps:
-        names = list(s.get("agents") or [])
-        per = []
-        for n in names:
-            u = _usd(resolve(n), state_dir, memo)
-            if u is None:
-                if n not in unknown:
-                    unknown.append(n)
-                    if str((resolve(n) or {}).get("model") or "auto") == "auto":
-                        auto.append(n)
-                per.append(0.0)
-            else:
-                per.append(float(u))
+        per = [price(n) for n in s.get("agents") or []]
         rounds = rounds_of(s)
         checks = rounds if isinstance(s.get("repeat"), dict) else 0
         if s.get("when") in (None, "always"):
             low += sum(per) * 0.5
-        high += sum(per) * rounds + (per[-1] if per else 0.0) * checks
+        high += sum(per) * rounds + (price(checker_of(s)) if checks and checker_of(s) else 0.0) * checks  # P8: by its agent
     cap = wf.get("max_usd") if isinstance(wf.get("max_usd"), (int, float)) and not isinstance(wf.get("max_usd"), bool) else None
     if cap is not None:
         high, low = min(high, float(cap)), min(low, float(cap))
@@ -86,7 +87,7 @@ def writes(wf: dict, resolve: Callable, state_dir=None) -> "list[str]":
     seen: list = []
     parts = []
     for s in wf.get("steps") or []:
-        for n in (s.get("agents") or []) if isinstance(s, dict) else []:
+        for n in step_agents(s):  # P8: the agent a check is asked of too
             if n in seen:
                 continue
             seen.append(n)

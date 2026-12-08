@@ -31,7 +31,7 @@ from __future__ import annotations
 from halo_harness.crew import map_when, store
 from halo_harness.crew.changes import row
 from halo_harness.crew.changes_map import USE_TARGET, apply_map
-from halo_harness.crew.formats import LINE_WHEN, MAP, circle, name_problem, when_problem
+from halo_harness.crew.formats import LINE_WHEN, MAP, circle, name_problem, step_agents, when_problem
 from halo_harness.crew.map_facts import BACK_TO_AUTO, DEFAULT_WORDS, NEXT_HANDOFF, ROW_BOX, ROW_LINE, ROW_NEW_MAP
 from halo_harness.crew.spec import MODES
 
@@ -294,7 +294,7 @@ def _powers_of(c, ctx) -> dict:
     extra = _overlay(ctx)
     for wf in c.workflows.values():  # a workflow box's agents work for the session too
         for s in wf.get("steps") or []:
-            for n in (s.get("agents") or []) if isinstance(s, dict) else []:
+            for n in step_agents(s):  # P8: the agent a check is asked of too
                 got = agents.get(n) or extra.get(("agent", n)) or store.load("agent", n, cwd=ctx.get("cwd"),
                                                                               state_dir=ctx.get("state_dir"))
                 if got:
@@ -402,7 +402,7 @@ def _reach(c, cwd, state_dir) -> dict:
             names = [h["name"]]
         else:
             steps = (c.workflows.get(h["name"]) or {}).get("steps") or []
-            names = [n for s in steps if isinstance(s, dict) for n in s.get("agents") or []]
+            names = [n for s in steps for n in step_agents(s)]  # P8: a check's agent too
         for n in names:
             got = c.agents.get(n) or store.load("agent", n, cwd=cwd, state_dir=state_dir)
             if got:
@@ -460,7 +460,7 @@ def _box_agents(op: dict, body: dict, ctx) -> list:
         return []
     if box.get("workflow"):
         wf = card_body("workflow", str(box["workflow"]), ctx) or {}
-        return [n for s in wf.get("steps") or [] if isinstance(s, dict) for n in s.get("agents") or []]
+        return [n for s in wf.get("steps") or [] for n in step_agents(s)]  # P8: a check's agent too
     ref = box.get("agent")
     return [str(n) for n in (ref if isinstance(ref, list) else [ref]) if n]
 

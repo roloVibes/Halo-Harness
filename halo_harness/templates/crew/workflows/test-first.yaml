@@ -18,6 +18,7 @@ steps:
   repeat:
     until: the new test and the tests that cover the change pass
     max: 3
+    by: tester
 - name: Run the tests
   agents:
   - tester

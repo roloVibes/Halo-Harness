@@ -50,7 +50,7 @@ export type Change = {
 
 /** 3.6.0.0 R2: a workflow/1 step and file (halo_harness/crew/formats.py). */
 export type When = "always" | "ask" | { needs: string[] } | { says: string[] };
-export type Step = { name: string; agents: string[]; gets?: string; hands?: string; when?: When; repeat?: { until: string; max: number } };
+export type Step = { name: string; agents: string[]; gets?: string; hands?: string; when?: When; repeat?: { until: string; max: number; by?: string } };
 export type Workflow = { format?: string; name: string; for: string; steps: Step[]; own_copy?: boolean; max_usd?: number };
 export type FlowRow = Workflow & { scope: Scope; new: boolean; problems: string[]; maps: string[] };
 export type Cost = { low: number; high: number; unknown: string[]; cap: number | null; line: string };

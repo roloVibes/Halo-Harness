@@ -5,8 +5,9 @@
 A workflow is steps in order. Each step's agents run at the same time; what each hands back, under its name, is the
 step's hand-on text, and the next step gets it together with its own "Gets" words. A step's "When it runs" decides
 whether it runs at all (crew/runner_when.py: always / only when the task needs X / only when the task says X / only
-when I ask). "Repeat until": after the step, ONE yes/no call by the step's last agent against the until text; no runs
-the step again with what it handed on, at most `max` times (default 3, never more than CEILING). Nothing loops past
+when I ask). "Repeat until": after the step, ONE yes/no call against the until text by the agent its `by` names, else by
+the step's last agent (P8, 3.6.0.37); no runs the step again with what it handed on and what that agent said, at most
+`max` times (default 3, never more than CEILING). Nothing loops past
 that: a check that never says yes ends the step at `max` rounds and the receipt says so.
 
 Every model call goes through `backend` (crew/runner_session.py spawns each agent as a child through agent/subagent.py
@@ -28,7 +29,7 @@ from typing import Callable, Optional
 
 from halo_harness.crew import run_truth as truth
 from halo_harness.crew import runner_text as T
-from halo_harness.crew.formats import agent_problems, workflow_problems
+from halo_harness.crew.formats import agent_problems, checker_of, step_agents, workflow_problems
 from halo_harness.crew.runner_when import decide
 
 CEILING = 10
@@ -71,7 +72,7 @@ def preflight(wf: dict, resolve: Callable) -> "tuple[list, dict]":
     bad = [f"the workflow: {p}" for p in workflow_problems(wf)]
     agents: dict = {}
     for i, s in enumerate(wf.get("steps") or [], 1):
-        for name in (s.get("agents") or []) if isinstance(s, dict) else []:
+        for name in step_agents(s):  # P8: the agent a check is asked of (`repeat.by`) too
             if name in agents:
                 continue
             raw = resolve(name)
@@ -152,7 +153,7 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             say("step", dict(rec))
             continue
         say("step", dict(rec))
-        hand, prev, most = "", "", rounds_of(step)
+        hand, prev, told, most = "", "", "", rounds_of(step)
         live.update(rec=rec, rounds={}, verdict=None, check=isinstance(step.get("repeat"), dict))
         for rnd in range(1, most + 1):
             if backend.stopped():
@@ -162,7 +163,7 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
                 rec["state"] = "capped"
                 return _end("capped", f"{why_out}; stopped before step {i}" + (f", round {rnd}" if rnd > 1 else ""), started, say, carry)
             rec["rounds"] = rnd
-            calls = _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, rec, say)
+            calls = _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, rec, say, told)
             live["rounds"][rnd] = list(calls)
             _ran_on(res, [c for _n, c in calls])
             hand = T.hand_on(calls)
@@ -182,9 +183,9 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
                 rec["state"] = "capped"
                 return _end("capped", f"{why_out}; stopped before step {i}'s check", started, say, hand)
             until = str(step["repeat"].get("until") or "")
-            last = agents[step["agents"][-1]]
-            got = backend.agent(last, T.check_prompt(until, hand, step), step=i, limit_usd=money.left())
-            live["rounds"][rnd].append((step["agents"][-1], got))
+            asked = checker_of(step)  # P8: `repeat.by`, else the step's last agent; the line names who was asked
+            got = backend.agent(agents[asked], T.check_prompt(until, hand, step, by=asked), step=i, limit_usd=money.left())
+            live["rounds"][rnd].append((asked, got))
             _ran_on(res, [got])
             money.spent += float(got.cost_usd or 0.0)
             rec["cost_usd"] = round(rec["cost_usd"] + float(got.cost_usd or 0.0), 6)
@@ -193,7 +194,6 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             ans = T.answer(got.text) if got.ok else ""  # "" = neither a yes nor a no: never a quiet no
             yes = ans == "yes"
             say("check", {"n": i, "round": rnd, "yes": yes, "line": T.first_line(got.text) or got.error, "cost_usd": got.cost_usd})
-            asked = step["agents"][-1]  # 3.6.0.32 W: the line names the agent the check was asked of (it made the change)
             # package T: a check asked once (max 1) says yes or no in one plain line, never "at most 1 times"
             if yes:
                 rec["stop"] = (f'{asked} said yes to the check ("{until}")' if most == 1
@@ -212,7 +212,7 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
                 else:
                     said = f'{asked} never said yes to the check ("{until}")'
                 rec["stop"] = said if most == 1 else f"at most {most} times: {said}"
-            prev = hand
+            prev, told = hand, (str(got.text or "").strip() if got.ok else "")  # P8 C8-1: its words go back
         rec["state"] = "done"
         truth.settle(rec, live["rounds"], live["verdict"], live["check"])
         say("step", dict(rec))
@@ -220,9 +220,9 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
     return _end("done", f"{name}: {len(steps)} step(s) ran to their end", started, say, carry)
 
 
-def _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, rec, say) -> list:
+def _step_calls(wf, step, i, request, carry, prev, rnd, agents, backend, money, rec, say, said="") -> list:
     names = list(step.get("agents") or [])
-    prompt = {n: T.step_prompt(wf, step, i, request, carry, prev, rnd, n) for n in names}
+    prompt = {n: T.step_prompt(wf, step, i, request, carry, prev, rnd, n, said) for n in names}
     for n in names:
         say("agent", {"n": i, "round": rnd, "name": n, "state": "working"})
     left = money.left()

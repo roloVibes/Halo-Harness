@@ -137,9 +137,33 @@ def test_the_cost_band(ctx: Ctx):
         ctx.check(f"a workflow's own cap holds the high end and is said, got {got['line']!r}", got["high"] == 0.05 and got["line"].endswith("it stops at $0.05 a run"))
     finally:
         T.estimate = saved
+    # P8: a check asked of another agent (`repeat.by`) is priced as that agent's call, and that agent is in the list of
+    # what the workflow writes and of the agents a run's consent and its ticks cover
+    from halo_harness.crew import run_consent
+    from halo_harness.studio.crew_flow_api import asks_of
+    by = {**_wf(), "steps": [{**_wf()["steps"][0], "repeat": {"until": "it holds", "max": 2, "by": "checker"}}]}
+    T.estimate = lambda raw, state_dir=None: {"usd": {"m1": 0.02, "m2": 0.01}.get(raw.get("model")), "line": ""}
+    try:
+        got = flow_cost.band(by, priced.get)
+        ctx.check(f"high: each round of the maker + each check by the checker, got {got}", got["high"] == round(0.02 * 2 + 0.01 * 2, 4))
+        got = flow_cost.band({**by, "steps": [{**by["steps"][0], "repeat": {**by["steps"][0]["repeat"], "by": "auto-one"}}]}, priced.get)
+        ctx.check(f"a checker on Auto: unknown, named, got {got['line']!r}", got["unknown"] == ["auto-one"])
+    finally:
+        T.estimate = saved
+    files = {"maker": {**_agent("maker", "auto"), "uses": ["read"]},
+             "checker": {**_agent("checker", "auto"), "uses": ["read", "bash"], "careful": "ask-commands"}}
+    ctx.check(f"Run it's tick names the checker, got {asks_of(by, files.get)}", asks_of(by, files.get) == ["checker"])
+    ctx.check(f"consent may name the checker, got {run_consent.problems(['checker'], by, files)}",
+              run_consent.problems(["checker"], by, files) == [])
+    ctx.check(f"the line before the run names the checker's asks, got {run_consent.asking(by, files, 'default', [])}",
+              run_consent.asking(by, files, "default", []) == ["maker", "checker"])
+    ctx.check(f"what it writes names the checker, got {flow_cost.writes(by, files.get)}",
+              "checker (" in " ".join(flow_cost.writes(by, files.get)))
     with CrewRig() as rig:
         rig.studio()
         _save(rig, "agent", {**_agent("maker", "auto"), "uses": ["read", "edit"]})
+        st, r = rig.api("POST", "crew/workflow-cost", {"workflow": by})
+        ctx.check(f"a checker that is no agent yet is missing, got {st} {r.get('missing')}", st == 200 and r["missing"] == ["checker"])
         st, r = rig.api("POST", "crew/workflow-cost", {"workflow": _wf()})
         ctx.check(f"the form's band, the missing agent, what it writes, got {st} {r}", st == 200 and r["missing"] == ["checker"]
                   and r["writes"][0] == "Save writes ~/.halo/crew/workflows/ship.yaml (nothing else)."

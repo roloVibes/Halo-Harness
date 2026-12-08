@@ -22,6 +22,7 @@ from typing import Optional
 import yaml
 
 from halo_harness.crew.formats import AGENT_KEYS, PROBLEMS, STEP_KEYS
+from halo_harness.crew.formats import agents_of as _agents_of
 
 WORKFLOW_KEYS = ("format", "name", "for", "steps", "own_copy", "max_usd")
 
@@ -226,7 +227,7 @@ def used_by(agent: str, *, cwd=None, state_dir=None) -> "list[str]":
     """The workflows (`workflow <name>`) and maps (`map <name>`) of yours and the project's that name `agent`."""
     out: list = []
     for wf in rows("workflow", cwd=cwd, state_dir=state_dir):
-        if wf["_scope"] != "starter" and any(agent in (s.get("agents") or []) for s in wf.get("steps") or [] if isinstance(s, dict)):
+        if wf["_scope"] != "starter" and agent in _agents_of(wf):
             out.append(f"workflow {wf['name']}")
     for mp in rows("map", cwd=cwd, state_dir=state_dir):
         if mp["_scope"] == "starter":

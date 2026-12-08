@@ -25,7 +25,9 @@ project's plan beside the talk, in this tab's main place until you press Back ([
   3. **The steps, in order.** A row per step: its name; up / down; take it out; its agents as chips (several chips work
      at the same time; **+ agent** adds one of yours or one that ships with Halo; a chip naming an agent you do not have says so);
      **Gets**; **Hands on**; **When it runs** (always / only when the task needs ... / only when the task says ... / only
-     when I ask); **Repeat until** with "at most N times" (10 at most). **+ Add a step** picks one of your agents, or
+     when I ask); **Repeat until** with "at most N times" (10 at most) and "checked by" (the step's last agent, or
+     another agent: its pick saves itself, and the drawn step says ", checked by <agent>"). **+ Add a step** picks one
+     of your agents, or
      **Make a new agent for it**: the agent form opens filled in; Save there brings you back with the step added.
   4. **What it costs and writes**: a band per run from the catalog prices ("about $0.01 to $0.08 a run"; "unknown until
      the first run: Auto picks the model" for an agent on Auto), and what Save and a run write.
@@ -81,14 +83,16 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 - **When it runs**: `always`; `{needs: [...]}` -- the request and its files need it (the router's needs: a PDF, an
   image, audio, video, a plan, a review, research; another word must be in the request); `{says: [...]}` -- the request
   says one of the words; `ask` -- only when the request names the step or one of its agents. A skipped step says why.
-- **Repeat until**: after the step, ONE yes/no call by the step's last agent ("Is this true now: <until>?"); its first
-  word decides. No: the step runs again with what it handed on, up to `max` rounds (default 3, never more than 10).
-  The receipt says how many rounds and why it stopped, and names the agent the check was asked of ("coder said yes
-  to the check after round 2", "at most 3 times: coder never said yes to the check"; when the check call itself
-  failed: "at most 3 times: coder did not answer the check (<the error>)"). A check asked once (`max: 1`) says it
-  plainly: "tester said yes to the check", "tester said no to the check". The agent that made the change says whether
-  its check holds; a review or test step after it sends nothing back to it, and a test step with a check of its own
-  (as in `test-first`, `bug-fix` and a plan's workflow) decides the run's outcome with the coder's answer.
+- **Repeat until**: after the step, ONE yes/no call ("Is this true now: <until>?") by the agent its `by` names
+  ("checked by" in the form), else by the step's last agent; its first word decides. No: the step runs again with
+  what it handed on and what that agent said when it answered the check (at most 1,200 characters of it), up to
+  `max` rounds (default 3, never more than 10). An agent asked that did not make the change is asked to say, on a no,
+  what is wrong and where, in at most ten lines. The receipt says how many rounds and why it stopped, and names the
+  agent the check was asked of ("tester said yes to the check after round 2", "at most 3 times: tester never said yes
+  to the check"; when the check call itself failed: "at most 3 times: coder did not answer the check (<the error>)").
+  A check asked once (`max: 1`) says it plainly: "tester said yes to the check", "tester said no to the check". Only
+  a step's own check sends work back to that step; a later step never does, and a test step with a check of its own
+  (as in `test-first`, `bug-fix` and a plan's workflow) decides the run's outcome with the step before it.
   **What a repeat costs**: up to `max` times the step, plus one
   check per round -- the band's high end counts them.
 - **The caps**: before every call the run checks the workflow's own `max_usd` (when its file sets one) and the
@@ -229,14 +233,16 @@ after an empty reply, are more model calls.
 | `review` | reviewer, then tester (`always`) | 2 |
 | `research` | researcher answers with sources | 1 |
 | `media` | media-reader, when the task needs a PDF, images, audio or video | 1 |
-| `test-first` (3.6.0.32) | coder writes only the failing test; coder makes it pass, repeat until the new test and the tests that cover the change pass (at most 3); tester runs the tests again (`always`) and is asked once whether they pass | 9 |
-| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the reproduction passes (at most 3); tester runs the reproduction and the tests again (`always`) and is asked once whether they pass | 9 |
+| `test-first` (3.6.0.32) | coder writes only the failing test; coder makes it pass, repeat until the new test and the tests that cover the change pass, checked by tester (at most 3); tester runs the tests again (`always`) and is asked once whether they pass | 9 |
+| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the reproduction passes, checked by tester (at most 3); tester runs the reproduction and the tests again (`always`) and is asked once whether they pass | 9 |
 | `idea-check` (3.6.0.32) | researcher looks at what exists (the repo, then the web) and what it would take, with sources; reviewer's verdict starts with go, needs clarification or stop, one line per reason | 2 |
 
 `always` runs the step after the step before it ended, a repeat that never said yes too, as a step with no `when`
-does; it does not run after a step that failed or past a cap. The tester's last step in `test-first` and `bug-fix`
-still sends nothing back to the coder, and its answer to its own check decides the run's outcome with the coder's: a
-run is met only when both said yes (the tester did not make the change).
+does; it does not run after a step that failed or past a cap. In `test-first` and `bug-fix` (3.6.0.37) the tester
+answers the check of the coder's step: on a no the coder goes again with the tester's words, at most 3 times. The
+tester's last step stays: it sends nothing back, and its answer to its own check decides the run's outcome with the
+answer of the coder's step: a run is met only when both said yes. Either answer is an agent's assessment: the run
+reads `verified: self-reported`. A copy of these made before 3.6.0.37 keeps its old steps (the coder checks itself).
 
 ## A session runs a workflow
 

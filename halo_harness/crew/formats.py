@@ -131,6 +131,33 @@ def when_problem(when, words=WHEN_WORDS, where: str = "when") -> str:
     return f"{where}: {' | '.join(words)} | {{needs: [...]}} | {{says: [words]}}"
 
 
+def checker_of(step: dict) -> str:
+    """P8 (3.6.0.37): the agent a step's check is asked of: its `repeat.by`, else the step's last agent."""
+    rep = step.get("repeat") if isinstance(step, dict) else None
+    by = rep.get("by") if isinstance(rep, dict) else None
+    if isinstance(by, str) and by:
+        return by
+    agents = step.get("agents") if isinstance(step, dict) else None
+    return str(agents[-1]) if isinstance(agents, list) and agents else ""
+
+
+def step_agents(step) -> list:
+    """A step's agents, then the agent its check is asked of (`repeat.by`) when that is another: every agent it runs."""
+    if not isinstance(step, dict):
+        return []
+    names = [a for a in step.get("agents") or [] if isinstance(a, str)] if isinstance(step.get("agents"), list) else []
+    if isinstance(step.get("repeat"), dict):
+        by = checker_of(step)
+        if by and by not in names:
+            names.append(by)
+    return names
+
+
+def agents_of(wf: dict) -> list:
+    """Every agent a run of `wf` may call, in step order, once each (a step's agents and its check's agent)."""
+    return list(dict.fromkeys(a for s in (wf or {}).get("steps") or [] for a in step_agents(s)))
+
+
 def workflow_problems(raw, *, name: str = "") -> "list[str]":
     if not isinstance(raw, dict):
         return ["a workflow file is a mapping"]
@@ -163,6 +190,9 @@ def workflow_problems(raw, *, name: str = "") -> "list[str]":
         if rep is not None and not (isinstance(rep, dict) and isinstance(rep.get("until"), str) and rep["until"].strip()
                                     and isinstance(rep.get("max"), int) and not isinstance(rep.get("max"), bool) and 1 <= rep["max"] <= 10):
             out.append(f"step {i} repeat: {{until: <words>, max: 1-10}}")
+        by = rep.get("by") if isinstance(rep, dict) else None  # P8: the agent the check is asked of (optional)
+        if by is not None and name_problem(by):
+            out.append(name_problem(by, f"step {i} repeat by"))
         for k in s:
             if k not in STEP_KEYS:
                 out.append(f"step {i}: {k} is not a field of a step ({', '.join(STEP_KEYS)})")

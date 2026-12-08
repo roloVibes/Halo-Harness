@@ -206,29 +206,33 @@ def _steps_of(name: str) -> list:
 
 
 @test
-def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(ctx: Ctx):
-    """Test first and Bug fix (ruling 2): the steps in order, each agent asked what its step says; the check, asked of the
-    coder, says no then yes: the loop ends at that round and the receipt names the coder; a check that never says yes
-    stops after 3 rounds with its plain line, and the tester's step (when: always) still runs; the worst case counted.
-    Package T: the tester's last step has its own check, asked once of the tester (counted in the worst case)."""
+def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_tester(ctx: Ctx):
+    """Test first and Bug fix (ruling 2): the steps in order, each agent asked what its step says. P8 (3.6.0.37): the
+    coder's step repeats with its check asked of the tester (`repeat.by: tester`), who says no then yes: the coder's
+    round 2 holds the tester's words, the loop ends at that round and the receipt names the tester; a check that never
+    says yes stops after 3 rounds with its plain line, and the tester's step (when: always) still runs (C8-2: it stays);
+    the worst case counted. Package T: the tester's last step has its own check, asked once of the tester."""
     from tests.helpers.crew_rig import CrewRig
     for name, (one, two, three) in (("test-first", ("coder", "coder", "tester")), ("bug-fix", ("tester", "coder", "tester"))):
         steps = _steps_of(name)
         s = [f'step {i} "{st["name"]}"' for i, st in enumerate(steps, 1)]
+        ctx.check(f"{name}: the coder's step is checked by the tester, at most 3 times, got {steps[1].get('repeat')}",
+                  (steps[1].get("repeat") or {}).get("by") == "tester" and steps[1]["repeat"]["max"] == 3)
         with CrewRig() as rig:
             rc, out, seen = _shape_run(rig, name, yes_at=2)
             got = _asked(seen)
-            want = [(one, s[0]), (two, s[1]), (two, "check"), (two, s[1]), (two, "check"), (three, s[2]), (three, "check")]
-            ctx.check(f"{name}: the steps in order, the check asked of {two} (no, then yes), got {got}\n{out[-800:]}", got == want)
+            want = [(one, s[0]), (two, s[1]), (three, "check"), (two, s[1]), (three, "check"), (three, s[2]), (three, "check")]
+            ctx.check(f"{name}: the steps in order, the check asked of the tester (no, then yes), got {got}\n{out[-800:]}", got == want)
             for (_sys, ask, _m), (_who_, what) in zip(seen, got):
                 if what.startswith("step "):
                     st = steps[int(what.split()[1]) - 1]
                     ctx.check(f"{name}: {what} is asked what it says (gets, hands), got {ask[:400]!r}",
                               f"Hand on {st['hands']}: end your reply with it, plainly." in ask and (st["gets"] in ask))
-            ctx.check(f"{name}: round 2 is told the check said no, got {seen[3][1][:500] if len(seen) > 3 else seen!r}",
-                      len(seen) > 3 and f'Round 2: after the last round the check "{steps[1]["repeat"]["until"]}" said no.' in seen[3][1])
+            ctx.check(f"{name}: round 2 is told the check said no, and what the tester said, got {seen[3][1][-700:] if len(seen) > 3 else seen!r}",
+                      len(seen) > 3 and f'Round 2: after the last round the check "{steps[1]["repeat"]["until"]}" said no.' in seen[3][1]
+                      and "What tester said when it answered the check:\nno: not yet" in seen[3][1])
             ctx.check(f"{name}: a success (exit 0), the loop ended at round 2 and the receipt names who answered, got {rc} {out[:900]!r}",
-                      rc == 0 and f"2 round(s), {two} said yes to the check after round 2" in out
+                      rc == 0 and f"2 round(s), {three} said yes to the check after round 2" in out
                       and f"step 3 {steps[2]['name']}: ran to its end · {three}" in out)
         with CrewRig() as rig:
             rc, out, seen = _shape_run(rig, name, yes_at=0)
@@ -236,31 +240,37 @@ def test_test_first_and_bug_fix_run_in_order_their_check_answered_by_the_coder(c
             ctx.check(f"{name}: a check that never says yes stops after 3 rounds with its line, the tester after it; "
                       f"the run ran to its end, its task not met: exit 2 (package R), got {rc} {got}\n{out[:900]}",
                       rc == 2 and [w for _a, w in got].count("check") == 4 and got[-2:] == [(three, s[2]), (three, "check")]
-                      and f'3 round(s), at most 3 times: {two} never said yes to the check ("{steps[1]["repeat"]["until"]}")' in out
+                      and f'3 round(s), at most 3 times: {three} never said yes to the check ("{steps[1]["repeat"]["until"]}")' in out
                       and f"step 3 {steps[2]['name']}: ran to its end · {three}" in out
                       and "ran to its end · task: not met · verified: self-reported · not a success" in out)
             ctx.check(f"{name}: its worst case is {SHAPES[name]} agent calls, counted from the run: {len(seen)}", len(seen) == SHAPES[name])
 
 
 @test
-def test_the_testers_answer_decides_the_run_with_the_coders(ctx: Ctx):
+def test_the_testers_answer_decides_the_run_and_its_no_goes_back_to_the_coder(ctx: Ctx):
     """Package T (a real run of bug-fix ended "a success" with no file changed: the coder said yes to its own check, the
     tester ran the reproduction, saw it fail, and the run ignored it). In test-first and bug-fix the tester's last step
-    has a check asked once, of the tester: the coder says yes and the tester says no -> the task is not met, not a
-    success, `halo workflows run` exits 2; the tester says yes -> a success, exit 0. The tester sends nothing back."""
+    has a check asked once, of the tester. P8 (3.6.0.37): the coder's step is checked by the tester too, and its no goes
+    back to the coder with its words, at most 3 times. The tester says no every time -> the coder goes 3 rounds, each
+    after the first told what the tester said, the task is not met, not a success, `halo workflows run` exits 2; the
+    tester says yes -> the coder's step ends at round 1 and the run is a success, exit 0."""
     from tests.helpers.crew_rig import CrewRig
     for name in ("bug-fix", "test-first"):
         steps = _steps_of(name)
         last, until = steps[2], (steps[2].get("repeat") or {}).get("until")
-        for tester, rc_want, words in (("no: the reproduction still fails", 2, "task: not met · verified: self-reported · not a success"),
-                                       ("yes: it passes now", 0, "task: met · verified: self-reported · a success")):
+        for tester, rc_want, words, calls in (("no: the reproduction still fails", 2, "task: not met · verified: self-reported · not a success", 9),
+                                              ("yes: it passes now", 0, "task: met · verified: self-reported · a success", 5)):
             with CrewRig() as rig:
                 rc, out, seen = _shape_run(rig, name, yes_at=1, tester=tester)
                 got = _asked(seen)
                 said = "said no" if rc_want else "said yes"
-                ctx.check(f"{name}, the coder yes and the tester {tester.split(':')[0]}: exit {rc_want}, {words!r}; the tester's "
-                          f"check asked once, after its step, nothing after it; got {rc} {got[-3:]}\n{out[:1400]}",
-                          rc == rc_want and words in out and len(seen) == 5 and got[-2:] == [("tester", f'step 3 "{last["name"]}"'), ("tester", "check")]
+                coder = [ask for (_s, ask, _m), (who, what) in zip(seen, got) if who == "coder" and what.startswith("step 2 ")]
+                back = [f"What tester said when it answered the check:\n{tester}" in ask for ask in coder]
+                ctx.check(f"{name}, the tester {tester.split(':')[0]}: exit {rc_want}, {words!r}; every check asked of the tester; "
+                          f"the coder told the tester's words from round 2 on ({back}); got {rc} {got}\n{out[:1400]}",
+                          rc == rc_want and words in out and len(seen) == calls and got[-2:] == [("tester", f'step 3 "{last["name"]}"'), ("tester", "check")]
+                          and all(who == "tester" for who, what in got if what == "check")
+                          and back == ([False, True, True] if rc_want else [False])
                           and f'step 3 {last["name"]}: ran to its end · tester · 1 round(s), tester {said} to the check ("{until}")' in out
                           and "at most 1 times" not in out)
         ctx.check(f"{name}: the tester's last step has a check asked once, when: always stays, got {last}",

@@ -1,6 +1,7 @@
 // One step of the workflow form (3.6.0.0 R2; the approved mock's step row): its name; up / down; take it out; its agents
 // as chips (several chips work at the same time; "+ agent" adds one of yours); Gets; Hands on; When it runs (always /
-// only when the task needs ... / only when the task says ... / only when I ask); Repeat until, with "at most N times".
+// only when the task needs ... / only when the task says ... / only when I ask); Repeat until, with "at most N times"
+// and "checked by" (P8: the step's last agent, or the agent `repeat.by` names; the pick saves itself).
 // A chip naming an agent that is not one of yours says so. A builder line that would change this step shows under it.
 import { Button } from "../../../lib/ui";
 import { useCrew } from "../store";
@@ -46,6 +47,8 @@ function Chips({ s, i }: { s: Step; i: number }) {
 }
 
 function Repeat({ s, i }: { s: Step; i: number }) {
+  const mine = useCrew((c) => c.agents);
+  const starters = useCrew((c) => c.starters);
   if (!s.repeat)
     return <Button onClick={() => setStep(i, { repeat: { until: "the tests pass", max: 3 } })} data-testid="flow-repeat-add">+ repeat this step until...</Button>;
   const r = s.repeat;
@@ -59,6 +62,14 @@ function Repeat({ s, i }: { s: Step; i: number }) {
                onChange={(e) => setStep(i, { repeat: { ...r, max: Math.max(1, Math.min(10, Number(e.target.value) || 1)) } })} />
         <span className="cw-line">times (10 at most)</span>
         <Button onClick={() => setStep(i, { repeat: undefined })} data-testid="flow-repeat-off">no repeat</Button>
+      </span>
+      <span className="cw-row">
+        <span className="cw-line">checked by</span>
+        <select className="input" value={r.by || ""} aria-label={`Step ${i + 1}: the agent that answers the check`} data-testid="flow-repeat-by"
+                onChange={(e) => setStep(i, { repeat: { until: r.until, max: r.max, ...(e.target.value ? { by: e.target.value } : {}) } })}>
+          <option value="">the step's last agent</option>
+          {[...new Set([...(r.by ? [r.by] : []), ...mine.map((a) => a.name), ...starters.map((a) => a.name)])].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
       </span>
     </div>
   );

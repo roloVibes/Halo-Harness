@@ -20,7 +20,7 @@
 from __future__ import annotations
 
 from halo_harness.crew import flow_cost, runner, store
-from halo_harness.crew.formats import workflow_problems
+from halo_harness.crew.formats import agents_of, step_agents, workflow_problems
 from halo_harness.studio.files_live import file_sig  # 3.6.0.9 V: what the page holds is what is on disk
 from halo_harness.studio.owner_proof import owner_only
 
@@ -52,7 +52,7 @@ def facts(wf: dict, req) -> dict:
     resolve = _resolve(req)
     missing = []
     for s in wf.get("steps") or []:
-        for a in (s.get("agents") or []) if isinstance(s, dict) else []:
+        for a in step_agents(s):  # P8: the agent a check is asked of too
             if a not in missing and resolve(a) is None:
                 missing.append(a)
     return {"cost": flow_cost.band(wf, resolve, req.state_dir), "writes": flow_cost.writes(wf, resolve, req.state_dir), "missing": missing}
@@ -169,7 +169,7 @@ def asks_of(wf: dict, resolve, session_mode: str = "default") -> list:
     the session's, so an agent with careful "own" asks too in a home at default). None in a home whose mode refuses
     commands without asking (plan, dontAsk): consent has no effect there."""
     from halo_harness.crew.run_consent import asking, has_commands
-    names = list(dict.fromkeys(a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []))
+    names = agents_of(wf)  # P8: the agent a check is asked of too
     agents = {n: resolve(n) or {} for n in names}
     ask = set(asking(wf, agents, session_mode, ()))
     return [n for n in names if n in ask and has_commands(agents[n])]

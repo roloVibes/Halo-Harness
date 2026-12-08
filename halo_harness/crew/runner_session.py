@@ -207,7 +207,8 @@ def consent_line(runtime, wf: dict, resolve, consent) -> str:
     from halo_harness.crew import run_consent
     try:
         mode = getattr(getattr(getattr(runtime, "parent", None), "permission_engine", None), "mode", "default")
-        names = [a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []]
+        from halo_harness.crew.formats import agents_of
+        names = agents_of(wf)  # P8: the agent a check is asked of too
         agents = {n: (resolve(n) or {}) for n in dict.fromkeys(names)}
         given = list(consent.names) if consent is not None else []
         return run_consent.line(given, run_consent.asking(wf, agents, mode, given), str(mode or ""))

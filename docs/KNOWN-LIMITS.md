@@ -23,8 +23,9 @@ for this release:
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
 **Every check of a workflow is an agent's own word, on the run's own model.** No check is a command Halo runs and
-reads by its exit code. The builder answers its own check; the tester's check, where a workflow has one, is another
-agent's assessment on the same model, not independent evidence. Before you trust "a success", run the tests
+reads by its exit code. The builder answers its own check unless the step names another agent to answer it (in
+`test-first` and `bug-fix` the tester); the tester's check, where a workflow has one, is another agent's assessment
+on the same model, not independent evidence. Before you trust "a success", run the tests
 yourself.
 
 ## Helpers (the Agent tool)

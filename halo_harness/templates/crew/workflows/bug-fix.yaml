@@ -19,6 +19,7 @@ steps:
   repeat:
     until: the reproduction passes
     max: 3
+    by: tester
 - name: Run the reproduction and the tests again
   agents:
   - tester

@@ -66,7 +66,9 @@ def test_copy_steps_repeat_and_save(ctx: Ctx):
     ctx.check(f"a repeat is drawn as a loop mark, got {got.get('loop')!r}", got.get("loop") == "↺ until the tests pass, ≤3×")
     ctx.check(f"a step moved up, got {got.get('moved')}", got.get("moved") == ["Test", "Review"])
     ctx.check(f"saved: tagged not on the map, the one line, got {got.get('row')}", got.get("row") == ["not on the map", True])
-    ctx.check(f"the file holds the steps and the repeat, got {got.get('file')}", got.get("file") == ["Review", "Test", {"until": "the tests pass", "max": 3}])
+    ctx.check(f"checked by: reviewer picked, the drawn step says it, got {got.get('by')}", got.get("by") == ["reviewer", ", checked by reviewer"])
+    ctx.check(f"the file holds the steps and the repeat, with who answers its check, got {got.get('file')}",
+              got.get("file") == ["Review", "Test", {"until": "the tests pass", "max": 3, "by": "reviewer"}])
     ctx.check(f"the band: Auto leaves it unknown until the first run, got {got.get('cost')!r}",
               got.get("cost") == "unknown until the first run: Auto picks the model (reviewer, tester)")
 

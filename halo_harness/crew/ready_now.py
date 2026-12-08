@@ -27,6 +27,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+from halo_harness.crew.formats import step_agents
+
 FIRST_WORDS = ("Ready in this session now:", "Saved for your next session:", "Not run under its name:")
 P1 = FIRST_WORDS[0] + " {items}."
 P1_ITEM = "the workflow {W}"
@@ -79,7 +81,7 @@ def _rules_leave_out_workflow(owner) -> bool:
 
 def _steps_hold(body: dict, name: str) -> bool:
     for step in (body or {}).get("steps") or []:
-        if isinstance(step, dict) and name in (step.get("agents") or []):
+        if name in step_agents(step):  # P8: the agent a check is asked of too
             return True
     return False
 

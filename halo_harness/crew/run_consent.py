@@ -34,6 +34,8 @@ from __future__ import annotations
 import threading
 from typing import Optional
 
+from halo_harness.crew.formats import agents_of
+
 COMMAND_TOOLS = ("Bash", "PowerShell")
 
 
@@ -111,13 +113,13 @@ def session_problems(name: str, names, cwd) -> "list[str]":
     if wf is None:
         return []
     wf = store.clean(wf)
-    mine = {a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []}
+    mine = set(agents_of(wf))  # P8: the agent a check is asked of too
     return problems(names, wf, {n: store.clean(store.load("agent", n, cwd=cwd) or {}) for n in mine})
 
 
 def problems(names, wf: dict, agents: dict) -> "list[str]":
     """The lines for names that cannot have consent in a run of `wf` (`agents`: {name: its file}); [] when all can."""
-    mine = [a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []]
+    mine = agents_of(wf)  # P8: the agent a check is asked of too
     out = []
     for n in names:
         if n not in mine:
@@ -150,7 +152,7 @@ def asking(wf: dict, agents: dict, session_mode: str, consented) -> "list[str]":
     from halo_harness.crew.spec import MODES
     from halo_harness.perm_clamp import clamp
     out = []
-    for n in dict.fromkeys(a for s in wf.get("steps") or [] if isinstance(s, dict) for a in s.get("agents") or []):
+    for n in agents_of(wf):  # P8: the agent a check is asked of too
         mode = clamp(MODES.get((agents.get(n) or {}).get("careful"), "default"), session_mode or "default")
         if mode not in ("default", "acceptEdits"):
             continue

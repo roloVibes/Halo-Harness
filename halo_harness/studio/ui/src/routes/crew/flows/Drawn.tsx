@@ -23,10 +23,13 @@ export function whenLine(w?: When): string {
 
 export type DrawnStep = Step & { ghost?: boolean };
 
+/** P8: the agent the step's check is asked of when that is not the step's last agent ("" otherwise). */
+export const checkedBy = (s: Step): string => (s.repeat?.by && s.repeat.by !== s.agents[s.agents.length - 1] ? s.repeat.by : "");
+
 export function layout(steps: DrawnStep[]) {
   let y = PAD;
   const boxes = steps.map((s, i) => {
-    const b = { s, i, x: PAD, y, h: BOX_H + (s.repeat ? 20 : 0) };
+    const b = { s, i, x: PAD, y, h: BOX_H + (s.repeat ? 20 : 0) + (checkedBy(s) ? 20 : 0) };
     y += b.h + GAP;
     return b;
   });
@@ -72,7 +75,8 @@ export function Drawn({ steps }: { steps: DrawnStep[] }) {
               </svg>
               {g.boxes.map((b) => {
                 const line = `${b.i + 1} · ${b.s.name}: ${b.s.agents.join(" + ") || "no agent yet"} · ${whenLine(b.s.when)}` +
-                  (b.s.repeat ? ` · repeat until ${b.s.repeat.until}, at most ${b.s.repeat.max} times` : "");
+                  (b.s.repeat ? ` · repeat until ${b.s.repeat.until}, at most ${b.s.repeat.max} times` : "") +
+                  (checkedBy(b.s) ? `, checked by ${checkedBy(b.s)}` : "");
                 return (
                   <div key={b.i} className="fd-box" data-ghost={b.s.ghost || undefined} data-testid="flow-drawn-step" data-n={b.i + 1}
                        style={{ left: b.x, top: b.y, width: BOX_W, height: b.h }} title={line}>
@@ -80,6 +84,7 @@ export function Drawn({ steps }: { steps: DrawnStep[] }) {
                     <span className="fd-agents">{b.s.agents.join(" + ") || "no agent yet"}</span>
                     <span className="fd-when">{whenLine(b.s.when)}</span>
                     {b.s.repeat && <span className="fd-rep" data-testid="flow-drawn-loop">↺ until {b.s.repeat.until}, ≤{b.s.repeat.max}×</span>}
+                    {checkedBy(b.s) && <span className="fd-by" data-testid="flow-drawn-by">, checked by {checkedBy(b.s)}</span>}
                   </div>
                 );
               })}
