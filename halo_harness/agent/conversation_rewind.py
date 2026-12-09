@@ -147,6 +147,10 @@ def _after(session, cut: int, messages: list) -> None:
         if node.get("type") == "prune_commit" and isinstance(node.get("stub_ids"), list):
             session._prune_committed_stub_ids |= {i for i in node["stub_ids"] if isinstance(i, str)}
     session._last_prompt_tokens = None
+    # 3.6.0.37 join (P2): the take-back sits behind a `compacted` marker, so the scoped rules already given are
+    # forgotten as a compaction forgets them: a rule whose snapshot was taken back comes again at its next touch.
+    from halo_harness.agent import scoped_rules as _scoped_rules
+    _scoped_rules.compacted(session)
     state = getattr(session, "_bash_state", None)
     if isinstance(state, dict):
         todos = last_todos(messages)

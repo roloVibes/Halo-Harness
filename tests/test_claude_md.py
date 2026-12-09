@@ -553,6 +553,31 @@ def test_scoped_rule_comes_again_after_clear(ctx: Ctx):
 
 
 @test
+def test_scoped_rule_comes_again_after_a_conversation_rewind(ctx: Ctx):
+    """3.6.0.37 join of P2 and P12a: `/rewind turn N` takes the conversation back behind a `compacted` marker
+    (conversation_rewind.take_back), so a rule whose snapshot was taken back is forgotten as after a compaction and
+    given again at its next touch. A rule given in turn 2; a rewind to before turn 2; the same file touched again:
+    the rule is given again."""
+    from halo_harness.agent import conversation_rewind as cr
+
+    def run(s, proj, touch):
+        read = {"file_path": str(proj / "src" / "a" / "b.py")}
+        for turn, text in ((1, "first"), (2, "second")):
+            cr.note_turn(s, turn, s.log.append_user([{"type": "text", "text": text}]), text)
+        given = touch("Read", read)
+        ctx.check(f"given in turn 2, got {len(given)}", len(given) == 1)
+        outs: list = []
+        cr.pump(s, {"turn": 2, "files": None}, outs.append)
+        nodes = s.log.nodes()
+        ctx.check("the rewind took turn 2 back (a `compacted` marker, then its `rewind` node)",
+                  nodes[-1].get("type") == "rewind" and any(n.get("type") == "compacted" for n in nodes))
+        again = touch("Read", read)
+        ctx.check(f"the same file touched again: the rule is given again, got {len(again)} snapshots",
+                  len(again) == 2 and "PY-RULE-7" in again[-1]["content"][0]["text"])
+    _scoped_touch(run)
+
+
+@test
 def test_scoped_rule_from_a_glob_through_the_dispatch(ctx: Ctx):
     """3.6.0.37 P2-b: the paths a Glob returned count as a touch, through the loop's own call site; a Grep does not."""
     def run(s, proj, touch):
