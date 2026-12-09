@@ -146,6 +146,25 @@ def test_every_default_passes_its_own_check(ctx: Ctx):
               keyed["leaf_kind"] == "bool" and keyed["section"] == "providers" and keyed["leaf"] == "enabled" and "openrouter" in keyed["entry_names"])
 
 
+@test
+def test_the_ready_made_hooks_are_rows_beside_the_turn_nudge(ctx: Ctx):
+    """3.6.0.37 P15: the two ready-made hooks and their folder are rows of Settings -> Steer and turn, off (unset) by
+    default, taking effect in the next session, right after `turn.nudge_promises`, and documented."""
+    from halo_harness.settings_catalog import row, rows, studio_page
+    keys = [r.key for r in rows()]
+    want = ["turn.nudge_promises", "turn.format_after_edit", "turn.tests_before_stop", "turn.ready_hooks_folder"]
+    at = keys.index("turn.nudge_promises")
+    ctx.check(f"the three rows follow the nudge row, got {keys[at:at + 4]}", keys[at:at + 4] == want)
+    for key in want[1:]:
+        r = row(key)
+        ctx.check(f"{key}: a string row of Steer and turn, unset by default, next session",
+                  r is not None and r.group == "steer" and r.kind == "string" and r.default is None
+                  and r.effect == "next session" and studio_page(r) == "Settings -> Steer and turn")
+    ctx.check("the folder row says where the commands run", "below it" in row("turn.ready_hooks_folder").help)
+    table = {r[0]: r for r in _table()}
+    ctx.check("docs/CONFIG.md has the three rows", all(k in table for k in want[1:]))
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

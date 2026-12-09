@@ -173,3 +173,19 @@ yourself.
   output keeps a live token: keep such a file private, or end that Studio when you are done.
 - **Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this
   release has been checked.
+
+## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
+
+- **A command is one program with its arguments**: no pipes, no `&&`, no redirection, no shell built-in (`cd`).
+  On Windows a path with spaces is quoted with double quotes (`"C:/Program Files/x/fmt.exe" --write`); single
+  quotes are not taken off there. Only commands of the shape `"<python>" "<script>" <args>` were run in the tests.
+- **One folder**: `turn.ready_hooks_folder` holds one folder, not a list; a value that is not an absolute path
+  matches no session, so both hooks stay off.
+- **A model can change these commands, as it can change a hook in a settings file today.** Nothing but the
+  permission mode stands between a model's own tools and `~/.halo/config.json`: a Write or Edit of it, or
+  `halo config set` through Bash, asks in default and acceptEdits, is refused in plan, and is allowed in auto and
+  bypassPermissions. A hook entry in `~/.claude/settings.json` is decided the same way, and one in the project's
+  `.claude/settings.json` is allowed in acceptEdits too. A changed command runs from the next session.
+- **The formatter takes no lock**: two helpers editing the same file while it runs can overwrite each other.
+- **Not run in a real session for this release**: a real formatter and a real test suite were not run; Windows only
+  (the Linux and macOS legs run in CI).

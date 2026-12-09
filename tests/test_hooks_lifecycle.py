@@ -948,6 +948,181 @@ def test_readme_never_fired_hook_names_are_all_really_in_not_emitted_v1(ctx: Ctx
               "Notification" not in named)
 
 
+# ---- 3.6.0.37 P15: the two ready-made hooks (halo_harness/ready_hooks.py) ----------------------------------------
+
+def _ready_runner(proj: Path, *, bare=False, settings=None):
+    from halo_harness.headless import build_hook_runner
+    return build_hook_runner(settings=settings, cwd=proj, session_id="s15", transcript_path="", effort=None,
+                             permission_mode="auto", mcp_manager=None, bare=bare)
+
+
+def _sources(runner, event: str) -> list:
+    return [h.source for h in runner.hooks_by_event.get(event) or []] if runner.enabled else []
+
+
+@test
+def test_p15_ready_hooks_come_from_halo_config_and_only_where_asked(ctx: Ctx):
+    from types import SimpleNamespace
+    from halo_harness import theme
+    from halo_harness import ready_hooks as R
+    root = Path(tempfile.mkdtemp(prefix="p15-ready-"))
+    home, proj, other = root / "home", root / "work" / "proj", root / "elsewhere"
+    for p in (home, proj, other):
+        p.mkdir(parents=True)
+    saved = os.environ.get("BRIDGE_TEST_HOME")
+    os.environ["BRIDGE_TEST_HOME"] = str(home)
+    try:
+        ctx.check("nothing set: no ready hook", _sources(_ready_runner(proj), "Stop") == []
+                  and _sources(_ready_runner(proj), "PostToolUse") == [])
+        theme.set_config_value("turn.format_after_edit", "fmt-tool --quiet")
+        theme.set_config_value("turn.tests_before_stop", "test-tool -x")
+        runner = _ready_runner(proj)
+        stop = runner.hooks_by_event.get("Stop") or []
+        post = runner.hooks_by_event.get("PostToolUse") or []
+        ctx.check(f"the tests hook is a Stop hook of Halo's own, got {_sources(runner, 'Stop')}",
+                  [h.source for h in stop] == [R.TESTS_SOURCE])
+        ctx.check(f"the format hook is a PostToolUse hook on the edit tools, got {[(h.source, h.matcher) for h in post]}",
+                  [(h.source, h.matcher) for h in post] == [(R.FORMAT_SOURCE, "Edit|Write|MultiEdit|NotebookEdit")])
+        ctx.check("both are exec form (no shell) and carry the command as typed",
+                  all(h.type == "command" and h.args and h.command is None for h in stop + post)
+                  and stop[0].args[-3:] == ["tests", "test-tool -x", str(R.TESTS_TIMEOUT_S)]
+                  and post[0].args[-3:] == ["format", "fmt-tool --quiet", str(R.FORMAT_TIMEOUT_S)])
+        ctx.check(f"the runner's own time limits sit above the module's, got {stop[0].timeout_s}, {post[0].timeout_s}",
+                  stop[0].timeout_s > R.TESTS_TIMEOUT_S and post[0].timeout_s > R.FORMAT_TIMEOUT_S)
+        ctx.check("--bare: none", _sources(_ready_runner(proj, bare=True), "Stop") == [])
+        off = SimpleNamespace(disable_all_hooks=True, hooks={}, raw={}, effective_env={})
+        ctx.check("disableAllHooks: none", _sources(_ready_runner(proj, settings=off), "Stop") == [])
+        theme.set_config_value("turn.ready_hooks_folder", str(other))
+        ctx.check("a session outside the folder: none", _sources(_ready_runner(proj), "Stop") == []
+                  and _sources(_ready_runner(proj), "PostToolUse") == [])
+        theme.set_config_value("turn.ready_hooks_folder", str(root / "work"))
+        ctx.check("a session below the folder: both", _sources(_ready_runner(proj), "Stop") == [R.TESTS_SOURCE]
+                  and _sources(_ready_runner(proj), "PostToolUse") == [R.FORMAT_SOURCE])
+        theme.set_config_value("turn.ready_hooks_folder", str(proj))
+        ctx.check("a session in the folder itself: both", _sources(_ready_runner(proj), "Stop") == [R.TESTS_SOURCE])
+        if os.name == "nt":
+            theme.set_config_value("turn.ready_hooks_folder", str(proj).upper())
+            ctx.check("Windows compares the folder without case", _sources(_ready_runner(proj), "Stop") == [R.TESTS_SOURCE])
+        runner = _ready_runner(proj)
+        child = H.HookRunner(runner.hooks_by_event, cwd=proj, session_id="c", transcript_path="", agent_id="helper-1")
+        ctx.check("a helper's stop never runs the tests hook",
+                  child.matched_hooks("Stop", matched=None, tool_name=None, tool_input=None, tool=None) == [])
+        ctx.check("a helper's edit runs the format hook",
+                  [h.source for h in child.matched_hooks("PostToolUse", matched="Edit", tool_name="Edit",
+                                                         tool_input={}, tool=None)] == [R.FORMAT_SOURCE])
+        ctx.check("main's stop line names the command", R.running_line(runner) == "tests before a stop: running `test-tool -x`")
+        ctx.check("a helper has no such line", R.running_line(child) is None)
+    finally:
+        if saved is None:
+            os.environ.pop("BRIDGE_TEST_HOME", None)
+        else:
+            os.environ["BRIDGE_TEST_HOME"] = saved
+
+
+_STAND_INS = {
+    "fail.py": "import sys\nprint('line one', flush=True)\nprint('boom', file=sys.stderr)\nsys.exit(3)\n",
+    "long.py": "import sys\nfor i in range(400):\n    print('row %04d of a long failing run' % i)\nsys.exit(1)\n",
+    "pass.py": "print('all good')\n",
+    "sleep.py": "import os, sys, time\nopen(sys.argv[1], 'w').write(str(os.getpid()))\ntime.sleep(60)\n",
+    "fmt.py": "import sys\nassert sys.argv[1] == '--keep', sys.argv\nopen(sys.argv[-1], 'a').write('formatted\\n')\n",
+    "fmt_noop.py": "import sys\nopen(sys.argv[-1]).read()\n",
+    "fmt_fail.py": "import sys\nsys.exit(4)\n",
+}
+
+
+def _stand_in_dir() -> Path:
+    d = Path(tempfile.mkdtemp(prefix="p15-stand-ins-"))
+    for name, body in _STAND_INS.items():
+        (d / name).write_text(body, encoding="utf-8")
+    return d
+
+
+def _ready_run(kind: str, command: str, payload: dict, cwd: Path, *, limit_s=None):
+    from halo_harness import ready_hooks as R
+    defs = R.hook_defs(format_cmd=command if kind == "format" else None, tests_cmd=command if kind == "tests" else None)
+    hook = (defs.get("PostToolUse") or defs.get("Stop"))[0]
+    if limit_s is not None:
+        hook.args = hook.args[:-1] + [str(limit_s)]
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_ENV_FILE", "PYTHONPATH")}
+    return H.run_command_hook(hook, payload, cwd=cwd, env=env)
+
+
+@test
+def test_p15_the_shipped_tests_hook_says_what_came_back(ctx: Ctx):
+    from halo_harness import bg_run
+    from halo_harness import ready_hooks as R
+    d = _stand_in_dir()
+    py = f'"{sys.executable}"'
+    stop = {"hook_event_name": "Stop"}
+    cmd = f'{py} "{d / "fail.py"}"'
+    res = _ready_run("tests", cmd, stop, d)
+    want = (f"Halo ran the test command before your turn could end: `{cmd}` exited 3. Its last lines:\n"
+            f"line one\nboom\nFix what fails, then end your turn.")
+    ctx.check(f"a failing run blocks (exit 2), got {res.exit_code} {res.stderr[-300:]!r}", res.exit_code == 2)
+    ctx.check(f"the model's text, word for word, got {res.stderr.strip()!r}", res.stderr.strip() == want)
+    out = H.interpret_hook_result("Stop", res)
+    ctx.check("the exit code rides for the runner's line", out.blocked and (out.raw_json or {}).get("haloExitCode") == 3)
+    ctx.check("nothing for the person on a failure", out.system_messages == [])
+    res = _ready_run("tests", f'{py} "{d / "long.py"}"', stop, d)
+    text = res.stderr.strip()
+    ctx.check(f"a long output is held to {R.TESTS_REASON_CAP} characters, head and foot kept, got {len(text)}",
+              len(text) <= R.TESTS_REASON_CAP and text.startswith("Halo ran the test command")
+              and text.endswith("Fix what fails, then end your turn.") and "row 0399" in text and "row 0000" not in text)
+    res = _ready_run("tests", f'{py} "{d / "pass.py"}"', stop, d)
+    ctx.check(f"a pass says nothing, got {res.exit_code} {res.stdout!r} {res.stderr!r}",
+              res.exit_code == 0 and res.stdout.strip() == "" and res.stderr.strip() == "")
+    pid_file = d / "sleep.pid"
+    res = _ready_run("tests", f'{py} "{d / "sleep.py"}" "{pid_file}"', stop, d, limit_s=2)
+    out = H.interpret_hook_result("Stop", res)
+    ctx.check(f"a time-out is not checked, never passed or failed, got {res.exit_code} {out.system_messages}",
+              not out.blocked and out.system_messages == ["tests before a stop: not checked (timed out after 2 s)"])
+    pid = int(pid_file.read_text() or 0) if pid_file.is_file() else 0
+    deadline = time.monotonic() + 30
+    while pid and bg_run.pid_alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    ctx.check(f"the timed-out command is ended (pid {pid})", pid > 0 and not bg_run.pid_alive(pid))
+    res = _ready_run("tests", "halo-p15-no-such-program --flag", stop, d)
+    out = H.interpret_hook_result("Stop", res)
+    ctx.check(f"a command that cannot start is not checked, got {out.system_messages}",
+              not out.blocked and len(out.system_messages) == 1
+              and out.system_messages[0].startswith("tests before a stop: not checked (could not start: "))
+
+
+@test
+def test_p15_the_shipped_format_hook_adds_the_path_last_and_never_blocks(ctx: Ctx):
+    from halo_harness import ready_hooks as R
+    d = _stand_in_dir()
+    py = f'"{sys.executable}"'
+    target = d / "some file.txt"
+    target.write_text("x\n", encoding="utf-8")
+    edit = {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(target)}}
+    cmd = f'{py} "{d / "fmt.py"}" --keep'
+    res = _ready_run("format", cmd, edit, d)
+    out = H.interpret_hook_result("PostToolUse", res)
+    want = f"Halo ran the format command on {target}; the file changed. Read it again before you edit it."
+    ctx.check(f"the path went last (the stand-in wrote to it), got {target.read_text(encoding='utf-8')!r}",
+              target.read_text(encoding="utf-8") == "x\nformatted\n")
+    ctx.check(f"a changed file gives the model one line, got {out.additional_context!r}",
+              res.exit_code == 0 and not out.blocked and out.additional_context == want and out.system_messages == [])
+    ctx.check("the line is held to its cap", len(R.format_note("/" + "d" * 900)) <= R.FORMAT_NOTE_CAP)
+    res = _ready_run("format", f'{py} "{d / "fmt_noop.py"}"', edit, d)
+    ctx.check(f"an unchanged file: nothing at all, got {res.stdout!r}", res.exit_code == 0 and res.stdout.strip() == "")
+    cmd = f'{py} "{d / "fmt_fail.py"}"'
+    res = _ready_run("format", cmd, edit, d)
+    out = H.interpret_hook_result("PostToolUse", res)
+    ctx.check(f"a failure is one line to the person, nothing to the model, got {out.system_messages} {out.additional_context!r}",
+              not out.blocked and out.additional_context == ""
+              and out.system_messages == [f"format after an edit: `{cmd}` exited 4 on {target}"])
+    res = _ready_run("format", "halo-p15-no-such-formatter", edit, d)
+    out = H.interpret_hook_result("PostToolUse", res)
+    ctx.check(f"a formatter that cannot start: one line to the person, got {out.system_messages}",
+              not out.blocked and len(out.system_messages) == 1 and out.system_messages[0].startswith(
+                  "format after an edit: `halo-p15-no-such-formatter` not run (could not start: "))
+    nb = {"hook_event_name": "PostToolUse", "tool_name": "NotebookEdit", "tool_input": {"notebook_path": str(target)}}
+    res = _ready_run("format", f'{py} "{d / "fmt.py"}" --keep', nb, d)
+    ctx.check("a notebook's path is taken too", target.read_text(encoding="utf-8").count("formatted") == 2)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

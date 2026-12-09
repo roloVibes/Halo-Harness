@@ -314,6 +314,8 @@ def build_hook_runner(*, settings, cwd: Path, session_id: str, transcript_path: 
         from halo_harness.packs.contribute import hook_roots  # 3.2.0.0 R1: a pack's hooks load once granted
         for plugin_root in hook_roots(extra_plugin_roots or []):
             hooks_by_event = merge_hook_maps(hooks_by_event, load_plugin_hooks(plugin_root))
+        from halo_harness.ready_hooks import for_session  # 3.6.0.37 P15: turn.format_after_edit / tests_before_stop
+        hooks_by_event = merge_hook_maps(hooks_by_event, for_session(cwd))
     return HookRunner(
         hooks_by_event, cwd=cwd, session_id=session_id, transcript_path=transcript_path,
         effective_env=(settings.effective_env if settings is not None else None),

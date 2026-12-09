@@ -591,6 +591,13 @@ name Claude Code also recognizes but this build doesn't fire yet
 `NOT_EMITTED_V1`) parses fine and is silently never triggered, rather than
 erroring.
 
+**Two ready-made hooks** come with Halo, off until you give each a command in Settings -> Steer and turn:
+"Format after an edit" (`turn.format_after_edit`, run on the file each edit changed, its path added last) and
+"Tests before a stop" (`turn.tests_before_stop`, run when the main agent wants to end its turn; a failure goes
+back to the model at most 2 times in a row). They live in Halo's own config, never in a settings.json, run
+without a shell, start with the next session, and "Folder of the two commands" (`turn.ready_hooks_folder`) keeps
+them to one project. Examples and every line they print: [CONFIG.md](CONFIG.md#permissions-and-hooks).
+
 **Skills and custom commands**: discovered from both user and project
 directories exactly like `claude`; a skill's/command's body can reference
 `@path` (a local file, read the same way a model's own Read call would) and

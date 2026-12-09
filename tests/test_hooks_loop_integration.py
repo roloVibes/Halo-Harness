@@ -405,6 +405,46 @@ def test_stop_hook_exits_2_once_makes_the_model_continue_one_more_step(ctx: Ctx)
 
 
 @test
+def test_p15_failing_tests_go_back_at_most_twice_in_a_row_then_the_turn_ends(ctx: Ctx):
+    """3.6.0.37 P15: the ready-made tests hook (turn.tests_before_stop) sends a failure back to the model at most
+    TESTS_SENT_BACK_MAX times in a row in one turn; the next stop ends the turn with one line to the person. Each
+    stop is announced to the person first. The next turn starts counting again."""
+    from halo_harness import ready_hooks as R
+
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+    calls = {"n": 0}
+    SCENARIOS["p15-tests-limit"] = lambda h, body: (calls.__setitem__("n", calls["n"] + 1), _finish(h, [
+        {"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+        {"choices": [{"index": 0, "delta": {"content": f"done {calls['n']}"}}]},
+        {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+    ]))
+    try:
+        script = Path(tempfile.mkdtemp(prefix="p15-tests-")) / "always_fails.py"
+        script.write_text("import sys\nprint('1 failed')\nsys.exit(1)\n", encoding="utf-8")
+        cmd = f'"{sys.executable}" "{script}"'
+        session = _new_session(fh, mock, model="or:mock/p15-tests-limit",
+                               hook_runner=_hook_runner(fh, hooks_by_event=R.hook_defs(format_cmd=None, tests_cmd=cmd)))
+        for turn in (1, 2):
+            calls["n"] = 0
+            evs = list(session.turn("fix it"))
+            notes = [e.data.get("text") for e in evs if e.kind == "notification"]
+            sent_back = [e.data.get("text") for e in evs if e.kind == "user_message"
+                         and str(e.data.get("text", "")).startswith("Halo ran the test command")]
+            ctx.check(f"turn {turn}: the model was called {R.TESTS_SENT_BACK_MAX + 1} times, got {calls['n']}",
+                      calls["n"] == R.TESTS_SENT_BACK_MAX + 1)
+            ctx.check(f"turn {turn}: the failure went back {R.TESTS_SENT_BACK_MAX} times, got {len(sent_back)}",
+                      len(sent_back) == R.TESTS_SENT_BACK_MAX)
+            ctx.check(f"turn {turn}: each stop was announced, got {notes}",
+                      notes.count(f"tests before a stop: running `{cmd}`") == R.TESTS_SENT_BACK_MAX + 1)
+            ctx.check(f"turn {turn}: the person is told it still fails, got {notes}",
+                      f"tests before a stop: `{cmd}` exited 1, still failing after 2 tries" in notes)
+            ctx.check(f"turn {turn}: the turn ended once", [e.kind for e in evs].count("turn_done") == 1)
+    finally:
+        mock.stop()
+
+
+@test
 def test_h5c_f12_esc_during_a_slow_stop_hook_ends_the_turn_interrupted_within_1s(ctx: Ctx):
     """H5c finding 12: `run_stop` had NO `abort` parameter at all -- Esc
     during a slow Stop command hook (up to the default 600s timeout) did

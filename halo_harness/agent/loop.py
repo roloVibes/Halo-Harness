@@ -6192,6 +6192,9 @@ class Session:
                     # is now killed and `run_stop` returns almost
                     # immediately once Esc fires (the `reason` computed
                     # below then correctly reports "interrupted").
+                    from halo_harness.ready_hooks import running_line  # 3.6.0.37 P15-d: before the test command runs
+                    if (ready_line := running_line(self.hook_runner)) is not None:
+                        yield events.notification(ready_line)
                     stop_outcome = self._run_hook_stop("Stop", last_assistant_message=last_text,
                                                         prompt_id=f"turn_{self.turn_count}", abort=self.abort)
                     for msg in stop_outcome.system_messages:
