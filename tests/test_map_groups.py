@@ -605,6 +605,34 @@ console.log(JSON.stringify(out));"""
               and "endLife(a)" in step_in)
 
 
+@test
+def test_a_held_runs_member_says_the_waiting_words_on_its_lines_hovers_and_card(ctx: Ctx):
+    """P11 (3.6.0.37) C11-4, second pass (judge D-2): a workflow run held before a step (paused, its words in
+    `square.hold`, crew/runner_hold.py on_row) sits on Auto as a group's member. Its state line, its hover (G4), the
+    group's hover (G3), the "+n more" title and the text a click hands the card say the waiting words, never "paused" and
+    never "working"; the card's NOW line is read with the hold, as the member's own NOW is. Red before the second pass:
+    the state word was the box state's ("working") and the card's NOW said "paused"."""
+    hold = "waiting for you before step 2 (Fix it)"
+    node = kid("sq-h", 1, step="1", task="square bug-fix", key="task:square bug-fix", n=2, desc="square bug-fix",
+               name="bug-fix", state="paused", pause_set=True, model="kimi-k3",
+               square={"name": "bug-fix", "engine": "steps", "hold": hold})
+    js = """const g = M.og.autoGroups(D.rows, {}).find((x) => x.n === 2), m = g.members[0];
+console.log(JSON.stringify({hold: m.hold || "", word: M.gw.memberWord(m), state: M.gw.memberState(m),
+  g4: M.gw.g4Lines(m, 0, ""), g3: M.gw.g3Lines(g)}));"""
+    got = _run(["og", "gw"], js, {"rows": [MAIN, node]})
+    lines = [got.get("word"), got.get("state"), *(got.get("g4") or []), *(got.get("g3") or [])]
+    ctx.check(f"the member carries its hold, got {got.get('hold')!r}", got.get("hold") == hold)
+    ctx.check(f"its state word and line say the waiting words, got {got.get('word')!r} {got.get('state')!r}",
+              got.get("word") == hold and got.get("state") == f"kimi-k3 · {hold}")
+    ctx.check(f"its hover (G4) and the group's (G3) say them, got {got.get('g4')} {got.get('g3')}",
+              any(hold in x for x in got.get("g4") or []) and f"bug-fix · kimi-k3 · {hold}" in (got.get("g3") or []))
+    ctx.check(f"no line says paused or working, got {lines}",
+              not any(re.search(r"\b(paused|working)\b", str(x)) for x in lines))
+    step_in = (SRC / "routes/crew/map/StepIn.tsx").read_text(encoding="utf-8")
+    ctx.check("the card's NOW line is read with the run's hold (a member's, else the row's own)",
+              "m ? m.life : a ? endLife(a) : \"\", m ? m.hold : a ? holdWords(a) : \"\")" in step_in)
+
+
 RUN_END_D = "stopped at a cap · task: not known · verified: none · not a success"
 
 

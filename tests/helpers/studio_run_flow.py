@@ -397,6 +397,9 @@ def held(c, rig) -> dict:
         HELD["go_on"] = bool(wait_for(lambda: c.js(f"!!{go}") or None, 30, 0.3))
     if HELD.get("go_on"):
         HELD["go_where"] = c.js(f"{go}.outerHTML.slice(0, 200)")
+        # C11-4: the card itself (its state line and NOW, beside Go on) says the waiting words too
+        HELD["card_words"] = c.js(f"['state', 'now'].map((t) => document.querySelector('{LIVE} [data-testid=map-step-in]"
+                                  f" [data-testid=map-step-in-' + t + ']')?.textContent || '')")
         n0 = c.js(f"{sent}.length")
         HELD["at_press"] = c.js(AT_PRESS.replace("GO", go))
         c.click_on(go)

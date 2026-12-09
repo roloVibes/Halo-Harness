@@ -76,9 +76,10 @@ export const whyLine = (g: AutoGroup): string =>
  *  over "{model} · {state}" ("{state}" without a model). */
 export const memberLine = (m: Member): string => (m.description ? `${m.who} · Goal: ${m.description}` : m.who);
 /** 3.6.0.13 L2a: a member's state word from its raw state: "queued", "stopped", else its box state's word. 3.6.0.33 S1: a
- *  workflow run's ended node says its run's end words in place of it (`m.end`, from nowWords.ts endWords). */
+ *  workflow run's ended node says its run's end words in place of it (`m.end`, from nowWords.ts endWords). 3.6.0.37 P11:
+ *  a run held before a step says its waiting words (`m.hold`, nowWords.ts holdWords), never "paused" or "working". */
 export const memberWord = (m: Member): string =>
-  m.end || (m.raw === "queued" ? "queued" : m.raw === "stopped" ? "stopped" : STATE_WORDS[m.state]);
+  m.hold || m.end || (m.raw === "queued" ? "queued" : m.raw === "stopped" ? "stopped" : STATE_WORDS[m.state]);
 export const memberState = (m: Member): string => (m.model ? `${m.model} · ${memberWord(m)}` : memberWord(m));
 /** R2-S4: a run's member's short state line, "{model} · {how it ended}" (the end words' first part), while the drawing
  *  is held and the whole words do not fit its rows (nowRoom.ts stateFit). */

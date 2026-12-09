@@ -104,6 +104,9 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
     # open card's Go on; the fallback to the button's own click is gone (it pressed a card still measured unseen).
     ctx.check(f"a pointer press on the run's row in Live opened its card with Go on beside Stop, got {h.get('row')} "
               f"{h.get('go_on')} {h.get('go_where')!r}", h.get("row") is True and h.get("go_on") is True)
+    cw = h.get("card_words") or ["", ""]
+    ctx.check(f"C11-4: the card's state line and NOW say the waiting words, never paused, got {cw}",
+              all(HOLD in str(x) and "paused" not in str(x) for x in cw))
     ctx.check(f"a pointer press on the open card's Go on (the button under the press) sent the resume, and the run went "
               f"on to its end, got {h.get('at_press')} {h.get('pressed')} {h.get('ended')} {h.get('toast')!r} "
               f"{h.get('log_tail')!r}", (h.get("at_press") or {}).get("hit") == "the button" and bool(h.get("pressed"))

@@ -28,7 +28,7 @@ import { Steer } from "../../fleet/Steer";
 import { watchWhy } from "../../fleet/watchOnly";
 import { findAgent, isLive, useFleet } from "../../fleet/store";
 import { pauseWord } from "../../fleet/pauseFact";
-import { endLife, endWords } from "../live/nowWords";
+import { endLife, endWords, holdWords } from "../live/nowWords";
 import { memberLine, memberState } from "./groupWords";
 import { STATE_WORDS } from "./LitBits";
 import type { Where } from "./cover";
@@ -100,7 +100,7 @@ export function StepIn({ t, where, map, sid, close, onLive, told, groups }: Prop
   const why = t.why || (t.id.startsWith("group:") && m ? whyThisModel(m.reason) : "");
   const state = own && m ? [memberLine(m), memberState(m)].join(" · ") : t.text;
   const nw = useNowOf(m ? m.aid : chosen?.aid || "", m ? m.raw : String(a?.state || ""), m ? m.started : Number(a?.since) || 0, m ? m.ended : 0,
-    m ? m.life : a ? endLife(a) : ""); // 3.6.0.33 S3: a run's ended node follows its run
+    m ? m.life : a ? endLife(a) : "", m ? m.hold : a ? holdWords(a) : ""); // 3.6.0.33 S3: a run's ended node follows its run; P11 its hold
   const head = sheet.width ? sheetHead(sheet.width, t.text, nw) : null; // its width at open: the head's rows are held from it
   const atOpen = useRef<Said | null>(null); // what Last said read when the sheet was placed
   if (sheet.place && atOpen.current === null) atOpen.current = said.got;
