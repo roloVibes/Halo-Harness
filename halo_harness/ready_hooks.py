@@ -8,7 +8,8 @@ model). `turn.ready_hooks_folder`, when set, keeps both to sessions started in t
 They are ordinary exec-form command hooks made at session start (`headless.build_hook_runner`), so the hook runner's
 own rules hold: off under `--bare` and `disableAllHooks`, the process group ended on a time-out or Esc, provider
 keys kept out of the environment. Each hook runs THIS module, which splits the person's command WITHOUT a shell
-(no pipes, no `&&`), runs it with its own time limit and reads at most OUTPUT_CAP bytes of what it printed.
+(no pipes, no `&&`; a Windows .cmd/.bat gets its arguments quoted for cmd.exe, `cmd_line`), runs it with its own
+time limit and reads at most OUTPUT_CAP bytes of what it printed.
 
 What a model is sent (and nothing else): FORMAT_NOTE when the formatter changed the file (at most FORMAT_NOTE_CAP
 characters, appended to the edit's result); the failing tests' text (at most TESTS_REASON_CAP characters, as the
@@ -163,11 +164,38 @@ def split_command(cmd: str) -> list:
     return [found] + argv[1:]
 
 
+# Windows starts a .cmd or .bat program (npx, npm, prettier, eslint are such shims) through cmd.exe, which parses
+# the command line: `&`, `|`, `<`, `>`, `^` and `(` `)` outside double quotes start or change a command. Every
+# argument therefore goes in double quotes; inside them cmd.exe still expands `%` (and `!` when delayed expansion
+# is on) and a `"` would end the quotes, so an argument holding one of these (or a line break) is not run.
+CMD_EXTENSIONS = (".cmd", ".bat")
+CMD_UNSAFE = '%!"\r\n\0'
+
+
+def runs_through_cmd(program: str) -> bool:
+    return str(program).lower().endswith(CMD_EXTENSIONS)
+
+
+def cmd_line(argv: list) -> str:
+    """The command line of a .cmd/.bat program: each argument in double quotes, backslashes before the closing quote
+    doubled (the C runtime's rule). Raises ValueError for an argument cmd.exe would read even inside the quotes."""
+    parts = []
+    for arg in argv:
+        bad = next((c for c in str(arg) if c in CMD_UNSAFE), None)
+        if bad is not None:
+            raise ValueError(f"cmd.exe would read the {bad!r} in {arg!r} (a .cmd or .bat program runs through it)")
+        body = str(arg)
+        trail = len(body) - len(body.rstrip("\\"))
+        parts.append('"' + body + "\\" * trail + '"')
+    return " ".join(parts)
+
+
 def _run(argv: list, limit_s: float) -> "tuple[Optional[int], str]":
     """(exit code, its last output) or (None, "") on a time-out, the command and everything it started ended."""
     from halo_harness.tools._proc import _kill_process_group
+    args = cmd_line(argv) if os.name == "nt" and runs_through_cmd(argv[0]) else argv
     with tempfile.TemporaryFile() as sink:
-        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
+        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
                                 creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0))
         try:
             code = proc.wait(timeout=limit_s)

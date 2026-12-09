@@ -178,7 +178,12 @@ yourself.
 
 - **A command is one program with its arguments**: no pipes, no `&&`, no redirection, no shell built-in (`cd`).
   On Windows a path with spaces is quoted with double quotes (`"C:/Program Files/x/fmt.exe" --write`); single
-  quotes are not taken off there. Only commands of the shape `"<python>" "<script>" <args>` were run in the tests.
+  quotes are not taken off there. Only commands of the shape `"<python>" "<script>" <args>` and a `.cmd` stand-in
+  were run in the tests.
+- **On Windows a `.cmd` or `.bat` program (`npx`, `npm`, `prettier`) runs through cmd.exe**, which Windows starts
+  for it. Halo puts every argument in double quotes, so `&`, `|`, `<`, `>`, `^` and brackets in a file name or in
+  your command are text. An argument holding `%`, `!`, `"` or a line break is not run: the format command says
+  "not run (could not start: ...)" and the test command "not checked (could not start: ...)".
 - **One folder**: `turn.ready_hooks_folder` holds one folder, not a list; a value that is not an absolute path
   matches no session, so both hooks stay off.
 - **A model can change these commands, as it can change a hook in a settings file today.** Nothing but the

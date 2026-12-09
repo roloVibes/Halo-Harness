@@ -1123,6 +1123,57 @@ def test_p15_the_shipped_format_hook_adds_the_path_last_and_never_blocks(ctx: Ct
     ctx.check("a notebook's path is taken too", target.read_text(encoding="utf-8").count("formatted") == 2)
 
 
+@test
+def test_p15_a_cmd_or_bat_program_never_lets_cmd_exe_read_an_argument(ctx: Ctx):
+    """Windows runs a .cmd/.bat program (npx, npm, prettier) through cmd.exe, which parses the command line: every
+    argument goes in double quotes, and one cmd.exe would still read inside them is refused (judge F1)."""
+    from halo_harness import ready_hooks as R
+    ctx.check("a .cmd or .bat program goes through cmd.exe, an .exe does not",
+              R.runs_through_cmd("C:/n/npx.CMD") and R.runs_through_cmd("x.bat") and not R.runs_through_cmd("p.exe"))
+    line = R.cmd_line(["C:/p q/fmt.cmd", "--write", "x&evil&.js", "Q&A.md", "a (1)^|<>.js", "d\\"])
+    ctx.check(f"every argument quoted, a closing backslash doubled, got {line!r}",
+              line == '"C:/p q/fmt.cmd" "--write" "x&evil&.js" "Q&A.md" "a (1)^|<>.js" "d\\\\"')
+    for bad in ("100%PATH%.md", "wow!.md", 'a"&b.md', "a\nb.md"):
+        try:
+            R.cmd_line(["fmt.cmd", bad])
+            ctx.check(f"{bad!r} is refused", False)
+        except ValueError as e:
+            ctx.check(f"{bad!r} is refused with a reason, got {e}", "cmd.exe" in str(e))
+    if os.name != "nt":
+        return
+    d = Path(tempfile.mkdtemp(prefix="p15-cmd-"))  # no space: an unquoted path is what cmd.exe parsed (the probe)
+    (d / "p q").mkdir()
+    rec = d / "record.py"
+    rec.write_text("import json, os, sys\nopen(os.path.join(os.path.dirname(__file__), 'argv.json'), 'w')"
+                   ".write(json.dumps(sys.argv[1:]))\nif os.path.isfile(sys.argv[-1]):\n"
+                   "    open(sys.argv[-1], 'a').write('formatted\\n')\n", encoding="utf-8")
+    shim = d / "p q" / "fmt.cmd"
+    shim.write_text(f'@"{sys.executable}" "{rec}" %*\r\n', encoding="ascii")
+    for name in ("x&md,PWNED&.js", "Q&A.md", "a (1).js"):
+        target = d / name
+        target.write_text("x\n", encoding="utf-8")
+        edit = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(target)}}
+        res = _ready_run("format", f'"{shim}" --write', edit, d)
+        out = H.interpret_hook_result("PostToolUse", res)
+        got = json.loads((d / "argv.json").read_text()) if (d / "argv.json").is_file() else None
+        ctx.check(f"{name!r}: cmd.exe ran nothing of the name (no PWNED, no A.md), got {sorted(os.listdir(d))}",
+                  not (d / "PWNED").exists() and not (d / "A.md").exists())
+        ctx.check(f"{name!r}: the formatter got the path whole, got {got!r} {out.system_messages}",
+                  got == ["--write", str(target)] and target.read_text(encoding="utf-8") == "x\nformatted\n")
+        (d / "argv.json").unlink(missing_ok=True)
+    target = d / "100%PATH%.md"
+    target.write_text("x\n", encoding="utf-8")
+    edit = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(target)}}
+    out = H.interpret_hook_result("PostToolUse", _ready_run("format", f'"{shim}"', edit, d))
+    ctx.check(f"a name cmd.exe would expand is not run, one line to the person, got {out.system_messages}",
+              len(out.system_messages) == 1 and " not run (could not start: " in out.system_messages[0]
+              and not (d / "argv.json").exists() and target.read_text(encoding="utf-8") == "x\n")
+    res = _ready_run("tests", f'"{shim}" ok & mkdir PWNED2', {"hook_event_name": "Stop"}, d)
+    got = json.loads((d / "argv.json").read_text()) if (d / "argv.json").is_file() else None
+    ctx.check(f"the person's own & is a word, not a cmd.exe command, got {got!r} {res.exit_code}",
+              got == ["ok", "&", "mkdir", "PWNED2"] and not (d / "PWNED2").exists() and res.exit_code == 0)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
