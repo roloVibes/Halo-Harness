@@ -385,8 +385,12 @@ def held(c, rig) -> dict:
         c.click_on(go)
         sent = "(window.__w || []).filter((w) => w.includes('/command')).slice(-3)"
         HELD["pressed"] = wait_for(lambda: c.js(sent) or None, 8, 0.3)
-        if not HELD["pressed"] and c.js(f"!!{go}"):  # WSL's Chrome is no twin of a real pointer: the button's own click
+        if not HELD["pressed"]:  # WSL's Chrome is no twin of a real pointer: the button's own click (its card reopened)
             HELD["dom_click"] = True
+            if not c.js(f"!!{go}"):
+                c.js(f"[...document.querySelectorAll('[data-section=agents]:not([hidden]) *')].filter((e) => e.children.length === 0"
+                     f" && e.textContent.includes({HOLD_WORDS!r})).pop()?.click(); 1")
+                wait_for(lambda: c.js(f"!!{go}") or None, 20, 0.3)
             c.js(f"{go}.click(); 1")
             HELD["pressed"] = wait_for(lambda: c.js(sent) or None, 8, 0.3)
         HELD["toast"] = c.js("[...document.querySelectorAll('[role=status], .toast, [data-testid=toast]')].map((t) => t.textContent).join(' | ')")
