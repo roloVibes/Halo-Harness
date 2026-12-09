@@ -99,6 +99,8 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
               h.get("live_words") is True and h.get("no_receipt_while_waiting") is True)
     ctx.check(f"Go on beside Stop, pressed: the run went on to its end, got {h.get('go_on')} {h.get('ended')} "
               f"{h.get('go_where')!r} {h.get('pressed')} dom click: {h.get('dom_click')} {h.get('toast')!r} {h.get('log_tail')!r}", h.get("go_on") is True and h.get("ended") is True)
+    print(f"  (P11: Go on went through as {'the button own click: the pointer press sent nothing' if h.get('dom_click') else 'a pointer press'}"
+          f" on {str(h.get('go_where'))[:90]!r})")
 
 
 @test
