@@ -52,6 +52,7 @@ from halo_harness.agent import scoped_rules as _scoped_rules  # 3.6.0.37 P2: a r
 from halo_harness.agent import turn_marker as _turn_marker
 from halo_harness.agent import bg_pickup as _bg_pickup  # 3.4.1.3: finished background work while idle
 from halo_harness.agent import policy_gate as _policy_gate  # 3.3.10.0 R2: a pack's verdict on each tool call
+from halo_harness.agent import error_class_line as _error_class_line  # 3.6.0.37 P13
 from halo_harness.remote import receipt_seams as _receipt_seams  # 3.3.11.0 R1: the receipts ladder's read mark
 from halo_harness.agent.subagent import AgentRuntime
 from halo_harness.agent.compact import (
@@ -234,6 +235,9 @@ def _mcp_blocks_for_log(blocks: list, *, meta, session_dir, tool_use_id) -> list
 
 
 _SPILL_MARKER = "Full output saved to "  # tools/truncate.py + tools/mcp_tool.py's own exact wording
+# 3.6.0.37 P13-c: Halo's own words for a call that ran out of time (tools/bash.py, tools/powershell.py,
+# tools/registry.py's read-only pool, tools/connector_tool.py, an MCP call's TimeoutError from mcp/client.py)
+_HALO_TIMEOUT_WORDS = ("[command timed out after ", "Tool call timed out after ", ": timed out after ")
 
 
 def _classify_tool_error_text(name: str, text: str) -> str:
@@ -244,7 +248,11 @@ def _classify_tool_error_text(name: str, text: str) -> str:
     message). Pattern-matched against strings THIS codebase's own tools
     author (tools/edit.py, tools/read.py, ...), never model or file
     content, so this is telemetry categorization, not a content classifier
-    over anything a model or the user wrote."""
+    over anything a model or the user wrote. 3.6.0.37 P13-c: Halo's own
+    timeout words come first (the class is told to the model now: a command
+    that ran out of time and printed "not found" is a timeout)."""
+    if any(words in text for words in _HALO_TIMEOUT_WORDS):
+        return "timeout"
     if "has not been read yet" in text or "Read it again before editing" in text:
         return "read_before_edit"
     if "Found multiple matches" in text:
@@ -7134,6 +7142,7 @@ class Session:
             return text, True
         tr = item.pop("_after_tr", None)  # 3.3.14.0 R2: taken already when the live output went through it
         tr = tr if tr is not None else _policy_gate.after(self, item, item["result"])  # 3.3.10.0 R2: pass | redact | drop
+        tool_failed = tr.is_error  # 3.6.0.37 P13: the tool's own failure (a hook's block is not told a class)
         tr, hook_system_messages = self._apply_post_tool_use_hooks(name, tool_id, item["input"], tr)
         for msg in hook_system_messages:
             yield events.notification(msg)
@@ -7217,6 +7226,8 @@ class Session:
             if isinstance(b, dict) and b.get("type") == "image" and isinstance(b.get("source"), dict)
             and b["source"].get("type") == "base64" and b["source"].get("data")
         ] or None
+        if tool_failed:  # 3.6.0.37 P13: what the model reads and the log stores; the events keep the tool's words
+            content_for_log = _error_class_line.told(content_for_log, error_class)
         self.log.append_tool_result(
             tool_use_id=tool_id, content=content_for_log, is_error=tr.is_error, tool=name,
             error_class=error_class, ms=tr.duration_ms,

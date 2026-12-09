@@ -122,8 +122,10 @@ def entries_from_nodes(nodes: list, *, final: bool = False) -> list:
                 elif btype == "tool_use":
                     out.append(_tool_entry(block, ts))
         elif kind == "tool_result":
+            from halo_harness.agent.error_class_line import untold  # 3.6.0.37 P13: the Feed shows the tool's words
+            content = untold(node.get("content"), node.get("error_class")) if node.get("is_error") else node.get("content")
             out.append({"kind": "tool_result", "id": node.get("tool_use_id"), "name": node.get("tool"),
-                        "text": _cap(node.get("content")), "is_error": bool(node.get("is_error")), "ts": ts,
+                        "text": _cap(content), "is_error": bool(node.get("is_error")), "ts": ts,
                         **_policy(node.get("policy")), **_picture(node.get("content"))})
         elif kind == "meta" and isinstance(node.get("control", node.get("fleet")), dict):  # 3.5.0.0: "fleet" before
             out.append({"kind": "control", **node.get("control", node.get("fleet")), "ts": ts})

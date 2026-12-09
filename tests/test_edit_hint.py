@@ -241,6 +241,143 @@ def test_real_multiple_matches_error_not_reinforced_for_claude(ctx: Ctx):
             os.environ.pop("BRIDGE_TEST_CC_AUTH_STATUS", None)
 
 
+class _HookRecorder:
+    """Records each hook payload; blocks a PostToolUse of a Read of `block_name` (a hook that turns a success into
+    an error, with a reason that holds "not found")."""
+
+    def __init__(self, block_name: str):
+        self.calls: list = []
+        self.block_name = block_name
+
+    def has_hooks(self, event: str) -> bool:
+        return event in ("PostToolUse", "PostToolUseFailure")
+
+    def payload(self, event: str, *, extra=None, **kw):
+        return {"hook_event_name": event, **kw, **(extra or {})}
+
+    def run(self, event: str, payload, matched: str = "", **kw):
+        from halo_harness.hooks import HookOutcome
+        self.calls.append({"event": event, "payload": payload})
+        out = HookOutcome()
+        if event == "PostToolUse" and str((payload.get("tool_input") or {}).get("file_path", "")).endswith(self.block_name):
+            out.blocked, out.block_reason = True, "that file is not found in the allowlist"
+        return out
+
+    def run_session_end(self, reason: str) -> None:
+        pass
+
+
+@test
+def test_p13_the_model_is_told_a_failed_calls_class(ctx: Ctx):
+    """3.6.0.37 P13: Halo classed a tool's failure (multiple matches, not found, ...) but wrote the class only to the
+    log. Now the result the model reads and the log stores starts with `[error class: <class>]`, for the five classes
+    a tool's own text yields; the terminal's card and the Feed (the event, and the Feed's backlog read from the log),
+    stream-json and a PostToolUseFailure hook get the tool's words unchanged. Never on a success, never on a call Halo
+    rejected (a bad shape), never on a result a hook turned into an error."""
+    import io
+    from halo_harness import events as ev
+    from halo_harness.agent.agent_transcript import entries_from_nodes, entry_from_event
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.derive import derive_request
+    from halo_harness.agent.loop import Session
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.output import StreamJsonSink
+    from halo_harness.providers.stream import ProviderCreds
+
+    fh = Path(tempfile.mkdtemp(prefix="error-class-told-"))
+    saved = {k: os.environ.get(k) for k in ("BRIDGE_TEST_HOME", "BRIDGE_TEST_CC_AUTH_STATUS")}
+    os.environ["BRIDGE_TEST_HOME"] = str(fh)
+    os.environ["BRIDGE_TEST_CC_AUTH_STATUS"] = json.dumps({"loggedIn": False})
+    try:
+        target, blocked = fh / "ambiguous.txt", fh / "blocked.txt"
+        target.write_text("line one\nmarker\nline two\nmarker\nline three\n", encoding="utf-8")
+        blocked.write_text("x\n", encoding="utf-8")
+        hooks = _HookRecorder("blocked.txt")
+        session = Session(cwd=fh, model_ref=parse_model_ref("ant:sonnet"), model_profile=ModelProfile(),
+                          creds=ProviderCreds(base_url="http://x", api_key="k"),
+                          state_dir=Path(tempfile.mkdtemp(prefix="error-class-told-state-")), model_label="sonnet",
+                          session_context=SessionContext(cwd=fh, model_label="sonnet"), hook_runner=hooks)
+        calls = [("call_read", "Read", {"file_path": str(target)}),
+                 ("call_edit", "Edit", {"file_path": str(target), "old_string": "marker", "new_string": "changed"}),
+                 ("call_missing", "Read", {"file_path": str(fh / "missing.txt")}),
+                 ("call_shape", "Edit", {"file_path": str(target)}),
+                 ("call_hooked", "Read", {"file_path": str(blocked)})]
+        seen = []
+        for cid, name, inp in calls:
+            seen += list(session._dispatch_tools(1, [{"type": "tool_use", "id": cid, "name": name, "input": inp}]))
+        logged = {n["tool_use_id"]: n for n in session.log.nodes() if n.get("type") == "tool_result"}
+        evs = {e.data.get("id"): e for e in seen if e.kind == "tool_result"}
+        edit_log, edit_ev = logged["call_edit"], evs["call_edit"]
+        line = "[error class: multiple_matches]\n"
+        ctx.check(f"the logged failed Edit starts with the line, got {str(edit_log['content'])[:80]!r}",
+                  isinstance(edit_log["content"], str) and edit_log["content"].startswith(line)
+                  and "Found multiple matches" in edit_log["content"] and edit_log.get("error_class") == "multiple_matches")
+        ev_content = edit_ev.data.get("content") or ""
+        ctx.check(f"the event (the terminal's card, the Feed) carries the tool's words unchanged, got {ev_content[:80]!r}",
+                  edit_log["content"] == line + ev_content and edit_ev.data.get("summary") == ev_content[:200])
+        _s, messages, _t = derive_request(session.log, tools=None)
+        sent = [b for m in messages for b in (m.get("content") or [])
+                if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") == "call_edit"]
+        ctx.check("what the model reads starts with the line", bool(sent) and str(sent[0].get("content")).startswith(line))
+        missing = logged["call_missing"]
+        ctx.check(f"a Read of a missing file: not_found, got {str(missing['content'])[:60]!r}",
+                  str(missing["content"]).startswith("[error class: not_found]\n"))
+        ctx.check("a success has no line", not str(logged["call_read"]["content"]).startswith("[error class"))
+        shape_node = logged["call_shape"]
+        ctx.check(f"a call Halo rejected (a bad shape) keeps its words, got {str(shape_node['content'])[:60]!r}",
+                  shape_node.get("is_error") and not str(shape_node["content"]).startswith("[error class"))
+        hooked = logged["call_hooked"]
+        ctx.check(f"a result a hook turned into an error is not told a class, got {str(hooked['content'])[:60]!r}",
+                  hooked.get("is_error") and "[PostToolUse hook:" in str(hooked["content"])
+                  and not str(hooked["content"]).startswith("[error class"))
+        failure = [c["payload"] for c in hooks.calls if c["event"] == "PostToolUseFailure"
+                   and c["payload"].get("tool_use_id") == "call_edit"]
+        ctx.check("the PostToolUseFailure hook is given the tool's words without the line",
+                  bool(failure) and "Found multiple matches" in json.dumps(failure[0])
+                  and "error class" not in json.dumps(failure[0]))
+        backlog = [e for e in entries_from_nodes(session.log.nodes()) if e.get("id") == "call_edit"]
+        live = entry_from_event(edit_ev)
+        ctx.check(f"the Feed's backlog (read from the log) is the live entry's text, got {backlog and backlog[0]['text'][:60]!r}",
+                  bool(backlog) and backlog[0]["text"] == live["text"] and not live["text"].startswith("[error class"))
+        out = io.StringIO()
+        sink = StreamJsonSink(session_id="s", cwd=str(fh), model="m", permission_mode="auto", stream=out)
+        sink.consume(iter([ev.message_start(turn=1), edit_ev, ev.turn_done(turn=1, reason="end_turn")]), finish=False)
+        ctx.check("stream-json carries the tool's words without the line",
+                  "Found multiple matches" in out.getvalue() and "error class" not in out.getvalue())
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+@test
+def test_p13_halos_own_timeout_words_are_classed_before_not_found(ctx: Ctx):
+    """3.6.0.37 P13-c: a command that ran out of time and whose output holds "not found" was classed not_found (the
+    class is now told to the model); Halo's own timeout words are tested first. The told classes and the line are
+    the ruled ones."""
+    from halo_harness.agent import error_class_line as ecl
+    from halo_harness.agent.loop import _classify_tool_error_text as classify
+    ctx.check("a timed-out command whose output says 'not found' is a timeout",
+              classify("Bash", "bash: foo: command not found\n[command timed out after 1000ms and was killed]") == "timeout")
+    ctx.check("the read-only pool's timeout", classify("Grep", "Tool call timed out after 60s waiting in the "
+                                                       "read-only pool.") == "timeout")
+    ctx.check("an MCP call that timed out", classify("mcp__s__t", "MCP tool 'mcp__s__t' call failed: TimeoutError: "
+                                                     "timed out after 30.0s") == "timeout")
+    ctx.check("a plain not-found stays not_found", classify("Read", "File not found: x") == "not_found")
+    ctx.check("the five told classes", ecl.TOLD_ERROR_CLASSES == ("read_before_edit", "multiple_matches", "not_found",
+                                                                    "timeout", "mcp_error"))
+    ctx.check("the line", ecl.told("boom", "timeout") == "[error class: timeout]\nboom")
+    ctx.check("blocks: a text block first", ecl.told([{"type": "image"}], "mcp_error")
+              == [{"type": "text", "text": "[error class: mcp_error]"}, {"type": "image"}])
+    ctx.check("other and the rejected classes are not told",
+              all(ecl.told("boom", c) == "boom" for c in ("other", "schema_invalid", "loop_breaker", "denied_by_rule",
+                                                          "interrupted", None)))
+    ctx.check("untold takes back exactly the line", ecl.untold("[error class: timeout]\nboom", "timeout") == "boom"
+              and ecl.untold("[error class: timeout]\nboom", "not_found") == "[error class: timeout]\nboom")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
