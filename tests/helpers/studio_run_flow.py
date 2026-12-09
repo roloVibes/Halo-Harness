@@ -403,8 +403,25 @@ def held(c, rig) -> dict:
         return HELD
     HELD["watch"], HELD["tab"] = watch_it(c)
     text = "(document.querySelector('[data-section=agents]:not([hidden])')?.innerText || '')"
+    # The pointer rests where Watch it in Live was pressed, and that point is over Live's drawing. A drawing under the
+    # pointer keeps the boxes it was laid out with (R12, crew/map/hold.ts; only one with no box yet is never held,
+    # runFrame.ts drawnAll). One laid out while the session had main's box alone (the run's rows come a moment later;
+    # on a slow machine, seconds later) then shows main alone for as long as the pointer rests there. This scene was
+    # red twice on hosted Windows runners with nothing of the run drawn, and it is red the same way on Linux when the
+    # session is made to wait six seconds between saying it is busy and starting the run (shown once, 2026-12-09;
+    # green there once the pointer leaves). What the drawing held under the resting pointer is kept here as it was
+    # (said by the test, never judged); then the pointer leaves the drawing, as a person's does (the rail, as
+    # tests/helpers/studio_auto_groups_draw.py leaves it), and the drawing is read.
+    frame = f"document.querySelector('{LIVE} [data-testid=live-frame]')"
+    boxes = f"[...document.querySelectorAll('{LIVE} [data-box]')].map((e) => e.dataset.box)"
+    wait_for(lambda: c.js(f"{boxes}.length > 0") or None, 30, 0.2)  # a box is drawn (main's): from here it may hold
+    time.sleep(1.0)  # ... and measured, with the pointer still where the press left it
+    HELD["under_pointer"] = {"held": c.js(f"{frame}?.dataset.held === '1'"), "boxes": c.js(boxes),
+                             "words": c.js(f"{text}.includes({HOLD_WORDS!r})")}
+    c.mouse("mouseMoved", 2, 400)
     HELD["live_words"] = bool(wait_for(lambda: c.js(f"{text}.includes({HOLD_WORDS!r})") or None, 90, 0.5))
-    HELD["live_text"] = c.js(f"{text}.slice(0, 900)")
+    HELD["live_text"] = c.js(f"{text}.slice(0, 1400)")
+    HELD["drawn"] = {"held": c.js(f"{frame}?.dataset.held === '1'"), "boxes": c.js(boxes)}
     # C11-4: the run's box on the drawing (a group member's NOW line, map/GroupMember.tsx) says the waiting words too
     box = "[...document.querySelectorAll('[data-section=agents]:not([hidden]) [data-testid=map-member-now]')].map((e) => e.textContent)"
     HELD["box_now"] = wait_for(lambda: [x for x in c.js(box) if HOLD_WORDS in x] or None, 20, 0.3) or c.js(box)
