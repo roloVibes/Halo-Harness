@@ -82,13 +82,14 @@ def entry_for_prompt(session, seq) -> Optional[dict]:
     node = nodes[at] if at is not None else None
     if not isinstance(node, dict) or node.get("type") != "user" or node.get("kind"):
         return None
-    cut = seq  # what a UserPromptSubmit hook added just before the prompt goes back with it (as `note_turn`'s cut)
+    # what a UserPromptSubmit hook added just before the prompt goes back with it (as `note_turn`'s cut)
     while at > 0 and nodes[at - 1].get("type") == "snapshot" and nodes[at - 1].get("kind") == "hook_context":
         at -= 1
-        cut = int(nodes[at].get("seq", cut))
     text = "\n".join(b.get("text", "") for b in node.get("content") or []
                      if isinstance(b, dict) and b.get("type") == "text")
-    return {"cut": cut, "prompt": seq, "ts": node.get("ts"), "line": first_line(text), "turn": None}
+    # judge F-5: the cut is the node's PLACE in the log (`derive_request`'s `upto`), never its seq: a resume skips a
+    # line it cannot parse, so a later node's seq is its place plus one
+    return {"cut": at, "prompt": seq, "ts": node.get("ts"), "line": first_line(text), "turn": None}
 
 
 def live_refusal(session, *, held: bool = False) -> str:

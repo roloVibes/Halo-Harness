@@ -784,6 +784,34 @@ def test_a_prompt_from_before_a_resume_is_cut_with_its_hook_context(ctx: Ctx):
               cr.entry_for_prompt(session, 4) == {"cut": 3, "prompt": 4, "ts": 9, "line": "two", "turn": 7})
 
 
+@test
+def test_a_prompt_after_a_line_that_could_not_be_read_is_cut_at_its_place(ctx: Ctx):
+    """3.6.0.37 (judge F-5): a resumed log skips a line it could not parse (a line cut by a hard kill), so every later
+    node's `seq` is its place in the log plus one. The prompt is found by its seq value and cut at its PLACE in the
+    log: the prompt taken back is not in the next request (the cut used to land one node late, keeping it)."""
+    from types import SimpleNamespace
+    from halo_harness.agent import conversation_rewind as cr
+    from halo_harness.agent.derive import derive_request
+    text = lambda t: [{"type": "text", "text": t}]  # noqa: E731
+    nodes = [{"seq": 0, "type": "system", "content": "sys"},
+             {"seq": 1, "type": "user", "content": text("one"), "ts": 5},
+             {"seq": 2, "type": "assistant", "content": text("answer one")},
+             # seq 3: the line that could not be parsed, skipped on the resume
+             {"seq": 4, "type": "user", "content": text("PROMPT-two"), "ts": 9},
+             {"seq": 5, "type": "assistant", "content": text("answer two")}]
+
+    class _Log:
+        def nodes(self, upto=None):
+            return list(nodes) if upto is None else list(nodes[:upto])
+    session = SimpleNamespace(log=_Log(), _rewind_turns={})
+    ent = cr.entry_for_prompt(session, 4)
+    ctx.check(f"found by its seq, cut at its place in the log (3), got {ent}", ent is not None and ent["cut"] == 3
+              and ent["prompt"] == 4 and ent["line"] == "PROMPT-two")
+    _system, messages, _tools = derive_request(session.log, upto=(ent or {}).get("cut"))
+    ctx.check(f"the next request holds no word of the prompt taken back, got {messages}",
+              "PROMPT-two" not in json.dumps(messages) and "answer one" in json.dumps(messages))
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
