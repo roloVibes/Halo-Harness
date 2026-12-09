@@ -52,15 +52,25 @@ def snapshot_text(todos) -> str:
 
 def last_list_in_log(nodes) -> "list | None":
     """After a resume: the `todos` of the last TodoWrite call whose result was not an error; None when there is
-    none or its `todos` is not a list (an older list is never used in its place)."""
+    none or its `todos` is not a list (an older list is never used in its place). 3.6.0.37 join (P12a): a
+    conversation rewind (a `compacted` node with trigger "rewind") takes back everything before it; only the kept
+    part, copied after it (assistant nodes and `compaction_tail` user nodes holding tool_result blocks), counts, so a
+    taken-back list never comes back."""
     calls, last = {}, None
     for n in nodes or []:
-        if n.get("type") == "assistant":
+        if n.get("type") == "compacted" and n.get("trigger") == "rewind":
+            calls, last = {}, None
+        elif n.get("type") == "assistant":
             for b in n.get("content") or []:
                 if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "TodoWrite":
                     calls[b.get("id")] = b.get("input")
         elif n.get("type") == "tool_result" and n.get("tool_use_id") in calls and not n.get("is_error"):
             last = calls[n.get("tool_use_id")]
+        elif n.get("type") == "user" and n.get("kind") == "compaction_tail":
+            for b in n.get("content") or []:
+                if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in calls \
+                        and not b.get("is_error"):
+                    last = calls[b.get("tool_use_id")]
     todos = last.get("todos") if isinstance(last, dict) else None
     return todos if isinstance(todos, list) else None
 

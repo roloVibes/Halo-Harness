@@ -1169,6 +1169,63 @@ def test_p9_todo_snapshot_caps_and_the_log_fallback(ctx: Ctx):
     ctx.check("no TodoWrite: nothing", tw.last_list_in_log([{"type": "user", "content": []}]) is None)
 
 
+@test
+def test_p9_p12_a_compaction_after_a_conversation_rewind_attaches_the_kept_list(ctx: Ctx):
+    """3.6.0.37 join of P9 and P12a: `/rewind turn N` sets the session's todo list to the last TodoWrite of the KEPT
+    messages (conversation_rewind); a compaction attaches the session's list again (P9). A real Session: turn 1
+    writes list A, turn 2 list B. Rewound to turn 2 (A kept), a compaction attaches A, in memory and after a resume
+    read back from disk; rewound to turn 1 (no list kept), a compaction attaches no list. The taken-back B never comes
+    back."""
+    from halo_harness.agent import conversation_rewind as cr
+    from halo_harness.agent.log import SessionLog
+    from halo_harness.tools.todowrite import snapshot_text
+    list_a = _TODOS_OPEN
+    list_b = [{"content": "taken back", "status": "pending", "activeForm": "Taking back"}]
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+
+    def _todos(s):
+        return [n["content"][0]["text"] for n in s.log.nodes() if n.get("type") == "snapshot"
+                and n.get("kind") == "todos"]
+
+    def _two_turns_then_rewind(turn):
+        _TODO_ARGS[:] = [list_a]
+        s = _new_session(fh, mock, model="or:mock/todo-write")
+        s.model_profile = s.model_profile.__class__(context_tokens=10_000, max_output_tokens=1_000)
+        list(s.turn("plan it"))
+        _TODO_ARGS[:] = [list_b]
+        list(s.turn("plan again"))
+        outs: list = []
+        cr.pump(s, {"turn": turn, "files": None}, outs.append)
+        ctx.check(f"the rewind to turn {turn} ran (its node is last)", s.log.nodes()[-1].get("type") == "rewind")
+        return s
+
+    try:
+        s = _two_turns_then_rewind(2)
+        log2 = SessionLog(s.cwd, session_id=s.log.session_id)
+        log2._nodes = log2.read_all()
+        resumed = _new_session(fh, mock, model="or:mock/todo-write", session_log=log2)
+        resumed.model_profile = s.model_profile
+        _fill_history(s)
+        list(s._run_compaction(1, trigger="auto"))
+        ctx.check(f"rewound to turn 2, a compaction attaches the kept list A, got {_todos(s)!r}",
+                  _todos(s) == [snapshot_text(list_a)])
+        _fill_history(resumed)
+        list(resumed._run_compaction(1, trigger="auto"))
+        ctx.check(f"resumed after that rewind, a compaction attaches A, never the taken-back B, got {_todos(resumed)!r}",
+                  _todos(resumed) == [snapshot_text(list_a)])
+
+        s1 = _two_turns_then_rewind(1)
+        _fill_history(s1)
+        list(s1._run_compaction(1, trigger="auto"))
+        ctx.check(f"rewound to turn 1 (no list kept), a compaction attaches no list, got {_todos(s1)!r}",
+                  _todos(s1) == [])
+    finally:
+        mock.stop()
+        os.environ.pop("BRIDGE_TEST_HOME", None)
+        os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
