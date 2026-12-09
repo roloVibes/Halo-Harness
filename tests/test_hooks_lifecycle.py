@@ -1166,7 +1166,8 @@ def test_p15_a_cmd_or_bat_program_never_lets_cmd_exe_read_an_argument(ctx: Ctx):
     edit = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(target)}}
     out = H.interpret_hook_result("PostToolUse", _ready_run("format", f'"{shim}"', edit, d))
     ctx.check(f"a name cmd.exe would expand is not run, one line to the person, got {out.system_messages}",
-              len(out.system_messages) == 1 and " not run (could not start: " in out.system_messages[0]
+              out.system_messages == [f"format after an edit: `\"{shim}\"` not run (could not start: cmd.exe would "
+                                      f"read the '%' in {target} (a .cmd or .bat program runs through it))"]
               and not (d / "argv.json").exists() and target.read_text(encoding="utf-8") == "x\n")
     res = _ready_run("tests", f'"{shim}" ok & mkdir PWNED2', {"hook_event_name": "Stop"}, d)
     got = json.loads((d / "argv.json").read_text()) if (d / "argv.json").is_file() else None

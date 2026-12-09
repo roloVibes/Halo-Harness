@@ -183,7 +183,8 @@ def cmd_line(argv: list) -> str:
     for arg in argv:
         bad = next((c for c in str(arg) if c in CMD_UNSAFE), None)
         if bad is not None:
-            raise ValueError(f"cmd.exe would read the {bad!r} in {arg!r} (a .cmd or .bat program runs through it)")
+            shown = str(arg).replace("\r", "\\r").replace("\n", "\\n").replace("\0", "\\0")
+            raise ValueError(f"cmd.exe would read the {bad!r} in {shown} (a .cmd or .bat program runs through it)")
         body = str(arg)
         trail = len(body) - len(body.rstrip("\\"))
         parts.append('"' + body + "\\" * trail + '"')
