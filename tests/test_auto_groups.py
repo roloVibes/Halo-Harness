@@ -538,7 +538,7 @@ def test_s1_fixture_differs_from_3630_only_by_what_was_sent_twice(ctx: Ctx):
         ctx.check(f"request {i}: the body is smaller ({len(o):,} -> {len(n):,} characters)", len(n) < len(o))
 
 
-SKILLS_3636 =("reachable through the Skill tool and, when not marked disable-model-invocation, as a `/name` slash "
+SKILLS_3636 = ("reachable through the Skill tool and, when not marked disable-model-invocation, as a `/name` slash "
                "command too; listed when any are configured.")
 SKILLS_3637 = ("reachable as a `/name` slash command and, when not marked disable-model-invocation, through the Skill "
                "tool too; listed when any are configured.")
