@@ -50,16 +50,39 @@ def snapshot_text(todos) -> str:
     return "\n".join(lines)
 
 
+_TWO = object()  # two compactions share one summary text and stood with different lists: which one cannot be told
+
+
+def _first_text(node) -> str:
+    """The text of a user node's first block ("" when it is no text): a compaction's summary node, and the first
+    copy a conversation rewind writes after its marker."""
+    content = node.get("content") if isinstance(node, dict) and node.get("type") == "user" else None
+    first = content[0] if isinstance(content, list) and content else None
+    text = first.get("text") if isinstance(first, dict) and first.get("type") == "text" else None
+    return text if isinstance(text, str) else ""
+
+
 def last_list_in_log(nodes) -> "list | None":
     """After a resume: the `todos` of the last TodoWrite call whose result was not an error; None when there is
     none or its `todos` is not a list (an older list is never used in its place). 3.6.0.37 join (P12a): a
     conversation rewind (a `compacted` node with trigger "rewind") takes back everything before it; only the kept
     part, copied after it (assistant nodes and `compaction_tail` user nodes holding tool_result blocks), counts, so a
-    taken-back list never comes back."""
+    taken-back list never comes back. Join review (P9 x P12a): a kept part that stood behind a compaction begins
+    with that compaction's summary, and the call of its list was summarized there: the list that stood when that
+    compaction ran is kept (none when two compactions share that summary text and stood with different lists: never
+    a wrong list)."""
+    nodes = list(nodes or [])
     calls, last = {}, None
-    for n in nodes or []:
-        if n.get("type") == "compacted" and n.get("trigger") == "rewind":
-            calls, last = {}, None
+    stood: dict = {}  # a compaction's summary text -> the call that stood when it ran
+    for i, n in enumerate(nodes):
+        if n.get("type") == "compacted":
+            head = _first_text(nodes[i + 1]) if i + 1 < len(nodes) else ""
+            if n.get("trigger") == "rewind":
+                kept = stood.get(head) if head else None
+                calls, last = {}, (None if kept is _TWO else kept)
+            elif head:
+                before = stood.get(head, last)
+                stood[head] = last if before is last or (before is not _TWO and before == last) else _TWO
         elif n.get("type") == "assistant":
             for b in n.get("content") or []:
                 if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "TodoWrite":

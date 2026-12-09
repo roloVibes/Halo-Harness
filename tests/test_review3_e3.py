@@ -126,6 +126,47 @@ def test_i13_i72_resume_switches_every_session_handle_between_turns(ctx: Ctx):
 
 
 @test
+def test_p9_p2_resume_leaves_the_old_todo_list_and_the_rules_given_behind(ctx: Ctx):
+    """3.6.0.37 join review (P9 and P2 x the in-app resume, `/resume` and Ctrl+P): what the session holds in memory
+    about its conversation follows the new log. The old session's todo list is not the resumed one's: its next
+    compaction attaches the resumed log's own list (here none). A path-scoped rule the old session was given is not
+    counted as given in the resumed one, whose log never held it; a rule the resumed log did give is not given twice;
+    the paths the old session touched are not queued for the new one."""
+    from halo_harness.agent import scoped_rules
+    from halo_harness.agent.log import SessionLog
+    from halo_harness.events import Command
+    from halo_harness.tools.todowrite import last_list_in_log, snapshot_text
+    fh, mock, session, older_id, _ = _setup()
+    try:
+        theirs = [{"content": "the other session's task", "status": "in_progress", "activeForm": "Doing it"}]
+        session._bash_state["todos"] = theirs
+        session._scoped_given = {"/proj/.claude/rules/api.md"}
+        session._scoped_pending = ["/proj/src/api/x.py"]
+        _drive(session, [Command("run_resume", {"session_id": older_id})])
+        ctx.check(f"the session now writes {older_id}", session.log.session_id == older_id)
+        held = session._bash_state.get("todos")
+        attached = snapshot_text(held if isinstance(held, list) else last_list_in_log(session.log.nodes()))
+        ctx.check(f"the resumed session's next compaction attaches its own list (none), got {attached!r}", attached == "")
+        ctx.check(f"no rule counts as given (the resumed log holds none), got {scoped_rules._given(session)!r}",
+                  scoped_rules._given(session) == set())
+        ctx.check(f"no path of the old session is queued, got {session._scoped_pending!r}", not session._scoped_pending)
+
+        gave = SessionLog(fh["proj"])
+        gave.append_meta(model="or:mock/older", cwd=str(fh["proj"]))
+        gave.append_system("older system prompt")
+        gave.append_user([{"type": "text", "text": "the older prompt"}])
+        gave.append_snapshot([{"type": "text", "text": "## /proj/.claude/rules/db.md\n\n(a rule)\n\nUse migrations."}],
+                             kind=scoped_rules.KIND)
+        _drive(session, [Command("run_resume", {"session_id": gave.session_id})])
+        ctx.check(f"a rule the resumed log gave is counted as given (never twice), got {scoped_rules._given(session)!r}",
+                  session.log.session_id == gave.session_id
+                  and scoped_rules._given(session) == {"/proj/.claude/rules/db.md"})
+    finally:
+        mock.stop()
+        _restore_home()
+
+
+@test
 def test_i72_unknown_session_id_leaves_the_current_session(ctx: Ctx):
     from halo_harness.events import Command
     fh, mock, session, _older_id, _ = _setup()

@@ -13,7 +13,9 @@ Two rules, both from the 3.0.1.0 review:
     follows the new log: the hook runner's session id and
     transcript path (hook payloads and CLAUDE_ENV_FILE), the permission
     engine's tool-results spill dir, the turn counter, timeline, prompt-token
-    estimate, compaction flags, prune state and cost meter. SessionEnd fires
+    estimate, compaction flags, prune state and cost meter; since 3.6.0.37
+    also `/rewind turn N`'s table, the todo list a compaction attaches again
+    and the path-scoped rules counted as given. SessionEnd fires
     on the old session and SessionStart(resume) on the new one.
 """
 
@@ -55,6 +57,13 @@ def switch_log(session, new_log) -> None:
         session.permission_engine.tool_results_dir = new_log.dir / new_log.session_id / "tool-results"
     session.turn_count = 0
     session._rewind_turns = {}  # 3.6.0.37 P12a: /rewind turn N's table follows the log
+    # 3.6.0.37 join review (P9): so does the todo list a compaction attaches again -- the other session's is dropped,
+    # and the new log's own list is read when a compaction finds none in memory (tools/todowrite.last_list_in_log)
+    state = getattr(session, "_bash_state", None)
+    if isinstance(state, dict):
+        state.pop("todos", None)
+    from halo_harness.agent import scoped_rules as _scoped_rules
+    _scoped_rules.switched(session)  # P2: the rules counted as given are the new log's, not the other session's
     session._timeline.reset()
     session._last_prompt_tokens = None
     session._just_compacted = False

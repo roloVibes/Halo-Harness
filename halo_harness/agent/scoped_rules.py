@@ -8,6 +8,7 @@
                             "scoped_rule" with every rule a queued path matches that was not given yet
     compacted(session) / cleared(session)
                             a compaction or /clear forgets what was given: a rule comes again at its next touch
+    switched(session)       an in-app resume: what was given is read from the resumed session's own log
 
 Which rules: the session's CLAUDE.md chain's (`session_context.instructions.scoped_rules`), so a session gets scoped
 rules exactly when it was given the chain (a bare session has none). The globs: config/claude_md.scoped_rule_match.
@@ -129,4 +130,11 @@ def compacted(session) -> None:
 def cleared(session) -> None:
     """/clear: a new conversation; nothing given, nothing queued."""
     session._scoped_given = set()
+    session._scoped_pending = []
+
+
+def switched(session) -> None:
+    """An in-app resume (`/resume`, Ctrl+P: agent/session_switch.py): another session's log. What was given is read
+    from that log at the next use, as a new process reads it; the paths the old session touched are not queued."""
+    session._scoped_given = None
     session._scoped_pending = []

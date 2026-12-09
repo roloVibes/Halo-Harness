@@ -1226,6 +1226,101 @@ def test_p9_p12_a_compaction_after_a_conversation_rewind_attaches_the_kept_list(
         os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
 
 
+@test
+def test_p9_p12_a_list_kept_only_by_a_compaction_survives_a_later_rewind(ctx: Ctx):
+    """3.6.0.37 join review (P9 x P12a): a compaction summarized the TodoWrite call and attached the list again (P9);
+    `/rewind turn N` to a turn AFTER that compaction keeps that list: in the session's memory, in the log's own
+    reading (what a resumed session uses) and at the next compaction. The list written in the taken-back turn never
+    comes back. The log alone says it: the kept part begins with the summary of the compaction it stood behind."""
+    from halo_harness.agent import conversation_rewind as cr
+    from halo_harness.agent.derive import derive_request
+    from halo_harness.agent.log import SessionLog
+    from halo_harness.tools import todowrite as tw
+    list_a = _TODOS_OPEN
+    list_b = [{"content": "taken back", "status": "pending", "activeForm": "Taking back"}]
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+
+    def _todos(s):
+        return [n["content"][0]["text"] for n in s.log.nodes() if n.get("type") == "snapshot"
+                and n.get("kind") == "todos"]
+
+    try:
+        _TODO_ARGS[:] = [list_a]
+        s = _new_session(fh, mock, model="or:mock/todo-write")
+        s.model_profile = s.model_profile.__class__(context_tokens=10_000, max_output_tokens=1_000)
+        list(s.turn("plan it"))
+        _fill_history(s)
+        list(s._run_compaction(1, trigger="auto"))
+        ctx.check(f"the compaction attached list A, got {_todos(s)!r}", _todos(s) == [tw.snapshot_text(list_a)])
+        ctx.check("and summarized its TodoWrite call (the kept conversation holds none)",
+                  cr.last_todos(derive_request(s.log, tools=None)[1]) is None)
+        _TODO_ARGS[:] = [list_b]
+        list(s.turn("plan again"))
+        ctx.check("turn 2 wrote list B", s._bash_state.get("todos") == list_b)
+        outs: list = []
+        cr.pump(s, {"turn": 2, "files": None}, outs.append)
+        ctx.check("the rewind to turn 2 ran (its node is last)", s.log.nodes()[-1].get("type") == "rewind")
+        ctx.check(f"in memory the session holds list A again, got {s._bash_state.get('todos')!r}",
+                  s._bash_state.get("todos") == list_a)
+        ctx.check(f"the log's own reading is list A, got {tw.last_list_in_log(s.log.nodes())!r}",
+                  tw.last_list_in_log(s.log.nodes()) == list_a)
+
+        log2 = SessionLog(s.cwd, session_id=s.log.session_id)
+        log2._nodes = log2.read_all()
+        resumed = _new_session(fh, mock, model="or:mock/todo-write", session_log=log2)
+        resumed.model_profile = s.model_profile
+        had = len(_todos(resumed))
+        _fill_history(resumed)
+        list(resumed._run_compaction(1, trigger="auto"))
+        ctx.check(f"resumed after that rewind, the next compaction attaches A, got {_todos(resumed)[had:]!r}",
+                  _todos(resumed)[had:] == [tw.snapshot_text(list_a)])
+        had = len(_todos(s))
+        _fill_history(s)
+        list(s._run_compaction(1, trigger="auto"))
+        ctx.check(f"in the same run, the next compaction attaches A, got {_todos(s)[had:]!r}",
+                  _todos(s)[had:] == [tw.snapshot_text(list_a)])
+        ctx.check("the taken-back list B is attached nowhere",
+                  tw.snapshot_text(list_b) not in _todos(s) + _todos(resumed))
+    finally:
+        mock.stop()
+        os.environ.pop("BRIDGE_TEST_HOME", None)
+        os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+
+    # the log's reading, on hand-made nodes: C = a compaction and its summary, M = a rewind's marker and first copy
+    def _call(cid, todos):
+        return {"type": "assistant", "content": [{"type": "tool_use", "id": cid, "name": "TodoWrite",
+                                                  "input": {"todos": todos}}]}
+
+    def _res(cid):
+        return {"type": "tool_result", "tool_use_id": cid, "content": "x", "is_error": False}
+
+    def _c(summary):
+        return [{"type": "compacted", "trigger": "auto"},
+                {"type": "user", "kind": "compaction_summary", "content": [{"type": "text", "text": summary}]}]
+
+    def _m(first):
+        return [{"type": "compacted", "trigger": "rewind"},
+                {"type": "user", "kind": "compaction_tail", "content": [{"type": "text", "text": first}]}]
+
+    a, b = [{"content": "a", "status": "pending"}], [{"content": "b", "status": "pending"}]
+    read = tw.last_list_in_log
+    ctx.check("the list that stood at the compaction, not the one taken back",
+              read([_call("1", a), _res("1"), *_c("S1"), _call("2", b), _res("2"), *_m("S1")]) == a)
+    ctx.check("a kept part that begins with no summary holds every call it keeps: nothing here",
+              read([_call("1", a), _res("1"), *_c("S1"), *_m("the first prompt")]) is None)
+    ctx.check("a second rewind behind the same compaction still reads its list",
+              read([_call("1", a), _res("1"), *_c("S1"), *_m("S1"), _call("2", b), _res("2"), *_m("S1")]) == a)
+    ctx.check("a call the kept part holds wins over the compaction's list",
+              read([_call("1", a), _res("1"), *_c("S1"), *_m("S1"), _call("2", b),
+                    {"type": "user", "kind": "compaction_tail",
+                     "content": [{"type": "tool_result", "tool_use_id": "2", "content": "x"}]}]) == b)
+    ctx.check("two compactions with one summary text that stood with different lists: no list (never a wrong one)",
+              read([_call("1", a), _res("1"), *_c("S"), _call("2", b), _res("2"), *_c("S"), *_m("S")]) is None)
+    ctx.check("two compactions with one summary text that stood with the same list: that list",
+              read([_call("1", a), _res("1"), *_c("S"), *_c("S"), _call("2", b), _res("2"), *_m("S")]) == a)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

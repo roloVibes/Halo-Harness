@@ -155,6 +155,12 @@ def _after(session, cut: int, messages: list) -> None:
     if isinstance(state, dict):
         todos = last_todos(messages)
         if todos is None:
+            # join review (P9 x P12a): a list whose call an earlier compaction summarized stands in the kept part
+            # only as that compaction's `todos` snapshot; the log says which list stood then (the rule a resumed
+            # session reads by, tools/todowrite.last_list_in_log), so memory and a resume agree
+            from halo_harness.tools.todowrite import last_list_in_log
+            todos = last_list_in_log(session.log.nodes())
+        if todos is None:
             state.pop("todos", None)
         else:
             state["todos"] = todos
