@@ -209,6 +209,50 @@ def test_a_check_by_another_agent_is_asked_of_it_and_its_no_goes_back(ctx: Ctx):
 
 
 @test
+def test_p5_p8_the_checkers_words_sent_back_hold_none_of_halos_lines(ctx: Ctx):
+    """3.6.0.37 join of P5/P6 and P8: each hand-back a workflow step's agent gives starts with Halo's own lines inside
+    `<task_result>` (a retry line, then the record line); P8 sends the checker's answer back to the step in the next
+    round. Through the session backend (its unwrap) with a stand-in spawn: the check is read as tester's yes or no,
+    and the words sent back ("What tester said when it answered the check:") and the step's hand-on hold none of
+    Halo's lines."""
+    from types import SimpleNamespace
+    from halo_harness.agent.subagent import _wrap_task_result
+    from halo_harness.crew import runner, runner_session
+    retry = "[Halo retried this helper once: its first run crashed (RuntimeError: x)]"
+    rec = "[Halo's record: tests: `python -m pytest -q` exit 1, 1 failed · written: basket.py (+2 -1)]"
+    said = "no: test_total fails, basket.py:12 returns None"
+    prompts: list = []
+
+    def spawn(runtime, tool_id, tool_input, tool_name, on_child):
+        name, prompt = tool_input["subagent_type"], tool_input["prompt"]
+        prompts.append((name, prompt))
+        checks = sum(1 for nm, _p in prompts if nm == "tester")
+        body = (("yes, 41 passed" if checks >= 2 else said) if name == "tester" else f"{name} changed basket.py")
+        return [], SimpleNamespace(content=_wrap_task_result(body, f"t{len(prompts)}", record=f"{retry}\n{rec}"),
+                                   is_error=False)
+
+    saved = runner_session.WATCH_S
+    try:
+        runner_session.WATCH_S = 0.05
+        backend = runner_session.SessionBackend(SimpleNamespace(parent=None, agents={}), "t", "ship-a-fix", spawn=spawn)
+        backend.session_left = lambda: None
+        step = {"name": "Make it pass", "agents": ["implementer"],
+                "repeat": {"until": "the tests pass", "max": 3, "by": "tester"}}
+        res = runner.run(_wf([step]), "fix the discount", resolve=AGENTS.get, backend=backend)
+    finally:
+        runner_session.WATCH_S = saved
+    ctx.check(f"implementer, tester's check, implementer, tester's check, got {[n for n, _p in prompts]}",
+              [n for n, _p in prompts] == ["implementer", "tester", "implementer", "tester"])
+    ctx.check(f"tester's no then yes were read as such: met, got {res.state} {res.outcome}",
+              res.state == "done" and res.outcome == "met")
+    again = prompts[2][1] if len(prompts) > 2 else ""
+    ctx.check(f"round 2 sends back tester's own words, got {again!r}",
+              f"What tester said when it answered the check:\n{said}" in again)
+    leaked = [(n, p) for n, p in prompts if "[Halo" in p]
+    ctx.check(f"no prompt of the run holds Halo's lines, got {leaked!r}", not leaked)
+
+
+@test
 def test_a_check_that_was_never_answered_says_so_and_names_the_error(ctx: Ctx):
     """W-C3: when the check call itself fails (an HTTP error, an empty reply twice), the line does not say the agent
     never said yes (it never answered): it says the agent did not answer the check, and why. Rounds and caps as before."""
