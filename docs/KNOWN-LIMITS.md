@@ -181,10 +181,10 @@ yourself.
 - **`/rewind`, `/undo` and `/redo` put files back; only `/rewind turn N` takes the conversation back too**, for a
   turn of this run (not one from before a resume); Studio's "Rewind to here" on a prompt's row does it for any prompt
   of the log, in a terminal session or one Studio started.
-- **What Studio cannot rewind** (3.6.0.37): a `-p` run (no file history, no worker between turns) and a Claude Code
-  session (its files and conversation are not Halo's); a prompt whose row the panel never heard (older than the
-  backlog it read when it attached); a single step, `/undo` and `/redo` (the terminal's picker: the socket takes a
-  `step_id`, Studio draws no picker). After a rewind from Studio, Live and Agents keep the rows taken back; only the
+- **What Studio cannot rewind** (3.6.0.37): a `-p` run (no record of file changes, no worker between turns) and a
+  Claude Code session (its files and conversation are not Halo's); a prompt whose row the panel never heard (older
+  than the backlog it read when it attached); a single step, `/undo` and `/redo` (the terminal's picker: the socket
+  takes a `step_id`, Studio draws no picker). After a rewind from Studio, Live and Agents keep the rows taken back; only the
   Prompt panel's conversation drops them, and only in that page (a reload reads the backlog again, copies included).
 - **After `/rewind turn N` took the conversation back, the kept part shows twice** in the session's trace, its
   export, the session's record in Studio and a later resume's transcript: it is written to the log again, the way a

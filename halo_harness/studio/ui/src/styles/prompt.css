@@ -99,10 +99,11 @@
 .spp-chip { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .spp-chip[data-error] { color: var(--bad); }
 /* 3.6.0.37 P12b: "Rewind to here" on a prompt's row: its room kept from the first draw, seen on hover and focus */
-.spp-rw-link { flex: none; align-self: center; font-size: 12px; padding: 0 6px; border: 0; background: none; cursor: pointer;
-  color: var(--muted); opacity: 0; transition: opacity 120ms; }
-.spp-you:hover .spp-rw-link, .spp-rw-link:focus-visible { opacity: 1; }
-.spp-rw-link:hover, .spp-rw-link:focus-visible { color: var(--accent); text-decoration: underline; }
+/* it is also a `link-btn` (a word in a line of text); these selectors outrank that class whatever the order */
+.spp-you .spp-rw-link { flex: none; align-self: center; font-family: var(--mono); font-size: 12px; padding: 0 6px; border: 0;
+  background: none; cursor: pointer; color: var(--muted); text-decoration: none; opacity: 0; transition: opacity 120ms; }
+.spp-you:hover .spp-rw-link, .spp-you .spp-rw-link:focus-visible { opacity: 1; }
+.spp-you .spp-rw-link:hover, .spp-you .spp-rw-link:focus-visible { color: var(--accent); text-decoration: underline; }
 .spp-rw { display: flex; flex-direction: column; gap: 8px; }
 .spp-rw-before { overflow-wrap: anywhere; }
 .spp-rw-picks { display: flex; flex-direction: column; gap: 4px; }

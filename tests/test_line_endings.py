@@ -34,7 +34,12 @@ _BYTES_COMPARE = re.compile(r"read_bytes\(\)[^#\n]*?(==|!=)|(==|!=)[^#\n]*?read_
 _FOLD = 'replace(b"\\r\\n", b"\\n")'
 # (path under halo_harness/) -> why its bytes comparison is not a text-mode copy that could disagree on endings
 # (3.1.4.0: the one entry, flows/steps_agents.py's asset copy, went with Flow)
-_BYTES_COMPARE_ALLOWED: dict = {}
+_BYTES_COMPARE_ALLOWED: dict = {
+    # 3.6.0.37 P1: /rewind's shadow keeps every file byte for byte (written with write_bytes, never in text mode),
+    # and compares a file's bytes from before an edit with its own copy of them: folding line endings there would
+    # call a CRLF file unchanged when only its endings changed, and a rewind would put the wrong bytes back
+    "shadow.py": "the shadow repo's own byte-exact copy against the file's bytes from before an edit",
+}
 
 
 def _attr_lines() -> list:

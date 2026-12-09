@@ -24,8 +24,8 @@ WHATS = ("both", "files", "conversation")
 WAIT_S = 15.0  # the worker's files half waits up to 5 s for queued snapshots; the rest is quick
 LINE_QUEUED = "The rewind is queued: it runs when the session is free, and says its line there."
 LINE_STEP_FILES = "A step goes back in files only."
-LINE_NO_STEP = "That step is not in this session's file history: nothing was put back."
-WHY_NO_STORE = "This session keeps no file history for /rewind."
+LINE_NO_STEP = "That step is not among this session's recorded steps: nothing was put back."
+WHY_NO_STORE = "This session keeps no record of file changes for /rewind."
 WHY_NO_FILES = "Halo changed no file since this prompt."
 
 

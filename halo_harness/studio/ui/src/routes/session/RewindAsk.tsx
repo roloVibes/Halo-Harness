@@ -9,10 +9,12 @@ import {
   REWIND_WORDS, REWIND_WRITES, rewindBefore, rewindFileLines,
 } from "./promptWords";
 
-/** The row's link: on a prompt's row of the feed, its room kept from the first draw (shown on hover and focus). */
+/** The row's link: on a prompt's row of the feed, its room kept from the first draw (shown on hover and focus).
+ *  A word at the end of the prompt's line (`link-btn`: the room rule R7 counts a link in a line of text as a word,
+ *  not as a control that must be 28 px tall). */
 export function RewindLink({ sid, seq, from, to }: { sid: string; seq: number; from: number; to: number }) {
   return (
-    <button type="button" className="spp-rw-link mono" data-testid="prompt-rewind" data-seq={seq} title={REWIND_LINK_TITLE}
+    <button type="button" className="spp-rw-link link-btn mono" data-testid="prompt-rewind" data-seq={seq} title={REWIND_LINK_TITLE}
             onClick={() => void openRewind(sid, seq, from, to)}>
       {REWIND_LINK}
     </button>

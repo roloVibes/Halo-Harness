@@ -58,7 +58,7 @@ export const runBody = (name: string, task: string, allow: string[] = [], hold =
 export const HOLD_LABEL = "Wait for me before:";
 export const NO_HOLD = "no step";
 /** Its hover: where the run waits and what goes on. */
-export const HOLD_TITLE = "The run waits on its row in Live and on the Map before that step; Go on (beside Stop) goes on.";
+export const HOLD_TITLE = "The run waits on its row in Agents -> Live and on the Map before that step; Go on (beside Stop) goes on.";
 /** Its choices: no step (0), then steps 2 to n by number and name. Step 1 cannot hold. */
 export const holdChoices = (steps: string[]): { n: number; label: string }[] =>
   [{ n: 0, label: NO_HOLD }, ...steps.slice(1).map((s, i) => ({ n: i + 2, label: `${i + 2} · ${s}` }))];
