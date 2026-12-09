@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.37] - unreleased
+## [3.6.0.37] - 2026-12-09
 
 Four faults put right and eleven additions, from an audit of 3.6.0.36 against an article on harness engineering.
 
