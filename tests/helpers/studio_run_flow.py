@@ -371,7 +371,10 @@ def held(c, rig) -> dict:
     def log() -> str:
         found = list((rig.state / "sessions").rglob(f"{sid}.jsonl"))
         return found[0].read_text("utf-8", "replace") if found else ""
-    HELD["no_receipt_while_waiting"] = '"type": "receipt"' not in log() and '"type":"receipt"' not in log()
+    done = f"crew workflow {FLOW} · ran on the step runner"
+    HELD["no_receipt_while_waiting"] = done not in log()
+    HELD["log_types"] = log().count("
+")
     go = ("[...document.querySelectorAll('[data-section=agents]:not([hidden]) button')]"
           ".find((b) => b.textContent.trim().startsWith('Go on') && b.offsetParent)")
     if not c.js(f"!!{go}"):  # the run's row first: its drawer holds the Resume beside Stop
@@ -381,8 +384,8 @@ def held(c, rig) -> dict:
     if HELD["go_on"]:
         c.js(f"{go}.scrollIntoView({{block: 'center'}}); 1")
         c.click_on(go)
-    done = f"crew workflow {FLOW} · ran on the step runner · ran to its end"
-    HELD["ended"] = bool(wait_for(lambda: done in log() or None, 120, 0.5))
+    HELD["ended"] = bool(wait_for(lambda: f"{done} · ran to its end" in log() or None, 120, 0.5))
+    c.js(f"localStorage.removeItem('halo.run.hold.{FLOW}'); 1")  # back to no step, as he would: the later passes run at once
     return HELD
 
 
