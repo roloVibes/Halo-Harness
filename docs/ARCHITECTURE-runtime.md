@@ -192,8 +192,8 @@ A failed call's class is also told to the model: the result it reads (and
 the log stores) starts with `[error class: <class>]` for the five classes a
 tool's own words yield (`read_before_edit`, `multiple_matches`, `not_found`,
 `timeout`, `mcp_error`; `agent/error_class_line.py`). Never on a success, on
-`other`, on a call Halo rejected or on a result a PostToolUse hook turned
-into an error. The terminal's card, the Feed, stream-json and the hooks get
+`other`, on a call Halo rejected, on a command the person stopped (Esc) or on
+a result a PostToolUse hook turned into an error. The terminal's card, the Feed, stream-json and the hooks get
 the tool's words without it.
 
 `/improve` is entirely human-gated and never runs on its own: `improve/

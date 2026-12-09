@@ -7142,7 +7142,10 @@ class Session:
             return text, True
         tr = item.pop("_after_tr", None)  # 3.3.14.0 R2: taken already when the live output went through it
         tr = tr if tr is not None else _policy_gate.after(self, item, item["result"])  # 3.3.10.0 R2: pass | redact | drop
-        tool_failed = tr.is_error  # 3.6.0.37 P13: the tool's own failure (a hook's block is not told a class)
+        # 3.6.0.37 P13: the tool's own failure (a hook's block is not told a class), and never an interrupt: a command
+        # the person stopped ends `[command aborted]` (tools/bash.py, tools/powershell.py) and is told no class
+        tool_failed = tr.is_error and not self.abort.is_set() and not (
+            isinstance(tr.content, str) and tr.content.rstrip().endswith("[command aborted]"))
         tr, hook_system_messages = self._apply_post_tool_use_hooks(name, tool_id, item["input"], tr)
         for msg in hook_system_messages:
             yield events.notification(msg)

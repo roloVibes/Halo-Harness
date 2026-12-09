@@ -378,6 +378,77 @@ def test_p13_halos_own_timeout_words_are_classed_before_not_found(ctx: Ctx):
               and ecl.untold("[error class: timeout]\nboom", "not_found") == "[error class: timeout]\nboom")
 
 
+def _bash_result(command: str, *, esc_on: str = "") -> dict:
+    """The logged tool_result of a real Bash run through the real dispatch (a scratch home, no prompt). With `esc_on`,
+    the person presses Esc (the session's abort) the moment the command has printed that text."""
+    import dataclasses
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.loop import Session
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.providers.stream import ProviderCreds
+    fh = Path(os.path.realpath(tempfile.mkdtemp(prefix="error-class-bash-")))
+    saved = {k: os.environ.get(k) for k in ("BRIDGE_TEST_HOME", "BRIDGE_TEST_CC_AUTH_STATUS")}
+    os.environ["BRIDGE_TEST_HOME"], os.environ["BRIDGE_TEST_CC_AUTH_STATUS"] = str(fh), json.dumps({"loggedIn": False})
+    try:
+        s = Session(cwd=fh, model_ref=parse_model_ref("ant:sonnet"), model_profile=ModelProfile(),
+                    creds=ProviderCreds(base_url="http://x", api_key="k"), state_dir=fh / "state", model_label="sonnet",
+                    session_context=SessionContext(cwd=fh, model_label="sonnet"),
+                    permission_engine=PermissionEngine(mode="bypassPermissions", cwd=fh))
+        bash = s.tool_registry.get("Bash")
+        real = bash.run
+
+        def _run(inp, c):
+            def _seen(chunk, _cb=c.progress_cb):
+                if _cb is not None:
+                    _cb(chunk)
+                if esc_on and esc_on in chunk:
+                    s.abort.set()
+            return real(inp, dataclasses.replace(c, progress_cb=_seen))
+        bash.run = _run
+        try:
+            list(s._dispatch_tools(1, [{"type": "tool_use", "id": "call_bash", "name": "Bash",
+                                        "input": {"command": command, "timeout": 120000}}]))
+        finally:
+            bash.__dict__.pop("run", None)
+        return [n for n in s.log.nodes() if n.get("type") == "tool_result"][-1]
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+@test
+def test_p13_a_command_the_person_stopped_is_not_told_a_class(ctx: Ctx):
+    """3.6.0.37 P13-b (the review's F1): Esc during a Bash whose output says "timeout" ended as `<output>\\n[command
+    aborted]`, an error, and the model was told `[error class: timeout]` for a command the person stopped. An
+    interrupt is never told a class; the stored error_class (telemetry) is as before."""
+    node = _bash_result("echo 'curl: (28) Connection timeout'; sleep 30", esc_on="Connection timeout")
+    content = str(node.get("content"))
+    ctx.check(f"the command was stopped by the abort, got {content[-60:]!r}",
+              node.get("is_error") and content.rstrip().endswith("[command aborted]"))
+    ctx.check(f"no class is told on an interrupt, got {content[:60]!r}", not content.startswith("[error class"))
+
+
+@test
+def test_p13_a_command_that_says_not_found_is_told_no_class(ctx: Ctx):
+    """3.6.0.37 P13: the class comes from the tool's text, and "not found" anywhere in it reads not_found. A Bash
+    command's own output is never told that: a non-zero exit is not an error result (`[exit code N]`, no class), a
+    command that ran out of time is a timeout (P13-c), one the person stopped is told nothing (above). Pinned so the
+    choice is not an accident."""
+    node = _bash_result("echo 'frobnicate: command not found'; exit 127")
+    content = str(node.get("content"))
+    ctx.check(f"a non-zero exit is not an error and is told no class, got {content[:80]!r}",
+              not node.get("is_error") and node.get("error_class") is None and not content.startswith("[error class")
+              and content.startswith("frobnicate: command not found") and content.rstrip().endswith("[exit code 127]"))
+    node = _bash_result("echo 'frobnicate: command not found'; sleep 30", esc_on="not found")
+    content = str(node.get("content"))
+    ctx.check(f"stopped by the person: no class, got {content[:80]!r}",
+              node.get("is_error") and not content.startswith("[error class"))
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
