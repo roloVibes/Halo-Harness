@@ -38,10 +38,25 @@ def _refusal(controller) -> str:
     return studio_words(cr.live_refusal(controller.session, held=controller.rewind_held()))
 
 
+class _NoSteps:
+    """The file history of a session that never recorded a step (it has no shadow folder): read as empty, so a
+    preview answers as for an empty store without making one (building a `ShadowStore` makes the folder and its git)."""
+    steps: list = []
+
+    def since(self, ts) -> dict:
+        return {"files": [], "created": [], "not_kept": []}
+
+    def not_kept_for(self, step_id: str) -> list:
+        return []
+
+
 def _store(controller):
-    from halo_harness.shadow import drain_jobs, store_for_controller
+    from halo_harness.shadow import drain_jobs, store_dir_for_controller, store_for_controller
     drain_jobs(5.0)  # finding 69: what was queued lands before it is read
     try:
+        where = store_dir_for_controller(controller)
+        if where is not None and not (where / "shadow").is_dir():
+            return _NoSteps()  # preview writes nothing, under the session's state folder too
         return store_for_controller(controller)
     except Exception:  # a log with no folder (no store): the files half is "not available"
         return None

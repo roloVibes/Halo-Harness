@@ -274,13 +274,13 @@ def _rw_scenario(rig):
     return "or:mock/pp-rewind"
 
 
-def _rw_live(rig, *, socket: bool = True):
+def _rw_live(rig, *, socket: bool = True, model: str = ""):
     """A real Session (bypass: its Writes run) behind the real Controller, drained the way a session Studio started
     is drained (headless_session.drain on its own thread), its control socket open."""
     import threading
     from halo_harness import headless_session
     from halo_harness.remote import runtime
-    session = rig.session(_rw_scenario(rig))
+    session = rig.session(model or _rw_scenario(rig))
     session.permission_engine.mode = "bypassPermissions"
     controller = rig.controller(session)
     done = threading.Event()
@@ -379,6 +379,26 @@ def test_rewind_from_studio_previews_then_takes_files_and_conversation_back(ctx:
         status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": 1, "preview": True})
         pv = (body or {}).get("result") or {}
         ctx.check(f"a seq that is no prompt: refused with one line, got {pv}", pv.get("refused") == cr.LINE_NO_PROMPT)
+
+
+@test
+def test_rewind_preview_on_a_session_with_no_file_history_leaves_its_state_folder_as_it_was(ctx: Ctx):
+    """3.6.0.37 P12b: `preview` writes nothing, under the session's state folder too: a session that never edited a
+    file gets no shadow folder (no git repo) from Studio's dialog opening; the files half says no file changed."""
+    from halo_harness.agent import rewind_door
+    from halo_harness.shadow import drain_jobs
+    with SessionRig() as rig:
+        session, controller, _act = _rw_live(rig, socket=False, model="or:mock/small")
+        controller.submit("hello")
+        ctx.check("the turn ran", wait_for(lambda: session.turn_count == 1 and not session.busy, 20))
+        drain_jobs(10.0)
+        root = Path(session.log.dir)
+        seen = sorted(str(p.relative_to(root)) for p in root.rglob("*"))
+        pv = rewind_door.preview(controller, prompt_seq=_prompt_seqs(session)[0])
+        after = sorted(str(p.relative_to(root)) for p in root.rglob("*"))
+        ctx.check(f"the state folder is as it was, new: {sorted(set(after) - set(seen))[:3]}", after == seen)
+        ctx.check(f"the files half: no file changed, got {pv.get('files')}", (pv.get("files") or {}).get("ok") is False
+                  and (pv.get("files") or {}).get("why") == rewind_door.WHY_NO_FILES)
 
 
 @test
