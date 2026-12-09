@@ -742,6 +742,87 @@ def test_a_helper_past_its_time_limit_is_stopped_at_its_next_step_resumed_once_t
 
 
 @test
+def test_a_foreground_helper_past_its_time_limit_is_retried_once_and_mains_abort_is_never_set(ctx: Ctx):
+    """3.6.0.37 P6: a foreground helper shares main's abort (Esc); its time limit never sets it. Resumed once, then
+    main's result starts with the stop line."""
+    import threading
+    from halo_harness.agent import helper_clock
+    from halo_harness.theme import set_config_value
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    set_config_value("agents.max_minutes", 1)
+    mock = MockUpstream().start()
+    clock, sets = [1000.0], []
+    real_now = helper_clock.now
+    helper_clock.now = lambda: clock[0]
+
+    class _Abort(threading.Event):
+        def set(self):
+            sets.append(1)
+            super().set()
+    try:
+        from tests.helpers.mock_openai import SCENARIOS, ScriptedTurns
+        steps = ScriptedTurns([_tool_step("c1", "Bash", {"command": "echo one"}),
+                               _tool_step("c2", "Bash", {"command": "echo two"}), _text_chunk("never reached")])
+
+        def slow_model(h, b):  # each model call takes two minutes on the test's clock
+            clock[0] += 120.0
+            steps(h, b)
+        SCENARIOS["agent-slow-fg"] = slow_model
+        session = _make_session(fh, scenario="agent-slow-fg", mock=mock)
+        session.abort = _Abort()
+        evs = _run_agent_dispatch(session, "call_fg", "general-purpose", "work")
+        content = [e for e in evs if e.kind == "tool_result" and e.agent_id is None][0].data.get("content", "")
+        ctx.check(f"the stop line first inside the tag, got {content[:300]!r}",
+                  _halo_lines(content)[:1]
+                  == ["[Halo retried this helper once; the retry also ended: its time limit of 1 minute ran out]"]
+                  and "never reached" not in content)
+        ctx.check(f"main's abort was never set, got {len(sets)} sets", sets == [] and not session.abort.is_set())
+    finally:
+        helper_clock.now = real_now
+        mock.stop()
+
+
+@test
+def test_a_background_helper_whose_watcher_fired_is_retried_with_its_abort_cleared(ctx: Ctx):
+    """3.6.0.37 P6: the watcher sets a background helper's own abort WATCH_GRACE_S past its limit (an injected clock
+    and poll). That run is retried once with its abort cleared, so the retry is not cut at once; an abort the watcher
+    did not set (TaskStop) is never retried. The watcher's thread is gone afterwards."""
+    import threading
+    from types import SimpleNamespace
+    from halo_harness.agent import helper_clock, helper_retry
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    clock, seen = [1000.0], []
+    real_now, real_poll = helper_clock.now, helper_clock.WATCH_POLL_S
+    helper_clock.now, helper_clock.WATCH_POLL_S = (lambda: clock[0]), 0.01
+
+    def runner(child, text, **kw):
+        seen.append((text, child.abort.is_set()))
+        if len(seen) == 1:  # the first run outlives its 60 minutes and the grace; the watcher cuts it
+            clock[0] += 3600.0 + helper_clock.WATCH_GRACE_S
+            child.abort.wait(30.0)
+        return []
+    try:
+        before = {t.ident for t in threading.enumerate()}
+        child = SimpleNamespace(abort=threading.Event(), permission_denials=[])
+        end = helper_retry.run(child, "work", runner=runner, agent_id="a1", parent_tool_use_id="t1", own_abort=True)
+        ctx.check(f"retried once, its abort cleared first, got {seen!r}", end.retried and len(seen) == 2
+                  and seen[1] == (helper_retry.RETRY_PROMPT.format(why="its time limit of 60 minutes ran out"), False))
+        ctx.check(f"the line, got {end.lines!r}",
+                  end.lines == ["[Halo retried this helper once: its first run's time limit of 60 minutes ran out]"])
+        ctx.check("the watcher's thread is gone", {t.ident for t in threading.enumerate()} == before)
+        stopped, seen[:] = SimpleNamespace(abort=threading.Event(), permission_denials=[]), []
+        end = helper_retry.run(stopped, "work", runner=lambda c, t, **kw: (
+            seen.append(t), setattr(c, "_helper_ran_out", True), c.abort.set(), [])[3],
+            agent_id="a2", parent_tool_use_id="t2", own_abort=True)
+        ctx.check(f"time ran out, then a TaskStop (the watcher did not fire): not retried, got {seen!r}",
+                  not end.retried and seen == ["work"])
+    finally:
+        helper_clock.now, helper_clock.WATCH_POLL_S = real_now, real_poll
+
+
+@test
 def test_a_helper_whose_call_was_refused_is_not_retried_and_main_is_told_to_ask(ctx: Ctx):
     """3.6.0.37 P6 (C6-4, C6-5): a refused call: no retry, the refusal line first for main (not an error result),
     one marker line for the person; a program that parses the hand-back reads the helper's words only."""
@@ -927,6 +1008,25 @@ def test_a_contracts_test_that_a_permission_request_hook_rewrites_is_not_run_and
     rec = run_check(_check_child(_AsksEngine(), "allow", ran, "ok", fh["proj"]), cmd, agent_id="a1")
     ctx.check(f"an allow without a rewrite still runs it, got {rec['decided']!r} {ran!r}",
               rec["decided"] == "allow" and ran == [cmd])
+
+
+@test
+def test_a_contracts_test_that_ran_past_its_time_never_reads_an_exit_code(ctx: Ctx):
+    """3.6.0.37 P7: the Bash tool's timeout note is the last line of a check that ran past 120 s, so an `[exit code N]`
+    its output printed before it is not read as the exit: the record says "exit not known (it ran past 120 s)"."""
+    from halo_harness.agent.helper_contract import run_check
+    from halo_harness.outcomes.handback_line import _check
+    from halo_harness.permissions import PermissionEngine
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    said = "3 passed\n[exit code 3]\n[command timed out after 120000ms and was killed]"
+    ran = []
+    rec = run_check(_check_child(PermissionEngine(mode="bypassPermissions", cwd=fh["proj"]), "", ran, said,
+                                 fh["proj"]), "npm test", agent_id="a1")
+    ctx.check(f"ran once, no exit read, ran past 120 s, got {rec!r}",
+              ran == ["npm test"] and rec["exit"] is None and rec["ran_past_s"] == 120)
+    ctx.check(f"the record line, got {_check(rec)!r}",
+              _check(rec) == " · check: Halo ran `npm test` after the hand-back: exit not known (it ran past 120 s)")
 
 
 @test
