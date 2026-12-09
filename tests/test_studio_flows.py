@@ -70,6 +70,8 @@ def test_copy_steps_repeat_and_save(ctx: Ctx):
     ctx.check(f"checked by: the step's last agent picked again, the drawn line goes, got {got.get('by_off')!r}", got.get("by_off") == "gone")
     ctx.check(f"the file holds the steps and the repeat, no `by` once the last agent is picked, got {got.get('file')}",
               got.get("file") == ["Review", "Test", {"until": "the tests pass", "max": 3}])
+    ctx.check(f"P8, a pick saves itself: checked by reviewer, then Save: the file holds by: reviewer, got {got.get('file_by')!r}",
+              got.get("file_by") == "reviewer")
     ctx.check(f"the band: Auto leaves it unknown until the first run, got {got.get('cost')!r}",
               got.get("cost") == "unknown until the first run: Auto picks the model (reviewer, tester)")
 

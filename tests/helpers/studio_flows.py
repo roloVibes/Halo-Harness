@@ -90,13 +90,11 @@ def copy(c, rig) -> dict:
     c.js(f"{qa('[data-testid=flow-repeat-add]')}[1].click(); 1")
     out["loop"] = c.wait(f"{qa('[data-testid=flow-drawn-loop]')}.length === 1 && {q('[data-testid=flow-drawn-loop]')}.innerText", 10)
     # P8: "checked by" picks the agent the check is asked of; the pick saves itself and the drawn step says it
-    c.js(f"(() => {{ const s = {q('[data-testid=flow-repeat-by]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')"
-         ".set.call(s, 'reviewer'); s.dispatchEvent(new Event('change', {bubbles: true})); })(); 1")
+    pick_by(c, "reviewer")
     out["by"] = c.wait(f"{qa('[data-testid=flow-drawn-by]')}.length === 1 && [{q('[data-testid=flow-repeat-by]')}.value, "
                        f"{q('[data-testid=flow-drawn-by]')}.innerText]", 10)
     # back to "the step's last agent": the key goes, the drawn line goes (try_it below runs this copy as it was)
-    c.js(f"(() => {{ const s = {q('[data-testid=flow-repeat-by]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')"
-         ".set.call(s, ''); s.dispatchEvent(new Event('change', {bubbles: true})); })(); 1")
+    pick_by(c, "")
     out["by_off"] = c.wait(f"{qa('[data-testid=flow-drawn-by]')}.length === 0 && {q('[data-testid=flow-repeat-by]')}.value === '' && 'gone'", 10)
     c.js(f"{qa('[data-testid=flow-step-up]')}[1].click(); 1")
     out["moved"] = c.wait(f"{qa('[data-testid=flow-step]')}[0]?.dataset.name === 'Test' && {qa('[data-testid=flow-step]')}.map((s) => s.dataset.name)", 10)
@@ -109,7 +107,27 @@ def copy(c, rig) -> dict:
     out["file"] = [s.get("name") for s in got.get("steps") or []] + [got.get("steps", [{}, {}])[1].get("repeat")]
     out["cost"] = c.wait(f"{t('flow-cost-line')}?.innerText.includes('a run') || {t('flow-cost-line')}?.innerText.includes('unknown') ? {t('flow-cost-line')}.innerText : ''", 20)
     shot(c, "studio-workflows-tab.png")
+    # P8, his "a pick saves itself": reviewer picked, then Save: the file holds by: reviewer; then back and saved as it was
+    from tests.helpers.session_rig import wait_for
+    pick_by(c, "reviewer")
+    click(c, "flow-save")
+    out["file_by"] = wait_for(lambda: saved_repeat(rig).get("by") or None, 20, 0.3)
+    pick_by(c, "")
+    click(c, "flow-save")
+    wait_for(lambda: "by" not in saved_repeat(rig) or None, 20, 0.3)
     return out
+
+
+def pick_by(c, agent: str) -> None:
+    """P8: Repeat's "checked by" set as a person's pick sets it ("" = the step's last agent)."""
+    c.js(f"(() => {{ const s = {q('[data-testid=flow-repeat-by]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')"
+         f".set.call(s, {agent!r}); s.dispatchEvent(new Event('change', {{bubbles: true}})); }})(); 1")
+
+
+def saved_repeat(rig) -> dict:
+    """The repeat of my-review's second step as its saved file holds it."""
+    steps = (rig.api("GET", "crew/workflow/my-review")[1].get("workflow") or {}).get("steps") or [{}, {}]
+    return steps[1].get("repeat") or {}
 
 
 ZOOM = q("[data-testid=flow-drawn-scroll] [data-zoom]")
