@@ -966,10 +966,11 @@ def test_a_hold_before_step_2_waits_and_go_stop_or_nobody_decides(ctx: Ctx):
     start (failed, exit 1, no call); a step its "When it runs" skips holds nothing; step 1 cannot hold. Red on
     v3.6.0.36: run() takes no hold."""
     from halo_harness.crew import run_truth as T, runner_hold as H
-    ctx.check("the words, pinned", (H.WAITING, H.QUESTION, H.STOPPED, H.NOBODY) == (
+    ctx.check("the words, pinned", (H.WAITING, H.QUESTION, H.STOPPED, H.NOBODY, H.NO_ONE) == (
         "waiting for you before step {i} ({name})", "Step {i} ({name}) waits for you. Go on? [y/N] ",
         "stopped while waiting before step {i} ({name})",
-        "step {i} ({name}) waits for you, and this run has no one to ask (no terminal)"))
+        "step {i} ({name}) waits for you, and this run has no one to ask (no terminal)",
+        "step {i} ({name}) waits for you, and this run has no one to ask"))
     f = HoldFake("go")
     res, seen = _held_run(f)
     ctx.check(f"go: asked once before step 2, after step 1's one call; both steps ran; a success, got {f.held} "
@@ -997,8 +998,10 @@ def test_a_hold_before_step_2_waits_and_go_stop_or_nobody_decides(ctx: Ctx):
                   and [k for k, _d in seen] == ["end"])
     f = HoldFake("nobody")
     res, _seen = _held_run(f)
-    ctx.check(f"nobody at the step itself: the hold is never passed; failed, got {res.state} {res.line!r}",
-              res.state == "failed" and res.line == "step 2 (Check it) waits for you, and this run has no one to ask (no terminal)"
+    # Rewritten to the truth (second pass, judge D-4a): "nobody" at the step itself comes from Studio's row (on_row finds
+    # no row) or a backend fault, never from a missing terminal (that run does not start, above): no "(no terminal)".
+    ctx.check(f"nobody at the step itself: the hold is never passed; failed, and no '(no terminal)', got {res.state} {res.line!r}",
+              res.state == "failed" and res.line == "step 2 (Check it) waits for you, and this run has no one to ask"
               and [n for n, _p in f.calls] == ["implementer"] and T.exit_code(res) == 1)
     for n, why in ((1, "step 1 cannot hold: a hold is before one of steps 2 to 2"),
                    (3, "there is no step 3: a hold is before one of steps 2 to 2")):
@@ -1057,6 +1060,10 @@ def test_studios_hold_is_the_runs_row_waiting_for_resume_or_a_stop(ctx: Ctx):
     plain = runner_session.SessionBackend(SimpleNamespace(parent=SimpleNamespace(abort=threading.Event()), agents={}), "t", "x")
     ctx.check("a backend given no way to ask: can_ask false, hold answers nobody",
               plain.can_ask() is False and plain.hold(2, {"name": "Check it"}) == "nobody")
+    lost = SimpleNamespace(abort=threading.Event(), session_id="s-hold-lost")
+    gone = runner_session.SessionBackend(SimpleNamespace(parent=lost, agents={}), "t", "ship-a-fix", node="no-such-row", ask=H.ROW)
+    ctx.check("Studio's run whose row is not found: it can ask, the hold answers nobody (the runner's line has no '(no "
+              "terminal)', above)", gone.can_ask() is True and gone.hold(2, {"name": "Check it"}) == "nobody")
 
 
 @test

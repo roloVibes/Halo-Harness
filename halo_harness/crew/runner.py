@@ -170,8 +170,8 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             rec["state"] = "running"
             if ans == "stop":
                 return _end("stopped", H.words(H.STOPPED, i, step), started, say, carry)
-            if ans != "go":
-                return _end("failed", H.words(H.NOBODY, i, step), started, say, carry)
+            if ans != "go":  # Studio's row not found or a fault: no one to ask here, never "no terminal"
+                return _end("failed", H.words(H.NO_ONE, i, step), started, say, carry)
         say("step", dict(rec))
         hand, prev, told, most = "", "", "", rounds_of(step)
         for rnd in range(1, most + 1):

@@ -23,7 +23,8 @@ import threading
 WAITING = "waiting for you before step {i} ({name})"
 QUESTION = "Step {i} ({name}) waits for you. Go on? [y/N] "
 STOPPED = "stopped while waiting before step {i} ({name})"
-NOBODY = "step {i} ({name}) waits for you, and this run has no one to ask (no terminal)"
+NO_ONE = "step {i} ({name}) waits for you, and this run has no one to ask"  # at the step: Studio's row not found, a fault
+NOBODY = NO_ONE + " (no terminal)"  # before the run: `halo workflows run` with no terminal (it does not start)
 ROW = "row"  # SessionBackend's `ask` for Studio's Run it: hold on the run's own row (on_row)
 POLL_S = 0.25
 
