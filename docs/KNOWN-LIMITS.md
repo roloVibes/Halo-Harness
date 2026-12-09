@@ -180,6 +180,9 @@ yourself.
   On Windows a path with spaces is quoted with double quotes (`"C:/Program Files/x/fmt.exe" --write`); single
   quotes are not taken off there. Only commands of the shape `"<python>" "<script>" <args>` and a `.cmd` stand-in
   were run in the tests.
+- **A bare program name (`npx`) is looked for in PATH's folders only**, never in the session's folder: a PATH folder
+  that is empty, `.`, relative or the session's folder is skipped, so a repository's own `npx.cmd` is never run for
+  yours. A program typed with a folder part is used as typed; a relative one is relative to the session's folder.
 - **On Windows a `.cmd` or `.bat` program (`npx`, `npm`, `prettier`) runs through cmd.exe**, which Windows starts
   for it. Halo puts every argument in double quotes, so `&`, `|`, `<`, `>`, `^` and brackets in a file name or in
   your command are text. An argument holding `%`, `!`, `"` or a line break is not run: the format command says

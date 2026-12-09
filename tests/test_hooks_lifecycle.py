@@ -1175,6 +1175,58 @@ def test_p15_a_cmd_or_bat_program_never_lets_cmd_exe_read_an_argument(ctx: Ctx):
               got == ["ok", "&", "mkdir", "PWNED2"] and not (d / "PWNED2").exists() and res.exit_code == 0)
 
 
+def _p15_stand_in_program(folder: Path, code: int) -> Path:
+    """A program named `halofmt` that leaves `<itself>.ran` behind and exits `code` (built-ins only: no PATH)."""
+    if os.name == "nt":
+        p = folder / "halofmt.cmd"
+        p.write_text(f'@echo ran> "%~f0.ran"\r\n@exit /b {code}\r\n', encoding="ascii")
+    else:
+        p = folder / "halofmt"
+        p.write_text(f'#!/bin/sh\necho ran > "$0.ran"\nexit {code}\n', encoding="ascii")
+        p.chmod(0o755)
+    return p
+
+
+@test
+def test_p15_the_program_is_never_taken_from_the_session_folder(ctx: Ctx):
+    """judge F3: a bare program name is looked up on PATH by Halo's own search, which skips the current folder and a
+    PATH folder that is '.', empty, relative or the session's folder (Python 3.10/3.11's shutil.which on Windows looked
+    in the current folder first). A program typed with a folder part is used as typed."""
+    from halo_harness import ready_hooks as R
+    root = Path(tempfile.mkdtemp(prefix="p15-which-"))
+    session, mine = root / "repo", root / "mine"
+    session.mkdir()
+    mine.mkdir()
+    planted = _p15_stand_in_program(session, 3)
+    own = _p15_stand_in_program(mine, 0)
+    stop = {"hook_event_name": "Stop"}
+
+    def run(path_value: str):
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_ENV_FILE", "PYTHONPATH", "PATH", "Path")}
+        env["PATH"] = path_value
+        defs = R.hook_defs(format_cmd=None, tests_cmd="halofmt --all")
+        return H.run_command_hook(defs["Stop"][0], stop, cwd=session, env=env)
+
+    bad_path = os.pathsep.join([str(session), ".", "", "repo", str(session / ".")])
+    out = H.interpret_hook_result("Stop", run(bad_path))
+    ctx.check(f"with only the session's folder (as '.', empty, relative or absolute) on PATH the planted program never "
+              f"runs, got {sorted(os.listdir(session))}", not Path(str(planted) + ".ran").exists())
+    ctx.check(f"... and the hook says it could not start, got {out.system_messages} {out.blocked}",
+              not out.blocked and out.system_messages == [
+                  "tests before a stop: not checked (could not start: halofmt: not found)"])
+    out = H.interpret_hook_result("Stop", run(os.pathsep.join([".", str(session), str(mine)])))
+    ctx.check(f"the person's own program on PATH is the one that runs, got {sorted(os.listdir(mine))} "
+              f"{sorted(os.listdir(session))}",
+              Path(str(own) + ".ran").exists() and not Path(str(planted) + ".ran").exists()
+              and not out.blocked and out.system_messages == [])
+    ctx.check("the search itself: the session's folder is skipped, another folder is found",
+              R.find_program("halofmt", path=os.pathsep.join([str(session), "."]), cwd=str(session)) is None
+              and Path(R.find_program("halofmt", path=str(mine), cwd=str(session)) or "") == own)
+    rel = R.find_program(os.path.join(".", planted.name), path="", cwd=str(session))
+    ctx.check(f"a program typed with a folder part is used as typed, relative to the session's folder, got {rel!r}",
+              rel is not None and Path(rel) == planted)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

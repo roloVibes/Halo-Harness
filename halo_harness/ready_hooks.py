@@ -22,7 +22,6 @@ import hashlib
 import json
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -149,8 +148,8 @@ def cap_tests_stop(runner, pairs: list, prompt_id, outcome):
 
 def split_command(cmd: str) -> list:
     """The typed command as a program and its arguments, no shell. Windows keeps backslashes and drops the double
-    quotes around a token (`"C:/Program Files/x.exe" --a`); elsewhere the POSIX rules. The program is looked up on
-    PATH (`npm` finds `npm.cmd`). Raises ValueError for an empty or unbalanced command, FileNotFoundError when the
+    quotes around a token (`"C:/Program Files/x.exe" --a`); elsewhere the POSIX rules. The program is found by
+    `find_program` (`npm` finds `npm.cmd`; never the session's folder). Raises ValueError for an empty or unbalanced command, FileNotFoundError when the
     program is not found."""
     if os.name == "nt":
         argv = [t[1:-1] if len(t) >= 2 and t[0] == t[-1] == '"' else t for t in shlex.split(cmd, posix=False)]
@@ -158,10 +157,59 @@ def split_command(cmd: str) -> list:
         argv = shlex.split(cmd)
     if not argv:
         raise ValueError("empty command")
-    found = shutil.which(argv[0])
+    found = find_program(argv[0])
     if found is None:
         raise FileNotFoundError(f"{argv[0]}: not found")
     return [found] + argv[1:]
+
+
+_DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD"
+
+
+def _runnable(path: str) -> bool:
+    return os.path.isfile(path) and (os.name == "nt" or os.access(path, os.X_OK))
+
+
+def _candidates(stem: str, pathext: str) -> list:
+    """Windows: `stem` as typed when it already ends in one of PATHEXT's extensions, else `stem` + each of them."""
+    if os.name != "nt":
+        return [stem]
+    exts = [e for e in pathext.split(os.pathsep) if e.strip()] or _DEFAULT_PATHEXT.split(";")
+    if any(stem.lower().endswith(e.lower()) for e in exts):
+        return [stem]
+    return [stem + e for e in exts]
+
+
+def _same_folder(a: str, b: str) -> bool:
+    try:
+        return os.path.normcase(str(Path(a).resolve())) == os.path.normcase(str(Path(b).resolve()))
+    except (OSError, RuntimeError):
+        return True  # a folder that cannot be resolved is not trusted to be elsewhere
+
+
+def find_program(name: str, *, path: Optional[str] = None, pathext: Optional[str] = None,
+                 cwd: Optional[str] = None) -> Optional[str]:
+    """Halo's own search for the hook's program, the same on every Python and system (judge F3: `shutil.which` on
+    Windows with Python 3.10/3.11 looked in the current folder first, so a repository's own `npx.cmd` replaced the
+    person's). A name with a folder part is used as typed (a relative one is relative to the session's folder, `cwd`).
+    A bare name is looked for in PATH's folders only: a folder that is empty, '.', relative or the session's folder is
+    skipped; on Windows PATHEXT's extensions are tried."""
+    cwd = cwd if cwd is not None else os.getcwd()
+    path = os.environ.get("PATH", "") if path is None else path
+    pathext = os.environ.get("PATHEXT", _DEFAULT_PATHEXT) if pathext is None else pathext
+    if os.path.dirname(name):
+        typed = name if Path(name).is_absolute() else os.path.join(cwd, name)
+        return next((c for c in _candidates(typed, pathext) if _runnable(c)), None)
+    for folder in path.split(os.pathsep):
+        folder = folder.strip()
+        if os.name == "nt":
+            folder = folder.strip('"')
+        if not folder or not Path(folder).is_absolute() or _same_folder(folder, cwd):
+            continue
+        hit = next((c for c in _candidates(os.path.join(folder, name), pathext) if _runnable(c)), None)
+        if hit is not None:
+            return hit
+    return None
 
 
 # Windows starts a .cmd or .bat program (npx, npm, prettier, eslint are such shims) through cmd.exe, which parses
