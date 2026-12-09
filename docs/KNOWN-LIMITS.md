@@ -46,8 +46,9 @@ yourself.
   `max_minutes`): a small model given more fields may hand out less, and that is measured with `halo gym handout`
   before they are turned on there.
 - **A hand-off's `test` is one command, at most 120 seconds, and it runs only when it is allowed.** Where the
-  helper's own Bash call would ask you, Halo does not run it and says "not checked"; no card is shown at hand-back. A
-  helper with no Bash tool gets no check either. The helper's answers to its `acceptance` checks are its own words.
+  helper's own Bash call would ask you, Halo does not run it and says "not checked"; no card is shown at hand-back.
+  The same when a hook rewrites the command (a sandbox wrapper, say): Halo runs neither. A helper with no Bash tool
+  gets no check either. The helper's answers to its `acceptance` checks are its own words.
 
 ## Workflows and their runs
 

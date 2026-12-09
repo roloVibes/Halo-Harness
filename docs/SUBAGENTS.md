@@ -169,7 +169,8 @@ An `Agent` call may carry five optional fields; a call with none of them runs ex
 - `max_turns` (1 to 40) and `max_minutes` (1 to 60, never above `agents.max_minutes`): its limits, also told to it.
 - `test`: a command Halo runs in the helper's folder after it hands back. It is decided exactly as a Bash call of
   that helper (its rules and mode, pack policies, PreToolUse and PermissionRequest hooks): an allow runs it through
-  the Bash tool, at most 120 seconds, PostToolUse fired; an ask or a deny does not run it, and no card is shown.
+  the Bash tool, at most 120 seconds, PostToolUse fired; an ask or a deny does not run it, and no card is shown. A
+  hook that rewrites the command (PreToolUse or PermissionRequest) counts as an ask: neither command is run.
 
 Halo's record then says what Halo ran and what the helper itself answered (its words, never called checked):
 ``· check: Halo ran `npm test` after the hand-back: exit 1 · its own answers: 1 yes, 1 no``, or

@@ -90,6 +90,9 @@ def decide_with(command: str, *, cwd, engine, hooks, mode: str, session=None, si
                          f"{pre.permission_decision}ed by a PreToolUse hook", source="hook")
     if d.action == "ask":
         req = _hook(hooks, "PermissionRequest", tool_input, tool_use_id)
+        if (req is not None and req.updated_input is not None and req.updated_input != tool_input
+                and req.permission_decision != "deny"):  # the loop would run the rewrite; this runs only `command`
+            return "ask", "a PermissionRequest hook rewrote it, and the rewrite is not run unseen"
         if req is not None and req.permission_decision in ("allow", "deny") and G.hook_may(d, req.permission_decision):
             d = Decision(req.permission_decision, req.permission_decision_reason or "answered by a PermissionRequest hook",
                          source="hook")

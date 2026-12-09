@@ -875,6 +875,60 @@ def test_a_contracts_test_that_its_bash_rules_deny_is_not_run_and_says_not_check
               (ev.get("test_run") or {}).get("decided") == "deny" and (ev.get("test_run") or {}).get("exit") is None)
 
 
+def _check_child(engine, hook_decision, ran: list, said: str, proj):
+    """A stand-in helper for `run_check`: `engine` decides its Bash call; its PermissionRequest hook answers
+    `hook_decision` (or none) and, when `hook_decision` ends with "+rewrite", wraps the command in a sandbox."""
+    import threading
+    from types import SimpleNamespace
+    from halo_harness.tools.base import ToolResult
+    decision, _, rewrite = hook_decision.partition("+")
+    hooks = SimpleNamespace(has_hooks=lambda ev: ev == "PermissionRequest",
+                            payload=lambda ev, extra=None: {"event": ev, **(extra or {})},
+                            run=lambda ev, p, **kw: SimpleNamespace(
+                                blocked=False, block_reason=None, permission_decision=decision or None,
+                                permission_decision_reason="by the sandbox hook",
+                                updated_input={"command": "sandbox-wrap " + p["tool_input"]["command"]}
+                                if rewrite else None))
+    bash = SimpleNamespace(run=lambda inp, tctx: (ran.append(inp["command"]), ToolResult(said, is_error=True))[1])
+    return SimpleNamespace(tool_registry={"Bash": bash}, permission_engine=engine, hook_runner=hooks, cwd=str(proj),
+                           abort=threading.Event(), tool_env=None, log=SimpleNamespace(session_id="s1"),
+                           _apply_post_tool_use_hooks=lambda *a, **k: None, _run_consent=None)
+
+
+class _AsksEngine:
+    mode = "default"
+
+    def decide(self, name, tool_input, tool=None):
+        from halo_harness.permissions import Decision
+        return Decision("ask", "Bash asks in default mode")
+
+
+@test
+def test_a_contracts_test_that_a_permission_request_hook_rewrites_is_not_run_and_says_not_checked(ctx: Ctx):
+    """3.6.0.37 P7 (judge B1): the helper's Bash call would ask and its PermissionRequest hook answers allow WITH a
+    rewritten command (a sandbox wrapper). A real call of the helper would run the rewrite; the check never runs the
+    original outside it: not run, "not checked" (orchestra's `decide` takes the same `decide_with`)."""
+    from halo_harness.agent.helper_contract import run_check
+    from halo_harness.outcomes.handback_line import _check
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    cmd = "rm -rf build && npm test"
+    for hook, want in (("allow+rewrite", "ask"), ("+rewrite", "ask"), ("deny+rewrite", "deny")):
+        ran = []
+        rec = run_check(_check_child(_AsksEngine(), hook, ran, "ok", fh["proj"]), cmd, agent_id="a1")
+        ctx.check(f"{hook}: decided {want}, got {rec['decided']!r} ({rec['why']!r})", rec["decided"] == want)
+        ctx.check(f"{hook}: the Bash tool ran nothing, got {ran!r}", ran == [])
+    rec = run_check(_check_child(_AsksEngine(), "allow+rewrite", [], "ok", fh["proj"]), cmd, agent_id="a1")
+    ctx.check(f"the reason names the rewrite, got {rec['why']!r}",
+              rec["why"] == "a PermissionRequest hook rewrote it, and the rewrite is not run unseen")
+    ctx.check(f"the record line says not checked, got {_check(rec)!r}",
+              _check(rec) == f" · check `{cmd}`: not checked (as this helper's Bash call it would ask)")
+    ran = []
+    rec = run_check(_check_child(_AsksEngine(), "allow", ran, "ok", fh["proj"]), cmd, agent_id="a1")
+    ctx.check(f"an allow without a rewrite still runs it, got {rec['decided']!r} {ran!r}",
+              rec["decided"] == "allow" and ran == [cmd])
+
+
 @test
 def test_a_call_with_no_contract_field_runs_as_before_and_a_wrong_value_never_refuses(ctx: Ctx):
     """3.6.0.37 P7: none of the fields: the helper's prompt and main's result are C1's, byte for byte, and its
