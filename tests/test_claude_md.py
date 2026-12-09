@@ -462,6 +462,68 @@ def test_scoped_rule_caps(ctx: Ctx):
               len(second) == 1 and second[0].endswith("RULE-3"))
 
 
+def _scoped_touch(fn):
+    """A project with one rule `src/**/*.py`, a real Session (a scratch home, no model); `fn(session, proj, touch)`,
+    where `touch(name, input)` runs one call through the real dispatch and the step before the next model call, and
+    returns the `scoped_rule` snapshots of the session's log."""
+    from halo_harness.agent import scoped_rules as SR
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.loop import Session
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.providers.stream import ProviderCreds
+    root = Path(os.path.realpath(tempfile.mkdtemp(prefix="claude-md-scoped-touch-")))
+    proj = root / "proj"
+    for rel, text in (("src/a/b.py", "x = 1\n"), (".claude/rules/py.md", "---\npaths: [\"src/**/*.py\"]\n---\nPY-RULE-7\n")):
+        (proj / rel).parent.mkdir(parents=True, exist_ok=True)
+        (proj / rel).write_text(text, encoding="utf-8")
+    (root / "home" / ".claude").mkdir(parents=True, exist_ok=True)
+    saved = {k: os.environ.get(k) for k in ("BRIDGE_TEST_HOME", "BRIDGE_TEST_ANCESTOR_ROOT")}
+    os.environ["BRIDGE_TEST_HOME"], os.environ["BRIDGE_TEST_ANCESTOR_ROOT"] = str(root / "home"), str(root)
+    try:
+        s = Session(cwd=proj, model_ref=parse_model_ref("ant:sonnet"), model_profile=ModelProfile(),
+                    creds=ProviderCreds(base_url="http://x", api_key="k"), state_dir=root / "state", model_label="sonnet",
+                    session_context=SessionContext(cwd=proj, model_label="sonnet"),
+                    permission_engine=PermissionEngine(mode="auto", cwd=proj))
+
+        def touch(name, inp):
+            list(s._dispatch_tools(1, [{"type": "tool_use", "id": f"call_{name}", "name": name, "input": inp}]))
+            SR.step(s)
+            return [n for n in s.log.nodes() if n.get("type") == "snapshot" and n.get("kind") == "scoped_rule"]
+        fn(s, proj, touch)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+@test
+def test_scoped_rule_comes_again_after_clear(ctx: Ctx):
+    """3.6.0.37 P2-d: after `/clear` a rule is forgotten and given again at the next matching touch, in the new log."""
+    def run(s, proj, touch):
+        read = {"file_path": str(proj / "src" / "a" / "b.py")}
+        ctx.check("given at the first Read", len(touch("Read", read)) == 1 and len(touch("Read", read)) == 1)
+        old_id = s.log.session_id
+        s.clear()
+        again = touch("Read", read)
+        ctx.check(f"after /clear it comes again in the new log, got {len(again)}", s.log.session_id != old_id
+                  and len(again) == 1 and "PY-RULE-7" in again[0]["content"][0]["text"])
+    _scoped_touch(run)
+
+
+@test
+def test_scoped_rule_from_a_glob_through_the_dispatch(ctx: Ctx):
+    """3.6.0.37 P2-b: the paths a Glob returned count as a touch, through the loop's own call site; a Grep does not."""
+    def run(s, proj, touch):
+        ctx.check("a Grep that finds the file gives nothing", touch("Grep", {"pattern": "x", "path": str(proj)}) == [])
+        snaps = touch("Glob", {"pattern": "**/*.py", "path": str(proj)})
+        ctx.check(f"a Glob that lists src/a/b.py gives the rule, got {len(snaps)}", len(snaps) == 1
+                  and "given because you touched src/a/b.py" in snaps[0]["content"][0]["text"])
+    _scoped_touch(run)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
