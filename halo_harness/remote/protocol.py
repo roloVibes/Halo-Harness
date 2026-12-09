@@ -21,7 +21,8 @@ from halo_harness.remote.agent_control import AGENT_CMDS
 from halo_harness.remote.base import HandleError
 
 CMDS = ("status", "submit", "steer", "interrupt", "answer", "model", "effort", "mode", "slash", "tail",
-        "subscribe", "unsubscribe", "ping", "note", "receipts") + AGENT_CMDS  # receipts: 3.3.11.0 R1
+        "subscribe", "unsubscribe", "ping", "note", "receipts",  # receipts: 3.3.11.0 R1
+        "rewind") + AGENT_CMDS  # rewind: 3.6.0.37 P12b (agent/rewind_door.py)
 ANSWER_KINDS = ("permission", "question", "plan", "approval")
 TAIL_DEFAULT = 20
 TAIL_MAX = 200
@@ -210,6 +211,11 @@ def run_cmd(handle, req: dict, conn) -> Any:
         if req.get("terminal_only") is True and not _has_terminal(handle):  # 3.6.0.32 M: Live's card asks a terminal only
             return {"output": "", "ran": False}
         return _slash_answer(handle.run_slash(name, args), conn)
+    if cmd == "rewind":  # 3.6.0.37 P12b: {prompt_seq | step_id, what, preview}
+        seq = req.get("prompt_seq")
+        return handle.rewind(prompt_seq=seq if isinstance(seq, int) and not isinstance(seq, bool) else None,
+                             step_id=_str(req, "step_id"), what=_str(req, "what") or "both",
+                             preview=req.get("preview") is True)
     if cmd == "tail":
         n = req.get("n", TAIL_DEFAULT)
         n = n if isinstance(n, int) and not isinstance(n, bool) else TAIL_DEFAULT

@@ -192,6 +192,20 @@ terminal's transcript shows the same `❯` row and nothing more), the assistant'
 Deny; the question's options; Approve the plan, Keep planning; Accept, Stop -- and answers through the socket's
 `answer`. Live stays the stream for steering.
 
+**Rewind to here** (3.6.0.37) sits on each of your prompts' rows, seen when the pointer is on the row or the keyboard
+is on the link (its room is kept, so nothing moves). It opens one dialog, read from the session first (nothing moves
+yet): what goes back to before that prompt -- each file it puts back or deletes -- and three picks, **Files and
+conversation** (picked), **Files only**, **Conversation only**, with DOES / COSTS / WRITES, then **Rewind** and
+**Cancel**. A pick that cannot work says why ("Halo changed no file since this prompt."). While a turn, a steer, a
+queued turn or a background helper is live, the dialog says which one to wait for or stop, and has no Rewind. The
+rewind runs in the session between turns, as the terminal's `/rewind turn N` does
+([SLASH-COMMANDS-tui.md](SLASH-COMMANDS-tui.md)): the files half undoes every change Halo recorded since that prompt;
+the conversation half takes back that prompt and everything after it. The panel then shows the line the terminal
+shows (`↩ Back to the start of turn N -- ...`) in place of the rows it took back; a terminal session draws the same
+line and redraws its conversation. A prompt from before a resume can be rewound here too (the terminal's card offers
+its files only). The link shows only for a session that says it can rewind: a terminal session or one Studio started,
+never a `-p` run or a Claude Code session. `/rewind` typed in the box answers one line pointing to the row.
+
 **The receipt's four marks** sit beside each turn you sent: **sent** (Studio stored it, before it talked to the
 session), **delivered** (the session took it), **read** (it is in the model's input: the user node the request is
 built from carries the receipt's id, so the transcript is the evidence), **replied** (the turn that read it ended).

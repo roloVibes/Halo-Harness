@@ -670,7 +670,8 @@ matches, or (print mode) lists the ambiguous candidates instead of
 silently guessing, or (interactive) opens that same picker pre-filtered by
 `<text>`; `--fork-session` continues from one without overwriting it;
 `-n`/`--name` labels a session. `/rewind` (and the TUI's undo) restores files, and
-`/rewind turn N` of a turn of this run the conversation too: any file a Write/Edit/NotebookEdit touched, via a
+`/rewind turn N` of a turn of this run (or Studio's "Rewind to here" on a prompt's row) the conversation too: any
+file a Write/Edit/NotebookEdit touched, via a
 shadow-copy mechanism that keeps each file's content from before its first
 edit too, plus a Bash command's own file changes in a git repo
 cwd (a `git status` diff before and after the command catches both a

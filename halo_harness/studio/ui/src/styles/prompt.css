@@ -98,3 +98,15 @@
 .spp-ended-line { flex: 1 1 220px; color: var(--text); font-size: var(--fs-sm); }
 .spp-chip { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .spp-chip[data-error] { color: var(--bad); }
+/* 3.6.0.37 P12b: "Rewind to here" on a prompt's row: its room kept from the first draw, seen on hover and focus */
+.spp-rw-link { flex: none; align-self: center; font-size: 12px; padding: 0 6px; border: 0; background: none; cursor: pointer;
+  color: var(--muted); opacity: 0; transition: opacity 120ms; }
+.spp-you:hover .spp-rw-link, .spp-rw-link:focus-visible { opacity: 1; }
+.spp-rw-link:hover, .spp-rw-link:focus-visible { color: var(--accent); text-decoration: underline; }
+.spp-rw { display: flex; flex-direction: column; gap: 8px; }
+.spp-rw-before { overflow-wrap: anywhere; }
+.spp-rw-picks { display: flex; flex-direction: column; gap: 4px; }
+.spp-rw-pick { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; cursor: pointer; }
+.spp-rw-pick[data-off] { cursor: default; color: var(--faint); }
+.spp-rw-files { margin: 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.spp-rw-refused { color: var(--warn, var(--text)); overflow-wrap: anywhere; }

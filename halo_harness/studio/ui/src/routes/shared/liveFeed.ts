@@ -156,9 +156,15 @@ export function fromEntry(key: AgentKey, e: Entry, at = false): void {
   if (e.kind === "tool_result") return at ? backlogResult(key, e) : toolEnd(key, String(e.id || ""), String(e.text || ""), !!e.is_error, String(e.policy || ""), String(e.picture || ""));
   if (e.kind === "spawn") return addLine({ key, kind: "spawn", ts, text: label || `${name}: ${e.task || ""}` }, at);
   if (e.kind === "handback") return at || !talkedBack(key) ? addLine({ key, kind: "output", ts, text: keepEnd(String(e.text || "")) }, at) : undefined;
-  if (e.kind === "user") return addLine({ key, kind: e.you ? "you" : "asked", ts, text: keepEnd(String(e.text || "")) }, at);
+  if (e.kind === "user") return addLine({ key, kind: e.you ? "you" : "asked", ts, text: keepEnd(String(e.text || "")), ...seqOf(e) }, at);
   if (e.kind === "error") return addLine({ key, kind: "error", ts, text: String(e.text || e.reason || "error").slice(0, 300), ...errTypeOf(e) }, at);
 }
+
+/** 3.6.0.37 P12b: a prompt's log seq (agent_transcript.py `seq`), kept on its line. */
+const seqOf = (e: Entry): { seq?: number } => {
+  const s = (e as { seq?: unknown }).seq;
+  return typeof s === "number" ? { seq: s } : {};
+};
 
 /** 3.6.0.17 P2: the error's own type the entry carries (agent_transcript.py `err_type`), kept on its line. */
 const errTypeOf = (e: Entry): { errType?: string } => {

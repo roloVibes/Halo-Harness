@@ -172,3 +172,31 @@ export function afterAnswer(box: string, sent: string): string | null {
   if (!sent) return box; // P7: an image-only send sent no text: what he typed after it stays exactly
   return box.slice(sent.length).replace(/^\s+/, "");
 }
+
+// -- 3.6.0.37 P12b: "Rewind to here" on a prompt's row (rewind.ts, RewindAsk.tsx; the socket's `rewind`) ------------
+export const REWIND_LINK = "Rewind to here";
+export const REWIND_LINK_TITLE = "Go back to before this prompt: its files, its conversation or both (asks first)";
+export const REWIND_GO = "Rewind";
+export const REWIND_CANCEL = "Cancel";
+export const REWIND_READING = "Reading what a rewind to here would change...";
+export const REWIND_TYPED = "/rewind in Studio: use Rewind to here on a prompt's row.";
+export const REWIND_OFF = "not available";
+export type RewindWhat = "both" | "files" | "conversation";
+export const REWIND_WHATS: RewindWhat[] = ["both", "files", "conversation"];
+export const REWIND_WORDS: Record<RewindWhat, string> = { both: "Files and conversation", files: "Files only", conversation: "Conversation only" };
+export const rewindBefore = (line: string): string => `Back to before "${line}"`;
+export const REWIND_DOES: Record<RewindWhat, string> = {
+  both: "takes the files and the conversation back to before this prompt",
+  files: "puts the files back as they were before this prompt; the conversation stays",
+  conversation: "takes the conversation back to before this prompt; the files stay",
+};
+export const REWIND_COSTS = "nothing: no model is asked";
+export const REWIND_WRITES: Record<RewindWhat, string> = {
+  both: "the files it puts back or deletes, and the session's log (the turns taken back stay in it, marked)",
+  files: "the files it puts back or deletes, and one line in the session's log",
+  conversation: "the session's log (the turns taken back stay in it, marked)",
+};
+export type RewindFiles = { restore?: string[]; delete?: string[]; not_kept?: string[] };
+/** The files half, one line a file, as the terminal's card says them (`not kept (over 10 MB): <path>`). */
+export const rewindFileLines = (f: RewindFiles): string[] => [...(f.restore || []).map((p) => `puts back: ${p}`),
+  ...(f.delete || []).map((p) => `deletes: ${p}`), ...(f.not_kept || []).map((p) => `not kept (over 10 MB): ${p}`)];

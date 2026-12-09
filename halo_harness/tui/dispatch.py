@@ -94,7 +94,8 @@ def _as_text(value) -> str:
     return str(value)
 
 
-def _maybe_record_shadow_step(app, tool_id, ok: bool, bash_shadow_before=None, turn=None, shadow=None) -> None:
+def _maybe_record_shadow_step(app, tool_id, ok: bool, bash_shadow_before=None, turn=None, shadow=None,
+                              ts=None) -> None:
     """U5 scope B / W4a: every successful Write/Edit/NotebookEdit records a
     git-shadow snapshot of the file's RESULTING (post-edit) content, keyed
     to this step, so `/rewind`/`/undo`/`/redo` has something to restore to;
@@ -111,24 +112,24 @@ def _maybe_record_shadow_step(app, tool_id, ok: bool, bash_shadow_before=None, t
     name, input_data = info[0], info[1]
     if name == "Bash":
         _maybe_record_bash_shadow_step(app, name, input_data, ok, bash_shadow_before, turn,
-                                       cwd=(shadow or {}).get("cwd"))
+                                       cwd=(shadow or {}).get("cwd"), ts=ts)
         return
     from halo_harness.shadow_record import record_tool_step
-    record_tool_step(app.controller, name, input_data, ok, shadow, turn=turn)
+    record_tool_step(app.controller, name, input_data, ok, shadow, turn=turn, ts=ts)  # ts: 3.6.0.37 P12b
 
 
-def _maybe_record_bash_shadow_step(app, name, input_data, ok: bool, before, turn=None, cwd=None) -> None:
+def _maybe_record_bash_shadow_step(app, name, input_data, ok: bool, before, turn=None, cwd=None, ts=None) -> None:
     if not ok or before is None:
         return
     from halo_harness.shadow import enqueue_job
-    enqueue_job(lambda: _bash_shadow_after_worker(app, before, turn, cwd))  # finding 69: the shared FIFO worker
+    enqueue_job(lambda: _bash_shadow_after_worker(app, before, turn, cwd, ts))  # finding 69: the shared FIFO worker
 
 
-def _bash_shadow_after_worker(app, before: dict, turn=None, cwd=None) -> None:
+def _bash_shadow_after_worker(app, before: dict, turn=None, cwd=None, ts=None) -> None:
     """The Bash half, on the shadow worker: `shadow_record.record_bash_step` does the work. `cwd` (3.6.0.37 F3):
     the folder the command ran in, where its "before" was taken (a helper's worktree is not main's folder)."""
     from halo_harness.shadow_record import record_bash_step
-    record_bash_step(app.controller, cwd or app.cwd, before, turn=turn)
+    record_bash_step(app.controller, cwd or app.cwd, before, turn=turn, ts=ts)
 
 
 def _to_latest(app) -> None:
@@ -461,7 +462,7 @@ async def _apply_event_inner(app, event) -> None:
         if agent_id is not None:  # 3.6.0.37 F4: a helper counts its own turns from 1; its step is main's turn's
             turn = getattr(app, "_shadow_main_turn", None) or turn
         _maybe_record_shadow_step(app, data.get("id"), bool(data.get("ok")), data.get("bash_shadow_before"), turn=turn,
-                                  shadow=getattr(event, "shadow", None))
+                                  shadow=getattr(event, "shadow", None), ts=getattr(event, "ts", None))
     elif kind == "permission_request":
         # H5c finding 8: a FOREGROUND sub-agent's own "ask" (when its
         # parent session is interactive) is now a LIVE, answerable card

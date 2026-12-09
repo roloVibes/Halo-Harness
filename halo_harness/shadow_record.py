@@ -12,6 +12,7 @@ command; a tracked file that was clean before gets its before from git itself (`
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 SHADOW_TOOLS = frozenset({"Write", "Edit", "NotebookEdit"})
@@ -54,10 +55,11 @@ def read_for_shadow(path: "Path"):
     return raw
 
 
-def record_tool_step(controller, name: str, input_data, ok: bool, shadow=None, turn=None) -> None:
+def record_tool_step(controller, name: str, input_data, ok: bool, shadow=None, turn=None, ts=None) -> None:
     """U5 scope B / W4a: a successful Write/Edit/NotebookEdit records the file's RESULTING content as one step,
     with its content from before the call (`shadow["before"]`, 3.6.0.37 P1: a file that was not there counts as
-    created, so undo past this step deletes it). Best-effort: no store, an unreadable file ... skip silently."""
+    created, so undo past this step deletes it). Best-effort: no store, an unreadable file ... skip silently.
+    `ts` (3.6.0.37 P12b): when the call ended (the tool_result event's time); the step carries it."""
     if not ok or name not in SHADOW_TOOLS or not isinstance(input_data, dict):
         return
     file_path = input_data.get(SHADOW_PATH_FIELD.get(name, "file_path"))
@@ -70,6 +72,7 @@ def record_tool_step(controller, name: str, input_data, ok: bool, shadow=None, t
             return
         # The file is read NOW (its content right after this edit); the git
         # work runs on the shared shadow worker (finding 69), never here.
+        at = ts if isinstance(ts, (int, float)) else time.time()
         content = read_for_shadow(Path(file_path))
         if content is None:
             return
@@ -79,14 +82,53 @@ def record_tool_step(controller, name: str, input_data, ok: bool, shadow=None, t
             store = store_for_controller(controller)
             if store is not None:
                 store.record_step({file_path: content}, label=f"{name}({Path(file_path).name})",
-                                  trigger="tool", turn=turn, before=before)
+                                  trigger="tool", turn=turn, before=before, ts=at)
 
         enqueue_job(_record)
     except Exception:
         pass
 
 
-def record_bash_step(controller, cwd, before: dict, turn=None) -> None:
+class StepRecorder:
+    """3.6.0.37 P12b: the terminal dispatch's bookkeeping with no terminal, for a session Studio started
+    (`headless_session.drain`): each `tool_use_ready`'s name and input kept by id, main's turn kept from its
+    `message_start` (a helper's step carries it, F4), and on `tool_result` the same recording calls the dispatch makes
+    (`tui/dispatch.py _maybe_record_shadow_step`). Best-effort: it never raises into the drain."""
+
+    def __init__(self, controller, cwd) -> None:
+        self.controller, self.cwd = controller, cwd
+        self.pending: dict = {}
+        self.main_turn = None
+
+    def on_event(self, ev) -> None:
+        try:
+            self._on(ev)
+        except Exception:
+            pass
+
+    def _on(self, ev) -> None:
+        kind, data, agent = getattr(ev, "kind", ""), getattr(ev, "data", None) or {}, getattr(ev, "agent_id", None)
+        if kind == "message_start" and agent is None:
+            self.main_turn = ev.turn
+        elif kind == "tool_use_ready":
+            self.pending[data.get("id")] = (data.get("name") or "?", data.get("input") or {})
+        elif kind == "tool_result":
+            info = self.pending.pop(data.get("id"), None)
+            if info is None:
+                return
+            turn = (self.main_turn or ev.turn) if agent is not None else ev.turn
+            shadow, ok = getattr(ev, "shadow", None), bool(data.get("ok"))
+            if info[0] != "Bash":
+                record_tool_step(self.controller, info[0], info[1], ok, shadow, turn=turn, ts=ev.ts)
+                return
+            before = data.get("bash_shadow_before")
+            if ok and before is not None:
+                from halo_harness.shadow import enqueue_job
+                cwd = (shadow or {}).get("cwd") or self.cwd
+                enqueue_job(lambda: record_bash_step(self.controller, cwd, before, turn=turn, ts=ev.ts))
+
+
+def record_bash_step(controller, cwd, before: dict, turn=None, ts=None) -> None:
     """W5 (carried from W4a): `before`/`after` are `git_status_dirty_paths`'s own `{path: status_code}` dicts
     (untracked AND tracked-modified) -- a path present in `after` but not `before` is something THIS command made
     dirty. An untracked one did not exist (created: undo deletes it); a tracked one was clean before, so its
@@ -118,6 +160,7 @@ def record_bash_step(controller, cwd, before: dict, turn=None) -> None:
                 kept_before[p] = old
         if files:
             label = "Bash(new file(s))" if len(created) == len(files) else "Bash(file changes)"
-            store.record_step(files, label=label, trigger="tool", created=created, turn=turn, before=kept_before)
+            store.record_step(files, label=label, trigger="tool", created=created, turn=turn, before=kept_before,
+                              ts=ts)
     except Exception:
         pass

@@ -139,7 +139,8 @@ class FakeSession:
                 meta = seams.take_turn(self, text)
                 self.log.add("user", text)
                 seams.mark_read(self, meta, n)
-                emit(seams.stamp(events.user_message(text, turn=n), meta))
+                # 3.6.0.37 P12b: the prompt's log seq rides on its frame, as the real loop's does
+                emit(seams.stamp(events.user_message(text, turn=n), meta, seq=len(self.log.nodes()) - 1))
                 emit(events.message_start(turn=n, model="mock/fake"))
                 if "ask-question" in text:
                     self.answers["q_1"] = self._wait(self._question_waiters, "q_1", emit, events.Event(

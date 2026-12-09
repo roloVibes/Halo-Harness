@@ -20,6 +20,7 @@ import { NewSession } from "./NewSession";
 import { PromptComposer } from "./PromptComposer";
 import { PromptFeed } from "./PromptFeed";
 import { PromptHead } from "./PromptHead";
+import { RewindAsk } from "./RewindAsk";
 import { lastRow, openOrder } from "./pick";
 import { endedLine, guestLine, isGuest } from "./promptWords";
 import type { SessionRow } from "../fleet/types";
@@ -53,7 +54,8 @@ export function PromptDetail() {
   return (
     <div className="spp" data-testid="prompt-detail" data-session={sid || undefined} data-busy={busy || undefined} data-ended={ended || undefined}>
       <PromptHead row={ss || gone} pick={ss ? sid : pick} rows={rows} state={state} />
-      <div className="spp-body">{feed ? <PromptFeed sid={feed} hid={hid} /> : <NewSession compact />}</div>
+      <div className="spp-body">{feed ? <PromptFeed sid={feed} hid={hid} rewind={ss?.rewind === true} /> : <NewSession compact />}</div>
+      <RewindAsk />
       <footer className="spp-foot">
         {isGuest(ss) ? <div className="spp-watch mono muted" data-testid="prompt-watch-only">{guestLine(ss)}</div>
           : <PromptComposer sid={sid} off={off} ended={ended} />}

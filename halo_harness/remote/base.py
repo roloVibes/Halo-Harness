@@ -148,7 +148,8 @@ class _BaseHandle:
                     remote_attached=len(self._remote_peers), agents=_live_agents(self.session),
                     preflight=getattr(self.session, "_preflight_pending", None),  # 3.3.5.0 R4: {id, line, switch_to}
                     eyes=getattr(self.session, "_eyes_pending", None),  # 3.3.6.0 R6: {id, line, choices, default}
-                    bg_done=getattr(self.session, "_bg_done", None))  # 3.4.1.3: {since, at, count, line, mode}
+                    bg_done=getattr(self.session, "_bg_done", None),  # 3.4.1.3: {since, at, count, line, mode}
+                    rewind=self.can_rewind)  # 3.6.0.37 P12b: Studio's "Rewind to here" (the socket's `rewind`)
         tc = getattr(self.session, "team_control", None)  # 3.6.0.0 R3: the map this session started with
         data["map"] = getattr(tc, "map_name", None) if getattr(tc, "is_map", False) else None
         from halo_harness.crew.map_events import identity as _map_file  # 3.6.0.2 R50: the FILE it follows now
@@ -159,6 +160,11 @@ class _BaseHandle:
 
     def tail(self, n: int = 20) -> str:
         return render_tail(self.session.log.nodes(), n)
+
+    can_rewind = False  # 3.6.0.37 P12b: a print run keeps no file history and has no worker to take a turn back
+
+    def rewind(self, *, prompt_seq=None, step_id: str = "", what: str = "both", preview: bool = False) -> dict:
+        raise HandleError("this session cannot rewind from Studio")
 
     # ---- direct controls ---------------------------------------------------
     def interrupt(self, *, via: str = "") -> dict:

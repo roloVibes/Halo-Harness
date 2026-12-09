@@ -109,9 +109,12 @@ def mark_read(session, meta: Optional[dict], turn: int, node: Optional[dict] = N
     return _advance(session, rid, "read", turn=turn, **({"seq": seq} if seq is not None else {}))
 
 
-def stamp(ev, meta: Optional[dict]):
+def stamp(ev, meta: Optional[dict], seq=None):
     """The turn's `user_message` event with where it came from (`via`; 3.6.0.2 P3: never a `by`) and its `receipt`: the Studio feed
-    draws "from Studio" and the ladder from them."""
+    draws "from Studio" and the ladder from them. 3.6.0.37 P12b: a prompt's `seq` (its node in the log), which Studio's
+    "Rewind to here" names."""
+    if isinstance(seq, int):
+        ev.data["seq"] = seq
     if isinstance(meta, dict) and meta:
         try:
             ev.data.update({k: str(meta[k]) for k in ("via", "receipt") if meta.get(k)})

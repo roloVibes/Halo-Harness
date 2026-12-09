@@ -175,7 +175,9 @@ between turns and is refused, with one line saying what to wait for or
 stop, while a turn, a queued steer, a queued Studio turn or a background
 helper is live. A turn from before a resume keeps the files-only card, which
 says Studio can take its conversation back from that prompt's row. A step
-rewind, `/undo` and `/redo` put back files only.
+rewind, `/undo` and `/redo` put back files only. Studio's Prompt panel does
+the same from a prompt's row, "Rewind to here" (3.6.0.37; a session Studio
+started records its edits for it too): see STUDIO-session.md.
 
 Limits of the files half: a file over 10 MB has no
 content from before its first edit (the card says

@@ -111,6 +111,59 @@ def test_busy_refused_then_queue_it_runs_after_the_turn(ctx: Ctx):
               states.count(("prompt", "failed")) == 1 and all(s == "replied" for k, s in states if (k, s) != ("prompt", "failed")))
 
 
+# -- 3.6.0.37 P12b: tests/helpers/studio_prompt_rewind.py, "Rewind to here" on a prompt's row ------------------------
+def _rewind(ctx: Ctx) -> dict:
+    return driver_got(ctx, "tests.helpers.studio_prompt_rewind", why="the Prompt panel needs headless Chrome", cache=_RUN,
+                      key="rewind", args=("rewind",), timeout=300)
+
+
+@test
+def test_rewind_to_here_on_a_prompts_row(ctx: Ctx):
+    """3.6.0.37 P12b: each prompt's row carries "Rewind to here", unseen until the pointer is on the row and nothing
+    moving when it shows; it opens one dialog filled from the session's preview with three picks (Files and
+    conversation first and picked), what it changes and DOES / COSTS / WRITES; Rewind sends the pick, the dialog
+    closes, the line shows and the rewound prompt's row leaves the feed (the one before stays)."""
+    from tests.helpers.studio_prompt_rewind import DONE_LINE
+    r = (_rewind(ctx).get("rewind") or {})
+    ctx.check(f"both prompt rows carry the link with their seq, got {r.get('links')} {r.get('seqs')}",
+              r.get("links") == 2 and all(isinstance(s, str) and s.isdigit() for s in r.get("seqs") or [None]))
+    ctx.check(f"unseen until hovered, seen on hover, got {r.get('hidden_before_hover')} {r.get('shown_on_hover')}",
+              r.get("hidden_before_hover") == "0" and r.get("shown_on_hover") == "shown")
+    ctx.check("the row's text does not move when the link shows", r.get("text_held_still") is True)
+    picks = [(p[0], p[1], p[2]) for p in r.get("picks_files") or []]
+    ctx.check(f"three picks, Files and conversation picked, none off, got {picks}",
+              picks == [("both", True, False), ("files", False, False), ("conversation", False, False)])
+    ctx.check(f"the dialog names the prompt and the file, got {r.get('before_line')!r} {r.get('files_lines')!r}",
+              r.get("before_line") == 'Back to before "second rewind turn"' and r.get("files_lines") == "puts back: a.txt")
+    ctx.check(f"DOES / COSTS / WRITES, got {r.get('cost')}", r.get("cost") == ["DOES", "COSTS", "WRITES"])
+    ctx.check(f"Rewind sent the pick for that prompt, got {r.get('runs')}", len(r.get("runs") or []) == 1
+              and r["runs"][0][1] == "both" and str(r["runs"][0][0]) == (r.get("seqs") or ["", ""])[1])
+    ctx.check(f"the dialog closed and the line shows, got {r.get('ask_closed')} {r.get('note')!r}",
+              r.get("ask_closed") == "closed" and r.get("note") == DONE_LINE)
+    ctx.check("the rewound prompt's row left the feed, the one before stays",
+              r.get("second_gone") == "gone" and r.get("first_stays") is True)
+
+
+@test
+def test_rewind_to_here_says_what_cannot_be_done(ctx: Ctx):
+    """3.6.0.37 P12b: a pick that cannot work is shown as not available with its reason (the first that can is picked);
+    while something is live the dialog says the refusal's line and has no Rewind button; `/rewind` typed in the box
+    answers one line pointing to the row and sends nothing."""
+    from tests.helpers.studio_prompt_rewind import REFUSED
+    r = (_rewind(ctx).get("rewind") or {})
+    picks = [(p[0], p[1], p[2]) for p in r.get("picks_no_files") or []]
+    ctx.check(f"no file changed: both picks with files off, Conversation only picked, got {picks}",
+              picks == [("both", False, True), ("files", False, True), ("conversation", True, False)])
+    ctx.check(f"an off pick says why, got {[p[3] for p in r.get('picks_no_files') or []]}",
+              all("not available: Halo changed no file since this prompt." in p[3] for p in (r.get("picks_no_files") or [])[:2]))
+    ctx.check(f"refused: its line and no Rewind button, got {r.get('refused')!r} {r.get('refused_no_go')}",
+              r.get("refused") == REFUSED and r.get("refused_no_go") is True)
+    ctx.check(f"Cancel sent nothing, got {r.get('runs_after')}", len(r.get("runs_after") or []) == 1)
+    ctx.check(f"/rewind typed answers the pointer line, got {r.get('typed')!r}",
+              r.get("typed") == "/rewind in Studio: use Rewind to here on a prompt's row.")
+    ctx.check("and sends nothing", r.get("typed_sent_nothing") is True)
+
+
 # -- 3.6.0.2 P6 ("one prompt"): tests/helpers/studio_prompt_one.py, the answer to a send held on the server ------------
 def _one(ctx: Ctx) -> dict:
     return driver_got(ctx, "tests.helpers.studio_prompt_one", why="the Prompt panel needs headless Chrome", cache=_RUN,

@@ -34,6 +34,13 @@ LINE_STEER = "A steer is waiting to be sent: wait for it to run, then /rewind."
 LINE_HELD = "A turn from Studio is queued: wait for it to run, then /rewind."
 LINE_HELPER = "A background helper is still running: wait for it or stop it, then /rewind."
 LINE_GONE = "Turn {turn} is not in this conversation any more: nothing was taken back."
+# 3.6.0.37 P12b: Studio's door (agent/rewind_door.py) names a prompt by its log seq, and says the same refusals in
+# Studio's words (no Esc, no /rewind there).
+LINE_NO_PROMPT = "That prompt is not in this session's log: nothing was taken back."
+IN_STUDIO = {LINE_TURN: "A turn is running: wait for it or Stop it, then rewind.",
+             LINE_STEER: "A steer is waiting to be sent: wait for it to run, then rewind.",
+             LINE_HELD: "A turn from Studio is queued: wait for it to run, then rewind.",
+             LINE_HELPER: "A background helper is still running: wait for it or stop it, then rewind."}
 
 
 def first_line(text) -> str:
@@ -57,6 +64,25 @@ def entry(session, turn) -> Optional[dict]:
         return (getattr(session, "_rewind_turns", None) or {}).get(int(turn))
     except (TypeError, ValueError):
         return None
+
+
+def entry_for_prompt(session, seq) -> Optional[dict]:
+    """3.6.0.37 P12b: the turn whose prompt is the log node `seq` -- this run's table row (with its `turn`), else that
+    prompt node itself (a turn from before a resume: the cut is the prompt, `turn` None). None when `seq` is no
+    prompt of the log (a steer, a notice and a compaction's copy carry a `kind`)."""
+    try:
+        seq = int(seq)
+    except (TypeError, ValueError):
+        return None
+    for turn, row in (getattr(session, "_rewind_turns", None) or {}).items():
+        if row.get("prompt") == seq:
+            return {**row, "turn": turn}
+    node = next((n for n in session.log.nodes() if n.get("seq") == seq), None)
+    if not isinstance(node, dict) or node.get("type") != "user" or node.get("kind"):
+        return None
+    text = "\n".join(b.get("text", "") for b in node.get("content") or []
+                     if isinstance(b, dict) and b.get("type") == "text")
+    return {"cut": seq, "prompt": seq, "ts": node.get("ts"), "line": first_line(text), "turn": None}
 
 
 def live_refusal(session, *, held: bool = False) -> str:
@@ -123,42 +149,51 @@ def _after(session, cut: int, messages: list) -> None:
             state["todos"] = todos
 
 
-def done_line(turn: int, prompt_line: str, files: Optional[dict] = None, conversation: bool = True) -> str:
-    """The line after a `/rewind turn N`: files only says nothing of the conversation, and the other way round."""
+def done_line(turn, prompt_line: str, files: Optional[dict] = None, conversation: bool = True) -> str:
+    """The line after a `/rewind turn N`: files only says nothing of the conversation, and the other way round. A turn
+    from before a resume (Studio's row, `turn` None) is "an earlier turn"."""
     parts = []
     if files is not None:
         parts.append(f"restored {len(files.get('files') or [])} file(s), deleted {len(files.get('deleted') or [])}")
     if conversation:
         parts.append(f'conversation now ends before "{prompt_line}"')
-    return f"↩ Back to the start of turn {turn} -- " + ", ".join(parts) + "."
+    where = f"turn {turn}" if turn else "an earlier turn"
+    return f"↩ Back to the start of {where} -- " + ", ".join(parts) + "."
 
 
 def pump(session, data: dict, out) -> None:
     """The worker-thread side of `run_rewind` (Controller.rewind_conversation): between turns, never under one.
-    `data`: turn, files (a callable doing the files half, or None), held (a callable: a Studio turn is held),
-    on_done(entry, files_result) (the controller's replay and line)."""
-    turn = int(data.get("turn") or 0)
+    `data`: turn, files (a callable doing the files half for the entry, or None), held (a callable: a Studio turn
+    is held), on_done(entry, files_result) (the controller's replay and line). 3.6.0.37 P12b (Studio's door):
+    `prompt_seq` names the turn by its prompt instead, `conversation: False` is files only (the rewind node, no
+    take-back), `on_refused(line)` hears a refusal."""
+    seq = data.get("prompt_seq")
     held = data.get("held")
     line = live_refusal(session, held=bool(held()) if callable(held) else False)
-    ent = entry(session, turn)
+    ent = entry_for_prompt(session, seq) if seq is not None else entry(session, int(data.get("turn") or 0))
+    turn = ent.get("turn") if seq is not None and ent is not None else int(data.get("turn") or 0)
     if not line and ent is None:
-        line = LINE_GONE.format(turn=turn)
+        line = LINE_NO_PROMPT if seq is not None else LINE_GONE.format(turn=turn)
     if line:
         out(events.system_note(line))
+        if callable(data.get("on_refused")):
+            data["on_refused"](line)
         return
+    conversation = data.get("conversation", True) is not False
     session.abort.clear()
     session._busy.set()
     try:
-        files = data["files"]() if callable(data.get("files")) else None
-        messages = take_back(session.log, ent["cut"])
-        _after(session, ent["cut"], messages)
+        files = data["files"](ent) if callable(data.get("files")) else None
+        if conversation:
+            messages = take_back(session.log, ent["cut"])
+            _after(session, ent["cut"], messages)
         try:
-            session.log.append_rewind(verb="rewind", step_id=f"turn-{turn}-start",
-                                      files=(files or {}).get("files") or [])
+            step_id = f"turn-{turn}-start" if turn else f"prompt-{ent['prompt']}-start"
+            session.log.append_rewind(verb="rewind", step_id=step_id, files=(files or {}).get("files") or [])
         except Exception:
             pass
         table = getattr(session, "_rewind_turns", None) or {}
-        for t in [t for t in table if t >= turn]:
+        for t in [t for t in table if conversation and table[t].get("prompt", -1) >= ent["prompt"]]:
             del table[t]
         on_done = data.get("on_done")
         if callable(on_done):

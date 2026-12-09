@@ -39,11 +39,11 @@ def _drain_kinds(q) -> list:
 def test_every_cmd_round_trips(ctx: Ctx):
     from halo_harness.remote.protocol import CMDS
     ctx.check("cmd set is the brief's thirteen plus round 4's `note`, 3.0.5.0's agent commands, 3.3.11.0's `receipts` "
-              "and 3.6.0.15's agent_put and agent_gone",
+              "and 3.6.0.15's agent_put and agent_gone, 3.6.0.37's rewind",
               set(CMDS) == {"status", "submit", "steer", "interrupt", "answer", "model", "effort", "mode",
                             "slash", "tail", "subscribe", "unsubscribe", "ping", "note", "agents", "agent_tail",
                             "agent_steer", "agent_stop", "pause", "resume", "shutdown", "agent_follow", "receipts",
-                            "agent_put", "agent_gone"})
+                            "agent_put", "agent_gone", "rewind"})
     with Rig() as rig:
         c = rig.client()
         r = c.call("ping")

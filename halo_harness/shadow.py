@@ -316,7 +316,7 @@ class ShadowStore:
     @_locked
     def record_step(self, files: "dict[str, str]", *, label: str, trigger: str = "tool",
                      created: "Optional[list]" = None, turn: "Optional[int]" = None,
-                     before: "Optional[dict]" = None) -> dict:
+                     before: "Optional[dict]" = None, ts: "Optional[float]" = None) -> dict:
         """`files`: `{absolute_path_str: resulting_content}` -- the content
         of every file this step touched, AFTER the change. Writes each into
         the shadow repo, commits, and appends one step to the index.
@@ -396,7 +396,9 @@ class ShadowStore:
             return {}
         created_set = (set(created or ()) & set(files)) | {p for p, b in before.items() if b is None}
         step = {
-            "id": commit_hash[:12], "hash": commit_hash, "ts": time.time(),
+            # 3.6.0.37 P12b: `ts` is when the tool call ended (its event's time), never when the shadow worker got to
+            # it: a slow first commit stamped turn 1's step after turn 2's prompt, so a rewind to turn 2 undid it too
+            "id": commit_hash[:12], "hash": commit_hash, "ts": ts if isinstance(ts, (int, float)) else time.time(),
             "label": label or "snapshot", "trigger": trigger, "files": sorted(files),
             "created": sorted(created_set),
         }

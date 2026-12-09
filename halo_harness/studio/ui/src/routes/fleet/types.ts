@@ -79,6 +79,8 @@ export type SessionRow = {
   first_words?: string | null;
   status?: string | null;
   busy?: boolean;
+  /** 3.6.0.37 P12b: its control status says it can rewind (Studio's "Rewind to here"); a print run or a guest cannot. */
+  rewind?: boolean;
   /** 3.6.0.0 R3: the map the session started with (its control status `map`); none: not on a map. */
   map?: string | null;
   /** 3.6.0.2 R40 (crew/map_facts.py): when it started on its map, on the default, new sessions' map and since when

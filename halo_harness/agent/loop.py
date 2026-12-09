@@ -5812,8 +5812,9 @@ class Session:
             _mode_notice.sync(self, turn_start=True, task=not _bg)
             _map_facts.turn_note(self)  # 3.6.0.2 R38: the maps, when they changed since the agent was told
             turn_images = images if vision_ok else None
-            if not _bg:
-                yield _receipt_seams.stamp(events.user_message(text, turn=turn_no, images=turn_images), _rmeta)
+            if not _bg:  # 3.6.0.37 P12b: the prompt's log seq, so Studio's row can rewind to it
+                yield _receipt_seams.stamp(events.user_message(text, turn=turn_no, images=turn_images), _rmeta,
+                                           seq=_prompt_node.get("seq"))
             yield events.status(
                 phase="thinking", model=self.model_ref.raw, turn=turn_no,
                 context_limit=self.model_profile.context_tokens,

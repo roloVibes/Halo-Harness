@@ -6,6 +6,7 @@
 // under a turn stopped from anywhere (P20) and a slash command's output lines. It reads the stream the Live panel
 // already keeps (shared/liveFeed.ts, the session's main agent) plus the turns and outputs of promptStore.ts.
 // 3.6.0.11: a prompt typed before Studio attached (the backlog's `asked` line of main) is a turn too (promptRows.ts).
+// 3.6.0.37 P12b: a prompt's row carries "Rewind to here" (RewindAsk.tsx) when the session says it can rewind.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useBorn } from "../../lib/motion/born";
 import { CopyButton, Empty } from "../../lib/ui";
@@ -18,6 +19,8 @@ import { feedRows } from "./promptRows";
 import { answer, stopBang } from "./promptSend";
 import { askLabel, BANG_STOP, BANG_STOP_TITLE, isBang, STEERING } from "./promptWords";
 import { REPLY_TITLE, ReplyText } from "./ReplyText";
+import { RewindLink } from "./RewindAsk";
+import { useRewind } from "./rewind";
 
 const MAX_ROWS = 240;
 
@@ -124,14 +127,16 @@ function Reply({ l }: { l: LiveLine }) {
   );
 }
 
-export function PromptFeed({ sid, hid }: { sid: string; hid: string }) {
+export function PromptFeed({ sid, hid, rewind = false }: { sid: string; hid: string; rewind?: boolean }) {
   const key = keyOf(hid, sid, "main");
   const lines = useLive((s) => s.lines);
   const turns = usePrompt((s) => s.turns);
   const outs = usePrompt((s) => s.outs);
   const receipts = usePrompt((s) => s.receipts);
+  const cuts = useRewind((s) => s.cuts);
   const box = useRef<HTMLDivElement>(null);
-  const rows = useMemo(() => feedRows(turns, lines, outs, sid, key, MAX_ROWS), [turns, lines, outs, sid, key]); // promptRows.ts
+  const rows = useMemo(() => feedRows(turns, lines, outs, sid, key, MAX_ROWS, cuts), [turns, lines, outs, sid, key, cuts]); // promptRows.ts
+  const last = rows.length ? rows[rows.length - 1].ts : 0;
   useEffect(() => {
     const el = box.current;
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight;
@@ -147,6 +152,7 @@ export function PromptFeed({ sid, hid }: { sid: string; hid: string }) {
                data-receipt-state={receipts[r.turn.receipt]?.state || undefined}>
             <span className="spp-you-mark mono">›</span>
             <span className="spp-you-text">{r.turn.text}</span>
+            {rewind && !r.turn.steer && r.turn.seq !== undefined && <RewindLink sid={sid} seq={r.turn.seq} from={r.ts} to={last} />}
             {r.turn.receipt && <Marks r={receipts[r.turn.receipt]} />}
             {r.turn.steer && <div className="spp-steering mono muted" data-testid="prompt-steering">{STEERING}</div>}
           </div>

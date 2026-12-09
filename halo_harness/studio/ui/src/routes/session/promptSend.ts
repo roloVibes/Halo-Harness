@@ -18,7 +18,7 @@ import { imageFields } from "./steerImage";
 // `Answered in Studio: <label>` with the label from THE table (promptWords.ts askLabel).
 import { dropSent, pushHistory, recordSent, takeSent } from "./promptDraft";
 import { addOut, loadReceipts, noteReceipt, prompt, steerAnswered, steerSent, type Receipt } from "./promptStore";
-import { answeredLine, askLabel, bangLines, routeOf, type BangAnswer } from "./promptWords";
+import { answeredLine, askLabel, bangLines, REWIND_TYPED, routeOf, type BangAnswer } from "./promptWords";
 
 type Answer = { ok?: boolean; busy?: boolean; held?: boolean; line?: string; duplicate?: boolean; receipt?: Receipt;
   result?: Record<string, unknown>; error?: string };
@@ -40,6 +40,12 @@ async function post(sid: string, body: Record<string, unknown>): Promise<{ statu
  * line (the terminal's), the box's record and the prompts Up walks keep `line` as typed (tui/app.py keeps it raw too). */
 export async function runSlash(sid: string, line: string): Promise<boolean> {
   const cmd = line.trim();
+  if (/^\/rewind(\s|$)/.test(cmd)) { // 3.6.0.37 P12b: Studio's rewind is on a prompt's row; nothing is sent
+    pushHistory(sid, line);
+    addOut(sid, cmd, [REWIND_TYPED]);
+    takeSent(line);
+    return true;
+  }
   prompt.update(() => ({ sending: true }));
   const r = await post(sid, { cmd: "slash", line: cmd });
   prompt.update(() => ({ sending: false }));

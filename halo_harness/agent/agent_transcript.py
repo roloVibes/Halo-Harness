@@ -6,7 +6,7 @@
 same small entries, so a client renders a tail and a live stream with one
 code path:
 
-    {"kind": "user",        "text", "tag"?}      a prompt, a steer note
+    {"kind": "user",        "text", "tag"?, "seq"?}  a prompt (its log seq, 3.6.0.37), a steer note
     {"kind": "text",        "text"}               what the agent wrote
     {"kind": "thinking",    "text"}               its reasoning, when the route returns any
     {"kind": "tool_call",   "id", "name", "input", "label"}
@@ -104,7 +104,7 @@ def entries_from_nodes(nodes: list, *, final: bool = False) -> list:
         if kind == "user":
             text = _content_text(node.get("content"))
             if text.strip():
-                out.append({"kind": "user", "text": _cap(text), "tag": node.get("kind"), "ts": ts})
+                out.append({"kind": "user", "text": _cap(text), "tag": node.get("kind"), "ts": ts, **_seq(node)})
         elif kind == "assistant":
             reasoning = node.get("reasoning")
             said = reasoning.get("text") or reasoning.get("content") if isinstance(reasoning, dict) else None
@@ -141,6 +141,13 @@ def entries_from_nodes(nodes: list, *, final: bool = False) -> list:
             if entry["kind"] in ("user", "tool_call", "spawn"):
                 break
     return out
+
+
+def _seq(src: dict) -> dict:
+    """3.6.0.37 P12b: a prompt's node in the log (`seq`), for Studio's "Rewind to here"; only a prompt has one (a steer,
+    a notice or a compaction's copy has a `kind`, and a live user_message carries it only for a prompt)."""
+    seq = src.get("seq")
+    return {"seq": seq} if isinstance(seq, int) and not src.get("kind") else {}
 
 
 def _policy(p) -> dict:
@@ -184,7 +191,7 @@ def entry_from_event(ev) -> Optional[dict]:
                 "is_error": bool(data.get("is_error")), "ts": ts, **_policy(data.get("policy")),
                 **_picture(data.get("content"))}
     if kind == "user_message":
-        return {"kind": "user", "text": _cap(data.get("text") or ""), "ts": ts}
+        return {"kind": "user", "text": _cap(data.get("text") or ""), "ts": ts, **_seq(data)}
     if kind in ("permission_request", "question", "plan_review"):
         return {"kind": "ask", "what": kind, "name": data.get("name"), "ts": ts}
     if kind == "error":

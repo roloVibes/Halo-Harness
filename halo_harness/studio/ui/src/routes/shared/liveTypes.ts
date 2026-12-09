@@ -32,6 +32,8 @@ export type LiveLine = {
   error?: boolean;
   /** 3.6.0.17 P2: an error line's own type from its entry (`inline_shell_denied`: a `!` command refused). */
   errType?: string;
+  /** 3.6.0.37 P12b: a prompt's node in the session's log (its transcript entry's `seq`): "Rewind to here". */
+  seq?: number;
   /** 3.3.10.0 R2: the packs' verdicts on the call, one line (`policy: deny -- fence: outside the project`). */
   policy?: string;
   ask?: string;

@@ -200,6 +200,19 @@ class ControllerHandle(_BaseHandle):
             return hook(name, args or "")
         return self.controller.run_slash(name, args or "")
 
+    can_rewind = True  # 3.6.0.37 P12b
+
+    def rewind(self, *, prompt_seq=None, step_id: str = "", what: str = "both", preview: bool = False) -> dict:
+        """3.6.0.37 P12b: the socket's `rewind` (agent/rewind_door.py): `preview` answers what would change and writes
+        nothing; else the rewind runs on the session's worker and the answer is its line."""
+        from halo_harness.agent import rewind_door
+        if preview:
+            return rewind_door.preview(self.controller, prompt_seq, step_id)
+        try:
+            return rewind_door.run(self.controller, prompt_seq, step_id, what)
+        except ValueError as e:
+            raise HandleError(str(e))
+
     def run_bang(self, command: str) -> dict:
         """3.6.0.12 BS: a `!` line over the `slash` door: `Controller.run_bang`, the one path the terminal's Enter
         takes (its rows and its ask reach every tap). A command that runs is waited on for BANG_WAIT_S, as the

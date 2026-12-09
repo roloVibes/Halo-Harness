@@ -135,7 +135,10 @@ def _run_when_heard(handle, controller, name: str, task: str, allow=None) -> Non
 
 
 def drain(controller, done: threading.Event) -> None:
-    """The TUI's drain loop without the TUI: read every event until the worker ends or `done` is set."""
+    """The TUI's drain loop without the TUI: read every event until the worker ends or `done` is set. 3.6.0.37 P12b:
+    each edit is recorded for `/rewind` as the terminal's dispatch records it (shadow_record.StepRecorder)."""
+    from halo_harness.shadow_record import StepRecorder
+    recorder = StepRecorder(controller, controller.cwd)
     while not done.is_set():
         try:
             ev = controller.events.get(timeout=DRAIN_S)
@@ -143,6 +146,7 @@ def drain(controller, done: threading.Event) -> None:
             continue
         if ev is None:  # the worker is gone
             return
+        recorder.on_event(ev)
 
 
 def run(args) -> int:

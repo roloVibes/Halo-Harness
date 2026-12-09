@@ -246,6 +246,162 @@ def test_a_bang_line_on_a_print_run_says_it_needs_a_session(ctx: Ctx):
         ctx.check(f"the sentence, got {said!r}", said == "a ! command needs a session in the terminal app or one Studio started")
 
 
+def _rw_scenario(rig):
+    """3.6.0.37 P12b's stand-in model: PROMPT-first makes made.txt "one"; PROMPT-second writes it "two" and makes
+    new.txt; after its tool results each says "<word> done"."""
+    import json
+    from tests.helpers.mock_openai import _finish
+
+    def step(handler, body):
+        msgs = (body or {}).get("messages") or []
+        asked = [i for i, m in enumerate(msgs) if m.get("role") == "user" and "PROMPT-" in json.dumps(m)]
+        last = asked[-1] if asked else 0
+        word = "second" if "PROMPT-second" in json.dumps(msgs[last]) else "first"
+        start = [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]}]
+        if any(m.get("role") == "tool" for m in msgs[last:]):
+            _finish(handler, start + [{"choices": [{"index": 0, "delta": {"content": f"{word} done"}}]},
+                                      {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}])
+            return
+        writes = [(str(rig.cwd / "made.txt"), "one\n")] if word == "first" else \
+            [(str(rig.cwd / "made.txt"), "two\n"), (str(rig.cwd / "new.txt"), "made\n")]
+        calls = [{"index": i, "id": f"call_{word}_{i}", "type": "function", "function": {
+            "name": "Write", "arguments": json.dumps({"file_path": p, "content": c})}} for i, (p, c) in enumerate(writes)]
+        _finish(handler, start + [{"choices": [{"index": 0, "delta": {"tool_calls": calls}}]},
+                                  {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}])
+    from tests.helpers.mock_openai import SCENARIOS
+    SCENARIOS["pp-rewind"] = step
+    rig.scenarios.append("pp-rewind")
+    return "or:mock/pp-rewind"
+
+
+def _rw_live(rig, *, socket: bool = True):
+    """A real Session (bypass: its Writes run) behind the real Controller, drained the way a session Studio started
+    is drained (headless_session.drain on its own thread), its control socket open."""
+    import threading
+    from halo_harness import headless_session
+    from halo_harness.remote import runtime
+    session = rig.session(_rw_scenario(rig))
+    session.permission_engine.mode = "bypassPermissions"
+    controller = rig.controller(session)
+    done = threading.Event()
+    drainer = threading.Thread(target=headless_session.drain, args=(controller, done), daemon=True)
+    drainer.start()
+    rig.controllers.insert(0, type("Stop", (), {"quit": lambda _s: (done.set(), drainer.join(5))})())
+    act = runtime.start_for_controller(controller) if socket else None
+    return session, controller, act
+
+
+def _prompt_seqs(session) -> list:
+    return [n["seq"] for n in session.log.nodes() if n.get("type") == "user" and n.get("kind") is None]
+
+
+@test
+def test_a_session_studio_started_records_its_edits_for_rewind(ctx: Ctx):
+    """3.6.0.37 P12b (F2): a session with no terminal (`halo --headless`, Studio's New session) records a `/rewind`
+    step for each edit, as the terminal's dispatch does: its drain used to read and drop every event."""
+    from halo_harness.shadow import drain_jobs
+    with SessionRig() as rig:
+        session, controller, _act = _rw_live(rig, socket=False)
+        controller.submit("PROMPT-first")
+        ctx.check("the turn ran", wait_for(lambda: session.turn_count == 1 and not session.busy, 20))
+        steps = wait_for(lambda: drain_jobs(10.0) and controller.shadow_steps(), 10) or []
+        ctx.check(f"one step for the Write, with its file, got {steps}",
+                  len(steps) == 1 and str(rig.cwd / "made.txt") in (steps[0].get("files") or []))
+        ctx.check(f"it carries the turn, got {steps[:1]}", bool(steps) and steps[0].get("turn") == 1)
+
+
+@test
+def test_rewind_from_studio_previews_then_takes_files_and_conversation_back(ctx: Ctx):
+    """3.6.0.37 P12b: the socket's `rewind` through Studio's route. A prompt's `user_message` frame carries its log
+    seq; the session row says `rewind: true`; `preview` answers what would change and writes nothing; "both" puts
+    the files back and takes the conversation back to before that prompt (the terminal's line); "files" on an earlier
+    prompt leaves the conversation; a seq that is no prompt is refused with one line."""
+    from halo_harness.agent import conversation_rewind as cr
+    from halo_harness.agent.derive import derive_request
+    from halo_harness.shadow import drain_jobs
+    with SessionRig() as rig:
+        session, controller, act = _rw_live(rig)
+        sid = act.session_id
+        reader = rig.reader(act)
+        notes, new = rig.cwd / "made.txt", rig.cwd / "new.txt"
+        for n, text in ((1, "PROMPT-first"), (2, "PROMPT-second")):
+            _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": text})
+            ctx.check(f"turn {n} ran", wait_for(lambda: session.turn_count == n and not session.busy, 20))
+        wait_for(lambda: drain_jobs(10.0) and len(controller.shadow_steps()) == 3, 10)
+        s1, s2 = (_prompt_seqs(session) + [None, None])[:2]
+        heard = [f.get("data", {}).get("seq") for f in reader.of("user_message")]
+        ctx.check(f"each prompt's user_message frame carries its seq, got {heard} for {[s1, s2]}", heard == [s1, s2])
+        rows = {r["session_id"]: r for r in _req(rig, "GET", "sessions")[1]}
+        ctx.check(f"the session's row says it can rewind, got {rows.get(sid, {}).get('rewind')}",
+                  rows.get(sid, {}).get("rewind") is True)
+        n_nodes = len(session.log.nodes())
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s2, "preview": True})
+        pv = (body or {}).get("result") or {}
+        ctx.check(f"preview: 200, nothing refused, its line and turn, got {status} {pv}", status == 200
+                  and pv.get("refused") == "" and pv.get("line") == "PROMPT-second" and pv.get("turn") == 2)
+        ctx.check(f"preview: the files it puts back and deletes, got {pv.get('files')}",
+                  (pv.get("files") or {}).get("ok") is True and (pv.get("files") or {}).get("restore") == [str(notes)]
+                  and (pv.get("files") or {}).get("delete") == [str(new)])
+        ctx.check(f"preview: the conversation can go back, got {pv.get('conversation')}",
+                  (pv.get("conversation") or {}).get("ok") is True)
+        ctx.check("preview wrote nothing", notes.read_text() == "two\n" and new.exists()
+                  and len(session.log.nodes()) == n_nodes)
+        cut = cr.entry(session, 2)["cut"]
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s2, "what": "both"})
+        res = (body or {}).get("result") or {}
+        ctx.check(f"both: done with the terminal's line, got {status} {res}", status == 200 and res.get("state") == "done"
+                  and res.get("line") == cr.done_line(2, "PROMPT-second", {"files": [str(notes)], "deleted": [str(new)]}))
+        ctx.check(f"the files are back, got {notes.read_text()!r} {new.exists()}", notes.read_text() == "one\n" and not new.exists())
+        ctx.check("the conversation is what it was before that prompt",
+                  derive_request(session.log)[1] == derive_request(session.log, upto=cut)[1])
+        ctx.check("the log ends with the rewind node", session.log.nodes()[-1].get("step_id") == "turn-2-start")
+        n_nodes = len(session.log.nodes())
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s1, "what": "files"})
+        res = (body or {}).get("result") or {}
+        ctx.check(f"files only: done, the files line with no word of the conversation, got {res}", res.get("state") == "done"
+                  and res.get("line") == cr.done_line(1, "PROMPT-first", {"files": [], "deleted": [str(notes)]}, conversation=False))
+        ctx.check(f"files only: the file turn 1 made is gone, got {notes.exists()}", not notes.exists())
+        ctx.check("files only: the conversation stays (one rewind node more)", len(session.log.nodes()) == n_nodes + 1
+                  and cr.entry(session, 1) is not None)
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": 1, "preview": True})
+        pv = (body or {}).get("result") or {}
+        ctx.check(f"a seq that is no prompt: refused with one line, got {pv}", pv.get("refused") == cr.LINE_NO_PROMPT)
+
+
+@test
+def test_rewind_from_studio_is_refused_while_a_turn_runs_and_where_there_is_no_door(ctx: Ctx):
+    """3.6.0.37 P12b: while a turn runs the preview and the rewind both answer the refusal's line (Studio's words) and
+    nothing is written; a print run's handle has no rewind (`rewind: false` in its status, the command refused)."""
+    from halo_harness.agent import conversation_rewind as cr
+    from halo_harness.remote import protocol
+    from halo_harness.remote.base import HandleError
+    from halo_harness.remote.print_handle import PrintModeHandle
+    from tests.helpers.fake_remote_session import FakeSession
+    with SessionRig() as rig:
+        session, controller, act = _live(rig)
+        sid = act.session_id
+        _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": "please ask first"})
+        ctx.check("the turn parks on its card", wait_for(lambda: "perm_1" in session._permission_waiters, 8))
+        n_nodes = len(session.log.nodes())
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": 0, "preview": True})
+        pv = (body or {}).get("result") or {}
+        ctx.check(f"preview while a turn runs: the line, got {status} {body}", pv.get("refused") == cr.IN_STUDIO[cr.LINE_TURN])
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": 0, "what": "both"})
+        res = (body or {}).get("result") or {}
+        ctx.check(f"rewind while a turn runs: refused, got {res}", res.get("state") == "refused"
+                  and res.get("line") == cr.IN_STUDIO[cr.LINE_TURN])
+        ctx.check("nothing written", len(session.log.nodes()) == n_nodes)
+        _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "answer", "kind": "permission", "request_id": "perm_1", "action": "allow"})
+        handle = PrintModeHandle(FakeSession(), rig.cwd)
+        ctx.check(f"a print run's status says rewind false, got {handle.status().get('rewind')}", handle.status().get("rewind") is False)
+        said = ""
+        try:
+            protocol.run_cmd(handle, {"cmd": "rewind", "prompt_seq": 0, "preview": True}, None)
+        except HandleError as e:
+            said = str(e)
+        ctx.check(f"a print run refuses the command, got {said!r}", said == "this session cannot rewind from Studio")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

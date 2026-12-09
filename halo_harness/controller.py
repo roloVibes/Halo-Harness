@@ -1670,12 +1670,13 @@ class Controller:
                 pass
         return result
 
-    def _turn_files(self, turn: int) -> Optional[dict]:
+    def _turn_files(self, turn: int, ent: Optional[dict] = None) -> Optional[dict]:
+        """`ent` (3.6.0.37 P12b): the turn named by its prompt (conversation_rewind.entry_for_prompt)."""
         from halo_harness.agent.conversation_rewind import entry
         store = self._shadow_store()
         if store is None:
             return None
-        ent = entry(self.session, turn)
+        ent = ent if ent is not None else entry(self.session, turn)
         result = store.rewind_since(ent["ts"]) if ent is not None else store.rewind_to_turn_start(turn)
         if result is not None:
             self._keep_shadow_cursor(store)
@@ -1708,33 +1709,44 @@ class Controller:
             step["not_kept"] = not_kept
         return step
 
-    def rewind_conversation(self, turn: int, *, files: bool = True) -> str:
+    def rewind_held(self) -> bool:
+        """3.6.0.37 P12a: a turn from Studio is held for when the running one ends (remote/prompt_queue.py)."""
+        return getattr(getattr(self, "prompt_queue", None), "held", None) is not None
+
+    def rewind_conversation(self, turn: int = 0, *, files: bool = True, prompt_seq=None, conversation: bool = True,
+                            said=None) -> str:
         """3.6.0.37 P12a: `/rewind turn N`'s "Files and conversation" (`files=True`) and "Conversation only". ""
         when queued for the session's worker (it runs between turns, as a resume does, and ends with a replay and
-        the line), else the one line saying why not (agent/conversation_rewind.py `live_refusal`)."""
+        the line), else the one line saying why not (agent/conversation_rewind.py `live_refusal`). P12b (Studio's
+        door, agent/rewind_door.py): `prompt_seq` names the turn by its prompt, `conversation=False` is files only
+        (no replay), `said(line, done)` hears the worker's line or its refusal."""
         from halo_harness.agent import conversation_rewind as cr
 
-        def _held() -> bool:
-            return getattr(getattr(self, "prompt_queue", None), "held", None) is not None
-
-        line = cr.live_refusal(self.session, held=_held())
-        if not line and cr.entry(self.session, turn) is None:
-            line = cr.LINE_GONE.format(turn=turn)
+        line = cr.live_refusal(self.session, held=self.rewind_held())
+        ent = cr.entry_for_prompt(self.session, prompt_seq) if prompt_seq is not None else cr.entry(self.session, turn)
+        if not line and ent is None:
+            line = cr.LINE_NO_PROMPT if prompt_seq is not None else cr.LINE_GONE.format(turn=turn)
         if line:
             return line
 
-        def _files() -> dict:
+        def _files(ent: dict) -> dict:
             from halo_harness.shadow import drain_jobs
             drain_jobs(5.0)  # finding 69: let queued snapshots land before restoring
-            return self._turn_files(turn) or {"files": [], "deleted": []}
+            return self._turn_files(turn, ent) or {"files": [], "deleted": []}
 
         def _on_done(ent: dict, files_result) -> None:
-            self.replay_messages = _messages_from_nodes(self.session.log.nodes(upto=ent["cut"]))
-            self.events.put(events.replay(self.replay_messages, switched=True))
-            self.events.put(events.system_note(cr.done_line(turn, ent["line"], files_result)))
+            if conversation:
+                self.replay_messages = _messages_from_nodes(self.session.log.nodes(upto=ent["cut"]))
+                self.events.put(events.replay(self.replay_messages, switched=True))
+            done = cr.done_line(ent.get("turn", turn), ent["line"], files_result, conversation=conversation)
+            self.events.put(events.system_note(done))
+            if callable(said):
+                said(done, True)
 
-        self.commands.put(events.Command("run_rewind", {"turn": int(turn), "files": _files if files else None,
-                                                        "held": _held, "on_done": _on_done}))
+        self.commands.put(events.Command("run_rewind", {
+            "turn": int(turn), "prompt_seq": prompt_seq, "files": _files if files else None,
+            "conversation": conversation, "held": self.rewind_held, "on_done": _on_done,
+            "on_refused": (lambda ln: said(ln, False)) if callable(said) else None}))
         return ""
 
     def _shadow_store(self):

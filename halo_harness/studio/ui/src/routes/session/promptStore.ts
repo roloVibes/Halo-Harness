@@ -18,7 +18,8 @@ import { enterSession } from "./store";
 
 export type Receipt = { id: string; client_id: string; kind: string; state: string; reason?: string; turn?: number; at: number; sent_at?: number };
 // 3.6.0.2 P22: `steer` marks a steer's row (the muted steering line under it)
-export type Turn = { n: number; sid: string; ts: number; text: string; via: string; receipt: string; turn: number; steer?: boolean };
+// 3.6.0.37 P12b: `seq` is a prompt's node in the session's log (its `user_message` frame carries it): "Rewind to here"
+export type Turn = { n: number; sid: string; ts: number; text: string; via: string; receipt: string; turn: number; steer?: boolean; seq?: number };
 // 3.6.0.2 P20: `note` is a muted line of its own (`Interrupted.`), with no command above it
 export type Out = { n: number; sid: string; ts: number; line: string; lines: string[]; error?: boolean; note?: boolean };
 export type SlashRow = { name: string; group: string; help: string; args: string; source: string };
@@ -56,7 +57,8 @@ function onUser(f: FeedFrame): void {
   if (!mainFrame(f)) return;
   const d = (f.data || {}) as Record<string, unknown>;
   const turn: Turn = { n: nextN(), sid: String(f.session_id), ts: Number(f.ts) || Date.now() / 1000, text: String(d.text || ""),
-                       via: String(d.via || ""), receipt: String(d.receipt || ""), turn: Number(f.turn) || 0 };
+                       via: String(d.via || ""), receipt: String(d.receipt || ""), turn: Number(f.turn) || 0,
+                       ...(typeof d.seq === "number" ? { seq: d.seq } : {}) };
   soon(turn.sid);
   if (steering(turn.sid).includes(turn.text)) return void (turn.receipt && steerReceipt(turn.sid, turn.text, turn.receipt)); // P22: the apply-time copy
   prompt.update((s) => ({ turns: [...s.turns, turn].slice(-MAX_TURNS) }));
@@ -180,6 +182,10 @@ export function slashMatches(rows: SlashRow[] | undefined, draft: string, max = 
   const inside = want ? rows.filter((r) => !r.name.toLowerCase().startsWith(want) && r.name.toLowerCase().includes(want)) : [];
   return [...starts, ...inside].slice(0, max);
 }
+
+/** 3.6.0.37 P12b: a muted line of its own in the feed (a rewind's line). */
+export const addNote = (sid: string, line: string): void =>
+  prompt.update((s) => ({ outs: [...s.outs, { n: nextN(), sid, ts: Date.now() / 1000, line: "", lines: [line], note: true }].slice(-MAX_TURNS) }));
 
 export function addOut(sid: string, line: string, lines: string[], error = false): void {
   const out: Out = { n: nextN(), sid, ts: Date.now() / 1000, line, lines, ...(error ? { error } : {}) };

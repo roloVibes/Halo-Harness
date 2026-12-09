@@ -38,9 +38,12 @@ STATUS_TIMEOUT_S = 1.0
 STATUS_WAIT_S = 1.5
 STATUS_TTL_S = 2.0
 COMMAND_TIMEOUT_S = 5.0
+REWIND_TIMEOUT_S = 25.0  # 3.6.0.37 P12b: the socket waits for the worker's line (agent/rewind_door.py WAIT_S)
+REWIND_FIELDS = ("prompt_seq", "step_id", "what", "preview")
 COMMANDS = ("answer", "interrupt", "steer", "submit", "shutdown", "pause", "resume", "note",  # note: 3.0.5.0 R4
             "screenshot",  # 3.3.6.0 R6: a capture for the next steer (studio/session_eyes_api.py)
-            "slash", "tail")  # 3.3.11.0 R1: the Prompt panel (studio/sessions_prompt_api.py)
+            "slash", "tail",  # 3.3.11.0 R1: the Prompt panel (studio/sessions_prompt_api.py)
+            "rewind")  # 3.6.0.37 P12b: a prompt row's "Rewind to here" (agent/rewind_door.py)
 CONTROL_COMMANDS = ("shutdown", "pause", "resume")  # 3.0.5.0: sent with via = Studio (3.6.0.2 P18: no name)
 ANSWER_FIELDS = ("kind", "request_id", "action", "instruction", "scope", "message", "rule", "answer", "approved",
                  "feedback", "mode_after")
@@ -116,7 +119,8 @@ def list_sessions(req):
         from halo_harness.remote.registry import public_entry
         row = public_entry(e)
         row.update(status=_state(data), busy=bool((data or {}).get("busy")), pending=(data or {}).get("pending"),
-                   model=(data or {}).get("model"), agents=(data or {}).get("agents"), status_age_s=age)
+                   model=(data or {}).get("model"), agents=(data or {}).get("agents"), status_age_s=age,
+                   rewind=(data or {}).get("rewind") is True)  # 3.6.0.37 P12b: a prompt row's "Rewind to here"
         rows.append(row)
     return 200, rows
 
@@ -152,6 +156,8 @@ def post_command(req):
         if status != 200:
             return status, image
         fields = {"text": str(req.body.get("text") or ""), **image}
+    elif cmd == "rewind":  # 3.6.0.37 P12b
+        fields = {k: req.body[k] for k in REWIND_FIELDS if k in req.body}
     elif cmd == "note":  # 3.0.5.0 R4: Fleet's Message, a line the owner reads (remote/protocol.py `_message`)
         from halo_harness.studio.live_agents_api import caller
         fields = {"name": "fleet.message", "text": str(req.body.get("text") or ""), **caller()}  # P18: via, no name
@@ -171,7 +177,7 @@ def post_command(req):
             pass
     client = None
     try:
-        client = _client(entry, COMMAND_TIMEOUT_S)
+        client = _client(entry, REWIND_TIMEOUT_S if cmd == "rewind" else COMMAND_TIMEOUT_S)
         resp = client.call(cmd, **fields)
     except Exception as e:  # refused, closed, timed out
         return 502, {"error": f"session {sid}: {type(e).__name__}: {e}"}
