@@ -141,8 +141,9 @@ read as that card's keys.
   feedback first); with a suggested rule on the card, `5` allow once and
   always ask (writes an ask rule to `.claude/settings.local.json`; a helper
   already running keeps the rules it started with). While it has the focus the status bar shows "permission
-  needed: 1 yes · 2 session · 3 always · 4 no"; while it waits, "permission
-  needed · Tab goes to it".
+  needed: 1 yes · 2 session · 3 always · 4 no" (ending "· 5 ask", and the
+  box reading "1-5 answers the request above", when the card has a
+  suggested rule); while it waits, "permission needed · Tab goes to it".
 - **QuestionCard**: an option list per question (arrow keys + `Enter`, or
   click); `Tab` moves to the next question when more than one was asked;
   `Esc` dismisses without answering; selecting "Other..." borrows the prompt input for a free-text answer.

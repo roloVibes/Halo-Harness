@@ -479,7 +479,8 @@ nothing, or only ever show up as a "↳ steering…" note -- check the status
 bar first: a **"permission needed: 1 yes · 2 session · 3 always · 4 no"**
 tag in the warning color means a `PermissionCard` is pending somewhere in
 the transcript (possibly scrolled out of view before 1.0.1's auto-scroll
-fix landed on your version). Press `1`-`4` to answer it, or just type why
+fix landed on your version; the tag ends "· 5 ask" when the card has a
+suggested rule). Press `1`-`4` (or `5`) to answer it, or just type why
 not and press Enter -- 1.0.1 makes free text answer a pending permission/
 plan/question card directly (deny-with-feedback for a permission ask, keep-
 planning for a plan card, "Other" for a question), rather than silently

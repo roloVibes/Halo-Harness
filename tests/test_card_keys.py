@@ -33,8 +33,10 @@ WAIT_PERMISSION_SHORT = "⏸ Permission waits · Tab goes to it"
 HELD_PLACEHOLDER = "Tab: go to the waiting card · Enter: send a message"
 HELD_PLACEHOLDER_SHORT = "Tab: go to the waiting card"
 PERMISSION_PLACEHOLDER = "1-4 answers the request above"
+PERMISSION_PLACEHOLDER_FIVE = "1-5 answers the request above"  # 3.6.0.37 P14: a card with a suggested rule
 TAG_WAITING = "permission needed · Tab goes to it"
 TAG_KEYS = "permission needed: 1 yes · 2 session · 3 always · 4 no"
+TAG_KEYS_FIVE = TAG_KEYS + " · 5 ask"  # 3.6.0.37 P14: a card with a suggested rule
 
 
 # ---- helpers ------------------------------------------------------------------------------------------------------
@@ -191,10 +193,10 @@ def test_n20_the_box_placeholder_never_asks_for_words_and_follows_the_card(ctx: 
         card = app.pending_card
         ctx.check(f"the card took the focus from the idle box, got {type(app.focused).__name__}", _in(card, app.focused))
         ctx.check(f"the placeholder names the keys only, got {app.prompt_input.placeholder!r}",
-                  app.prompt_input.placeholder == PERMISSION_PLACEHOLDER)
+                  app.prompt_input.placeholder == PERMISSION_PLACEHOLDER_FIVE)
         app._refresh_tip_placeholder()  # a Studio note or the idle tip rotation refreshes the placeholder
         ctx.check(f"a tip refresh keeps it, got {app.prompt_input.placeholder!r}",
-                  app.prompt_input.placeholder == PERMISSION_PLACEHOLDER)
+                  app.prompt_input.placeholder == PERMISSION_PLACEHOLDER_FIVE)
         clock.step(1.0)
         await pilot.press("tab")
         await pilot.pause(0.1)
@@ -218,7 +220,8 @@ def test_n20_the_box_placeholder_never_asks_for_words_and_follows_the_card(ctx: 
         await pilot.pause(0.2)
         ctx.check(f"Tab, 1 allowed once, got {_answers(fake)}", _answers(fake) == [("req-1", "allow", None)])
         ctx.check(f"no card: the placeholder is no card's, got {app.prompt_input.placeholder!r}",
-                  app.prompt_input.placeholder not in (PERMISSION_PLACEHOLDER, HELD_PLACEHOLDER, HELD_PLACEHOLDER_SHORT))
+                  app.prompt_input.placeholder not in (PERMISSION_PLACEHOLDER, PERMISSION_PLACEHOLDER_FIVE, HELD_PLACEHOLDER,
+                                                       HELD_PLACEHOLDER_SHORT))
     _run(walk)
 
 
@@ -360,9 +363,15 @@ def test_p14_five_allows_once_and_saves_an_ask_rule_only_with_a_suggested_rule(c
         ctx.check(f"the four answers' line, then the fifth on its own, got {lines[-2:]!r}",
                   lines[-2:] == [four, "  [5] Yes, but always ask"])
         ctx.check(f"every line fits 80 columns, got {[len(x) for x in lines]}", all(len(x) <= 78 for x in lines))
+        ctx.check(f"the box's hint names five answers, got {app.prompt_input.placeholder!r}",
+                  app.prompt_input.placeholder == PERMISSION_PLACEHOLDER_FIVE)
+        ctx.check(f"the status tag names five answers, got {_status(app)!r}", TAG_KEYS_FIVE in _status(app))
+        summary = card.summary
         clock.step(1.0)
         await pilot.press("5")
         await pilot.pause(0.2)
+        ctx.check(f"the decision line, got {card.decision_line!r}",
+                  summary and card.decision_line == f"✓ allowed once, always ask {summary}")
         ctx.check(f"this call allowed once, no allow rule, got {fake.permission_replies}",
                   _answers(fake) == [("req-1", "allow", None)])
         ctx.check(f"the rule saved as an ask rule, got {fake.added_rules}",
@@ -376,6 +385,10 @@ def test_p14_five_allows_once_and_saves_an_ask_rule_only_with_a_suggested_rule(c
             "command": "rm -rf build"}, "reason": "", "suggested_rule": None}, turn=1))
         lines = str(app.pending_card.render()).splitlines()
         ctx.check(f"no fifth answer, got {lines[-1]!r}", lines[-1] == four)
+        ctx.check(f"the box's hint names four, byte for byte, got {app.prompt_input.placeholder!r}",
+                  app.prompt_input.placeholder == PERMISSION_PLACEHOLDER)
+        ctx.check(f"the status tag names four, byte for byte, got {_status(app)!r}",
+                  TAG_KEYS in _status(app) and TAG_KEYS_FIVE not in _status(app) and "5 ask" not in _status(app))
         clock.step(1.0)
         await pilot.press("5")
         await pilot.pause(0.2)
@@ -405,7 +418,7 @@ def test_n4_tab_turns_to_the_card_and_back(ctx: Ctx):
         await pilot.pause(0.05)
         ctx.check("Tab focuses the card", _in(app.pending_card, app.focused))
         ctx.check(f"the line goes, got {_line(app)!r}", _line(app) == "")
-        ctx.check(f"the key list is back on the tag, got {_status(app)!r}", TAG_KEYS in _status(app))
+        ctx.check(f"the key list is back on the tag, got {_status(app)!r}", TAG_KEYS_FIVE in _status(app))
         await pilot.press("1")
         await pilot.pause(0.2)
         ctx.check(f"`1` allows once, got {fake.permission_replies}",

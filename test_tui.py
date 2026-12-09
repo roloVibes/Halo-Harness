@@ -674,8 +674,9 @@ def test_status_bar_and_placeholder_while_permission_card_pending(ctx: Ctx):
             rendered = str(app.status_bar.render())
             ctx.check(f"status bar shows the permission-needed tag, got {rendered!r}",
                       "permission needed" in rendered)
-            ctx.check(f"placeholder invites 1-4 or free text, got {app.prompt_input.placeholder!r}",
-                      "1-4" in app.prompt_input.placeholder)
+            # 3.6.0.37 P14: this card has a suggested rule, so it draws a fifth answer and its hint names five
+            ctx.check(f"placeholder names the card's answers 1-5, got {app.prompt_input.placeholder!r}",
+                      "1-5" in app.prompt_input.placeholder)
             await pilot.press("1")
             await pilot.pause(0.05)
             ctx.check("tag clears once answered", "permission needed" not in str(app.status_bar.render()))

@@ -149,13 +149,13 @@ def hold(app, card) -> None:
 def placeholder(app) -> "str | None":
     """The box's placeholder a shown card asks for (K20), or None: the held one, picked from the box's width now, or a
     taken permission card's keys. A borrow sets its own, so None during one."""
-    from halo_harness.tui.widgets.cards import PERMISSION_PLACEHOLDER, PermissionCard, held_placeholder
+    from halo_harness.tui.widgets.cards import PermissionCard, held_placeholder, permission_placeholder
     card = getattr(app, "pending_card", None)
     if card is None or getattr(app, "_borrowing_card", None) is not None or getattr(card, "done", False):
         return None
     if card is app._held_card:
         return held_placeholder(app.prompt_input.size.width or 80)
-    return PERMISSION_PLACEHOLDER if isinstance(card, PermissionCard) else None
+    return permission_placeholder(card) if isinstance(card, PermissionCard) else None
 
 
 def refresh(app) -> None:
@@ -173,7 +173,7 @@ def refresh(app) -> None:
         line.hide()
     from halo_harness.tui.widgets.cards import PermissionCard
     if isinstance(card, PermissionCard) and not getattr(card, "done", False):
-        app.status_bar.set_pending_permission(True, waiting=waiting_now)
+        app.status_bar.set_pending_permission(True, waiting=waiting_now, five=bool(card.suggested_rule))
 
 
 def on_base_focus(app, new) -> None:

@@ -929,6 +929,12 @@ HELD_PLACEHOLDER = "Tab: go to the waiting card · Enter: send a message"
 HELD_PLACEHOLDER_SHORT = "Tab: go to the waiting card"
 # The box's placeholder while a permission card has the focus: its keys only (F-C: words in the box never answer it).
 PERMISSION_PLACEHOLDER = "1-4 answers the request above"
+PERMISSION_PLACEHOLDER_FIVE = "1-5 answers the request above"  # 3.6.0.37 P14: the card draws `[5]` (a suggested rule)
+
+
+def permission_placeholder(card) -> str:
+    """The permission card's placeholder: five answers only when it draws the fifth (a suggested rule)."""
+    return PERMISSION_PLACEHOLDER_FIVE if getattr(card, "suggested_rule", None) else PERMISSION_PLACEHOLDER
 # 3.6.0.2 P5 batch 5 (K9-K11, J1 M6): the lines in the same slot above the box, whole at 80 columns, short under it.
 SET_ASIDE_LINE = "Your text is set aside; it comes back after this answer."
 SET_ASIDE_LINE_SHORT = "Text set aside until this answer."

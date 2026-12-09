@@ -2059,10 +2059,10 @@ class BridgeApp(App):
         # user presses "4" and borrows the input for deny feedback -- a
         # pending permission ask must be impossible to miss even if the
         # auto-scroll fix (item 16) still somehow leaves it out of view.
-        from halo_harness.tui.widgets.cards import PERMISSION_PLACEHOLDER, PermissionCard
+        from halo_harness.tui.widgets.cards import PermissionCard, permission_placeholder
         if isinstance(card, PermissionCard):
-            self.prompt_input.placeholder = PERMISSION_PLACEHOLDER
-            self.status_bar.set_pending_permission(True)
+            self.prompt_input.placeholder = permission_placeholder(card)
+            self.status_bar.set_pending_permission(True, five=bool(card.suggested_rule))
         self._refresh_needs_you_tag()
 
     def _refresh_needs_you_tag(self) -> None:
