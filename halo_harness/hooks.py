@@ -1089,27 +1089,33 @@ class HookRunner:
     def run(self, event: str, payload: dict, *, matched: Optional[str] = None,
             tool_name: Optional[str] = None, tool_input: Optional[dict] = None, tool=None,
             abort=None) -> HookOutcome:
-        self._last_pairs = []  # 3.6.0.37 P15: each blocking hook with its own outcome, for run_stop's ready-hook limit
+        return self._run_pairs(event, payload, matched=matched, tool_name=tool_name, tool_input=tool_input,
+                               tool=tool, abort=abort)[0]
+
+    def _run_pairs(self, event: str, payload: dict, *, matched: Optional[str] = None,
+                   tool_name: Optional[str] = None, tool_input: Optional[dict] = None, tool=None,
+                   abort=None) -> "tuple[HookOutcome, list]":
+        """`run`, and each blocking hook with its own outcome (3.6.0.37 P15: run_stop's ready-hook limit reads them
+        from this call's own result, never from a value another thread's `run` could replace)."""
         if not self.enabled:
-            return HookOutcome()
+            return HookOutcome(), []
         hooks = self.matched_hooks(event, matched=matched, tool_name=tool_name, tool_input=tool_input, tool=tool)
         if not hooks:
-            return HookOutcome()
+            return HookOutcome(), []
         blocking = [h for h in hooks if not h.run_async]
         for h in hooks:
             if h.run_async:
                 threading.Thread(target=self._run_one, args=(event, h, payload), kwargs={"abort": abort},
                                   daemon=True).start()
         if not blocking:
-            return HookOutcome()
+            return HookOutcome(), []
         if len(blocking) == 1:
             outcomes = [self._run_one(event, blocking[0], payload, abort=abort)]
         else:
             with ThreadPoolExecutor(max_workers=min(8, len(blocking))) as pool:
                 futures = [pool.submit(self._run_one, event, h, payload, abort=abort) for h in blocking]
                 outcomes = [f.result() for f in futures]
-        self._last_pairs = list(zip(blocking, outcomes))
-        return combine_outcomes(outcomes)
+        return combine_outcomes(outcomes), list(zip(blocking, outcomes))
 
     def run_stop(self, event: str, *, last_assistant_message: str = "", prompt_id: Optional[str] = None,
                  abort=None) -> HookOutcome:
@@ -1126,10 +1132,10 @@ class HookRunner:
             "stop_hook_active": self.stop_block_count > 0,
             "last_assistant_message": last_assistant_message,
         })
-        outcome = self.run(event, payload, abort=abort)
+        outcome, pairs = self._run_pairs(event, payload, abort=abort)
         if event == "Stop":  # 3.6.0.37 P15: the ready tests hook's own limit (ready_hooks.TESTS_SENT_BACK_MAX)
             from halo_harness.ready_hooks import cap_tests_stop
-            outcome = cap_tests_stop(self, self._last_pairs, prompt_id, outcome)
+            outcome = cap_tests_stop(self, pairs, prompt_id, outcome)
         cap = _env_positive_int("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", STOP_HOOK_BLOCK_CAP_DEFAULT)
         if outcome.blocked:
             self.stop_block_count += 1

@@ -445,6 +445,45 @@ def test_p15_failing_tests_go_back_at_most_twice_in_a_row_then_the_turn_ends(ctx
 
 
 @test
+def test_p15_the_promise_nudge_does_not_open_two_more_sent_back_failures_in_the_same_turn(ctx: Ctx):
+    """judge F4: after the third failure the turn is released; a reply that promised work then gets the promise nudge,
+    one more model call in the SAME turn. Its stop runs the tests again, and that failure must not go back to the
+    model: within one turn at most TESTS_SENT_BACK_MAX go back in all (only a new turn or a pass resets the count)."""
+    from halo_harness import ready_hooks as R
+
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+    calls = {"n": 0}
+    SCENARIOS["p15-tests-nudge"] = lambda h, body: (calls.__setitem__("n", calls["n"] + 1), _finish(h, [
+        {"choices": [{"index": 0, "delta": {"role": "assistant"}}]},
+        {"choices": [{"index": 0, "delta": {"content": f"Step {calls['n']} is done. Now I'll fix the rest."}}]},
+        {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+    ]))
+    try:
+        script = Path(tempfile.mkdtemp(prefix="p15-nudge-")) / "always_fails.py"
+        script.write_text("import sys\nprint('1 failed')\nsys.exit(1)\n", encoding="utf-8")
+        cmd = f'"{sys.executable}" "{script}"'
+        session = _new_session(fh, mock, model="or:mock/p15-tests-nudge",
+                               hook_runner=_hook_runner(fh, hooks_by_event=R.hook_defs(format_cmd=None, tests_cmd=cmd)))
+        evs = list(session.turn("fix it"))
+        kinds = [e.kind for e in evs]
+        sent_back = [e for e in evs if e.kind == "user_message"
+                     and str(e.data.get("text", "")).startswith("Halo ran the test command")]
+        notes = [e.data.get("text") for e in evs if e.kind == "notification"]
+        ctx.check(f"the nudge ran (one more call in the same turn), got kinds {sorted(set(kinds))}",
+                  "turn_marker" in kinds)
+        ctx.check(f"in all, the failure went back {R.TESTS_SENT_BACK_MAX} times in the turn, got {len(sent_back)}",
+                  len(sent_back) == R.TESTS_SENT_BACK_MAX)
+        ctx.check(f"the model was called {R.TESTS_SENT_BACK_MAX + 2} times (2 sent back, the released stop, the "
+                  f"nudge's call), got {calls['n']}", calls["n"] == R.TESTS_SENT_BACK_MAX + 2)
+        ctx.check(f"the person is told it still fails at each released stop, got {notes}",
+                  notes.count(f"tests before a stop: `{cmd}` exited 1, still failing after 2 tries") == 2)
+        ctx.check("the turn ended once", kinds.count("turn_done") == 1)
+    finally:
+        mock.stop()
+
+
+@test
 def test_h5c_f12_esc_during_a_slow_stop_hook_ends_the_turn_interrupted_within_1s(ctx: Ctx):
     """H5c finding 12: `run_stop` had NO `abort` parameter at all -- Esc
     during a slow Stop command hook (up to the default 600s timeout) did

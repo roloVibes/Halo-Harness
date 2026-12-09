@@ -13,7 +13,7 @@ time limit and reads at most OUTPUT_CAP bytes of what it printed.
 
 What a model is sent (and nothing else): FORMAT_NOTE when the formatter changed the file (at most FORMAT_NOTE_CAP
 characters, appended to the edit's result); the failing tests' text (at most TESTS_REASON_CAP characters, as the
-Stop hook's continuation), at most TESTS_SENT_BACK_MAX times in a row in one turn. Every other line is the person's.
+Stop hook's continuation), at most TESTS_SENT_BACK_MAX times in one turn. Every other line is the person's.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ RUNNER_MARGIN_S = 5            # the hook runner's own limit sits this far above
 OUTPUT_CAP = 64 * 1024         # bytes of the command's output read back (its last ones)
 FORMAT_NOTE_CAP = 300          # the format line to the model
 TESTS_REASON_CAP = 1800        # the failing tests' text to the model (under hooks.REASON_CAP, so never cut there)
-TESTS_SENT_BACK_MAX = 2        # failures sent back in a row in one turn; the next one ends the turn
+TESTS_SENT_BACK_MAX = 2        # failures sent back in one turn (a pass resets); the next one ends the turn
 COMMAND_SHOWN_CAP = 200        # a command quoted in a line is cut to this
 
 FORMAT_SOURCE = "halo:format_after_edit"
@@ -124,8 +124,9 @@ def running_line(runner) -> Optional[str]:
 
 def cap_tests_stop(runner, pairs: list, prompt_id, outcome):
     """The ready tests hook's own limit, on `HookRunner.run_stop`'s combined `outcome` (`pairs` = each hook and its
-    own outcome): failures sent back in a row in one turn are counted; past TESTS_SENT_BACK_MAX the tests hook's
-    block is dropped (any other hook still decides for itself) and the person gets one line."""
+    own outcome): failures sent back in one turn (`prompt_id`) are counted, and only a new turn or a pass resets the
+    count; past TESTS_SENT_BACK_MAX in that turn the tests hook's block is dropped (any other hook still decides for
+    itself) and the person gets one line, also at a later stop of the same turn (the promise nudge's, judge F4)."""
     if getattr(runner, "_ready_turn", None) != prompt_id:
         runner._ready_turn, runner._ready_failures = prompt_id, 0
     mine = [(h, o) for h, o in pairs if h.source == TESTS_SOURCE]
@@ -135,7 +136,6 @@ def cap_tests_stop(runner, pairs: list, prompt_id, outcome):
     runner._ready_failures = getattr(runner, "_ready_failures", 0) + 1
     if runner._ready_failures <= TESTS_SENT_BACK_MAX:
         return outcome
-    runner._ready_failures = 0
     hook, own = mine[0]
     code = (own.raw_json or {}).get(EXIT_KEY, "?")
     rest = combine_outcomes([o for h, o in pairs if h.source != TESTS_SOURCE])
