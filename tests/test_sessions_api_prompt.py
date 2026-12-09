@@ -297,6 +297,18 @@ def _prompt_seqs(session) -> list:
     return [n["seq"] for n in session.log.nodes() if n.get("type") == "user" and n.get("kind") is None]
 
 
+def _turn_over(session, n: int, timeout: float = 20.0) -> bool:
+    """Turn `n` ran to its END: the session is not busy and its log holds that turn's timeline node, the last thing
+    `Session.turn` writes. `turn_count == n and not busy` is not that: the count rises at the turn's START, a config
+    read before `busy` is set (agent/loop.py `_turn_inner`), so the pair is also true for a moment while the turn
+    begins, and a prompt sent then steers that turn instead of starting the next. 3.6.0.37's first run on a hosted
+    macOS runner failed "turn 2 ran" after the wait's whole 20 s; the test below holds that moment open."""
+    def over():
+        return session.turn_count == n and not session.busy and any(
+            x.get("type") == "meta" and (x.get("timeline") or {}).get("turn") == n for x in session.log.nodes())
+    return bool(wait_for(over, timeout))
+
+
 @test
 def test_a_session_studio_started_records_its_edits_for_rewind(ctx: Ctx):
     """3.6.0.37 P12b (F2): a session with no terminal (`halo --headless`, Studio's New session) records a `/rewind`
@@ -305,11 +317,38 @@ def test_a_session_studio_started_records_its_edits_for_rewind(ctx: Ctx):
     with SessionRig() as rig:
         session, controller, _act = _rw_live(rig, socket=False)
         controller.submit("PROMPT-first")
-        ctx.check("the turn ran", wait_for(lambda: session.turn_count == 1 and not session.busy, 20))
+        ctx.check("the turn ran", _turn_over(session, 1))
         steps = wait_for(lambda: drain_jobs(10.0) and controller.shadow_steps(), 10) or []
         ctx.check(f"one step for the Write, with its file, got {steps}",
                   len(steps) == 1 and str(rig.cwd / "made.txt") in (steps[0].get("files") or []))
         ctx.check(f"it carries the turn, got {steps[:1]}", bool(steps) and steps[0].get("turn") == 1)
+
+
+@test
+def test_a_turns_start_is_not_taken_for_its_end(ctx: Ctx):
+    """The wait these tests use (`_turn_over`). A turn's start is held open here, where its count has risen and `busy`
+    is not yet set: the pair `turn_count == n and not busy` says the turn is over, the wait does not; let go, the turn
+    runs and the wait says so at its end."""
+    import threading
+    with SessionRig() as rig:
+        session, controller, _act = _rw_live(rig, socket=False, model="or:mock/small")
+        at_start, go = threading.Event(), threading.Event()
+        set_busy = session._busy.set
+
+        def held():  # the turn's own `_busy.set()`: the count is risen, busy is not set until `go`
+            at_start.set()
+            go.wait(30)
+            set_busy()
+        session._busy.set = held
+        try:
+            controller.submit("hello")
+            ctx.check("the turn reached its start", at_start.wait(20))
+            ctx.check(f"there the count is 1 and busy is not set, got {session.turn_count} {session.busy}",
+                      session.turn_count == 1 and not session.busy)
+            ctx.check("the wait does not take that for the turn's end", not _turn_over(session, 1, 0.4))
+        finally:
+            go.set()
+        ctx.check("let go, the turn runs to its end and the wait says so", _turn_over(session, 1))
 
 
 @test
@@ -327,8 +366,9 @@ def test_rewind_from_studio_previews_then_takes_files_and_conversation_back(ctx:
         reader = rig.reader(act)
         notes, new = rig.cwd / "made.txt", rig.cwd / "new.txt"
         for n, text in ((1, "PROMPT-first"), (2, "PROMPT-second")):
-            _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": text})
-            ctx.check(f"turn {n} ran", wait_for(lambda: session.turn_count == n and not session.busy, 20))
+            _st, sent = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": text})
+            ctx.check(f"turn {n} ran, a turn of its own; the submit answered {(sent or {}).get('result')}, "
+                      f"the count is {session.turn_count}", _turn_over(session, n))
         wait_for(lambda: drain_jobs(10.0) and len(controller.shadow_steps()) == 3, 10)
         s1, s2 = (_prompt_seqs(session) + [None, None])[:2]
         heard = [f.get("data", {}).get("seq") for f in reader.of("user_message")]
@@ -395,11 +435,12 @@ def test_a_rewind_from_studio_leaves_a_file_no_undone_step_touched(ctx: Ctx):
         sid = act.session_id
         made, other = rig.cwd / "made.txt", rig.cwd / "other.txt"
         _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": "PROMPT-first"})
-        ctx.check("turn 1 ran", wait_for(lambda: session.turn_count == 1 and not session.busy, 20))
+        ctx.check("turn 1 ran", _turn_over(session, 1))
         wait_for(lambda: drain_jobs(10.0) and len(controller.shadow_steps()) == 1, 10)
         made.write_text("by hand\n")
-        _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": "PROMPT-third"})
-        ctx.check("turn 2 ran", wait_for(lambda: session.turn_count == 2 and not session.busy, 20))
+        _st, sent = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": "PROMPT-third"})
+        ctx.check(f"turn 2 ran, a turn of its own; the submit answered {(sent or {}).get('result')}, "
+                  f"the count is {session.turn_count}", _turn_over(session, 2))
         wait_for(lambda: drain_jobs(10.0) and len(controller.shadow_steps()) == 2, 10)
         s2 = (_prompt_seqs(session) + [None, None])[1]
         _status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s2, "preview": True})
@@ -423,7 +464,7 @@ def test_rewind_preview_on_a_session_with_no_file_history_leaves_its_state_folde
     with SessionRig() as rig:
         session, controller, _act = _rw_live(rig, socket=False, model="or:mock/small")
         controller.submit("hello")
-        ctx.check("the turn ran", wait_for(lambda: session.turn_count == 1 and not session.busy, 20))
+        ctx.check("the turn ran", _turn_over(session, 1))
         drain_jobs(10.0)
         root = Path(session.log.dir)
         seen = sorted(str(p.relative_to(root)) for p in root.rglob("*"))
