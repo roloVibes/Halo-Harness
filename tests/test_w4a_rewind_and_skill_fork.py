@@ -213,6 +213,51 @@ def test_bash_shadow_puts_back_a_tracked_clean_file_from_git(ctx: Ctx):
 
 
 @test
+def test_bash_shadow_keeps_no_before_on_a_git_error_or_timeout_and_still_records(ctx: Ctx):
+    """3.6.0.37 P1 (Q4): git's answer for a clean tracked file's "before" failing (an error, or past
+    `_BEFORE_TIMEOUT_S`) keeps no before: the Bash step is still recorded, nothing raises, git was given the limit."""
+    from types import SimpleNamespace
+    from halo_harness import shadow
+    from halo_harness.tui.dispatch import _maybe_record_bash_shadow_step
+    real_run, limits = shadow.subprocess.run, []
+    for how in ("error", "timeout"):
+        def fake_run(args, *a, **kw):
+            if "cat-file" not in args:
+                return real_run(args, *a, **kw)
+            limits.append(kw.get("timeout"))
+            if how == "timeout":
+                raise subprocess.TimeoutExpired(args, kw.get("timeout"))
+            return subprocess.CompletedProcess(args, 128, "", "fatal: bad object")
+        repo = _git_repo_with_one_commit(f"p1-bashgit-{how}-")
+        app = SimpleNamespace(cwd=repo, controller=SimpleNamespace(shadow_dir=Path(tempfile.mkdtemp(prefix="p1-st-"))))
+        before = shadow.git_status_dirty_paths(repo)
+        (repo / "tracked.txt").write_bytes(b"changed by the command\n")
+        shadow.subprocess.run = fake_run
+        try:
+            got = shadow.git_head_before(repo / "tracked.txt")
+            _maybe_record_bash_shadow_step(app, "Bash", {"command": "echo"}, True, before)
+            shadow.drain_jobs()
+        finally:
+            shadow.subprocess.run = real_run
+        steps = shadow.ShadowStore(app.controller.shadow_dir).steps
+        ctx.check(f"{how}: no before from git, got {got!r}", got is None)
+        ctx.check(f"{how}: the step is recorded with no before, got {steps}",
+                  len(steps) == 1 and "before" not in steps[0] and str(repo / "tracked.txt") in steps[0]["files"])
+    ctx.check(f"git was given the time limit, got {limits}", limits and set(limits) == {shadow._BEFORE_TIMEOUT_S})
+
+
+def _git_repo_with_one_commit(prefix: str) -> Path:
+    repo = Path(tempfile.mkdtemp(prefix=prefix))
+    for args in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                 ["config", "core.autocrlf", "false"]):
+        subprocess.run(["git", *args], cwd=str(repo), check=True)
+    (repo / "tracked.txt").write_bytes(b"committed\n")
+    subprocess.run(["git", "add", "tracked.txt"], cwd=str(repo), check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=str(repo), check=True)
+    return repo
+
+
+@test
 def test_a_helpers_bash_in_its_worktree_never_lets_a_rewind_delete_mains_untracked_file(ctx: Ctx):
     """3.6.0.37 (F3, data loss): a helper with its own worktree runs a Bash command. Its "before" was taken in the
     worktree and its "after" in main's folder, so every untracked file of main's folder looked made by the command
