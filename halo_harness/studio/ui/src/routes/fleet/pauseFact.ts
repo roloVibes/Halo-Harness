@@ -3,8 +3,11 @@
 // agent holds ("paused") or while its row says a pause was pressed on it and not yet taken back (`pause_set`, from the
 // controls: agent/agent_inbox.py), also before it holds (a helper that waits on an ask holds at the call after it).
 // A set pause is not a state: every state word and badge stays on `state`.
-export type PauseFacts = { state?: string | null; pause_set?: boolean | null } | null | undefined;
+export type PauseFacts = { state?: string | null; pause_set?: boolean | null; square?: { hold?: string } | null } | null | undefined;
 
 export const pauseSet = (a: PauseFacts): boolean => !!a && (a.state === "paused" || !!a.pause_set);
 
-export const pauseWord = (a: PauseFacts): "Resume" | "Pause" => (pauseSet(a) ? "Resume" : "Pause");
+/** 3.6.0.37 P11: a workflow run held before a step (crew/runner_hold.py): its Resume goes on, and says so. */
+export const held = (a: PauseFacts): boolean => !!a && a.state === "paused" && !!a.square?.hold;
+
+export const pauseWord = (a: PauseFacts): "Resume" | "Pause" | "Go on" => (held(a) ? "Go on" : pauseSet(a) ? "Resume" : "Pause");

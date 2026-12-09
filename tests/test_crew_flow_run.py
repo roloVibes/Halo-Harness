@@ -1428,6 +1428,90 @@ def test_a_stop_from_the_keyboard_stops_a_try_it_run_by_its_own_stop(ctx: Ctx):
         ctx.check("SIGINT's handler is put back as it was", got["handler_after"])
 
 
+@test
+def test_hold_before_on_the_command_line_asks_on_a_terminal_and_without_one_does_not_start(ctx: Ctx):
+    """P11 (3.6.0.37): `halo workflows run <name> "<task>" --hold-before N`. With no terminal (stdin or stdout not a
+    terminal) the run does not start: its line, exit 1, no model request. On a terminal the question is asked before
+    step N: n stops the run (exit 1, step N never asked), y goes on. A step 1 or a step that is not there is an error
+    before anything runs. Red on v3.6.0.36: --hold-before is an unknown option."""
+    import io
+    from halo_harness import workflows_cli
+    from tests.helpers.crew_rig import CrewRig
+    steps = _steps_of("test-first")
+    two = steps[1]["name"]
+    task = "Make the basket total apply the discount before tax."
+    saved = (workflows_cli._terminal, sys.stdin)  # noqa: SLF001
+
+    def run(rig, argv, typed=None, yes_at=1):
+        from tests.helpers.mock_openai import SCENARIOS
+        from tests.test_crew_own_copy import _cli
+        seen: list = []
+        SCENARIOS["crew-try"] = _responder(seen, yes_at)
+        workflows_cli._terminal = (lambda: typed is not None)  # noqa: SLF001
+        sys.stdin = io.StringIO(typed or "")
+        try:
+            rc, out, err = _cli(workflows_cli.cmd_workflows, ["run", "test-first", task, *argv], rig.proj)
+        finally:
+            workflows_cli._terminal, sys.stdin = saved  # noqa: SLF001
+        return rc, out, err, seen
+
+    with CrewRig() as rig:
+        rc, out, err, seen = run(rig, ["--hold-before", "2"])
+        line = f"test-first did not start: step 2 ({two}) waits for you, and this run has no one to ask (no terminal)"
+        ctx.check(f"no terminal: did not start, exit 1, no model request, got {rc} {len(seen)}\n{out[-600:]}\n{err[-300:]}",
+                  rc == 1 and seen == [] and line in out)
+        for bad, why in (("1", "step 1 cannot hold"), ("4", "there is no step 4")):
+            rc, out, err, seen = run(rig, ["--hold-before", bad], typed="y\n")
+            ctx.check(f"--hold-before {bad}: an error before anything runs, got {rc} {err.strip()[-200:]!r}",
+                      rc == 1 and seen == [] and f"halo workflows run: --hold-before: {why}: a hold is before one of steps "
+                      f"2 to {len(steps)}" in err)
+        rc, out, err, seen = run(rig, ["--hold-before", "2"], typed="n\n")
+        ctx.check(f"a terminal, n: the question, then stopped before step 2 (one request: step 1), exit 1, got {rc} "
+                  f"{_asked(seen)}\n{out[-700:]}",
+                  rc == 1 and len(seen) == 1 and f"Step 2 ({two}) waits for you. Go on? [y/N] " in out
+                  and f"stopped while waiting before step 2 ({two})" in out)
+        rc, out, err, seen = run(rig, ["--hold-before", "2"], typed="y\n")
+        ctx.check(f"a terminal, y: it goes on and runs to its end, got {rc} {_asked(seen)}\n{out[-500:]}",
+                  rc == 0 and f"Step 2 ({two}) waits for you. Go on? [y/N] " in out and len(_asked(seen)) == 5)
+
+
+@test
+def test_studios_hold_rides_the_sessions_argv_to_the_run(ctx: Ctx):
+    """P11: Studio's Run it gives the hold on the session's command line (`--workflow-hold-before=N`, crew_flow_api
+    run_argv); the session's pump hands it to the run with Studio's way of asking (the run's own row). A bad step is
+    refused before a session starts (crew_flow_api.hold_of). With no hold the argv is as before."""
+    from types import SimpleNamespace
+    from halo_harness import cli
+    from halo_harness.crew import flow_door, flow_run, runner_hold as H
+    from halo_harness.studio.crew_flow_api import hold_of, run_argv
+    from halo_harness.tools import workflow as W
+    ctx.check("no hold: the argv of 3.6.0.36", run_argv(FLOW, "t") == ("--run-workflow", FLOW, "--workflow-task=t"))
+    ns, _rest = cli._build_parser().parse_known_args(["--headless", *run_argv(FLOW, "t", (), 2)])  # noqa: SLF001
+    ctx.check(f"a hold rides the argv, got {ns.workflow_hold_before!r}", ns.workflow_hold_before == 2)
+    wf = {"steps": [{"name": "a"}, {"name": "b"}, {"name": "c"}]}
+    for given, want in ((None, (0, "")), (0, (0, "")), (2, (2, "")), (3, (3, "")),
+                        (1, (0, "step 1 cannot hold: a hold is before one of steps 2 to 3")),
+                        (4, (0, "there is no step 4: a hold is before one of steps 2 to 3")),
+                        ("2", (0, "the step to wait before is a number")), (True, (0, "the step to wait before is a number"))):
+        ctx.check(f"hold_of({given!r}) -> {want}, got {hold_of(given, wf)}", hold_of(given, wf) == want)
+    got: dict = {}
+    saved = (flow_door.run, W._for_run)  # noqa: SLF001
+    flow_door.run = lambda *a, **k: (got.update(k), ("done", False))[1]
+    W._for_run = lambda *a, **k: None  # noqa: SLF001
+    try:
+        busy = SimpleNamespace(set=lambda: None)
+        session = SimpleNamespace(agent_runtime=object(), abort=SimpleNamespace(clear=lambda: None), _busy=busy, cwd=None,
+                                  status_event=lambda: None, _end_busy_period=lambda: None)
+        flow_run.pump(session, {"name": FLOW, "task": "t", "hold": 2}, lambda e: None)
+        ctx.check(f"the pump hands the hold to the run, asked on the run's row, got {got}",
+                  got.get("hold") == 2 and got.get("ask") == H.ROW)
+        got.clear()
+        flow_run.pump(session, {"name": FLOW, "task": "t"}, lambda e: None)
+        ctx.check(f"no hold: none, no way to ask, got {got}", not got.get("hold") and got.get("ask") is None)
+    finally:
+        flow_door.run, W._for_run = saved  # noqa: SLF001
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

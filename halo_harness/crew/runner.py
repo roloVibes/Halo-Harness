@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from halo_harness.crew import run_truth as truth
+from halo_harness.crew import runner_hold as H
 from halo_harness.crew import runner_text as T
 from halo_harness.crew.formats import agent_problems, checker_of, step_agents, workflow_problems
 from halo_harness.crew.runner_when import decide
@@ -121,12 +122,18 @@ class _Money:
         return ""
 
 
-def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: Optional[Callable] = None) -> Result:
+def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: Optional[Callable] = None,
+        hold: int = 0) -> Result:
+    """`hold` (P11, 3.6.0.37; crew/runner_hold.py): the step a person is asked about before it runs, 0 for none."""
     say = emit or (lambda kind, data: None)
     name = str(wf.get("name") or "workflow")
     steps = [s for s in wf.get("steps") or [] if isinstance(s, dict)]
     res = Result()
     bad, agents = preflight(wf, resolve)
+    if hold and not bad:  # P11: a hold with no one to ask never passes silently: the run does not start
+        why = H.problem(steps, hold)
+        bad = [why] if why else ([] if getattr(backend, "can_ask", lambda: False)() else
+                                 [H.words(H.NOBODY, hold, steps[hold - 1])])
     if bad:
         res.state, res.line = "failed", f"{name} did not start: " + "; ".join(bad[:3])
         truth.finish(res, steps)
@@ -152,9 +159,21 @@ def run(wf: dict, request: str, *, resolve: Callable, backend, files=(), emit: O
             rec["state"] = "skipped"
             say("step", dict(rec))
             continue
+        live.update(rec=rec, rounds={}, verdict=None, check=isinstance(step.get("repeat"), dict))
+        if i == hold:  # P11: asked before it runs; no model is called while it waits
+            rec["state"] = "waiting"
+            say("step", {**rec, "line": H.words(H.WAITING, i, step)})
+            try:
+                ans = backend.hold(i, step)
+            except Exception:  # a backend fault never passes the hold
+                ans = "nobody"
+            rec["state"] = "running"
+            if ans == "stop":
+                return _end("stopped", H.words(H.STOPPED, i, step), started, say, carry)
+            if ans != "go":
+                return _end("failed", H.words(H.NOBODY, i, step), started, say, carry)
         say("step", dict(rec))
         hand, prev, told, most = "", "", "", rounds_of(step)
-        live.update(rec=rec, rounds={}, verdict=None, check=isinstance(step.get("repeat"), dict))
         for rnd in range(1, most + 1):
             if backend.stopped():
                 return _end("stopped", f"stopped by you during step {i}", started, say, carry)

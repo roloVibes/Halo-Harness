@@ -714,13 +714,15 @@ class Controller:
             return "A turn is already running -- /compact is queued and will run once it finishes."
         return ""
 
-    def run_workflow(self, name: str, task: str, allow=None) -> None:
+    def run_workflow(self, name: str, task: str, allow=None, hold: int = 0) -> None:
         """3.6.0.6 P: a crew workflow run by name on the worker thread, between turns, as `/compact` is queued: the
         Workflow tool's code (crew/flow_run.py), never a prompt asking main to call it (`halo --headless
         --run-workflow`, Studio's Run it)."""
         data = {"name": str(name or "").strip(), "task": str(task or "").strip()}
         if allow is not None:  # 3.6.0.32 R: Run it's command consent for this one run (crew/run_consent.py); never kept
             data["allow"] = [str(a) for a in allow]
+        if hold:  # 3.6.0.37 P11: Run it's "Wait for me before:" (crew/runner_hold.py); never kept
+            data["hold"] = int(hold)
         self.commands.put(events.Command("run_workflow", data))
 
     def clear_session(self) -> str:

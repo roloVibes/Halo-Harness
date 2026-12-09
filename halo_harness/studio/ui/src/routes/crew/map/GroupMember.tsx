@@ -22,7 +22,7 @@ type Props = { g: AutoGroup; m: Member; sid: string; width: number; now: number;
 
 export function GroupMember({ g, m, sid, width, now, pick, sel, hidden }: Props) {
   const text = width - 20; // its border (1, left 3) and padding (8 + 8): styles/map-down.css .mp-member
-  const nw = useNowOf(m.aid, m.raw, m.started, m.ended, m.life); // 3.6.0.33 S3: a run's ended node follows its run
+  const nw = useNowOf(m.aid, m.raw, m.started, m.ended, m.life, m.hold); // 3.6.0.33 S3: a run's ended node follows its run
   const kept = useRef<Kept>({ rows: heldRows(text), grown: false }); // kept for the helper's life, never shrinks
   const held = !!useContext(RunCtx)?.held;
   const fit = nowFit(nw, text, kept.current, held);

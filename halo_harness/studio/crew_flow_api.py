@@ -156,11 +156,25 @@ def post_try_flow(req, publish):
 TASK_MAX = 8000  # the task rides on the session's argv (Windows' command line holds 32k characters)
 
 
-def run_argv(name: str, task: str, allow=()) -> tuple:
+def run_argv(name: str, task: str, allow=(), hold: int = 0) -> tuple:
     """The session's argv for a run: the task joined to its option with "=", so a task that starts with "-" is never
     read as an option of its own (argparse takes everything after the "=" as the value). 3.6.0.32 R: the ticked
-    agents' command consent rides the same way, for that one run (the session holds it in memory only)."""
-    return ("--run-workflow", name, "--workflow-task=" + task) + (("--workflow-allow-commands=" + ",".join(allow),) if allow else ())
+    agents' command consent rides the same way, for that one run (the session holds it in memory only). 3.6.0.37 P11:
+    so does "Wait for me before:" (the step the run holds before, crew/runner_hold.py)."""
+    return (("--run-workflow", name, "--workflow-task=" + task)
+            + (("--workflow-allow-commands=" + ",".join(allow),) if allow else ())
+            + (("--workflow-hold-before=" + str(int(hold)),) if hold else ()))
+
+
+def hold_of(given, wf: dict) -> tuple:
+    """P11: Run it's "Wait for me before:" -> (the step, "") or (0, why not); none given (absent, null, 0): (0, "")."""
+    from halo_harness.crew.runner_hold import problem
+    if given is None or given == 0 and not isinstance(given, bool):
+        return 0, ""
+    if not isinstance(given, int) or isinstance(given, bool):
+        return 0, "the step to wait before is a number"
+    why = problem([s for s in wf.get("steps") or [] if isinstance(s, dict)], given)
+    return (0, why) if why else (given, "")
 
 
 def asks_of(wf: dict, resolve, session_mode: str = "default") -> list:
@@ -176,15 +190,18 @@ def asks_of(wf: dict, resolve, session_mode: str = "default") -> list:
 
 
 def get_run_asks(req):
-    """R: GET crew/run-asks/<name> -> {asks}: the agents Run it's form offers a tick for (all off)."""
+    """R: GET crew/run-asks/<name> -> {asks, steps}: the agents Run it's form offers a tick for (all off); P11: its
+    steps' names, for "Wait for me before:"."""
     from halo_harness.crew import flow_door
     name = req.params["name"]
     wf = flow_door.named(name, req.cwd, req.state_dir)
     if wf is None:
         return 404, {"error": f"no workflow named {name!r} that a session runs (yours, this project's or an enabled pack's)"}
     from halo_harness.crew.map_session import configured_mode  # the mode the session Run it starts will have
-    return 200, {"workflow": str(wf.get("name") or name),
-                 "asks": asks_of(store.clean(wf), _resolve(req), configured_mode(req.cwd))}
+    clean = store.clean(wf)
+    return 200, {"workflow": str(wf.get("name") or name), "asks": asks_of(clean, _resolve(req), configured_mode(req.cwd)),
+                 # P11: the steps "Wait for me before:" offers (2 to n), by name
+                 "steps": [str(s.get("name") or "") for s in clean.get("steps") or [] if isinstance(s, dict)]}
 
 
 def post_run(req):
@@ -214,8 +231,11 @@ def post_run(req):
     bad = run_consent.problems(allow, clean, {n: (_resolve(req)(n) or {}) for n in allow})
     if bad:  # R ruling 6: before anything runs
         return 422, {"error": bad[0], "problems": bad}
+    hold, why = hold_of(body.get("hold_before"), clean)  # P11: before anything runs
+    if why:
+        return 422, {"error": f"Wait for me before: {why}", "problems": ["hold_before"]}
     full = str(wf.get("name") or name)
-    status, out = N.start(req, cwd, body.get("model"), run_argv(full, task, allow))
+    status, out = N.start(req, cwd, body.get("model"), run_argv(full, task, allow, hold))
     return status, ({**out, "workflow": full} if status == 202 else out)
 
 

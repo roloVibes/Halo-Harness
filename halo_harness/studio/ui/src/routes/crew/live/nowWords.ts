@@ -8,7 +8,7 @@ import { toolWords } from "../map/truthToolWords";
 
 const ENDED = ["done", "failed", "stopped"];
 /** The fields of a row the end words read (an AgentRow, an overlay's or a group's row). */
-type Ended = { state?: string | null; square?: { end?: string; life?: string; success?: boolean } | null };
+type Ended = { state?: string | null; square?: { end?: string; life?: string; success?: boolean; hold?: string } | null };
 
 /** A workflow run's end words once its node ended ("" for any other row): the words every surface of its end shows. */
 export const endWords = (a: Ended): string =>
@@ -19,6 +19,12 @@ export const endWords = (a: Ended): string =>
 export const endHow = (a: Ended): string => howOf(endWords(a));
 /** How a run ended, from its end words: their first part ("ran to its end"; a run's member's short form, R2-S4). */
 export const howOf = (words: string): string => words.split(" · ")[0];
+
+/** 3.6.0.37 P11: a workflow run held before a step (crew/runner_hold.py on_row: its row paused, the words in
+ *  `square.hold`): "waiting for you before step 2 (Check it)", else "". */
+export const holdWords = (a: Ended): string => (a.state === "paused" ? String(a.square?.hold || "") : "");
+/** A run's node in its own words: how it ended, else what it waits for (P11), else "". */
+export const nodeWords = (a: Ended): string => endWords(a) || holdWords(a);
 
 /** 3.6.0.33 S3: the run's lifecycle (`square.life`: done, failed, capped, stopped) once its node ended, else "": a
  *  member's NOW follows it (map/nowLine.ts), never the row's state. */
@@ -31,11 +37,12 @@ export const dismissTitle = (name: string, row: Ended): string =>
 /** The drawer's head for a clicked box (map/BoxHead.tsx, 3.6.0.33 R-S5): a workflow run's node that ended says the
  * run's end words; any other agent its state word (paused, `waiting`'s word, its state, else "not started"). */
 export function headState(a: { state?: string; row: Ended }, waiting: string): string {
-  return endWords(a.row) || (a.state === "paused" ? "paused" : a.state === "waiting" ? waiting : a.state || "not started");
+  return nodeWords(a.row) || (a.state === "paused" ? "paused" : a.state === "waiting" ? waiting : a.state || "not started");
 }
 
 /** One line: what the agent does now (waits on you, paused, queued, its tool, how it ended, else its task). */
 export function nowText(a: AgentRow): string {
+  if (holdWords(a)) return holdWords(a); // P11: a run held before a step says so, never "paused"
   if (a.state === "waiting") return "waits on you";
   if (a.state === "paused") return "paused: holds at its next step";
   if (a.state === "queued") return "queued";

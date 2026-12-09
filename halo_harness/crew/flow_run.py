@@ -6,7 +6,7 @@ there, between turns, through the Workflow tool's own code: `flow_door.run` on t
 (tools/workflow.py `_for_run`: Live draws "workflow <name>"), the same receipt in the session's record
 (crew/runner_session.py). Main gets no turn and no prompt grows.
 
-    pump(session, data, out)    data = {name, task}; the receipt's first line (or why it did not run) as a notification
+    pump(session, data, out)    data = {name, task, allow?, hold?}; the receipt's first line (or why it did not run) as a notification
 """
 
 from __future__ import annotations
@@ -43,7 +43,8 @@ def pump(session, data: dict, out) -> None:
         run = W._for_run(runtime, name, SimpleNamespace(tool_use_id=""), {})  # noqa: SLF001  the tool's own group
         got = flow_door.run(run, name, task, cwd=getattr(session, "cwd", None), spawn=W.SPAWN,
                             consent=Consent(allow) if allow else None,
-                            first=lambda line: out(events.notification(line, level="info")))
+                            first=lambda line: out(events.notification(line, level="info")),
+                            **_hold(data))
         if got is None:
             out(events.notification(f"no workflow named {name} that a session runs (yours, this project's or an "
                                     "enabled pack's)", level="error"))
@@ -55,3 +56,12 @@ def pump(session, data: dict, out) -> None:
     finally:
         session._end_busy_period()  # noqa: SLF001
         out(session.status_event())
+
+
+def _hold(data: dict) -> dict:
+    """P11: Run it's "Wait for me before:" (the session's `--workflow-hold-before`): the step, asked on the run's own
+    row (crew/runner_hold.py on_row: the Resume beside its Stop goes on); none: no hold and no way to ask."""
+    from halo_harness.crew.runner_hold import ROW
+    n = data.get("hold")
+    n = n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else 0
+    return {"hold": n, "ask": ROW if n else None}

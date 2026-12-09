@@ -110,6 +110,9 @@ export function runEnd(rs: OvRow[], state: BoxState): { state: BoxState; end: st
   return run ? { state: run.square?.success ? "done" : "failed", end: endWords(run) } : { state, end: "" };
 }
 
+/** 3.6.0.37 P11: a workflow run held before a step (crew/runner_hold.py on_row): its row's words, else "". */
+export const heldWords = (rs: OvRow[]): string => str(rs.find((r) => str(r.state) === "paused" && str(r.square?.hold))?.square?.hold);
+
 /** The step a running block is on (its first working step), for its head "workflow {W} · step {i} of {n}". */
 export const runningStep = (b: { state: string; steps: StepRow[] }): number | undefined =>
   b.state === "running" ? b.steps.find((s) => s.state === "working")?.n : undefined;

@@ -132,7 +132,9 @@ task, on its own step runner, the way the `Workflow` tool runs it (no model is a
 the session's log). Studio's **Run it** starts a session this way. `--workflow-allow-commands AGENTS` (3.6.0.32): the
 agents Run it's form ticked run commands without asking, for that one run only (held in the session's memory); a
 name not of the workflow, an agent with no command tool, or the option with no name at all, and the run does not start
-(one line says why). What these rules decide, and what they do not:
+(one line says why). `--workflow-hold-before STEP` (3.6.0.37): Run it's "Wait for me before:", the step the run
+waits for you before, on its own row in Studio
+([a hold before one step](STUDIO-workflows.md#a-hold-before-one-step-36037)). What these rules decide, and what they do not:
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 ```sh
 halo --headless --session-for studio --cwd ~/work/shop --model or:qwen/qwen3-coder

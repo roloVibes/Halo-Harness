@@ -137,9 +137,9 @@ out.off = M.toggled(['coder', 'tester'], ['coder', 'tester'], 'coder');
     store, form = (FLOWS / "runFlowStore.ts").read_text(encoding="utf-8"), (FLOWS / "RunFlow.tsx").read_text(encoding="utf-8")
     body = store[store.index("export async function openRun"):store.index("export function toggleAllow")]
     ctx.check("the ticks are read before the form opens, and it opens with none ticked",
-              "await Promise.all([loadFolder(), api.get" in body and "asks, allow: [] }" in body)
+              "await Promise.all([loadFolder(), api.get" in body and "asks, allow: [], steps," in body)  # P11: + its steps
     ctx.check("Run posts the ticked list; the form draws a tick per agent and the one line",
-              "runBody(s.name, s.text, s.allow)" in store and 'checked={s.allow.includes(a)}' in form
+              "runBody(s.name, s.text, s.allow, s.hold)" in store and 'checked={s.allow.includes(a)}' in form  # P11: + the hold
               and "{CONSENT_LINE}" in form and "s.asks.map(" in form)
 
 
@@ -194,6 +194,69 @@ WORDS_ABC = {"a": ("done", "done", True, "ran to its end · task: met · verifie
              "b": ("failed", "done", False, "ran to its end · task: not known · verified: none (its check could not run: 4 "
                                             "commands refused) · not a success"),
              "c": ("failed", "failed", False, "failed · task: not known · verified: none · not a success")}
+
+
+@test
+def test_a_hold_is_picked_where_the_run_is_confirmed_and_its_row_says_the_waiting_words(ctx: Ctx):
+    """P11 (3.6.0.37): Run it's form has one select, "Wait for me before:", with "no step" and steps 2 to n by number and
+    name; the pick is kept for that workflow in the browser (a step no longer there reads as no step) and rides POST
+    crew/run as `hold_before` (none: the body of before). While the run waits its row (paused, `square.hold`,
+    crew/runner_hold.py on_row) says the waiting words wherever it is drawn -- Live's row (nowText), the drawer's head
+    (headState), the Map's box (overlay `doing`), a group member's NOW (nowLine), the Feed's line and tag, Session's
+    target -- never "paused" and never "thinking"; the Resume beside its Stop reads "Go on". Red before P11."""
+    from tests.helpers import node_ts
+    uri = lambda p: json.dumps((SRC / "routes" / p).resolve().as_uri())  # noqa: E731
+    words = "waiting for you before step 2 (Check it)"
+    got = node_ts.run(f"""const M = await import({uri("crew/flows/runWords.ts")});
+const N = await import({uri("crew/live/nowWords.ts")});
+const O = await import({uri("crew/map/overlay.ts")});
+const L = await import({uri("crew/map/nowLine.ts")});
+const P = await import({uri("fleet/pauseFact.ts")});
+const node = {{agent_id: 'sq-1', parent: 'main', name: 'ship', kind: 'square', state: 'paused', pause_set: true,
+              square: {{name: 'ship', engine: 'steps', hold: {json.dumps(words)}}}}};
+const m = {{boxes: [{{id: 'b1', workflow: 'ship'}}], lines: []}};
+const out = {{label: M.HOLD_LABEL, none: M.NO_HOLD, choices: M.holdChoices(['Write it', 'Check it', 'Ship it']),
+  one: M.holdChoices(['Only']), key: M.holdKey('plan-x'),
+  kept: ['3', '2', '1', '4', null, 'x'].map((s) => M.keptHold(s, ['a', 'b', 'c'])),
+  body: M.runBody('plan-x', ' go ', [], 2), plain: M.runBody('plan-x', ' go '),
+  live: N.nowText(node), head: N.headState({{state: 'paused', row: node}}, 'waits'), hold: N.holdWords(node),
+  running: N.holdWords({{...node, state: 'running'}}), said: N.nodeWords(node),
+  box: O.overlay(m, [node], [], 0).boxes.b1.doing,
+  now: L.nowOf({{raw: 'paused', started: 0, ended: 0, hold: {json.dumps(words)}}}, 0).text,
+  paused: L.nowOf({{raw: 'paused', started: 0, ended: 0}}, 0).text,
+  go: P.pauseWord(node), resume: P.pauseWord({{state: 'paused'}})}};
+console.log(JSON.stringify(out));""")
+    ctx.check(f"the select's words and choices, got {got.get('label')!r} {got.get('none')!r} {got.get('choices')} {got.get('one')}",
+              got.get("label") == "Wait for me before:" and got.get("none") == "no step"
+              and got.get("choices") == [{"n": 0, "label": "no step"}, {"n": 2, "label": "2 · Check it"}, {"n": 3, "label": "3 · Ship it"}]
+              and got.get("one") == [{"n": 0, "label": "no step"}])
+    ctx.check(f"kept per workflow in the browser; a step not there reads as no step, got {got.get('key')} {got.get('kept')}",
+              got.get("key") == "halo.run.hold.plan-x" and got.get("kept") == [3, 2, 0, 0, 0, 0])
+    ctx.check(f"the body: hold_before when picked, the body of before when not, got {got.get('body')} {got.get('plain')}",
+              got.get("body") == {"name": "plan-x", "task": "go", "allow_commands": [], "hold_before": 2}
+              and got.get("plain") == {"name": "plan-x", "task": "go", "allow_commands": []})
+    shown = {k: got.get(k) for k in ("live", "head", "hold", "said", "box", "now")}
+    ctx.check(f"every place says the waiting words: {shown}", all(v == words for v in shown.values()))
+    ctx.check(f"a plain pause still reads paused; a running row has no hold words, got {got.get('paused')!r} {got.get('running')!r}",
+              got.get("paused") == "paused" and got.get("running") == "")
+    ctx.check(f"the Resume beside Stop reads Go on for a hold, Resume for a pause, got {got.get('go')} {got.get('resume')}",
+              got.get("go") == "Go on" and got.get("resume") == "Resume")
+    src = {p: (SRC / "routes" / p).read_text(encoding="utf-8") for p in
+           ("shared/liveTree.ts", "session/Live.tsx", "crew/map/Feed.tsx", "session/LiveTarget.tsx", "crew/flows/RunFlow.tsx",
+            "crew/flows/runFlowStore.ts", "crew/map/overlayGroups.ts", "crew/map/GroupMember.tsx", "session/LiveSteer.tsx",
+            "crew/map/BoxHead.tsx")}
+    ctx.check("the Feed's line and tag, Session's row tag and target, a group member's NOW read the hold's words",
+              'holdWords(r.a) || "paused: holds at its next step"' in src["shared/liveTree.ts"]
+              and "said: nodeWords(r.a) || undefined" in src["session/Live.tsx"]
+              and "said: nodeWords(a.row) || undefined" in src["crew/map/Feed.tsx"]
+              and "return nodeWords(a) || String(a.state)" in src["session/LiveTarget.tsx"]
+              and "hold: holdWords(r)" in src["crew/map/overlayGroups.ts"] and "m.life, m.hold)" in src["crew/map/GroupMember.tsx"])
+    ctx.check("Session's steer row and the drawer's head say Go on through pauseWord",
+              "pauseWord(a)" in src["session/LiveSteer.tsx"] and "pauseWord(r)" in src["crew/map/BoxHead.tsx"])
+    ctx.check("the form draws the select from the start (read with the ticks) and the store keeps the pick in the browser",
+              'data-testid="run-flow-hold"' in src["crew/flows/RunFlow.tsx"] and "{HOLD_LABEL}" in src["crew/flows/RunFlow.tsx"]
+              and "localStorage.setItem(holdKey(" in src["crew/flows/runFlowStore.ts"]
+              and "runBody(s.name, s.text, s.allow, s.hold)" in src["crew/flows/runFlowStore.ts"])
 
 
 @test
@@ -314,13 +377,13 @@ console.log(JSON.stringify({{helpers: ov.helpers.map((h) => [h.aid, h.state, h.e
             "crew/map/FeedParts.tsx": ["{h.end || STATE_WORDS[h.state]}"],
             "crew/map/Strip.tsx": ["{x.end || STATE_WORDS[x.state]}"],
             "crew/map/StepIn.tsx": ["endWords(a) || STATE_WORDS[stateOf("],
-            "session/LiveTarget.tsx": ["endWords(a) || String(a.state)"],
+            "session/LiveTarget.tsx": ["nodeWords(a) || String(a.state)"],  # P11: nodeWords = endWords, else a hold's
             "session/LiveSteer.tsx": ["has finished (${endWords(a) || a.state})", "${endWords(a) || a.state}${t.main"],
             "fleet/Agent.tsx": ["title={endWords(a) || undefined}", "(endHow(a) || String(a.state || \"?\")).toUpperCase()",
                                 "(endHow(ref.a) || String(ref.a.state || \"\")).toUpperCase()"],
             "crew/map/overlayBlocks.ts": ["find((r) => endWords(r))"],
             "fleet/pload.ts": ["${endWords(r.a) || state}"],
-            "crew/map/Feed.tsx": ["said: endWords(a.row) || undefined"]}
+            "crew/map/Feed.tsx": ["said: nodeWords(a.row) || undefined"]}  # P11: nodeWords = endWords, else a hold's
     for p, needles in want.items():
         ctx.check(f"{p} says a run's node's end words where it said its state word", all(n in src[p] for n in needles))
     # R2-S5: the glance's kicker keeps its separator's space on both sides for every agent ("RUNNING · $0.0100")

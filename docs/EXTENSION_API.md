@@ -705,7 +705,7 @@ A `<stage>`:
 | `retries` | 0 or more | the stage's own return cap at the gate (the goal's `return_cap` is the largest) |
 | `timeout_s` | seconds | the worker's time limit |
 | `budget_usd` | dollars | checked before each pass of the stage's worker: at it the run stops (`budget: stage <id> spent ...`) |
-| `gate` | `human` or `auto` | `human`: the goal is `plan: review`, the run waits for the plan's approval before any stage (the plan review before the run starts; a hold before one stage is not a thing yet) |
+| `gate` | `human` or `auto` | `human`: the goal is `plan: review`, the run waits for the plan's approval before any stage (the plan review before the run starts; a hold before one stage is not a thing yet; a crew workflow's run can wait before one step: [STUDIO-workflows.md](STUDIO-workflows.md#a-hold-before-one-step-36037)) |
 | `verify` | `{test: <command>, evidence: [<output, give or repo path>]}` | the test joins the goal's `test` (and runs alone to find the stage that fails); the evidence joins the gate's record check |
 | `after_event` | `<pack>:<kind>` | the lane waits for that pack event before its worker starts |
 

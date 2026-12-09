@@ -54,6 +54,25 @@ def test_a_parked_ask_with_no_page_says_waiting_on_you_in_studio(ctx: Ctx):
 
 
 @test
+def test_a_workflow_runs_hold_says_its_words_and_resume_goes_on(ctx: Ctx):
+    """P11 (3.6.0.37): a workflow run held before a step (crew/runner_hold.py on_row: its row paused, the words in
+    `square.hold`) is said in those words, never "is paused"; its key a is still resume. A plain pause reads as before."""
+    from halo_harness.live import attention
+    held = {"agent_id": "sq-1", "parent": "main", "name": "ship-a-fix", "state": "paused", "kind": "square",
+            "square": {"name": "ship-a-fix", "engine": "steps", "hold": "waiting for you before step 2 (Check it)"}}
+    plain = {"agent_id": "a-2", "parent": "main", "name": "coder", "state": "paused"}
+    s = {"session_id": "s-h", "title": "work", "kind": "headless", "cwd": "/w/shop", "agents": [held, plain]}
+    rows = {r["agent_id"]: r for r in attention.build({"harnesses": [{"id": "h1", "name": "you@box", "local": True,
+                                                                       "sessions": [s]}]}, asks={}, now=NOW, pages=1)
+            if r["kind"] == "paused"}
+    r, p = rows.get("sq-1") or {}, rows.get("a-2") or {}
+    ctx.check(f"the hold's words, resume on a, got {r}", r.get("what") == "ship-a-fix is waiting for you before step 2 (Check it)"
+              and r.get("detail") == "it goes on when you resume it" and (r.get("keys") or {}).get("a") == "resume")
+    ctx.check(f"a plain pause as before, got {p}", p.get("what") == "coder is paused"
+              and p.get("detail") == "it holds at its next step until you resume it")
+
+
+@test
 def test_with_a_page_open_and_for_a_tui_session(ctx: Ctx):
     from halo_harness.live import attention
     open_ = [r for r in attention.build(_view("headless"), asks=_asks("headless"), now=NOW, pages=1) if r["kind"] == "permission"]

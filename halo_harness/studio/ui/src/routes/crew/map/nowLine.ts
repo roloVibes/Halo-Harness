@@ -24,7 +24,9 @@ export type Now = { text: string; secs: string; kind: NowKind };
 export type NowIn = { raw: string; started: number; ended: number; tool?: { tool: string; t0: number } | null;
   last?: { kind: string; t0: number; ended?: number } | null; wait?: Wait | null;
   /** 3.6.0.33 S3: a workflow run's ended node: its run's lifecycle (../live/nowWords.ts endLife), else absent or "". */
-  life?: string };
+  life?: string;
+  /** 3.6.0.37 P11: a workflow run held before a step: its words (../live/nowWords.ts holdWords), else absent or "". */
+  hold?: string };
 /** S3: the words of a run's lifecycle: it ran to its end, a cap or a person stopped it, it failed. */
 const LIFE_NOW: Record<string, string> = { done: "ran to its end in", capped: "stopped after", stopped: "stopped after", failed: "failed after" };
 
@@ -44,7 +46,7 @@ export function nowOf(x: NowIn, nowMs: number): Now {
   if (x.life && LIFE_NOW[x.life]) return ran(LIFE_NOW[x.life]); // S3: a run's ended node follows its run, never the row's state
   switch (x.raw) {
     case "waiting": return at(waitClock(waitWhat("you"), ""), w?.since ?? null, "wait");
-    case "paused": return { text: "paused", secs: "", kind: "" };
+    case "paused": return x.hold ? { text: x.hold, secs: "", kind: "wait" } : { text: "paused", secs: "", kind: "" };
     case "queued": return at(counting("queued"), x.started > 0 ? x.started * 1000 : null);
     case "stopped": return ran("stopped after");
     case "done": return ran("done in");

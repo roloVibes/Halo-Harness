@@ -654,7 +654,8 @@ not held yet (`workflows/outputs.py`).
   and the conflict judge's EVIDENCE block has the incoming lane's
   (`outcomes/lane.py`).
 - **`gate: human` is the plan review before the run starts**, once for the
-  whole run; a hold before one stage is not a thing yet.
+  whole run; a hold before one stage is not a thing yet (a crew workflow's
+  run can wait before one step: [STUDIO-workflows.md](STUDIO-workflows.md#a-hold-before-one-step-36037)).
 - **The stage set stays the file's:** the plan review keeps it, and the
   supervisor's replanner never pauses a workflow run ([SUPERVISE.md](SUPERVISE.md#replanning)).
 - **Studio's goal panel picks a workflow** (3.4.0.0 D: Run a goal, on the Map's bar since 3.6.0.0 R5; the Start view before): "or run a pack's workflow" under

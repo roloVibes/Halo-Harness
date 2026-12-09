@@ -15,14 +15,14 @@
 // those claim is a helper made up for the task, under the box its parent row belongs to; a row whose parent belongs to
 // no box (or a tag naming a box the map no longer has) is a stranger: the strip shows it, tagged.
 
-import { blocksOf, runEnd, str, type BlockLit } from "./overlayBlocks";
+import { blocksOf, heldWords, runEnd, str, type BlockLit } from "./overlayBlocks";
 import { toolWords } from "./truthToolWords";
 
 export type OvRow = {
   agent_id: string; parent?: string | null; name?: string | null; role?: string | null; state?: string | null; cost_usd?: number | null;
   current?: string | null; task?: string | null; model?: string | null; kind?: string | null;
   crew?: { map?: string; box?: string; line?: string; made_up?: boolean; workflow?: string; step?: number; agent?: string; saved?: boolean } | null;
-  square?: { name?: string; end?: string; life?: string; success?: boolean } | null;
+  square?: { name?: string; end?: string; life?: string; success?: boolean; hold?: string } | null;
 };
 export type OvEvent = { event: string; data: Record<string, unknown> };
 export type OvMap = { boxes: { id: string; agent?: string | string[]; workflow?: string }[]; lines: { from: string; to: string }[] };
@@ -78,7 +78,7 @@ export function stateOf(rows: OvRow[]): BoxState {
 export function doingOf(rows: OvRow[], state: BoxState): string {
   if (state === "idle") return "not used yet";
   if (state === "waiting") return "waiting on you";
-  if (state === "done" || state === "failed") return state === "done" ? "done" : "failed";
+  if (state === "done" || state === "failed" || heldWords(rows)) return heldWords(rows) || state; // P11: a run held before a step
   const r = rows.find((x) => LIVE.includes(str(x.state)) && str(x.current)) || rows.find((x) => LIVE.includes(str(x.state)));
   const cur = toolWords(str(r?.current).trim()); // the ONE rule: raw JSON arguments first, then a built-in's short form
   const words = cur && cur !== "thinking" ? cur : "thinking";

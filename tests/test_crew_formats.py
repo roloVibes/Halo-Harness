@@ -77,6 +77,13 @@ def test_bad_files_say_what_is_wrong(ctx: Ctx):
     got = workflow_problems(wf, name="ship")
     ctx.check(f"a workflow: its when, its repeat, the unknown field, got {got}",
               len(got) == 3 and any("when" in g for g in got) and any("repeat" in g for g in got) and any("after" in g for g in got))
+    # P11 (3.6.0.37, C11-2): a hold is given when a run starts, never stored: `hold` stays refused as a step's key with
+    # the line v3.6.0.36 gives, so both versions treat such a file alike
+    held = {"format": "workflow/1", "name": "ship", "for": "x",
+            "steps": [{"name": "a", "agents": ["coder"]}, {"name": "b", "agents": ["coder"], "hold": True}]}
+    got = workflow_problems(held, name="ship")
+    ctx.check(f"a step's hold is not a field of a step, got {got}",
+              got == ["step 2: hold is not a field of a step (name, agents, gets, hands, when, repeat)"])
     ok = {"format": "workflow/1", "name": "ship", "for": "x", "steps": [{"name": "a", "agents": ["coder"]}], "max_usd": 0.5}
     ctx.check("3.6.0.0 R2: a workflow's own max_usd", workflow_problems(ok) == [] and
               workflow_problems({**ok, "max_usd": 0})[0].startswith("max_usd") and workflow_problems({**ok, "max_usd": True}))

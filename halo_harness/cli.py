@@ -118,6 +118,8 @@ _REAL_FLAGS = [
     (["--workflow-task"], dict(dest="workflow_task", default=None, metavar="TEXT")),
     # 3.6.0.32 R: Run it's ticks -- the workflow's agents that may run commands without asking, for this run only.
     (["--workflow-allow-commands"], dict(dest="workflow_allow_commands", default=None, metavar="AGENTS")),
+    # 3.6.0.37 P11: Run it's "Wait for me before:" -- the step the run holds before, on the run's own row in Studio.
+    (["--workflow-hold-before"], dict(dest="workflow_hold_before", type=int, default=0, metavar="STEP")),
     # Halo 2.0.3.1 (clipboard image paste): `-p`'s own way to attach an
     # image to the one turn it sends, Claude Code stream-json parity for
     # a plain `-p`/`--input-format text` run -- repeatable (several

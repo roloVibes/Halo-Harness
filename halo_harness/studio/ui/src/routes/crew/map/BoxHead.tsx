@@ -8,7 +8,7 @@
 import { Button } from "../../../lib/ui";
 import type { RecordAgent } from "../../../lib/work/record";
 import { togglePause } from "../../fleet/actions";
-import { pauseSet } from "../../fleet/pauseFact";
+import { pauseSet, pauseWord } from "../../fleet/pauseFact";
 import { askHandoff } from "../../fleet/extras";
 import { agentCost, watchWhy } from "../../fleet/watchOnly";
 import { ackFailed } from "../live/glow";
@@ -59,8 +59,8 @@ export function BoxHead({ L, a, box }: { L: Lit; a: RecordAgent; box: string }) 
         <span className="mpf-buttons" data-testid="map-feed-more">
           {live && (
             <Button onClick={() => void togglePause(a.key)} data-testid="map-feed-pause" data-paused={set || undefined} disabled={!!watch}
-                    title={watch || (set ? `Resume ${a.name}` : `Pause ${a.name}: it holds at its next tool or model call`)}>
-              {set ? `Resume ${a.name}` : `Pause ${a.name}`}
+                    title={watch || (set ? `${pauseWord(r)} ${a.name}` : `Pause ${a.name}: it holds at its next tool or model call`)}>
+              {set ? `${pauseWord(r) === "Go on" ? "Go on" : "Resume"} ${a.name}` : `Pause ${a.name}`}
             </Button>
           )}
           {live && a.id !== "main" && (

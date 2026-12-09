@@ -195,7 +195,7 @@ run ends; `halo recall prune` removes notes past their days; `halo recall
 | a stage's `retries` | the gate: the stage's own return cap |
 | a stage's `timeout_s` | the worker's time limit |
 | a stage's `budget_usd` | checked before each pass of the stage's worker; at it the run stops |
-| `gate: human` | the plan review before the run starts (once, for the whole run); a hold before one stage is not a thing yet |
+| `gate: human` | the plan review before the run starts (once, for the whole run); a hold before one stage is not a thing yet (a crew workflow's run can wait before one step: [STUDIO-workflows.md](STUDIO-workflows.md#a-hold-before-one-step-36037)) |
 | `after_event` | the lane waits for the event |
 | `checkpoint` | the run resumes at its first unfinished step |
 | the workflow's `budget_usd` | a stop (3.2.1.0 R2): the goal's budget; before each pass of any stage's worker the run's spend (the lead's split, every lane, the judge's conflicts) is checked against it, and at it the run stops, in a plain run as under `--as goal` |

@@ -129,7 +129,9 @@ def session_rows(view: dict, asks: dict, seen: dict, now: float, pages: Optional
                     out.append(_row("waiting", aid, h, s, aid, f"{a.get('name') or aid} waits on you",
                                     one_line(a.get("current") or a.get("task"), 200), seen, now))
                 elif a.get("state") == "paused":
-                    out.append(_row("paused", aid, h, s, aid, f"{a.get('name') or aid} is paused",
+                    held = str((a.get("square") or {}).get("hold") or "")  # 3.6.0.37 P11: a workflow run's hold
+                    out.append(_row("paused", aid, h, s, aid, f"{a.get('name') or aid} is {held or 'paused'}",
+                                    "it goes on when you resume it" if held else
                                     "it holds at its next step until you resume it", seen, now))
             bg = s.get("bg_done") if isinstance(s.get("bg_done"), dict) else None
             if bg:  # 3.4.1.3 (agent/bg_pickup.py): no prompt needed to learn it; a new batch is a new row (one alert)

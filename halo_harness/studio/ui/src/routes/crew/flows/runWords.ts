@@ -48,9 +48,27 @@ export function offer(r: RunRow): { show: boolean; off: string } {
 /** The rows a view lists under "Run it" (the palette's list, the goal drawer's head). */
 export const runnable = <R extends RunRow>(rows: R[]): R[] => rows.filter((r) => offer(r).show);
 
-/** POST crew/run's body: the ticked agents' consent for this run only (none ticked: an empty list). */
-export const runBody = (name: string, task: string, allow: string[] = []): { name: string; task: string; allow_commands: string[] } =>
-  ({ name, task: task.trim(), allow_commands: [...allow] });
+/** POST crew/run's body: the ticked agents' consent for this run only (none ticked: an empty list); 3.6.0.37 P11: the
+ *  step the run waits for you before (`hold_before`, only when one is picked: none, the body of before). */
+export const runBody = (name: string, task: string, allow: string[] = [], hold = 0):
+  { name: string; task: string; allow_commands: string[]; hold_before?: number } =>
+  ({ name, task: task.trim(), allow_commands: [...allow], ...(hold > 0 ? { hold_before: hold } : {}) });
+
+/** 3.6.0.37 P11: the one select where a run is confirmed (crew/runner_hold.py): the step the run waits for you before. */
+export const HOLD_LABEL = "Wait for me before:";
+export const NO_HOLD = "no step";
+/** Its hover: where the run waits and what goes on. */
+export const HOLD_TITLE = "The run waits on its row in Live and on the Map before that step; Go on (beside Stop) goes on.";
+/** Its choices: no step (0), then steps 2 to n by number and name. Step 1 cannot hold. */
+export const holdChoices = (steps: string[]): { n: number; label: string }[] =>
+  [{ n: 0, label: NO_HOLD }, ...steps.slice(1).map((s, i) => ({ n: i + 2, label: `${i + 2} · ${s}` }))];
+/** The pick is kept for that workflow in this browser, under this key. */
+export const holdKey = (name: string): string => `halo.run.hold.${name}`;
+/** The kept pick as a step of these steps; one that is no longer there (or none) reads as no step. */
+export const keptHold = (saved: string | null, steps: string[]): number => {
+  const n = Number(saved);
+  return saved !== null && Number.isInteger(n) && n >= 2 && n <= steps.length ? n : 0;
+};
 
 /** A tick pressed: the list with that agent in or out, in the form's order. */
 export const toggled = (asks: string[], allow: string[], agent: string): string[] =>

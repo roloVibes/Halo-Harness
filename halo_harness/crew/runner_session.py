@@ -27,9 +27,12 @@ WATCH_S = 0.5
 
 class SessionBackend:
     def __init__(self, runtime, tool_id: str, workflow: str, does: str = "", spawn=None, node: str = "", crew=None,
-                 consent=None) -> None:
+                 consent=None, ask=None) -> None:
         self.runtime, self.tool_id, self.workflow, self.does = runtime, tool_id or "crew", workflow, does
         self.consent = consent  # R: this run's command consent (crew/run_consent.py), None for every other door
+        # P11 (crew/runner_hold.py): how a hold is asked -- runner_hold.ROW (Studio's Run it: the run's own row), a
+        # callable (i, step) -> go | stop (`halo workflows run` on a terminal), None: no one to ask (every other door)
+        self.ask = ask
         self.parent = getattr(runtime, "parent", None)
         self.node = node
         self.crew = crew  # (the map control, the caller's box) on a map: each step's child is tagged (R13); None: no map
@@ -48,6 +51,18 @@ class SessionBackend:
 
     def consent_names(self) -> list:
         return list(self.consent.names) if self.consent is not None else []
+
+    def can_ask(self) -> bool:
+        return self.ask is not None
+
+    def hold(self, i: int, step: dict) -> str:
+        """P11: go | stop | nobody, asked before step i runs."""
+        from halo_harness.crew import runner_hold as H
+        if self.ask is None:
+            return "nobody"
+        if self.ask == H.ROW:
+            return H.on_row(self.parent, self.node, H.words(H.WAITING, i, step))
+        return self.ask(i, step)
 
     def stopped(self) -> bool:
         """A person's stop: the session's `abort` is set. 3.6.0.33 R-M1: not when THIS backend's cap watcher set it (it
@@ -162,12 +177,13 @@ def _talk(session, node: str, ref: str, text: str, back: bool = False, re: Optio
 
 
 def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", files=(), spawn=None, emit=None, crew=None,
-                 consent=None, first=None):
+                 consent=None, first=None, hold: int = 0, ask=None):
     """Run a crew workflow in this session: the workflow's node under the caller, the hand-off and the result as talk,
     each agent a child. (Result, the receipt's text). `emit` hears the runner's events (R4: a map box's `map_step`);
     `crew` = (map control, the caller's box) tags each step's child (3.6.0.2 R13), None on no map. 3.6.0.32 R:
     `consent` (crew/run_consent.Consent, from `halo workflows run --allow-commands` or Studio's Run it only) ends with
-    this call; `first(line)` hears the one line of who has consent and whose asks will be refused, before step 1."""
+    this call; `first(line)` hears the one line of who has consent and whose asks will be refused, before step 1.
+    P11: `hold` the step a person is asked about first (0: none), `ask` how (SessionBackend's `ask`)."""
     from halo_harness.crew import run_truth, runner, store
     from halo_harness.workflows import receipts
     session = getattr(runtime, "parent", None)
@@ -175,7 +191,7 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     does = str(wf.get("for") or "")
     key = receipts.node(session, name, "steps", state="running", does=does)
     said = _talk(session, key, name, request)
-    backend = SessionBackend(runtime, tool_id, name, does, spawn=spawn, node=key, crew=crew, consent=consent)
+    backend = SessionBackend(runtime, tool_id, name, does, spawn=spawn, node=key, crew=crew, consent=consent, ask=ask)
 
     def resolve(agent: str):
         return store.load("agent", agent, cwd=cwd)
@@ -184,7 +200,7 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
         said_first = consent_line(runtime, wf, resolve, consent)
         if said_first and first is not None:
             first(said_first)
-        res = runner.run(wf, request, resolve=resolve, backend=backend, files=files, emit=emit)
+        res = runner.run(wf, request, resolve=resolve, backend=backend, files=files, emit=emit, hold=hold)
     finally:
         if consent is not None:
             consent.end()  # R ruling 8: the consent ends with the run, however it ends

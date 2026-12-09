@@ -12,6 +12,7 @@ way Studio's own stop does (sessions_new_api.end_started). tests/test_studio_run
     section   its section (opened from the Pack Manager's link): the row drawn by Studio above the pack's page; Run it
     map       on the map of his, the workflow box's card: Run it
     palette   Ctrl+K, Run a workflow, Enter: the list; a pick opens the form docked in the view; Run
+    held      P11: Run it's "Wait for me before:" picked, kept, sent; the run waits, Live says so, Go on ends it
     viewonly  a tab a link opened: each view's Run -> 403 and the one toast with Make this tab yours (no second message);
               the toast's button pressed once: the same Run in Workflows answers 202
 The last stdout line is a JSON object of what it saw (exit 2: no Chrome).
@@ -325,6 +326,66 @@ def own(c, rig) -> dict:
     return {"own": OWN}
 
 
+HELD: dict = {}
+HOLD_WORDS = "waiting for you before step 2 (Fix what matters)"
+PICK = ("(() => { const s = document.querySelector('[data-testid=run-flow-hold]');"
+        " Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '2');"
+        " s.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()")
+
+
+def held(c, rig) -> dict:
+    """P11 (3.6.0.37): Workflows' Run it: "Wait for me before:" (no step, 2 · Fix what matters) picked to step 2 saves
+    itself in the browser and is shown when the form opens again; Run sends hold_before 2; the run waits before step 2
+    and Agents -> 4 · Live says the waiting words; Go on (the Resume beside Stop) is pressed and the run ends with its
+    receipt. Its session is read here (not with the others: a run that never went on would hold their receipt check)."""
+    from tests.helpers.session_rig import wait_for
+    form = "[data-testid=flow-try] [data-testid=run-flow-form]"
+    sel = form + " [data-testid=run-flow-hold]"
+    c.go(rig.url(f"&view=workflows&workflow={FLOW}"))
+    c.wait(f"!!{q('[data-testid=flow-try] [data-testid=run-flow-open]')} && !{q('[data-testid=flow-try] [data-testid=run-flow-open]')}.disabled", 40)
+    c.click_on(q("[data-testid=flow-try] [data-testid=run-flow-open]"))
+    c.wait(f"!!{q(sel)}", 20)
+    HELD["label"] = c.js(f"{q(sel)}.parentElement.textContent.split(':')[0] + ':'")
+    HELD["options"] = c.js(f"[...{q(sel)}.options].map((o) => [o.value, o.textContent])")
+    HELD["first"] = c.js(f"{q(sel)}.value")
+    c.js(PICK)
+    c.wait(f"{q(sel)}.value === '2'", 10)
+    HELD["kept"] = c.js(f"localStorage.getItem('halo.run.hold.{FLOW}')")
+    c.click_on(q(form + " [data-testid=run-flow-cancel]"))
+    c.wait(f"!{q(sel)}", 10)
+    c.click_on(q("[data-testid=flow-try] [data-testid=run-flow-open]"))  # opened again: the pick is shown
+    c.wait(f"!!{q(sel)}", 20)
+    HELD["reopened"] = c.js(f"{q(sel)}.value")
+    c.click_on(q(form + " [data-testid=run-flow-cancel]"))
+    got = run_in(c, "[data-testid=flow-try]", form)  # opens it once more, types the task, Run
+    HELD.update(posted=got.get("posted"), receipt=got.get("receipt"))
+    HELD["sent"] = c.js("(window.__runBodies || []).slice(-1)[0]?.hold_before ?? null")
+    sid = SIDS.pop() if got.get("receipt") else ""
+    if not sid:
+        return HELD
+    c.click_on(q("[data-testid=run-flow-watch]"))
+    text = "(document.querySelector('[data-section=agents]:not([hidden])')?.innerText || '')"
+    HELD["live_words"] = bool(wait_for(lambda: c.js(f"{text}.includes({HOLD_WORDS!r})") or None, 90, 0.5))
+    HELD["live_text"] = c.js(f"{text}.slice(0, 900)")
+
+    def log() -> str:
+        found = list((rig.state / "sessions").rglob(f"{sid}.jsonl"))
+        return found[0].read_text("utf-8", "replace") if found else ""
+    HELD["no_receipt_while_waiting"] = '"type": "receipt"' not in log() and '"type":"receipt"' not in log()
+    go = ("[...document.querySelectorAll('[data-section=agents]:not([hidden]) button')]"
+          ".find((b) => b.textContent.trim().startsWith('Go on') && b.offsetParent)")
+    if not c.js(f"!!{go}"):  # the run's row first: its drawer holds the Resume beside Stop
+        c.js(f"[...document.querySelectorAll('[data-section=agents]:not([hidden]) *')].filter((e) => e.children.length === 0"
+             f" && e.textContent.includes({HOLD_WORDS!r})).pop()?.click(); 1")
+    HELD["go_on"] = bool(wait_for(lambda: c.js(f"!!{go}") or None, 30, 0.3))
+    if HELD["go_on"]:
+        c.js(f"{go}.scrollIntoView({{block: 'center'}}); 1")
+        c.click_on(go)
+    done = f"crew workflow {FLOW} · ran on the step runner · ran to its end"
+    HELD["ended"] = bool(wait_for(lambda: done in log() or None, 120, 0.5))
+    return HELD
+
+
 def viewonly(c, rig) -> dict:
     """A tab a link opened: every view's Run is refused with the one toast; one press of its button, then Run works."""
     from tests.helpers.studio_owner_tab import by_link, landed
@@ -380,8 +441,8 @@ class RunFlowDriver(Driver):
             c.call("Page.addScriptToEvaluateOnNewDocument", source=WATCH)
             c.call("Page.addScriptToEvaluateOnNewDocument", source=FIRST)
             try:
-                self.out.update(early=EARLY, own=OWN, viewonly=VIEWONLY)
-                yield ((early, (c, rig)), (own, (c, rig)), (viewonly, (c, rig)), (errors, (c,)), (ended, (rig,)))
+                self.out.update(early=EARLY, own=OWN, held=HELD, viewonly=VIEWONLY)
+                yield ((early, (c, rig)), (own, (c, rig)), (held, (c, rig)), (viewonly, (c, rig)), (errors, (c,)), (ended, (rig,)))
             finally:
                 from halo_harness.studio import sessions_new_api as N
                 N.end_started(wait_s=10.0)

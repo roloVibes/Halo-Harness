@@ -89,6 +89,8 @@ yourself.
 - **A second run in the same folder starts from what the first left.** It finds the first run's files and may only
   check them. To see a workflow build from nothing, run it in a new, empty folder.
 - **The exit codes of `halo workflows run` are tested on stand-ins.** No real run has recorded them yet.
+- **A run that waits for you before a step waits with no time limit** (3.6.0.37, `--hold-before`, Studio's "Wait for
+  me before:"). It waits until Go on, Stop, or the end of its session (Studio closing ends a Run it session).
 - **A workflow started from a terminal is not displayed in Studio.** `halo workflows run` makes its own run, which
   no Studio lists: its end is told in the terminal (the receipt's lines, the last line) and by its exit code. To
   watch a run in Studio, start it there with Run it. A terminal run and a Studio run are two separate runs.

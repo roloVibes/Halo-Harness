@@ -7,7 +7,7 @@
 // node, Tab) it says what it was for a few seconds.
 import { useEffect, useRef, useState } from "react";
 import { short } from "../orchestra/format";
-import { endWords } from "../crew/live/nowWords";
+import { nodeWords } from "../crew/live/nowWords";
 import { useNow } from "../fleet/store";
 import { useLive, useOpenTool } from "../shared/liveFeed";
 import { hueOf } from "../shared/hues";
@@ -40,7 +40,7 @@ function useCall(t: SteerTo): string {
   }
   if (running) return "thinking";
   if (a?.state === "waiting") return "waiting on you";
-  if (a?.state === "paused" || a?.state === "done" || a?.state === "failed" || a?.state === "stopped") return endWords(a) || String(a.state); // S5
+  if (a?.state === "paused" || a?.state === "done" || a?.state === "failed" || a?.state === "stopped") return nodeWords(a) || String(a.state); // S5; P11: a run's hold says its words
   return "idle";
 }
 

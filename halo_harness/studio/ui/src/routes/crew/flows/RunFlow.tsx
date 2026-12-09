@@ -4,8 +4,9 @@
 // room (its height is kept, so nothing under it moves) and Watch it in Live, which goes there only when pressed.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, TextBox } from "../../../lib/ui";
-import { CANCEL, CONSENT_LINE, RUN, RUN_IT, WATCH, canRun, offer, runLine, startedLine, tickLabel, type RunRow } from "./runWords";
-import { cancelRun, keyOf, loadFolder, openRun, setRunText, startRun, toggleAllow, useRunForm, watchRun } from "./runFlowStore";
+import { CANCEL, CONSENT_LINE, HOLD_LABEL, HOLD_TITLE, RUN, RUN_IT, WATCH, canRun, holdChoices, offer, runLine, startedLine, tickLabel,
+  type RunRow } from "./runWords";
+import { cancelRun, keyOf, loadFolder, openRun, setHold, setRunText, startRun, toggleAllow, useRunForm, watchRun } from "./runFlowStore";
 
 type Props = RunRow & { where: string };
 
@@ -54,6 +55,13 @@ export function RunItForm({ name, where }: { name: string; where: string }) {
           ))}
           <span className="cw-line" data-testid="run-flow-consent-line">{CONSENT_LINE}</span>
         </div>
+      )}
+      {s.steps.length > 1 && ( // 3.6.0.37 P11: read with the ticks, so it is there from the form's first draw
+        <label className="cw-line" title={HOLD_TITLE}>{HOLD_LABEL}{" "}
+          <select value={s.hold} onChange={(e) => setHold(Number(e.target.value))} data-testid="run-flow-hold">
+            {holdChoices(s.steps).map((c) => <option key={c.n} value={c.n}>{c.label}</option>)}
+          </select>
+        </label>
       )}
       <div className="cw-row">
         <Button variant="primary" disabled={!canRun(s.text, s.busy)} onClick={() => void startRun()} data-testid="run-flow-run">{RUN}</Button>

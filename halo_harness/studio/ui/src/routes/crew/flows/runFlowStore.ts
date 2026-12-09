@@ -7,14 +7,20 @@ import { api, ApiError } from "../../../lib/api";
 import { isOwnerRefusal } from "../../../lib/ownerTab";
 import { createStore, useStore } from "../../../lib/store";
 import { openInLive } from "../../session/store";
-import { RUN_PATH, asksPath, canRun, runBody, toggled } from "./runWords";
+import { RUN_PATH, asksPath, canRun, holdKey, keptHold, runBody, toggled } from "./runWords";
 
 /** `asks`: the workflow's agents that ask before commands (a tick each, read before the form opens so nothing moves);
- *  `allow`: the ticked ones (none when it opens: consent is off by default). */
+ *  `allow`: the ticked ones (none when it opens: consent is off by default). 3.6.0.37 P11: `steps` its steps' names
+ *  (read with the ticks), `hold` the step the run waits for you before (0: none; the pick kept for that workflow). */
 export type RunForm = { at: string; name: string; text: string; busy: boolean; sid: string; error: string; folder: string;
-                        asks: string[]; allow: string[] };
+                        asks: string[]; allow: string[]; steps: string[]; hold: number };
 
-export const runForm = createStore<RunForm>({ at: "", name: "", text: "", busy: false, sid: "", error: "", folder: "", asks: [], allow: [] });
+export const runForm = createStore<RunForm>({ at: "", name: "", text: "", busy: false, sid: "", error: "", folder: "", asks: [], allow: [],
+  steps: [], hold: 0 });
+
+function kept(name: string): string | null {
+  try { return localStorage.getItem(holdKey(name)); } catch { return null; }
+}
 
 export function useRunForm<S>(select: (s: RunForm) => S): S {
   return useStore(runForm, select);
@@ -36,13 +42,23 @@ export const keyOf = (where: string, name: string): string => `${where}:${name}`
 
 /** Run it pressed: this view's form opens in place (another open form closes). */
 export async function openRun(where: string, name: string): Promise<void> {
-  const [, asks] = await Promise.all([loadFolder(), api.get<{ asks?: string[] }>(asksPath(name)).then((r) => r.asks || [], () => [])]);
-  runForm.update(() => ({ at: keyOf(where, name), name, text: "", busy: false, sid: "", error: "", asks, allow: [] }));
+  const [, got] = await Promise.all([loadFolder(), api.get<{ asks?: string[]; steps?: string[] }>(asksPath(name)).then(
+    (r) => ({ asks: r.asks || [], steps: r.steps || [] }), () => ({ asks: [] as string[], steps: [] as string[] }))]);
+  const { asks, steps } = got;
+  runForm.update(() => ({ at: keyOf(where, name), name, text: "", busy: false, sid: "", error: "", asks, allow: [], steps,
+    hold: keptHold(kept(name), steps) }));
 }
 
 /** A tick pressed (3.6.0.32 R). */
 export function toggleAllow(agent: string): void {
   runForm.update((s) => ({ allow: toggled(s.asks, s.allow, agent) }));
+}
+
+/** 3.6.0.37 P11: "Wait for me before:" picked: it saves itself, for that workflow, in this browser. */
+export function setHold(hold: number): void {
+  const name = runForm.get().name;
+  try { localStorage.setItem(holdKey(name), String(hold)); } catch { /* a browser that keeps nothing: this run only */ }
+  runForm.update(() => ({ hold }));
 }
 
 export function setRunText(text: string): void {
@@ -58,7 +74,7 @@ export async function startRun(): Promise<void> {
   if (!s.at || !canRun(s.text, s.busy)) return;
   runForm.update(() => ({ busy: true, error: "" }));
   try {
-    const r = await api.post<{ session_id: string }>(RUN_PATH, runBody(s.name, s.text, s.allow));
+    const r = await api.post<{ session_id: string }>(RUN_PATH, runBody(s.name, s.text, s.allow, s.hold));
     runForm.update(() => ({ busy: false, sid: String(r.session_id || "") }));
   } catch (e) {
     const said = e instanceof ApiError ? e.message : String(e);

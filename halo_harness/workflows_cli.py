@@ -9,13 +9,14 @@ of squares before).
     halo workflows copy <name> [--as <new>]     your own copy of one (one that ships with Halo, a pack's, the project's), to edit
     halo workflows edit <name>                  your $VISUAL / $EDITOR on your file; else Studio, Agents -> 2 · Workflows
     halo workflows try <name> "<request>"       runs it on a throwaway copy of this repo, step by step
-    halo workflows run <name> "<request>" [--allow-commands AGENTS]
+    halo workflows run <name> "<request>" [--allow-commands AGENTS] [--hold-before STEP]
                                                 runs it here, for real, on the step runner (each step's agents as
                                                 children of a session on your default model); --allow-commands
                                                 coder,tester lets those agents of this workflow run commands
                                                 without asking, for this run only (off by default); its last line
                                                 says how it ended, the task's outcome and how that is known, and the
-                                                exit code: EXIT_CODES (crew/run_truth.py EXIT_MEANINGS) says each
+                                                exit code: EXIT_CODES (crew/run_truth.py EXIT_MEANINGS) says each;
+                                                --hold-before 2 asks on the terminal before step 2 runs (P11)
 
 `enable`, `disable` and `when` went with the board: when main hands a workflow work is the map's line (halo maps,
 Studio's Agents -> 3 · Map).
@@ -55,6 +56,10 @@ def _parser() -> argparse.ArgumentParser:
                             help="these agents of this workflow (comma-separated) run commands without asking you, in "
                                  "this run only; a deny rule, an ask rule of yours and everything else still hold, and "
                                  "a command can reach outside the folder it runs in")
+            # P11 (3.6.0.37; crew/runner_hold.py): a hold before one step, given for this run only, never stored
+            sp.add_argument("--hold-before", dest="hold_before", type=int, default=0, metavar="STEP",
+                            help="ask you on the terminal before this step runs (2 or later); only y goes on; with no "
+                                 "terminal the run does not start")
     return p
 
 
@@ -78,10 +83,19 @@ def _load(name: str, cwd: Path, verb: str):
     return wf, {n: store.clean(a) for n, a in agents.items()}
 
 
-def _run_here(wf: dict, request: str, cwd: Path, allow=()) -> int:
+def _terminal() -> bool:
+    """P11: someone to ask a hold's question: stdin and stdout are a terminal."""
+    try:
+        return bool(sys.stdin.isatty() and sys.stdout.isatty())
+    except (AttributeError, ValueError, OSError):
+        return False
+
+
+def _run_here(wf: dict, request: str, cwd: Path, allow=(), hold: int = 0) -> int:
     from halo_harness import headless
     from halo_harness.crew.run_consent import Consent
     from halo_harness.crew.key_stop import SECOND, Guard, SecondStop
+    from halo_harness.crew.runner_hold import on_terminal
     from halo_harness.crew.runner_session import run_workflow
     # P1 (F7): a stop from the keyboard ends the run as stopped by the runner's own path (crew/key_stop.py), exit 1
     try:
@@ -91,7 +105,9 @@ def _run_here(wf: dict, request: str, cwd: Path, allow=()) -> int:
             try:
                 res, text = run_workflow(session.agent_runtime, wf, request, cwd=cwd, tool_id="cli",
                                          consent=Consent(allow) if allow else None,
-                                         first=lambda line: print(line, flush=True))
+                                         first=lambda line: print(line, flush=True), hold=hold,
+                                         ask=((lambda i, step: on_terminal(i, step, session.abort))
+                                              if hold and _terminal() else None))
             finally:
                 session.close_runtimes()
             print(text)
@@ -132,7 +148,14 @@ def cmd_workflows(argv) -> int:
         if bad:  # before anything runs
             print(f"halo workflows run: --allow-commands: {bad[0]}", file=sys.stderr)
             return 1
-        return _run_here(wf, args.request, cwd, allow)
+        hold = int(getattr(args, "hold_before", 0) or 0)
+        if hold:  # P11: a step that cannot hold is an error before anything runs
+            from halo_harness.crew.runner_hold import problem
+            why = problem(wf.get("steps") or [], hold)
+            if why:
+                print(f"halo workflows run: --hold-before: {why}", file=sys.stderr)
+                return 1
+        return _run_here(wf, args.request, cwd, allow, hold)
     from halo_harness.crew import trial_flow
     print(f"Trying {args.name} on a throwaway copy, step by step...")
     return P.say_try(P.wait_try(trial_flow.start_flow(wf, agents, args.request, cwd=cwd)), wf)

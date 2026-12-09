@@ -23,6 +23,7 @@ halo workflows try my-review "review the login change"   # on a throwaway copy o
 halo workflows run my-review "review the login change"   # here, for real, on the step runner (each step's agents as
                                                          # children of a session on your default model)
 halo workflows run my-review "review it" --allow-commands tester   # tester runs commands without asking, this run only
+halo workflows run my-review "review it" --hold-before 2   # asks you on the terminal before step 2 runs (3.6.0.37)
 ```
 
 `halo workflows run` says how the run ended, whether its task was done and how that is known
@@ -53,6 +54,14 @@ default; a name not of the workflow, an agent with no command tool, or the optio
 before anything runs); a deny rule,
 an ask rule of yours and every other limit still hold, and a command can reach outside the folder it runs in
 ([what it allows](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
+
+`--hold-before N` (3.6.0.37) holds the run before step N (2 or later; step 1 cannot hold; one step a run): before
+that step runs, the terminal asks `Step N (<name>) waits for you. Go on? [y/N] `, and only y goes on; anything else,
+or a stop from the keyboard, ends the run as stopped (exit 1). With no terminal to ask (its input or output is not a
+terminal) a run given a hold does not start: `<workflow> did not start: step N (<name>) waits for you, and this run
+has no one to ask (no terminal)`, exit 1, no model is called. A step its "When it runs" skips holds nothing. The hold
+is not kept anywhere and is not a field of a workflow file
+([a hold before one step](STUDIO-workflows.md#a-hold-before-one-step-36037)).
 
 `enable`, `disable` and `when` went with the board of squares (3.6.0.0 R5): the map says when main hands a workflow
 work.

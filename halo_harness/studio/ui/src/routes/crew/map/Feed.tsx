@@ -17,7 +17,7 @@ import { LiveRow, type Who } from "../../session/LiveRows";
 import { useFollow } from "../../session/follow";
 import { followAgain } from "../../session/steer";
 import { stopWhy, watchWhy } from "../../fleet/watchOnly";
-import { endWords } from "../live/nowWords";
+import { nodeWords } from "../live/nowWords";
 import { BoxHead } from "./BoxHead";
 import { PlanPage, UnderList } from "./FeedParts";
 import { setFeedFor, useLitStore } from "./litStore";
@@ -57,7 +57,7 @@ export function Feed() {
   const [stopping, setStopping] = useState(false);
   const agents = useMemo(() => L.rec?.agents || [], [L.rec]);
   const who = useMemo(() => new Map<string, Who>(agents.map((a) => [a.key, { name: a.name, hc: hueOf(a.key), state: a.state, model: a.model,
-    said: endWords(a.row) || undefined }])), [agents]); // 3.6.0.33 S5: a run's ended node's tag says its end words, as Session's does
+    said: nodeWords(a.row) || undefined }])), [agents]); // 3.6.0.33 S5: a run's ended node's tag says its end words, as Session's does
   const ids = useMemo(() => {
     if (!filter || filter === "plan") return null;
     if (filter.startsWith("agent:")) return new Set([filter.slice(6)]);

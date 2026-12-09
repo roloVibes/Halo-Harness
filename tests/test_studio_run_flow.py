@@ -81,6 +81,27 @@ def test_run_its_ticks_are_off_say_what_they_mean_and_send_the_list(ctx: Ctx):
 
 
 @test
+def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ctx: Ctx):
+    """P11 (3.6.0.37) in Chrome: Run it's form on Workflows has "Wait for me before:" with no step (the default) and
+    2 · Fix what matters; the pick saves itself in the browser and is shown when the form opens again; Run sends
+    hold_before 2; the run waits before step 2 (no receipt yet) and Agents -> 4 · Live says "waiting for you before
+    step 2 (Fix what matters)"; the Resume beside its Stop reads Go on, and a press runs the step to the run's end."""
+    h = _got(ctx).get("held") or {}
+    ctx.check(f"the select, its words and choices, no step first, got {h.get('label')!r} {h.get('options')} {h.get('first')!r}",
+              h.get("label") == "Wait for me before:" and h.get("options") == [["0", "no step"], ["2", "2 · Fix what matters"]]
+              and h.get("first") == "0")
+    ctx.check(f"the pick saved itself for that workflow in the browser, got {h.get('kept')!r}", h.get("kept") == "2")
+    _started(ctx, "Run it with a hold", h)
+    ctx.check(f"shown again when the form opened, and sent: hold_before 2, got {h.get('reopened')!r} {h.get('sent')!r}",
+              h.get("reopened") == "2" and h.get("sent") == 2)
+    ctx.check(f"the run waits: Live says the waiting words, no receipt yet, got {h.get('live_words')} "
+              f"{h.get('no_receipt_while_waiting')} {str(h.get('live_text'))[:400]!r}",
+              h.get("live_words") is True and h.get("no_receipt_while_waiting") is True)
+    ctx.check(f"Go on beside Stop, pressed: the run went on to its end, got {h.get('go_on')} {h.get('ended')}",
+              h.get("go_on") is True and h.get("ended") is True)
+
+
+@test
 def test_watch_it_in_live_draws_the_workflows_group(ctx: Ctx):
     f = (_got(ctx).get("own") or {}).get("flows") or {}
     ctx.check(f"Agents -> 4 · Live draws the session's workflow as a group named after it, got {f.get('groups')} "

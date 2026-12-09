@@ -21,7 +21,7 @@ import { loadTail } from "../fleet/streams";
 import type { AgentKey, Entry } from "../fleet/types";
 import { onEvent } from "../../lib/events";
 import { addLine, addSteer, fromEntry, live, startLive, talkedBack } from "./liveFeed";
-import { endWords as squareEnd } from "../crew/live/nowWords";
+import { endWords as squareEnd, holdWords } from "../crew/live/nowWords";
 import { onTalk } from "./liveTalk";
 import { onThink } from "./liveThink";
 
@@ -63,7 +63,7 @@ function onTree(): void {
       const said = live.get().lines.slice(-60).some((l) => l.key === r.key && l.kind === "output");
       if (!said && !talkedBack(r.key)) addLine({ key: r.key, kind: "output", ts: now, text: String(r.a.last_text || "done"), state: "done" });
     } else if ((st === "failed" || st === "waiting" || st === "paused" || st === "stopped") && was && !(st === "waiting" && askedNow(r.key))) {
-      const text = st === "waiting" ? "waits on you" : st === "paused" ? "paused: holds at its next step" : st === "stopped" ? "stopped" : `failed${r.a.last_text ? ": " + r.a.last_text : ""}`;
+      const text = st === "waiting" ? "waits on you" : st === "paused" ? holdWords(r.a) || "paused: holds at its next step" : st === "stopped" ? "stopped" : `failed${r.a.last_text ? ": " + r.a.last_text : ""}`;
       addLine({ key: r.key, kind: st === "failed" ? "error" : "state", ts: now, text: text.slice(0, 300), state: st });
     }
   }

@@ -51,7 +51,7 @@ import { useFullOutput, useTimelineShown } from "./feedView";
 import { TraceExport } from "./TraceExport";
 import { shortModel } from "../../lib/modelName";
 import { WORDS } from "../crew/map/truthWords";
-import { endWords } from "../crew/live/nowWords";
+import { nodeWords } from "../crew/live/nowWords";
 
 export const VIEW = 500;
 const whoCache = new Map<string, Who>();
@@ -63,7 +63,7 @@ function useWho(): Map<string, Who> {
     const out = new Map<string, Who>();
     for (const r of allAgents({ ...fleet.get(), harnesses })) {
       const w = { name: r.a.name || r.a.role || r.a.agent_id, hc: hueOf(r.key), state: String(r.a.state || ""), model: shortModel(r.a.model),
-                  said: endWords(r.a) || undefined }; // 3.6.0.33 O2: a workflow run's end in its own words, never "failed"
+                  said: nodeWords(r.a) || undefined }; // 3.6.0.33 O2: a workflow run's end in its own words, never "failed"
       const was = whoCache.get(r.key);
       const keep = was && was.name === w.name && was.hc === w.hc && was.state === w.state && was.model === w.model ? was : w;
       whoCache.set(r.key, keep);

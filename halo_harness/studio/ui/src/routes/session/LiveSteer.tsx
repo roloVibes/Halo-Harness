@@ -20,7 +20,7 @@
 import { useEffect, type ClipboardEvent, type DragEvent, type FocusEvent, type KeyboardEvent } from "react";
 import { Button, Icon } from "../../lib/ui";
 import { askStop, togglePause } from "../fleet/actions";
-import { pauseSet } from "../fleet/pauseFact";
+import { pauseSet, pauseWord } from "../fleet/pauseFact";
 import { endedAt } from "../crew/map/truth";
 import { endWords } from "../crew/live/nowWords";
 import { Steer } from "../fleet/Steer";
@@ -92,8 +92,8 @@ export function LiveSteer() {
   const extra = (
     <>
       <Button size="sm" icon={<Icon name={paused ? "play" : "pause"} />} disabled={!!why} onClick={() => void togglePause(t.key)} data-testid="session-live-pause"
-              title={why || (paused ? `Resume ${name}` : `Pause ${name} at its next step`)}>
-        {paused ? "Resume" : "Pause"}
+              title={why || (paused ? `${pauseWord(a)} ${name}` : `Pause ${name} at its next step`)}>
+        {pauseWord(a)}
       </Button>
       <Button size="sm" variant="danger" icon={<Icon name="stop" />} disabled={!!why} onClick={() => askStop(t.key, "feed")} data-testid="session-live-stop"
               title={why || `Stop ${name} at its next step (asks first)`}>

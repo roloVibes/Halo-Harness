@@ -15,7 +15,7 @@ import { pickLive as pickLiveSession } from "../agents/livePick";
 import { setAgentsView } from "../agents/store";
 import type { AgentKey, Harness } from "./types";
 import { load } from "./sync";
-import { pauseSet } from "./pauseFact";
+import { held, pauseSet } from "./pauseFact";
 
 const hidPath = (h: Harness | undefined, id: string) => (h?.local ? "local" : encodeURIComponent(id));
 
@@ -115,9 +115,9 @@ export async function steer(key: AgentKey, text: string, mode: "nudge" | "redire
 export async function togglePause(key: AgentKey = fleet.get().selected): Promise<void> {
   const ref = findAgent(fleet.get(), key);
   if (!ref) return;
-  const paused = pauseSet(ref.a);
+  const paused = pauseSet(ref.a), go = held(ref.a); // P11: a workflow run held before a step goes on
   const r = await agentCommand(key, paused ? "resume" : "pause");
-  if (r.ok && !r.asked) toast(paused ? "Resumed" : "Paused: it holds at its next tool or model call", "done");
+  if (r.ok && !r.asked) toast(go ? "Going on: the step runs now" : paused ? "Resumed" : "Paused: it holds at its next tool or model call", "done");
 }
 
 /** Stop and Shutdown ask first (the confirm dialog, FleetDialogs); `door`: where Stop was pressed (where an ended agent is

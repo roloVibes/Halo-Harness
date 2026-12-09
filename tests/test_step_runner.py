@@ -35,7 +35,7 @@ class Fake:
     def __init__(self, answer=None, usd: float = 0.01, left=None, hold: float = 0.0):
         self.calls: list = []
         self.answer = answer or (lambda name, prompt: f"{name} did it")
-        self.usd, self._left, self.hold = usd, left, hold
+        self.usd, self._left, self.sleep_s = usd, left, hold  # (P11: `hold` is the backend's method)
         self.live = 0
         self.most = 0
         self.lock = threading.Lock()
@@ -46,7 +46,7 @@ class Fake:
             self.live += 1
             self.most = max(self.most, self.live)
             self.calls.append((raw["name"], prompt))
-        time.sleep(self.hold)
+        time.sleep(self.sleep_s)
         with self.lock:
             self.live -= 1
         return Call(text=self.answer(raw["name"], prompt), cost_usd=self.usd)
@@ -928,6 +928,159 @@ def test_a_cost_cap_is_not_a_persons_stop(ctx: Ctx):
                       and T.exit_code(res) == 1)
     finally:
         runner_session.WATCH_S, agent_registry.tree_for = saved
+
+
+class HoldFake(Fake):
+    """P11: a backend that can be asked at a hold (`ask`), and answers `said` there; `held` = (step, name, calls so far)."""
+
+    def __init__(self, said: str = "go", ask: bool = True, **kw):
+        super().__init__(**kw)
+        self.said, self.ask, self.held = said, ask, []
+
+    def can_ask(self):
+        return self.ask
+
+    def hold(self, i, step):
+        self.held.append((i, step.get("name"), len(self.calls)))
+        return self.said
+
+
+def _two_steps(when=None) -> dict:
+    second = {"name": "Check it", "agents": ["tester"], "gets": "the diff", "hands": "problems", **({"when": when} if when else {})}
+    return _wf([{"name": "Make the change", "agents": ["implementer"], "gets": "the task", "hands": "the diff"}, second])
+
+
+def _held_run(fake, hold: int = 2, wf=None):
+    from halo_harness.crew import runner
+    seen: list = []
+    res = runner.run(wf or _two_steps(), "fix the discount", resolve=AGENTS.get, backend=fake, hold=hold,
+                     emit=lambda k, d: seen.append((k, d)))
+    return res, seen
+
+
+@test
+def test_a_hold_before_step_2_waits_and_go_stop_or_nobody_decides(ctx: Ctx):
+    """P11 (3.6.0.37): a hold is given when a run starts (never stored in the file). Before the held step runs the runner
+    asks `backend.hold(i, step)`: "go" runs it after the answer (a `step` frame with state `waiting` and the waiting words
+    comes first); "stop" ends the run as stopped, the step never run; a run given a hold with no one to ask does not
+    start (failed, exit 1, no call); a step its "When it runs" skips holds nothing; step 1 cannot hold. Red on
+    v3.6.0.36: run() takes no hold."""
+    from halo_harness.crew import run_truth as T, runner_hold as H
+    ctx.check("the words, pinned", (H.WAITING, H.QUESTION, H.STOPPED, H.NOBODY) == (
+        "waiting for you before step {i} ({name})", "Step {i} ({name}) waits for you. Go on? [y/N] ",
+        "stopped while waiting before step {i} ({name})",
+        "step {i} ({name}) waits for you, and this run has no one to ask (no terminal)"))
+    f = HoldFake("go")
+    res, seen = _held_run(f)
+    ctx.check(f"go: asked once before step 2, after step 1's one call; both steps ran; a success, got {f.held} "
+              f"{[n for n, _p in f.calls]} {res.state} {res.line!r}",
+              f.held == [(2, "Check it", 1)] and [n for n, _p in f.calls] == ["implementer", "tester"]
+              and res.state == "done" and T.exit_code(res) == 0)
+    frames = [(k, d.get("n"), d.get("state"), d.get("line")) for k, d in seen if k == "step"]
+    wait = ("step", 2, "waiting", "waiting for you before step 2 (Check it)")
+    ctx.check(f"go: the frames hold the waiting row, after step 1 ended and before step 2 runs, got {frames}",
+              wait in frames and frames.index(wait) == frames.index(("step", 1, "done", None)) + 1
+              and frames[frames.index(wait) + 1][:3] == ("step", 2, "running"))
+    f = HoldFake("stop")
+    res, _seen = _held_run(f)
+    ctx.check(f"stop: stopped, the step never ran, nothing spent on it, exit 1, got {res.state} {res.line!r} "
+              f"{[n for n, _p in f.calls]} {res.steps[-1]}",
+              res.state == "stopped" and res.line == "stopped while waiting before step 2 (Check it)"
+              and [n for n, _p in f.calls] == ["implementer"] and res.steps[1]["state"] == "stopped"
+              and res.steps[1]["cost_usd"] == 0 and T.exit_code(res) == 1)
+    did_not = "ship-a-fix did not start: step 2 (Check it) waits for you, and this run has no one to ask (no terminal)"
+    for name, fake in (("no one to ask", HoldFake("go", ask=False)), ("a backend that cannot hold (another door's)", Fake())):
+        res, seen = _held_run(fake)
+        ctx.check(f"{name}: the run did not start, failed, exit 1, no call, nothing spent, got {res.state} {res.line!r} "
+                  f"{fake.calls}", res.state == "failed" and res.line == did_not and fake.calls == []
+                  and res.cost_usd == 0 and T.exit_code(res) == 1 and getattr(fake, "held", []) == []
+                  and [k for k, _d in seen] == ["end"])
+    f = HoldFake("nobody")
+    res, _seen = _held_run(f)
+    ctx.check(f"nobody at the step itself: the hold is never passed; failed, got {res.state} {res.line!r}",
+              res.state == "failed" and res.line == "step 2 (Check it) waits for you, and this run has no one to ask (no terminal)"
+              and [n for n, _p in f.calls] == ["implementer"] and T.exit_code(res) == 1)
+    for n, why in ((1, "step 1 cannot hold: a hold is before one of steps 2 to 2"),
+                   (3, "there is no step 3: a hold is before one of steps 2 to 2")):
+        f = HoldFake("go")
+        res, _seen = _held_run(f, hold=n)
+        ctx.check(f"a hold before step {n}: did not start, got {res.state} {res.line!r}",
+                  res.state == "failed" and res.line == f"ship-a-fix did not start: {why}" and f.calls == [] and f.held == [])
+    f = HoldFake("stop")
+    res, _seen = _held_run(f, wf=_two_steps(when={"says": ["deploy"]}))
+    ctx.check(f"a step its When skips holds nothing, got {f.held} {res.state}", f.held == [] and res.state == "done")
+    f = HoldFake("stop")
+    res, _seen = _held_run(f, hold=0)
+    ctx.check(f"no hold given: nothing is asked, got {f.held} {res.state}", f.held == [] and res.state == "done")
+
+
+@test
+def test_studios_hold_is_the_runs_row_waiting_for_resume_or_a_stop(ctx: Ctx):
+    """P11 C11-4/C11-6: in Studio's Run it the backend holds on the run's own row in the agent tree: a pause on that row's
+    key (so the Resume beside Stop is the control that goes on), the row paused with the waiting words in its `square`.
+    Resume goes on; a Stop on the row, the session's stop, or Studio closing (the session's shutdown) stop it. Then the
+    row is as before (no pause left on it). A backend with no way to ask answers nobody."""
+    from types import SimpleNamespace
+    from halo_harness.agent.agent_registry import tree_for
+    from halo_harness.crew import runner_hold as H, runner_session
+    from halo_harness.workflows import receipts
+    words = "waiting for you before step 2 (Check it)"
+    for how, want in (("resume", "go"), ("a stop on the row", "stop"), ("the session's stop", "stop"),
+                      ("Studio closing", "stop")):
+        session = SimpleNamespace(abort=threading.Event(), session_id="s-hold")
+        key = receipts.node(session, "ship-a-fix", "steps", state="running", does="x")
+        tree = tree_for(session)
+        backend = runner_session.SessionBackend(SimpleNamespace(parent=session, agents={}), "t", "ship-a-fix", node=key,
+                                                ask=H.ROW)
+        got: dict = {}
+        t = threading.Thread(target=lambda: got.setdefault("a", backend.hold(2, {"name": "Check it"})), daemon=True)
+        t.start()
+        t0 = time.time()
+        while (tree.row(key) or {}).get("state") != "paused" and time.time() - t0 < 20:
+            time.sleep(0.02)
+        row = dict(tree.row(key) or {})
+        ctx.check(f"{how}: the row waits, paused, its words in square.hold, a pause set on it, got {row}",
+                  row.get("state") == "paused" and (row.get("square") or {}).get("hold") == words and row.get("pause_set") is True
+                  and backend.can_ask())
+        if how == "resume":
+            tree.controls.resume(key)
+        elif how == "a stop on the row":
+            tree.controls.stop(key, "stopped from Studio", "Studio")
+        elif how == "the session's stop":
+            session.abort.set()
+        else:
+            tree.controls.begin_shutdown("Studio is stopping", "Studio")
+        t.join(20)
+        row = dict(tree.row(key) or {})
+        ctx.check(f"{how}: {want}, the row as before, got {got} {row}", got.get("a") == want and row.get("state") == "running"
+                  and "hold" not in (row.get("square") or {}) and not row.get("pause_set") and not t.is_alive())
+    plain = runner_session.SessionBackend(SimpleNamespace(parent=SimpleNamespace(abort=threading.Event()), agents={}), "t", "x")
+    ctx.check("a backend given no way to ask: can_ask false, hold answers nobody",
+              plain.can_ask() is False and plain.hold(2, {"name": "Check it"}) == "nobody")
+
+
+@test
+def test_the_terminals_question_only_y_goes_on(ctx: Ctx):
+    """P11: `halo workflows run --hold-before N` on a terminal asks the question; only y goes on; anything else, an end
+    of input, or a stop pressed while it waits (the session's abort) is a stop."""
+    from halo_harness.crew import runner_hold as H
+    for typed, want in (("y", "go"), ("Y", "go"), (" y ", "go"), ("", "stop"), ("n", "stop"), ("yes", "stop")):
+        asked: list = []
+        got = H.on_terminal(2, {"name": "Check it"}, threading.Event(), read=lambda q, t=typed: (asked.append(q), t)[1])
+        ctx.check(f"{typed!r}: {want}, asked the question, got {got} {asked}",
+                  got == want and asked == ["Step 2 (Check it) waits for you. Go on? [y/N] "])
+
+    def eof(q):
+        raise EOFError
+
+    ctx.check("an end of input: stop", H.on_terminal(2, {"name": "Check it"}, threading.Event(), read=eof) == "stop")
+    abort, held = threading.Event(), threading.Event()
+    threading.Timer(0.2, abort.set).start()
+    t0 = time.time()
+    got = H.on_terminal(2, {"name": "Check it"}, abort, read=lambda q: (held.wait(30), "y")[1])
+    held.set()
+    ctx.check(f"a stop while it waits: stop at once, never the late y, got {got} in {time.time() - t0:.1f} s",
+              got == "stop" and time.time() - t0 < 20)
 
 
 if __name__ == "__main__":

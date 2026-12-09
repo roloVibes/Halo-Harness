@@ -601,7 +601,8 @@ console.log(JSON.stringify(out));"""
     member = (SRC / "routes/crew/map/GroupMember.tsx").read_text(encoding="utf-8")
     step_in = (SRC / "routes/crew/map/StepIn.tsx").read_text(encoding="utf-8")
     ctx.check("S3 a member's NOW (and the card's) is read with its run's lifecycle",
-              "useNowOf(m.aid, m.raw, m.started, m.ended, m.life)" in member and "endLife(a)" in step_in)
+              "useNowOf(m.aid, m.raw, m.started, m.ended, m.life, m.hold)" in member  # P11 (3.6.0.37): + a run's hold
+              and "endLife(a)" in step_in)
 
 
 RUN_END_D = "stopped at a cap · task: not known · verified: none · not a success"

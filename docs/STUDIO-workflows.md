@@ -219,6 +219,25 @@ A home with no `permission_mode` runs its sessions in `default`, and there a run
 their commands (an agent never runs in a wider mode than its session); consent lifts only the named agents' commands,
 and your own `permission_mode` setting decides about their Edit and Write calls.
 
+## A hold before one step (3.6.0.37)
+
+A run can wait for you before one of its steps. The hold is given when the run is started and is never stored in the
+workflow file (a step's `hold` is not a field of a step). Two places give it:
+
+- **Studio's Run it**: "Wait for me before:" where the run is confirmed, with "no step" (the default) and steps 2 to n
+  by number and name. The pick saves itself, is kept for that workflow in this browser, and is shown before every run.
+- **`halo workflows run <name> "<request>" --hold-before N`**: the terminal asks
+  `Step N (<name>) waits for you. Go on? [y/N] `, and only y goes on. With no terminal to ask, the run does not start
+  ([COMMANDS-workflows.md](COMMANDS-workflows.md#halo-workflows)).
+
+One step a run; step 1 cannot hold; a step its "When it runs" skips holds nothing. Main's Workflow tool, a map's
+workflow box and Try it give no hold. While a run waits no model is called and nothing is spent. In Studio its row
+says `waiting for you before step N (<name>)` wherever the run is drawn (Live's row, the Map's box, the Feed's line),
+and the button beside its Stop reads **Go on**: Go on runs the step; Stop ends the run as stopped. If Studio closes
+while the run waits, the run ends as `stopped while waiting before step N (<name>)`. The hold is not a permission ask:
+it answers no tool call and touches no permission rule. A hold before one stage of a pack workflow (Orchestra) is not
+a thing yet.
+
 ## What ships with Halo
 
 Eight workflows ship with Halo, read-only: Copy (or `halo workflows copy <name>`) makes one yours; `halo workflows run
@@ -263,8 +282,8 @@ Every write is owner-only (the owner proof, [the shell](STUDIO-shell.md)); the w
 | `POST / PUT / DELETE crew/workflow/<name>` | make, save, delete one of yours (422 with the lines; 409 for one that ships with Halo, a name in use, a workflow on a map) |
 | `POST crew/workflow-cost {workflow}` | the band, what it writes and the missing agents for the form as it stands |
 | `POST crew/try {kind: workflow, body, request}` | starts a Try it on the step runner: `{try}`; progress on `/api/events` |
-| `GET crew/run-asks/<name>` | `{workflow, asks}`: the agents Run it's form offers a tick for (3.6.0.32) |
-| `POST crew/run {name, task, allow_commands?}` | Run it: a new session runs it; `allow_commands` the ticked agents (422 for one not of the workflow or with no command tool) |
+| `GET crew/run-asks/<name>` | `{workflow, asks, steps}`: the agents Run it's form offers a tick for (3.6.0.32); its steps' names, for "Wait for me before:" (3.6.0.37) |
+| `POST crew/run {name, task, allow_commands?, hold_before?}` | Run it: a new session runs it; `allow_commands` the ticked agents (422 for one not of the workflow or with no command tool); `hold_before` the step it waits for you before (422 for step 1 or one that is not there) |
 | `POST builder/ask {tab: workflows, ...}` | the builder on this tab (the rest as on 1 · Agents) |
 
 Tests: `tests/test_step_runner.py` (side by side, hand-on, when, repeat-until, a check that never says yes, the caps,
