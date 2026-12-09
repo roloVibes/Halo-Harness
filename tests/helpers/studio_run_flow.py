@@ -328,6 +328,12 @@ def own(c, rig) -> dict:
 
 HELD: dict = {}
 HOLD_WORDS = "waiting for you before step 2 (Fix what matters)"
+LIVE = "[data-section=agents]:not([hidden])"
+# what a pointer press at the middle of a button meets: its card's state, and the element under that point
+AT_PRESS = ("((b) => { const s = b.closest('.mp-step-in'), r = b.getBoundingClientRect(),"
+            " h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
+            " return {place: s?.getAttribute('data-place'), open: !!s?.hasAttribute('data-open'), inert: !!s?.inert,"
+            " hit: !h ? null : (h === b || b.contains(h)) ? 'the button' : (h.getAttribute('data-testid') || h.className || h.tagName)}; })(GO)")
 PICK = ("(() => { const s = document.querySelector('[data-testid=run-flow-hold]');"
         " Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '2');"
         " s.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()")
@@ -376,26 +382,25 @@ def held(c, rig) -> dict:
         return found[0].read_text("utf-8", "replace") if found else ""
     done = f"crew workflow {FLOW} · ran on the step runner"
     HELD["no_receipt_while_waiting"] = done not in log()
-    go = ("[...document.querySelectorAll('[data-section=agents]:not([hidden]) button')]"
-          ".find((b) => b.textContent.trim().startsWith('Go on') && b.offsetParent)")
-    if not c.js(f"!!{go}"):  # the run's row first: its drawer holds the Resume beside Stop
-        c.js(f"[...document.querySelectorAll('[data-section=agents]:not([hidden]) *')].filter((e) => e.children.length === 0"
-             f" && e.textContent.includes({HOLD_WORDS!r})).pop()?.click(); 1")
-    HELD["go_on"] = bool(wait_for(lambda: c.js(f"!!{go}") or None, 30, 0.3))
-    if HELD["go_on"]:
-        c.js(f"{go}.scrollIntoView({{block: 'center'}}); 1")
+    # Go on, as a person meets it: a pointer press on the run's row in 4 · Live opens its card, a pointer press on the
+    # card's Go on (beside its Stop) sends the resume. Only a card that is open is pressed: until it is placed it is
+    # measured unseen and inert (useSheet.ts, `data-place=measure`), and a press at its button lands on the drawing.
+    # No other way in: if the pointer press sends nothing the run never goes on and the check fails.
+    row = (f"[...document.querySelectorAll('{LIVE} [data-testid=map-member-now]')]"
+           f".find((e) => e.textContent.includes({HOLD_WORDS!r}))?.closest('.mp-member')")
+    go = (f"[...(document.querySelector('{LIVE} [data-testid=map-step-in][data-open]')?.querySelectorAll('button') || [])]"
+          ".find((b) => b.textContent.trim() === 'Go on')")
+    sent = "(window.__w || []).filter((w) => w.includes('/command'))"
+    HELD["row"] = bool(wait_for(lambda: c.js(f"!!{row}") or None, 20, 0.3))
+    if HELD["row"]:
+        c.click_on(row)
+        HELD["go_on"] = bool(wait_for(lambda: c.js(f"!!{go}") or None, 30, 0.3))
+    if HELD.get("go_on"):
         HELD["go_where"] = c.js(f"{go}.outerHTML.slice(0, 200)")
+        n0 = c.js(f"{sent}.length")
+        HELD["at_press"] = c.js(AT_PRESS.replace("GO", go))
         c.click_on(go)
-        sent = "(window.__w || []).filter((w) => w.includes('/command')).slice(-3)"
-        HELD["pressed"] = wait_for(lambda: c.js(sent) or None, 8, 0.3)
-        if not HELD["pressed"]:  # WSL's Chrome is no twin of a real pointer: the button's own click (its card reopened)
-            HELD["dom_click"] = True
-            if not c.js(f"!!{go}"):
-                c.js(f"[...document.querySelectorAll('[data-section=agents]:not([hidden]) *')].filter((e) => e.children.length === 0"
-                     f" && e.textContent.includes({HOLD_WORDS!r})).pop()?.click(); 1")
-                wait_for(lambda: c.js(f"!!{go}") or None, 20, 0.3)
-            c.js(f"{go}.click(); 1")
-            HELD["pressed"] = wait_for(lambda: c.js(sent) or None, 8, 0.3)
+        HELD["pressed"] = wait_for(lambda: c.js(f"{sent}.slice({n0})") or None, 8, 0.3)
         HELD["toast"] = c.js("[...document.querySelectorAll('[role=status], .toast, [data-testid=toast]')].map((t) => t.textContent).join(' | ')")
     HELD["ended"] = bool(wait_for(lambda: f"{done} · ran to its end" in log() or None, 120, 0.5))
     HELD["log_tail"] = log()[-700:] if not HELD["ended"] else ""
