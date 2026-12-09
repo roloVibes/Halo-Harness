@@ -102,14 +102,16 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
               h.get("live_words") is True and h.get("no_receipt_while_waiting") is True)
     # Rewritten to the truth (second pass, judge D-1): the press is a pointer press on the run's row in Live, then on its
     # open card's Go on; the fallback to the button's own click is gone (it pressed a card still measured unseen).
+    print(f"  (P11: how Go on was pressed: rows with the words, shown or not {h.get('rows_seen')}; under the press on the "
+          f"row {h.get('row_at')}; under the press on Go on {h.get('at_press')}; sent {h.get('pressed')})")
     ctx.check(f"a pointer press on the run's row in Live opened its card with Go on beside Stop, got {h.get('row')} "
-              f"{h.get('go_on')} {h.get('go_where')!r}", h.get("row") is True and h.get("go_on") is True)
+              f"{h.get('go_on')} {h.get('go_where')!r} {h.get('cards')}", h.get("row") is True and h.get("go_on") is True)
     cw = h.get("card_words") or ["", ""]
     ctx.check(f"C11-4: the card's state line and NOW say the waiting words, never paused, got {cw}",
               all(HOLD in str(x) and "paused" not in str(x) for x in cw))
-    ctx.check(f"a pointer press on the open card's Go on (the button under the press) sent the resume, and the run went "
+    ctx.check(f"a pointer press on the open card's Go on (itself under the press) sent the resume, and the run went "
               f"on to its end, got {h.get('at_press')} {h.get('pressed')} {h.get('ended')} {h.get('toast')!r} "
-              f"{h.get('log_tail')!r}", (h.get("at_press") or {}).get("hit") == "the button" and bool(h.get("pressed"))
+              f"{h.get('log_tail')!r}", (h.get("at_press") or {}).get("hit") == "itself" and bool(h.get("pressed"))
               and h.get("ended") is True)
 
 

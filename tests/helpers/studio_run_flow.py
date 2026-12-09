@@ -329,11 +329,11 @@ def own(c, rig) -> dict:
 HELD: dict = {}
 HOLD_WORDS = "waiting for you before step 2 (Fix what matters)"
 LIVE = "[data-section=agents]:not([hidden])"
-# what a pointer press at the middle of a button meets: its card's state, and the element under that point
+# what a pointer press at the middle of an element meets: its card's state (a card's button), and what is under that point
 AT_PRESS = ("((b) => { const s = b.closest('.mp-step-in'), r = b.getBoundingClientRect(),"
             " h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
             " return {place: s?.getAttribute('data-place'), open: !!s?.hasAttribute('data-open'), inert: !!s?.inert,"
-            " hit: !h ? null : (h === b || b.contains(h)) ? 'the button' : (h.getAttribute('data-testid') || h.className || h.tagName)}; })(GO)")
+            " hit: !h ? null : (h === b || b.contains(h)) ? 'itself' : (h.getAttribute('data-testid') || h.className || h.tagName)}; })(GO)")
 PICK = ("(() => { const s = document.querySelector('[data-testid=run-flow-hold]');"
         " Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '2');"
         " s.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()")
@@ -386,15 +386,22 @@ def held(c, rig) -> dict:
     # card's Go on (beside its Stop) sends the resume. Only a card that is open is pressed: until it is placed it is
     # measured unseen and inert (useSheet.ts, `data-place=measure`), and a press at its button lands on the drawing.
     # No other way in: if the pointer press sends nothing the run never goes on and the check fails.
-    row = (f"[...document.querySelectorAll('{LIVE} [data-testid=map-member-now]')]"
-           f".find((e) => e.textContent.includes({HOLD_WORDS!r}))?.closest('.mp-member')")
+    # the run's row as drawn on screen: a member of the same name in a drawing not shown has no box (no client rects)
+    nows = (f"[...document.querySelectorAll('{LIVE} [data-testid=map-member-now]')]"
+            f".filter((e) => e.textContent.includes({HOLD_WORDS!r}))")
+    row = f"{nows}.find((e) => e.getClientRects().length > 0)?.closest('.mp-member')"
     go = (f"[...(document.querySelector('{LIVE} [data-testid=map-step-in][data-open]')?.querySelectorAll('button') || [])]"
           ".find((b) => b.textContent.trim() === 'Go on')")
     sent = "(window.__w || []).filter((w) => w.includes('/command'))"
     HELD["row"] = bool(wait_for(lambda: c.js(f"!!{row}") or None, 20, 0.3))
+    HELD["rows_seen"] = c.js(f"{nows}.map((e) => e.getClientRects().length > 0)")
     if HELD["row"]:
+        HELD["row_at"] = c.js(AT_PRESS.replace("GO", row))
         c.click_on(row)
         HELD["go_on"] = bool(wait_for(lambda: c.js(f"!!{go}") or None, 30, 0.3))
+        if not HELD["go_on"]:  # what the press left: each card's place, open, buttons
+            HELD["cards"] = c.js(f"[...document.querySelectorAll('{LIVE} .mp-step-in')].map((s) => [s.getAttribute('data-place'),"
+                                 " s.hasAttribute('data-open'), [...s.querySelectorAll('button')].map((b) => b.textContent.trim())])")
     if HELD.get("go_on"):
         HELD["go_where"] = c.js(f"{go}.outerHTML.slice(0, 200)")
         # C11-4: the card itself (its state line and NOW, beside Go on) says the waiting words too
