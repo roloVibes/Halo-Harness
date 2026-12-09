@@ -63,7 +63,8 @@ def rewind(c, rig, stand: StandIn) -> dict:
         typed(c, text)
         enter(c)
         c.wait(f"{turn_of(text)} && 'turn'", 15)
-    c.wait("[...document.querySelectorAll('[data-testid=\"prompt-text\"]')].length >= 2 && 'replies'", 15)
+    c.wait("[...document.querySelectorAll('[data-testid=\"prompt-text\"]')].map((x) => x.textContent).join(' ')"
+           ".split('fake session').length >= 3 && 'replies'", 20)
     second = turn_of("second rewind turn")
     link = f"{second}.querySelector('[data-testid=\"prompt-rewind\"]')"
     out = {"links": c.wait(f"{TURNS}.filter((t) => t.querySelector('[data-testid=\"prompt-rewind\"]')).length === 2 && 2", 15),

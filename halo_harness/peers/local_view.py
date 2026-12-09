@@ -91,7 +91,8 @@ def session_row(entry: dict, status: Optional[dict], agents: Optional[list]) -> 
                map_next_none=data.get("map_next_none") is True,  # map_next None: no map, not the default
                map_next_since=_num(data.get("map_next_since")),
                built=data.get("built") if isinstance(data.get("built"), dict) else None,
-               asked=data.get("asked") is True)
+               asked=data.get("asked") is True,
+               rewind=data.get("rewind") is True)  # 3.6.0.37 P12b: a prompt row's "Rewind to here" (remote/base.py)
     # 3.6.0.2 R50: the map FILE it follows (scope, path, content hash); Studio reads that file, never one by name
     row.update({k: data.get(k) if isinstance(data.get(k), str) else None for k in ("map_scope", "map_path", "map_hash")})
     flows = data.get("map_flows")  # 3.6.0.9 V batch 2 repair: the workflows on its map's boxes (crew/map_facts.py row)
