@@ -373,8 +373,6 @@ def held(c, rig) -> dict:
         return found[0].read_text("utf-8", "replace") if found else ""
     done = f"crew workflow {FLOW} · ran on the step runner"
     HELD["no_receipt_while_waiting"] = done not in log()
-    HELD["log_types"] = log().count("
-")
     go = ("[...document.querySelectorAll('[data-section=agents]:not([hidden]) button')]"
           ".find((b) => b.textContent.trim().startsWith('Go on') && b.offsetParent)")
     if not c.js(f"!!{go}"):  # the run's row first: its drawer holds the Resume beside Stop
