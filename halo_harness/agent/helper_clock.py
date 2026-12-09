@@ -9,6 +9,11 @@ running (a shell command, a model's answer streaming in) is not cut by the check
 A background helper has its own abort (TaskStop's), so it also gets a watcher: WATCH_GRACE_S after its limit the
 watcher sets that abort, which cuts a running call. A foreground helper shares main's abort (Esc): it is never set
 here. Everything is memory on the helper's Session; nothing is stored.
+
+The limit is the time a helper RUNS (join review, P6 x Studio's Pause and the cards): while it is held from Studio
+(agent/agent_inbox.py `_hold`) or waits for the person's reply (agent/loop.py `_await_reply`: a permission card, a
+question, a plan), `hold_begins` / `hold_ends` stop its clock and add the waited time to its limit, and the watcher
+does not cut it. Not covered: a helper whose own helper waits (its Agent call is a call already running).
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ WATCH_GRACE_S = 60.0
 WATCH_POLL_S = 1.0
 
 now = time.monotonic  # the clock; a test puts its own here
+_HOLD = threading.Lock()  # a wait's begin and end against the watcher's read of the deadline
 
 
 def limit_minutes() -> int:
@@ -48,7 +54,35 @@ def start(child, minutes: Optional[int] = None) -> int:
     child._helper_deadline = (now() + minutes * 60.0) if minutes > 0 else None
     child._helper_ran_out = False
     child._helper_watch_fired = False
+    child._helper_hold_depth = 0
+    child._helper_hold_from = None
     return minutes
+
+
+def hold_begins(session) -> None:
+    """`session` starts to wait for the person (held from Studio; a permission card, a question or a plan open): its
+    clock stands still until `hold_ends`. A session with no limit (main; `agents.max_minutes` 0) keeps none."""
+    with _HOLD:
+        if getattr(session, "_helper_deadline", None) is None:
+            return
+        depth = max(getattr(session, "_helper_hold_depth", 0), 0)
+        if depth == 0:
+            session._helper_hold_from = now()
+        session._helper_hold_depth = depth + 1
+
+
+def hold_ends(session) -> None:
+    """The wait is over: the time it took is added to the limit."""
+    with _HOLD:
+        depth = getattr(session, "_helper_hold_depth", 0)
+        if depth <= 0:
+            return
+        session._helper_hold_depth = depth - 1
+        if depth == 1:
+            since, deadline = getattr(session, "_helper_hold_from", None), getattr(session, "_helper_deadline", None)
+            if since is not None and deadline is not None:
+                session._helper_deadline = deadline + max(0.0, now() - since)
+            session._helper_hold_from = None
 
 
 def ran_out(session) -> Optional[str]:
@@ -75,8 +109,11 @@ class Watcher:
 
     def _run(self) -> None:
         while not self._stop.wait(WATCH_POLL_S):
-            deadline = getattr(self.child, "_helper_deadline", None)
-            if deadline is not None and now() >= deadline + WATCH_GRACE_S and not self.child._helper_watch_fired:
+            with _HOLD:
+                deadline = getattr(self.child, "_helper_deadline", None)
+                waits = getattr(self.child, "_helper_hold_depth", 0) > 0  # for the person: its clock stands still
+            if deadline is not None and not waits and now() >= deadline + WATCH_GRACE_S \
+                    and not self.child._helper_watch_fired:
                 self.child._helper_watch_fired = True
                 self.child._helper_ran_out = True
                 self.child.abort.set()

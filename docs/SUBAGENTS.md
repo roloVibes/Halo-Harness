@@ -141,7 +141,8 @@ Halo 3.6.0.37. The same rule holds for every way a helper runs: in the foregroun
 - **Time limit**: `agents.max_minutes` (default 60, `0` = no limit; Settings -> Agents and roles, Helper time
   limit). A helper past it makes no further model call and runs no further tool call; the calls it had planned read
   `not run: the helper's time limit (60 minutes) ran out`. A background helper whose running call goes on for a
-  minute past the limit is stopped as TaskStop stops it.
+  minute past the limit is stopped as TaskStop stops it. The limit counts the time a helper runs: while it is paused
+  from Studio, or waits for your answer to a permission card, a question or a plan, its clock stands still.
 - **Retried once**: a helper that crashed (an error out of its run, or a model call that failed for a passing cause:
   a rate limit, a closed stream, an empty or malformed answer, a provider failure) or whose time limit ran out is
   resumed once, the same helper with its transcript, with a fresh limit and this one turn:

@@ -90,13 +90,14 @@ every request, which 3.6.0.37 kept back from a lean main. A session started on 3
   30,000. The terminal's "sub-agent finished" note shows it, and Studio's sheet on the map under Last said. A local
   model gets the same line.
 - **A time limit and one retry for helpers (P6).** Settings -> Agents and roles -> Helper time limit
-  (`agents.max_minutes`, default 60 minutes, 0: none). Past it a helper makes no more model or tool calls. A helper
-  that crashed or ran out of time is resumed once with its transcript and `Halo: your run ended (<why>). Continue the
-  task and hand back your result.`; main reads first `[Halo retried this helper once: its first run crashed (<Type:
-  msg>)]` or one of three other forms (600 characters at most). Not after the turn limit, a stop or refused calls. For
-  refused calls main reads `[N calls of this helper were refused: Bash (<command>), ... Halo did not retry it. Ask the
-  person what to do before you try this again.]` (three calls named), and you see `↳ helper worker: 2 calls refused;
-  Halo did not retry it` in the terminal and Session's Feed.
+  (`agents.max_minutes`, default 60 minutes, 0: none). Past it a helper makes no more model or tool calls; the time
+  it is paused from Studio or waits for your answer to a card does not count. A helper that crashed or ran out of
+  time is resumed once with its transcript and `Halo: your run ended (<why>). Continue the task and hand back your
+  result.`; main reads first `[Halo retried this helper once: its first run crashed (<Type: msg>)]` or one of three
+  other forms (600 characters at most). Not after the turn limit, a stop or refused calls. For refused calls main
+  reads `[N calls of this helper were refused: Bash (<command>), ... Halo did not retry it. Ask the person what to
+  do before you try this again.]` (three calls named), and you see `↳ helper worker: 2 calls refused; Halo did not
+  retry it` in the terminal and Session's Feed.
 - **Optional contract fields on a hand-off (P7).** The Agent tool takes `files` (50 paths of 500 characters),
   `acceptance` (10 checks of 300), `test` (one command of at most 2,000 characters), `max_turns` (1 to 40) and
   `max_minutes` (1 to 60, never above the helper time limit). The helper is told them after its task, as a hand-out to

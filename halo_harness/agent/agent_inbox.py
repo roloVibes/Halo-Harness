@@ -150,19 +150,24 @@ def _ctx(session):
     return tree, agent_key(session)
 
 
-def _hold(tree, aid: str, abort) -> None:
+def _hold(tree, aid: str, abort, session=None) -> None:
     """Block while this agent (or an ancestor, or the session) is paused;
-    a stop, a shutdown or the session's interrupt ends the hold too."""
+    a stop, a shutdown or the session's interrupt ends the hold too.
+    3.6.0.37: a helper's time limit does not run while it is held
+    (agent/helper_clock.py: the limit is the time it runs)."""
     c = tree.controls
     if c.pause_record(aid) is None:
         return
-    tree.update(aid, state="paused")
+    from halo_harness.agent import helper_clock
+    helper_clock.hold_begins(session)
     try:
+        tree.update(aid, state="paused")
         with tree.cv:
             while c.pause_record(aid) is not None and c.stop_record(aid) is None \
                     and not (abort is not None and abort.is_set()):
                 tree.cv.wait(POLL_S)
     finally:
+        helper_clock.hold_ends(session)
         if tree.state_of(aid) == "paused":
             tree.update(aid, state="running")
 
@@ -179,7 +184,7 @@ def before_tool(session) -> "Optional[tuple]":
     if tree is None:
         return None
     try:
-        _hold(tree, aid, getattr(session, "abort", None))
+        _hold(tree, aid, getattr(session, "abort", None), session)
         rec = tree.controls.stop_record(aid)
         if rec is not None:
             return f"not run: stopped {who(rec)}", True
@@ -201,7 +206,7 @@ def before_model(session, turn_no: int):
     if tree is None:
         return False
     try:
-        _hold(tree, aid, getattr(session, "abort", None))
+        _hold(tree, aid, getattr(session, "abort", None), session)
         if tree.controls.stop_record(aid) is not None:
             return True
         notes = tree.controls.drain(aid)

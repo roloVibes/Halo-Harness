@@ -53,6 +53,7 @@ from halo_harness.agent import turn_marker as _turn_marker
 from halo_harness.agent import bg_pickup as _bg_pickup  # 3.4.1.3: finished background work while idle
 from halo_harness.agent import policy_gate as _policy_gate  # 3.3.10.0 R2: a pack's verdict on each tool call
 from halo_harness.agent import error_class_line as _error_class_line  # 3.6.0.37 P13
+from halo_harness.agent import helper_clock as _helper_clock  # 3.6.0.37 P6: a wait for the person stops a helper's clock
 from halo_harness.remote import receipt_seams as _receipt_seams  # 3.3.11.0 R1: the receipts ladder's read mark
 from halo_harness.agent.subagent import AgentRuntime
 from halo_harness.agent.compact import (
@@ -7467,6 +7468,9 @@ class Session:
         slot = waiters.get(request_id)
         if slot is None:
             return None
+        # 3.6.0.37 (join review, P6): a helper's time limit is the time it runs; while it waits here for the
+        # person (a permission card, a question, a plan) its clock stands still. Main has no limit: nothing happens.
+        _helper_clock.hold_begins(self)
         try:
             while not slot["event"].wait(0.1):
                 if self.abort.is_set():
@@ -7477,6 +7481,7 @@ class Session:
                         return None
             return slot["answer"] if "answer" in slot else slot["decision"]
         finally:
+            _helper_clock.hold_ends(self)
             waiters.pop(request_id, None)
 
     def _await_permission_decision(self, request_id: str, *, timeout: Optional[float] = None):

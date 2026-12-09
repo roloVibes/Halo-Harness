@@ -823,6 +823,96 @@ def test_a_background_helper_whose_watcher_fired_is_retried_with_its_abort_clear
 
 
 @test
+def test_the_time_a_helper_waits_for_the_person_is_not_its_running_time(ctx: Ctx):
+    """3.6.0.37 join review (P6 x Studio's Pause and the cards): the limit is the time a helper RUNS. While it is
+    held from Studio (paused) or waits for the person's answer (a permission card, a question, a plan), its clock
+    stands still: the wait does not run the limit out, and a background helper's watcher does not cut it while it
+    waits. An injected clock and poll; the only real waits are a few hundredths of a second for the threads."""
+    import threading
+    from types import SimpleNamespace
+    from halo_harness.agent import agent_inbox, helper_clock
+    from halo_harness.agent.loop import Session
+    clock = [1000.0]
+    real_now, real_poll = helper_clock.now, helper_clock.WATCH_POLL_S
+    helper_clock.now, helper_clock.WATCH_POLL_S = (lambda: clock[0]), 0.01
+    try:
+        child = SimpleNamespace(abort=threading.Event())
+        helper_clock.start(child, 60)
+        watcher = helper_clock.Watcher(child)
+        try:
+            helper_clock.hold_begins(child)
+            clock[0] += 7200.0  # two hours go by while it waits for the person
+            time.sleep(0.2)     # twenty polls of the watcher
+            ctx.check("the watcher does not cut a helper that waits for the person", not child.abort.is_set())
+            helper_clock.hold_ends(child)
+            time.sleep(0.2)
+            ctx.check("nor right after the wait: the waited time was added to its limit",
+                      not child.abort.is_set() and helper_clock.ran_out(child) is None)
+            clock[0] += 3599.0
+            ctx.check("its own running time still counts: 59 minutes and 59 seconds, not out",
+                      helper_clock.ran_out(child) is None)
+            clock[0] += 2.0
+            ctx.check(f"and past 60 minutes of running it is out, got {helper_clock.ran_out(child)!r}",
+                      helper_clock.ran_out(child) == "not run: the helper's time limit (60 minutes) ran out")
+        finally:
+            watcher.stop()
+        main = SimpleNamespace(abort=threading.Event())  # main has no limit: nothing to hold
+        helper_clock.hold_begins(main)
+        helper_clock.hold_ends(main)
+        ctx.check("a session with no limit keeps none", getattr(main, "_helper_deadline", None) is None)
+
+        # Studio's Pause: the hold at a helper's checkpoint (agent/agent_inbox.before_tool) stops the clock. The
+        # fake tree's wait is the pause itself: ninety minutes go by on the test's clock, then the person resumes it
+        paused = {"on": True}
+
+        class _Cv:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def wait(self, timeout=None):
+                clock[0] += 5400.0
+                paused["on"] = False
+        controls = SimpleNamespace(pause_record=lambda aid: {"by": "studio"} if paused["on"] else None,
+                                   stop_record=lambda aid: None, take_cut=lambda aid: None)
+        tree = SimpleNamespace(cv=_Cv(), controls=controls, update=lambda aid, **kw: None, state_of=lambda aid: "running")
+        held = SimpleNamespace(abort=threading.Event())
+        helper_clock.start(held, 60)
+        deadline = held._helper_deadline
+        real_ctx = agent_inbox._ctx
+        agent_inbox._ctx = lambda session: (tree, "a1")
+        try:
+            verdict = agent_inbox.before_tool(held)
+        finally:
+            agent_inbox._ctx = real_ctx
+        ctx.check(f"a pause of ninety minutes: the call after it runs and the limit moved by ninety minutes, got "
+                  f"{verdict!r} / {held._helper_deadline - deadline}",
+                  verdict is None and not paused["on"] and held._helper_deadline - deadline == 5400.0
+                  and helper_clock.ran_out(held) is None)
+
+        # a card: the wait for the person's reply (Session._await_reply) stops the clock. The fake event's wait is
+        # the person's answer, 4,000 seconds later on the test's clock
+        asking = SimpleNamespace(abort=threading.Event())
+        helper_clock.start(asking, 60)
+        deadline = asking._helper_deadline
+        slot = {}
+
+        class _Ev:
+            def wait(self, timeout=None):
+                clock[0] += 4000.0
+                slot["decision"] = "allow"
+                return True
+        slot["event"] = _Ev()
+        got = Session._await_reply(asking, {"r1": slot}, "r1")
+        ctx.check(f"the answer came back and the wait moved the limit, got {got!r} / {asking._helper_deadline - deadline}",
+                  got == "allow" and asking._helper_deadline - deadline == 4000.0 and helper_clock.ran_out(asking) is None)
+    finally:
+        helper_clock.now, helper_clock.WATCH_POLL_S = real_now, real_poll
+
+
+@test
 def test_a_helper_whose_call_was_refused_is_not_retried_and_main_is_told_to_ask(ctx: Ctx):
     """3.6.0.37 P6 (C6-4, C6-5): a refused call: no retry, the refusal line first for main (not an error result),
     one marker line for the person; a program that parses the hand-back reads the helper's words only."""

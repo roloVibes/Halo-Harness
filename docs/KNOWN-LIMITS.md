@@ -39,6 +39,8 @@ yourself.
 - **A helper's time limit (`agents.max_minutes`) is checked between its steps.** A call already running when the
   limit passes (a shell command, up to its own timeout; a model's answer streaming in) runs on: a foreground helper
   stops at its next step, a background helper one minute past the limit at the latest (its running call is cut).
+  The time a helper waits for you (paused from Studio, a card open) does not count; the time its own helper waits
+  for you does (only with `agents.max_depth` above 1: for the helper above, that wait is a call already running).
 - **A retried helper may do some work twice.** It is resumed with its transcript, so it sees what it already did, and
   a file it wrote before the crash stays written; what it did after its last logged step is not known to it.
 - **"Refused" means the helper's tool calls that a rule, a mode or your answer denied.** Halo tells main to ask you,
