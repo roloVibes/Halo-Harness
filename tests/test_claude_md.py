@@ -462,6 +462,45 @@ def test_scoped_rule_caps(ctx: Ctx):
               len(second) == 1 and second[0].endswith("RULE-3"))
 
 
+@test
+def test_scoped_rule_with_a_long_paths_list_is_given(ctx: Ctx):
+    """3.6.0.37 P2 (review F2): the line that says why a rule is given names at most SCOPED_RULE_GLOBS_SHOWN globs and
+    then "and N more", so a rule with 3,000 globs (the review's case) is given at its first touch, and a block of a
+    rule at its text cap still fits one step."""
+    from halo_harness.agent import scoped_rules as SR
+    from halo_harness.config.claude_md import ScopedRule
+    root = Path(os.path.realpath(tempfile.mkdtemp(prefix="claude-md-scoped-globs-")))
+    globs = [f"p{i}/**" for i in range(3000)]
+    rule = ScopedRule(path=root / "big.md", text="BIG\n", patterns=globs, base=root)
+    text = SR.block(rule, "p1/x")
+    ctx.check(f"the exact text, got {text[:200]!r}", text == (
+        f"## {root / 'big.md'}\n\n(a rule for files matching p0/**, p1/**, p2/**, p3/**, p4/** and 2995 more; given"
+        " because you touched p1/x)\n\nBIG\n"))
+    few = SR.block(ScopedRule(path=root / "few.md", text="F", patterns=globs[:5], base=root), "p1/x")
+    ctx.check(f"five globs name all five and no 'more', got {few!r}",
+              "matching p0/**, p1/**, p2/**, p3/**, p4/**; given" in few)
+    full = SR.block(ScopedRule(path=root / "full.md", text="t" * 20000, patterns=globs, base=root), "p1/x")
+    ctx.check(f"a rule at its text cap fits one step, got {len(full)}", len(full) <= SR.SCOPED_RULES_STEP_MAX_CHARS)
+
+    class _Log:
+        def __init__(self):
+            self.n = []
+
+        def nodes(self):
+            return list(self.n)
+
+        def append_snapshot(self, content, *, kind):
+            self.n.append({"type": "snapshot", "kind": kind, "content": content})
+
+    s = type("S", (), {})()
+    s.cwd, s.log, s.session_context = root, _Log(), type("C", (), {})()
+    s.session_context.instructions = type("B", (), {"scoped_rules": [rule]})()
+    SR.touched(s, "Read", {"file_path": str(root / "p1" / "x")}, "q", False)
+    given = SR.step(s) or []
+    ctx.check(f"given at the first touch, got {len(given)} blocks", given == [text] and len(s.log.n) == 1)
+    ctx.check("five globs are named, a named constant", getattr(SR, "SCOPED_RULE_GLOBS_SHOWN", None) == 5)
+
+
 def _scoped_touch(fn):
     """A project with one rule `src/**/*.py`, a real Session (a scratch home, no model); `fn(session, proj, touch)`,
     where `touch(name, input)` runs one call through the real dispatch and the step before the next model call, and

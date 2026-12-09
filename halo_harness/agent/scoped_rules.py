@@ -21,7 +21,9 @@ KIND = "scoped_rule"
 SCOPED_RULE_MAX_CHARS = 8000   # one rule's own text; past it the text is cut at a line end and CUT says so
 SCOPED_RULES_STEP_MAX = 3      # rules in one step's snapshot
 SCOPED_RULES_STEP_MAX_CHARS = 24000  # characters in one step's snapshot; a rule that does not fit stays not given
+SCOPED_RULE_GLOBS_SHOWN = 5    # globs WHY names; past them " and N more", so a long `paths:` list still fits a step
 WHY = "(a rule for files matching {patterns}; given because you touched {path})"
+MORE = " and {n} more"
 CUT = "[cut at 8,000 characters: the whole rule is {path}]"
 _PATH_TOOLS = {"Read": "file_path", "Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
 
@@ -80,7 +82,9 @@ def block(rule, rel: str) -> str:
         head = text[:SCOPED_RULE_MAX_CHARS]
         at = head.rfind("\n")
         text = (head[:at + 1] if at > 0 else head + "\n") + CUT.format(path=rule.path)
-    why = WHY.format(patterns=", ".join(str(p) for p in rule.patterns), path=rel)
+    shown = [str(p) for p in rule.patterns[:SCOPED_RULE_GLOBS_SHOWN]]
+    rest = len(rule.patterns) - len(shown)
+    why = WHY.format(patterns=", ".join(shown) + (MORE.format(n=rest) if rest > 0 else ""), path=rel)
     return f"## {rule.path}\n\n{why}\n\n{text}"
 
 
