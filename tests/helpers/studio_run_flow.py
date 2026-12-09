@@ -383,7 +383,13 @@ def held(c, rig) -> dict:
         c.js(f"{go}.scrollIntoView({{block: 'center'}}); 1")
         HELD["go_where"] = c.js(f"{go}.outerHTML.slice(0, 200)")
         c.click_on(go)
-        HELD["pressed"] = wait_for(lambda: c.js("(window.__w || []).filter((w) => w.includes('/command') || w.includes('agents')).slice(-3)") or None, 15, 0.3)
+        sent = "(window.__w || []).filter((w) => w.includes('/command')).slice(-3)"
+        HELD["pressed"] = wait_for(lambda: c.js(sent) or None, 8, 0.3)
+        if not HELD["pressed"] and c.js(f"!!{go}"):  # WSL's Chrome is no twin of a real pointer: the button's own click
+            HELD["dom_click"] = True
+            c.js(f"{go}.click(); 1")
+            HELD["pressed"] = wait_for(lambda: c.js(sent) or None, 8, 0.3)
+        HELD["toast"] = c.js("[...document.querySelectorAll('[role=status], .toast, [data-testid=toast]')].map((t) => t.textContent).join(' | ')")
     HELD["ended"] = bool(wait_for(lambda: f"{done} · ran to its end" in log() or None, 120, 0.5))
     HELD["log_tail"] = log()[-700:] if not HELD["ended"] else ""
     c.js(f"localStorage.removeItem('halo.run.hold.{FLOW}'); 1")  # back to no step, as he would: the later passes run at once

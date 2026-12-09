@@ -98,7 +98,7 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
               f"{h.get('no_receipt_while_waiting')} {str(h.get('live_text'))[:400]!r}",
               h.get("live_words") is True and h.get("no_receipt_while_waiting") is True)
     ctx.check(f"Go on beside Stop, pressed: the run went on to its end, got {h.get('go_on')} {h.get('ended')} "
-              f"{h.get('go_where')!r} {h.get('pressed')} {h.get('log_tail')!r}", h.get("go_on") is True and h.get("ended") is True)
+              f"{h.get('go_where')!r} {h.get('pressed')} dom click: {h.get('dom_click')} {h.get('toast')!r} {h.get('log_tail')!r}", h.get("go_on") is True and h.get("ended") is True)
 
 
 @test
