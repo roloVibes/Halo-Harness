@@ -35,6 +35,13 @@ yourself.
   test`, ...); its counts are what it printed, never checked further.
 - **"over its N runs" counts every prompt the helper was given** (its task, each resume, an acceptance retry), and the
   record covers all of them: a resumed helper's record also holds what it did before.
+- **A helper's time limit (`agents.max_minutes`) is checked between its steps.** A call already running when the
+  limit passes (a shell command, up to its own timeout; a model's answer streaming in) runs on: a foreground helper
+  stops at its next step, a background helper one minute past the limit at the latest (its running call is cut).
+- **A retried helper may do some work twice.** It is resumed with its transcript, so it sees what it already did, and
+  a file it wrote before the crash stays written; what it did after its last logged step is not known to it.
+- **"Refused" means the helper's tool calls that a rule, a mode or your answer denied.** Halo tells main to ask you,
+  but it does not end main's turn; in a print-mode run or a workflow there is no one to ask, only the line.
 
 ## Workflows and their runs
 

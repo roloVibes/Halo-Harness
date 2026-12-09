@@ -106,6 +106,8 @@ _SCALARS = {
 # `crew`: map (3.6.0.0 R3: the map new sessions run on, crew/compile.py in_use; Studio's Map tab, `halo maps use`)
 # `browser`: profile kept|clean, window hidden|shown (3.6.0.6 W: the Browser tool's browser, browser_cdp.py)
 # `guest`: hand_out off|local (3.6.0.26 H: Claude Code's hand-outs to local models, guest/hand_out.py)
+# `agents`: max_concurrent, max_depth, max_minutes (3.6.0.37 P6: a helper's time limit in minutes, 0 = none,
+# agent/helper_clock.py)
 _SECTIONS = ("agents", "attention", "background", "browser", "caps", "clipboard", "comfy", "connectors", "control", "copilot", "crew", "databricks", "tools",
              "embeddings", "experiential", "governor", "guest", "harness", "host", "huggingface", "knowledge", "local", "models", "network", "ollama", "openai",
              "packs", "pool", "prompt", "providers", "recall", "remote", "roles", "routing", "steer", "studio", "supervise", "turn",

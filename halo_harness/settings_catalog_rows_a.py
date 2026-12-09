@@ -37,6 +37,7 @@ ROWS = [
     Row("studio.planner.cap_usd", "studio", "Planner cap", "float", 1.0, (), "What one plan of Plan a project may spend, in dollars; past it one line says so and nothing more is called for that plan. A local model costs nothing.", "now"),
     Row("agents.max_concurrent", "agents", "Agents at once", "int", 4, (), "How many sub-agents may run at the same time.", "next session"),
     Row("agents.max_depth", "agents", "Agent depth", "int", 1, (), "How deep sub-agents may spawn sub-agents of their own (1 to 3).", "next session"),
+    Row("agents.max_minutes", "agents", "Helper time limit", "int", 60, (), "Minutes a sub-agent may run before Halo stops it (it is retried once, then its result says the limit ran out); 0: no limit.", "now"),  # 3.6.0.37 P6
     Row("workflows.enabled", "agents", "Workflow squares", "list", ["media"], (), "The squares a session may hand work to (the Workflow tool).", "next session"),
     Row("workflows.when.<square>", "agents", "When main uses a square", "keyed", {}, (), "One square's rule for when main hands it work: needs (pdf, vision, audio, video, code, plan, research, review, work-data), words, mode (auto, named, always, off); unset, its covers.", "next session"),
     Row("roles.enabled", "agents", "Roles on", "bool", True, (), "Sessions route work by role (planner, coder, reviewer ...); off, one model does everything.", "next session"),

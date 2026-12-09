@@ -508,6 +508,285 @@ def test_a_cut_fan_out_keeps_every_sections_record(ctx: Ctx):
         mock.stop()
 
 
+def _crashing_runner(times: int):
+    """3.6.0.37 P6: a stand-in for the helper's run that raises `times` times, then runs it for real; `calls` counts."""
+    from halo_harness.agent import subagent
+    real = subagent._run_child_to_completion
+    calls = []
+
+    def runner(child, prompt_text, **kw):
+        calls.append(prompt_text)
+        if len(calls) <= times:
+            raise RuntimeError("boom")
+        return real(child, prompt_text, **kw)
+    return real, runner, calls
+
+
+def _halo_lines(content: str) -> list:
+    """The lines right after the hand-back's opening tag up to and with Halo's record line."""
+    body = content.partition("\n")[2].split("\n")
+    out = []
+    for ln in body:
+        out.append(ln)
+        if ln.startswith("[Halo's record"):
+            break
+    return out
+
+
+@test
+def test_a_helper_that_crashes_once_is_resumed_once_and_its_answer_comes_back(ctx: Ctx):
+    """3.6.0.37 P6: an exception out of a helper's run is retried ONCE, as the same helper resumed with Halo's one
+    sentence; main reads the retry line first, then Halo's record, then the helper's words."""
+    from halo_harness.agent import subagent
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    real, runner, calls = _crashing_runner(1)
+    subagent._run_child_to_completion = runner
+    try:
+        from tests.helpers.mock_openai import SCENARIOS, _finish
+        SCENARIOS["agent-crash-once"] = lambda h, b: _finish(h, _text_chunk("done after the retry"))
+        session = _make_session(fh, scenario="agent-crash-once", mock=mock)
+        evs = _run_agent_dispatch(session, "call_1", "general-purpose", "do it")
+        res = [e for e in evs if e.kind == "tool_result" and e.agent_id is None][0].data
+        lines = _halo_lines(res.get("content", ""))
+        ctx.check(f"the helper ran twice, the second time on Halo's sentence, got {calls!r}",
+                  calls == ["do it", "Halo: your run ended (it crashed: RuntimeError: boom). Continue the task and "
+                                     "hand back your result."])
+        ctx.check(f"the retry line first, then the record, got {lines!r}",
+                  lines[:1] == ["[Halo retried this helper once: its first run crashed (RuntimeError: boom)]"]
+                  and len(lines) == 2 and lines[1].startswith("[Halo's record"))
+        ctx.check("the answer is not an error and carries the helper's words",
+                  res.get("ok") is True and "done after the retry" in res.get("content", ""))
+    finally:
+        subagent._run_child_to_completion = real
+        mock.stop()
+
+
+@test
+def test_a_helper_that_crashes_twice_ends_properly_with_its_record_row_end_event_and_meta(ctx: Ctx):
+    """3.6.0.37 P6: a helper whose retry also crashed has its record, its outcomes row, its end event and its meta
+    marked ended; main reads the retry line, the record and the 'did not finish normally' mark (an error result).
+    Before: `Sub-agent dispatch failed: RuntimeError: boom` and nothing recorded."""
+    from halo_harness.agent import subagent
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    real, runner, calls = _crashing_runner(5)
+    subagent._run_child_to_completion = runner
+    try:
+        session = _make_session(fh, scenario="agent-crash-unused", mock=mock)
+        evs = _run_agent_dispatch(session, "call_1", "general-purpose", "do it")
+        res = [e for e in evs if e.kind == "tool_result" and e.agent_id is None][0].data
+        content = res.get("content", "")
+        lines = _halo_lines(content)
+        ctx.check(f"one retry only, got {len(calls)} runs", len(calls) == 2)
+        ctx.check(f"the retry line says the retry also crashed, got {lines!r}",
+                  lines[:1] == ["[Halo retried this helper once; the retry also ended: it crashed (RuntimeError: boom)]"])
+        ctx.check(f"the record follows, then today's mark, got {content!r}",
+                  len(lines) == 2 and lines[1].startswith("[Halo's record")
+                  and "[sub-agent did not finish normally (error): the helper crashed: RuntimeError: boom" in content)
+        ctx.check("an error result", res.get("ok") is False)
+        ends = [e for e in evs if e.kind == "subagent_end"]
+        ctx.check("its end event was sent (the card stops ticking)", len(ends) == 1 and ends[0].data.get("is_error"))
+        sub = session.log.dir / session.log.session_id / "subagents"
+        metas = [json.loads(p.read_text(encoding="utf-8")) for p in sub.glob("agent-*.meta.json")]
+        ctx.check(f"its meta is marked ended, got {metas!r}",
+                  len(metas) == 1 and metas[0].get("status") == "completed" and metas[0].get("is_error") is True)
+        ctx.check("its record (evidence.json) was written", len(list(sub.glob("agent-*.evidence.json"))) == 1)
+        from halo_harness.outcomes.records import path as outcomes_path
+        where = outcomes_path(session.state_dir)
+        rows = [json.loads(x) for x in where.read_text(encoding="utf-8").splitlines() if x.strip()] \
+            if where.is_file() else []
+        ctx.check(f"its outcomes row says failed, got {rows!r}", any(r.get("outcome") == "failed" for r in rows))
+    finally:
+        subagent._run_child_to_completion = real
+        mock.stop()
+
+
+@test
+def test_a_fan_out_child_and_a_resume_take_the_same_retry(ctx: Ctx):
+    """3.6.0.37 P6: the one place holds for a `count` child (its section starts with the retry line, the other's does
+    not) and for a resume (`task_id`)."""
+    import threading
+    from halo_harness.agent import subagent
+    from halo_harness.outcomes.handback_line import found
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    real = subagent._run_child_to_completion
+    lock, calls = threading.Lock(), []
+
+    def runner(child, prompt_text, **kw):
+        with lock:
+            calls.append(prompt_text)
+            first = len(calls) == 1
+        if first:
+            raise RuntimeError("boom")
+        return real(child, prompt_text, **kw)
+    subagent._run_child_to_completion = runner
+    retried = "[Halo retried this helper once: its first run crashed (RuntimeError: boom)]"
+    try:
+        from tests.helpers.mock_openai import SCENARIOS, _finish
+        SCENARIOS["agent-fan-crash"] = lambda h, b: _finish(h, _text_chunk("section words"))
+        session = _make_session(fh, scenario="agent-fan-crash", mock=mock)
+        content = [e for e in _run_agent_dispatch(session, "call_fan", "general-purpose", "fan",
+                                                  extra_input={"count": 2}) if e.kind == "tool_result"][0].data["content"]
+        heads = [found(s.partition("\n")[2]) for s in content.split("--- child ")[1:]]
+        ctx.check(f"one section starts with the retry line, both with the record, got {heads!r}",
+                  len(heads) == 2 and sum(h.startswith(retried + " [Halo's record") for h in heads) == 1
+                  and all("[Halo's record" in h for h in heads) and len(calls) == 3)
+        task_id = content.split("task_id=", 1)[1].split(")", 1)[0]
+        with lock:
+            calls.clear()
+        tu = {"type": "tool_use", "id": "call_2", "name": "Agent",
+              "input": {"description": "continue", "prompt": "once more", "task_id": task_id}}
+        again = [e for e in session._dispatch_tools(2, [tu]) if e.kind == "tool_result" and e.agent_id is None]
+        ctx.check(f"a resume that crashed once is retried once, got {again[0].data.get('content', '')[:200]!r}",
+                  _halo_lines(again[0].data.get("content", ""))[:1] == [retried] and len(calls) == 2)
+    finally:
+        subagent._run_child_to_completion = real
+        mock.stop()
+
+
+@test
+def test_a_background_helper_that_crashes_gives_main_a_notice(ctx: Ctx):
+    """3.6.0.37 P6: before, a background helper that raised died with its thread and main was never told."""
+    from halo_harness.agent import subagent
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    real, runner, calls = _crashing_runner(5)
+    subagent._run_child_to_completion = runner
+    try:
+        session = _make_session(fh, scenario="agent-bg-crash-unused", mock=mock)
+        _run_agent_dispatch(session, "call_bg", "general-purpose", "bg", extra_input={"run_in_background": True})
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline and not session._pending_agent_notices:
+            time.sleep(0.05)
+        notice = (session._pending_agent_notices or [""])[0]
+        ctx.check(f"a notice arrived with the retry line first inside the tag, got {notice!r}",
+                  notice.startswith("[Background sub-agent 'general-purpose' finished")
+                  and _halo_lines(notice.partition("\n")[2])[:1]
+                  == ["[Halo retried this helper once; the retry also ended: it crashed (RuntimeError: boom)]"])
+        ctx.check(f"one retry only, got {len(calls)}", len(calls) == 2)
+    finally:
+        subagent._run_child_to_completion = real
+        mock.stop()
+
+
+@test
+def test_a_helper_past_its_time_limit_is_stopped_at_its_next_step_resumed_once_then_stopped(ctx: Ctx):
+    """3.6.0.37 P6: `agents.max_minutes` (an injected clock, never a real wait): the helper runs no further call once
+    its limit ran out (`not run: the helper's time limit (1 minute) ran out`), is resumed once with a fresh limit,
+    then ends with the stop line. A background helper's watcher thread is gone afterwards."""
+    import threading
+    from halo_harness.agent import helper_clock
+    from halo_harness.settings_catalog import row
+    from halo_harness.theme import set_config_value
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    r = row("agents.max_minutes")
+    ctx.check("the setting's row: Helper time limit, a whole number, default 60, beside Agent depth",
+              r is not None and (r.title, r.kind, r.default, r.group) == ("Helper time limit", "int", 60, "agents"))
+    ctx.check("unset: 60 minutes", helper_clock.limit_minutes() == 60)
+    set_config_value("agents.max_minutes", "soon")
+    ctx.check("a value that is not a number: 60", helper_clock.limit_minutes() == 60)
+    set_config_value("agents.max_minutes", 0)
+    ctx.check("0: no limit", helper_clock.limit_minutes() == 0)
+    set_config_value("agents.max_minutes", 1)
+    mock = MockUpstream().start()
+    clock = [1000.0]
+    real_now = helper_clock.now
+    helper_clock.now = lambda: clock[0]
+    try:
+        from tests.helpers.mock_openai import SCENARIOS, ScriptedTurns
+        steps = ScriptedTurns([_tool_step("c1", "Bash", {"command": "echo one"}),
+                               _tool_step("c2", "Bash", {"command": "echo two"}), _text_chunk("never reached")])
+
+        def slow_model(h, b):  # each model call takes two minutes on the test's clock
+            clock[0] += 120.0
+            steps(h, b)
+        SCENARIOS["agent-slow"] = slow_model
+        session = _make_session(fh, scenario="agent-slow", mock=mock)
+        before = {t.ident for t in threading.enumerate()}
+        _run_agent_dispatch(session, "call_bg", "general-purpose", "work", extra_input={"run_in_background": True})
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline and not session._pending_agent_notices:
+            time.sleep(0.05)
+        while time.monotonic() < deadline and {t.ident for t in threading.enumerate()} != before:
+            time.sleep(0.05)
+        notice = (session._pending_agent_notices or [""])[0]
+        ctx.check(f"the stop line first inside the tag, got {notice!r}",
+                  _halo_lines(notice.partition("\n")[2])[:1]
+                  == ["[Halo retried this helper once; the retry also ended: its time limit of 1 minute ran out]"])
+        sub = session.log.dir / session.log.session_id / "subagents"
+        nodes = [json.loads(x) for p in sub.glob("agent-*.jsonl") for x in p.read_text(encoding="utf-8").splitlines()
+                 if x.strip()]
+        said = [str(n.get("content")) for n in nodes if n.get("type") == "tool_result"]
+        ctx.check(f"each run's tool call was not run, got {said!r}",
+                  len(said) == 2 and all("not run: the helper's time limit (1 minute) ran out" in s for s in said))
+        users = [b.get("text", "") for n in nodes if n.get("type") == "user" for b in (n.get("content") or [])
+                 if isinstance(b, dict)]
+        ctx.check(f"resumed once with Halo's sentence, got {users!r}",
+                  "Halo: your run ended (its time limit of 1 minute ran out). Continue the task and hand back your "
+                  "result." in users and "never reached" not in notice)
+        ctx.check("no thread is left (the watcher was joined)", {t.ident for t in threading.enumerate()} == before)
+        from halo_harness.agent.helper_retry import retried_line
+        ctx.check("a retry that finished after the time ran out: the first run's limit",
+                  retried_line(("time", None), None, 60)
+                  == "[Halo retried this helper once: its first run's time limit of 60 minutes ran out]")
+    finally:
+        helper_clock.now = real_now
+        mock.stop()
+
+
+@test
+def test_a_helper_whose_call_was_refused_is_not_retried_and_main_is_told_to_ask(ctx: Ctx):
+    """3.6.0.37 P6 (C6-4, C6-5): a refused call: no retry, the refusal line first for main (not an error result),
+    one marker line for the person; a program that parses the hand-back reads the helper's words only."""
+    from halo_harness.agent import subagent
+    from halo_harness.outcomes.handback_line import strip
+    from halo_harness.permissions import PermissionEngine, parse_rule
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    real, runner, calls = _crashing_runner(0)
+    subagent._run_child_to_completion = runner
+    try:
+        from tests.helpers.mock_openai import SCENARIOS, ScriptedTurns
+        SCENARIOS["agent-refused"] = ScriptedTurns([_tool_step("c1", "Bash", {"command": "rm -rf build"}),
+                                                    _text_chunk("could not clean")])
+        session = _make_session(fh, scenario="agent-refused", mock=mock)
+        session.permission_engine = PermissionEngine(mode="auto", cwd=fh["proj"], deny_rules=[
+            parse_rule("Bash(rm:*)", source="settings", base_dir=fh["proj"], action="deny")])
+        evs = _run_agent_dispatch(session, "call_1", "general-purpose", "clean up")
+        res = [e for e in evs if e.kind == "tool_result" and e.agent_id is None][0].data
+        content = res.get("content", "")
+        ctx.check(f"the refusal line first, then the record, got {_halo_lines(content)!r}",
+                  _halo_lines(content)[:1] == ["[1 call of this helper was refused: Bash (rm -rf build). Halo did not "
+                                               "retry it. Ask the person what to do before you try this again.]"])
+        ctx.check(f"not retried, got {len(calls)} runs", len(calls) == 1)
+        ctx.check("not an error result", res.get("ok") is True)
+        marks = [e.data.get("text") for e in evs if e.kind == "turn_marker" and e.agent_id is None]
+        ctx.check(f"one marker line for the person, got {marks!r}",
+                  marks == ["↳ helper general-purpose: 1 call refused; Halo did not retry it"])
+        task_id = content.split('task_id="', 1)[1].split('"', 1)[0]
+        ctx.check("a program's read of the hand-back has no Halo line",
+                  strip(content).startswith(f'<task_result task_id="{task_id}">\ncould not clean'))
+        from halo_harness.agent.helper_retry import refused_line
+        four = [{"tool_name": "Bash", "tool_input": {"command": "curl " + "x" * 100}}, {"tool_name": "Write",
+                "tool_input": {"file_path": "/tmp/x"}}, {"tool_name": "Bash", "tool_input": {"command": "rm a"}},
+                {"tool_name": "Bash", "tool_input": {"command": "rm b"}}]
+        ctx.check(f"four refused calls: three shown, each cut at 60, got {refused_line(four)!r}",
+                  refused_line(four) == "[4 calls of this helper were refused: Bash (curl " + "x" * 52 + "...), Write "
+                  "(/tmp/x), Bash (rm a) and 1 more. Halo did not retry it. Ask the person what to do before you try "
+                  "this again.]")
+    finally:
+        subagent._run_child_to_completion = real
+        mock.stop()
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

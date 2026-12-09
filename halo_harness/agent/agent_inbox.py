@@ -171,6 +171,10 @@ def before_tool(session) -> "Optional[tuple]":
     """Checked before every tool call: None runs it; `(reason, end_turn)`
     leaves it and the rest of this round unrun with `reason` as their
     results (`end_turn` True for a stop, False for a redirect)."""
+    from halo_harness.agent.helper_clock import ran_out
+    out_of_time = ran_out(session)  # 3.6.0.37 P6: a helper past its time limit runs no further call
+    if out_of_time:
+        return out_of_time, True
     tree, aid = _ctx(session)
     if tree is None:
         return None
@@ -190,6 +194,9 @@ def before_tool(session) -> "Optional[tuple]":
 def before_model(session, turn_no: int):
     """Checked before every model call (a generator): holds while paused,
     returns True when this agent is stopped, else applies its inbox."""
+    from halo_harness.agent.helper_clock import ran_out
+    if ran_out(session):  # 3.6.0.37 P6: a helper past its time limit makes no further model call
+        return True
     tree, aid = _ctx(session)
     if tree is None:
         return False

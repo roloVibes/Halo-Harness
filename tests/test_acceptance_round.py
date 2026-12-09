@@ -178,6 +178,82 @@ def test_a_double_failure_is_returned_marked(ctx: Ctx):
         SCENARIOS.pop("acc-child", None)
 
 
+def _crash_on(nth: set):
+    """3.6.0.37 P6: a stand-in run of the helper that raises on the runs numbered in `nth` (1-based)."""
+    real = _subagent._run_child_to_completion
+    calls = []
+
+    def runner(child, prompt_text, **kw):
+        calls.append(prompt_text)
+        if len(calls) in nth:
+            raise RuntimeError("boom")
+        return real(child, prompt_text, **kw)
+    return real, runner, calls
+
+
+def _agent_content(events) -> str:
+    return next(r for r in (e.data for e in events if e.kind == "tool_result")
+                if "task_id" in (r.get("content") or ""))["content"]
+
+
+@test
+def test_an_acceptance_retry_that_crashes_is_not_retried_again(ctx: Ctx):
+    """3.6.0.37 P6: one retry in all -- the acceptance retry ran, so its crash gets no second retry from Halo; the
+    helper still ends properly (before: the crash left run_agent_call and main read `Sub-agent dispatch failed`)."""
+    mock = MockUpstream().start()
+    cwd = Path(tempfile.mkdtemp(prefix="acc-crash-"))
+    _write_acceptance_bio(cwd, "general-purpose", "FINAL TOKEN")
+    real, runner, calls = _crash_on({2})
+    _subagent._run_child_to_completion = runner
+    try:
+        parent = ScriptedTurns([
+            _tool_call_step("Task", {"description": "work", "prompt": "do the work",
+                                     "subagent_type": "general-purpose", "model": "or:mock/acc-child"}),
+            _text_step("parent saw it"),
+        ])
+        content = _agent_content(_run_one(mock, parent, _child_scenario("not the right answer", "FINAL TOKEN"),
+                                          cwd=cwd))
+        ctx.check(f"two runs: the task and the acceptance retry, got {len(calls)}", len(calls) == 2)
+        ctx.check(f"no retry line of Halo's, the crash marked, got {content[:300]!r}",
+                  "[Halo retried" not in content
+                  and "[sub-agent did not finish normally (error): the helper crashed: RuntimeError: boom" in content)
+    finally:
+        _subagent._run_child_to_completion = real
+        mock.stop()
+        SCENARIOS.pop("acc-parent", None)
+        SCENARIOS.pop("acc-child", None)
+
+
+@test
+def test_after_halos_retry_a_failed_acceptance_is_marked_not_sent_back(ctx: Ctx):
+    """3.6.0.37 P6: one retry in all, the other way round -- Halo's retry of a crash ran, so an answer that fails its
+    acceptance is returned marked without a critique run."""
+    mock = MockUpstream().start()
+    cwd = Path(tempfile.mkdtemp(prefix="acc-crash2-"))
+    _write_acceptance_bio(cwd, "general-purpose", "FINAL TOKEN")
+    real, runner, calls = _crash_on({1})
+    _subagent._run_child_to_completion = runner
+    try:
+        parent = ScriptedTurns([
+            _tool_call_step("Task", {"description": "work", "prompt": "do the work",
+                                     "subagent_type": "general-purpose", "model": "or:mock/acc-child"}),
+            _text_step("parent saw it"),
+        ])
+        content = _agent_content(_run_one(mock, parent, _child_scenario("not the right answer", "FINAL TOKEN"),
+                                          cwd=cwd))
+        ctx.check(f"two runs: the crash and Halo's retry, got {len(calls)}", len(calls) == 2)
+        ctx.check(f"Halo's retry line, then the acceptance mark without a second retry, got {content[:500]!r}",
+                  "[Halo retried this helper once: its first run crashed (RuntimeError: boom)]" in content
+                  and "[acceptance gate: acceptance failed (acceptance 'FINAL TOKEN'); not sent back: Halo's one "
+                      "retry was already used -- the result below failed its bio's acceptance criteria and is "
+                      "returned marked]" in content)
+    finally:
+        _subagent._run_child_to_completion = real
+        mock.stop()
+        SCENARIOS.pop("acc-parent", None)
+        SCENARIOS.pop("acc-child", None)
+
+
 @test
 def test_no_acceptance_block_is_the_old_path(ctx: Ctx):
     mock = MockUpstream().start()

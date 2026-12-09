@@ -8208,6 +8208,22 @@ def test_subagent_finished_note_carries_halos_record_as_its_second_line(ctx: Ctx
 
 
 @test
+def test_a_helpers_refused_calls_show_one_marker_line(ctx: Ctx):
+    """3.6.0.37 P6: the marker of a helper whose calls were refused (main's, agent_id None) is one line in the
+    transcript."""
+    async def body():
+        fake = FakeController()
+        app = await _mounted(fake)
+        async with app.run_test(size=(120, 40)) as pilot:
+            line = "↳ helper Worker: 2 calls refused; Halo did not retry it"
+            app._local_events.put(ev.turn_marker("helper", line, turn=1))
+            await _drain_a_few(app, pilot, n=5, pause=0.02)
+            notes = [_static_text(w) for w in app.transcript.children if isinstance(w, SystemNote)]
+            ctx.check(f"the marker line is in the transcript once, got {notes}", notes.count(line) == 1)
+    asyncio.run(body())
+
+
+@test
 def test_status_bar_shows_bg_jobs_and_oldest_elapsed(ctx: Ctx):
     """Halo 2.0.2 round C: "the status bar keeps a live signal while the
     main turn is idle (agents N, bg jobs N, the oldest one's elapsed

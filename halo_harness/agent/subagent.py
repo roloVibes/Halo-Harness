@@ -64,6 +64,7 @@ from typing import Callable, Optional
 
 from halo_harness import events
 from halo_harness.agent import agent_hooks as _agent_tree
+from halo_harness.agent import helper_retry as _helper_retry  # 3.6.0.37 P6: the failure rule and the time limit
 from halo_harness.agent.bg_pickup import finished as _bg_finished  # 3.4.1.3: background work done while idle
 from halo_harness.agent.agent_inbox import handback as _inbox_handback, was_stopped as _inbox_stopped
 
@@ -1381,6 +1382,11 @@ def _plain_record(record: str) -> str:
     return plain(record)
 
 
+def _halo_head(end, record: str) -> str:
+    """3.6.0.37 P6 (C6-6): Halo's retry or refusal line (agent/helper_retry.py), then its record line."""
+    return "\n".join([*end.lines, record]) if record else "\n".join(end.lines)
+
+
 def _finalize_child_isolation_worktree(child) -> "Optional[str]":
     """finding 14 (W6a): the other half of `isolation: worktree` -- called
     once THIS child's run has fully ended (foreground and background
@@ -1689,6 +1695,14 @@ def _run_agent_fanout(*, runtime: AgentRuntime, spec: AgentSpec, tool_id: str, t
     return all_events, ToolResult(combined, is_error=any_error)
 
 
+def _section_head(section: str) -> str:
+    """A fan-out section's header line, its tag and Halo's lines under it (3.6.0.37 P6: a retry or refusal line
+    may stand before the record line)."""
+    from halo_harness.outcomes.handback_line import head
+    first, _, body = section.partition("\n")
+    return f"{first}\n{head(body)}"
+
+
 def _combine_sections(sections: list, task_ids: list, *, session_dir, tool_use_id: str) -> str:
     """The fan-out's sections joined and capped at `RESULT_CAP` (head 60 %, tail 30 %, the whole in a spill file).
     3.6.0.37 P5: a cut never drops a section's record line -- the line of each section whose start the cut removed
@@ -1708,7 +1722,7 @@ def _combine_sections(sections: list, task_ids: list, *, session_dir, tool_use_i
     lines = [(i, ln if len(ln) <= share else ln[:max(0, share - 4)] + "...]") for i, ln in lines]
     room = RESULT_CAP - sum(len(ln) + 1 for _i, ln in lines) - 2
     combined = spill_and_truncate(joined, cap=room, session_dir=session_dir, tool_use_id=tool_use_id)
-    kept = [ln for i, ln in lines if "\n".join(sections[i].split("\n", 3)[:3]) not in combined]  # header, tag, line
+    kept = [ln for i, ln in lines if _section_head(sections[i]) not in combined]  # header, tag, Halo's lines
     return combined + ("\n\n" + "\n".join(kept) if kept else "")
 
 
@@ -1774,9 +1788,11 @@ def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: s
         try:
             # 2.0.2 review finding 10: the session-wide cap, not just
             # this one fan-out call's own pool (sized separately, below).
-            with runtime.concurrency_semaphore:
-                child_events = _run_child_to_completion(child, job["prompt"], agent_id=agent_id,
-                                                          parent_tool_use_id=tool_id, on_event=on_event)
+            with runtime.concurrency_semaphore:  # 3.6.0.37 P6: the failure rule, its slot held through a retry
+                helper_end = _helper_retry.run(child, job["prompt"], runner=_run_child_to_completion,
+                                               agent_id=agent_id, parent_tool_use_id=tool_id, on_event=on_event,
+                                               name=spec.name, marker_sink=on_event)
+                child_events = helper_end.events
         finally:
             child.close_runtimes()
             runtime.live_children.pop(agent_id, None)
@@ -1793,7 +1809,7 @@ def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: s
         with parent._agent_notices_lock:
             parent.permission_denials.extend(child.permission_denials)
         record = _record_outcome(parent, child, spec, role_name, runtime.team_control, agent_id, is_error=is_error,
-                                 stopped=_inbox_stopped(child))  # 3.1.8.0 R3
+                                 stopped=_inbox_stopped(child) or helper_end.ran_out)  # 3.1.8.0 R3
         end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name,
                                                   "parent_tool_use_id": tool_id, "task_id": new_task_id,
                                                   "is_error": is_error, "record": _plain_record(record)})
@@ -1813,7 +1829,7 @@ def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: s
         worktree_note = _finalize_child_isolation_worktree(child)
         if worktree_note:
             text = f"{text}\n\n{worktree_note}"
-        wrapped = _wrap_task_result(text, new_task_id, record=record)
+        wrapped = _wrap_task_result(text, new_task_id, record=_halo_head(helper_end, record))
         capped = spill_and_truncate(wrapped, cap=RESULT_CAP, session_dir=parent.log.dir / parent.log.session_id,
                                      tool_use_id=f"{tool_id}-{agent_id}")
         return capped, is_error
@@ -2153,8 +2169,11 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                 if bg_sink is None:
                     on_event = None
                 with runtime.concurrency_semaphore:  # 2.0.2 review finding 10: session-wide, not just one pool's own
-                    child_events = _run_child_to_completion(child, prompt, agent_id=agent_id,
-                                                             parent_tool_use_id=tool_id, on_event=on_event)
+                    # 3.6.0.37 P6: the failure rule; its own abort gets the time limit's watcher
+                    helper_end = _helper_retry.run(child, prompt, runner=_run_child_to_completion, agent_id=agent_id,
+                                                   parent_tool_use_id=tool_id, on_event=on_event, name=spec.name,
+                                                   own_abort=True, marker_sink=bg_sink)
+                    child_events = helper_end.events
                 text = _final_text_from_log(child)
                 _fire_subagent_hook(child, "SubagentStop")
                 _fire_task_hook(parent, "TaskCompleted", task_id=new_task_id, spec_name=spec.name, description=description)
@@ -2235,7 +2254,8 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                 # "completed" for both a clean and a failed run alike.
                 _write_meta(meta_path, {"is_error": is_error, "finished": time.time()})
                 record = _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
-                                         stopped=child.abort.is_set() or _inbox_stopped(child), stage=bg_stage)
+                                         stopped=child.abort.is_set() or _inbox_stopped(child) or helper_end.ran_out,
+                                         stage=bg_stage)
                 # review finding 20: the foreground path always emits `subagent_end`; `_bg_run` never did, so a
                 # live TUI's SubAgentCard never got `card.finish()` and kept ticking "thinking Ns" forever. Reuses
                 # the `bg_sink` the live-ask forwarder resolved (None for `-p`/a bare Session: no change there).
@@ -2259,7 +2279,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                 if worktree_note:
                     text = f"{text}\n\n{worktree_note}"
                 notice = (f"[Background sub-agent '{spec.name}' finished (task_id={new_task_id}){status_suffix}]\n"
-                          f"{_wrap_task_result(text, new_task_id, record=record)}")
+                          f"{_wrap_task_result(text, new_task_id, record=_halo_head(helper_end, record))}")
                 with parent._agent_notices_lock:
                     parent._pending_agent_notices.append(notice)
                 _bg_finished(parent, f"sub-agent {spec.name}{status_suffix} -- {_one_line_preview(text)}")  # 3.4.1.3
@@ -2284,10 +2304,29 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
         )
         return [start_ev], result
 
+    # Halo 2.0.6 round 3 (acceptance-gated returns): the hand-back is checked
+    # against the card's `acceptance` criteria; a failure gets ONE retry -- the
+    # critique as a second user turn on the SAME child (it keeps its context)
+    # -- and a second failure escalates with the failure MARKED. A run that
+    # errored never retries on acceptance; no acceptance block is the old path.
+    # 3.6.0.37 P6: asked by the one place (agent/helper_retry.py), inside the
+    # gate and before the runtimes close; it runs only where Halo's own retry
+    # did not (one retry in all).
+    acc: dict = {}
+
+    def _second_look(evs):
+        if _child_turn_outcome(evs)[0] or _inbox_stopped(child):  # 3.0.5.0: a stopped child is not sent back
+            return None
+        ok, note = _check_return_acceptance(spec, role_name, team_control, child, _final_text_from_log(child))
+        acc.update(ok=ok, note=note)
+        return None if ok else _acceptance_critique(spec, role_name, team_control, child, note)
+
     try:
         with runtime.concurrency_semaphore:  # 2.0.2 review finding 10: session-wide, not just one pool's own
-            child_events = _run_child_to_completion(child, prompt, agent_id=agent_id, parent_tool_use_id=tool_id,
-                                                     on_event=on_event)
+            helper_end = _helper_retry.run(child, prompt, runner=_run_child_to_completion, agent_id=agent_id,
+                                           parent_tool_use_id=tool_id, on_event=on_event, name=spec.name,
+                                           second_look=_second_look, marker_sink=on_event)
+            child_events = helper_end.events
     finally:
         # H11b finding 14: whatever a foreground child keeps running beside
         # its turns is closed the moment its ONE call ends --
@@ -2304,35 +2343,24 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
     # max_turns/interruption partway through used to hand back whatever
     # was logged last with no signal it wasn't a real, complete answer.
     is_error, abnormal_reason = _child_turn_outcome(child_events)
-    # Halo 2.0.6 round 3 (acceptance-gated returns): check the hand-back
-    # against the bio's own `acceptance` criteria; a failure gets ONE
-    # retry -- the critique as a second user turn on the SAME child (it
-    # keeps its context, so "address this and return again" is all the
-    # prompt needs) -- and a second failure escalates with the failure
-    # MARKED: the hand-back carries the note, the rollup's ok (round 2's
-    # cost-per-accepted) counts it failed, and the task meta records it.
-    # A run that errored never retries on acceptance (a dead run is not
-    # a rejected result); a bio with no acceptance block is byte-for-byte
-    # the old path.
+    # The verdict (2.0.6 round 3): the hand-back carries the note, the
+    # rollup's ok (round 2's cost-per-accepted) counts it failed, and the
+    # task meta records it.
     acceptance_failed = None
-    had_acceptance = False
-    if not is_error and not _inbox_stopped(child):  # 3.0.5.0: a stopped child is not sent back for a retry
+    acc_ok, acc_note = acc.get("ok", True), acc.get("note")
+    if "ok" not in acc and helper_end.retried and not is_error and not _inbox_stopped(child):
         acc_ok, acc_note = _check_return_acceptance(spec, role_name, team_control, child, text)
-        had_acceptance = acc_note is not None
-        if not acc_ok:
-            critique = _acceptance_critique(spec, role_name, team_control, child, acc_note)
-            retry_events = _run_child_to_completion(
-                child, critique, agent_id=agent_id, parent_tool_use_id=tool_id, on_event=on_event)
-            child_events = retry_events
-            text = _final_text_from_log(child)
-            is_error, abnormal_reason = _child_turn_outcome(child_events)
-            if not is_error:
-                acc_ok2, acc_note2 = _check_return_acceptance(spec, role_name, team_control, child, text)
-                if not acc_ok2:
-                    acceptance_failed = (f"acceptance failed after 2 attempts "
-                                         f"({acc_note2}; first attempt: {acc_note})")
+        if not acc_ok:  # 3.6.0.37 P6: Halo's retry ran, so the answer is not sent back a second time
+            acceptance_failed = f"acceptance failed ({acc_note}); not sent back: Halo's one retry was already used"
+    had_acceptance = acc_note is not None
+    if not acc_ok and helper_end.acceptance_retried and not is_error:
+        acc_ok2, acc_note2 = _check_return_acceptance(spec, role_name, team_control, child, text)
+        if not acc_ok2:
+            acceptance_failed = (f"acceptance failed after 2 attempts "
+                                 f"({acc_note2}; first attempt: {acc_note})")
     accepted = (not is_error) and acceptance_failed is None
-    acceptance_rec = ({"met": accepted, "why": acceptance_failed or acc_note, "attempts": 1 if acc_ok else 2}
+    acceptance_rec = ({"met": accepted, "why": acceptance_failed or acc_note,
+                       "attempts": 2 if helper_end.acceptance_retried else 1}
                       if had_acceptance else None)  # 3.1.8.0 R3: the verdict its evidence records (outcomes/session.py)
     _fire_subagent_hook(child, "SubagentStop")
     _fire_task_hook(parent, "TaskCompleted", task_id=new_task_id, spec_name=spec.name, description=description)
@@ -2387,7 +2415,8 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
     # sub-agent's denied tool calls instead of silently losing them.
     parent.permission_denials.extend(child.permission_denials)
     record = _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
-                             stopped=_inbox_stopped(child), acceptance=acceptance_rec, stage=stage_verdict)
+                             stopped=_inbox_stopped(child) or helper_end.ran_out, acceptance=acceptance_rec,
+                             stage=stage_verdict)
     end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name, "parent_tool_use_id": tool_id,
                                              "task_id": new_task_id, "is_error": is_error,
                                              "record": _plain_record(record)})  # 3.6.0.37 P5
@@ -2410,13 +2439,13 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
         # 2.0.6 round 3: the escalation mark -- the result IS returned (the
         # parent decides what to do with it), but never silently.
         text = (f"[acceptance gate: {acceptance_failed} -- the result below failed its bio's "
-                f"acceptance criteria twice and is returned marked]\n{text}")
+                f"acceptance criteria{' twice' if helper_end.acceptance_retried else ''} and is returned marked]\n{text}")
     worktree_note = _finalize_child_isolation_worktree(child)
     if worktree_note:
         text = f"{text}\n\n{worktree_note}"
     if team_note:
         text = f"{text}\n\n{team_note}"
-    wrapped = _wrap_task_result(text, new_task_id, record=record)
+    wrapped = _wrap_task_result(text, new_task_id, record=_halo_head(helper_end, record))
     capped = spill_and_truncate(wrapped, cap=RESULT_CAP, session_dir=parent.log.dir / parent.log.session_id,
                                  tool_use_id=tool_id)
     return [start_ev, *child_events, end_ev], ToolResult(capped, is_error=is_error)
@@ -2539,8 +2568,10 @@ def _resume_task_claimed(runtime: AgentRuntime, task_id: str, tool_input: dict, 
     try:
         # finding 10: the session-wide cap, never just one pool's own.
         with runtime.concurrency_semaphore:
-            child_events = _run_child_to_completion(child, prompt, agent_id=agent_id, parent_tool_use_id=tool_id,
-                                                     on_event=on_event)
+            helper_end = _helper_retry.run(child, prompt, runner=_run_child_to_completion, agent_id=agent_id,
+                                           parent_tool_use_id=tool_id, on_event=on_event, name=spec.name,
+                                           marker_sink=on_event)  # 3.6.0.37 P6
+            child_events = helper_end.events
     finally:
         child.close_runtimes()
         runtime.live_children.pop(agent_id, None)
@@ -2561,7 +2592,7 @@ def _resume_task_claimed(runtime: AgentRuntime, task_id: str, tool_input: dict, 
     _fire_subagent_hook(child, "SubagentStop")
     _fire_task_hook(parent, "TaskCompleted", task_id=task_id, spec_name=spec.name, description=_desc)
     record = _record_outcome(parent, child, spec, role_name, getattr(runtime, "team_control", None), agent_id,
-                             is_error=is_error, stopped=_inbox_stopped(child))  # 3.1.8.0 R3: a resumed task records again
+                             is_error=is_error, stopped=_inbox_stopped(child) or helper_end.ran_out)  # 3.1.8.0 R3
     end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name,
                                            "result_preview": _one_line_preview(text), "task_id": task_id,
                                            "record": _plain_record(record)})  # 3.6.0.37 P5
@@ -2587,7 +2618,7 @@ def _resume_task_claimed(runtime: AgentRuntime, task_id: str, tool_input: dict, 
     worktree_note = _finalize_child_isolation_worktree(child)
     if worktree_note:
         text = f"{text}\n\n{worktree_note}"
-    wrapped = _wrap_task_result(text, task_id, record=record)
+    wrapped = _wrap_task_result(text, task_id, record=_halo_head(helper_end, record))
     capped = spill_and_truncate(wrapped, cap=RESULT_CAP, session_dir=parent.log.dir / parent.log.session_id,
                                  tool_use_id=tool_id)
     return child_events, ToolResult(capped, is_error=is_error)

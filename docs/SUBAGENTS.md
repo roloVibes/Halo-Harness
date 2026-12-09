@@ -60,6 +60,7 @@ convention as every other optional segment.
 |---|---|---|
 | `agents.max_concurrent` | 4 | how many sub-agents one call/turn may run at once; any positive integer. A lineup's `delegation.max_parallel` overrides this for every member under that team. |
 | `agents.max_depth` | 1 | how many levels of delegation are allowed; 1-3. A lineup's `delegation.max_depth` overrides this (unclamped). |
+| `agents.max_minutes` | 60 | the minutes one sub-agent may run before Halo stops it; 0: no limit ([below](#when-a-helper-fails-or-runs-too-long)). |
 
 `halo config set agents.max_concurrent 8` / `halo config set
 agents.max_depth 2` (or `/config agents.max_concurrent=8`). Beyond the
@@ -131,6 +132,33 @@ to a program that reads the helper's words: `/review`, a workflow step's next st
 next hop read the hand-back without it. The terminal's "sub-agent finished" note shows it as its second line, and
 Studio's sheet on the map shows it under the helper's Last said. What it cannot say:
 [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
+
+## When a helper fails or runs too long
+
+Halo 3.6.0.37. The same rule holds for every way a helper runs: in the foreground, in the background, a resume
+(`task_id`) and each child of `count`/`batch`.
+
+- **Time limit**: `agents.max_minutes` (default 60, `0` = no limit; Settings -> Agents and roles, Helper time
+  limit). A helper past it makes no further model call and runs no further tool call; the calls it had planned read
+  `not run: the helper's time limit (60 minutes) ran out`. A background helper whose running call goes on for a
+  minute past the limit is stopped as TaskStop stops it.
+- **Retried once**: a helper that crashed (an error out of its run, or a model call that failed for a passing cause:
+  a rate limit, a closed stream, an empty or malformed answer, a provider failure) or whose time limit ran out is
+  resumed once, the same helper with its transcript, with a fresh limit and this one turn:
+  `Halo: your run ended (it crashed: RuntimeError: x). Continue the task and hand back your result.`
+  Main then reads, first inside the `<task_result>`, before Halo's record:
+  `[Halo retried this helper once: its first run crashed (RuntimeError: x)]`, or, when the retry ended the same way,
+  `[Halo retried this helper once; the retry also ended: its time limit of 60 minutes ran out]` (an error result
+  when it crashed). A helper that still crashed ends like any other: its record, its outcome, its meta and its end
+  event are written, and a background helper's notice comes.
+- **Never retried**: the turn limit, a prompt a hook blocked, Esc, a stop from Studio, TaskStop, and a helper whose
+  calls were refused. One retry in all: a card's acceptance retry runs only when Halo's did not, and the other way
+  round (then the answer is returned marked `not sent back: Halo's one retry was already used`).
+- **Refused calls**: Halo does not retry the helper; main reads (not as an error)
+  `[3 calls of this helper were refused: Bash (rm -rf build), Write (src/x.py), Bash (curl ...). Halo did not retry
+  it. Ask the person what to do before you try this again.]` (three shown, each cut at 60 characters), and you see
+  one line in the terminal and in Studio's Session feed: `↳ helper <name>: 3 calls refused; Halo did not retry it`.
+  Main's turn goes on. `/review`, a workflow step and a map chain read the helper's words without these lines.
 
 ## A helper and an MCP server's tools
 

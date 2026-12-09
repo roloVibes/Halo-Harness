@@ -28,7 +28,9 @@ from halo_harness.outcomes.lines import SHOWN, TARGET_CAP, _cut, test_line
 HEAD = "[Halo's record"
 LINE_CAP = 600
 NOT_KNOWN = f"{HEAD}: not known -- the record of its calls could not be read]"
-_AFTER_TAG = re.compile(r'(<task_result task_id="[^"]*">\n)(\[Halo\'s record[^\n]*\])\n')
+# 3.6.0.37 P6: Halo's retry or refusal line (agent/helper_retry.py) may come first, before the record line
+_HALO_LINES = r"(?:\[(?:Halo retried this helper once|\d+ calls? of this helper (?:was|were) refused)[^\n]*\]\n)*"
+_AFTER_TAG = re.compile(r'(<task_result task_id="[^"]*">\n)(' + _HALO_LINES + r')(\[Halo\'s record[^\n]*\])\n')
 
 
 def line(ev, *, runs: int = 1) -> str:
@@ -82,11 +84,18 @@ def plain(text: str) -> str:
 
 
 def found(text: str) -> str:
-    """The line right after the `<task_result ...>` tag `text` starts with; "" when it has none."""
+    """Halo's lines right after the `<task_result ...>` tag `text` starts with, as one line (the record line, after
+    a retry or refusal line of 3.6.0.37 P6 when there is one); "" when it has none."""
     m = _AFTER_TAG.match(text) if isinstance(text, str) else None
-    return m.group(2) if m else ""
+    return " ".join([*m.group(2).split("\n")[:-1], m.group(3)]) if m else ""
+
+
+def head(text: str) -> str:
+    """The `<task_result ...>` tag `text` starts with and Halo's lines under it; "" when it has none."""
+    m = _AFTER_TAG.match(text) if isinstance(text, str) else None
+    return m.group(0).rstrip("\n") if m else ""
 
 
 def strip(text: str) -> str:
-    """`text` without Halo's line after each `<task_result ...>` tag: what a program read before 3.6.0.37."""
+    """`text` without Halo's lines after each `<task_result ...>` tag: what a program read before 3.6.0.37."""
     return _AFTER_TAG.sub(r"\1", text) if isinstance(text, str) else text
