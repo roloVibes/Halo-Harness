@@ -1426,6 +1426,69 @@ def test_the_tab_taken_on_arrival_keeps_the_older_tab_rules(ctx: Ctx):
     _run(walk_fresh)
 
 
+async def _open_turn_rewind(fake, app, pilot, clock) -> None:
+    fake.turn_rewind_steps = {2: {"id": "turn-2-start", "label": 'start of turn 2, before "second"', "ts": 0,
+                                  "files": ["a.txt"], "created": [], "conversation": True}}
+    app.prompt_input.text = "/rewind turn 2"
+    await pilot.pause(0.05)
+    app.completion_popup.hide()
+    app._completion_items = []
+    app.prompt_input.set_completion_open(False)
+    await pilot.press("enter")
+    await pilot.pause(0.2)
+    clock.step(2.0)  # past the card's first moment (a key then answers nothing)
+
+
+@test
+@real_card_timing
+def test_rewind_turn_card_offers_files_and_conversation_on_four_keys(ctx: Ctx):
+    """3.6.0.37 P12a (Q10): `/rewind turn N` for a turn of this run shows `[1] Files and conversation   [2] Cancel
+    [3] Files only   [4] Conversation only`; 1, y, Enter and 2, n, Esc keep their places; each answer calls its
+    own half and only that."""
+    from halo_harness.tui.widgets.cards import TurnRewindCard
+    for key, want in (("1", "both"), ("y", "both"), ("enter", "both"), ("3", "files"), ("4", "conversation"),
+                      ("2", None), ("n", None), ("escape", None)):
+        async def walk(fake, app, pilot, clock, key=key, want=want):
+            await _open_turn_rewind(fake, app, pilot, clock)
+            card = app.pending_card
+            ctx.check(f"{key}: the four-answer card takes the focus, got {type(card).__name__}",
+                      isinstance(card, TurnRewindCard) and _in(card, app.focused))
+            ctx.check(f"{key}: its answers line", isinstance(card, TurnRewindCard) and TurnRewindCard.ANSWERS
+                      in card._text() and "[1] Files and conversation   [2] Cancel   [3] Files only   "
+                      "[4] Conversation only" in card._text())
+            await pilot.press(key)
+            for _ in range(20):
+                if fake.rewind_applies or want is None:
+                    break
+                await pilot.pause(0.1)
+            await pilot.pause(0.2)
+            got = [v for _i, v in fake.rewind_applies]
+            ctx.check(f"{key} answers {want}, got {got}", got == ([want] if want else []))
+            ctx.check(f"{key}: the card is answered", app.pending_card is None)
+        _run(walk)
+
+
+@test
+@real_card_timing
+def test_rewind_turn_card_says_why_the_conversation_cannot_go_back_now(ctx: Ctx):
+    """3.6.0.37 P12a (Q9): while something is live the conversation answer is refused with the controller's one
+    line in the transcript, and nothing is taken back."""
+    from halo_harness.agent.conversation_rewind import LINE_HELPER
+
+    async def walk(fake, app, pilot, clock):
+        fake.rewind_refusal = LINE_HELPER
+        await _open_turn_rewind(fake, app, pilot, clock)
+        await pilot.press("1")
+        for _ in range(20):
+            if LINE_HELPER in app.transcript.plain_log:
+                break
+            await pilot.pause(0.1)
+        ctx.check(f"the line is in the transcript, got {app.transcript.plain_log[-2:]}",
+                  LINE_HELPER in app.transcript.plain_log)
+        ctx.check("nothing was taken back", fake.rewind_applies == [])
+    _run(walk)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

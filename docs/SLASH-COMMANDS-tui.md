@@ -163,8 +163,21 @@ taken back: rewinding to the start of the first turn, or undoing the first
 step, puts each file back to what it held before Halo changed it, and a
 file first changed in a later turn goes back to what it held before that
 turn. A file a step created is deleted. A tracked file that was clean
-before a Bash command comes back as its last commit holds it. `/rewind`
-puts files back, not the conversation. Limits: a file over 10 MB has no
+before a Bash command comes back as its last commit holds it.
+
+`/rewind turn N` goes back to the start of turn N. For a turn of this run
+its card asks `[1] Files and conversation   [2] Cancel   [3] Files only
+[4] Conversation only`: the files half undoes every step recorded since that
+prompt; the conversation half takes back that prompt and everything after
+it, so the next request is the one sent before it (the cost already spent
+stays counted; the todo list is the one of the kept messages). It runs
+between turns and is refused, with one line saying what to wait for or
+stop, while a turn, a queued steer, a queued Studio turn or a background
+helper is live. A turn from before a resume keeps the files-only card, which
+says Studio can take its conversation back from that prompt's row. A step
+rewind, `/undo` and `/redo` put back files only.
+
+Limits of the files half: a file over 10 MB has no
 content from before its first edit (the card says
 `not kept (over 10 MB): <path>`); a Bash command run outside a git repo
 isn't shadow-copied at all; a file already dirty before the command that

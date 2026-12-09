@@ -17,10 +17,11 @@ Every place is the file and line as of tag `v3.6.0.36`.
 - **`docs/HANDBOOK.md:661-662`**
   - Was: "`/rewind` (and the TUI's undo) restores both the conversation log and any file a Write/Edit/NotebookEdit
     touched, via a shadow-copy mechanism"
-  - Now: "`/rewind` (and the TUI's undo) restores files, not the conversation: any file a Write/Edit/NotebookEdit
-    touched, via a shadow-copy mechanism that keeps each file's content from before its first edit too"
-  - The evidence: no released version took the conversation back; `/rewind` restores files only, and before 3.6.0.37
-    not a file's content from before its first edit.
+  - Now: "`/rewind` (and the TUI's undo) restores files, and `/rewind turn N` of a turn of this run the
+    conversation too: any file a Write/Edit/NotebookEdit touched, via a shadow-copy mechanism that keeps each
+    file's content from before its first edit too"
+  - The evidence: no released version took the conversation back; before 3.6.0.37 `/rewind` restored files only,
+    and not a file's content from before its first edit.
   - Corrected 2026-12-08, in 3.6.0.37.
 
 ## Corrected in 3.6.0.34 (2026-11-30)

@@ -374,6 +374,255 @@ def test_a_session_edit_carries_its_before_off_the_wire_and_rewinds(ctx: Ctx):
               target.read_bytes() == b"keep\nBEFORE-ONLY-LINE\n")
 
 
+def _todos(word):
+    return [{"content": f"{word} task", "status": "pending", "activeForm": f"doing the {word} task"}]
+
+
+def _conv_scenario(handler, body):
+    """The stand-in model of P12a's tests: each PROMPT-<word> gets one TodoWrite of its own list, then a line."""
+    from tests.helpers.mock_openai import _finish
+    msgs = (body or {}).get("messages") or []
+    asked = [i for i, m in enumerate(msgs) if m.get("role") == "user" and "PROMPT-" in json.dumps(m)]
+    last = asked[-1] if asked else 0
+    word = "second" if "PROMPT-second" in json.dumps(msgs[last]) else "first"
+    start = [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]}]
+    if any(m.get("role") == "tool" for m in msgs[last:]):
+        _finish(handler, start + [{"choices": [{"index": 0, "delta": {"content": f"{word} done"}}]},
+                                  {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}])
+        return
+    call = {"index": 0, "id": f"call_todo_{word}", "type": "function",
+            "function": {"name": "TodoWrite", "arguments": json.dumps({"todos": _todos(word)})}}
+    _finish(handler, start + [{"choices": [{"index": 0, "delta": {"tool_calls": [call]}}]},
+                              {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}])
+
+
+def _conv_session(mock, work: Path):
+    """A real Session against the mock upstream (BRIDGE_TEST_HOME and BRIDGE_OPENROUTER_BASE_URL set by the caller)."""
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.loop import Session
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.providers.stream import ProviderCreds
+    from tests.helpers.mock_openai import SCENARIOS
+    SCENARIOS["tc-p12a-conv"] = _conv_scenario
+    model = "or:mock/tc-p12a-conv"
+    return Session(
+        cwd=work, model_ref=parse_model_ref(model), model_profile=ModelProfile(),
+        creds=ProviderCreds(base_url=mock.base_url, api_key="k"),
+        state_dir=Path(tempfile.mkdtemp(prefix="tc-conv-state-")), model_label=model,
+        session_context=SessionContext(cwd=work, model_label=model, bare=True),
+        openrouter_base_url=mock.base_url, max_turns=6,
+        permission_engine=PermissionEngine(mode="bypassPermissions", cwd=work), agents={}, routes={},
+    )
+
+
+@test
+def test_a_conversation_rewind_sends_the_request_sent_before_that_prompt(ctx: Ctx):
+    """3.6.0.37 P12a: a real Session takes two turns, each writing its own todo list; `/rewind turn 2`'s worker step
+    is refused while a turn runs and while a background helper runs (nothing written), then takes the conversation
+    back: the todo list in memory is turn 1's, turn 2 and later are out of the table, the log ends with its
+    `rewind` node, and the same prompt typed again sends, byte for byte, the request turn 2 sent first."""
+    import os
+    from halo_harness.agent import conversation_rewind as cr
+    from tests.helpers.fake_home import build_fake_home
+    from tests.helpers.mock_openai import MockUpstream
+
+    work = Path(tempfile.mkdtemp(prefix="tc-conv-"))
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+    outs: list = []
+    done: list = []
+    try:
+        os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+        os.environ["BRIDGE_OPENROUTER_BASE_URL"] = mock.base_url
+        session = _conv_session(mock, work)
+        list(session.turn("PROMPT-first"))
+        list(session.turn("PROMPT-second\nmore words"))
+        ctx.check(f"turn 2 wrote its own list, got {session._bash_state.get('todos')}",
+                  session._bash_state.get("todos") == _todos("second"))
+        ent = cr.entry(session, 2)
+        ctx.check(f"turn 2 is in the table with its prompt's first line, got {ent}",
+                  ent is not None and ent["line"] == "PROMPT-second")
+        n = len(session.log.nodes())
+        data = {"turn": 2, "files": None, "on_done": lambda e, f: done.append((e, f))}
+        session._busy.set()
+        cr.pump(session, data, outs.append)
+        session._busy.clear()
+        session.agent_runtime.live_children["helper-1"] = object()
+        cr.pump(session, data, outs.append)
+        session.agent_runtime.live_children.pop("helper-1", None)
+        lines = [o.data.get("text") for o in outs if o.kind == "system_note"]
+        ctx.check(f"refused while a turn runs, then while a helper runs, got {lines}",
+                  lines == [cr.LINE_TURN, cr.LINE_HELPER])
+        ctx.check("a refusal writes nothing", len(session.log.nodes()) == n and not done)
+        cr.pump(session, data, outs.append)
+        ctx.check(f"the todo list is turn 1's again, got {session._bash_state.get('todos')}",
+                  session._bash_state.get("todos") == _todos("first"))
+        ctx.check("turn 2 is out of the table, turn 1 stays",
+                  cr.entry(session, 2) is None and cr.entry(session, 1) is not None)
+        last = session.log.nodes()[-1]
+        ctx.check(f"the log ends with the rewind node, got {last}",
+                  last["type"] == "rewind" and last["step_id"] == "turn-2-start")
+        ctx.check("the controller's callback ran once", len(done) == 1)
+        list(session.turn("PROMPT-second\nmore words"))
+        reqs = [r["body"] for r in mock.requests if r.get("body")]
+    finally:
+        mock.stop()
+        os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+        os.environ.pop("BRIDGE_TEST_HOME", None)
+    ctx.check(f"six requests, got {len(reqs)}", len(reqs) == 6)
+    if len(reqs) == 6:
+        ctx.check("the first request after the rewind is, byte for byte, the one turn 2 sent first",
+                  json.dumps(reqs[4], sort_keys=True) == json.dumps(reqs[2], sort_keys=True))
+
+
+@test
+def test_the_session_worker_takes_the_conversation_back_between_turns(ctx: Ctx):
+    """3.6.0.37 P12a end to end through a real Controller and its worker thread (what the terminal drives):
+    "Files and conversation" on turn 2 is queued, runs between turns, redraws (a switched replay ending with turn
+    1) and says the line; the log ends with the rewind node; a third turn then runs on the kept conversation."""
+    import os
+    import queue
+    from halo_harness.agent.conversation_rewind import done_line
+    from halo_harness.controller import Controller
+    from tests.helpers.fake_home import build_fake_home
+    from tests.helpers.mock_openai import MockUpstream
+
+    def wait_for(controller, pred, budget=60.0):
+        seen = []
+        import time
+        end = time.monotonic() + budget
+        while time.monotonic() < end:
+            try:
+                ev = controller.events.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if ev is None:
+                break
+            seen.append(ev)
+            if pred(ev):
+                break
+        return seen
+
+    def main_done(ev):
+        return ev.kind == "turn_done" and not ev.agent_id
+
+    work = Path(tempfile.mkdtemp(prefix="tc-conv-ctl-"))
+    fh = build_fake_home()
+    mock = MockUpstream().start()
+    controller = None
+    try:
+        os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+        os.environ["BRIDGE_OPENROUTER_BASE_URL"] = mock.base_url
+        controller = Controller(session=_conv_session(mock, work), cwd=work).start()
+        controller.submit("PROMPT-first")
+        wait_for(controller, main_done)
+        controller.submit("PROMPT-second")
+        wait_for(controller, main_done)
+        ctx.check("queued", controller.rewind_conversation(2, files=True) == "")
+        seen = wait_for(controller, lambda ev: ev.kind == "system_note")
+        replays = [ev for ev in seen if ev.kind == "replay"]
+        notes = [ev.data.get("text") for ev in seen if ev.kind == "system_note"]
+        ctx.check(f"one switched replay ending with turn 1's reply, got {[r.data for r in replays][:1]}",
+                  len(replays) == 1 and replays[0].data.get("switched") is True
+                  and replays[0].data["messages"][-1]["text"] == "first done")
+        ctx.check(f"the line, got {notes}",
+                  notes == [done_line(2, "PROMPT-second", {"files": [], "deleted": []})])
+        ctx.check("the log ends with the rewind node", controller.session.log.nodes()[-1]["type"] == "rewind")
+        controller.submit("PROMPT-second")
+        wait_for(controller, main_done)
+        reqs = [r["body"] for r in mock.requests if r.get("body")]
+        ctx.check(f"the third turn ran, got {len(reqs)} requests", len(reqs) == 6)
+    finally:
+        if controller is not None:
+            controller.quit()
+        mock.stop()
+        os.environ.pop("BRIDGE_OPENROUTER_BASE_URL", None)
+        os.environ.pop("BRIDGE_TEST_HOME", None)
+
+
+@test
+def test_the_controller_refuses_or_queues_a_conversation_rewind(ctx: Ctx):
+    """3.6.0.37 P12a (Q9): `Controller.rewind_conversation` answers one line naming what to stop or wait for while
+    a turn, a queued steer, a held Studio turn or a background helper is live, and queues nothing; otherwise it
+    queues one `run_rewind` for the session's worker (files half only for "Files and conversation")."""
+    import queue
+    import threading
+    from types import SimpleNamespace
+    from halo_harness.agent import conversation_rewind as cr
+    from halo_harness.controller import Controller
+    c = object.__new__(Controller)
+    sess = SimpleNamespace(busy=True, _steer_lock=threading.Lock(), _steer_queue=[],
+                           agent_runtime=SimpleNamespace(live_children={}),
+                           _rewind_turns={2: {"cut": 5, "prompt": 6, "ts": 0.0, "line": "second"}})
+    c.session, c.commands, c.events = sess, queue.Queue(), queue.Queue()
+    got = [c.rewind_conversation(2, files=True)]
+    sess.busy = False
+    sess._steer_queue.append("x")
+    got.append(c.rewind_conversation(2, files=True))
+    sess._steer_queue.clear()
+    c.prompt_queue = SimpleNamespace(held={"text": "x"})
+    got.append(c.rewind_conversation(2, files=True))
+    c.prompt_queue.held = None
+    sess.agent_runtime.live_children["h"] = object()
+    got.append(c.rewind_conversation(2, files=True))
+    sess.agent_runtime.live_children.clear()
+    got.append(c.rewind_conversation(9, files=True))
+    ctx.check(f"one line each, got {got}",
+              got == [cr.LINE_TURN, cr.LINE_STEER, cr.LINE_HELD, cr.LINE_HELPER, cr.LINE_GONE.format(turn=9)])
+    ctx.check("nothing queued", c.commands.empty())
+    ctx.check("both: queued", c.rewind_conversation(2, files=True) == "")
+    ctx.check("conversation only: queued", c.rewind_conversation(2, files=False) == "")
+    cmds = [c.commands.get_nowait(), c.commands.get_nowait()]
+    ctx.check(f"two run_rewind commands, got {[x.kind for x in cmds]}",
+              [x.kind for x in cmds] == ["run_rewind", "run_rewind"])
+    ctx.check("the files half rides only with both", callable(cmds[0].data["files"]) and cmds[1].data["files"] is None)
+
+
+@test
+def test_rewind_turn_goes_back_to_before_the_prompt_and_logs_its_node(ctx: Ctx):
+    """3.6.0.37 P12a: for a turn of this run the files half undoes every step recorded at or after its prompt (by
+    time, never by the shadow's turn number, which repeats after a resume), and F7: `/rewind turn N` writes its
+    `rewind` node. A turn not in this run's table keeps today's card, files only, with one line about Studio."""
+    import time
+    from types import SimpleNamespace
+    from halo_harness.controller import Controller
+    from halo_harness.tui.widgets.cards import REWIND_CONVERSATION_FROM_STUDIO, RewindCard
+    tmp = Path(tempfile.mkdtemp(prefix="tc-ctl-"))
+    store = _store(tmp)
+    a = _work(tmp, "a.txt", "a0")
+    b = _work(tmp, "b.txt", "b0")
+    _edit(store, b, "b-old-run", label="Edit(b) an older run's turn 2", turn=2)
+    _edit(store, a, "a1", label="Edit(a) t1", turn=1)
+    time.sleep(0.05)
+    t2 = time.time()
+    time.sleep(0.05)
+    _edit(store, a, "a2", label="Edit(a) t2", turn=2)
+    nodes: list = []
+    c = object.__new__(Controller)
+    c.shadow_dir = tmp / "shadow"
+    c.session = SimpleNamespace(log=SimpleNamespace(append_rewind=lambda **kw: nodes.append(kw)),
+                                _rewind_turns={2: {"cut": 9, "prompt": 10, "ts": t2, "line": "second"}})
+    step = c.rewind_turn_preview(2)
+    ctx.check(f"the card names this run's turn 2 only, got {step}",
+              step is not None and step.get("conversation") is True and step["files"] == [str(a)]
+              and '"second"' in step["label"])
+    result = c.rewind_turn(2)
+    ctx.check(f"a.txt is back to its content before the prompt, got {a.read_text(encoding='utf-8')!r}",
+              a.read_text(encoding="utf-8") == "a1")
+    ctx.check(f"b.txt (the older run's turn 2) is untouched, got {b.read_text(encoding='utf-8')!r}",
+              b.read_text(encoding="utf-8") == "b-old-run")
+    ctx.check(f"F7: a rewind node, got {nodes}", result is not None and len(nodes) == 1
+              and nodes[0]["step_id"] == "turn-2-start" and str(a) in nodes[0]["files"])
+    c.session._rewind_turns = {}
+    old = c.rewind_turn_preview(2)
+    ctx.check(f"not in the table: today's card, files only, got {old}",
+              old is not None and old.get("conversation") is False)
+    text = RewindCard(step=old, verb="rewind", on_decide=lambda _c: None)._text() if old else ""
+    ctx.check("the card says the conversation can be taken back from Studio's row",
+              REWIND_CONVERSATION_FROM_STUDIO in text and "[1] Restore   [2] Cancel" in text)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

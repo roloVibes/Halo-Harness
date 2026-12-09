@@ -162,4 +162,6 @@ read as that card's keys.
   applies, `Esc` cancels and keeps the old value. A model with no
   adjustable effort shows a one-line card that closes on any key.
 - **RewindCard** (`/rewind`/`/undo`/`/redo`): `1`/`y`/`Enter` restore,
-  `2`/`n`/`Esc` cancel.
+  `2`/`n`/`Esc` cancel. `/rewind turn N` for a turn of this run:
+  `1`/`y`/`Enter` files and conversation, `2`/`n`/`Esc` cancel, `3` files
+  only, `4` conversation only.

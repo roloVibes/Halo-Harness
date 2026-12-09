@@ -54,6 +54,7 @@ def switch_log(session, new_log) -> None:
     if session.permission_engine is not None:
         session.permission_engine.tool_results_dir = new_log.dir / new_log.session_id / "tool-results"
     session.turn_count = 0
+    session._rewind_turns = {}  # 3.6.0.37 P12a: /rewind turn N's table follows the log
     session._timeline.reset()
     session._last_prompt_tokens = None
     session._just_compacted = False

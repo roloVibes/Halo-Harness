@@ -109,6 +109,8 @@ class FakeController:
         self.ingested_mentions: list = []
         self.shadow_step_list: list = []
         self.rewind_applies: list = []
+        self.turn_rewind_steps: dict = {}
+        self.rewind_refusal = ""
         # Halo 2.0.2 round 3 (brief C): `/tasks`/Ctrl+T's own panel --
         # a test sets these directly, or via the constructor, to render a
         # fake running/queued/finished agent and a fake task-board row
@@ -396,6 +398,20 @@ class FakeController:
     def rewind_apply(self, step_id: str, *, verb: str = "rewind"):
         self.rewind_applies.append((step_id, verb))
         return {"step": {"id": step_id}, "files": []}
+
+    # 3.6.0.37 P12a: `/rewind turn N` -- the card's step per turn (`turn_rewind_steps`), what each answer called
+    # (`rewind_applies` gets ("turn-N-start", "files" | "both" | "conversation")), the refusal line to answer
+    def rewind_turn_preview(self, turn: int):
+        return self.turn_rewind_steps.get(turn)
+
+    def rewind_turn(self, turn: int):
+        self.rewind_applies.append((f"turn-{turn}-start", "files"))
+        return {"step": None, "files": [], "deleted": []}
+
+    def rewind_conversation(self, turn: int, *, files: bool = True) -> str:
+        if not self.rewind_refusal:
+            self.rewind_applies.append((f"turn-{turn}-start", "both" if files else "conversation"))
+        return self.rewind_refusal
 
 
 def run_demo(*, output_format: str = "text", stress: Optional[int] = None, stream=None) -> int:

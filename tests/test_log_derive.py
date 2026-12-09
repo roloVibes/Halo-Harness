@@ -284,6 +284,85 @@ def test_compacted_node_upto_before_marker_sees_original_history(ctx: Ctx):
               messages[0]["content"][0]["text"] == "q1")
 
 
+def _rewind_log():
+    """A log of two prompts with a tool call, thinking, usage and a prune commit; the cut is the second prompt."""
+    log = _fresh_log()
+    log.append_system("SYS")
+    log.append_meta(tools=[{"name": "Read"}])
+    log.append_snapshot([{"type": "text", "text": "<env>"}], kind="environment")
+    log.append_user([{"type": "text", "text": "q1"}])
+    log.append_assistant(content=[{"type": "thinking", "thinking": "t", "signature": "sig"},
+                                  {"type": "tool_use", "id": "tu1", "name": "Read", "input": {"file_path": "a"}}],
+                         reasoning={"text": "r"}, stop_reason="tool_use")
+    log.append_usage({"input_tokens": 10, "output_tokens": 5}, cost_usd=0.01)
+    log.append_tool_result(tool_use_id="tu1", content="A", tool="Read")
+    log.append_assistant(content=[{"type": "text", "text": "a1"}], stop_reason="end_turn")
+    log.append_usage({"input_tokens": 12, "output_tokens": 3}, cost_usd=0.02)
+    cut = len(log.nodes())
+    log.append_snapshot([{"type": "text", "text": "hook context -- taken back"}], kind="hook_context")
+    log.append_user([{"type": "text", "text": "q2 -- taken back"}])
+    log.append_assistant(content=[{"type": "text", "text": "a2 -- taken back"}], stop_reason="end_turn")
+    log.append_usage({"input_tokens": 20, "output_tokens": 4}, cost_usd=0.04)
+    return log, cut
+
+
+@test
+def test_a_rewind_to_a_prompt_derives_what_was_sent_before_it(ctx: Ctx):
+    """3.6.0.37 P12a: `/rewind turn N` takes the conversation back by compaction's own shape -- a `compacted` marker
+    (trigger "rewind"), then the messages of `derive_request(log, upto=cut)` again (user content as kind
+    `compaction_tail`, assistant nodes as they were), no usage copied. `derive_request` is not changed: after the
+    rewind it derives exactly what it derived up to the cut, and the session's cost is counted once."""
+    from halo_harness.agent.conversation_rewind import take_back
+    from halo_harness.controller import compute_session_stats
+    log, cut = _rewind_log()
+    want = derive_request(log, upto=cut)
+    cost_before = compute_session_stats(log.nodes())["total_cost_usd"]
+    turns_before = compute_session_stats(log.nodes())["turns"]
+    n_before = len(log.nodes())
+    take_back(log, cut)
+    got = derive_request(log)
+    ctx.check("system, messages and tools are what they were before the prompt", got == want)
+    ctx.check("the thinking block and its signature are kept as they were",
+              got[1][1]["content"][0] == {"type": "thinking", "thinking": "t", "signature": "sig"})
+    added = log.nodes()[n_before:]
+    ctx.check(f"a compacted marker with trigger rewind comes first, got {added[0]}",
+              added[0]["type"] == "compacted" and added[0]["trigger"] == "rewind")
+    ctx.check("no usage node is copied", not any(n["type"] == "usage" for n in added))
+    ctx.check("only existing node types and kinds", {n["type"] for n in added} == {"compacted", "user", "assistant"}
+              and {n.get("kind") for n in added if n["type"] == "user"} == {"compaction_tail"})
+    stats = compute_session_stats(log.nodes())
+    ctx.check(f"the cost is unchanged, got {stats['total_cost_usd']} vs {cost_before}",
+              abs(stats["total_cost_usd"] - cost_before) < 1e-9)
+    ctx.check("/stats counts no new turn", stats["turns"] == turns_before)
+
+
+@test
+def test_a_rewound_log_derives_the_same_with_the_tags_own_derive(ctx: Ctx):
+    """The rollback rule: v3.6.0.36's own `derive.py` (from the tag when this checkout has it; not checked otherwise)
+    gives the rewound conversation too, so a session resumed after `halo update --to v3.6.0.36` goes on from it."""
+    import importlib.util
+    import subprocess
+    from halo_harness.agent.conversation_rewind import take_back
+    root = Path(__file__).resolve().parent.parent
+    old = subprocess.run(["git", "-C", str(root), "show", "v3.6.0.36:halo_harness/agent/derive.py"],
+                         capture_output=True, text=True, encoding="utf-8")
+    if old.returncode != 0:
+        ctx.check("the tag is not in this checkout: not checked", True)
+        return
+    mod_dir = Path(tempfile.mkdtemp(prefix="derive-tag-"))
+    (mod_dir / "derive_tag.py").write_text(old.stdout, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("derive_tag_v36", mod_dir / "derive_tag.py")
+    tag = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tag)
+    log, cut = _rewind_log()
+    want = tag.derive_request(log, upto=cut)
+    take_back(log, cut)
+    reread = SessionLog(log.cwd, session_id=log.session_id)
+    reread._nodes = reread.read_all()
+    ctx.check("the tag derives the conversation as it was before the prompt, from the file on disk",
+              tag.derive_request(reread) == want)
+
+
 @test
 def test_compacted_node_carries_trigger_and_instructions(ctx: Ctx):
     log = _fresh_log()

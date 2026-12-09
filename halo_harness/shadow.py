@@ -472,6 +472,30 @@ class ShadowStore:
                          "created": [], "deleted": []},
                 "files": restored, "deleted": deleted}
 
+    def _index_since(self, ts) -> "Optional[int]":
+        return next((i for i, s in enumerate(self.steps) if (s.get("ts") or 0) >= ts), None)
+
+    def since(self, ts) -> dict:
+        """3.6.0.37 P12a: what `rewind_since(ts)` would undo -- `{files, created, not_kept}` of every step recorded
+        at or after `ts` (a prompt's time); nothing written."""
+        i = self._index_since(ts)
+        if i is None:
+            return {"files": [], "created": [], "not_kept": []}
+        return {"files": sorted({p for s in self.steps[i:] for p in s.get("files") or []}),
+                "created": sorted({p for s in self.steps[i:] for p in s.get("created") or []}),
+                "not_kept": self._not_kept_from(i)}
+
+    @_locked
+    def rewind_since(self, ts) -> dict:
+        """3.6.0.37 P12a: the files half of `/rewind turn N` for a turn of this run: the tree as it was before the
+        first step recorded at or after its prompt's time `ts`, so that turn's steps and every later one are undone
+        (by time: the shadow's turn numbers start again after a resume). Nothing recorded since: nothing to do."""
+        i = self._index_since(ts)
+        if i is None:
+            return {"step": None, "files": [], "deleted": []}
+        restored, deleted = self._rewind_before(i)
+        return {"step": self.steps[i - 1] if i > 0 else self._start_step(), "files": restored, "deleted": deleted}
+
     def _turn_first_index(self, turn: int) -> "Optional[int]":
         cps = {c["turn"]: c for c in self.turn_checkpoints()}  # the LAST run of steps with that number
         cp = cps.get(turn)
@@ -531,8 +555,9 @@ class ShadowStore:
         else:
             step = self._find(step_id)
             start = None if step is None else self.steps.index(step) + 1
-        if start is None:
-            return []
+        return [] if start is None else self._not_kept_from(start)
+
+    def _not_kept_from(self, start: int) -> "list[str]":
         held = {str(Path(p)) for s in self.steps[:start] for p in s.get("files") or []}
         first_at: "dict[str, list]" = {}
         for step in self.steps[start:]:

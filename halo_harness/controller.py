@@ -1657,13 +1657,85 @@ class Controller:
     def rewind_turn(self, turn: int) -> Optional[dict]:
         """2.0.6 round 6: restore the working tree to the START of `turn`
         (the last step of the previous turn, or the session's own start
-        when none). Same return shape as `rewind_apply`."""
+        when none). Same return shape as `rewind_apply`.
+
+        3.6.0.37 P12a: a turn of this run (`conversation_rewind`'s table) goes back to before its prompt by time;
+        F7: a `rewind` node is written (it never was)."""
+        result = self._turn_files(turn)
+        if result is not None:
+            try:
+                self.session.log.append_rewind(verb="rewind", step_id=f"turn-{turn}-start",
+                                               files=result.get("files") or [])
+            except Exception:
+                pass
+        return result
+
+    def _turn_files(self, turn: int) -> Optional[dict]:
+        from halo_harness.agent.conversation_rewind import entry
         store = self._shadow_store()
         if store is None:
             return None
-        result = store.rewind_to_turn_start(turn)
-        self._keep_shadow_cursor(store)
+        ent = entry(self.session, turn)
+        result = store.rewind_since(ent["ts"]) if ent is not None else store.rewind_to_turn_start(turn)
+        if result is not None:
+            self._keep_shadow_cursor(store)
         return result
+
+    def rewind_turn_preview(self, turn: int) -> Optional[dict]:
+        """3.6.0.37 P12a: what `/rewind turn N`'s card shows. A turn of this run: `conversation: True` (the card
+        offers files and conversation), its files are every step recorded since its prompt. Otherwise the turn's
+        shadow checkpoint, `conversation: False` (today's card, files only). None when neither exists."""
+        from halo_harness.agent.conversation_rewind import entry
+        from halo_harness.shadow import store_for_controller
+        store = store_for_controller(self)
+        ent = entry(self.session, turn)
+        step_id = f"turn-{turn}-start"
+        if ent is not None:
+            since = store.since(ent["ts"]) if store is not None else {"files": [], "created": [], "not_kept": []}
+            step = {"id": step_id, "label": f'start of turn {turn}, before "{ent["line"]}"', "ts": ent["ts"],
+                    "files": since["files"], "created": since["created"], "conversation": True}
+            if since["not_kept"]:
+                step["not_kept"] = since["not_kept"]
+            return step
+        cp = {c["turn"]: c for c in (store.turn_checkpoints() if store is not None else [])}.get(turn)
+        if cp is None:
+            return None
+        step = {"id": step_id, "label": f"start of turn {turn}", "files": cp["files"], "created": cp["created"],
+                "detail": f"{cp['steps']} step(s) this turn; rewinds {len(cp['files'])} file(s)",
+                "conversation": False}
+        not_kept = store.not_kept_for(step_id)
+        if not_kept:
+            step["not_kept"] = not_kept
+        return step
+
+    def rewind_conversation(self, turn: int, *, files: bool = True) -> str:
+        """3.6.0.37 P12a: `/rewind turn N`'s "Files and conversation" (`files=True`) and "Conversation only". ""
+        when queued for the session's worker (it runs between turns, as a resume does, and ends with a replay and
+        the line), else the one line saying why not (agent/conversation_rewind.py `live_refusal`)."""
+        from halo_harness.agent import conversation_rewind as cr
+
+        def _held() -> bool:
+            return getattr(getattr(self, "prompt_queue", None), "held", None) is not None
+
+        line = cr.live_refusal(self.session, held=_held())
+        if not line and cr.entry(self.session, turn) is None:
+            line = cr.LINE_GONE.format(turn=turn)
+        if line:
+            return line
+
+        def _files() -> dict:
+            from halo_harness.shadow import drain_jobs
+            drain_jobs(5.0)  # finding 69: let queued snapshots land before restoring
+            return self._turn_files(turn) or {"files": [], "deleted": []}
+
+        def _on_done(ent: dict, files_result) -> None:
+            self.replay_messages = _messages_from_nodes(self.session.log.nodes(upto=ent["cut"]))
+            self.events.put(events.replay(self.replay_messages, switched=True))
+            self.events.put(events.system_note(cr.done_line(turn, ent["line"], files_result)))
+
+        self.commands.put(events.Command("run_rewind", {"turn": int(turn), "files": _files if files else None,
+                                                        "held": _held, "on_done": _on_done}))
+        return ""
 
     def _shadow_store(self):
         """3.6.0.37 (F1): the session's shadow store with the cursor of this controller's last rewind, undo or redo

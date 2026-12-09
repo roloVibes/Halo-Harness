@@ -173,7 +173,14 @@ yourself.
   output keeps a live token: keep such a file private, or end that Studio when you are done.
 - **Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this
   release has been checked.
-- **`/rewind`, `/undo` and `/redo` put files back, not the conversation**, and only in a terminal session.
+- **`/rewind`, `/undo` and `/redo` put files back; only `/rewind turn N` takes the conversation back too**, for a
+  turn of this run (not one from before a resume), and only in a terminal session.
+- **After `/rewind turn N` took the conversation back, the kept part shows twice** in the session's trace, its
+  export, the session's record in Studio and a later resume's transcript: it is written to the log again, the way a
+  compaction keeps its tail (the trace marks it "compaction (rewind)"). `/stats` counts the tool calls of the kept
+  part again too (its cost and turns are counted once).
+- **`/rewind turn N` takes back the conversation, not the session's tool list or model**: a model switched or a
+  deferred tool loaded since that prompt stays.
 - **What `/rewind` cannot put back to its content from before a change:** a file over 10 MB (its first edit; the
   confirming card names it); and of a Bash command's changes: a file that was already changed before the command,
   a file the command deleted or renamed, a file git ignores, and every change made outside a git repo. A file the

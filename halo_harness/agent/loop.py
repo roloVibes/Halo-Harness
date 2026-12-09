@@ -2502,6 +2502,7 @@ class Session:
             self.hook_runner.session_id = self.log.session_id
             self.hook_runner.transcript_path = str(self.log.path)
         self.turn_count = 0
+        self._rewind_turns = {}  # 3.6.0.37 P12a: /rewind turn N's table follows the log
         # W3b item 11: a fresh conversation starts a fresh timeline -- a
         # turn from the conversation /clear just dropped has no business
         # appearing in this (same Session object's) own /timeline any more.
@@ -5803,7 +5804,10 @@ class Session:
             if _bg:  # its log mark, its marker and the framed notices (agent/bg_pickup.py)
                 yield from _bg_pickup.open_turn(self, turn_no)
             else:
-                _receipt_seams.mark_read(self, _rmeta, turn_no, self.log.append_user(blocks, **_receipt_seams.tag(_rmeta)))
+                _prompt_node = self.log.append_user(blocks, **_receipt_seams.tag(_rmeta))
+                _receipt_seams.mark_read(self, _rmeta, turn_no, _prompt_node)
+                from halo_harness.agent.conversation_rewind import note_turn  # 3.6.0.37 P12a: /rewind turn N's cut
+                note_turn(self, turn_no, _prompt_node, text)
             # 3.2.2.0 R4: the mode in one line (and the plan-mode note); 3.6.0.14: the reminder only with a task
             _mode_notice.sync(self, turn_start=True, task=not _bg)
             _map_facts.turn_note(self)  # 3.6.0.2 R38: the maps, when they changed since the agent was told
@@ -8867,6 +8871,10 @@ class Session:
                 # turns, never under one (agent/session_switch.py)
                 from halo_harness.agent.session_switch import pump_resume
                 pump_resume(self, data, out)
+                self._resubmit_leftover_steers(commands)
+            elif kind == "run_rewind":  # 3.6.0.37 P12a: /rewind turn N takes the conversation back, between turns
+                from halo_harness.agent.conversation_rewind import pump as _pump_rewind
+                _pump_rewind(self, data, out)
                 self._resubmit_leftover_steers(commands)
             elif kind == "run_compact":
                 # finding 11 / U5: handled BETWEEN turns, same slot in this

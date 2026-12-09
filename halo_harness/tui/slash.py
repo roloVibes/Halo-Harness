@@ -1425,17 +1425,13 @@ async def _handle_rewind(app, args: str) -> None:
                        title="/rewind turn")
             return
         turn_no = int(num)
-        cps_fn = getattr(app.controller, "turn_checkpoints", None)
-        cps = {c["turn"]: c for c in (cps_fn() if callable(cps_fn) else [])}
-        cp = cps.get(turn_no)
-        if cp is None:
+        # 3.6.0.37 P12a: a turn of this run gets the four answers (files and conversation); another one (from
+        # before a resume) today's card, files only (Controller.rewind_turn_preview)
+        preview_fn = getattr(app.controller, "rewind_turn_preview", None)
+        step = preview_fn(turn_no) if callable(preview_fn) else None
+        if step is None:
             app.notify(f"No checkpoint for turn {turn_no}.", severity="error", title="/rewind turn")
             return
-        step = {
-            "id": f"turn-{turn_no}-start", "label": f"start of turn {turn_no}",
-            "files": cp["files"], "created": cp["created"],
-            "detail": f"{cp['steps']} step(s) this turn; rewinds {len(cp['files'])} file(s)",
-        }
         await _show_turn_rewind_confirmation(app, step, turn_no)
         return
     if step_id:
@@ -1506,15 +1502,19 @@ async def _show_turn_rewind_confirmation(app, step: dict, turn_no: int) -> None:
     if note:
         app.notify(note, title="/rewind")
         return
-    from halo_harness.tui.widgets.cards import RewindCard
+    from halo_harness.tui.widgets.cards import RewindCard, TurnRewindCard
 
-    def on_decide(confirmed: bool) -> None:
+    def on_decide(answer) -> None:
         app.clear_pending_card()
-        if confirmed:
+        if answer is True or answer == "files":
             app.run_worker(lambda: _apply_turn_rewind_worker(app, turn_no), thread=True,
                            name="rewind-turn-apply", group="rewind-turn-apply")
+        elif answer in ("both", "conversation"):
+            app.run_worker(lambda: _apply_conversation_rewind_worker(app, turn_no, answer == "both"), thread=True,
+                           name="rewind-turn-apply", group="rewind-turn-apply")
 
-    card = RewindCard(step=_with_not_kept(app, step), verb="rewind", on_decide=on_decide)
+    card_cls = TurnRewindCard if step.get("conversation") else RewindCard
+    card = card_cls(step=step, verb="rewind", on_decide=on_decide)
     await app.transcript.mount_widget(card)
     app.set_pending_card(card, own_act=True)  # 3.6.0.2 P5 batch 4 (K3): his own command shows it
 
@@ -1530,6 +1530,7 @@ def _with_not_kept(app, step: dict) -> dict:
 
 
 def _apply_turn_rewind_worker(app, turn_no: int) -> None:
+    from halo_harness.agent.conversation_rewind import done_line
     from halo_harness.shadow import drain_jobs
     drain_jobs(5.0)  # finding 69
     result = app.controller.rewind_turn(turn_no)
@@ -1537,11 +1538,17 @@ def _apply_turn_rewind_worker(app, turn_no: int) -> None:
         app.call_from_thread(app.notify, f"Rewind failed (no checkpoint for turn {turn_no}).",
                              severity="error", title="/rewind turn")
         return
-    files = result.get("files") or []
-    deleted = result.get("deleted") or []
-    text = (f"↩ Turn {turn_no} rolled back -- restored {len(files)} file(s), "
-            f"deleted {len(deleted)} created file(s).")
+    # 3.6.0.37 P12a: the line of every /rewind turn N; files only says nothing about the conversation
+    text = done_line(turn_no, "", result, conversation=False)
     app.call_from_thread(app.transcript.add_note, text, kind="command")
+
+
+def _apply_conversation_rewind_worker(app, turn_no: int, files: bool) -> None:
+    """3.6.0.37 P12a: "Files and conversation" / "Conversation only": queued for the session's worker, which redraws
+    the transcript and writes the line; refused with one line while anything is live."""
+    line = app.controller.rewind_conversation(turn_no, files=files)
+    if line:
+        app.call_from_thread(app.transcript.add_note, line, kind="command")
 
 
 async def _handle_undo(app, _args: str) -> None:

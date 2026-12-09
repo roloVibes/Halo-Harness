@@ -124,6 +124,7 @@ COMMAND_KINDS = frozenset({
     # 3.0.2.0: /resume and Ctrl+P switch the session log on the worker
     # thread, between turns (agent/session_switch.py).
     "run_resume",
+    "run_rewind",  # 3.6.0.37 P12a: /rewind turn N takes the conversation back, between turns
     # Halo 2.0.2 round D: safety-net counterpart to "approval_request", mirroring "permission_reply" (agent/loop.py's
     # `approval_reply` branch). 3.4.1.3 `bg_pickup`: background work finished while idle (agent/bg_pickup.py).
     "approval_reply", "bg_pickup",

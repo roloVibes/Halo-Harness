@@ -897,16 +897,20 @@ class RewindCard(SafeStatic, can_focus=True):
         # 3.6.0.37 P1 (Q3): a file this rewind would need to put back to its content from before its first edit,
         # where that content was over the cap
         lines += [NOT_KEPT_LINE.format(path=p) for p in self.step.get("not_kept") or []]
+        if self.step.get("conversation") is False:  # 3.6.0.37 P12a: a turn from before this run (a resume)
+            lines.append(REWIND_CONVERSATION_FROM_STUDIO)
         if self.done:
             pass
         else:
-            lines.append("  [1] Restore   [2] Cancel")
+            lines.append(self.ANSWERS)
         return "\n".join(lines)
+
+    ANSWERS = "  [1] Restore   [2] Cancel"
 
     def _refresh(self) -> None:
         self.update(self._text())
 
-    def _finish(self, confirmed: bool) -> None:
+    def _finish(self, confirmed) -> None:
         self.done = True
         self._refresh()
         self._on_decide(confirmed)
@@ -920,13 +924,41 @@ class RewindCard(SafeStatic, can_focus=True):
             self._finish(False)
 
 
+# 3.6.0.37 P12a: today's `/rewind turn N` card, for a turn not in this run's table, takes back files only
+REWIND_CONVERSATION_FROM_STUDIO = "  conversation: not taken back here; Studio can, from that prompt's row."
+
+
+class TurnRewindCard(RewindCard):
+    """3.6.0.37 P12a (Q10): `/rewind turn N` for a turn of this run. The owner's words make "both" the first
+    answer; 1, y, Enter and 2, n, Esc keep their places. `on_decide` gets "both", "files", "conversation" or
+    False (cancel), exactly once."""
+
+    BINDINGS = [
+        Binding("3", "files_only", "Files only", show=False),
+        Binding("4", "conversation_only", "Conversation only", show=False),
+    ]
+    ANSWERS = "  [1] Files and conversation   [2] Cancel   [3] Files only   [4] Conversation only"
+
+    def action_confirm(self) -> None:
+        if not self.done:
+            self._finish("both")
+
+    def action_files_only(self) -> None:
+        if not self.done:
+            self._finish("files")
+
+    def action_conversation_only(self) -> None:
+        if not self.done:
+            self._finish("conversation")
+
+
 
 # ---- 3.6.0.2 P5 batch 4: a card that waits (cardkeys-design.md, "Lines a person reads") ---------------------------
 # Every line a person reads about a waiting card lives here, once.
 _CARD_KIND_WORDS = {
     "PreflightCard": "Size check", "EyesCard": "Image check", "PermissionCard": "Permission",
     "QuestionCard": "Question", "PlanCard": "Plan", "ApprovalCard": "Approval", "LaneOfferCard": "Offer",
-    "EffortCard": "Effort", "RewindCard": "Rewind",
+    "EffortCard": "Effort", "RewindCard": "Rewind", "TurnRewindCard": "Rewind",
 }
 WAIT_LINE = "⏸ {kind} waits while you type · Tab goes to it · Enter sends your text"
 WAIT_LINE_SHORT = "⏸ {kind} waits · Tab goes to it"
