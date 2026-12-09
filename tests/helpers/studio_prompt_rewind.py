@@ -105,7 +105,7 @@ def rewind(c, rig, stand: StandIn) -> dict:
     enter(c)
     out["typed"] = c.wait("[...document.querySelectorAll('[data-testid=\"prompt-slash-lines\"]')].map((x) => x.textContent).find((t) => t.includes('Rewind to here'))", 10)
     out["typed_sent_nothing"] = len(rig.users()) == users and c.js(f"{INPUT}.value") == ""
-    return out
+    return {"rewind": out}
 
 
 class RewindDriver(Driver):
