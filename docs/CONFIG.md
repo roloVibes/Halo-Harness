@@ -92,10 +92,14 @@ session (once; again at the next match after a compaction or `/clear`), rather t
 unconditionally at launch like an ordinary `CLAUDE.md`. Its globs are matched relative to
 the folder that holds that `.claude` folder (a `~/.claude/rules` rule: the session's folder):
 `**` any depth, `*` one folder level, `{a,b}`; a glob without `/` matches a file name at any
-depth; letter case as the file system spells the path. At most 8,000 characters of a rule
+depth. Letter case: the rule's folder and the touched file are resolved first and then compared
+case-sensitively; on Windows resolving gives the spelling stored on disk (`SRC/x.py` matches `src/**` when the
+folder is `src`), on macOS it keeps the spelling as typed, so another case does not match (not run on a Mac).
+At most 8,000 characters of a rule
 (the rest is cut and the cut names the file), and three rules or 24,000 characters at a
-time (one that does not fit comes at its next match). `@path`/`@~/path`/`@//abs/path` imports inside any of these
-files are expanded recursively (max 4 hops, 4 MiB per file, cycle-safe). Since 3.4.1.2
+time (one that does not fit comes at its next match). A scoped rule's text is given as it is written: its
+`@path` lines are not expanded. `@path`/`@~/path`/`@//abs/path` imports inside the other files above
+are expanded recursively (max 4 hops, 4 MiB per file, cycle-safe). Since 3.4.1.2
 (`config/claude_md_imports.py`): in an **untrusted** folder the project's files import only from inside the cwd
 (your own `~/.claude/CLAUDE.md` still imports its `*.md` neighbours); under the Claude config folder only `*.md` is
 ever imported, never `.credentials.json`, `settings*.json`, `projects/`, `history.jsonl` or session logs, trusted or
