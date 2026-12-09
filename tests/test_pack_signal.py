@@ -143,6 +143,16 @@ def test_a_whole_conversation(ctx: Ctx):
             sessions.close()
 
 
+def _health_says(health, word: str) -> bool:
+    """The bridge's health file holds `word`. A read that fails is "not yet": the bridge puts a new file over the old
+    one (`os.replace`), and on Windows a read in that instant is refused (PermissionError: red once on a hosted
+    Windows runner, 2026-12-09). Halo's own reader takes it the same way (supervise/services_rows.py `health`)."""
+    try:
+        return word in health.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 @test
 def test_the_service_under_the_supervisor(ctx: Ctx):
     with PacksHome() as h:
@@ -164,7 +174,7 @@ def test_the_service_under_the_supervisor(ctx: Ctx):
         try:
             svc.tick()
             ctx.check("the supervisor started the bridge", svc.rec.get("signal/bridge", {}).get("state") == "running")
-            ok = wf(lambda: health.exists() and '"connected"' in health.read_text(encoding="utf-8"), 30.0)
+            ok = wf(lambda: _health_says(health, '"connected"'), 30.0)
             log = state / "packs" / ".data" / "signal" / "service.log"
             ctx.check(f"its health file says connected (log: {log.read_text(encoding='utf-8', errors='replace')[-300:] if log.exists() else ''})", ok)
             svc.tick()
@@ -173,7 +183,7 @@ def test_the_service_under_the_supervisor(ctx: Ctx):
         finally:
             svc.stop_all()
         ctx.check("the supervisor's way out stops it, and it says so", svc.rec["signal/bridge"]["state"] == "stopped"
-                  and wf(lambda: '"stopped"' in health.read_text(encoding="utf-8"), 10.0))
+                  and wf(lambda: _health_says(health, '"stopped"'), 10.0))
 
 
 if __name__ == "__main__":

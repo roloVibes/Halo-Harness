@@ -267,7 +267,8 @@ def test_bash_shadow_keeps_no_before_on_a_git_error_or_timeout_and_still_records
         steps = shadow.ShadowStore(app.controller.shadow_dir).steps
         ctx.check(f"{how}: no before from git, got {got!r}", got is None)
         ctx.check(f"{how}: the step is recorded with no before, got {steps}",
-                  len(steps) == 1 and "before" not in steps[0] and str(repo / "tracked.txt") in steps[0]["files"])
+                  len(steps) == 1 and "before" not in steps[0]
+                  and str((repo / "tracked.txt").resolve()) in steps[0]["files"])  # resolved: macOS's /var is a link
         if how == "timeout":
             ctx.check(f"timeout: stopped at its limit and the process ended, took {took:.1f} s, killed={git.killed}",
                       took < 20 and git.killed)
