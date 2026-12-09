@@ -396,6 +396,15 @@ def held(c, rig) -> dict:
     HELD["row"] = bool(wait_for(lambda: c.js(f"!!{row}") or None, 20, 0.3))
     HELD["rows_seen"] = c.js(f"{nows}.map((e) => e.getClientRects().length > 0)")
     if HELD["row"]:
+        # as a person presses it: in sight, under the pointer, and holding still (the drawing re-flows as rows change)
+        c.js(f"{row}.scrollIntoView({{block: 'center', inline: 'center'}}); 1")
+        rect = f"(() => {{ const r = {row}?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; }})()"
+
+        def still():
+            a = c.js(rect)
+            time.sleep(0.3)
+            return (a and a == c.js(rect) and (c.js(AT_PRESS.replace("GO", row)) or {}).get("hit") == "itself") or None
+        HELD["row_still"] = bool(wait_for(still, 10, 0.2))
         HELD["row_at"] = c.js(AT_PRESS.replace("GO", row))
         c.click_on(row)
         HELD["go_on"] = bool(wait_for(lambda: c.js(f"!!{go}") or None, 30, 0.3))
