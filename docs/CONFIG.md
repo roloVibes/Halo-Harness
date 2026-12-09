@@ -91,6 +91,9 @@ added last; a file it changed is one line to the model, a failure one line to yo
 `halo config set turn.tests_before_stop "python -m pytest -q -x"` (you see "tests before a stop: running ..."
 before it runs; a failure goes back to the model with its last lines at most 2 times in one turn, then the turn ends
 with one line to you; a time-out or a command that cannot start is "not checked"; a helper's stop never runs it).
+The command is yours, what it loads is the project's: with one of the two on, project files the command itself
+loads (a test run's `conftest.py` and test files, a formatter's own config file) run when a model has edited them,
+without a Bash permission question.
 
 ### CLAUDE.md / AGENTS.md / rules / memory
 

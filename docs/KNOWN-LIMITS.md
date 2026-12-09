@@ -194,6 +194,9 @@ yourself.
   `halo config set` through Bash, asks in default and acceptEdits, is refused in plan, and is allowed in auto and
   bypassPermissions. A hook entry in `~/.claude/settings.json` is decided the same way, and one in the project's
   `.claude/settings.json` is allowed in acceptEdits too. A changed command runs from the next session.
+- **The command is yours; what it loads is the project's.** With one of the two on, files of the project that the
+  command itself loads (a test run's `conftest.py` and test files, a formatter's own config file such as
+  `prettier.config.js`) run when a model has edited them, with no Bash permission question.
 - **The formatter takes no lock**: two helpers editing the same file while it runs can overwrite each other.
 - **Not run in a real session for this release**: a real formatter and a real test suite were not run; Windows only
   (the Linux and macOS legs run in CI).
