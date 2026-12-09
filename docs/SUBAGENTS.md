@@ -179,9 +179,10 @@ Halo's record then says what Halo ran and what the helper itself answered (its w
 `(the command could not start: <why>)` when the Bash tool never launched it). The command's exit code and last 12
 lines are kept in the helper's `agent-<id>.evidence.json` (`test_run`); its output never reaches main. A value of a
 wrong kind is left out with one line first in the result (`[Halo ran this helper without max_turns (not a whole
-number)]`) and the helper runs; a longer list is cut to its cap and a number outside its range is clamped.
-`count` children all take the fields; `batch` items do not; on a map chain only the first hop gets them. A local
-(lean) session's copy of the Agent tool does not have the fields.
+number)]`) and the helper runs; a longer list is cut to its cap and a number outside its range is clamped. A limit
+sent as a string of digits (`"5"`) is read as that number. `count` children all take the fields; `batch` items do
+not; on a map chain only the first hop gets them. A local (lean) session's copy of the Agent tool does not have the
+fields.
 
 ## A helper and an MCP server's tools
 

@@ -1156,6 +1156,24 @@ def test_a_call_with_no_contract_field_runs_as_before_and_a_wrong_value_never_re
               of({"max_minutes": 30}).max_minutes == 3)
 
 
+@test
+def test_a_contracts_limits_sent_as_a_string_of_digits_are_read_as_that_number(ctx: Ctx):
+    """3.6.0.37 P7 (judge N6): `max_turns` / `max_minutes` sent as a string of digits (spaces around it allowed) are
+    that number, clamped as a number is; any other string is left out with the same line as before."""
+    from halo_harness.agent.helper_contract import of
+    os.environ["BRIDGE_TEST_HOME"] = str(build_fake_home()["home"])
+    c = of({"max_turns": "5", "max_minutes": " 7 "})
+    ctx.check(f"taken as 5 and 7, nothing left out, got {c!r}",
+              c.max_turns == 5 and c.max_minutes == 7 and c.left_out == [])
+    ctx.check(f"clamped as a number is, got {of({'max_turns': '99', 'max_minutes': '0'})!r}",
+              of({"max_turns": "99", "max_minutes": "0"}).max_turns == 40
+              and of({"max_turns": "99", "max_minutes": "0"}).max_minutes == 1)
+    for bad in ("ten", "5.5", "-3", "", " ", "5 turns", "+5", "٥"):
+        c = of({"max_turns": bad})
+        ctx.check(f"{bad!r} is left out with today's line, got {c!r}",
+                  c.max_turns is None and c.left_out == ["max_turns (not a whole number)"])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

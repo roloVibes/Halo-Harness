@@ -4,7 +4,8 @@ The Agent tool's `files`, `acceptance`, `max_turns` and `max_minutes` are the ha
 (guest/tools.py), with its caps (imported from guest/hand_out.py); `test` is a command Halo runs after the hand-back.
 
 * A value that is wrong is left out with ONE line for main (`[Halo ran this helper without ...]`, first inside
-  `<task_result>`); the helper runs. Lists longer than their cap are cut to it, numbers are clamped (C7-5);
+  `<task_result>`); the helper runs. Lists longer than their cap are cut to it, numbers are clamped (C7-5; a
+  string of digits is read as its number);
   `max_minutes` is never above `agents.max_minutes` (agent/helper_clock.py).
 * The helper is told its contract only when a field was sent: CONTRACT_BLOCK's lines after its prompt (the hand-out's
   own sentences plus TEST_SAYS and LIMITS_SAY). A call with none of the fields runs as before, byte for byte.
@@ -24,6 +25,7 @@ Used by every way a helper is started (agent/helper_retry.run): foreground, back
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -114,6 +116,8 @@ def _strs(value, most: int, each: int) -> "Optional[list]":
 
 
 def _int(value, cap: int) -> "Optional[int]":
+    if isinstance(value, str) and re.fullmatch(r"\s*[0-9]+\s*", value):  # a number sent as a string of digits
+        value = int(value)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return max(1, min(cap, int(value)))
