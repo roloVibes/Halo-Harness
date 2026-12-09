@@ -353,6 +353,34 @@ def test_p13_the_model_is_told_a_failed_calls_class(ctx: Ctx):
 
 
 @test
+def test_p13_a_failed_hand_back_is_told_no_class(ctx: Ctx):
+    """3.6.0.37 join review (P13 x P5): a helper that ended in error hands back its own words and Halo's record line
+    (the files it wrote, the commands it ran). The class was read from that whole text, so a file named timeout.py
+    made the first line main reads `[error class: timeout]`. A hand-back (Agent, Task) is told no class: how the
+    helper ended is said by its own lines. Every other tool is told as before; the class on the log node stays."""
+    from halo_harness.agent.error_class_line import told, told_for
+    from halo_harness.agent.loop import _classify_tool_error_text
+    from halo_harness.agent.subagent import _wrap_task_result
+    from halo_harness.outcomes import handback_line
+    record = handback_line.line({"transcript": "x.jsonl", "written": ["src/net/timeout.py"], "diff": {"added": 12, "removed": 3},
+                                 "tests": [{"command": "python -m pytest -q tests/test_timeout.py", "exit": 1}]})
+    back = _wrap_task_result("I stopped at the turn limit before finishing.", "abc123", record=record)
+    cls = _classify_tool_error_text("Agent", back)
+    ctx.check(f"the text of this hand-back is classed timeout from a file's name (the stored class, as before), got {cls!r}",
+              cls == "timeout")
+    for tool in ("Agent", "Task"):
+        ctx.check(f"a failed {tool} result is told no class", told_for(tool, back, cls) == back)
+    ctx.check("a failed Bash result is told its class as before", told_for("Bash", "x timed out", "timeout") == told("x timed out", "timeout")
+              and told_for("Bash", "x timed out", "timeout").startswith("[error class: timeout]\n"))
+    blocks = [{"type": "text", "text": "Found multiple matches"}]
+    ctx.check("and so is a result made of blocks", told_for("Edit", blocks, "multiple_matches") == told(blocks, "multiple_matches"))
+    src = (Path(__file__).resolve().parent.parent / "halo_harness" / "agent" / "loop.py").read_text(encoding="utf-8")
+    ctx.check("the loop tells the class through told_for, with the tool's name",
+              "_error_class_line.told_for(name, content_for_log, error_class)" in src
+              and "_error_class_line.told(" not in src)
+
+
+@test
 def test_p13_the_tasks_viewer_and_the_evidence_tail_show_the_tools_words(ctx: Ctx):
     """3.6.0.37 P13-a (review F3): only the model and the log get the class line. The `/tasks` transcript viewer (one
     row a result: its first line) and the evidence's text of a call (a command's tail) read the stored node: they show

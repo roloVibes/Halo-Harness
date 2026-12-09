@@ -7238,7 +7238,7 @@ class Session:
             and b["source"].get("type") == "base64" and b["source"].get("data")
         ] or None
         if tool_failed:  # 3.6.0.37 P13: what the model reads and the log stores; the events keep the tool's words
-            content_for_log = _error_class_line.told(content_for_log, error_class)
+            content_for_log = _error_class_line.told_for(name, content_for_log, error_class)
         self.log.append_tool_result(
             tool_use_id=tool_id, content=content_for_log, is_error=tr.is_error, tool=name,
             error_class=error_class, ms=tr.duration_ms,

@@ -7,15 +7,19 @@ the log's `tool_result` node. The result the model reads, and the log stores, no
 
 Only for the classes a tool's own text yields (`TOLD_ERROR_CLASSES`): never on a success, never on `other`, never
 on a call Halo itself rejected (a permission denial, an interrupt, a bad shape, the loop breaker: they carry their
-own words) and never on a result a PostToolUse hook turned into an error. The terminal's card, the Feed, stream-json
-and a PostToolUse hook get the tool's words without it (`untold` takes it back off a stored node for the Feed's
-backlog). Largest size: 31 characters and a newline (the longest class names are 16 characters).
+own words), never on a result a PostToolUse hook turned into an error and never on a helper's hand-back (Agent,
+Task: `told_for`). The terminal's card, the Feed, stream-json and a PostToolUse hook get the tool's words without
+it (`untold` takes it back off a stored node for the Feed's backlog). Largest size: 31 characters and a newline
+(the longest class names are 16 characters).
 """
 
 from __future__ import annotations
 
 TOLD_ERROR_CLASSES = ("read_before_edit", "multiple_matches", "not_found", "timeout", "mcp_error")
 ERROR_CLASS_LINE = "[error class: {cls}]"
+# join review (P13 x P5): a hand-back holds a helper's own words and Halo's record of the files it wrote and the
+# commands it ran, so its text is not a tool's own failure text (a file named timeout.py read as a time-out)
+NOT_TOLD_TOOLS = ("Agent", "Task")
 
 
 def told(content, cls):
@@ -27,6 +31,12 @@ def told(content, cls):
     if isinstance(content, list):
         return [{"type": "text", "text": line}] + content
     return f"{line}\n{content}"
+
+
+def told_for(tool: str, content, cls):
+    """What the model reads and the log stores for a failed call of `tool`: `told`, except a hand-back (Agent, Task),
+    which keeps its words (how the helper ended is said by its own lines)."""
+    return content if tool in NOT_TOLD_TOOLS else told(content, cls)
 
 
 def untold(content, cls):

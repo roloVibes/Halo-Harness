@@ -34,7 +34,10 @@ resumed transcript show the kept part twice, under a "compaction (rewind)" row; 
 text; a first edit cannot be put back; helpers have no time limit and no retry; the ready-made hooks and
 settings.json's `fallbackModel` are off, and the saved ask rules keep asking; a copied workflow with `repeat.by` has
 the step's last agent answer its own check; an Orchestra report written here says "tests pass" on its second line
-beside the not-checked row.
+beside the not-checked row. A session begun on 3.6.0.37 and continued on 3.6.0.36 keeps the tool list it was started
+with: its model is still offered the Agent tool's five contract fields, which do nothing there (no test command is
+run, no limit holds), and when its main is a local (lean) model it is sent those fields and the skills list with
+every request, which 3.6.0.37 kept back from a lean main. A session started on 3.6.0.36 has neither.
 
 ### Fixed
 
@@ -154,9 +157,10 @@ beside the not-checked row.
   with a test command reads as before.
 - **The model is told a failed call's class (P13).** A failed result the model reads now starts with `[error class:
   <class>]`, one of `read_before_edit`, `multiple_matches`, `not_found`, `timeout`, `mcp_error` (31 characters at
-  most). Never on a success, on `other`, on a call Halo rejected itself, on an error a hook made or on a command you
-  stopped. The terminal's card, `/tasks`, Studio's Feed, stream-json and hooks keep the tool's own words. A local
-  (lean) session gets the same. A command that ran out of time and printed "not found" is now `timeout`.
+  most). Never on a success, on `other`, on a call Halo rejected itself, on an error a hook made, on a command you
+  stopped or on a helper's hand-back. The terminal's card, `/tasks`, Studio's Feed, stream-json and hooks keep the
+  tool's own words. A local (lean) session gets the same. A command that ran out of time and printed "not found" is
+  now `timeout`.
 
 ### Known limits
 
