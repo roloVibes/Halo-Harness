@@ -717,6 +717,52 @@ def test_p14_an_ask_rule_asks_in_every_mode_but_bypass_and_no_one_to_ask_is_refu
     ctx.check(f"learned live, auto asks, got {got}", got == "ask")
 
 
+@test
+def test_p14_five_saves_each_rule_of_the_card_and_a_broken_file_still_allows_once(ctx: Ctx):
+    """The terminal's answer path (`BridgeApp.resolve_permission_decision`, scope `ask`) with the real controller
+    method: a suggestion naming two rules lands BOTH in `permissions.ask` and in the running engine; this call is
+    allowed once with no rule. When settings.local.json does not parse, the error toast shows, nothing is written,
+    the call is still allowed once, and the running session still asks for those rules until it ends (it learned
+    them before the write; the person asked to be asked, so the session keeps asking although nothing was saved)."""
+    from types import SimpleNamespace
+    from halo_harness.controller import Controller
+    from halo_harness.tui.app import BridgeApp
+
+    def answer(folder: Path):
+        live, replies, toasts = P.PermissionEngine(mode="auto", cwd=folder), [], []
+        ctl = SimpleNamespace(session=SimpleNamespace(permission_engine=live), cwd=folder,
+                              answer_permission=lambda rid, reply: replies.append((rid, reply)) or True)
+        ctl.add_ask_rule = lambda rule: Controller.add_ask_rule(ctl, rule)
+        app = SimpleNamespace(controller=ctl, cwd=folder, notify=lambda text, **k: toasts.append((text, k)))
+        app._save_ask_rules = lambda rules: BridgeApp._save_ask_rules(app, rules)
+        BridgeApp.resolve_permission_decision(app, "req-1", {"action": "allow", "scope": "ask"},
+                                              suggested_rule="Bash(make build:*), Bash(npm test:*)")
+        return live, replies, toasts
+
+    two = ["Bash(make build:*)", "Bash(npm test:*)"]
+    folder = Path(tempfile.mkdtemp(prefix="addrule-ask-two-"))
+    live, replies, toasts = answer(folder)
+    data = json.loads((folder / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+    ctx.check(f"both rules in permissions.ask, got {data}", data == {"permissions": {"ask": two}})
+    ctx.check(f"this call allowed once, no rule, got {replies}", [(r[0], r[1]["action"], r[1]["rule"])
+                                                                  for r in replies] == [("req-1", "allow", None)])
+    for cmd in ("make build", "npm test"):
+        got = live.decide("Bash", {"command": cmd}).action
+        ctx.check(f"the running engine asks for {cmd!r} (auto), got {got}", got == "ask")
+    ctx.check(f"one toast naming both, got {toasts}", len(toasts) == 1 and ", ".join(two) in toasts[0][0])
+    broken = Path(tempfile.mkdtemp(prefix="addrule-ask-bad-"))
+    (broken / ".claude").mkdir()
+    (broken / ".claude" / "settings.local.json").write_text("{not json", encoding="utf-8")
+    live, replies, toasts = answer(broken)
+    ctx.check(f"a file that does not parse: the error toast, got {toasts}",
+              toasts and all(k.get("severity") == "error" for _t, k in toasts))
+    ctx.check("the file is left as it was",
+              (broken / ".claude" / "settings.local.json").read_text(encoding="utf-8") == "{not json")
+    ctx.check(f"the call is still allowed once, got {replies}", [r[1]["action"] for r in replies] == ["allow"])
+    got = live.decide("Bash", {"command": "make build"}).action
+    ctx.check(f"the session still asks for the rest of its life, nothing saved, got {got}", got == "ask")
+
+
 # ---- PowerShell alias canonicalisation ------------------------------------
 
 @test
