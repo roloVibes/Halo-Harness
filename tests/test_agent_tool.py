@@ -1011,6 +1011,54 @@ def test_a_contracts_test_that_a_permission_request_hook_rewrites_is_not_run_and
 
 
 @test
+def test_a_contracts_test_is_not_decided_or_started_after_the_helper_was_stopped(ctx: Ctx):
+    """3.6.0.37 P7 (judge N1): a helper that ended because it was stopped (Esc on main's turn or the session's
+    abort, TaskStop on a background helper, a stop from Studio): Halo neither decides nor starts the contract's
+    command, no hook is asked, and the record line says it was not checked. A helper that was not stopped: it runs."""
+    from types import SimpleNamespace
+    from halo_harness.agent import agent_inbox, helper_retry
+    from halo_harness.agent.helper_contract import of
+    from halo_harness.outcomes.handback_line import _check
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    real_stopped = agent_inbox.was_stopped
+
+    def helper(asked: list, ran: list):
+        child = _check_child(_AsksEngine(), "allow", ran, "ok", fh["proj"])
+        child.permission_engine = SimpleNamespace(mode="default", decide=lambda *a, **k: (
+            asked.append("engine"), _AsksEngine().decide(*a, **k))[1])
+        hook_run = child.hook_runner.run
+        child.hook_runner.run = lambda ev, p, **kw: (asked.append(ev), hook_run(ev, p, **kw))[1]
+        child.permission_denials = []
+        return child
+
+    def stop_by_abort(c, t, **kw):
+        c.abort.set()
+        return []
+    try:
+        for how, own_abort, runner, studio in (("Esc", False, stop_by_abort, False),
+                                               ("TaskStop", True, stop_by_abort, False),
+                                               ("Studio's stop", False, lambda c, t, **kw: [], True)):
+            asked, ran = [], []
+            agent_inbox.was_stopped = (lambda c: True) if studio else real_stopped
+            end = helper_retry.run(helper(asked, ran), "work", runner=runner, agent_id="a1", parent_tool_use_id="t1",
+                                   own_abort=own_abort, contract=of({"test": "npm test"}))
+            ctx.check(f"{how}: the Bash tool ran nothing, got {ran!r}", ran == [])
+            ctx.check(f"{how}: nothing was asked to decide it, got {asked!r}", asked == [])
+            run = end.contract.get("test_run") or {}
+            ctx.check(f"{how}: the record line, got {_check(run)!r}",
+                      _check(run) == " · check `npm test`: not checked (the helper was stopped)")
+        agent_inbox.was_stopped = real_stopped
+        asked, ran = [], []
+        end = helper_retry.run(helper(asked, ran), "work", runner=lambda c, t, **kw: [], agent_id="a1",
+                               parent_tool_use_id="t1", contract=of({"test": "npm test"}))
+        ctx.check(f"not stopped: decided and run as before, got {asked!r} {ran!r}",
+                  asked == ["engine", "PermissionRequest"] and ran == ["npm test"])
+    finally:
+        agent_inbox.was_stopped = real_stopped
+
+
+@test
 def test_a_contracts_test_that_ran_past_its_time_never_reads_an_exit_code(ctx: Ctx):
     """3.6.0.37 P7: the Bash tool's timeout note is the last line of a check that ran past 120 s, so an `[exit code N]`
     its output printed before it is not read as the exit: the record says "exit not known (it ran past 120 s)"."""

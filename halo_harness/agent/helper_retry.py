@@ -22,7 +22,8 @@ most LINE_CAP characters. Nothing here is stored.
 3.6.0.37 P7: a call's contract (agent/helper_contract.py) is applied here too: its lines after the prompt, its turn
 limit, its minutes as the time limit of each run, and after the last run (inside the gate, before the helper's tools
 close) its command and its own answers (`HelperEnd.contract`, for the helper's evidence.json); the line of the fields
-Halo left out goes first.
+Halo left out goes first. A helper that was stopped (its abort set: Esc, the session's abort, TaskStop, the watcher; or
+a stop from Studio): its command is neither decided nor started.
 """
 
 from __future__ import annotations
@@ -183,8 +184,10 @@ def run(child, prompt: str, *, runner: Callable, agent_id: str, parent_tool_use_
                 out.events.append(_tag(ev, agent_id=agent_id, parent_tool_use_id=parent_tool_use_id))
         out.ran_out = bool(getattr(child, "_helper_ran_out", False))
         if contract is not None and contract.given:  # P7: after the last run, before the helper's tools close
+            abort = getattr(child, "abort", None)
+            stopped = was_stopped(child) or bool(abort is not None and abort.is_set())  # its test is not started
             try:
-                out.contract = contract.after(child, agent_id)
+                out.contract = contract.after(child, agent_id, stopped=stopped)
             except Exception:
                 log.debug("the helper's contract could not be read back", exc_info=True)
         refused = _refused()

@@ -20,6 +20,7 @@ only where Halo's code ran it, and the helper's OWN answers to its checks (never
 
     ... · check: Halo ran `python -m pytest -q` after the hand-back: exit 1 · its own answers: 1 yes, 1 no]
     ... · check `npm test`: not checked (as this helper's Bash call it would ask)]
+    ... · check `npm test`: not checked (the helper was stopped)]
 """
 
 from __future__ import annotations
@@ -78,6 +79,8 @@ def _check(run) -> str:
         said = (f"exit {code}" if isinstance(code, int) else "exit not known"
                 + (f" (it ran past {run['ran_past_s']} s)" if run.get("ran_past_s") else ""))
         return f" · check: Halo ran `{cmd}` after the hand-back: {said}"
+    if decided == "stopped":
+        return f" · check `{cmd}`: not checked (the helper was stopped)"
     if decided == "ask":
         return f" · check `{cmd}`: not checked (as this helper's Bash call it would ask)"
     if decided == "deny":

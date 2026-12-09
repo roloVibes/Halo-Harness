@@ -87,11 +87,14 @@ class Contract:
             have = getattr(child, "max_turns", None)
             child.max_turns = min(have, self.max_turns) if isinstance(have, int) and have > 0 else self.max_turns
 
-    def after(self, child, agent_id: str) -> dict:
-        """After the helper's last run: the command run (or not) and its own answers, for its evidence.json."""
+    def after(self, child, agent_id: str, *, stopped: bool = False) -> dict:
+        """After the helper's last run: the command run (or not) and its own answers, for its evidence.json. A helper
+        that was `stopped` (Esc, the session's abort, TaskStop, a stop from Studio): the command is neither decided
+        nor started and no hook is asked (`decided: "stopped"`)."""
         out: dict = {}
         if self.test:
-            out["test_run"] = run_check(child, self.test, agent_id=agent_id)
+            out["test_run"] = (dict(_record(self.test), decided="stopped") if stopped
+                               else run_check(child, self.test, agent_id=agent_id))
         if self.acceptance:
             from halo_harness.agent.subagent import _final_text_from_log
             said = [a["answer"] for a in H.answers(_final_text_from_log(child), self.acceptance)]
@@ -149,12 +152,16 @@ def of(tool_input) -> Contract:
     return c if (c.given or c.left_out) else NONE
 
 
+def _record(command: str) -> dict:
+    return {"command": command, "decided": "none", "why": "", "exit": None, "ran_past_s": None, "tail": ""}
+
+
 def run_check(child, command: str, *, agent_id: str) -> dict:
     """`command` as a Bash call of `child`: decided by its own engine and hooks, run only on an allow."""
     from halo_harness.agent import policy_gate as G
     from halo_harness.orchestra.test_decide import decide_with
     from halo_harness.outcomes.evidence import exit_of, tail_of
-    rec = {"command": command, "decided": "none", "why": "", "exit": None, "ran_past_s": None, "tail": ""}
+    rec = _record(command)
     registry = getattr(child, "tool_registry", None)
     tool = registry.get("Bash") if registry is not None else None
     if tool is None:  # the helper has no Bash tool: it could not run the command itself either

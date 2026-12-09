@@ -170,11 +170,13 @@ An `Agent` call may carry five optional fields; a call with none of them runs ex
 - `test`: a command Halo runs in the helper's folder after it hands back. It is decided exactly as a Bash call of
   that helper (its rules and mode, pack policies, PreToolUse and PermissionRequest hooks): an allow runs it through
   the Bash tool, at most 120 seconds, PostToolUse fired; an ask or a deny does not run it, and no card is shown. A
-  hook that rewrites the command (PreToolUse or PermissionRequest) counts as an ask: neither command is run.
+  hook that rewrites the command (PreToolUse or PermissionRequest) counts as an ask: neither command is run. After
+  a stop (Esc, TaskStop, a stop from Studio) the command is neither decided nor run, and no hook is asked.
 
 Halo's record then says what Halo ran and what the helper itself answered (its words, never called checked):
 ``· check: Halo ran `npm test` after the hand-back: exit 1 · its own answers: 1 yes, 1 no``, or
-``· check `npm test`: not checked (as this helper's Bash call it would ask)``. The command's exit code and last 12
+``· check `npm test`: not checked (as this helper's Bash call it would ask)`` (or `(the helper was stopped)`).
+The command's exit code and last 12
 lines are kept in the helper's `agent-<id>.evidence.json` (`test_run`); its output never reaches main. A value of a
 wrong kind is left out with one line first in the result (`[Halo ran this helper without max_turns (not a whole
 number)]`) and the helper runs; a longer list is cut to its cap and a number outside its range is clamped.
