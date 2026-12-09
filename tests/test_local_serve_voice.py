@@ -19,6 +19,7 @@ import contextlib
 import io
 import json
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -46,6 +47,42 @@ def _post(url: str, body: bytes, ctype: str) -> "tuple[int, bytes]":
         return r.status, r.read()
 
 
+HELD_WORDS = "holds it in a Job object it may not leave"  # closing.say_held_in_job's line, Halo's own
+
+
+class _OutsideStarts:
+    """What Halo's start from outside every Job did while one command ran (Windows; closing.start_outside_job), for the
+    line the stt test says, never judged: each call of its WMI helper (its seconds, what came back: "0" is a start) and
+    each wait for the runner's answer (its seconds, answered, a pid given), through the real functions. `job`: whether
+    this process is in a Job, and what closing keeps about leaving one, before and after the command."""
+
+    def __enter__(self):
+        from halo_harness import closing
+        self.closing, self.rows = closing, []
+        self.saved = (closing._run_wmi, closing._outside_answer)
+        self.job = {"in_a_job": closing._in_a_job(), "member": closing._STATE.get("member"),
+                    "frees_before": closing._STATE.get("frees")}
+
+        def wmi(*a, **kw):
+            t0 = time.monotonic()
+            got = self.saved[0](*a, **kw)
+            self.rows.append(("wmi", round(time.monotonic() - t0, 1), None if got is None else str(got).strip()[:12]))
+            return got
+
+        def answer(*a, **kw):
+            t0 = time.monotonic()
+            got = self.saved[1](*a, **kw)
+            self.rows.append(("answer", round(time.monotonic() - t0, 1), bool(got[0]), got[1] is not None))
+            return got
+
+        closing._run_wmi, closing._outside_answer = wmi, answer
+        return self
+
+    def __exit__(self, *exc):
+        self.closing._run_wmi, self.closing._outside_answer = self.saved
+        self.job["frees_after"] = self.closing._STATE.get("frees")
+
+
 @test
 def test_not_on_disk_starts_nothing(ctx: Ctx):
     with HfHome() as h:
@@ -62,11 +99,29 @@ def test_serve_stt_registers_the_server_and_the_entry(ctx: Ctx):
     with HfHome() as h:
         put(h.models, SMALL)
         put(h.models, "faster-whisper:base.en")
-        code, out = _local("serve", "--stt", SMALL, "--device", "cpu")
+        with _OutsideStarts() as starts:
+            t0 = time.monotonic()
+            code, out = _local("serve", "--stt", SMALL, "--device", "cpu")
+            took = time.monotonic() - t0
         ctx.check(f"serving, got {code} {out!r}", code == 0 and f"serving {SMALL} (stt) on http://127.0.0.1:" in out)
         # 3.6.0.33: the message says the line it got. This check failed once on Windows CI (run 46318054648) with
         # nothing to read: was the GPU part missing, or another line first? Instrumentation, not a fix.
-        first = (out.splitlines() or [""])[0]
+        # Since then it said the line five times (the red's sightings two to six), always the same one: Halo's own
+        # notice that the server could not leave a Job object (closing.say_held_in_job). That notice is said AT the
+        # start of the server, and the command's lines are printed after the start returns (voice/launch.py _start), so
+        # it stands first whenever the start from outside the Job gave nothing; this test then stops with the runner's
+        # words when closing._run_wmi is made to give nothing in a process held by a Job (shown on Windows,
+        # 2026-12-09). The notice is closing's own business and has its own tests
+        # (tests/test_kept_outlives_starter.py): the command's FIRST OWN line is the device line, after any such
+        # notice. Why a hosted runner's start from outside gives nothing on some runs is not settled: the line below
+        # says what the start did, on every run.
+        lines = out.splitlines() or [""]
+        held = 0
+        while held < len(lines) and lines[held].startswith("halo: ") and HELD_WORDS in lines[held]:
+            held += 1
+        print(f"  (the stt server's start: {took:.1f} s; this process and a Job: {starts.job}; the start from outside: "
+              f"{starts.rows}; held-in-a-Job notices before the command's own lines: {held})")
+        first = (lines[held:] or [""])[0]
         ctx.check(f"the device line first, got {first!r}", first.startswith(f"{SMALL} on the CPU: 0.9 GB RAM, the GPU keeps "
                                                                            "its ") and "(--device cpu)" in first)
         rows = json.loads((h.state / "run" / "local-servers.json").read_text(encoding="utf-8"))
