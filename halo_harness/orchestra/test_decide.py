@@ -10,6 +10,10 @@ one answers a card inside the gate) is the test's failing result, with the line.
 
     origin(goal) -> "" | the file that wrote the test
     decide(command, *, cwd, mode="auto", rules=None) -> (action, line)
+    decide_with(command, *, cwd, engine, hooks, ...) -> (action, line)
+
+`decide_with` is the one deciding path: `decide` builds the engine and hooks a project's settings give; a helper's
+contract check (agent/helper_contract.py, 3.6.0.37 P7) passes the helper's own engine and hooks.
 """
 
 from __future__ import annotations
@@ -43,32 +47,39 @@ def _engine(cwd: Path, mode: str, rules: Optional[dict]):
     return engine, hooks
 
 
-def _hook(hooks, event: str, tool_input: dict):
+def _hook(hooks, event: str, tool_input: dict, tool_use_id: str = "orchestra-test"):
     if hooks is None or not hooks.has_hooks(event):
         return None
-    extra = {"tool_name": "Bash", "tool_input": tool_input, "tool_use_id": "orchestra-test"}
+    extra = {"tool_name": "Bash", "tool_input": tool_input, "tool_use_id": tool_use_id}
     return hooks.run(event, hooks.payload(event, extra=extra), matched="Bash", tool_name="Bash", tool_input=tool_input)
 
 
 def decide(command: str, *, cwd, mode: str = "auto", rules: Optional[dict] = None) -> "tuple[str, str]":
     """(allow | ask | deny, the reason) for `command` run as Bash in `cwd` under `mode`."""
-    from halo_harness.agent import policy_gate as G
-    from halo_harness.permissions import Decision
     cwd = Path(cwd)
-    tool_input = {"command": str(command)}
     try:
         engine, hooks = _engine(cwd, mode, rules)
     except Exception as e:  # the settings did not read: nothing decides it, so it does not run
         return "deny", f"the rules here did not read ({type(e).__name__}: {e})"
-    w = G.before("Bash", tool_input, cwd=cwd, session="", agent="orchestra:gate", permission_mode=mode or "auto")
+    return decide_with(command, cwd=cwd, engine=engine, hooks=hooks, mode=mode or "auto")
+
+
+def decide_with(command: str, *, cwd, engine, hooks, mode: str, session=None, sid: str = "",
+                agent: str = "orchestra:gate", tool_use_id: str = "orchestra-test", tool=None) -> "tuple[str, str]":
+    """(allow | ask | deny, the reason) for `command` as a Bash call decided by `engine` and `hooks`: the armed pack
+    policies, the engine (under a workflow run's consent when `session` carries one), PreToolUse, PermissionRequest."""
+    from halo_harness.agent import policy_gate as G
+    from halo_harness.permissions import Decision
+    tool_input = {"command": str(command)}
+    w = G.before("Bash", tool_input, cwd=Path(cwd), session=sid, agent=agent, permission_mode=mode or "auto")
     if w is not None and w.action == "deny":
         return "deny", G.said(w)
-    d = engine.decide("Bash", tool_input)
+    d = G._engine(session, engine, "Bash", tool_input, tool)
     if w is not None and w.action == "ask" and d.action != "deny":
         d = Decision("ask", G.said(w), source=w.source)
     if d.action == "deny":
         return "deny", d.reason
-    pre = _hook(hooks, "PreToolUse", tool_input)
+    pre = _hook(hooks, "PreToolUse", tool_input, tool_use_id)
     if pre is not None:
         if pre.blocked:
             return "deny", f"a PreToolUse hook blocked it: {pre.block_reason or 'blocked'}"
@@ -78,7 +89,7 @@ def decide(command: str, *, cwd, mode: str = "auto", rules: Optional[dict] = Non
             d = Decision(pre.permission_decision, pre.permission_decision_reason or
                          f"{pre.permission_decision}ed by a PreToolUse hook", source="hook")
     if d.action == "ask":
-        req = _hook(hooks, "PermissionRequest", tool_input)
+        req = _hook(hooks, "PermissionRequest", tool_input, tool_use_id)
         if req is not None and req.permission_decision in ("allow", "deny") and G.hook_may(d, req.permission_decision):
             d = Decision(req.permission_decision, req.permission_decision_reason or "answered by a PermissionRequest hook",
                          source="hook")

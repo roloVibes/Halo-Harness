@@ -238,6 +238,25 @@ def test_task_that_is_not_text_never_refuses_a_call(ctx: Ctx):
     _repair_round_takes(ctx, [{**CALL, "task": v} for _l, v in NOT_TEXT])
 
 
+@test
+def test_a_contract_field_of_a_wrong_kind_never_refuses_the_call(ctx: Ctx):
+    """3.6.0.37 P7 (C7-1): the check passes an Agent or Task call whose contract fields are of a wrong kind (they are
+    left out with one line when it runs, agent/helper_contract.py); a call with right ones passes too."""
+    from halo_harness.agent.repair import check_schema, repair_tool_use_block
+    from halo_harness.tools.agent import CONTRACT_FIELDS, AgentTool, TaskTool
+    from halo_harness.tools.registry import ToolRegistry
+    reg = ToolRegistry([AgentTool(), TaskTool()])
+    wrong = {"max_turns": "ten", "max_minutes": [1], "files": "a.py", "acceptance": 3, "test": {"x": 1}}
+    right = {"max_turns": 2, "max_minutes": 5, "files": ["a.py"], "acceptance": ["ok"], "test": "pytest -q"}
+    for name in ("Agent", "Task"):
+        for label, extra in (("wrong", wrong), ("right", right)):
+            got = repair_tool_use_block({"name": name, "input": {**CALL, **extra}}, reg)
+            ctx.check(f"{name}, {label} kinds: the check passes it, got {got.ok} {got.error_text!r}",
+                      got.ok and got.error_kind is None)
+        checked = check_schema(name, AgentTool().input_schema)
+        ctx.check(f"{name}: the checked copy has none of them", not any(k in checked["properties"] for k in CONTRACT_FIELDS))
+
+
 def _repair_round_takes(ctx: Ctx, replies: list) -> None:
     """The loop's repair round on a local model (Ollama route): each reply in `replies` comes back from
     `_attempt_tool_repair_once` as it is, with no repair error."""
@@ -476,8 +495,9 @@ def test_s1_fixture_differs_from_3630_only_by_what_was_sent_twice(ctx: Ctx):
     bodies: the Task tool is gone (Agent stays); the Agent tool's `role` words are other, and no longer; the system
     text LOST its copied tool list and one stale phrase and gained nothing; every other tool, message and field is
     letter for letter the same. Nothing was added to a request. (Since 3.6.0.37 "the new bodies" here are 3.6.0.31's
-    recording as it stood through 3.6.0.36, kept as map_facts_plain_requests_3636.json: the one sentence 3.6.0.37
-    corrected is proved by test_p3_fixture_differs_from_3636_only_by_the_skills_sentence below.)"""
+    recording as it stood through 3.6.0.36, kept as map_facts_plain_requests_3636.json: what 3.6.0.37 changed, the
+    one sentence P3 corrected and the five fields P7 gave the Agent tool, is proved by
+    test_p3_p7_fixture_differs_from_3636_only_by_the_skills_sentence_and_the_agent_tools_five_fields below.)"""
     import copy
     import difflib
     new = json.loads((FIXTURES / "map_facts_plain_requests_3636.json").read_text(encoding="utf-8"))  # as of 3.6.0.36
@@ -518,20 +538,26 @@ def test_s1_fixture_differs_from_3630_only_by_what_was_sent_twice(ctx: Ctx):
         ctx.check(f"request {i}: the body is smaller ({len(o):,} -> {len(n):,} characters)", len(n) < len(o))
 
 
-SKILLS_3636 = ("reachable through the Skill tool and, when not marked disable-model-invocation, as a `/name` slash "
+SKILLS_3636 =("reachable through the Skill tool and, when not marked disable-model-invocation, as a `/name` slash "
                "command too; listed when any are configured.")
 SKILLS_3637 = ("reachable as a `/name` slash command and, when not marked disable-model-invocation, through the Skill "
                "tool too; listed when any are configured.")
 
 
 @test
-def test_p3_fixture_differs_from_3636_only_by_the_skills_sentence(ctx: Ctx):
-    """3.6.0.37 P3-d: the system text's Skills sentence said disable-model-invocation hides a skill from the `/name`
-    command; the code hides it from the Skill tool. The sentence was corrected and the plain session's requests
-    recorded once more. The recording as it stood through 3.6.0.36 is kept as
-    tests/fixtures/map_facts_plain_requests_3636.json (never edited). In each of the three bodies the old sentence is
-    there once, the new one replaces it, and with the old one put back the body is 3.6.0.36's letter for letter (the
-    plain session has no skill, so no skills list was added)."""
+def test_p3_p7_fixture_differs_from_3636_only_by_the_skills_sentence_and_the_agent_tools_five_fields(ctx: Ctx):
+    """3.6.0.37 changed what the plain session sends in two ways only, and the plain session's requests
+    (tests/fixtures/map_facts_plain_requests.json, asserted byte for byte by tests/test_map_facts.py) were recorded once
+    more for the joined code. The recording as it stood through 3.6.0.36 is kept as
+    tests/fixtures/map_facts_plain_requests_3636.json (never edited).
+    P3-d: the system text's Skills sentence said disable-model-invocation hides a skill from the `/name` command; the
+    code hides it from the Skill tool. In each body the old sentence was there once and the new one replaces it (the
+    plain session has no skill, so no skills list was added).
+    P7: the Agent tool gained five optional contract fields (`files`, `acceptance`, `test`, `max_turns`,
+    `max_minutes`), as the code defines them.
+    Take the five fields out of the Agent tool and put the old sentence back: each body is 3.6.0.36's letter for
+    letter."""
+    from halo_harness.tools.agent import CONTRACT_FIELDS, INPUT_SCHEMA
     new = json.loads((FIXTURES / "map_facts_plain_requests.json").read_text(encoding="utf-8"))
     old_path = FIXTURES / "map_facts_plain_requests_3636.json"
     ctx.check("3.6.0.36's recording is kept", old_path.is_file())
@@ -539,12 +565,23 @@ def test_p3_fixture_differs_from_3636_only_by_the_skills_sentence(ctx: Ctx):
         return
     old = json.loads(old_path.read_text(encoding="utf-8"))
     ctx.check(f"three request bodies in each, got {len(new)} and {len(old)}", len(new) == len(old) == 3)
+    ctx.check("the recording happened: the new bodies are not 3.6.0.36's", all(n != o for n, o in zip(new, old)))
     for i, (n, o) in enumerate(zip(new, old)):
         ctx.check(f"request {i}: the old sentence once in 3.6.0.36's, the new one once in this recording",
                   o.count(SKILLS_3636) == 1 and n.count(SKILLS_3637) == 1 and SKILLS_3636 not in n)
-        ctx.check(f"request {i}: with the old sentence back it is 3.6.0.36's letter for letter",
-                  n.replace(SKILLS_3637, SKILLS_3636) == o)
         ctx.check(f"request {i}: no skills list", "The following skills are available" not in n)
+        body = json.loads(n)
+        agent = [(t.get("function") or t) for t in body["tools"] if (t.get("function") or t).get("name") == "Agent"]
+        props = agent[0]["parameters"]["properties"] if agent else {}
+        ctx.check(f"request {i}: the Agent tool has the five fields as the code defines them",
+                  all(props.get(k) == INPUT_SCHEMA["properties"][k] for k in CONTRACT_FIELDS))
+        for k in CONTRACT_FIELDS:
+            props.pop(k, None)
+        back = json.dumps(body, ensure_ascii=False).replace(SKILLS_3637, SKILLS_3636)
+        ctx.check(f"request {i}: without the five fields and with the old sentence back it is 3.6.0.36's letter for "
+                  f"letter", back == o)
+        ctx.check(f"request {i}: it grew by {len(n) - len(o):,} characters (the sentence is the same length)",
+                  0 < len(n) - len(o) < 700)
 
 
 # ---- batch 2: every helper's row says its piece of work and its group (B2, B3, B6, B28, B29) ----------------------------

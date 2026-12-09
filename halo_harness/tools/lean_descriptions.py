@@ -150,7 +150,11 @@ def lean_definition(defn: dict) -> dict:
     schema = defn.get("input_schema") or {"type": "object", "properties": {}}
     props = schema.get("properties") or {}
     lean_props = {}
+    from halo_harness.tools.agent import CONTRACT_FIELDS  # 3.6.0.37 P7 (C7-2): the lean copy is as before
+    left_out = CONTRACT_FIELDS if name in ("Agent", "Task") else ()
     for key, prop in props.items():
+        if key in left_out:
+            continue
         p = _strip(prop)
         if params.get(key):
             p = {**p, "description": params[key]}

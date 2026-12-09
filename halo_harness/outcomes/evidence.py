@@ -56,9 +56,17 @@ class Evidence:
     sessions: list = field(default_factory=list)
     ts: float = 0.0
     cited: list = field(default_factory=list)       # 3.1.8.0 R4: knowledge ids its final text names
+    # 3.6.0.37 P7 (agent/helper_contract.py): the command Halo ran after the hand-back, `{command, decided, why, exit,
+    # ran_past_s, tail}`, and the helper's own yes/no answers to its checks, `{asked, yes, no}`; written only when set
+    test_run: Optional[dict] = None
+    own_answers: Optional[dict] = None
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        for key in ("test_run", "own_answers"):
+            if d.get(key) is None:
+                d.pop(key, None)
+        return d
 
     @classmethod
     def from_dict(cls, data) -> "Evidence":

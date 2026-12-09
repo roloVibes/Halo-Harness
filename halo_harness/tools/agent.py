@@ -62,6 +62,16 @@ _BASE_SCHEMA_PROPERTIES = {
                    "prompt": {"type": "string"}, "role": {"type": "string"}, "model": {"type": "string"},
                    "effort": {"type": "string"}, "description": {"type": "string"},
                }, "required": ["prompt"]}},
+    # 3.6.0.37 P7: the optional contract (agent/helper_contract.py clamps them to the hand-out's caps; a wrong value
+    # is left out with one line, never a refusal: agent/repair.py check_schema drops them for the check)
+    "files": {"type": "array", "items": {"type": "string"},
+              "description": "Optional: paths the task is about; the agent is told them"},
+    "acceptance": {"type": "array", "items": {"type": "string"},
+                   "description": "Optional: checks its answer must meet; it answers each yes or no"},
+    "test": {"type": "string", "description": "Optional: a shell command Halo runs in the agent's folder after it "
+                                              "hands back; you get its exit code"},
+    "max_turns": {"type": "integer", "description": "Optional: at most this many model calls"},
+    "max_minutes": {"type": "integer", "description": "Optional: at most this many minutes"},
     # 3.6.0.5 B23: the piece of work this agent is part of; Studio draws each one as a named group on Auto. Required
     # as main sees it; agent/repair.py check_schema drops it for the check, so a call without it still runs.
     "task": {"type": "string", "description": "Required: the piece of work this agent is part of, in 2 to 6 words, "
@@ -75,6 +85,8 @@ _BASE_SCHEMA_PROPERTIES = {
 # here, so a strict provider's own schema validation never rejects a
 # valid batch call for lacking a top-level prompt.
 INPUT_SCHEMA = {"type": "object", "properties": dict(_BASE_SCHEMA_PROPERTIES), "required": ["description", "task"]}
+# 3.6.0.37 P7: the contract's fields; a lean (local) session's copy leaves them out (tools/lean_descriptions.py)
+CONTRACT_FIELDS = ("files", "acceptance", "test", "max_turns", "max_minutes")
 
 
 class AgentTool(Tool):

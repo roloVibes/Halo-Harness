@@ -76,14 +76,32 @@ def _session(ref: str, window: int, **extra):
 
 
 @test
+def test_a_lean_sessions_agent_tool_is_the_same_bytes_without_the_contract_fields(ctx: Ctx):
+    """3.6.0.37 P7 (C7-2): the full Agent and Task tools gained five optional contract fields; a lean (local) session's
+    copy did not: its input schema is v3.6.0.36's byte for byte (sha256 of its JSON as the wire sends it)."""
+    from halo_harness.tools.agent import CONTRACT_FIELDS, INPUT_SCHEMA
+    from halo_harness.tools.lean_descriptions import lean_definition
+    ctx.check("the full schema has the five fields", all(k in INPUT_SCHEMA["properties"] for k in CONTRACT_FIELDS))
+    for name in ("Agent", "Task"):
+        lean = lean_definition({"name": name, "description": "x", "input_schema": INPUT_SCHEMA})["input_schema"]
+        got = hashlib.sha256(json.dumps(lean, ensure_ascii=False).encode("utf-8")).hexdigest()
+        ctx.check(f"{name}: the lean schema is v3.6.0.36's, got {got}",
+                  got == "c03e672b27a56781e47ab3c1a7b3cc492b29a0f7750633f7b4adb4315a3ab99a")
+
+
+@test
 def test_every_builtin_tool_has_a_lean_description(ctx: Ctx):
     from halo_harness.tools.lean_descriptions import has_lean, lean_definition
     missing = [t.name for t in _every_builtin() if not has_lean(t.name)]
     ctx.check(f"a lean description for every built-in tool (add one to tools/lean_descriptions.py), missing {missing}",
               not missing)
+    from halo_harness.tools.agent import CONTRACT_FIELDS
     for t in _every_builtin():
         full, lean = t.definition(), lean_definition(t.definition())
-        same_params = set((lean["input_schema"].get("properties") or {})) == set((full["input_schema"].get("properties") or {}))
+        # 3.6.0.37 P7 (C7-2): the Agent and Task tools' contract fields are not in the lean copy, every other one is
+        left_out = set(CONTRACT_FIELDS) if t.name in ("Agent", "Task") else set()
+        same_params = (set((lean["input_schema"].get("properties") or {}))
+                       == set((full["input_schema"].get("properties") or {})) - left_out)
         same_req = lean["input_schema"].get("required") == full["input_schema"].get("required")
         ctx.check(f"{t.name}: every parameter and required name kept, shorter", same_params and same_req
                   and len(str(lean)) <= len(str(full)) + 40)

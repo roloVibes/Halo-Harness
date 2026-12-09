@@ -18,6 +18,11 @@ child of a fan-out), inside the spawn path's `try/finally` and the session's con
 
 Halo's lines for main (`HelperEnd.lines`) go first inside `<task_result>`, before Halo's record line (C6-6); each at
 most LINE_CAP characters. Nothing here is stored.
+
+3.6.0.37 P7: a call's contract (agent/helper_contract.py) is applied here too: its lines after the prompt, its turn
+limit, its minutes as the time limit of each run, and after the last run (inside the gate, before the helper's tools
+close) its command and its own answers (`HelperEnd.contract`, for the helper's evidence.json); the line of the fields
+Halo left out goes first.
 """
 
 from __future__ import annotations
@@ -48,6 +53,7 @@ class HelperEnd:
     ran_out: bool = False
     retried: bool = False
     acceptance_retried: bool = False
+    contract: dict = field(default_factory=dict)  # P7: {test_run, own_answers} for the helper's evidence.json
 
 
 def _cut(text: str, cap: int) -> str:
@@ -122,16 +128,21 @@ def refused_marker(name: str, n: int) -> str:
 
 def run(child, prompt: str, *, runner: Callable, agent_id: str, parent_tool_use_id: str, on_event=None,
         name: str = "", own_abort: bool = False, second_look: "Optional[Callable]" = None,
-        marker_sink: "Optional[Callable]" = None) -> HelperEnd:
+        marker_sink: "Optional[Callable]" = None, contract=None) -> HelperEnd:
     """Runs `child` on `prompt` through `runner` (subagent._run_child_to_completion) under the rule above."""
     from halo_harness.agent.agent_inbox import was_stopped
     from halo_harness.agent.subagent import _tag
 
     denied_before = len(getattr(child, "permission_denials", None) or [])
     watcher = helper_clock.Watcher(child) if own_abort else None
+    minutes = None
+    if contract is not None and (contract.given or contract.left_out):  # P7
+        prompt = contract.prompt(prompt)
+        contract.apply(child)
+        minutes = contract.max_minutes
 
     def _once(text: str) -> "tuple[list, Optional[str]]":
-        helper_clock.start(child)
+        helper_clock.start(child, minutes)
         try:
             return runner(child, text, agent_id=agent_id, parent_tool_use_id=parent_tool_use_id,
                           on_event=on_event), None
@@ -171,6 +182,11 @@ def run(child, prompt: str, *, runner: Callable, agent_id: str, parent_tool_use_
                        events.turn_done(reason="error")):
                 out.events.append(_tag(ev, agent_id=agent_id, parent_tool_use_id=parent_tool_use_id))
         out.ran_out = bool(getattr(child, "_helper_ran_out", False))
+        if contract is not None and contract.given:  # P7: after the last run, before the helper's tools close
+            try:
+                out.contract = contract.after(child, agent_id)
+            except Exception:
+                log.debug("the helper's contract could not be read back", exc_info=True)
         refused = _refused()
         if refused:
             out.lines.append(refused_line(refused))
@@ -179,6 +195,8 @@ def run(child, prompt: str, *, runner: Callable, agent_id: str, parent_tool_use_
                     marker_sink(events.turn_marker("helper", refused_marker(name, len(refused))))
                 except Exception:
                     log.debug("the refusal marker could not be sent", exc_info=True)
+        if contract is not None:
+            out.lines[:0] = contract.lines()
         return out
     finally:
         if watcher is not None:

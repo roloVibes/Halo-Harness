@@ -787,6 +787,128 @@ def test_a_helper_whose_call_was_refused_is_not_retried_and_main_is_told_to_ask(
         mock.stop()
 
 
+_CHECK_CMD = "echo check-out-$((40 + 2)) && echo ran > ran.txt && false"
+_CONTRACT_BLOCK = (
+    "\n\nFiles the task is about:\n- src/a.py\nChecks your answer must meet:\n1. handles an empty list\n"
+    "2. has a test\nEnd your answer with one line of JSON that answers each check, in order, like this:\n"
+    '{"acceptance": [{"n": 1, "met": "yes", "why": "one short line"}]}\n'
+    f"When you hand back, Halo runs this command in your folder and reports its exit code: `{_CHECK_CMD}`\n"
+    "Your limits: at most 2 model calls and 5 minutes.")
+
+
+def _contract_run(ctx: Ctx, scn: str, engine_of, extra: dict, answer: str):
+    """3.6.0.37 P7: one Agent call with `extra` fields; (main's content, the prompts the helper got, its turn limit,
+    its evidence.json as a dict, the project folder)."""
+    from halo_harness.agent import subagent
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    mock = MockUpstream().start()
+    real = subagent._run_child_to_completion
+    seen = {"prompts": [], "turns": []}
+
+    def runner(child, prompt_text, **kw):
+        seen["prompts"].append(prompt_text)
+        seen["turns"].append(child.max_turns)
+        return real(child, prompt_text, **kw)
+    subagent._run_child_to_completion = runner
+    try:
+        from tests.helpers.mock_openai import SCENARIOS
+        SCENARIOS[scn] = lambda h, b: __import__("tests.helpers.mock_openai", fromlist=["_finish"])._finish(
+            h, _text_chunk(answer))
+        session = _make_session(fh, scenario=scn, mock=mock)
+        session.permission_engine = engine_of(fh["proj"])
+        evs = _run_agent_dispatch(session, "call_1", "general-purpose", "do it", extra_input=extra)
+        content = [e for e in evs if e.kind == "tool_result" and e.agent_id is None][0].data.get("content", "")
+        ev_file = next((session.log.dir / session.log.session_id / "subagents").glob("agent-*.evidence.json"))
+        return content, seen, json.loads(ev_file.read_text(encoding="utf-8")), Path(fh["proj"])
+    finally:
+        subagent._run_child_to_completion = real
+        mock.stop()
+
+
+@test
+def test_a_contract_is_told_to_the_helper_and_halo_runs_its_test_after_the_hand_back(ctx: Ctx):
+    """3.6.0.37 P7: files, acceptance, test and max_turns on an Agent call: the helper's first prompt ends with the
+    exact contract block, its turn limit is 2, Halo runs the command in its folder after it hands back (as its Bash
+    call: allowed here), and the record line carries the exit code and the helper's own answers; the command's
+    output never reaches main."""
+    from halo_harness.permissions import PermissionEngine
+    answer = ('Done.\n{"acceptance": [{"n": 1, "met": "yes", "why": "ok"}, {"n": 2, "met": "no", "why": "none yet"}]}')
+    content, seen, ev, proj = _contract_run(
+        ctx, "agent-contract-allow", lambda p: PermissionEngine(mode="bypassPermissions", cwd=p),
+        {"files": ["src/a.py"], "acceptance": ["handles an empty list", "has a test"], "test": _CHECK_CMD,
+         "max_turns": 2, "max_minutes": 5}, answer)
+    ctx.check(f"the helper's first prompt is the task and the contract block, got {seen['prompts'][:1]!r}",
+              seen["prompts"][:1] == ["do it" + _CONTRACT_BLOCK])
+    ctx.check(f"its turn limit is 2, got {seen['turns']!r}", seen["turns"][:1] == [2])
+    rec = _record_of(content)
+    ctx.check(f"the record line says what Halo ran and the helper's own answers, got {rec!r}",
+              rec == f"[Halo's record: tests: none run · written: no file · check: Halo ran `{_CHECK_CMD}` after the "
+                     "hand-back: exit 1 · its own answers: 1 yes, 1 no]")
+    ctx.check("Halo ran it in the helper's folder", (proj / "ran.txt").is_file())
+    ctx.check("the command's output is not in main's result", "check-out-42" not in content)
+    run = ev.get("test_run") or {}
+    ctx.check(f"evidence.json keeps the run, got {run!r}", run.get("command") == _CHECK_CMD and run.get("exit") == 1
+              and run.get("decided") == "allow" and "check-out-42" in run.get("tail", ""))
+    ctx.check(f"evidence.json keeps its own answers, got {ev.get('own_answers')!r}",
+              ev.get("own_answers") == {"asked": 2, "yes": 1, "no": 1})
+
+
+@test
+def test_a_contracts_test_that_its_bash_rules_deny_is_not_run_and_says_not_checked(ctx: Ctx):
+    """3.6.0.37 P7 (C7-3): the command is decided as the helper's own Bash call; a deny rule: not run, no card,
+    "not checked" with the reason."""
+    from halo_harness.permissions import PermissionEngine, parse_rule
+    content, seen, ev, proj = _contract_run(
+        ctx, "agent-contract-deny", lambda p: PermissionEngine(mode="bypassPermissions", cwd=p, deny_rules=[
+            parse_rule("Bash(echo:*)", source="settings", base_dir=p, action="deny")]),
+        {"test": _CHECK_CMD}, "Done.")
+    rec = _record_of(content)
+    ctx.check(f"not checked, with the deny, got {rec!r}",
+              rec.startswith(f"[Halo's record: tests: none run · written: no file · check `{_CHECK_CMD}`: not checked "
+                             "(as this helper's Bash call it is deny: ") and rec.endswith(")]"))
+    ctx.check("the command never ran", not (proj / "ran.txt").exists())
+    ctx.check(f"the helper was told the command, got {seen['prompts'][:1]!r}",
+              seen["prompts"][:1] == ["do it\n\nWhen you hand back, Halo runs this command in your folder and reports "
+                                      f"its exit code: `{_CHECK_CMD}`"])
+    ctx.check(f"evidence.json: decided deny, no exit, got {ev.get('test_run')!r}",
+              (ev.get("test_run") or {}).get("decided") == "deny" and (ev.get("test_run") or {}).get("exit") is None)
+
+
+@test
+def test_a_call_with_no_contract_field_runs_as_before_and_a_wrong_value_never_refuses(ctx: Ctx):
+    """3.6.0.37 P7: none of the fields: the helper's prompt and main's result are C1's, byte for byte, and its
+    evidence.json has no new key; `max_turns: "ten"` runs the helper with one line for main (C7-1)."""
+    from halo_harness.agent.helper_contract import of
+    from halo_harness.permissions import PermissionEngine
+    content, seen, ev, _proj = _contract_run(
+        ctx, "agent-contract-none", lambda p: PermissionEngine(mode="bypassPermissions", cwd=p), {}, "The answer.")
+    task_id = content.split('task_id="', 1)[1].split('"', 1)[0]
+    ctx.check(f"the prompt is the task alone, got {seen['prompts']!r}", seen["prompts"] == ["do it"])
+    ctx.check(f"the result is C1's, got {content!r}",
+              content == f'<task_result task_id="{task_id}">\n[Halo\'s record: tests: none run · written: no file]\n'
+                         "The answer.\n</task_result>")
+    ctx.check(f"no new key in evidence.json, got {sorted(ev)!r}", "test_run" not in ev and "own_answers" not in ev)
+    content, seen, ev, _proj = _contract_run(
+        ctx, "agent-contract-wrong", lambda p: PermissionEngine(mode="bypassPermissions", cwd=p),
+        {"max_turns": "ten"}, "The answer.")
+    ctx.check(f"the helper ran on its task alone, got {seen['prompts']!r}", seen["prompts"] == ["do it"])
+    ctx.check(f"main reads one line first, got {_halo_lines(content)!r}",
+              _halo_lines(content) == ["[Halo ran this helper without max_turns (not a whole number)]",
+                                       "[Halo's record: tests: none run · written: no file]"])
+    from halo_harness.outcomes.handback_line import strip
+    ctx.check("a program's read of the hand-back has no Halo line", "\n[Halo" not in strip(content))
+    c = of({"files": ["a"] * 60, "acceptance": "x", "max_turns": 99, "max_minutes": 0.5, "test": 3})
+    ctx.check(f"lists cut to their cap, numbers clamped, wrong kinds left out, got {c!r}",
+              len(c.files) == 50 and c.max_turns == 40 and c.max_minutes == 1 and not c.acceptance and not c.test
+              and c.left_out == ["acceptance (not a list of checks)", "test (not a command)"])
+    os.environ["BRIDGE_TEST_HOME"] = str(build_fake_home()["home"])
+    from halo_harness.theme import set_config_value
+    set_config_value("agents.max_minutes", 3)
+    ctx.check(f"max_minutes is never above agents.max_minutes, got {of({'max_minutes': 30}).max_minutes}",
+              of({"max_minutes": 30}).max_minutes == 3)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

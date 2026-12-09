@@ -57,7 +57,7 @@ def outcome_of(*, is_error: bool, stopped: bool, acceptance: Optional[dict], sta
 
 def record_subagent(parent, child, *, spec_name: str, role_name=None, team_control=None, agent_id: str = "",
                     is_error: bool = False, stopped: bool = False, acceptance: Optional[dict] = None,
-                    stage=None) -> Optional[dict]:
+                    stage=None, contract: Optional[dict] = None) -> Optional[dict]:
     """The child's evidence.json and its outcomes.jsonl row; the row (None when nothing could be recorded).
     `acceptance`: `{met, why, attempts}` from the acceptance check (its `expect` comes from the bio);
     `stage`: `(ok, line)` from a lineup stage's gate."""
@@ -76,6 +76,8 @@ def record_subagent(parent, child, *, spec_name: str, role_name=None, team_contr
                     acceptance=acceptance, sessions=[str(getattr(child.log, "session_id", "") or "")])
         if not ev.bio:
             ev.bio = spec_name
+        if contract:  # 3.6.0.37 P7: what the helper's contract gave (agent/helper_contract.py)
+            ev.test_run, ev.own_answers = contract.get("test_run"), contract.get("own_answers")
         where = evidence_path_for(child)
         written = write(where, ev) if where is not None else None
         # the check the spawn path ran, else the same check on the final text (a background / fan-out / resumed child)

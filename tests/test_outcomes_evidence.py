@@ -214,6 +214,40 @@ def test_the_hand_back_line_says_what_halo_read_in_each_case(ctx: Ctx):
 
 
 @test
+def test_the_hand_back_line_says_what_halo_ran_for_a_contract_and_the_helpers_own_answers(ctx: Ctx):
+    """3.6.0.37 P7: the check part says "Halo ran" only where Halo's code ran the command; not run: "not checked"
+    with why; the helper's answers to its checks are said as its own."""
+    from halo_harness.outcomes.evidence import Evidence
+    from halo_harness.outcomes.handback_line import line
+
+    def run(decided, exit=None, why="", past=None):
+        return {"command": "npm test", "decided": decided, "why": why, "exit": exit, "ran_past_s": past, "tail": "x"}
+    base = "[Halo's record: tests: none run · written: no file · "
+    cases = [
+        (run("allow", 0), None, base + "check: Halo ran `npm test` after the hand-back: exit 0]"),
+        (run("allow", None, past=120), None, base + "check: Halo ran `npm test` after the hand-back: exit not known "
+                                                   "(it ran past 120 s)]"),
+        (run("allow"), None, base + "check: Halo ran `npm test` after the hand-back: exit not known]"),
+        (run("ask"), None, base + "check `npm test`: not checked (as this helper's Bash call it would ask)]"),
+        (run("deny", why="denied by rule Bash(npm:*) from settings"), None,
+         base + "check `npm test`: not checked (as this helper's Bash call it is deny: denied by rule Bash(npm:*) "
+                "from settings)]"),
+        (run("none"), None, base + "check `npm test`: not checked (this helper has no Bash tool)]"),
+        (None, {"asked": 2, "yes": 0, "no": 0}, base + "its own answers: not given]"),
+        (run("allow", 2), {"asked": 3, "yes": 2, "no": 1},
+         base + "check: Halo ran `npm test` after the hand-back: exit 2 · its own answers: 2 yes, 1 no]"),
+    ]
+    for test_run, own, want in cases:
+        got = line(_ev(test_run=test_run, own_answers=own))
+        ctx.check(f"want {want!r}, got {got!r}", got == want)
+    plain = Evidence(transcript=True).to_dict()
+    ctx.check(f"a record with neither writes no new key, got {sorted(plain)!r}",
+              "test_run" not in plain and "own_answers" not in plain)
+    kept = Evidence.from_dict(Evidence(transcript=True, test_run=run("allow", 0)).to_dict())
+    ctx.check("a record with a run reads back", kept.test_run == run("allow", 0))
+
+
+@test
 def test_programs_that_read_a_hand_back_read_it_without_halos_line(ctx: Ctx):
     """3.6.0.37 P5 (C5-4): /review's split, a workflow step's unwrap and a map chain's hop read today's text byte for
     byte; a workflow check "contains passed" never matches Halo's own words."""

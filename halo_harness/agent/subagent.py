@@ -65,6 +65,7 @@ from typing import Callable, Optional
 from halo_harness import events
 from halo_harness.agent import agent_hooks as _agent_tree
 from halo_harness.agent import helper_retry as _helper_retry  # 3.6.0.37 P6: the failure rule and the time limit
+from halo_harness.agent import helper_contract as _helper_contract  # 3.6.0.37 P7: the optional contract fields
 from halo_harness.agent.bg_pickup import finished as _bg_finished  # 3.4.1.3: background work done while idle
 from halo_harness.agent.agent_inbox import handback as _inbox_handback, was_stopped as _inbox_stopped
 
@@ -1612,6 +1613,9 @@ def _run_agent_fanout(*, runtime: AgentRuntime, spec: AgentSpec, tool_id: str, t
     if error is not None:
         return [], ToolResult(error, is_error=True)
     group_task = _group_task(tool_input)  # 3.6.0.5 B3: count and batch children share the call's one task
+    contract = _helper_contract.of(tool_input) if tool_input.get("batch") is None else None  # 3.6.0.37 P7: count only
+    for job in jobs:
+        job["contract"] = contract
     n = len(jobs)
     if n > 1:
         for i, job in enumerate(jobs):
@@ -1791,7 +1795,7 @@ def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: s
             with runtime.concurrency_semaphore:  # 3.6.0.37 P6: the failure rule, its slot held through a retry
                 helper_end = _helper_retry.run(child, job["prompt"], runner=_run_child_to_completion,
                                                agent_id=agent_id, parent_tool_use_id=tool_id, on_event=on_event,
-                                               name=spec.name, marker_sink=on_event)
+                                               name=spec.name, marker_sink=on_event, contract=job.get("contract"))
                 child_events = helper_end.events
         finally:
             child.close_runtimes()
@@ -1809,7 +1813,8 @@ def _run_one_fanout_child(*, runtime: AgentRuntime, spec: AgentSpec, agent_id: s
         with parent._agent_notices_lock:
             parent.permission_denials.extend(child.permission_denials)
         record = _record_outcome(parent, child, spec, role_name, runtime.team_control, agent_id, is_error=is_error,
-                                 stopped=_inbox_stopped(child) or helper_end.ran_out)  # 3.1.8.0 R3
+                                 stopped=_inbox_stopped(child) or helper_end.ran_out,
+                                 contract=helper_end.contract)  # 3.1.8.0 R3
         end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name,
                                                   "parent_tool_use_id": tool_id, "task_id": new_task_id,
                                                   "is_error": is_error, "record": _plain_record(record)})
@@ -1912,6 +1917,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
 
     description = tool_input.get("description") or spec.description[:60]
     prompt = tool_input.get("prompt") or spec.initial_prompt or description
+    contract = _helper_contract.of(tool_input)  # 3.6.0.37 P7
     background = bool(tool_input.get("run_in_background")) or spec.background
     model_override = tool_input.get("model")
     # V2c (H15): `Agent(role=...)` overrides this agent's own file/built-in
@@ -2172,7 +2178,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                     # 3.6.0.37 P6: the failure rule; its own abort gets the time limit's watcher
                     helper_end = _helper_retry.run(child, prompt, runner=_run_child_to_completion, agent_id=agent_id,
                                                    parent_tool_use_id=tool_id, on_event=on_event, name=spec.name,
-                                                   own_abort=True, marker_sink=bg_sink)
+                                                   own_abort=True, marker_sink=bg_sink, contract=contract)
                     child_events = helper_end.events
                 text = _final_text_from_log(child)
                 _fire_subagent_hook(child, "SubagentStop")
@@ -2255,7 +2261,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
                 _write_meta(meta_path, {"is_error": is_error, "finished": time.time()})
                 record = _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
                                          stopped=child.abort.is_set() or _inbox_stopped(child) or helper_end.ran_out,
-                                         stage=bg_stage)
+                                         stage=bg_stage, contract=helper_end.contract)
                 # review finding 20: the foreground path always emits `subagent_end`; `_bg_run` never did, so a
                 # live TUI's SubAgentCard never got `card.finish()` and kept ticking "thinking Ns" forever. Reuses
                 # the `bg_sink` the live-ask forwarder resolved (None for `-p`/a bare Session: no change there).
@@ -2325,7 +2331,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
         with runtime.concurrency_semaphore:  # 2.0.2 review finding 10: session-wide, not just one pool's own
             helper_end = _helper_retry.run(child, prompt, runner=_run_child_to_completion, agent_id=agent_id,
                                            parent_tool_use_id=tool_id, on_event=on_event, name=spec.name,
-                                           second_look=_second_look, marker_sink=on_event)
+                                           second_look=_second_look, marker_sink=on_event, contract=contract)
             child_events = helper_end.events
     finally:
         # H11b finding 14: whatever a foreground child keeps running beside
@@ -2416,7 +2422,7 @@ def run_agent_call(*, runtime: AgentRuntime, tool_id: str, tool_input: dict, too
     parent.permission_denials.extend(child.permission_denials)
     record = _record_outcome(parent, child, spec, role_name, team_control, agent_id, is_error=is_error,
                              stopped=_inbox_stopped(child) or helper_end.ran_out, acceptance=acceptance_rec,
-                             stage=stage_verdict)
+                             stage=stage_verdict, contract=helper_end.contract)
     end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name, "parent_tool_use_id": tool_id,
                                              "task_id": new_task_id, "is_error": is_error,
                                              "record": _plain_record(record)})  # 3.6.0.37 P5
@@ -2570,7 +2576,7 @@ def _resume_task_claimed(runtime: AgentRuntime, task_id: str, tool_input: dict, 
         with runtime.concurrency_semaphore:
             helper_end = _helper_retry.run(child, prompt, runner=_run_child_to_completion, agent_id=agent_id,
                                            parent_tool_use_id=tool_id, on_event=on_event, name=spec.name,
-                                           marker_sink=on_event)  # 3.6.0.37 P6
+                                           marker_sink=on_event, contract=_helper_contract.of(tool_input))  # P6, P7
             child_events = helper_end.events
     finally:
         child.close_runtimes()
@@ -2592,7 +2598,8 @@ def _resume_task_claimed(runtime: AgentRuntime, task_id: str, tool_input: dict, 
     _fire_subagent_hook(child, "SubagentStop")
     _fire_task_hook(parent, "TaskCompleted", task_id=task_id, spec_name=spec.name, description=_desc)
     record = _record_outcome(parent, child, spec, role_name, getattr(runtime, "team_control", None), agent_id,
-                             is_error=is_error, stopped=_inbox_stopped(child) or helper_end.ran_out)  # 3.1.8.0 R3
+                             is_error=is_error, stopped=_inbox_stopped(child) or helper_end.ran_out,
+                             contract=helper_end.contract)  # 3.1.8.0 R3
     end_ev = events.Event("subagent_end", {"agent_id": agent_id, "name": _dock_name,
                                            "result_preview": _one_line_preview(text), "task_id": task_id,
                                            "record": _plain_record(record)})  # 3.6.0.37 P5

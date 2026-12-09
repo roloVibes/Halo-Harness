@@ -406,12 +406,18 @@ def frame(goal: str, acceptance: list, files: list, mode: str, client: Optional[
              "You may read and search files in the project folder; you change nothing and run no command.",
              "", "The task:", goal.strip()]
     if files:
-        lines += ["", "Files the task is about:"] + [f"- {f}" for f in files]
+        lines += ["", FILES_HEAD] + [f"- {f}" for f in files]
     if acceptance:
-        lines += ["", "Checks your answer must meet:"] + [f"{i}. {c}" for i, c in enumerate(acceptance, 1)]
-        lines += ["", "End your answer with one line of JSON that answers each check, in order, like this:",
-                  '{"acceptance": [{"n": 1, "met": "yes", "why": "one short line"}]}']
+        lines += ["", CHECKS_HEAD] + [f"{i}. {c}" for i, c in enumerate(acceptance, 1)]
+        lines += ["", ANSWER_HOW, ANSWER_SHAPE]
     return "\n".join(lines) + "\n"
+
+
+# frame's own sentences; a helper's contract (agent/helper_contract.py, 3.6.0.37 P7) tells them too
+FILES_HEAD = "Files the task is about:"
+CHECKS_HEAD = "Checks your answer must meet:"
+ANSWER_HOW = "End your answer with one line of JSON that answers each check, in order, like this:"
+ANSWER_SHAPE = '{"acceptance": [{"n": 1, "met": "yes", "why": "one short line"}]}'
 
 
 def answers(text: str, checks: list) -> list:

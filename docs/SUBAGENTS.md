@@ -160,6 +160,26 @@ Halo 3.6.0.37. The same rule holds for every way a helper runs: in the foregroun
   one line in the terminal and in Studio's Session feed: `↳ helper <name>: 3 calls refused; Halo did not retry it`.
   Main's turn goes on. `/review`, a workflow step and a map chain read the helper's words without these lines.
 
+## A hand-off's contract: files, checks, a test, limits (3.6.0.37)
+
+An `Agent` call may carry five optional fields; a call with none of them runs exactly as before.
+
+- `files` (at most 50 paths) and `acceptance` (at most 10 checks): the helper is told them after its task, in the
+  words a hand-out to a local model uses, and is asked to end its answer with one JSON line answering each check.
+- `max_turns` (1 to 40) and `max_minutes` (1 to 60, never above `agents.max_minutes`): its limits, also told to it.
+- `test`: a command Halo runs in the helper's folder after it hands back. It is decided exactly as a Bash call of
+  that helper (its rules and mode, pack policies, PreToolUse and PermissionRequest hooks): an allow runs it through
+  the Bash tool, at most 120 seconds, PostToolUse fired; an ask or a deny does not run it, and no card is shown.
+
+Halo's record then says what Halo ran and what the helper itself answered (its words, never called checked):
+``· check: Halo ran `npm test` after the hand-back: exit 1 · its own answers: 1 yes, 1 no``, or
+``· check `npm test`: not checked (as this helper's Bash call it would ask)``. The command's exit code and last 12
+lines are kept in the helper's `agent-<id>.evidence.json` (`test_run`); its output never reaches main. A value of a
+wrong kind is left out with one line first in the result (`[Halo ran this helper without max_turns (not a whole
+number)]`) and the helper runs; a longer list is cut to its cap and a number outside its range is clamped.
+`count` children all take the fields; `batch` items do not; on a map chain only the first hop gets them. A local
+(lean) session's copy of the Agent tool does not have the fields.
+
 ## A helper and an MCP server's tools
 
 A helper may use every tool its parent may use when the helper starts, an MCP server's tools included, within its own

@@ -42,6 +42,12 @@ yourself.
   a file it wrote before the crash stays written; what it did after its last logged step is not known to it.
 - **"Refused" means the helper's tool calls that a rule, a mode or your answer denied.** Halo tells main to ask you,
   but it does not end main's turn; in a print-mode run or a workflow there is no one to ask, only the line.
+- **A local (lean) session's Agent tool has no contract fields** (`files`, `acceptance`, `test`, `max_turns`,
+  `max_minutes`): a small model given more fields may hand out less, and that is measured with `halo gym handout`
+  before they are turned on there.
+- **A hand-off's `test` is one command, at most 120 seconds, and it runs only when it is allowed.** Where the
+  helper's own Bash call would ask you, Halo does not run it and says "not checked"; no card is shown at hand-back. A
+  helper with no Bash tool gets no check either. The helper's answers to its `acceptance` checks are its own words.
 
 ## Workflows and their runs
 
