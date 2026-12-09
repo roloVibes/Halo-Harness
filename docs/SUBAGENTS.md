@@ -175,8 +175,8 @@ An `Agent` call may carry five optional fields; a call with none of them runs ex
 
 Halo's record then says what Halo ran and what the helper itself answered (its words, never called checked):
 ``· check: Halo ran `npm test` after the hand-back: exit 1 · its own answers: 1 yes, 1 no``, or
-``· check `npm test`: not checked (as this helper's Bash call it would ask)`` (or `(the helper was stopped)`).
-The command's exit code and last 12
+``· check `npm test`: not checked (as this helper's Bash call it would ask)`` (or `(the helper was stopped)`, or
+`(the command could not start: <why>)` when the Bash tool never launched it). The command's exit code and last 12
 lines are kept in the helper's `agent-<id>.evidence.json` (`test_run`); its output never reaches main. A value of a
 wrong kind is left out with one line first in the result (`[Halo ran this helper without max_turns (not a whole
 number)]`) and the helper runs; a longer list is cut to its cap and a number outside its range is clamped.

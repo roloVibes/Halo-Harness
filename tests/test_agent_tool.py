@@ -1059,6 +1059,51 @@ def test_a_contracts_test_is_not_decided_or_started_after_the_helper_was_stopped
 
 
 @test
+def test_a_contracts_test_whose_command_could_not_start_never_reads_halo_ran(ctx: Ctx):
+    """3.6.0.37 P7 (judge N2): the Bash tool failed before it launched the command (no shell found, a launch error,
+    an exception): the record line says "not checked (the command could not start: <why>)"; "Halo ran" only for a
+    command that was started (here: one that exited 1, one that was aborted while it ran)."""
+    from types import SimpleNamespace
+    from halo_harness.agent.helper_contract import run_check
+    from halo_harness.outcomes.handback_line import _check
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.tools import bash as bash_mod
+    from halo_harness.tools.base import ToolResult
+    fh = build_fake_home()
+    os.environ["BRIDGE_TEST_HOME"] = str(fh["home"])
+    no_shell = "No POSIX shell (bash) is available on this system to run Bash commands."
+
+    def child_with(result):
+        child = _check_child(PermissionEngine(mode="bypassPermissions", cwd=fh["proj"]), "", [], "", fh["proj"])
+        child.tool_registry = {"Bash": SimpleNamespace(run=result)}
+        return child
+    for name, result, want in (
+            ("no shell", lambda i, c: ToolResult(no_shell, is_error=True), f"the command could not start: {no_shell}"),
+            ("a launch error", lambda i, c: ToolResult("Error launching process: [Errno 2] x", is_error=True),
+             "the command could not start: Error launching process: [Errno 2] x"),
+            ("an exception", lambda i, c: (_ for _ in ()).throw(OSError("no such file")),
+             "the command could not start: OSError: no such file")):
+        rec = run_check(child_with(result), "npm test", agent_id="a1")
+        ctx.check(f"{name}: the record line, got {_check(rec)!r}",
+                  _check(rec) == f" · check `npm test`: not checked ({want})")
+    for name, said, err, want in (("exit 1", "1 failed\n[exit code 1]", False, "exit 1"),
+                                  ("aborted", "[command aborted]", True, "exit not known")):
+        rec = run_check(child_with(lambda i, c, s=said, e=err: ToolResult(s, is_error=e)), "npm test", agent_id="a1")
+        ctx.check(f"{name}: Halo ran it, got {_check(rec)!r}",
+                  _check(rec) == f" · check: Halo ran `npm test` after the hand-back: {want}")
+    real_git_bash = bash_mod.git_bash
+    bash_mod.git_bash = lambda: None
+    try:
+        child = _check_child(PermissionEngine(mode="bypassPermissions", cwd=fh["proj"]), "", [], "", fh["proj"])
+        child.tool_registry = {"Bash": bash_mod.BashTool()}
+        rec = run_check(child, "npm test", agent_id="a1")
+        ctx.check(f"the real Bash tool with no shell, got {_check(rec)!r}",
+                  _check(rec) == f" · check `npm test`: not checked (the command could not start: {no_shell})")
+    finally:
+        bash_mod.git_bash = real_git_bash
+
+
+@test
 def test_a_contracts_test_that_ran_past_its_time_never_reads_an_exit_code(ctx: Ctx):
     """3.6.0.37 P7: the Bash tool's timeout note is the last line of a check that ran past 120 s, so an `[exit code N]`
     its output printed before it is not read as the exit: the record says "exit not known (it ran past 120 s)"."""

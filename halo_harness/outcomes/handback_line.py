@@ -21,6 +21,7 @@ only where Halo's code ran it, and the helper's OWN answers to its checks (never
     ... · check: Halo ran `python -m pytest -q` after the hand-back: exit 1 · its own answers: 1 yes, 1 no]
     ... · check `npm test`: not checked (as this helper's Bash call it would ask)]
     ... · check `npm test`: not checked (the helper was stopped)]
+    ... · check `npm test`: not checked (the command could not start: No POSIX shell (bash) is available ...)]
 """
 
 from __future__ import annotations
@@ -74,6 +75,9 @@ def _check(run) -> str:
         return ""
     cmd = _cut(run.get("command"), CMD_CAP)
     decided = run.get("decided")
+    if decided == "allow" and run.get("started") is False:  # the Bash tool never launched it
+        why = _cut(run.get("tail"), WHY_CAP)
+        return f" · check `{cmd}`: not checked (the command could not start: {why})"
     if decided == "allow":
         code = run.get("exit")
         said = (f"exit {code}" if isinstance(code, int) else "exit not known"

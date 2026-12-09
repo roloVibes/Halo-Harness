@@ -39,6 +39,7 @@ LINE_CAP = 600
 TEST_SAYS = "When you hand back, Halo runs this command in your folder and reports its exit code: `{command}`"
 LIMITS_SAY = "Your limits: at most {what}."
 LEFT_OUT = "[Halo ran this helper without {fields}]"
+STARTED_NOTES = ("[command aborted]", "[command timed out")  # tools/bash.py's notes of a command it had started
 
 
 @dataclass
@@ -153,7 +154,8 @@ def of(tool_input) -> Contract:
 
 
 def _record(command: str) -> dict:
-    return {"command": command, "decided": "none", "why": "", "exit": None, "ran_past_s": None, "tail": ""}
+    return {"command": command, "decided": "none", "why": "", "exit": None, "ran_past_s": None, "tail": "",
+            "started": False}
 
 
 def run_check(child, command: str, *, agent_id: str) -> dict:
@@ -187,10 +189,13 @@ def run_check(child, command: str, *, agent_id: str) -> dict:
         tr = tool.run(tool_input, ctx)
     except Exception as e:
         log.debug("the contract's command could not run", exc_info=True)
-        rec["tail"] = f"(it could not start: {type(e).__name__}: {e})"[:H.CHECK_CHARS]
+        rec.update(started=False, tail=f"{type(e).__name__}: {e}"[:H.CHECK_CHARS])
         return rec
     text = tr.content if isinstance(tr.content, str) else str(tr.content)
     rec.update(exit=exit_of({"text": text, "done": True, "is_error": tr.is_error}), tail=tail_of(text))
+    # an error result without the Bash tool's note of a started command (aborted, timed out) and without an exit code
+    # is a command it never launched (no shell found, a launch error): "Halo ran" is never said of it
+    rec["started"] = (not tr.is_error or rec["exit"] is not None or any(n in text for n in STARTED_NOTES))
     if "[command timed out" in text:
         rec["ran_past_s"] = CHECK_TIMEOUT_MS // 1000
     try:
