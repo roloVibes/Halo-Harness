@@ -114,7 +114,11 @@ def render_log_lines(node: dict) -> list:
         return lines
     if ntype == "tool_result":
         ok = "error" if node.get("is_error") else "ok"
-        first = _blocks_to_text(node.get("content")).splitlines()
+        content = node.get("content")
+        if node.get("is_error"):  # 3.6.0.37 P13: the row shows the tool's words, not the line told to the model
+            from halo_harness.agent.error_class_line import untold
+            content = untold(content, node.get("error_class"))
+        first = _blocks_to_text(content).splitlines()
         return [f"  <- {node.get('tool', '?')} [{ok}] {(first[0] if first else '')[:200]}"]
     return []
 

@@ -58,7 +58,11 @@ def _from_nodes(nodes: list) -> "tuple[list, str]":
         elif kind == "tool_result":
             call = by_id.get(node.get("tool_use_id"))
             if call is not None:
-                call.update(text=_text(node.get("content")), is_error=bool(node.get("is_error")), done=True,
+                content = node.get("content")
+                if node.get("is_error"):  # 3.6.0.37 P13: the tool's words, not the line told to the model
+                    from halo_harness.agent.error_class_line import untold
+                    content = untold(content, node.get("error_class"))
+                call.update(text=_text(content), is_error=bool(node.get("is_error")), done=True,
                             result_ts=node.get("ts"))
     return out, final
 

@@ -353,6 +353,36 @@ def test_p13_the_model_is_told_a_failed_calls_class(ctx: Ctx):
 
 
 @test
+def test_p13_the_tasks_viewer_and_the_evidence_tail_show_the_tools_words(ctx: Ctx):
+    """3.6.0.37 P13-a (review F3): only the model and the log get the class line. The `/tasks` transcript viewer (one
+    row a result: its first line) and the evidence's text of a call (a command's tail) read the stored node: they show
+    the tool's own words, as the Feed's backlog does."""
+    from halo_harness.agent.error_class_line import told
+    from halo_harness.outcomes.evidence import tail_of
+    from halo_harness.outcomes.transcript import calls
+    from halo_harness.tui.dialogs.tasks import render_log_lines
+    words = "Found multiple matches of old_string (2); add context or set replace_all."
+    node = {"type": "tool_result", "tool": "Edit", "tool_use_id": "c1", "is_error": True,
+            "error_class": "multiple_matches", "content": told(words, "multiple_matches")}
+    ctx.check(f"the viewer's row shows the tool's first line, got {render_log_lines(node)!r}",
+              render_log_lines(node) == [f"  <- Edit [error] {words}"])
+    blocks = dict(node, content=told([{"type": "text", "text": words}], "multiple_matches"))
+    ctx.check(f"the same for a result made of blocks, got {render_log_lines(blocks)!r}",
+              render_log_lines(blocks) == [f"  <- Edit [error] {words}"])
+    ok = {"type": "tool_result", "tool": "Read", "is_error": False, "content": "[error class: timeout]\nx"}
+    ctx.check("a success's text is shown as stored", render_log_lines(ok) == ["  <- Read [ok] [error class: timeout]"])
+    out = "collected 3 items\nnot found: fixture db\n[command timed out after 120s]"
+    nodes = [{"type": "assistant", "content": [{"type": "tool_use", "id": "b1", "name": "Bash",
+                                                "input": {"command": "pytest -q"}}]},
+             {"type": "tool_result", "tool": "Bash", "tool_use_id": "b1", "is_error": True, "error_class": "timeout",
+              "content": told(out, "timeout")}]
+    got = calls(nodes)
+    text = got[0][0]["text"] if got and got[0] else None
+    ctx.check(f"the evidence's text of the call is the tool's words, got {text!r}", text == out)
+    ctx.check("the tail shows no class line", "error class" not in tail_of(text))
+
+
+@test
 def test_p13_halos_own_timeout_words_are_classed_before_not_found(ctx: Ctx):
     """3.6.0.37 P13-c: a command that ran out of time and whose output holds "not found" was classed not_found (the
     class is now told to the model); Halo's own timeout words are tested first. The told classes and the line are
