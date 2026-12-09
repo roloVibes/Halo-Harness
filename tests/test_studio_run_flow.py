@@ -93,8 +93,12 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
     print(f"  (P11, the held run: Watch it in Live pressed {h.get('watch')}, the tab after {h.get('tab')!r}; Live said the "
           f"words {h.get('live_words')}; boxes {h.get('box_now')}; rows with the words, shown or not {h.get('rows_seen')}; "
           f"the row {h.get('row')}; Go on {h.get('go_on')}; sent {h.get('pressed')}; ended {h.get('ended')})")
+    # R12: what the drawing held while the pointer still rested where Watch it in Live was pressed, then (the pointer
+    # off the drawing) what it drew. Said, never judged: a drawing that had main's box alone is held under the pointer.
+    print(f"  (P11, the held run: under the resting pointer {h.get('under_pointer')}; with the pointer off the drawing "
+          f"{h.get('drawn')})")
     if h.get("receipt") and not h.get("live_words"):
-        print(f"  (P11, the held run: what Agents showed: {str(h.get('live_text'))[:500]!r})")
+        print(f"  (P11, the held run: what Agents showed: {str(h.get('live_text'))!r})")
     ctx.check(f"the select, its words and choices, no step first, got {h.get('label')!r} {h.get('options')} {h.get('first')!r}",
               h.get("label") == "Wait for me before:" and h.get("options") == [["0", "no step"], ["2", "2 · Fix what matters"]]
               and h.get("first") == "0")
