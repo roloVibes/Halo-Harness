@@ -339,6 +339,38 @@ PICK = ("(() => { const s = document.querySelector('[data-testid=run-flow-hold]'
         " s.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()")
 
 
+TAB = "document.querySelector('[data-testid=agents]')?.dataset.view"  # the tab Agents shows (Agents.tsx `data-view`)
+
+
+def watch_it(c) -> tuple:
+    """Watch it in Live, pressed as a person presses it: in sight, itself under the pointer and holding still (the
+    receipt has only just been drawn in the form's room). -> (what each press met and whether Agents then showed
+    4 · Live, the tab at the end). A press that left the tab where it was is pressed once more, so the rest of the pass
+    is still seen; the test fails on a second press and prints both. (3.6.0.37's first run on a hosted Windows runner:
+    the pass's four waits ran out, 250 s, with nothing on Live, and nothing was said about the press.)"""
+    from tests.helpers.session_rig import wait_for
+    watch = q("[data-testid=run-flow-watch]")
+    rect = f"(() => {{ const r = {watch}?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; }})()"
+    presses: list = []
+    for _ in range(2):
+        if not c.js(f"!!{watch}"):
+            break
+        c.js(f"{watch}.scrollIntoView({{block: 'center', inline: 'center'}}); 1")
+
+        def still():
+            a = c.js(rect)
+            time.sleep(0.3)
+            return (a and a == c.js(rect) and (c.js(AT_PRESS.replace("GO", watch)) or {}).get("hit") == "itself") or None
+        held_still = bool(wait_for(still, 10, 0.2))
+        hit = (c.js(AT_PRESS.replace("GO", watch)) or {}).get("hit")
+        c.click_on(watch)
+        went = bool(wait_for(lambda: c.js(f"{TAB} === 'live'") or None, 15, 0.3))
+        presses.append({"still": held_still, "hit": hit, "went": went})
+        if went:
+            break
+    return presses, c.js(TAB)
+
+
 def held(c, rig) -> dict:
     """P11 (3.6.0.37): Workflows' Run it: "Wait for me before:" (no step, 2 · Fix what matters) picked to step 2 saves
     itself in the browser and is shown when the form opens again; Run sends hold_before 2; the run waits before step 2
@@ -369,7 +401,7 @@ def held(c, rig) -> dict:
     sid = SIDS.pop() if got.get("receipt") else ""
     if not sid:
         return HELD
-    c.click_on(q("[data-testid=run-flow-watch]"))
+    HELD["watch"], HELD["tab"] = watch_it(c)
     text = "(document.querySelector('[data-section=agents]:not([hidden])')?.innerText || '')"
     HELD["live_words"] = bool(wait_for(lambda: c.js(f"{text}.includes({HOLD_WORDS!r})") or None, 90, 0.5))
     HELD["live_text"] = c.js(f"{text}.slice(0, 900)")

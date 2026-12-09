@@ -88,6 +88,13 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
     hold_before 2; the run waits before step 2 (no receipt yet) and Agents -> 4 · Live says "waiting for you before
     step 2 (Fix what matters)"; the Resume beside its Stop reads Go on, and a press runs the step to the run's end."""
     h = _got(ctx).get("held") or {}
+    # What the pass saw, said before any check, so a failed check never hides the rest (3.6.0.37's first run on a hosted
+    # Windows runner said only "got []" for the box: nothing about the press on Watch it in Live, the tab or Live's text).
+    print(f"  (P11, the held run: Watch it in Live pressed {h.get('watch')}, the tab after {h.get('tab')!r}; Live said the "
+          f"words {h.get('live_words')}; boxes {h.get('box_now')}; rows with the words, shown or not {h.get('rows_seen')}; "
+          f"the row {h.get('row')}; Go on {h.get('go_on')}; sent {h.get('pressed')}; ended {h.get('ended')})")
+    if h.get("receipt") and not h.get("live_words"):
+        print(f"  (P11, the held run: what Agents showed: {str(h.get('live_text'))[:500]!r})")
     ctx.check(f"the select, its words and choices, no step first, got {h.get('label')!r} {h.get('options')} {h.get('first')!r}",
               h.get("label") == "Wait for me before:" and h.get("options") == [["0", "no step"], ["2", "2 · Fix what matters"]]
               and h.get("first") == "0")
@@ -95,6 +102,9 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
     _started(ctx, "Run it with a hold", h)
     ctx.check(f"shown again when the form opened, and sent: hold_before 2, got {h.get('reopened')!r} {h.get('sent')!r}",
               h.get("reopened") == "2" and h.get("sent") == 2)
+    w = h.get("watch") or []
+    ctx.check(f"Watch it in Live took one press, on the button itself, and Agents showed 4 · Live, got {w} {h.get('tab')!r}",
+              len(w) == 1 and w[0].get("went") is True and h.get("tab") == "live")
     ctx.check(f"C11-4: the run's box on the drawing says the waiting words, not paused, got {h.get('box_now')}",
               any(HOLD in str(x) for x in h.get("box_now") or []))
     ctx.check(f"the run waits: Live says the waiting words, no receipt yet, got {h.get('live_words')} "
