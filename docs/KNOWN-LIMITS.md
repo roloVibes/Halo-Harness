@@ -185,6 +185,8 @@ yourself.
   export, the session's record in Studio and a later resume's transcript: it is written to the log again, the way a
   compaction keeps its tail (the trace marks it "compaction (rewind)"). `/stats` counts the tool calls of the kept
   part again too (its cost and turns are counted once).
+- **`/stats` counts a conversation rewind as a compaction** (its marker in the log is a compaction's, trigger
+  `rewind`).
 - **`/rewind turn N` takes back the conversation, not the session's tool list or model**: a model switched or a
   deferred tool loaded since that prompt stays.
 - **What `/rewind` cannot put back to its content from before a change:** a file over 10 MB (its first edit; the
