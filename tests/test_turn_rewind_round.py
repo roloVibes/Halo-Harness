@@ -401,6 +401,38 @@ def test_a_helpers_step_carries_mains_turn(ctx: Ctx):
 
 
 @test
+def test_a_helpers_kept_events_hold_no_file_content(ctx: Ctx):
+    """3.6.0.37 (judge F-4): a helper's events are kept in a list until it ends; an Edit's event carried the file's
+    content from before it (up to 10 MB) in `shadow`, so every copy stayed alive that long, also in a session with no
+    recorder (print mode). The list now keeps each event without it; the event forwarded live (to the recorder)
+    still carries it."""
+    from types import SimpleNamespace
+    from halo_harness import events as ev, roles_fit
+    from halo_harness.agent.subagent import _run_child_to_completion
+    old = b"the content before the edit " * 1000
+
+    def turn(_prompt):
+        for i in range(3):
+            yield ev.Event("tool_result", {"id": f"e{i}", "ok": True}, turn=1, shadow={"before": {f"/w/f{i}": old}})
+        yield ev.Event("message_end", {}, turn=1)
+    child = SimpleNamespace(turn=turn)
+    live: list = []
+    real = roles_fit.first_events
+    roles_fit.first_events = lambda _child: None
+    try:
+        kept = _run_child_to_completion(child, "go", agent_id="helper01", parent_tool_use_id="t1", on_event=live.append)
+    finally:
+        roles_fit.first_events = real
+    ctx.check(f"the kept events hold no file content, got {[getattr(e, 'shadow', None) is None for e in kept]}",
+              len(kept) == 4 and all(getattr(e, "shadow", None) is None for e in kept))
+    ctx.check("the events forwarded live still carry it, for the recorder",
+              [((e.shadow or {}).get("before") or {}).get(f"/w/f{i}") for i, e in enumerate(live[:3])] == [old] * 3)
+    ctx.check("the kept events are the same events otherwise",
+              [(e.kind, e.data.get("id"), e.agent_id) for e in kept] == [(e.kind, e.data.get("id"), e.agent_id)
+                                                                         for e in live])
+
+
+@test
 def test_a_session_edit_carries_its_before_off_the_wire_and_rewinds(ctx: Ctx):
     """The whole path a terminal session takes: a real Session runs Edit on an existing file; the content from
     before the call travels on the tool_result event (never in its data, so never in a frame the control socket

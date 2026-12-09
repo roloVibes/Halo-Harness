@@ -1102,7 +1102,7 @@ def _run_child_to_completion(child, prompt_text: str, *, agent_id: str, parent_t
     from halo_harness.roles_fit import first_events  # 3.3.7.0 R3: fits beside main? evicts, the swap time; the pivot
     for ev in first_events(child) or ():
         tagged = _tag(ev, agent_id=agent_id, parent_tool_use_id=parent_tool_use_id)
-        out.append(tagged)
+        out.append(_kept(tagged))
         if on_event is not None:
             on_event(tagged)
     # Halo 3.3.5.0 R0: a child on another model than its parent's -- its first request fits that model
@@ -1116,10 +1116,20 @@ def _run_child_to_completion(child, prompt_text: str, *, agent_id: str, parent_t
             on_event(tagged)
     for ev in child.turn(prompt_text):
         tagged = _tag(ev, agent_id=agent_id, parent_tool_use_id=parent_tool_use_id)
-        out.append(tagged)
+        out.append(_kept(tagged))
         if on_event is not None:
             on_event(tagged)
     return out
+
+
+def _kept(ev):
+    """3.6.0.37 (judge F-4): the copy of an event a helper's list keeps until the helper ends: without `shadow` (an
+    Edit's file content from before it, up to 10 MB, for `/rewind`'s recorder, which gets the event forwarded live).
+    Kept lists are never the recorder's way (the loop and the Agent tool drop what `run_agent_call` returns)."""
+    if getattr(ev, "shadow", None) is None:
+        return ev
+    import dataclasses
+    return dataclasses.replace(ev, shadow=None)
 
 
 def _final_text_from_log(child) -> str:
@@ -1628,7 +1638,7 @@ def _run_agent_fanout(*, runtime: AgentRuntime, spec: AgentSpec, tool_id: str, t
 
     def _emit(ev) -> None:
         with events_lock:
-            all_events.append(ev)
+            all_events.append(_kept(ev))  # judge F-4: no file content kept until the fan-out ends
         if on_event is not None:
             on_event(ev)
 
