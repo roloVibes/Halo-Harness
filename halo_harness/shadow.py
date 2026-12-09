@@ -48,6 +48,11 @@ SHADOW_BEFORE_MAX_BYTES = 10 * 1024 * 1024
 NOT_KEPT_LINE = "  not kept (over 10 MB): {path}"
 _NOT_KEPT_PREFIX = "not kept: "  # a line of a before commit's message (the commit is the store's own, never listed)
 _BEFORE_TIMEOUT_S = 5.0  # git's own answer for a Bash command's tracked file; past it: no before, never a hang
+# 3.6.0.37 (judge F-2): ONE time budget for all of a Bash command's before-reads from git together; a file not read
+# within it has no before, and the step is still recorded at once
+BASH_BEFORE_BUDGET_S = 5.0
+# judge F-3: what git answers for a Git LFS file when it may not download it; such a text is never a "before"
+_LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 
 
 class _NotKept:
@@ -74,24 +79,62 @@ def read_before(path) -> "bytes | None | _NotKept":
     return p.read_bytes()
 
 
-def git_head_before(path) -> "bytes | _NotKept | None":
+def git_head_before(path, timeout: float = _BEFORE_TIMEOUT_S) -> "bytes | _NotKept | None":
     """3.6.0.37 P1 (Q4): a tracked file that was clean before a Bash command held what its commit holds; its bytes
     as git checks them out (`cat-file --filters`, so a CRLF checkout comes back CRLF). `NOT_KEPT` over the cap;
-    `None` on any error or after `_BEFORE_TIMEOUT_S` (no before: never a failed command, never a hang)."""
+    `None` on any error or past `timeout` (no before: never a failed command, never a hang).
+
+    Judge F-2/F-3: ONE git process, which never downloads (`GIT_LFS_SKIP_SMUDGE=1`) and never asks
+    (`GIT_TERMINAL_PROMPT=0`); at most the cap plus one byte is read (over it: `NOT_KEPT`); a Git LFS pointer is no
+    before (`None`: its text must never be written over the real file). The process is ended on every way out."""
+    if timeout is None or timeout <= 0:
+        return None
+    deadline = time.monotonic() + timeout
     p = Path(path)
-    spec = f"HEAD:./{p.name}"
+    env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
     try:
-        size = subprocess.run(["git", "-C", str(p.parent), "cat-file", "-s", spec], capture_output=True, text=True,
-                              timeout=_BEFORE_TIMEOUT_S)
-        if size.returncode != 0:
-            return None
-        if int(size.stdout.strip() or "0") > SHADOW_BEFORE_MAX_BYTES:
-            return NOT_KEPT
-        blob = subprocess.run(["git", "-C", str(p.parent), "cat-file", "--filters", spec], capture_output=True,
-                              timeout=_BEFORE_TIMEOUT_S)
+        proc = subprocess.Popen(["git", "-C", str(p.parent), "cat-file", "--filters", f"HEAD:./{p.name}"],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
-    return blob.stdout if blob.returncode == 0 else None
+    got: dict = {}
+
+    def _read() -> None:
+        try:
+            got["data"] = proc.stdout.read(SHADOW_BEFORE_MAX_BYTES + 1)
+        except (OSError, ValueError):
+            got["data"] = None
+    reader = threading.Thread(target=_read, name="shadow-before", daemon=True)
+    reader.start()
+    try:
+        reader.join(max(0.0, deadline - time.monotonic()))
+        data = None if reader.is_alive() else got.get("data")
+        if data is None:
+            return None
+        if len(data) > SHADOW_BEFORE_MAX_BYTES:
+            return NOT_KEPT
+        if proc.wait(timeout=max(0.1, deadline - time.monotonic())) != 0 or data.startswith(_LFS_POINTER):
+            return None
+        return data
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    finally:
+        _end_reader(proc, reader)
+
+
+def _end_reader(proc, reader) -> None:
+    """The before-read's git process ends here whatever happened (killed when still running), and its reader too."""
+    try:
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+    reader.join(5)
+    try:
+        proc.stdout.close()
+    except Exception:
+        pass
 
 # vibes/review.md finding 69: snapshots ran git on the TUI thread and raced
 # the Bash snapshot worker (two stores loading/appending the same index).

@@ -15,6 +15,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+_clock = time.monotonic  # the before-reads' budget runs on this clock (a test's stand-in clock replaces it)
 SHADOW_TOOLS = frozenset({"Write", "Edit", "NotebookEdit"})
 SHADOW_PATH_FIELD = {"Write": "file_path", "Edit": "file_path", "NotebookEdit": "notebook_path"}
 
@@ -132,8 +133,10 @@ def record_bash_step(controller, cwd, before: dict, turn=None, ts=None) -> None:
     """W5 (carried from W4a): `before`/`after` are `git_status_dirty_paths`'s own `{path: status_code}` dicts
     (untracked AND tracked-modified) -- a path present in `after` but not `before` is something THIS command made
     dirty. An untracked one did not exist (created: undo deletes it); a tracked one was clean before, so its
-    content before is its commit's (3.6.0.37 P1, Q4). Runs on the shadow worker."""
-    from halo_harness.shadow import git_head_before, git_status_dirty_paths, store_for_controller
+    content before is its commit's (3.6.0.37 P1, Q4). Runs on the shadow worker. Judge F-2: all of the command's
+    reads from git share ONE budget (`shadow.BASH_BEFORE_BUDGET_S`); a file not read within it has no before."""
+    from halo_harness import shadow
+    from halo_harness.shadow import git_status_dirty_paths, store_for_controller
     after = git_status_dirty_paths(cwd)
     if after is None:
         return
@@ -147,6 +150,7 @@ def record_bash_step(controller, cwd, before: dict, turn=None, ts=None) -> None:
         files = {}
         created = []
         kept_before = {}
+        deadline = _clock() + shadow.BASH_BEFORE_BUDGET_S
         for p in new_paths:
             content = read_for_shadow(Path(p))
             if content is None:
@@ -155,7 +159,8 @@ def record_bash_step(controller, cwd, before: dict, turn=None, ts=None) -> None:
             if after.get(p) == "??":
                 created.append(p)
                 continue
-            old = git_head_before(p)
+            left = deadline - _clock()
+            old = shadow.git_head_before(p, timeout=left) if left > 0 else None
             if old is not None:
                 kept_before[p] = old
         if files:

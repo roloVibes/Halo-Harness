@@ -191,6 +191,8 @@ yourself.
   confirming card names it); and of a Bash command's changes: a file that was already changed before the command,
   a file the command deleted or renamed, a file git ignores, and every change made outside a git repo. A file the
   command made is deleted again, and a tracked file that was clean before it comes back as its last commit holds it.
+  Git is asked for those files within one 5-second budget per command; a file past it, and a Git LFS file (Halo
+  never downloads one for this), has no content from before the command.
 
 ## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
 
