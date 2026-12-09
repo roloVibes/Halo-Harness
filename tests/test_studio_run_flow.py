@@ -97,8 +97,8 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
     ctx.check(f"the run waits: Live says the waiting words, no receipt yet, got {h.get('live_words')} "
               f"{h.get('no_receipt_while_waiting')} {str(h.get('live_text'))[:400]!r}",
               h.get("live_words") is True and h.get("no_receipt_while_waiting") is True)
-    ctx.check(f"Go on beside Stop, pressed: the run went on to its end, got {h.get('go_on')} {h.get('ended')}",
-              h.get("go_on") is True and h.get("ended") is True)
+    ctx.check(f"Go on beside Stop, pressed: the run went on to its end, got {h.get('go_on')} {h.get('ended')} "
+              f"{h.get('go_where')!r} {h.get('pressed')} {h.get('log_tail')!r}", h.get("go_on") is True and h.get("ended") is True)
 
 
 @test
@@ -130,10 +130,11 @@ def test_every_other_view_that_shows_it_runs_it_the_same_way(ctx: Ctx):
 def test_each_session_runs_it_by_name_and_ends_with_studio(ctx: Ctx):
     got = _got(ctx)
     sids, receipts = got.get("sids") or [], got.get("receipts") or {}
+    held = got.get("held") or {}  # P11: its own session, read by its own pass
     ctx.check(f"one session per Run (six views, then the one after Make this tab yours), got {len(sids)}", len(sids) == 7)
     ctx.check(f"each session's record holds the receipt, got {receipts}", receipts and all(receipts.values()))
     ctx.check(f"Studio's stop ended them, none survives, got {got.get('ended')} {got.get('survivors')}",
-              got.get("ended") == len(sids) and got.get("survivors") == [])
+              got.get("ended") == len(sids) + (1 if held.get("receipt") else 0) and got.get("survivors") == [])  # P11: + the held run's
     ctx.check(f"no page error, got {got.get('page_errors')}", got.get("page_errors") == [])
 
 

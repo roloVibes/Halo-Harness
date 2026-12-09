@@ -381,8 +381,11 @@ def held(c, rig) -> dict:
     HELD["go_on"] = bool(wait_for(lambda: c.js(f"!!{go}") or None, 30, 0.3))
     if HELD["go_on"]:
         c.js(f"{go}.scrollIntoView({{block: 'center'}}); 1")
+        HELD["go_where"] = c.js(f"{go}.outerHTML.slice(0, 200)")
         c.click_on(go)
+        HELD["pressed"] = wait_for(lambda: c.js("(window.__w || []).filter((w) => w.includes('/command') || w.includes('agents')).slice(-3)") or None, 15, 0.3)
     HELD["ended"] = bool(wait_for(lambda: f"{done} · ran to its end" in log() or None, 120, 0.5))
+    HELD["log_tail"] = log()[-700:] if not HELD["ended"] else ""
     c.js(f"localStorage.removeItem('halo.run.hold.{FLOW}'); 1")  # back to no step, as he would: the later passes run at once
     return HELD
 
