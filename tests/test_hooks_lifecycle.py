@@ -1175,6 +1175,25 @@ def test_p15_a_cmd_or_bat_program_never_lets_cmd_exe_read_an_argument(ctx: Ctx):
               got == ["ok", "&", "mkdir", "PWNED2"] and not (d / "PWNED2").exists() and res.exit_code == 0)
 
 
+@test
+def test_p15_a_long_path_is_cut_in_its_middle_and_the_format_note_keeps_its_sentence(ctx: Ctx):
+    """judge F5: a path over about 200 characters cut the note at FORMAT_NOTE_CAP inside "Read it again before you
+    edit it."; the path is cut in its middle instead, and the sentence stays whole."""
+    from halo_harness import ready_hooks as R
+    path = "/work/" + "/".join(f"folder{i:03d}" for i in range(40)) + "/the_edited_file.py"
+    path = path[len(path) - 400:]
+    note = R.format_note(path)
+    ctx.check(f"held to {R.FORMAT_NOTE_CAP}, got {len(note)}", len(note) <= R.FORMAT_NOTE_CAP)
+    ctx.check(f"the sentence stays whole, got {note[-80:]!r}", note.startswith("Halo ran the format command on ")
+              and note.endswith("; the file changed. Read it again before you edit it."))
+    shown = note[len("Halo ran the format command on "):-len("; the file changed. Read it again before you edit it.")]
+    ctx.check(f"the path is cut in its middle to {R.FORMAT_PATH_CAP} characters, its head and its file name kept, "
+              f"got {shown!r}", len(shown) == R.FORMAT_PATH_CAP and "…" in shown and shown.startswith(path[:40])
+              and shown.endswith("/the_edited_file.py"))
+    short = "/w/a.py"
+    ctx.check("a short path is whole", R.format_note(short) == R.FORMAT_NOTE.format(path=short))
+
+
 def _p15_stand_in_program(folder: Path, code: int) -> Path:
     """A program named `halofmt` that leaves `<itself>.ran` behind and exits `code` (built-ins only: no PATH)."""
     if os.name == "nt":

@@ -284,8 +284,19 @@ def tests_text(cmd: str, code: int, output: str) -> str:
     return TESTS_TEXT.format(cmd=shown, code=code, tail=_tail(output, room))[:TESTS_REASON_CAP]
 
 
+# The path's share of FORMAT_NOTE_CAP: a longer path is cut in its middle so the sentence always stays whole (F5).
+FORMAT_PATH_CAP = FORMAT_NOTE_CAP - len(FORMAT_NOTE.format(path=""))
+
+
+def _middle_cut(text: str, cap: int) -> str:
+    if len(text) <= cap:
+        return text
+    head = (cap - 1) // 2
+    return text[:head] + "…" + text[len(text) - (cap - 1 - head):]
+
+
 def format_note(path: str) -> str:
-    return FORMAT_NOTE.format(path=path)[:FORMAT_NOTE_CAP]
+    return FORMAT_NOTE.format(path=_middle_cut(path, FORMAT_PATH_CAP))
 
 
 def _digest(path: Path) -> Optional[str]:
