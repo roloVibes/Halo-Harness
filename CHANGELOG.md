@@ -183,10 +183,19 @@ On docs/KNOWN-LIMITS.md, in short:
 
 What was not run:
 
-- Linux: <to be filled by the coordinator>
-- Not run on macOS. Windows: each change's own test modules, not the whole suite. Studio's changes were driven in
-  headless Chrome in WSL, on test rigs only. No real model was called, no real formatter or test suite was run by a
-  ready-made hook, and no person has used these changes in a real terminal or browser.
+- Linux: not on a hosted runner before the push (the hosted run follows it). The whole suite ran in WSL on the build
+  machine, on this version's code: bridge 102 of 102 and terminal 253 of 253 passed; of the other 9,080 tests 8,738
+  passed, 332 were skipped and 10 failed. Nine of the ten fail the same way there on 3.6.0.36's code: six of Studio's
+  copy tests and three that expect a browser in a default place (that box has one only through `HALO_CHROME`). The
+  tenth, an older test of the notice for a measurement that was cut off, fails when it runs in the ten minutes before
+  midnight (it ran at 23:56); run again, it passed.
+- Of the tests skipped there, 249 need node, which that WSL has not. The 28 modules that hold 227 of them ran on
+  Windows (415 tests, all passed); the other 22, in five modules that drive a browser or open windows, ran on
+  neither. The two tests that build the wheel were skipped there (no setuptools) and passed on Windows; two tests of
+  the update's pip lock were skipped for the same reason and ran on neither.
+- Not run on macOS. Windows: each change's own test modules and the ones named above, not the whole suite. Studio's
+  changes were driven in headless Chrome in WSL, on test rigs only. No real model was called, no real formatter or
+  test suite was run by a ready-made hook, and no person has used these changes in a real terminal or browser.
 
 ## [3.6.0.36] - 2026-12-02
 
