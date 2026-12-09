@@ -367,6 +367,9 @@ def held(c, rig) -> dict:
     text = "(document.querySelector('[data-section=agents]:not([hidden])')?.innerText || '')"
     HELD["live_words"] = bool(wait_for(lambda: c.js(f"{text}.includes({HOLD_WORDS!r})") or None, 90, 0.5))
     HELD["live_text"] = c.js(f"{text}.slice(0, 900)")
+    # C11-4: the run's box on the drawing (a group member's NOW line, map/GroupMember.tsx) says the waiting words too
+    box = "[...document.querySelectorAll('[data-section=agents]:not([hidden]) [data-testid=map-member-now]')].map((e) => e.textContent)"
+    HELD["box_now"] = wait_for(lambda: [x for x in c.js(box) if HOLD_WORDS in x] or None, 20, 0.3) or c.js(box)
 
     def log() -> str:
         found = list((rig.state / "sessions").rglob(f"{sid}.jsonl"))

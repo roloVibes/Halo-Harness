@@ -32,6 +32,7 @@ LINE = re.compile(r"^Starts a new session in \S.* that runs this workflow's step
                   r"Cost and time depend on the models its steps use\.$")
 RECEIPT = re.compile(r"^Started: session [0-9a-f]{32}\.$")
 VIEWS = ("flows", "goal", "map", "manager", "section", "palette")
+HOLD = "waiting for you before step 2 (Fix what matters)"  # P11: the held run's words (crew/runner_hold.py)
 
 
 def _got(ctx: Ctx) -> dict:
@@ -94,6 +95,8 @@ def test_a_hold_before_step_2_is_picked_kept_and_waits_on_its_row_until_go_on(ct
     _started(ctx, "Run it with a hold", h)
     ctx.check(f"shown again when the form opened, and sent: hold_before 2, got {h.get('reopened')!r} {h.get('sent')!r}",
               h.get("reopened") == "2" and h.get("sent") == 2)
+    ctx.check(f"C11-4: the run's box on the drawing says the waiting words, not paused, got {h.get('box_now')}",
+              any(HOLD in str(x) for x in h.get("box_now") or []))
     ctx.check(f"the run waits: Live says the waiting words, no receipt yet, got {h.get('live_words')} "
               f"{h.get('no_receipt_while_waiting')} {str(h.get('live_text'))[:400]!r}",
               h.get("live_words") is True and h.get("no_receipt_while_waiting") is True)
