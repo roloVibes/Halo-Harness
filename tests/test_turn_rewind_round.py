@@ -623,6 +623,29 @@ def test_rewind_turn_goes_back_to_before_the_prompt_and_logs_its_node(ctx: Ctx):
               REWIND_CONVERSATION_FROM_STUDIO in text and "[1] Restore   [2] Cancel" in text)
 
 
+@test
+def test_a_prompt_from_before_a_resume_is_cut_with_its_hook_context(ctx: Ctx):
+    """3.6.0.37 P12b: Studio names a turn by its prompt's log seq. A prompt of this run is its table row (with its
+    turn); one from before a resume is cut at the prompt, taking back what a UserPromptSubmit hook added just before
+    it, as the table's cut does; a steer, a notice and a node that is no prompt are not prompts."""
+    from types import SimpleNamespace
+    from halo_harness.agent import conversation_rewind as cr
+    nodes = [{"seq": 0, "type": "system"}, {"seq": 1, "type": "user", "content": [{"type": "text", "text": "one"}], "ts": 5},
+             {"seq": 2, "type": "assistant", "content": []},
+             {"seq": 3, "type": "snapshot", "kind": "hook_context", "content": []},
+             {"seq": 4, "type": "user", "content": [{"type": "text", "text": "\n two\nmore"}], "ts": 9},
+             {"seq": 5, "type": "user", "kind": "steer", "content": [{"type": "text", "text": "steer"}]}]
+    session = SimpleNamespace(log=SimpleNamespace(nodes=lambda: list(nodes)), _rewind_turns={})
+    ctx.check("the hook's context goes back with its prompt",
+              cr.entry_for_prompt(session, 4) == {"cut": 3, "prompt": 4, "ts": 9, "line": "two", "turn": None})
+    ctx.check("a prompt with nothing before it is cut at itself", cr.entry_for_prompt(session, 1)["cut"] == 1)
+    ctx.check("a steer, an assistant node, an unknown seq and junk are no prompt",
+              [cr.entry_for_prompt(session, s) for s in (5, 2, 99, "x", None)] == [None] * 5)
+    session._rewind_turns[7] = {"cut": 3, "prompt": 4, "ts": 9, "line": "two"}
+    ctx.check("a prompt of this run is its table row, with its turn",
+              cr.entry_for_prompt(session, 4) == {"cut": 3, "prompt": 4, "ts": 9, "line": "two", "turn": 7})
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

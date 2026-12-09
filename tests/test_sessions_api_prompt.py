@@ -363,6 +363,19 @@ def test_rewind_from_studio_previews_then_takes_files_and_conversation_back(ctx:
         ctx.check(f"files only: the file turn 1 made is gone, got {notes.exists()}", not notes.exists())
         ctx.check("files only: the conversation stays (one rewind node more)", len(session.log.nodes()) == n_nodes + 1
                   and cr.entry(session, 1) is not None)
+        session._rewind_turns.clear()  # as after a resume: turn 1 is no turn of this run; its prompt is still in the log
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s1, "preview": True})
+        pv = (body or {}).get("result") or {}
+        ctx.check(f"a prompt from before a resume: no turn, its line, the conversation can go back, got {pv}",
+                  pv.get("refused") == "" and pv.get("turn") is None and pv.get("line") == "PROMPT-first"
+                  and (pv.get("conversation") or {}).get("ok") is True)
+        status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s1, "what": "conversation"})
+        res = (body or {}).get("result") or {}
+        ctx.check(f"conversation only: its line names an earlier turn, got {res}", res.get("state") == "done"
+                  and res.get("line") == cr.done_line(None, "PROMPT-first", None))
+        ctx.check("the conversation is what it was before the first prompt",
+                  derive_request(session.log)[1] == derive_request(session.log, upto=s1)[1])
+        ctx.check("its rewind node names the prompt", session.log.nodes()[-1].get("step_id") == f"prompt-{s1}-start")
         status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": 1, "preview": True})
         pv = (body or {}).get("result") or {}
         ctx.check(f"a seq that is no prompt: refused with one line, got {pv}", pv.get("refused") == cr.LINE_NO_PROMPT)

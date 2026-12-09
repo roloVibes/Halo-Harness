@@ -77,12 +77,18 @@ def entry_for_prompt(session, seq) -> Optional[dict]:
     for turn, row in (getattr(session, "_rewind_turns", None) or {}).items():
         if row.get("prompt") == seq:
             return {**row, "turn": turn}
-    node = next((n for n in session.log.nodes() if n.get("seq") == seq), None)
+    nodes = session.log.nodes()
+    at = next((i for i, n in enumerate(nodes) if n.get("seq") == seq), None)
+    node = nodes[at] if at is not None else None
     if not isinstance(node, dict) or node.get("type") != "user" or node.get("kind"):
         return None
+    cut = seq  # what a UserPromptSubmit hook added just before the prompt goes back with it (as `note_turn`'s cut)
+    while at > 0 and nodes[at - 1].get("type") == "snapshot" and nodes[at - 1].get("kind") == "hook_context":
+        at -= 1
+        cut = int(nodes[at].get("seq", cut))
     text = "\n".join(b.get("text", "") for b in node.get("content") or []
                      if isinstance(b, dict) and b.get("type") == "text")
-    return {"cut": seq, "prompt": seq, "ts": node.get("ts"), "line": first_line(text), "turn": None}
+    return {"cut": cut, "prompt": seq, "ts": node.get("ts"), "line": first_line(text), "turn": None}
 
 
 def live_refusal(session, *, held: bool = False) -> str:
