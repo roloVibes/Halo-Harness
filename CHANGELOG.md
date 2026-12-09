@@ -8,6 +8,181 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.37] - unreleased
+
+Four faults put right and eleven additions, from an audit of 3.6.0.36 against an article on harness engineering.
+
+Going back: `halo update --to v3.6.0.36` goes back. This version stores things 3.6.0.36 did not, and 3.6.0.36 reads or
+ignores each. Shown against 3.6.0.36's own code: an optional `"before"` on a step line of `/rewind`'s
+`shadow-index.jsonl` and the extra commits it names; a conversation taken back, in compaction's own stored form (a
+`compacted` node with trigger `rewind` and the kept part written again as its tail); three new snapshot kinds,
+`scoped_rule`, `skills` and `todos`, and the corrected Skills sentence in a new session's system text (sent as user
+text there); a first line `[error class: <class>]` in a failed tool result; the five contract fields in a logged Agent
+call (run without them there); two new keys, `test_run` and `own_answers`, in a helper's `agent-<id>.evidence.json`
+(dropped on reading); `repeat.by` in a workflow file you copied (run as the old self-check); `ok: null` in the tests
+row of an Orchestra `report.json` (in 3.6.0.36's Studio page too); `permissions.ask` entries the permission card
+writes to `<project>/.claude/settings.local.json` (a key 3.6.0.36 obeys); the settings keys `agents.max_minutes`,
+`turn.format_after_edit`, `turn.tests_before_stop` and `turn.ready_hooks_folder` in `~/.halo/config.json`, written
+only when you set one (read by nothing there). Read in 3.6.0.36's code, not run: Halo's lines as text in a helper's
+hand-back; new step values of a `rewind` node (printed as text); a `map_step` frame with state `waiting` (drawn as
+"next"). In the browser only: Run it's last "Wait for me before:" pick.
+
+After going back, what differs: in Studio's Feed backlog of a session that ran on 3.6.0.37 a failed call's row starts
+with its `[error class: ...]` line; a held run is not possible (`--hold-before` is an unknown argument; a 3.6.0.37
+Studio left running across the update starts a held run without the hold); a rewound session's trace, export and
+resumed transcript show the kept part twice, under a "compaction (rewind)" row; old hand-backs keep Halo's lines as
+text; a first edit cannot be put back; helpers have no time limit and no retry; the ready-made hooks and
+settings.json's `fallbackModel` are off, and the saved ask rules keep asking; a copied workflow with `repeat.by` has
+the step's last agent answer its own check; an Orchestra report written here says "tests pass" on its second line
+beside the not-checked row.
+
+### Fixed
+
+- **`/rewind` and `/undo` put back what a file held before its first edit (P1).** Since `/rewind` came in 0.3.0 Halo
+  kept a file's content only after each edit, so the first edit of a file could never be taken back: a rewind to the
+  start of the first turn, or `/undo` of the first step, left it in place. Halo now keeps what each file held just
+  before an edit. A file a step made is deleted; a tracked file that was clean before a Bash command comes back as its
+  last commit holds it. A file over 10 MB has no copy from before its first edit; the card says
+  `not kept (over 10 MB): <path>`. The handbook said `/rewind` also restored the conversation; no released version did
+  (docs/CORRECTIONS.md).
+- **A rule with `paths:` reaches the model (P2).** `docs/CONFIG.md` has said since 0.7.0 that a `.claude/rules/*.md`
+  rule with `paths:` is given when a matching file is first touched. Nothing called the lookup: such a rule was held
+  back and never given in any released version. Now it is given when a successful Read, Edit, Write or NotebookEdit
+  first touches a matching file or a Glob returns one; again after a compaction, `/clear` or a conversation rewind.
+  The model gets one user-role block a rule: `## <rule path>`, the line `(a rule for files matching <globs>; given
+  because you touched <path>)` (five globs at most, then `and <N> more`) and the rule's text, cut at 8,000 characters;
+  at most 3 rules and 24,000 characters in one step. A local (lean) session gets the same, as it gets CLAUDE.md. A
+  helper that skips CLAUDE.md (Explore, Plan) and a `--bare` session get none.
+- **Main is given its list of skills (P3).** Main's system text has said since 0.3.0 that skills are "listed when any
+  are configured"; nothing listed them. At a new session, after `/clear` and after a compaction main now gets `The
+  following skills are available for use with the Skill tool:` and one line a skill, `- <name>: <the first sentence of
+  its description>`, sorted: at most 40 lines of 150 characters (6,104 characters at most; past 40, `- and <N> more:
+  the Skill tool finds any skill by its name.`). Never a helper or `--bare`. A local (lean) main is sent nothing new:
+  its copy leaves the list out. The sentence's direction is corrected: "reachable as a `/name` slash command and, when
+  not marked disable-model-invocation, through the Skill tool too".
+- **`fallbackModel` in settings.json is read (P4).** It was merged and read by nothing since 0.3.0 (`docs/CONFIG.md`
+  has named it since 0.7.0); only `--fallback-model` worked. A session started in the terminal, with `halo -p` or from
+  Studio now switches to it when its retries in a turn are used up, and says so in one line. One model, a comma list
+  or a JSON list; the flag wins. Helpers and workflow steps do not take it.
+- **`/undo` twice goes back two steps, and `/redo` works** (the second `/undo` restored the same step again). **A
+  helper's Bash command in its own worktree no longer lets a later rewind delete your untracked files** in main's
+  folder, and a helper's edits are filed under main's turn.
+- **A rewind writes only what it undoes.** `/rewind`, `/undo` and `/redo` put back or delete only the files of the
+  steps they undo; every other file stays as it is on disk, your own edits included. Before, a rewind to turn 2 also
+  put back a file Halo edited in turn 1 and you edited by hand since, while its card named only turn 2's files. The
+  card lists exactly what the rewind writes or deletes.
+- **A helper that crashes ends properly.** Main read `Sub-agent dispatch failed: ...`, nothing was recorded, the
+  terminal's card kept ticking and a background helper's crash was never told. Its record, its outcomes row
+  ("failed"), its end and its meta are now written; main gets the marked result, and a background crash a notice.
+- **Orchestra no longer runs a repo's test without a hook's rewrite.** When a PermissionRequest hook allowed the test
+  command with a rewritten one (a sandbox wrapper, say), the original ran without it. Now neither runs, and the
+  failing line says a hook rewrote it and the rewrite is not run unseen.
+
+### Added
+
+- **A helper's hand-back carries Halo's own record (P5).** The first line main reads inside `<task_result>` is Halo's,
+  from what it recorded of the helper's calls: ``[Halo's record: tests: `python -m pytest -q` exit 0, 12 passed ·
+  written: src/a.py, b.py (+40 -3)]`` (the last three test runs with the counts the command printed, the first three
+  files written with the lines git counted, or "not known"). At most 600 characters; a fan-out result stays within
+  30,000. The terminal's "sub-agent finished" note shows it, and Studio's sheet on the map under Last said. A local
+  model gets the same line.
+- **A time limit and one retry for helpers (P6).** Settings -> Agents and roles -> Helper time limit
+  (`agents.max_minutes`, default 60 minutes, 0: none). Past it a helper makes no more model or tool calls. A helper
+  that crashed or ran out of time is resumed once with its transcript and `Halo: your run ended (<why>). Continue the
+  task and hand back your result.`; main reads first `[Halo retried this helper once: its first run crashed (<Type:
+  msg>)]` or one of three other forms (600 characters at most). Not after the turn limit, a stop or refused calls. For
+  refused calls main reads `[N calls of this helper were refused: Bash (<command>), ... Halo did not retry it. Ask the
+  person what to do before you try this again.]` (three calls named), and you see `↳ helper worker: 2 calls refused;
+  Halo did not retry it` in the terminal and Session's Feed.
+- **Optional contract fields on a hand-off (P7).** The Agent tool takes `files` (50 paths of 500 characters),
+  `acceptance` (10 checks of 300), `test` (one command of at most 2,000 characters), `max_turns` (1 to 40) and
+  `max_minutes` (1 to 60, never above the helper time limit). The helper is told them after its task, as a hand-out to
+  a local model is. `test` runs in the helper's folder after its last run, decided as that helper's own Bash call:
+  allowed, it runs (120 s at most) and main reads ``check: Halo ran `<command>` after the hand-back: exit 1 · its own
+  answers: 1 yes, 1 no`` in the record; else `not checked (as this helper's Bash call it would ask)`, `(the helper was
+  stopped)` or `(the command could not start: ...)`. A cloud main's Agent tool grows by the five fields (607
+  characters); a local (lean) session's Agent tool has none of them, byte for byte as in 3.6.0.36 (`halo gym handout`
+  was not run for them).
+- **The todo list comes back after a compaction (P9).** While any item is open, the model gets after the files-read
+  list `Your todo list (your last TodoWrite call; send the whole list when you change it):` and one `[x]`, `[~]` or
+  `[ ]` line an item: at most 30 items of 200 characters (6,250 characters at most). The list is the session's, or
+  after a resume the last TodoWrite call that did not fail; `/clear` drops it, and after a conversation rewind it is
+  the list of the kept messages. A local (lean) session gets the same.
+- **A hold before one workflow step (P11).** Studio's Run it has "Wait for me before:" where the run is confirmed
+  (steps 2 to n; the pick is kept for that workflow in this browser). In the terminal `halo workflows run <name>
+  "<task>" --hold-before 2` asks `Step 2 (<name>) waits for you. Go on? [y/N]`; anything but y ends the run as
+  `stopped while waiting before step 2 (<name>)`; with no terminal the run does not start. The hold is for that run
+  only, never in the file. While it waits nothing is spent; in Studio the run's row, its box on the map, the Feed and
+  the attention list say `waiting for you before step 2 (<name>)`, and the button beside Stop reads Go on. Nothing
+  about it is sent to a model.
+- **`/rewind` takes the conversation back too, and works from Studio (P12).** `/rewind turn N` of a turn of this run
+  asks `[1] Files and conversation   [2] Cancel   [3] Files only   [4] Conversation only`; the conversation half takes
+  back that prompt and all after it, and says `↩ Back to the start of turn N -- restored <k> file(s), deleted <d>,
+  conversation now ends before "<first line>".`. It waits for a running turn or helper. In Studio, Session -> Prompt:
+  a prompt's row has Rewind to here, a dialog that lists what it would put back or delete, the picks Files and
+  conversation, Files only, Conversation only, and Rewind; also for a prompt from before a resume, in a terminal
+  session or one Studio started. A session Studio started now records its edits for `/rewind`. The next request is,
+  byte for byte, the one sent before that prompt; nothing new is sent.
+- **"Always ask" from the terminal's permission card (P14).** A card with a suggested rule has a fifth answer on a
+  line of its own, `[5] Yes, but always ask`: this call is allowed once, and each rule of the suggestion is learned as
+  an ask rule and written to `permissions.ask` of `<project>/.claude/settings.local.json`. The line after reads `✓
+  allowed once, always ask <call>`, the hint `1-5 answers the request above`; Studio's Feed shows "Answered in the
+  terminal: Allow once, always ask". Nothing new is sent to a model.
+- **Two ready-made hooks, off by default (P15).** Settings -> Steer and turn: Format after an edit
+  (`turn.format_after_edit`), Tests before a stop (`turn.tests_before_stop`) and Folder of the two commands
+  (`turn.ready_hooks_folder`), all empty, read at the next session; also `halo config set`. Each is one program run
+  without a shell in the session's folder, found in PATH's folders only. The formatter runs after each successful edit
+  with the file's path last; when the file changed the model reads on that edit's result `Halo ran the format command
+  on <path>; the file changed. Read it again before you edit it.` (300 characters at most). The tests run when main
+  wants to end its turn; a non-zero exit sends back ``Halo ran the test command before your turn could end: `<cmd>`
+  exited <n>. Its last lines:``, those lines and `Fix what fails, then end your turn.` (1,800 characters at most), at
+  most 2 times in one turn; then the turn ends with ``tests before a stop: `<cmd>` exited <n>, still failing after 2
+  tries``. A time-out (600 s) or a start failure reads `not checked`. A local (lean) session gets the same two texts.
+
+### Changed
+
+- **A check's "no" goes back to the builder (P8).** A repeating step's check can be answered by another agent:
+  `repeat: {until: ..., max: ..., by: <agent>}`, or "checked by" in Studio's Repeat row; the drawn step says ",
+  checked by <agent>". From round 2 the step's agents get `What <agent> said when it answered the check:` and its
+  answer (1,200 characters at most); another agent asked is also told to say what is wrong and where in ten lines. In
+  `test-first` and `bug-fix` the coder's step is now checked by the tester, at most 3 times. The run still reads
+  `verified: self-reported`: the tester's yes is an agent's assessment. Copies of those presets made before this
+  version keep their old steps.
+- **Orchestra says "not checked" when a goal has no test command (P10).** The check "Tests pass on the finished
+  branch" read PASS with the note "no test command"; Halo ran nothing. It now has no mark and reads `not checked: the
+  goal has no test command`, in `halo orchestra report`, the run's events and Studio's Report and Test pages. A goal
+  with a test command reads as before.
+- **The model is told a failed call's class (P13).** A failed result the model reads now starts with `[error class:
+  <class>]`, one of `read_before_edit`, `multiple_matches`, `not_found`, `timeout`, `mcp_error` (31 characters at
+  most). Never on a success, on `other`, on a call Halo rejected itself, on an error a hook made or on a command you
+  stopped. The terminal's card, `/tasks`, Studio's Feed, stream-json and hooks keep the tool's own words. A local
+  (lean) session gets the same. A command that ran out of time and printed "not found" is now `timeout`.
+
+### Known limits
+
+On docs/KNOWN-LIMITS.md, in short:
+
+- `/rewind`: the model and tool list are not taken back. The kept part shows twice in the trace, export, Studio's
+  record and a resumed transcript; `/stats` counts a conversation rewind as a compaction. Studio cannot rewind a `-p`
+  run, a Claude Code session, a single step, `/undo` or `/redo`. Not put back: a file over 10 MB; of a Bash command, a
+  file changed before it, deleted or renamed by it, ignored by git, outside a git repo, past the 5-second budget, or
+  in Git LFS.
+- Helpers: the record lists test runs and files written only, with the counts a command printed. The time limit is
+  checked between steps. A retried helper may do some work twice. Main's turn is not ended for refused calls.
+- A held run waits with no time limit; in Git Bash's own window without winpty a `--hold-before` run does not start. A
+  check's answer is an agent's, whoever gives it. Not used: the fallback model an agent's More box saves; a CLAUDE.md
+  in a folder below the start folder.
+- Ready-made hooks: one program, no shell; on Windows an argument with `%`, `!`, `"` or a line break is not given to a
+  `.cmd` or `.bat` program; one folder; a model can change the commands as it can change a hook today; project files
+  the command loads run after a model edited them; no lock.
+
+What was not run:
+
+- Linux: <to be filled by the coordinator>
+- Not run on macOS. Windows: each change's own test modules, not the whole suite. Studio's changes were driven in
+  headless Chrome in WSL, on test rigs only. No real model was called, no real formatter or test suite was run by a
+  ready-made hook, and no person has used these changes in a real terminal or browser.
+
 ## [3.6.0.36] - 2026-12-02
 
 Eleven points from the owner's own use of 3.6.0.35. Nothing new is stored by this version: 3.6.0.35 reads everything
