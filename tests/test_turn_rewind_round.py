@@ -85,13 +85,13 @@ def test_rewind_to_turn_start_restores_previous_state(ctx: Ctx):
               str(new_file) in (result.get("deleted") or []))
 
 
-def _edit(store, path: Path, new: str, *, label: str, turn=None):
+def _edit(store, path: Path, new: str, *, label: str, turn=None, ts=None):
     """One Write/Edit step in the order a session makes it: the loop reads the file's bytes BEFORE the call
     (`read_before`), the tool writes the real disk, the recorder records the AFTER content with that before."""
     from halo_harness.shadow import read_before
     before = read_before(path)
     path.write_text(new, encoding="utf-8")
-    return store.record_step({str(path): new}, label=label, turn=turn, before={str(path): before})
+    return store.record_step({str(path): new}, label=label, turn=turn, before={str(path): before}, ts=ts)
 
 
 @test
@@ -169,26 +169,25 @@ def test_a_change_made_outside_halo_between_edits_is_the_before(ctx: Ctx):
 
 def _hand_edit_scenario(prefix: str, *, legacy: bool = False):
     """The judge's F-1 order: Halo edits a.txt in turn 1, the person edits a.txt by hand, turn 2 edits b.txt.
-    `legacy`: the steps are recorded as 3.6.0.36 recorded them (no before)."""
+    `legacy`: the steps are recorded as 3.6.0.36 recorded them (no before). The steps carry their own times (one
+    second either side of turn 2's prompt), so no clock step of the machine can reorder them."""
     import time
+    t2 = time.time()
     tmp = Path(tempfile.mkdtemp(prefix=prefix))
     store = _store(tmp)
     a = _work(tmp, "a.txt", "a0")
     b = _work(tmp, "b.txt", "b0")
     if legacy:
         a.write_text("a1", encoding="utf-8")
-        store.record_step({str(a): "a1"}, label="Edit(a) t1", turn=1)
+        store.record_step({str(a): "a1"}, label="Edit(a) t1", turn=1, ts=t2 - 1)
     else:
-        _edit(store, a, "a1", label="Edit(a) t1", turn=1)
+        _edit(store, a, "a1", label="Edit(a) t1", turn=1, ts=t2 - 1)
     a.write_text("a-by-hand", encoding="utf-8")
-    time.sleep(0.05)
-    t2 = time.time()
-    time.sleep(0.05)
     if legacy:
         b.write_text("b1", encoding="utf-8")
-        store.record_step({str(b): "b1"}, label="Edit(b) t2", turn=2)
+        store.record_step({str(b): "b1"}, label="Edit(b) t2", turn=2, ts=t2 + 1)
     else:
-        _edit(store, b, "b1", label="Edit(b) t2", turn=2)
+        _edit(store, b, "b1", label="Edit(b) t2", turn=2, ts=t2 + 1)
     return tmp, store, a, b, t2
 
 
