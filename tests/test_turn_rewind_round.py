@@ -167,6 +167,112 @@ def test_a_change_made_outside_halo_between_edits_is_the_before(ctx: Ctx):
               a.read_text(encoding="utf-8") == "his own edit")
 
 
+def _hand_edit_scenario(prefix: str, *, legacy: bool = False):
+    """The judge's F-1 order: Halo edits a.txt in turn 1, the person edits a.txt by hand, turn 2 edits b.txt.
+    `legacy`: the steps are recorded as 3.6.0.36 recorded them (no before)."""
+    import time
+    tmp = Path(tempfile.mkdtemp(prefix=prefix))
+    store = _store(tmp)
+    a = _work(tmp, "a.txt", "a0")
+    b = _work(tmp, "b.txt", "b0")
+    if legacy:
+        a.write_text("a1", encoding="utf-8")
+        store.record_step({str(a): "a1"}, label="Edit(a) t1", turn=1)
+    else:
+        _edit(store, a, "a1", label="Edit(a) t1", turn=1)
+    a.write_text("a-by-hand", encoding="utf-8")
+    time.sleep(0.05)
+    t2 = time.time()
+    time.sleep(0.05)
+    if legacy:
+        b.write_text("b1", encoding="utf-8")
+        store.record_step({str(b): "b1"}, label="Edit(b) t2", turn=2)
+    else:
+        _edit(store, b, "b1", label="Edit(b) t2", turn=2)
+    return tmp, store, a, b, t2
+
+
+def _text(p: Path) -> str:
+    return p.read_text(encoding="utf-8")
+
+
+@test
+def test_a_rewind_writes_only_the_paths_of_the_steps_it_undoes(ctx: Ctx):
+    """3.6.0.37 (judge F-1): a rewind to a turn's start, to a prompt's time, to a step, and an undo write ONLY the
+    paths of the steps they undo; a file no undone step touched keeps the person's own edit, even when the shadow
+    holds an older copy of it. The preview lists exactly those paths."""
+    _tmp, store, a, b, t2 = _hand_edit_scenario("tc-only-turn-")
+    pv = store.preview("turn-2-start")
+    res = store.rewind_to_turn_start(2)
+    ctx.check(f"turn start: b.txt back, a.txt keeps the hand edit, got {_text(a)!r} {_text(b)!r}",
+              (_text(a), _text(b)) == ("a-by-hand", "b0"))
+    ctx.check(f"turn start: wrote b.txt only, as previewed, got {res['files']} / {pv}",
+              res["files"] == [str(b)] and pv["files"] == [str(b)] and res["deleted"] == [] == pv["created"])
+    _tmp, store, a, b, t2 = _hand_edit_scenario("tc-only-since-")
+    pv = store.since(t2)
+    res = store.rewind_since(t2)
+    ctx.check(f"since a prompt: b.txt only, as previewed, got {_text(a)!r} {res['files']} / {pv['files']}",
+              _text(a) == "a-by-hand" and res["files"] == [str(b)] == pv["files"])
+    _tmp, store, a, b, t2 = _hand_edit_scenario("tc-only-step-")
+    first = store.steps[0]["id"]
+    pv = store.preview(first)
+    res = store.rewind_to(first)
+    ctx.check(f"to a step: b.txt only, as previewed, got {_text(a)!r} {_text(b)!r} {res['files']} / {pv['files']}",
+              (_text(a), _text(b)) == ("a-by-hand", "b0") and res["files"] == [str(b)] == pv["files"])
+    _tmp, store, a, b, t2 = _hand_edit_scenario("tc-only-undo-")
+    store.undo()
+    ctx.check(f"undo: b.txt only, got {_text(a)!r} {_text(b)!r}", (_text(a), _text(b)) == ("a-by-hand", "b0"))
+    b.write_text("b-by-hand", encoding="utf-8")
+    pv = store.preview("session-start")
+    store.undo()
+    ctx.check(f"the second undo puts a.txt back and leaves b.txt (an undo it did not make), got {_text(a)!r} "
+              f"{_text(b)!r} / {pv['files']}", (_text(a), _text(b)) == ("a0", "b-by-hand") and pv["files"] == [str(a)])
+    a.write_text("a-by-hand-again", encoding="utf-8")
+    store.redo()
+    ctx.check(f"redo writes only the step it re-applies, got {_text(a)!r} {_text(b)!r}",
+              (_text(a), _text(b)) == ("a1", "b-by-hand"))
+    store.redo()
+    ctx.check(f"and the next redo only b.txt, got {_text(a)!r} {_text(b)!r}", (_text(a), _text(b)) == ("a1", "b1"))
+    _tmp, store, a, b, t2 = _hand_edit_scenario("tc-only-legacy-", legacy=True)
+    res = store.rewind_to_turn_start(2)
+    ctx.check(f"steps of 3.6.0.36 (no before): a.txt is never touched, b.txt as today (not kept: left), got "
+              f"{_text(a)!r} {_text(b)!r} {res['files']}", (_text(a), _text(b)) == ("a-by-hand", "b1")
+              and res["files"] == [])
+
+
+@test
+def test_the_terminals_rewind_turn_and_its_card_name_only_what_it_writes(ctx: Ctx):
+    """3.6.0.37 (judge F-1) through the terminal's `/rewind turn N` (Controller.rewind_turn_preview, then
+    rewind_turn), for a turn of this run and one from before a resume, and the card of a step rewind / an undo."""
+    from types import SimpleNamespace
+    from halo_harness.controller import Controller
+    from halo_harness.tui.slash import _with_not_kept
+    for in_table in (True, False):
+        tmp, _store_, a, b, t2 = _hand_edit_scenario(f"tc-only-ctl{int(in_table)}-")
+        c = object.__new__(Controller)
+        c.shadow_dir = tmp / "shadow"
+        c.session = SimpleNamespace(log=SimpleNamespace(append_rewind=lambda **kw: None),
+                                    _rewind_turns={2: {"cut": 9, "prompt": 10, "ts": t2, "line": "second"}}
+                                    if in_table else {})
+        step = c.rewind_turn_preview(2)
+        c.rewind_turn(2)
+        ctx.check(f"/rewind turn 2 ({'this run' if in_table else 'before a resume'}): its card lists b.txt only and "
+                  f"a.txt keeps the hand edit, got {step and step['files']} {_text(a)!r} {_text(b)!r}",
+                  step is not None and step["files"] == [str(b)] and (_text(a), _text(b)) == ("a-by-hand", "b0"))
+    tmp, _store_, a, b, t2 = _hand_edit_scenario("tc-only-card-")
+    c = object.__new__(Controller)
+    c.shadow_dir = tmp / "shadow"
+    c.session = SimpleNamespace(log=SimpleNamespace(append_rewind=lambda **kw: None), _rewind_turns={})
+    app = SimpleNamespace(controller=c)
+    undo_card = _with_not_kept(app, c.rewind_preview_undo())
+    ctx.check(f"the /undo card lists the file the undo writes (b.txt), got {undo_card.get('files')}",
+              undo_card.get("files") == [str(b)])
+    first = c.shadow_steps()[0]
+    step_card = _with_not_kept(app, first)
+    ctx.check(f"the card of a step rewind lists b.txt only, got {step_card.get('files')}",
+              step_card.get("files") == [str(b)])
+
+
 @test
 def test_a_file_over_the_cap_has_no_before_and_the_card_says_so(ctx: Ctx):
     import halo_harness.shadow as shadow

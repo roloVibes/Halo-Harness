@@ -163,7 +163,10 @@ taken back: rewinding to the start of the first turn, or undoing the first
 step, puts each file back to what it held before Halo changed it, and a
 file first changed in a later turn goes back to what it held before that
 turn. A file a step created is deleted. A tracked file that was clean
-before a Bash command comes back as its last commit holds it.
+before a Bash command comes back as its last commit holds it. A rewind,
+`/undo` or `/redo` writes or deletes only the files of the steps it undoes
+(or re-applies), the ones its card lists; any other file is left as it is
+on disk, your own edits included.
 
 `/rewind turn N` goes back to the start of turn N. For a turn of this run
 its card asks `[1] Files and conversation   [2] Cancel   [3] Files only

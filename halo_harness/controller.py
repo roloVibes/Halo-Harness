@@ -1687,8 +1687,7 @@ class Controller:
         offers files and conversation), its files are every step recorded since its prompt. Otherwise the turn's
         shadow checkpoint, `conversation: False` (today's card, files only). None when neither exists."""
         from halo_harness.agent.conversation_rewind import entry
-        from halo_harness.shadow import store_for_controller
-        store = store_for_controller(self)
+        store = self._shadow_store()  # judge F-1: the cursor the rewind itself will use
         ent = entry(self.session, turn)
         step_id = f"turn-{turn}-start"
         if ent is not None:
@@ -1701,12 +1700,12 @@ class Controller:
         cp = {c["turn"]: c for c in (store.turn_checkpoints() if store is not None else [])}.get(turn)
         if cp is None:
             return None
-        step = {"id": step_id, "label": f"start of turn {turn}", "files": cp["files"], "created": cp["created"],
-                "detail": f"{cp['steps']} step(s) this turn; rewinds {len(cp['files'])} file(s)",
+        plan = store.preview(step_id)  # judge F-1: exactly what the rewind writes or deletes
+        step = {"id": step_id, "label": f"start of turn {turn}", "files": plan["files"], "created": plan["created"],
+                "detail": f"{cp['steps']} step(s) this turn; rewinds {len(plan['files'])} file(s)",
                 "conversation": False}
-        not_kept = store.not_kept_for(step_id)
-        if not_kept:
-            step["not_kept"] = not_kept
+        if plan["not_kept"]:
+            step["not_kept"] = plan["not_kept"]
         return step
 
     def rewind_held(self) -> bool:
@@ -1768,9 +1767,14 @@ class Controller:
     def rewind_not_kept(self, step_id: str) -> list:
         """3.6.0.37 P1: the files a rewind to `step_id` (a step, `session-start`, `turn-<N>-start`) cannot put
         back to their content from before their first edit (over the cap) -- one line each on the card."""
-        from halo_harness.shadow import store_for_controller
-        store = store_for_controller(self)
+        store = self._shadow_store()
         return store.not_kept_for(step_id) if store is not None else []
+
+    def rewind_paths(self, step_id: str) -> Optional[dict]:
+        """3.6.0.37 (judge F-1): what a rewind, undo or redo to `step_id` writes or deletes, with this controller's
+        cursor: `{files, created, not_kept}` (`ShadowStore.preview`); the card lists exactly these files."""
+        store = self._shadow_store()
+        return store.preview(step_id) if store is not None else None
 
     def rewind_preview_undo(self) -> Optional[dict]:
         store = self._shadow_store()

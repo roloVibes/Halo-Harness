@@ -41,7 +41,7 @@ def read_for_shadow(path: "Path"):
     captured, before `ShadowStore` even got a chance to store it right.
     Read as text only when the raw bytes actually ARE valid UTF-8 with no
     NUL byte; otherwise the raw `bytes` are kept, for `ShadowStore.
-    record_step`/`_restore_commit` to write back with `write_bytes`. `None`
+    record_step`/`_apply` to write back with `write_bytes`. `None`
     (skip this file) only when it can't be read as a file at all."""
     try:
         raw = path.read_bytes()

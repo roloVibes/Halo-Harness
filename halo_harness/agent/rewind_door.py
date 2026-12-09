@@ -46,8 +46,8 @@ class _NoSteps:
     def since(self, ts) -> dict:
         return {"files": [], "created": [], "not_kept": []}
 
-    def not_kept_for(self, step_id: str) -> list:
-        return []
+    def preview(self, step_id: str) -> dict:
+        return {"files": [], "created": [], "not_kept": []}
 
 
 def _store(controller):
@@ -57,7 +57,8 @@ def _store(controller):
         where = store_dir_for_controller(controller)
         if where is not None and not (where / "shadow").is_dir():
             return _NoSteps()  # preview writes nothing, under the session's state folder too
-        return store_for_controller(controller)
+        kept = getattr(controller, "_shadow_store", None)  # judge F-1: the cursor the rewind itself will use
+        return kept() if callable(kept) else store_for_controller(controller)
     except Exception:  # a log with no folder (no store): the files half is "not available"
         return None
 
@@ -74,14 +75,11 @@ def _files(store, since: Optional[dict]) -> dict:
 
 
 def _step_since(store, step_id: str) -> Optional[dict]:
+    """judge F-1: exactly the files a rewind to that step writes or deletes (`ShadowStore.preview`)."""
     steps = list(getattr(store, "steps", None) or [])
-    i = next((k for k, s in enumerate(steps) if s.get("id") == step_id), None)
-    if i is None:
+    if not any(s.get("id") == step_id for s in steps):
         return None
-    later = steps[i + 1:]
-    return {"files": sorted({p for s in later for p in s.get("files") or []}),
-            "created": sorted({p for s in later for p in s.get("created") or []}),
-            "not_kept": store.not_kept_for(step_id)}
+    return store.preview(step_id)
 
 
 def preview(controller, prompt_seq=None, step_id: str = "") -> dict:

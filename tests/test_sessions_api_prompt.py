@@ -256,13 +256,15 @@ def _rw_scenario(rig):
         msgs = (body or {}).get("messages") or []
         asked = [i for i, m in enumerate(msgs) if m.get("role") == "user" and "PROMPT-" in json.dumps(m)]
         last = asked[-1] if asked else 0
-        word = "second" if "PROMPT-second" in json.dumps(msgs[last]) else "first"
+        said = json.dumps(msgs[last])
+        word = "second" if "PROMPT-second" in said else ("third" if "PROMPT-third" in said else "first")
         start = [{"choices": [{"index": 0, "delta": {"role": "assistant"}}]}]
         if any(m.get("role") == "tool" for m in msgs[last:]):
             _finish(handler, start + [{"choices": [{"index": 0, "delta": {"content": f"{word} done"}}]},
                                       {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}])
             return
         writes = [(str(rig.cwd / "made.txt"), "one\n")] if word == "first" else \
+            [(str(rig.cwd / "other.txt"), "other\n")] if word == "third" else \
             [(str(rig.cwd / "made.txt"), "two\n"), (str(rig.cwd / "new.txt"), "made\n")]
         calls = [{"index": i, "id": f"call_{word}_{i}", "type": "function", "function": {
             "name": "Write", "arguments": json.dumps({"file_path": p, "content": c})}} for i, (p, c) in enumerate(writes)]
@@ -379,6 +381,37 @@ def test_rewind_from_studio_previews_then_takes_files_and_conversation_back(ctx:
         status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": 1, "preview": True})
         pv = (body or {}).get("result") or {}
         ctx.check(f"a seq that is no prompt: refused with one line, got {pv}", pv.get("refused") == cr.LINE_NO_PROMPT)
+
+
+@test
+def test_a_rewind_from_studio_leaves_a_file_no_undone_step_touched(ctx: Ctx):
+    """3.6.0.37 (judge F-1) through Studio's door: Halo writes made.txt in turn 1, the person edits it by hand, turn 2
+    makes other.txt. The preview of a rewind to turn 2's prompt lists other.txt only, and the rewind deletes it and
+    leaves the person's made.txt as it is (it used to write turn 1's content back over it)."""
+    from halo_harness.agent import conversation_rewind as cr
+    from halo_harness.shadow import drain_jobs
+    with SessionRig() as rig:
+        session, controller, act = _rw_live(rig)
+        sid = act.session_id
+        made, other = rig.cwd / "made.txt", rig.cwd / "other.txt"
+        _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": "PROMPT-first"})
+        ctx.check("turn 1 ran", wait_for(lambda: session.turn_count == 1 and not session.busy, 20))
+        wait_for(lambda: drain_jobs(10.0) and len(controller.shadow_steps()) == 1, 10)
+        made.write_text("by hand\n")
+        _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "submit", "text": "PROMPT-third"})
+        ctx.check("turn 2 ran", wait_for(lambda: session.turn_count == 2 and not session.busy, 20))
+        wait_for(lambda: drain_jobs(10.0) and len(controller.shadow_steps()) == 2, 10)
+        s2 = (_prompt_seqs(session) + [None, None])[1]
+        _status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s2, "preview": True})
+        files = ((body or {}).get("result") or {}).get("files") or {}
+        ctx.check(f"preview: other.txt to delete, nothing to put back, got {files}",
+                  files.get("restore") == [] and files.get("delete") == [str(other)])
+        _status, body = _req(rig, "POST", f"sessions/{sid}/command", {"cmd": "rewind", "prompt_seq": s2, "what": "files"})
+        res = (body or {}).get("result") or {}
+        ctx.check(f"the rewind's line names what it did, got {res}", res.get("state") == "done" and res.get("line") ==
+                  cr.done_line(2, "PROMPT-third", {"files": [], "deleted": [str(other)]}, conversation=False))
+        ctx.check(f"other.txt is gone and made.txt keeps the hand edit, got {made.read_text()!r} {other.exists()}",
+                  made.read_text() == "by hand\n" and not other.exists())
 
 
 @test

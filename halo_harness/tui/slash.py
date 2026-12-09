@@ -1520,7 +1520,16 @@ async def _show_turn_rewind_confirmation(app, step: dict, turn_no: int) -> None:
 
 
 def _with_not_kept(app, step: dict) -> dict:
-    """3.6.0.37 P1 (Q3): the card's step plus the files this rewind cannot put back (over the cap); a copy."""
+    """3.6.0.37 P1 (Q3): the card's step plus the files this rewind cannot put back (over the cap); a copy. Judge
+    F-1: its files are exactly those the rewind, undo or redo writes or deletes (`Controller.rewind_paths`)."""
+    paths_fn = getattr(app.controller, "rewind_paths", None)
+    try:
+        plan = paths_fn(step.get("id") or "") if callable(paths_fn) else None
+    except Exception:
+        plan = None
+    if isinstance(plan, dict):
+        step = {**step, "files": plan.get("files") or [], "created": plan.get("created") or []}
+        return {**step, "not_kept": plan["not_kept"]} if plan.get("not_kept") else step
     fn = getattr(app.controller, "rewind_not_kept", None)
     try:
         not_kept = fn(step.get("id") or "") if callable(fn) else []

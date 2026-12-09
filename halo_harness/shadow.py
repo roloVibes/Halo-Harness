@@ -5,10 +5,9 @@ of every file it touched into a real, isolated git repository under
 `~/.halo/sessions/<slug>/<session_id>/shadow/` (mirroring OpenCode's
 own snapshot mechanism and Claude Code's `file-history`), keyed as one git
 commit per step. `/rewind <step>` (aliases `/undo` steps back, `/redo`
-steps forward) restores the REAL working tree to that step: every file ever
-tracked is checked out from that step's commit and written back to its real
-location -- a full "restore the working tree to a step", not a per-file
-diff/patch.
+steps forward) restores the REAL working tree to that step. 3.6.0.37 (judge
+F-1): only the files of the steps a rewind undoes (or a redo re-applies) are
+written or deleted; a file no such step touched is left as it is on disk.
 
 A real absolute path (Windows drive letters included) is "mangled" into a
 safe, collision-free relative path inside the shadow repo (`_mangle`/
@@ -209,7 +208,7 @@ class ShadowStore:
         """finding 8 (W6a): binary-safe sibling of `_git` above, for
         `git show` alone -- `_git`'s own `text=True, errors="replace"`
         mangles any blob that isn't valid UTF-8 (a binary file a Bash
-        command created/modified), so `_restore_commit` below reads the
+        command created/modified), so `_apply` below reads the
         raw bytes through this instead and writes them back verbatim."""
         return subprocess.run(self._cmd(*args), capture_output=True)
 
@@ -361,7 +360,7 @@ class ShadowStore:
                 # every bare "\n" to "\r\n" on the way out, same as
                 # `read_text` translates "\r\n" back to "\n" on the way
                 # in. A caller that captured raw bytes untranslated (this
-                # module's own `_restore_commit`/`record_step` callers in
+                # module's own `_apply`/`record_step` callers in
                 # tui/dispatch.py read real files with `read_bytes()`, not
                 # `read_text()`, precisely so a binary file round-trips
                 # byte-exact) hands a STRING here that may already
@@ -465,7 +464,7 @@ class ShadowStore:
         first = self._turn_first_index(turn)
         if first is None:
             return None
-        restored, deleted = self._rewind_before(first)
+        restored, deleted = self._apply(first - 1)
         if first > 0:
             return {"step": self.steps[first - 1], "files": restored, "deleted": deleted}
         # 3.6.0.37 P1: the session's own start -- every file back to what it held before its first edit (when
@@ -483,9 +482,7 @@ class ShadowStore:
         i = self._index_since(ts)
         if i is None:
             return {"files": [], "created": [], "not_kept": []}
-        return {"files": sorted({p for s in self.steps[i:] for p in s.get("files") or []}),
-                "created": sorted({p for s in self.steps[i:] for p in s.get("created") or []}),
-                "not_kept": self._not_kept_from(i)}
+        return self._summary(i - 1)
 
     @_locked
     def rewind_since(self, ts) -> dict:
@@ -495,7 +492,7 @@ class ShadowStore:
         i = self._index_since(ts)
         if i is None:
             return {"step": None, "files": [], "deleted": []}
-        restored, deleted = self._rewind_before(i)
+        restored, deleted = self._apply(i - 1)
         return {"step": self.steps[i - 1] if i > 0 else self._start_step(), "files": restored, "deleted": deleted}
 
     def _turn_first_index(self, turn: int) -> "Optional[int]":
@@ -505,72 +502,65 @@ class ShadowStore:
             return None
         return next((i for i, s in enumerate(self.steps) if s.get("id") == cp["first"]), None)
 
-    def _rewind_before(self, index: int) -> "tuple[list, list]":
-        """3.6.0.37 P1: the tree as it was just BEFORE `steps[index]` ran: that step's own before commit (or the
-        step before it), then every file first touched at or after it back to its earliest before."""
-        step = self.steps[index]
-        base = step.get("before") or (self.steps[index - 1]["hash"] if index > 0 else None)
-        out = self._restore_range(base, index)
-        self.cursor = index - 1
-        return out
-
-    def _restore_range(self, base: "Optional[str]", start: int) -> "tuple[list, list]":
-        """Restore commit `base` (None: nothing), then each file of `steps[start:]` that commit does not hold, by
-        the step where it first appears: deleted when that step created it, else written back from that step's
-        before commit when it holds the file (not kept otherwise: left as it is)."""
-        restored = self._restore_commit(base) if base else []
-        restored_set = {str(Path(p)) for p in restored}
-        deleted: "list[str]" = []
-        seen: "set[str]" = set()
-        for step in self.steps[start:]:
-            created = set(step.get("created") or [])
-            for real_path in step.get("files") or []:
-                key = str(Path(real_path))
-                if key in restored_set or key in seen:
-                    continue  # also written at/before the target -- never delete
-                seen.add(key)
-                try:
-                    if real_path in created:
-                        p = Path(real_path)
-                        if p.is_file():
-                            p.unlink()
-                            deleted.append(real_path)
-                        continue
-                    if step.get("before"):
-                        shown = self._git_bytes("show", f"{step['before']}:{_mangle(Path(real_path))}")
-                        if shown.returncode == 0:
-                            Path(real_path).parent.mkdir(parents=True, exist_ok=True)
-                            Path(real_path).write_bytes(shown.stdout)
-                            restored.append(real_path)
-                except OSError:
-                    continue
-        return restored, deleted
-
-    def not_kept_for(self, step_id: str) -> "list[str]":
-        """3.6.0.37 P1 (Q3): the files a rewind to `step_id` would need to put back to their content from before
-        their first edit, where that content was over the cap. `step_id`: a step's id (the tree after it),
-        `session-start`, or `turn-<N>-start`. One git call, only when such a step exists."""
+    def _target_of(self, step_id: str) -> "Optional[int]":
+        """The index a rewind to `step_id` leaves the cursor at: the step's own index (the tree after it), -1 for
+        `session-start`, the step before turn N's first one for `turn-<N>-start`; None when there is no such point."""
         if step_id == "session-start":
-            start = 0
-        elif step_id.startswith("turn-") and step_id.endswith("-start") and step_id[5:-6].isdigit():
-            start = self._turn_first_index(int(step_id[5:-6]))
-        else:
-            step = self._find(step_id)
-            start = None if step is None else self.steps.index(step) + 1
-        return [] if start is None else self._not_kept_from(start)
+            return -1 if self.steps else None
+        if step_id.startswith("turn-") and step_id.endswith("-start") and step_id[5:-6].isdigit():
+            first = self._turn_first_index(int(step_id[5:-6]))
+            return None if first is None else first - 1
+        step = self._find(step_id)
+        return None if step is None else self.steps.index(step)
 
-    def _not_kept_from(self, start: int) -> "list[str]":
-        held = {str(Path(p)) for s in self.steps[:start] for p in s.get("files") or []}
-        first_at: "dict[str, list]" = {}
-        for step in self.steps[start:]:
-            for p in step.get("files") or []:
-                if str(Path(p)) not in held:
-                    held.add(str(Path(p)))
-                    if step.get("before"):
-                        first_at.setdefault(step["before"], []).append(p)
-        if not first_at:
+    def _held(self, specs: "set[tuple[str, str]]") -> "set[tuple[str, str]]":
+        """Which `(commit, mangled path)` pairs the shadow holds a file for: one `git cat-file --batch-check`."""
+        specs = sorted(s for s in specs if "\n" not in s[1])
+        if not specs:
+            return set()
+        got = subprocess.run(self._cmd("cat-file", "--batch-check"), capture_output=True,
+                             input="".join(f"{c}:{rel}\n" for c, rel in specs).encode("utf-8"))
+        lines = (got.stdout or b"").decode("utf-8", errors="replace").split("\n")
+        return {spec for spec, line in zip(specs, lines) if len(line.split(" ")) == 3 and line.split(" ")[1] == "blob"}
+
+    def _plan(self, target: int) -> "tuple[dict, list, list]":
+        """3.6.0.37 (judge F-1): what moving the cursor to `target` writes, and NOTHING else. Back: the paths of the
+        steps it undoes (after `target`, up to the cursor), each to what it held before the FIRST of them that touched
+        it (a file that step created is deleted). Forward (redo): the paths of the steps it re-applies, as `target`
+        left them. A path no such step touched is never written, even when the shadow holds an older copy of it.
+        Returns ({path: commit to write it from}, [paths to delete], [paths not kept: over the cap])."""
+        lo, hi = sorted((target, self.cursor))
+        firsts: "dict[str, tuple[str, int]]" = {}
+        for k in range(lo + 1, hi + 1):
+            for p in self.steps[k].get("files") or []:
+                firsts.setdefault(str(Path(p)), (p, k))
+        if target > self.cursor:
+            return {p: self.steps[target]["hash"] for p, _k in firsts.values()}, [], []
+
+        def source(k: int) -> "Optional[str]":
+            # a step of 3.6.0.36 (no before) or one whose before was what the shadow held: the step before it
+            return self.steps[k].get("before") or (self.steps[k - 1]["hash"] if k > 0 else None)
+
+        held = self._held({(source(k), _mangle(Path(p))) for p, k in firsts.values() if source(k)})
+        writes: "dict[str, str]" = {}
+        deletes: "list[str]" = []
+        left: "dict[str, list]" = {}
+        for p, k in firsts.values():
+            src = source(k)
+            if src and (src, _mangle(Path(p))) in held:
+                writes[p] = src
+            elif p in (self.steps[k].get("created") or []):
+                if Path(p).is_file():
+                    deletes.append(p)
+            elif self.steps[k].get("before"):
+                left.setdefault(self.steps[k]["before"], []).append(p)
+        return writes, deletes, self._over_cap(left)
+
+    def _over_cap(self, left: "dict[str, list]") -> "list[str]":
+        """Of the paths a rewind leaves as they are, those its before commit names as over the cap (one git call)."""
+        if not left:
             return []
-        shown = self._git("show", "-s", "--format=%H%x00%B%x01", *first_at)
+        shown = self._git("show", "-s", "--format=%H%x00%B%x01", *left)
         out: "list[str]" = []
         for record in (shown.stdout or "").split("\x01"):
             commit, _, body = record.strip().partition("\x00")
@@ -580,39 +570,51 @@ class ShadowStore:
                         path = json.loads(line[len(_NOT_KEPT_PREFIX):])
                     except ValueError:
                         continue
-                    if path in first_at.get(commit, ()):
+                    if path in left.get(commit, ()):
                         out.append(path)
         return out
 
-    def _restore_commit(self, commit_hash: str) -> "list[str]":
-        """Checks out EVERY file tracked as of `commit_hash` back to its
-        real location. Returns the list of real paths written.
+    def _summary(self, target: int) -> dict:
+        """What `_apply(target)` would write: `{files: every path written or deleted, created: the deleted ones,
+        not_kept: [...]}`; nothing written."""
+        writes, deletes, over = self._plan(target)
+        return {"files": sorted(set(writes) | set(deletes)), "created": sorted(deletes), "not_kept": over}
 
-        finding 8 (W6a): reads the blob through `_git_bytes` and writes it
-        back with `write_bytes`, unconditionally -- always byte-exact
-        (a real text file round-trips through bytes perfectly too), so a
-        binary file a `record_step` call stored (see its own finding-8
-        comment above) is never mangled by a text decode on the way back
-        out."""
-        # -z: NUL-separated, never C-quoted, so a path with non-ASCII bytes,
-        # quotes or backslashes comes back exactly as it was stored
-        listing = self._git_bytes("ls-tree", "-r", "-z", "--name-only", commit_hash)
+    def _apply(self, target: int) -> "tuple[list, list]":
+        """Move the cursor to `target` (-1: before the first step), writing and deleting exactly `_plan`'s paths.
+        Reads each blob through `_git_bytes` and writes it back with `write_bytes` (finding 8, W6a: byte-exact)."""
+        writes, deletes, _over = self._plan(target)
         restored: "list[str]" = []
-        for raw in (listing.stdout or b"").split(b"\0"):
-            if not raw:
-                continue
-            rel = os.fsdecode(raw)
-            shown = self._git_bytes("show", f"{commit_hash}:{rel}")
+        for real_path, commit in sorted(writes.items()):
+            shown = self._git_bytes("show", f"{commit}:{_mangle(Path(real_path))}")
             if shown.returncode != 0:
                 continue
-            real_path = _unmangle(rel)
             try:
-                real_path.parent.mkdir(parents=True, exist_ok=True)
-                real_path.write_bytes(shown.stdout)
-                restored.append(str(real_path))
+                Path(real_path).parent.mkdir(parents=True, exist_ok=True)
+                Path(real_path).write_bytes(shown.stdout)
+                restored.append(real_path)
             except OSError:
                 continue
-        return restored
+        deleted: "list[str]" = []
+        for real_path in sorted(deletes):
+            try:
+                Path(real_path).unlink()
+                deleted.append(real_path)
+            except OSError:
+                continue
+        self.cursor = target
+        return restored, deleted
+
+    def preview(self, step_id: str) -> dict:
+        """What a rewind to `step_id` (a step, `session-start`, `turn-<N>-start`) would write: `_summary`'s shape."""
+        target = self._target_of(step_id)
+        return {"files": [], "created": [], "not_kept": []} if target is None else self._summary(target)
+
+    def not_kept_for(self, step_id: str) -> "list[str]":
+        """3.6.0.37 P1 (Q3): the files a rewind to `step_id` would need to put back to their content from before
+        their first edit, where that content was over the cap. `step_id`: a step's id (the tree after it),
+        `session-start`, or `turn-<N>-start`."""
+        return self.preview(step_id)["not_kept"]
 
     @_locked
     def rewind_to(self, step_id: str) -> "Optional[dict]":
@@ -625,7 +627,7 @@ class ShadowStore:
         path -- one neither this nor any earlier step ever tracked before --
         has that real file deleted, since the target commit's own tree
         (just restored above) never had it either; redoing forward past
-        that step naturally re-creates it again (`_restore_commit` already
+        that step naturally re-creates it again (`_apply` already
         writes back everything the LATER target's own tree lists). A path
         also written by an earlier-or-equal step is never deleted even if
         it's (wrongly) listed as `created` somewhere -- belt-and-suspenders,
@@ -634,18 +636,16 @@ class ShadowStore:
         3.6.0.37 P1: a file first touched AFTER the target goes back to
         its content from before that first touch (its step's `before`
         commit), when kept. `session-start` is the tree before the first
-        step (`undo` of the first step)."""
-        if step_id == "session-start":
-            if not self.steps:
-                return None
-            restored, deleted = self._rewind_before(0)
-            return {"step": self._start_step(), "files": restored, "deleted": deleted}
-        step = self._find(step_id)
-        if step is None:
+        step (`undo` of the first step).
+
+        3.6.0.37 (judge F-1): only the paths of the steps it undoes (or,
+        forward, re-applies) are written or deleted (`_plan`); every other
+        file is left exactly as it is on disk."""
+        target = self._target_of(step_id) if step_id == "session-start" or self._find(step_id) else None
+        if target is None:
             return None
-        target_index = self.steps.index(step)
-        restored, deleted = self._restore_range(step["hash"], target_index + 1)
-        self.cursor = target_index
+        restored, deleted = self._apply(target)
+        step = self._start_step() if target < 0 else self.steps[target]
         return {"step": step, "files": restored, "deleted": deleted}
 
     def _start_step(self) -> dict:
