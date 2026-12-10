@@ -394,7 +394,15 @@ def test_a_measurement_cut_off_is_told_once_by_the_next_halo_and_its_old_record_
             getattr(G, "_HELD", {}).pop(str(rig.host.url).rstrip("/"), None)  # and its memory goes with it
         seen = len(rig.mock.requests)
         at = rec["at"]
-        clock = lambda t: time.strftime("%H:%M", time.localtime(t))  # noqa: E731
+
+        def clock(t) -> str:
+            # The line says the date too for a time that is not on the day it is read (the guard's _said), and this
+            # test's record starts at the real clock: in the ten minutes before the machine's midnight the "until" is
+            # tomorrow's, in the last minute the start is yesterday's. With "%H:%M" alone this check was red on a
+            # hosted macOS runner at 23:59:55 of its clock (2026-12-09); with the clock made to read 23:59:20 or
+            # 23:55:00 it is red the same way anywhere. The test below steps a clock of its own, at noon.
+            same = time.localtime(t)[:3] == time.localtime(at + 60)[:3]
+            return time.strftime("%H:%M" if same else "%Y-%m-%d %H:%M", time.localtime(t))
         want = (f"a measurement of sw-up:8b on {rig.host.name} was cut off (it started at {clock(at)}): sw-up:8b may "
                 f"stay loaded there with every layer on the card until about {clock(at + rec['keep_s'])} (`halo local "
                 f"unload sw-up:8b --host {rig.host.name}` takes it off now); bn-other:1b was loaded before it and loads "
