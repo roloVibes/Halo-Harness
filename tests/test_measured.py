@@ -75,7 +75,13 @@ def test_medians_never_a_warming_call_each_with_its_source(ctx: Ctx):
                   m["ttft_ms"]["value"] == 325 and m["ttft_ms"]["n"] == 4)
         ctx.check(f"cache reuse median, got {m['cache_reused_pct']}", m["cache_reused_pct"]["value"] == 90)
         ctx.check(f"n_calls counts the answered, never the warming, got {m['n_calls']}", m["n_calls"] == 4)
-        ctx.check(f"each fact has a date, got {m['tok_s']['at']}", m["tok_s"]["at"] == time.strftime("%Y-%m-%d"))
+        # The fact's date is the day of the call it was taken from (measured._speed: the newest call with a rate, here
+        # the third of the three, 298 s before `now`), not today's: in the first five minutes after the machine's
+        # midnight the two differ. This check compared with today's date and was red on a hosted Linux runner at
+        # 00:03:59 of its clock (2026-12-10, "got 2026-12-09"); with the clock made to read that moment it is red the
+        # same way anywhere.
+        day = time.strftime("%Y-%m-%d", time.localtime(now - 298))
+        ctx.check(f"each fact has a date, the day of its call ({day}), got {m['tok_s']['at']}", m["tok_s"]["at"] == day)
         ctx.check(f"the load from the warming call when the log has none, got {m['load_s']}",
                   m["load_s"]["value"] == 9.5 and "first call after a load" in m["load_s"]["source"])
         ctx.check(f"tool-call accuracy from the multi-tool probe, got {m['tool_call_accuracy']}",
