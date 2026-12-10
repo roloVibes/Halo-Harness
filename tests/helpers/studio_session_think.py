@@ -23,6 +23,12 @@ sys.path.insert(0, str(REPO))
 from tests.helpers.chrome_driver import Driver  # noqa: E402
 
 SLOW_S = 20  # the budget of a wait that follows a click, set for the hosted Windows and macOS runners
+# The strip's clock, made one a step can hold. The strip is drawn against the clock: once a second (Timeline.tsx,
+# useNow) every segment of a lane moves left. Added BEFORE the strip is drawn, so the strip's own interval starts
+# through it; while `held`, an interval's turn is skipped, nothing else changes.
+LANE_CLOCK = ("(() => { if (window.__lane) return 1; const si = window.setInterval; window.__lane = { held: false }; "
+              "window.setInterval = (fn, ms, ...a) => si((...b) => { "
+              "if (!window.__lane.held && typeof fn === 'function') fn(...b); }, ms, ...a); return 1; })()")
 COL = "document.querySelector('[data-testid=\"session-live-detail\"]')"
 LINES = "[...document.querySelectorAll('[data-testid=\"session-live-line\"]')]"
 SCROLL = "document.querySelector('[data-testid=\"session-live-scroll\"]')"
@@ -109,6 +115,9 @@ def timeline(c, lv) -> dict:
     from tests.helpers.studio_session_steer import timeline_on
     out: dict = {}
     impl = lv.key("implementer")
+    if c.js(f"!!{COL}?.querySelector('[data-testid=\"session-live-timeline\"]')"):
+        raise AssertionError("the strip is drawn before this step: its clock is not one the step can hold")
+    c.js(LANE_CLOCK)
     timeline_on(c)  # 3.6.0.36: the strip is off until the head's Timeline turns it on
     lane = f"document.querySelector('[data-testid=\"session-live-timeline\"] [data-testid=\"fleet-lane\"][data-key=\"{impl}\"]')"
     c.wait(f"!!{lane}?.querySelector('[data-phase=\"thinking\"]')", 10)
@@ -124,6 +133,29 @@ def timeline(c, lv) -> dict:
            "return r.bottom > s.top && r.top < s.bottom; })()")
     out["away"] = not c.js(vis)
     seg = f"{lane}.querySelector('[data-phase=\"thinking\"][data-n=\"{n}\"]')"
+    # The two thoughts of this scene start within a tenth of a second, so their segments (4 px each, the later one
+    # drawn on top) start a twentieth of a pixel apart, and the point below lies in that sliver. One turn of the
+    # strip's clock moves both half a pixel to the left: the click then lands on the LATER thought, Live pauses and
+    # goes to that one, and the wait for this thought's row runs out. Red on a hosted macOS runner, twice in a row
+    # (2026-12-10, the retry too: "waited 20s for ... [data-n=...]"); with 3 s made to pass before the click it is red
+    # the same way anywhere. So the strip's clock is held from the measurement to the click, as it stands still for
+    # a person within one second.
+    c.js("window.__lane.held = true; 1")
+    try:
+        out.update(_click_the_thought(c, lane, seg, n))
+    finally:
+        c.js("window.__lane.held = false; 1")
+    # 3.6.0.20: a slow runner needs more than 5 s to bring the row in after the click (red once on the hosted
+    # Windows runner, five tests from this one read); `wait` answers as soon as the state is there
+    out["paused"] = c.wait(f"!{COL}.dataset.follow && 'paused'", SLOW_S)
+    out["scrolled_to"] = c.wait(vis, SLOW_S)
+    out["overflow"] = overflow(c, "think")
+    return out
+
+
+def _click_the_thought(c, lane: str, seg: str, n: str) -> dict:
+    """The pointer on thought `n`'s own part of its segment: the tip, what lies under the point, the click."""
+    out: dict = {}
     x, y, w, h = c.rect(seg)
     later = c.js(f"[...{lane}.querySelectorAll('[data-phase=\"thinking\"]')].map((e) => e.getBoundingClientRect().left).filter((v) => v > {x}).sort((a, b) => a - b)[0] || 0")
     px, py = (x + min(x + w, later or x + w)) / 2, y + h / 2  # inside its own segment, left of the next thought's (drawn on top)
@@ -131,11 +163,6 @@ def timeline(c, lv) -> dict:
     out["tip"] = c.wait("document.querySelector('[data-testid=\"fleet-timeline-tip\"]')?.textContent", SLOW_S)
     out["hit"] = c.js(f"(() => {{ const e = document.elementFromPoint({px}, {py}); return e?.dataset?.phase === 'thinking' && e.dataset.n === '{n}' ? 'thinking' : e?.outerHTML?.slice(0, 120) || ''; }})()")
     c.click(px, py)
-    # 3.6.0.20: a slow runner needs more than 5 s to bring the row in after the click (red once on the hosted
-    # Windows runner, five tests from this one read); `wait` answers as soon as the state is there
-    out["paused"] = c.wait(f"!{COL}.dataset.follow && 'paused'", SLOW_S)
-    out["scrolled_to"] = c.wait(vis, SLOW_S)
-    out["overflow"] = overflow(c, "think")
     return out
 
 
