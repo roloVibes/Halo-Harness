@@ -405,6 +405,13 @@ def _held(c, rig, fpath, boxes, steps, taps, A, orig) -> dict:
 
 
 def _open(c, name: str) -> None:
+    # The switcher offers a map only once the page's list of maps has answered, and this pick is made once. `use_this`
+    # runs on the page `doors` has just loaded (it waits for the view alone): a pick made before the list is there is
+    # lost (the select has no such option, so Studio opens nothing), and the tab's own first load then opens the map
+    # opened last, `follow-map`. Red on hosted Windows runners (2026-12-04 and 2026-12-10, both tries of the driver;
+    # once the first try only); with the list made to answer 3 s late it is red the same way anywhere. So the pick
+    # waits for its option, as `_pick_map` does.
+    c.wait(f"[...({t('map-switcher')}?.options || [])].some((o) => o.value === '{name}')", 20)
     c.js(f"(() => {{ const s = {t('map-switcher')}; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;"
          f" set.call(s, '{name}'); s.dispatchEvent(new Event('change', {{bubbles: true}})); }})(); 1")
 
