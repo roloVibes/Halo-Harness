@@ -70,7 +70,11 @@ reservations counted), then the measured speed, then the smaller. Each says why:
 With nothing installed that fits, the known-good small models of the library snapshot that would (qwen3.5:9b,
 qwen3:8b, qwen3.5:4b, llama3.2:3b) are listed with their download size and minutes. The steward's model
 (`agent.choose_model`) is `ollama.steward.model`, else a local `compactionModel`, else the best installed candidate
-(its why said), else the smallest local model. `halo ollama steward candidates` prints the list; the Steward page's
-picker has Use on each installed one (it writes `ollama.steward.model`); the first-run checklist has a "Steward
-candidates" row -- on by default when an installed one fits and none is set, off when only a download would do (the
-row names the download; ticked and run, it pulls that one, then sets it). A cloud model is never picked here.
+(its why said), else the smallest local model. Each row has its host's group (3.6.0.38: `dedicated` or
+`co-residing`, from config.json and the addresses; the order above does not change). `halo ollama steward
+candidates` prints the list; the Steward page's picker groups it and has Make Steward on each installed one
+(it writes `ollama.steward.model` and the model's thinking: [STUDIO-local-steward.md](STUDIO-local-steward.md)); the
+first-run checklist has a "Steward candidates" row -- on by default when an installed one fits and none is set, off
+when only a download would do (the row names the download; ticked and run, it pulls that one, then sets it). The
+candidates and the checklist never pick a cloud model; the Steward page's CLOUD block makes one the Steward only on
+your press.

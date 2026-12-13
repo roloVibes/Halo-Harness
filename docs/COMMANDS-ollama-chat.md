@@ -38,12 +38,19 @@ halo ollama steward candidates --host pc --json
 ```
 
 The models that could run the steward here, best first, one row each with why; `*` marks the one the steward runs
-on, and the last line says which and where that came from:
+on, and the last line says which and where that came from. Each why ends with its host's group (3.6.0.38), read from
+config.json and the addresses alone: "on the machine your session model runs on" (`co-residing`: the default `model`
+or a role's model runs on a host at the same address, any port) or "no session or role model is set to run there"
+(`dedicated`; ", at another address than this machine's" when it is not this machine's own; a second address of one
+machine is not recognised), and ", hand-outs can load models there" when hand-outs are on and could run on that host.
+The group's word ends the row:
 
-    candidates to run the steward on this machine: qwen3.5:9b (fits beside qwen3-coder:30b, 6.4 GB, tool calls verified, 95 tok/s), ...
-      * ol:qwen3.5:9b@pc: fits beside qwen3-coder:30b, 6.4 GB, tool calls verified, 95 tok/s
-      - ol:qwen2.5:1.5b@pc: fits beside qwen3-coder:30b, 1.1 GB, tool calls not probed
+    candidates to run the steward on this machine: qwen3.5:9b (fits beside qwen3-coder:30b, 6.4 GB, ...), ...
+      * ol:qwen3.5:9b@pc: fits beside qwen3-coder:30b, 6.4 GB, tool calls verified, 95 tok/s, on the machine your
+        session model runs on [co-residing]
+      - ol:small-model:4b@gpu-box: fits the card, 2.5 GB, tool calls not probed, no session or role model is set to
+        run there, at another address than this machine's [dedicated]
     the steward runs on: ol:qwen3.5:9b@pc (ollama.steward.model)
 
 With nothing installed that fits, the rows are known-good small models to download, each with its size, its minutes
-and its pull line; nothing downloads here. `--json`: `{candidates, chosen, why}`.
+and its pull line; nothing downloads here. `--json`: `{candidates, chosen, why}`, each row with its `group`.

@@ -41,10 +41,52 @@ def chat(c, url, ctx) -> dict:
     out["tools"] = c.js(f"{qa('[data-testid=steward-chat-tool]')}.map((x) => x.textContent)")
     out["answer"] = c.js(f"{q('[data-testid=steward-chat-a] .lc-chat-text')}?.textContent || ''")
     out["cost"] = c.js(f"{q('[data-testid=steward-chat-cost]')}?.textContent || ''")
-    out["candidates"] = c.wait(f"{qa('[data-testid=steward-candidate]')}.length >= 1 && "
-                               f"{qa('[data-testid=steward-candidate]')}.map((x) => x.dataset.ref)", 20)
+    co = "[data-testid=steward-group][data-group=co-residing] [data-testid=steward-candidate]"
+    out["candidates"] = c.wait(f"{qa(co)}.length >= 1 && {qa(co)}.map((x) => x.dataset.ref)", 20)
     out["calls"] = ctx["home"].calls("steward-mock:1b")
     return out
+
+
+def groups(c, url, ctx) -> dict:
+    """3.6.0.38 (P6): THE STEWARD'S MODEL in three groups; the dedicated row's Make Steward says what it writes, then
+    writes it; the CLOUD block is closed at first draw; a host that gave no models is named."""
+    from halo_harness.providers.effort_on import think_choice_for
+    from halo_harness.theme import get_config_value
+    row = f"[data-testid=steward-candidate][data-ref='{GPU_REF}']"
+    c.wait(f"!!{q(row)}", 20)
+    out = {"heads": c.js(f"{qa('[data-testid=steward-model] [data-testid=steward-group] > .rail-label')}"
+                         ".map((x) => x.textContent)"),
+           "cloud_open": c.js(f"{q('[data-testid=steward-cloud]')}?.open ?? null"),
+           "row_group": c.js(f"{q(row)}.closest('[data-testid=steward-group]')?.dataset.group || ''"),
+           "not_read": c.js(f"{qa('[data-testid=steward-not-read]')}.map((x) => "
+                            "[x.closest('[data-testid=steward-group]')?.dataset.group, x.textContent])")}
+    if not c.js(f"{q('[data-testid=steward-model]')}.open"):
+        press(c, q("[data-testid=steward-model] > summary"), f"{q('[data-testid=steward-model]')}.open")
+    out["says"] = c.js(f"{q(row + ' [data-testid=steward-make-says]')}?.textContent || ''")
+    press(c, q(row + " [data-testid=steward-make]"),
+          f"{q('[data-testid=steward-made]')}?.textContent.startsWith('wrote ')")
+    out["made"] = c.js(f"{q('[data-testid=steward-made]')}.textContent")
+    out["config"] = {"model": get_config_value("ollama.steward.model"), "think": think_choice_for(GPU_REF)}
+    return out
+
+
+GPU_REF = "ol:think-model:4b@gpu-box"
+GPU_ROW = {"model": "think-model:4b", "name": "think-model:4b", "size": 2500000000,
+           "capabilities": ["completion", "tools", "thinking"],
+           "details": {"quantization_level": "Q4_K_M", "parameter_size": "4B"}}
+
+
+def _more_hosts(home) -> None:
+    """A second host (gpu-box: one thinking model, no session or role model there) and a third that gives no models
+    (spare-box); both reach Studio through the views' readers, and neither is ever asked over the network."""
+    from halo_harness.studio import ollama_hosts_view as V
+    from halo_harness.theme import set_config_value
+    base = V.READERS["catalog"]
+    V.READERS["catalog"] = lambda h: ({"models": [dict(GPU_ROW)]} if h.name == "gpu-box"
+                                      else {"models": []} if h.name == "spare-box" else base(h))
+    set_config_value("ollama.hosts", [{"name": "loop", "url": home.url}, {"name": "gpu-box", "url": "http://gpu-box:11434"},
+                                      {"name": "spare-box", "url": "http://spare-box:11434"}])
+    V.reset_cache()
 
 
 class ChatDriver(Driver):
@@ -55,10 +97,12 @@ class ChatDriver(Driver):
         from capture_studio import serve
         from tests.helpers.chat_rig import ChatHome
         with ChatHome([{"tool": "card", "args": {"host": "loop"}}, {"answer": ANSWER}]) as home:
+            _more_hosts(home)
             srv, url = serve(home.state, True)
             base, frag = url.split("?", 1)[0], url.split("#", 1)[1]
             try:
-                yield ((chat, (c, url, {"base": base, "frag": frag, "home": home})),)
+                ctx = {"base": base, "frag": frag, "home": home}
+                yield ((chat, (c, url, ctx)), (groups, (c, url, ctx)))
             finally:
                 srv.shutdown()
                 srv.server_close()

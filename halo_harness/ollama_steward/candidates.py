@@ -3,7 +3,9 @@
 
     candidates(state_dir=None, host=None, *, local=None, cached=False) -> [Candidate]   best first (cached: no request)
     Candidate = {model (ref: ol:<model>@<host>), ref (as the local view names it), host, installed, gb, fits_beside_main (True | False | None), tool_calls (yes | no |
-                 not probed), tok_s, download_gb, minutes, why}
+                 not probed), tok_s, download_gb, minutes, why, group (3.6.0.38: co-residing | dedicated)}
+    group_of(host) -> (group, words)   co-residing on the machine a session or role model runs on (same_machine)
+    not_read(host=None) -> [{host, group}]   the configured hosts whose catalog gave no models
     line(cands) -> "candidates to run the steward on this machine: qwen3.5:9b (fits beside the coder, 6.1 GB, tool
                    calls verified), ..."
     best(cands) -> the first installed candidate that can call tools (or is not probed yet) and does not crowd main out
@@ -149,6 +151,70 @@ def roster(cached: bool = False) -> list:
     return out
 
 
+def _work_hosts() -> list:
+    """3.6.0.38 (P6): [(label, host)] of the work models -- the default `model` ("session") and every role's model
+    (config.json) -- that are Ollama refs resolving to a configured host."""
+    from halo_harness.checks.provider import default_model
+    from halo_harness.local_sched.facts import host_named, split_ref
+    from halo_harness.roles import configured_role_table
+    refs = [("session", default_model())] + [(k, v.get("model") if isinstance(v, dict) else v)
+                                              for k, v in configured_role_table().items()]
+    out = []
+    for label, ref in refs:
+        if isinstance(ref, str) and ref.strip().startswith("ol:"):
+            h = host_named(split_ref(ref)[1])
+            if h is not None:
+                out.append((label, h))
+    return out
+
+
+def _hand_outs_reach(host) -> bool:
+    """A hand-out could run on this host: hand-outs on (`guest.hand_out` local), the host his own local one
+    (model.own_local_why), and no entry of its name says `"hand_out": false` (JSON false only)."""
+    try:
+        from halo_harness.guest.hand_out import setting
+        from halo_harness.model import HAND_OUT_MARK, _entries_named, own_local_why, parse_model_ref
+        if setting()[0] != "local" or own_local_why(parse_model_ref(f"ol:x@{host.name}")) != "":
+            return False
+        return not any(e.get(HAND_OUT_MARK) is False for e in _entries_named(host.name))
+    except Exception:
+        return False
+
+
+def group_of(host, work: Optional[list] = None) -> "tuple[str, str]":
+    """3.6.0.38 (P6): ("co-residing" | "dedicated", its words) for a host, from config and addresses alone
+    (peers.ollama_share.same_machine): co-residing on the machine a work model (`_work_hosts`) runs on, else
+    dedicated. The words say only what Halo knows: a second address of one machine is not recognised."""
+    from halo_harness.peers.ollama_share import same_machine, served_here
+    work = _work_hosts() if work is None else work
+    labels = list(dict.fromkeys(label for label, w in work if same_machine(host.url, w.url)))
+    if labels:
+        many = len(labels) > 1
+        words = f"on the machine your {', '.join(labels)} model{'s' if many else ''} run{'' if many else 's'} on"
+        group = "co-residing"
+    else:
+        group, words = "dedicated", "no session or role model is set to run there"
+        if not served_here(host.url):
+            words += ", at another address than this machine's"
+    return group, words + (", hand-outs can load models there" if _hand_outs_reach(host) else "")
+
+
+def not_read(host=None, cached: bool = False) -> list:
+    """3.6.0.38 (P6): [{host, group}] of the configured hosts whose catalog gave no models (it did not answer, or
+    lists none): today they dropped out of the candidates without a word."""
+    from halo_harness.providers.ollama import resolve_ollama_hosts
+    from halo_harness.providers.ollama_guard import not_chosen
+    from halo_harness.studio import ollama_hosts_view as V
+    work = _work_hosts()
+    out = []
+    for h in resolve_ollama_hosts():
+        if not_chosen(h) or (host and h.name.lower() != str(host).lower()):
+            continue
+        if not (((_peek("catalog", h) if cached else V.catalog_of(h)) or {}).get("models") or []):
+            out.append({"host": h.name, "group": group_of(h, work)[0]})
+    return out
+
+
 def candidates(state_dir=None, host=None, *, local=None, cached: bool = False) -> list:
     from halo_harness.local_sched.facts import host_named, split_ref
     from halo_harness.ollama_steward.agent import local_models
@@ -170,6 +236,12 @@ def candidates(state_dir=None, host=None, *, local=None, cached: bool = False) -
                 c = _row(h, model, state_dir, False, cached=cached, memo=memo)
                 if c["fits_beside_main"] is not False:
                     out.append({**c, "ref": c["model"]})
+    work, groups = _work_hosts(), {}
+    for c in out:  # 3.6.0.38 (P6): the group and its words at the END of why (the order and the why's start stay)
+        if c["host"] not in groups:
+            groups[c["host"]] = group_of(host_named(c["host"]), work)
+        c["group"], words = groups[c["host"]]
+        c["why"] = f"{c['why']}, {words}"
     return sorted(out, key=_rank)
 
 

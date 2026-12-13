@@ -87,6 +87,7 @@ def cmd_candidates(argv: list) -> int:
     for c in cands:
         mark = "*" if model and c["ref"] == model else "-"
         print(f"  {mark} {c['model']}: {c['why']}" + ("" if c["installed"] else f" (halo models pull "
-                                                       f"{c['model'][3:].rsplit('@', 1)[0]} --host {c['host']})"))
+                                                       f"{c['model'][3:].rsplit('@', 1)[0]} --host {c['host']})")
+              + (f" [{c['group']}]" if c.get("group") else ""))  # 3.6.0.38 (P6): the group's word at the end
     print(f"the steward runs on: {model or 'nothing'} ({why})")
     return 0

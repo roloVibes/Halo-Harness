@@ -153,14 +153,15 @@ def post_models_lane(req):
                  "lines": [lines[0], f"model = {offer['orchestrator']} (the main agent); {ref} is the coder"]}
 
 
-def _effort(ref: str) -> dict:
+def _effort(ref: str, catalog: Optional[dict] = None) -> dict:
+    """`catalog` (3.6.0.38, the Steward's Make Steward): the host's catalog the caller read, else the cached one."""
     from halo_harness.providers.effort_on import LEVELS, effort_on, think_choice_for
     from halo_harness.providers.model_card import parse_ref
     r = parse_ref(ref)
     row = None
     if r.provider == "ollama":
         from halo_harness.providers.model_card import card_of
-        card = card_of(ref)
+        card = card_of(ref, catalog=catalog)
         row = {"capabilities": ["completion"] + (["thinking"] if card.get("thinks") != "no" else [])}
     choice = think_choice_for(ref)
     got = effort_on(r, row, think_choice=choice, explicit=False)

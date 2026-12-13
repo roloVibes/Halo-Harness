@@ -354,6 +354,86 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
               chat.EMPTY_ANSWER_CHARS == 240 and len(long) == 240 and long.startswith("the model wrote 700 tokens"))
 
 
+@test
+def test_make_steward_writes_what_its_row_said(ctx: Ctx):
+    """3.6.0.38 (P6): Make Steward is ONE request (POST local/steward/model): ollama.steward.model, and models.think
+    for that ref by the rule -- off on a plain thinking model, low on gpt-oss (it has no off), nothing on a model Halo
+    does not read as thinking, nothing when the ref is also a role's model; a cloud ref writes the model only. The row
+    says the same words before the press (GET local/steward/candidates `make`), the answer after it."""
+    from halo_harness.providers.effort_on import think_choice_for
+    from halo_harness.studio.api import Request, dispatch
+    from halo_harness.theme import get_config_value
+    from tests.helpers.sched_rig import SchedHome
+    think = {"size": 4000000000, "capabilities": ["completion", "tools", "thinking"],
+             "details": {"quantization_level": "Q4_K_M", "parameter_size": "8B"}}
+    models = {"plain-think:8b": think, "gpt-oss:20b": think, "role-think:8b": think,
+              "small-model:4b": {**think, "capabilities": ["completion", "tools"]}}
+    with SchedHome(hosts=[{"name": "gpu-box", "url": "http://gpu-box:11434"}]) as h:
+        h.catalogs["gpu-box"] = {"models": [{"model": m, "name": m, **row} for m, row in models.items()]}
+        h.config(**{"roles.worker": "ol:role-think:8b@gpu-box"})
+
+        def call(method, path, body=None):
+            return dispatch(Request(method=method, path=path, query={}, body=body or {}, cwd=Path(h.root),
+                                    state_dir=h.state, server=None))
+        ref = {m: f"ol:{m}@gpu-box" for m in models}
+        st, got = call("GET", "local/steward/candidates")
+        said = {c["model"]: c.get("make") for c in got.get("candidates") or []}
+        base = "Make Steward writes ollama.steward.model = {r}"
+        want = {ref["plain-think:8b"]: base + " and models.think[{r}] = off: thinking off",
+                ref["gpt-oss:20b"]: base + " and models.think[{r}] = low: thinking low (this model has no off)",
+                ref["small-model:4b"]: base + "; no thinking setting for this model",
+                ref["role-think:8b"]: base + "; also your worker model: its thinking stays as it is"}
+        for r, words in want.items():
+            ctx.check(f"before the press, {r}: got {said.get(r)!r}", said.get(r) == words.format(r=r))
+        for m, value in (("plain-think:8b", "off"), ("gpt-oss:20b", "low"), ("small-model:4b", None), ("role-think:8b", None)):
+            st, body = call("POST", "local/steward/model", {"model": ref[m]})
+            ctx.check(f"{m}: 200, the answer says what was written, got {st} {body}", st == 200 and body.get("model") == ref[m]
+                      and body.get("think") == value and body.get("line", "").startswith(
+                          "wrote " + want[ref[m]].format(r=ref[m])[len("Make Steward writes "):] + " (config.json)"))
+            ctx.check(f"{m}: config holds exactly that, got {get_config_value('ollama.steward.model')} "
+                      f"{think_choice_for(ref[m])}", get_config_value("ollama.steward.model") == ref[m]
+                      and think_choice_for(ref[m]) == value)
+        st, body = call("POST", "local/steward/model", {"model": "or:vendor/model"})
+        ctx.check(f"a cloud ref: the model only, got {st} {body} {get_config_value('models.think')}", st == 200
+                  and body.get("think") is None and get_config_value("ollama.steward.model") == "or:vendor/model"
+                  and get_config_value("models.think") == {ref["plain-think:8b"]: "off", ref["gpt-oss:20b"]: "low"})
+        cloud = got.get("cloud") or []
+        ctx.check(f"the cloud block's lines come from the server's numbers, got {cloud}",
+                  any("up to 700 tokens out" in x and "it does not watch now" in x for x in cloud)
+                  and any("up to 4 calls" in x and "6,000 tokens" in x for x in cloud)
+                  and any("'?': price not known" in x for x in cloud)
+                  and cloud[-1] == "Make Steward here writes ollama.steward.model only.")
+
+
+@test
+def test_the_twin_command_shows_only_where_it_works(ctx: Ctx):
+    """3.6.0.38 (P6): a row whose model does not fit at the steward's window (fits_beside_main False) shows the command
+    that makes a full-GPU twin -- never run from Studio -- when its host takes it over Ollama's own API; a row that
+    fits, a twin, and an OpenAI-dialect host show none."""
+    from halo_harness.studio.api import Request, dispatch
+    from tests.helpers.sched_rig import BIG, CODER, SMALL, SchedHome
+    from tests.helpers.steward_seed import card
+    with SchedHome(card=card(total_mib=32768, kv="q8_0"),
+                   hosts=[{"name": "proxy", "url": "http://proxy-box:11435", "dialect": "openai"}]) as h:
+        h.catalogs["proxy"] = {"models": [{"model": BIG, "name": BIG, "size": 16804059546, "capabilities": ["tools"]}]}
+        h.cards["proxy"] = card(total_mib=10240, kv="q8_0")  # the 27B does not fit there either
+        h.config(**{"model": f"ol:{CODER}@pc"})
+        st, got = dispatch(Request(method="GET", path="local/steward/candidates", query={}, body={}, cwd=Path(h.root),
+                                   state_dir=h.state, server=None))
+        by = {c["model"]: c for c in got.get("candidates") or []}
+        big = by.get(f"ol:{BIG}@pc", {})
+        ctx.check(f"the 27B crowds main out on pc: its twin's command and what it does, got {big.get('twin')}",
+                  big.get("fits_beside_main") is False and big.get("twin") == {
+                      "cli": f"halo models twin {BIG} --window 8192 --host pc",
+                      "says": "makes qwen3.8-halo:27b on pc, loads it there at 8,192 and times one warm call; it asks "
+                              "Ollama for every layer on the GPU; the twin then shows as its own row"})
+        ctx.check(f"a row that fits: none, got {by.get(f'ol:{SMALL}@pc', {}).get('twin')}",
+                  f"ol:{SMALL}@pc" in by and by[f"ol:{SMALL}@pc"].get("twin") is None)
+        proxy = by.get(f"ol:{BIG}@proxy", {})
+        ctx.check(f"an OpenAI-dialect host: none, got {proxy.get('fits_beside_main')} {proxy.get('twin', 'no row')}",
+                  "twin" in proxy and proxy["twin"] is None)
+
+
 # ---- 3.6.0.25 T: the tuner (ollama_steward/tuner.py, tuner_notes.py) on the bench's fake -------------------------
 
 TUNER = "ant:tuner-test"

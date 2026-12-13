@@ -4,7 +4,9 @@ tests/helpers/studio_steward_chat.py (skipped without one), over tests/helpers/c
 
 1. the chat names the steward's model; one question typed and asked;
 2. the question, the tool line and the answer show, the answer with its cost chip ("local, N s");
-3. the model picker lists the roster's candidates (the host's catalog), the smallest first.
+3. the model picker lists the roster's candidates (the host's catalog), the smallest first;
+4. 3.6.0.38 (P6): the picker in three groups, Make Steward says what it writes and writes it, CLOUD closed at first
+   draw, a host that gave no models named (a second and a third host reach Studio through the views' readers only).
 Run: python -m tests.test_studio_steward_chat
 """
 from __future__ import annotations
@@ -45,8 +47,28 @@ def test_the_cost_chip_and_the_picker(ctx: Ctx):
     got = _got(ctx)
     ctx.check(f"the cost chip, got {got.get('cost')!r}", str(got.get("cost")).startswith("local, ")
               and str(got.get("cost")).endswith(" s"))
-    ctx.check(f"the picker lists the roster's candidates, the small one first, got {got.get('candidates')}",
-              (got.get("candidates") or [None])[0] == "ol:qwen3.5:9b@loop")
+    ctx.check(f"the picker's co-residing group lists the roster's candidates of the session's host, the small one "
+              f"first, got {got.get('candidates')}", (got.get("candidates") or [None])[0] == "ol:qwen3.5:9b@loop")
+
+
+@test
+def test_the_models_three_groups_and_make_steward(ctx: Ctx):
+    """3.6.0.38 (P6): DEDICATED HOST, LOCAL, CO-RESIDING, CLOUD in that order; the dedicated row says what its press
+    writes, and the press writes exactly that (ollama.steward.model and models.think off for its thinking model); the
+    CLOUD block is closed at first draw; the host that gave no models is named under its group."""
+    got = _got(ctx)
+    ref = "ol:think-model:4b@gpu-box"
+    ctx.check(f"the three headings in order, got {got.get('heads')}",
+              got.get("heads") == ["DEDICATED HOST", "LOCAL, CO-RESIDING", "CLOUD"])
+    ctx.check(f"gpu-box's row sits under DEDICATED HOST, got {got.get('row_group')!r}", got.get("row_group") == "dedicated")
+    ctx.check(f"the CLOUD block is closed at first draw, got {got.get('cloud_open')!r}", got.get("cloud_open") is False)
+    ctx.check(f"spare-box is named, got {got.get('not_read')}",
+              ["dedicated", "'spare-box': no models read"] in (got.get("not_read") or []))
+    says = f"Make Steward writes ollama.steward.model = {ref} and models.think[{ref}] = off: thinking off"
+    ctx.check(f"the line under the button says what the press writes, got {got.get('says')!r}", got.get("says") == says)
+    ctx.check(f"the answer says what was written, got {got.get('made')!r}",
+              str(got.get("made")).startswith("wrote " + says[len("Make Steward writes "):] + " (config.json)"))
+    ctx.check(f"config holds exactly that, got {got.get('config')}", got.get("config") == {"model": ref, "think": "off"})
 
 
 if __name__ == "__main__":
