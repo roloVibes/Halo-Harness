@@ -296,9 +296,11 @@ def label(host) -> str:
 
 def hosts_why(env=None) -> list:
     """3.6.0.32 C2 (ruling 3): [(host, why)] for every host Halo has (`ollama.hosts`, or the one made from
-    OLLAMA_HOST); why '' = a hand-out may use it (model.own_local_why: no host is read, a name may be resolved)."""
+    OLLAMA_HOST); why '' = a hand-out may use it (model.own_local_why: no host is read, a name may be resolved).
+    3.6.0.38 C1 (P5): native entries before OpenAI-dialect entries, config order kept inside each kind (a stable sort
+    here only: halo_models, halo_capabilities and no_host_line follow; a session's host order does not move)."""
     from halo_harness.model import own_local_why, parse_model_ref
-    from halo_harness.providers.ollama import resolve_ollama_hosts
+    from halo_harness.providers.ollama import host_is_openai_dialect, resolve_ollama_hosts
     try:
         found = list(resolve_ollama_hosts(env))
     except Exception:
@@ -311,19 +313,40 @@ def hosts_why(env=None) -> list:
         except Exception:
             why = "its entry could not be read"
         out.append((host, why))
+    out.sort(key=lambda hw: host_is_openai_dialect(hw[0]))
     return out
 
 
-def no_host_line(env=None) -> str:
+def no_host_line(env=None, rows=None) -> str:
     """`halo guest status`' and the doctor's words when hand-outs are on and no host qualifies ('' otherwise): each host
-    left out by its entry's name with why, and what would qualify. It reads no host."""
+    left out by its entry's name with why, and what would qualify. It reads no host. `rows`: a `hosts_why` the caller
+    already made (the doctor makes one pass for its guest rows)."""
     if setting()[0] != "local":
         return ""
-    rows = hosts_why(env)
+    rows = hosts_why(env) if rows is None else rows
     if any(not why for _h, why in rows):
         return ""
     left = "; ".join(f"{label(h)}: {why}" for h, why in rows)
     return QUALIFY_LINE + (f" (left out: {left})" if left else "")
+
+
+def same_machine_line(rows=None, env=None) -> str:
+    """3.6.0.38 C1 (P5): the doctor's words when hand-outs are on and an OpenAI-dialect entry and a native entry that
+    both qualify are one machine by their addresses (`peers.ollama_share.same_machine`); '' otherwise. It names the
+    entries, never an address, and reads no host: whether the proxy forwards to that Ollama is not known."""
+    if setting()[0] != "local":
+        return ""
+    from halo_harness.peers.ollama_share import same_machine
+    from halo_harness.providers.ollama import host_is_openai_dialect
+    rows = hosts_why(env) if rows is None else rows
+    ok = [h for h, why in rows if not why]
+    pairs = [(p, n) for p in ok if host_is_openai_dialect(p) for n in ok
+             if not host_is_openai_dialect(n) and same_machine(p.url, n.url)]
+    said = "; ".join(
+        f"{label(p)} (openai dialect) and {label(n)} are one machine by their addresses in ollama.hosts: through "
+        f"{label(p)} Halo cannot read what is loaded, so a hand-out's load guard does not hold there, and the profiles "
+        f"saved under {label(n)}'s name do not apply to {label(p)}" for p, n in pairs)
+    return f"Hand-out hosts: {said}" if said else ""
 
 
 def why_empty(hosts: list, left: list) -> dict:

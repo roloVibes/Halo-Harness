@@ -182,7 +182,10 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   measured speed and cold load, tool calling, the tuner's guide line marked as the tuner's) and `loaded_now`: the window
   the server has it loaded at now (`{"window": N}`), `false` when it is not loaded, "not known" when the server's loaded
   list could not be read (one read per host per call); each host's block names everything loaded there (name and
-  window). Neither trained nor verified window is the one a hand-out asks (below). What is not known says so.
+  window). Neither trained nor verified window is the one a hand-out asks (below). What is not known says so. Native
+  Ollama entries come before entries with `"dialect": "openai"` (in `hosts`, the rows, `left_out`, and so in what a cut
+  of the list drops), each kind in its `ollama.hosts` order; `halo_capabilities` lists them in the same order. Your
+  sessions' host order is not changed.
 - `halo_hand_out`: one task (a goal, up to 10 acceptance checks, up to 50 files, a model, a mode, the caps, `load`); it
   answers when the job ends (`wait: false`: a job id at once).
 - `halo_job`: a job's state, step, turns, tokens and minutes.
@@ -232,6 +235,12 @@ hand-outs", "its address is not local", "it did not answer"), and when none qual
 did not answer is left out with "it did not answer" in `halo_models` and `halo_capabilities`, and with no host left
 they say "no host answers now" (`none_answers`), not that none qualifies; status and the doctor read no host and add
 no line then.
+With hand-outs on, `halo doctor` warns when an entry with `"dialect": "openai"` and a native entry that both qualify
+are one machine by their addresses (the same name or address, or both this machine's own; it reads no host, so
+whether the proxy forwards to that Ollama is not known). Through the proxy entry Halo cannot read what is loaded, so a
+hand-out's load guard does not hold there, and the profiles saved under the native entry's name do not apply to it.
+Two ways out: hand out on the native entry's refs (`ol:<model>@<native entry>`), or put `"hand_out": false` on the
+proxy's entry so no hand-out uses it (your sessions still can).
 With no model named, Halo's default model is taken when it is one of these. Before a start Halo reads the host's
 model list once: "does not answer" and "is not on <host>" are said before anything starts. The host is the one your
 own session in that folder would call: with no `ollama.hosts` entry, `OLLAMA_HOST` from a settings `env` block

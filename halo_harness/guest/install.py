@@ -111,13 +111,14 @@ def of_claude_code(row: dict) -> bool:
     return str(row.get("parent") or "").startswith("claude-code:")
 
 
-def doctor_line() -> str:
-    """`halo doctor`'s one row: the plugin folder, and how many Claude Code sessions are shown now."""
+def doctor_line(rows=None) -> str:
+    """`halo doctor`'s one row: the plugin folder, and how many Claude Code sessions are shown now. `rows`: the
+    doctor's one `hosts_why` pass (3.6.0.38 C1), else no_host_line makes its own."""
     from halo_harness.guest import sweep_dead
     sweep_dead()
     from halo_harness.guest.hand_out import no_host_line, setting_line
     root = plugin_root()
-    none = no_host_line()  # 3.6.0.32 C2: hand-outs on and no host qualifies: which were left out, and why
+    none = no_host_line(rows=rows)  # 3.6.0.32 C2: hand-outs on and no host qualifies: which were left out, and why
     if not root.is_dir():
         return (f"Claude Code in Studio: off (`halo guest install` shows a Claude Code session, watch only); "
                 f"{setting_line()}" + (f"; {none}" if none else ""))

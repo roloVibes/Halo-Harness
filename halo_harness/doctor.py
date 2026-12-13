@@ -319,10 +319,18 @@ def _check_plugins() -> str:
     return f"{OK} Plugins: {len(servers)} MCP server(s) discovered ({names}){suffix}"
 
 
-def _check_guest() -> str:
-    """3.6.0.25 G: whether the Claude Code plugin folder is written and how many Claude Code sessions Studio shows."""
+def _check_guest() -> list:
+    """3.6.0.25 G: whether the Claude Code plugin folder is written and how many Claude Code sessions Studio shows.
+    3.6.0.38 C1 (P5): with hand-outs on, a WARN row when an OpenAI-dialect entry and a native entry that both qualify
+    are one machine by their addresses; both rows from ONE pass over the hosts (`hosts_why`)."""
+    from halo_harness.guest.hand_out import hosts_why, same_machine_line, setting
     from halo_harness.guest.install import doctor_line
-    return f"{OK} {doctor_line()}"
+    rows = hosts_why() if setting()[0] == "local" else None
+    out = [("guest", f"{OK} {doctor_line(rows=rows)}")]
+    pair = same_machine_line(rows) if rows is not None else ""
+    if pair:
+        out.append(("guest_same_machine", _fix(f"{WARN} {pair}", see="docs/GUEST.md")))
+    return out
 
 
 def _check_playwright() -> str:
@@ -1799,7 +1807,7 @@ def _check_entries(cwd: Optional[Path] = None, settings_flag: Optional[str] = No
     entries.append(("terminal_program", _row("terminal_program", _check_terminal_program)))
     entries.append(("shell", _row("shell", _check_shell)))
     entries.append(("plugins", _row("plugins", _check_plugins)))
-    entries.append(("guest", _row("guest", _check_guest)))  # 3.6.0.25 G: a Claude Code session in Studio
+    entries.extend(_rows("guest", _check_guest))  # 3.6.0.25 G: a Claude Code session in Studio (+ 3.6.0.38 C1's row)
     entries.append(("platform", _row("platform", _check_platform)))
     entries.append(("governor", _row("governor", _check_governor)))
     entries.append(("drain_tick_rate", _row("drain_tick_rate", _check_drain_tick_rate)))

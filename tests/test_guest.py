@@ -2630,6 +2630,120 @@ def test_a_host_with_a_key_serves_a_hand_out_only_when_he_marked_it_and_halo_fin
             mock.stop()
 
 
+def _proxy(*names):
+    """An OpenAI-dialect stand-in on loopback (`/v1/models` lists `names`): what a proxy in front of an Ollama answers."""
+    from tests.helpers.mock_openai import MockUpstream as MockOpenAI
+    proxy = MockOpenAI(path_prefix="/v1").start()
+    proxy.models_response = {"object": "list", "data": [{"id": n} for n in names]}
+    return proxy
+
+
+@test
+def test_halo_models_lists_native_entries_before_openai_dialect_entries_and_nothing_else_moves(ctx: Ctx):
+    """3.6.0.38 C1 (P5, ruling 1): with an OpenAI-dialect entry above a native one in ollama.hosts, halo_models and
+    halo_capabilities list the native entry first (its hosts, its rows, its left-out entries; so the 40-row cut keeps
+    the native rows), `no_host_line` names it first too; config order is kept inside each kind. A session's default
+    host (`resolve_ollama_hosts` order) and the default model of a hand-out with no model given do not move."""
+    from halo_harness.guest import capabilities as C
+    from halo_harness.guest import hand_out as H
+    from halo_harness.model import KEYED_NOT_MARKED
+    from halo_harness.providers.ollama import resolve_ollama_host, resolve_ollama_hosts
+    with _Home() as home, _Env(HALO_MODEL=None, BRIDGE_MODEL=None, ROLO_CLAUDE_MODEL=None, PROBE_DOOR_WORD=None):
+        native = _answering(**{"qwen3:30b": 8192})
+        proxy = _proxy("qwen3:30b", "gpt-oss:20b")
+        saved = H.MAX_ROWS
+        try:
+            hosts = [{"name": "proxy", "url": f"http://127.0.0.1:{proxy.port}", "dialect": "openai"},
+                     {"name": "native", "url": native.base_url},
+                     {"name": "proxy-two", "url": f"http://127.0.0.1:{proxy.port}", "dialect": "openai"}]
+            _write_config(home.path, model="ol:qwen3:30b@proxy", ollama={"hosts": hosts})
+            got = H.models(home.path / ".halo")
+            ctx.check(f"the native entry's block first, config order inside each kind: {got['hosts']}",
+                      [h["host"] for h in got["hosts"]] == ["native", "proxy", "proxy-two"])
+            ctx.check(f"the first model row is the native entry's: {[r['ref'] for r in got['models']]}",
+                      bool(got["models"]) and got["models"][0]["host"] == "native")
+            caps = C.hosts(True, None)
+            ctx.check(f"halo_capabilities lists them in the same order: {caps}",
+                      [h["host"] for h in caps["hosts"] + caps.get("left_out", [])] == ["native", "proxy", "proxy-two"])
+            H.MAX_ROWS = 1
+            cut = H.models(home.path / ".halo")
+            ctx.check(f"with one row allowed, the row kept is the native entry's: {cut['models']}",
+                      [r["host"] for r in cut["models"]] == ["native"] and cut.get("more") == len(got["models"]) - 1)
+            H.MAX_ROWS = saved
+            ctx.check(f"a session's host order and default host stay config's: {[h.name for h in resolve_ollama_hosts()]}",
+                      [h.name for h in resolve_ollama_hosts()] == ["proxy", "native", "proxy-two"]
+                      and resolve_ollama_host(None).name == "proxy")
+            ref, _h, why = H.choose("", home.path / ".halo")
+            ctx.check(f"no model given: Halo's default model, as before, got {ref!r} {why!r}", ref == "ol:qwen3:30b@proxy")
+            door = {"api_key_env": "PROBE_DOOR_WORD"}  # a key and no mark: left out, no host read, no name resolved
+            keyed = [{**hosts[0], **door}, {**hosts[1], **door}]
+            _write_config(home.path, guest={"hand_out": "local"}, ollama={"hosts": keyed})
+            left = H.models(home.path / ".halo").get("left_out")
+            ctx.check(f"left-out entries: the native one first: {left}",
+                      left == [{"host": "native", "why": KEYED_NOT_MARKED}, {"host": "proxy", "why": KEYED_NOT_MARKED}])
+            ctx.check(f"and halo_capabilities' left-out entries: {C.hosts(True, None).get('left_out')}",
+                      C.hosts(True, None).get("left_out") == left)
+            ctx.check(f"status and the doctor name the native one first, got {H.no_host_line()!r}",
+                      H.no_host_line() == f"{H.QUALIFY_LINE} (left out: native: {KEYED_NOT_MARKED}; "
+                                          f"proxy: {KEYED_NOT_MARKED})")
+        finally:
+            H.MAX_ROWS = saved
+            native.stop()
+            proxy.stop()
+
+
+@test
+def test_the_doctor_names_an_openai_dialect_entry_and_a_native_entry_that_are_one_machine(ctx: Ctx):
+    """3.6.0.38 C1 (P5, rulings 3 and 4): with hand-outs on and two entries that qualify, one OpenAI-dialect and one
+    native, on one machine by `same_machine`: one WARN row in the guest part of `halo doctor` that names the two entries
+    (no address), says what Halo cannot do through the proxy entry and ends with `-> see: docs/GUEST.md`. No row with
+    hand-outs off, with either entry left out, with two native entries, or when the two are not one machine."""
+    from halo_harness import doctor
+    from halo_harness.guest import hand_out as H
+    from halo_harness.providers.ollama import OllamaHost
+    with _Home() as home, _Env(PROBE_DOOR_WORD=None):
+        native = _answering(**{"qwen3:30b": 8192})
+        proxy = _proxy("qwen3:30b")
+        try:
+            purl = f"http://127.0.0.1:{proxy.port}"
+            hosts = [{"name": "proxy", "url": purl, "dialect": "openai"}, {"name": "native", "url": native.base_url}]
+            _write_config(home.path, guest={"hand_out": "local"}, ollama={"hosts": hosts})
+            rows = dict(doctor._check_guest())  # noqa: SLF001  (the guest part's rows, as the doctor's table takes them)
+            row = rows.get("guest_same_machine", "")
+            ctx.check(f"one WARN row naming both entries, got {row!r}",
+                      row.startswith("[WARN] ") and "proxy (openai dialect)" in row and "native" in row
+                      and "load guard" in row and "profiles" in row)
+            ctx.check("it names no address and no port", "127.0.0.1" not in row and str(proxy.port) not in row
+                      and str(native.port) not in row and "the same server" not in row)
+            ctx.check("it ends with the see-link through the doctor's own rule", row.endswith(" -> see: docs/GUEST.md"))
+            ctx.check(f"the guest row itself is there as before: {rows.get('guest')!r}",
+                      str(rows.get("guest", "")).startswith("[OK] Claude Code in Studio"))
+            ctx.check("the doctor's table takes the guest part's rows (read, not run: the whole table reads the home)",
+                      'entries.extend(_rows("guest", _check_guest))' in Path(doctor.__file__).read_text(encoding="utf-8"))
+            _write_config(home.path, ollama={"hosts": hosts})
+            ctx.check("hand-outs off: no row", "guest_same_machine" not in dict(doctor._check_guest())  # noqa: SLF001
+                      and H.same_machine_line() == "")
+            for left_out in ("proxy", "native"):
+                keyed = [{**h, "api_key_env": "PROBE_DOOR_WORD"} if h["name"] == left_out else h for h in hosts]
+                _write_config(home.path, guest={"hand_out": "local"}, ollama={"hosts": keyed})
+                ctx.check(f"{left_out} left out (a key and no mark): no row, got {H.same_machine_line()!r}",
+                          H.same_machine_line() == "")
+            two = [hosts[1], {"name": "native-two", "url": purl}]
+            _write_config(home.path, guest={"hand_out": "local"}, ollama={"hosts": two})
+            ctx.check("two native entries on one machine: no row", H.same_machine_line() == "")
+            far = [(OllamaHost(name="proxy", url="http://gpu-box:11435", dialect="openai"), ""),
+                   (OllamaHost(name="native", url=native.base_url), "")]
+            ctx.check(f"not one machine by same_machine: no row, got {H.same_machine_line(far)!r}",
+                      H.same_machine_line(far) == "")
+            near = [(OllamaHost(name="proxy", url="http://gpu-box:11435", dialect="openai"), ""),
+                    (OllamaHost(name="native", url="http://gpu-box:11434"), "")]
+            ctx.check(f"one name on two ports: the row, with no address, got {H.same_machine_line(near)!r}",
+                      "proxy (openai dialect)" in H.same_machine_line(near) and "gpu-box" not in H.same_machine_line(near))
+        finally:
+            native.stop()
+            proxy.stop()
+
+
 _WORKER_START = (  # a hand-out worker's own start code (cli -> headless), run as its own process: what it holds after it
     "import json, os\n"
     "from halo_harness.providers.config import load_provider_env_files\n"
