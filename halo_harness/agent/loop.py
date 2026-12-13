@@ -2665,8 +2665,11 @@ class Session:
                     # session's own value, never a `/effort` typed FOR this
                     # ref specifically. `ref is self.model_ref` (a fallback
                     # call onto the SAME main model) still inherits the main
-                    # session's own explicitness; every other ref never
-                    # sends `think` from this call site.
+                    # session's own explicitness. `think` comes from three
+                    # sources, in this order: `models.think.<ref>` (every
+                    # ref), an effort chosen this session (the session's own
+                    # model only), the dialect record of `ref` saying
+                    # thinking off (3.6.0.38 P1); else none is sent.
                     effort_explicit=(ref is self.model_ref) and (self.effort_source in ("flag", "session")),
                 )
             finally:
@@ -3079,20 +3082,25 @@ class Session:
         `timeout_s` is meant to bound the actual small-model request, not
         a first-use calibration probe on top of it.
 
-        Review fix pass (finding 16): `think` is now gated by TWO things
-        this method resolves and passes through to `build_ollama_request_
-        body`, never guessed at inside the dialect builder itself --
-        `decision.supports_thinking` (the catalog row's own declared
-        `capabilities`, from `resolve_context_decision` below) and
-        `effort_explicit` (did THIS call's own `effort` come from an
-        explicit choice made THIS session -- a CLI `--effort` flag or an
-        in-session `/effort`, `self.effort_source in ("flag", "session")`
-        -- or merely a carried `last_effort` from an EARLIER session,
-        config.json, settings.json, or a route default, none of which
-        the user did anything about just now). Every real caller passes
-        its own resolved value; the default (`True`) is this method's
-        OWN pre-fix behaviour, for a hermetic test that builds a body
-        directly with no session attached at all."""
+        Review fix pass (finding 16): `think` comes from three sources, in
+        this order, never guessed at inside the dialect builder itself:
+        (1) `models.think.<ref>` (3.3.5.0 R0, `_think_choice_for(ref.raw)`)
+        and (2) an effort, both sent only when `decision.supports_thinking`
+        (the catalog row's own declared `capabilities`, from `resolve_
+        context_decision` below) and the effort only when `effort_explicit`
+        (did THIS call's own `effort` come from an explicit choice made
+        THIS session -- a CLI `--effort` flag or an in-session `/effort`,
+        `self.effort_source in ("flag", "session")` -- or merely a carried
+        `last_effort` from an EARLIER session, config.json, settings.json,
+        or a route default, none of which the user did anything about just
+        now); (3) 3.6.0.38 P1: when neither set it, the dialect record of
+        `ref` (its own host and model, providers/dialect_apply.thinking_
+        off) saying thinking off sends `think: false`, not gated on the
+        catalog (as the session's own turn has sent it since 3.3.6.0 R4).
+        Every real caller passes its own resolved `effort_explicit`; the
+        default (`True`) is this method's OWN pre-fix behaviour, for a
+        hermetic test that builds a body directly with no session attached
+        at all."""
         env = self.settings.effective_env if self.settings is not None else None
         host = resolve_ollama_host(ref.host, env)
         if host is None:
@@ -3208,6 +3216,11 @@ class Session:
             start_num_ctx=base_num_ctx,  # 3.6.0.0 R8: the window start_window chose (window_for may raise it)
             hard_cap=_session_spill_cap(self, host, ref),  # 3.6.0.19 LM: never past a session's spill cap
         )
+        # 3.6.0.38 P1: the dialect record of THIS call's ref (its host and model) says thinking off -> `think: false`,
+        # only when models.think or an explicit effort set none: one-shot calls, the Steward's, compaction, the turn
+        from halo_harness.providers.dialect_apply import thinking_off as _thinking_off
+        if "think" not in body and _thinking_off(self, ref):
+            body["think"] = False
         body = resident_options(self, host, ref.model, body, base_source)  # 3.6.0.0 R8: num_gpu as it is resident
         # Halo 2.0.3 round 5c FIX PASS: `_build_request`'s own side-channel
         # read, same lazy-attribute pattern as `_last_ollama_host_url`/

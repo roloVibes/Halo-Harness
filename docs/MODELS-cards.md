@@ -282,7 +282,10 @@ tool costs a quarter). A model with no tool calling is not asked. The search's t
 ## How Halo talks to it: the dialect record (3.3.6.0 R4)
 
 Where the profile decides where a model goes, the dialect record (`providers/dialect.py`) decides how Halo addresses
-it, applied before every call to an `ol:` model or an `hf:local` server (`providers/dialect_apply.py`):
+it (`providers/dialect_apply.py`). Its `thinking` off reaches every Ollama-native request built for that model: the
+session's turns, one-shot calls (the Steward's, a hook's, the judge's) and compaction's summary, as `think: false`
+when `models.think` or an effort chosen this session set none (3.6.0.38). The reply reserve, the stop quirks and
+`strip` apply to the session's own turns on an `ol:` model or an `hf:local` server, as before:
 
 | Field | What it does | Filled from |
 |---|---|---|

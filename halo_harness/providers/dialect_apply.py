@@ -1,8 +1,13 @@
 """halo_harness.providers.dialect_apply -- Halo 3.3.6.0 R4: the dialect record
-(providers/dialect.py) applied before and after every call to a local model
-(an `ol:` model, an `hf:local` server's), by agent/loop.py and agent/prompt_wire.py.
+(providers/dialect.py) applied to a local model's calls (an `ol:` model, an `hf:local` server's), by
+agent/loop.py and agent/prompt_wire.py. Its thinking off reaches every Ollama-native request built for that
+model (the session's turns, one-shot calls, compaction: 3.6.0.38 P1); the stop quirks, the reply reserve and
+the strip apply to the session's own turns.
 
-    record_for(session) -> the record in force for the session's model ({} for a cloud model)
+    record_for(session, ref=None) -> the record in force for `ref` (default: the session's model; {} for a cloud
+        model), cached per model and turn, one slot per model (DIALECT_SLOTS)
+    thinking_off(session, ref=None) -> bool   the record says thinking off; never raises (no settings, no state
+        dir, an unreadable record: not off)
     apply_body(session, body) -> body    the stop quirks as `stop` options, the reply reserve as a floor
         on `num_predict` / `max_tokens`, `think: false` when thinking is off (only when the body sets none)
     strips(session) -> bool              fence stripping in the parse paths (the repair round, the JSON
@@ -26,10 +31,11 @@ from typing import Optional
 log = logging.getLogger("bridge")
 _THINK = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 _TOKEN = re.compile(r"\S+")
+DIALECT_SLOTS = 4  # records cached on a session: its own model's and the one-shot calls' other models (a judge, a hook)
 
 
-def _target(session) -> "tuple[Optional[str], Optional[str]]":
-    ref = getattr(session, "model_ref", None)
+def _target(session, ref=None) -> "tuple[Optional[str], Optional[str]]":
+    ref = getattr(session, "model_ref", None) if ref is None else ref
     provider = getattr(ref, "provider", "")
     if provider == "ollama":
         try:
@@ -44,13 +50,20 @@ def _target(session) -> "tuple[Optional[str], Optional[str]]":
     return None, None
 
 
-def record_for(session) -> dict:
-    """Cached on the session per model and turn (an edit applies from the next turn)."""
-    host, model = _target(session)
+def record_for(session, ref=None) -> dict:
+    """The record of `ref` (default: the session's model). Cached on the session per model and turn (an edit
+    applies from the next turn), one slot per model, at most DIALECT_SLOTS; a full cache drops its oldest slot that
+    is not the session's own model's."""
+    own = getattr(session, "model_ref", None)
+    ref = own if ref is None else ref
+    host, model = _target(session, ref)
     if not host or not model:
         return {}
-    key = (getattr(getattr(session, "model_ref", None), "raw", None), getattr(session, "turn_count", None))
-    hit = getattr(session, "_dialect_record", None)
+    raw = getattr(ref, "raw", None)
+    key = (raw, getattr(session, "turn_count", None))
+    slots = getattr(session, "_dialect_records", None)
+    slots = slots if isinstance(slots, dict) else {}
+    hit = slots.get(raw)
     if isinstance(hit, tuple) and hit[0] == key:
         return hit[1]
     try:
@@ -59,11 +72,29 @@ def record_for(session) -> dict:
     except Exception:
         log.debug("dialect: no record for %s", model, exc_info=True)
         rec = {}
+    slots = dict(slots)  # a copy: a call on another thread never reads it while it changes
+    slots.pop(raw, None)
+    if len(slots) >= DIALECT_SLOTS:
+        mine = getattr(own, "raw", None)
+        slots.pop(next((k for k in slots if k != mine), raw), None)
+    slots[raw] = (key, rec)
     try:
-        session._dialect_record = (key, rec)
+        session._dialect_records = slots
     except Exception:
         pass
     return rec
+
+
+def thinking_off(session, ref=None) -> bool:
+    """The record of `ref` (default: the session's model) says thinking off. Never raises: a session with no
+    settings or no state dir, an unreadable file or record -- not off."""
+    try:
+        if getattr(session, "settings", None) is None or getattr(session, "state_dir", None) is None:
+            return False
+        return (record_for(session, ref) or {}).get("thinking") == "off"
+    except Exception:
+        log.debug("dialect: thinking of %r not read", getattr(ref, "raw", ref), exc_info=True)
+        return False
 
 
 def apply_body(session, body: dict) -> dict:

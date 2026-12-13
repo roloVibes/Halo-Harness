@@ -16,7 +16,9 @@
 - the default model: ollama.steward.model, else a local compactionModel, else
   the smallest local model, else none; the cost line;
 - the live call (`live_call`: the pong's session builder and one
-  `call_small_model`) against a fake Ollama on 127.0.0.1:0.
+  `call_small_model`) against a fake Ollama on 127.0.0.1:0; since
+  3.6.0.38 P1 it sends think false when its model's dialect says thinking
+  off (models.think still sets it first), and its traffic line says so.
 Never a real server or a real model.
 Run: python -m tests.test_steward_agent
 """
@@ -234,6 +236,73 @@ def test_the_live_call_runs_one_turn_on_a_fake_ollama(ctx: Ctx):
     ctx.check(f"with its proposals block, got {props} {why!r}", props and props[0]["field"] == "num_predict")
     ctx.check(f"the usage and local, got {reply}", reply.get("input_tokens") == 1500 and reply.get("output_tokens") == 40
               and reply.get("local") is True)
+
+
+def _live_call_on(dialect: "str | None", think_choice: "str | None" = None):
+    """(the /api/chat bodies, the steward's own traffic lines) of one live call on a thinking model of a fake Ollama;
+    `dialect` is its record's `thinking` (None: no record), `think_choice` its `models.think` value."""
+    import os
+    from halo_harness.ollama_steward.agent import live_call
+    from halo_harness.ollama_steward.ledger import read_calls
+    from tests.helpers.mock_ollama import MockUpstream, _finish_chat
+
+    def scn(handler, body):
+        _finish_chat(handler, [{"message": {"role": "assistant", "content": "a note"}, "done": False},
+                               {"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": "stop",
+                                "prompt_eval_count": 40, "eval_count": 3, "eval_duration": 1000,
+                                "prompt_eval_duration": 1000}])
+
+    tags = {"models": [{"name": "steward-mock:1b", "model": "steward-mock:1b", "size": 1000, "digest": "sha256:aa",
+                        "details": {"family": "qwen3", "parameter_size": "1B", "quantization_level": "Q4_0"}}]}
+    show = {"steward-mock:1b": {"capabilities": ["completion", "thinking"], "details": {"family": "qwen3"},
+                                "model_info": {"qwen3.context_length": 32768}}}
+    extra = {"ollama": {"auto_calibrate": False}}
+    if think_choice:
+        extra["models"] = {"think": {"ol:steward-mock:1b": think_choice}}
+    mock = MockUpstream(scenarios={"steward-mock:1b": scn}, tags_response=tags, show_responses=show).start()
+    url = f"http://127.0.0.1:{mock.port}"
+    try:
+        with Home(hosts=[{"name": "loop", "url": url}], extra=extra) as h:
+            os.environ["OLLAMA_HOST"] = url
+            if dialect:
+                from halo_harness.providers.dialect import set_fields
+                set_fields("loop", "steward-mock:1b", {"thinking": dialect}, by="user")
+            live_call("ol:steward-mock:1b", "the guide", "the context", state_dir=h.state)
+            lines = read_calls(h.state, kind="small", own=True)
+    finally:
+        mock.stop()
+    return [r["body"] for r in mock.requests if r["path"] == "/api/chat"], lines
+
+
+@test
+def test_the_live_call_sends_think_false_when_its_models_dialect_says_thinking_off(ctx: Ctx):
+    """3.6.0.38 P1: `halo models dialect ol:<model>@<host> --set thinking=off` reaches the Steward's call (a one-shot
+    call, `call_small_model`): before, only `models.think.<ref>` did, and a thinking model spent the 700 reply
+    tokens thinking, so the note came back empty. The traffic line says what was sent."""
+    chats, lines = _live_call_on("off")
+    ctx.check(f"the Steward's call carries think false, got {[c.get('think', 'ABSENT') for c in chats]}",
+              chats and chats[-1].get("think") is False)
+    flags = [(ln.get("body_flags") or {}).get("think", "ABSENT") for ln in lines]
+    ctx.check(f"its traffic line's body_flags.think is false, got {flags}", lines and flags[-1] is False)
+    chats, _lines = _live_call_on("native")
+    ctx.check(f"a native dialect adds nothing (the model's own default), got {chats[-1] if chats else None}",
+              chats and "think" not in chats[-1])
+    chats, _lines = _live_call_on(None)
+    ctx.check("no record adds nothing", chats and "think" not in chats[-1])
+
+
+@test
+def test_models_think_still_sets_think_first_on_the_live_call(ctx: Ctx):
+    """3.6.0.38 P1: one rule, the own turn's: `models.think.<ref>` sets `think` first, the dialect's off only fills an
+    absent key."""
+    chats, _lines = _live_call_on("off", think_choice="on")
+    ctx.check(f"models.think on with the dialect off: think true, got {chats[-1] if chats else None}",
+              chats and chats[-1].get("think") is True)
+    chats, _lines = _live_call_on(None, think_choice="off")
+    ctx.check(f"models.think off: think false, as before, got {chats[-1] if chats else None}",
+              chats and chats[-1].get("think") is False)
+    chats, _lines = _live_call_on("off", think_choice="off")
+    ctx.check("models.think off with the dialect off: think false", chats and chats[-1].get("think") is False)
 
 
 if __name__ == "__main__":

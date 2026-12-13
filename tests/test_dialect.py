@@ -9,13 +9,17 @@ dialect_apply.py; stored at ollama.profiles["<host>|<model>"]["dialect"]) on a f
 3. your edit always wins (marked `user`; the ledger never overwrites it); reset puts it back;
 4. the applied body: stop quirks, the reserve floor, thinking off; the loop guard alone;
 5. `halo models dialect` (--set, --reset, --json) and the Studio routes (GET / POST local/host/<n>/dialect,
-   GET local/host/<n>/measured), a value that does not fit its field -> 422.
+   GET local/host/<n>/measured), a value that does not fit its field -> 422;
+6. thinking off on every Ollama-native request built for that model (3.6.0.38 P1): a one-shot call reads its own
+   ref's record, compaction's summary request, the session's own turn unmoved, one cached record per model, a bare
+   stand-in never off (a fake Ollama on 127.0.0.1:0).
 Run: python -m tests.test_dialect
 """
 from __future__ import annotations
 
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -178,6 +182,186 @@ def test_the_cli_and_the_studio_routes(ctx: Ctx):
                   and any("187.5 tok/s" in x for x in got["lines"]))
         ctx.check("an unknown host: 404", _api(h, "GET", "local/host/nope/dialect", query={"model": "x"})[0] == 404)
         ctx.check("no model: 422", _api(h, "GET", "local/host/box/dialect")[0] == 422)
+
+
+# ---- 3.6.0.38 P1: the dialect's thinking off reaches every Ollama-native request built for that model ----------
+
+@contextmanager
+def _ollama_session(own: str, *, small=None, records=None, think=None, effort=None):
+    """(session, mock): a session built the way `halo -p` builds one (headless.build_session, real settings) on
+    `ol:<own>` of a fake Ollama on 127.0.0.1:0 whose models all think; `records` {model: thinking} are stored as the
+    user's dialect edits, `think` is `models.think`, `small` the session's small model."""
+    import os
+    from halo_harness import headless
+    from halo_harness.providers.dialect import set_fields
+    from tests.helpers.mock_ollama import MockUpstream, _finish_chat
+    from tests.helpers.steward_seed import Home
+    names = [own] + ([small] if small else [])
+
+    def scn(handler, body):
+        _finish_chat(handler, [{"message": {"role": "assistant", "content": "ok"}, "done": False},
+                               {"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": "stop",
+                                "prompt_eval_count": 20, "eval_count": 2, "eval_duration": 1000,
+                                "prompt_eval_duration": 1000}])
+
+    tags = {"models": [{"name": n, "model": n, "size": 1000, "digest": f"sha256:a{i}", "details": {
+        "family": "qwen3", "parameter_size": "1B", "quantization_level": "Q4_0"}} for i, n in enumerate(names)]}
+    show = {n: {"capabilities": ["completion", "thinking"], "details": {"family": "qwen3"},
+                "model_info": {"qwen3.context_length": 32768}} for n in names}
+    extra = {"ollama": {"auto_calibrate": False}, **({"models": {"think": think}} if think else {})}
+    mock = MockUpstream(scenarios={n: scn for n in names}, tags_response=tags, show_responses=show).start()
+    build = None
+    try:
+        with Home(hosts=[{"name": "loop", "url": mock.base_url}], extra=extra) as h:
+            os.environ["OLLAMA_HOST"] = mock.base_url
+            for model, thinking in (records or {}).items():
+                set_fields("loop", model, {"thinking": thinking}, by="user")
+            build = headless.build_session(cwd=h.root, model_ref_raw=f"ol:{own}", bare=True, print_mode=True,
+                                           small_model_ref_raw=f"ol:{small}" if small else None, max_turns=1,
+                                           effort=effort)
+            yield build.session, mock
+    finally:
+        if build is not None and build.mcp_manager is not None:
+            build.mcp_manager.close_all()
+        mock.stop()
+
+
+def _chats(mock) -> list:
+    return [r["body"] for r in mock.requests if r["path"] == "/api/chat"]
+
+
+@test
+def test_a_one_shot_call_reads_the_dialect_record_of_its_own_ref(ctx: Ctx):
+    """A one-shot call on a model other than the session's (a hook's, the judge's, the next-prompt guess) is sent what
+    THAT model's record says, never the session's model's."""
+    with _ollama_session("own-mock:1b", small="other-mock:1b",
+                         records={"own-mock:1b": "native", "other-mock:1b": "off"}) as (s, mock):
+        s.call_small_model(system_text="judge", user_text="the answer", max_tokens=200)
+        chats = _chats(mock)
+    ctx.check(f"the session's model native, the one-shot's off: think false on the one-shot, got "
+              f"{[(c.get('model'), c.get('think', 'ABSENT')) for c in chats]}",
+              chats and chats[-1].get("model") == "other-mock:1b" and chats[-1].get("think") is False)
+    with _ollama_session("own-mock:1b", small="other-mock:1b",
+                         records={"own-mock:1b": "off", "other-mock:1b": "native"}) as (s, mock):
+        s.call_small_model(system_text="judge", user_text="the answer", max_tokens=200)
+        chats = _chats(mock)
+    ctx.check(f"the session's model off, the one-shot's native: no think key, got "
+              f"{[(c.get('model'), c.get('think', 'ABSENT')) for c in chats]}",
+              chats and chats[-1].get("model") == "other-mock:1b" and "think" not in chats[-1])
+
+
+@test
+def test_the_compaction_summary_request_follows_the_dialect(ctx: Ctx):
+    """Compaction's summary request (its docstring: it never asks for thinking) carries think false for a model whose
+    dialect says off; a native one sends no key, as before."""
+    msgs = [{"role": "user", "content": [{"type": "text", "text": "the conversation so far"}]}]
+    with _ollama_session("own-mock:1b", records={"own-mock:1b": "off"}) as (s, mock):
+        got = s._run_summary_call("Summarise the conversation.", msgs, [], 4096)
+        chats = _chats(mock)
+    ctx.check(f"off: the summary request has think false, got {got[2]} "
+              f"{[c.get('think', 'ABSENT') for c in chats]}", got[2] == "ok" and chats and chats[-1].get("think") is False)
+    with _ollama_session("own-mock:1b", records={"own-mock:1b": "native"}) as (s, mock):
+        got = s._run_summary_call("Summarise the conversation.", msgs, [], 4096)
+        chats = _chats(mock)
+    ctx.check(f"native: no think key, got {[c.get('think', 'ABSENT') for c in chats]}",
+              got[2] == "ok" and chats and "think" not in chats[-1])
+
+
+@test
+def test_the_sessions_own_turn_is_sent_what_it_was_sent_before(ctx: Ctx):
+    """The own turn's body: the same keys in the same order with the same values as printed at the base of
+    3.6.0.38 (a scratch script of the build), for the dialect off and native, models.think on and off, an explicit
+    effort."""
+    keys = ["model", "messages", "stream", "options"]
+    cases = (("off", None, None, False), ("native", None, None, "ABSENT"),
+             ("off", {"ol:own-mock:1b": "on"}, None, True), ("off", {"ol:own-mock:1b": "off"}, None, False),
+             ("off", None, "high", True))
+    for thinking, think, effort, want in cases:
+        with _ollama_session("own-mock:1b", records={"own-mock:1b": thinking}, think=think, effort=effort) as (s, mock):
+            for _ev in s.turn("hi"):
+                pass
+            chats = _chats(mock)
+        body = chats[-1] if chats else {}
+        ctx.check(f"{thinking} / models.think {think} / effort {effort}: keys {keys}"
+                  f"{' + think' if want != 'ABSENT' else ''}, options [num_ctx, num_predict], think {want}; got "
+                  f"{list(body)} {list(body.get('options') or {})} {body.get('think', 'ABSENT')}",
+                  list(body) == keys + (["think"] if want != "ABSENT" else [])
+                  and list(body.get("options") or {}) == ["num_ctx", "num_predict"]
+                  and body.get("think", "ABSENT") == want and type(body.get("think", "ABSENT")) is type(want))
+
+
+@test
+def test_each_ref_has_its_own_cached_record_and_a_bare_stand_in_is_never_off(ctx: Ctx):
+    """record_for(session, ref): one slot per model under the same rule as before (per model and turn); a one-shot
+    on another ref never drops the session's own; thinking_off never raises: no settings, no state dir, an
+    unreadable record are all "not off"."""
+    import halo_harness.providers.dialect as dialect_mod
+    from halo_harness.model import parse_model_ref
+    from halo_harness.providers.dialect import set_fields
+    from halo_harness.providers.dialect_apply import DIALECT_SLOTS, record_for, thinking_off
+    with LogsHome(hosts=[BOX]) as h:
+        set_fields("box", "b:9b", {"thinking": "off"}, by="user")
+        own, settings = parse_model_ref("ol:b:9b@box"), SimpleNamespace(effective_env=None)
+        s = SimpleNamespace(model_ref=own, state_dir=h.state, turn_count=1, settings=settings)
+        real, reads = dialect_mod.record, []
+        dialect_mod.record = lambda host, model, **kw: reads.append(model) or real(host, model, **kw)
+        try:
+            record_for(s)
+            others = [parse_model_ref(f"ol:o{i}:1b@box") for i in range(DIALECT_SLOTS + 2)]
+            for ref in others:
+                record_for(s, ref)
+            ctx.check(f"the own record and each other ref's were read once, got {reads}",
+                      reads == ["b:9b"] + [r.model for r in others])
+            got = thinking_off(s), thinking_off(s, others[0])
+            ctx.check(f"the own record is still cached after {len(others)} other refs (no read), its off holds, "
+                      f"got {got} {reads[len(others) + 1:]}", got == (True, False) and reads[len(others) + 1:]
+                      == [others[0].model])
+            s.turn_count = 2
+            record_for(s)
+            ctx.check("the next turn reads it again (an edit applies from the next turn)", reads[-1] == "b:9b")
+            dialect_mod.record = lambda *a, **kw: 1 / 0
+            s.turn_count = 3
+            ctx.check("an unreadable record: not off, no raise", thinking_off(s) is False)
+        finally:
+            dialect_mod.record = real
+        ctx.check("a stand-in with no settings and no state dir: not off",
+                  thinking_off(SimpleNamespace(model_ref=own)) is False)
+        ctx.check("no settings: not off",
+                  thinking_off(SimpleNamespace(model_ref=own, state_dir=h.state, turn_count=1, settings=None)) is False)
+        ctx.check("no state dir: not off",
+                  thinking_off(SimpleNamespace(model_ref=own, turn_count=1, settings=settings)) is False)
+        ctx.check("nothing at all: not off", thinking_off(object(), None) is False and thinking_off(None) is False)
+
+
+@test
+def test_a_bare_session_with_no_settings_and_no_state_dir_builds_its_body(ctx: Ctx):
+    """A Session made by hand (no settings, no state dir) builds its Ollama body without raising and without think."""
+    import os
+    import tempfile
+    from halo_harness.agent.assemble import SessionContext
+    from halo_harness.agent.loop import Session
+    from halo_harness.model import ModelProfile, parse_model_ref
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.providers.stream import ProviderCreds
+    from tests.helpers.mock_ollama import MockUpstream
+    from tests.helpers.steward_seed import Home
+    mock = MockUpstream().start()
+    try:
+        with Home(hosts=[{"name": "loop", "url": mock.base_url}]):
+            os.environ["OLLAMA_HOST"] = mock.base_url
+            cwd = Path(tempfile.mkdtemp(prefix="dialect-bare-cwd-"))
+            s = Session(cwd=cwd, model_ref=parse_model_ref("ol:qwen3:30b"),
+                        model_profile=ModelProfile(context_tokens=10_000, max_output_tokens=1_000),
+                        creds=ProviderCreds(base_url=mock.base_url, api_key=""), state_dir=None,
+                        model_label="ol:qwen3:30b", session_context=SessionContext(cwd=cwd, model_label="ol:qwen3:30b"),
+                        max_turns=1, permission_engine=PermissionEngine(mode="auto", cwd=cwd))
+            body = s._build_ollama_body_for_ref(
+                ref=s.model_ref, route=s.route, profile=s.provider_profile, system_text="s",
+                messages=[{"role": "user", "content": [{"type": "text", "text": "hi"}]}], tools=[], effort=None,
+                requested_max_tokens=256, auto_calibrate=False, effort_explicit=False)
+    finally:
+        mock.stop()
+    ctx.check(f"built, no think, got {sorted(body)}", body.get("model") == "qwen3:30b" and "think" not in body)
 
 
 if __name__ == "__main__":
