@@ -185,6 +185,36 @@ def test_own_addresses_in_the_first_minute_after_boot(ctx: Ctx):
         OS._OWN.update(kept)
 
 
+@test
+def test_two_addresses_of_one_machine_are_told_from_the_addresses_alone(ctx: Ctx):
+    """3.6.0.38 (under P4, P5 and P6): ONE test for "are these two host entries one machine", from the addresses alone.
+    Yes when both are this machine's own (a loopback spelling, its name, its LAN address, the unspecified address) or
+    when both carry one and the same name or address, whatever the port. No says only that the addresses differ."""
+    from halo_harness.peers import ollama_share as OS
+    kept = dict(OS._OWN)
+    OS._OWN.clear()
+    OS._OWN.update(at=1e18, set={"127.0.0.1", "::1", "localhost", "0.0.0.0", "this-box", "192.0.2.10"})
+    try:
+        same = getattr(OS, "same_machine", None)
+        ctx.check("peers.ollama_share.same_machine exists", callable(same))
+        if not callable(same):
+            return
+        yes = [("http://127.0.0.1:11434", "http://localhost:11435/v1"), ("http://192.0.2.10:11435/v1", "http://127.0.0.1:11434"),
+               ("http://this-box:11434", "http://[::1]:11434"), ("http://[::]:11434", "http://127.0.0.1:11434"),
+               ("http://gpu-box:11434", "http://GPU-BOX:8080/v1"), ("http://192.0.2.77:11434", "http://192.0.2.77:11435"),
+               ("localhost:11434", "http://127.0.0.2:11435")]
+        no = [("http://gpu-box:11434", "http://127.0.0.1:11434"), ("http://192.0.2.77:11434", "http://192.0.2.78:11434"),
+              ("http://gpu-box:11434", "http://other-box:11434"), ("", "http://127.0.0.1:11434"), ("", ""),
+              (None, None), ("http://[bad", "http://[bad")]
+        for a, b in yes:
+            ctx.check(f"one machine: {a} and {b}", same(a, b) is True and same(b, a) is True)
+        for a, b in no:
+            ctx.check(f"not known to be one machine: {a!r} and {b!r}", same(a, b) is False and same(b, a) is False)
+    finally:
+        OS._OWN.clear()
+        OS._OWN.update(kept)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

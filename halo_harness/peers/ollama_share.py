@@ -90,6 +90,24 @@ def served_here(url: str) -> bool:
     return hostname.startswith("127.") or hostname in own_addresses()
 
 
+def same_machine(url_a: str, url_b: str) -> bool:
+    """3.6.0.38: whether two host addresses are ONE machine, told from the addresses alone (no lookup, no request):
+    both are this machine's own (`served_here`, or the unspecified address), or both carry one and the same name or
+    address, whatever the port. False says only that the addresses differ: a second address of one machine (another
+    interface, WSL, a container) is not recognised, so a caller's words must not say "another machine" for it."""
+    def name(url) -> str:
+        text = str(url or "").strip()
+        try:
+            return (urllib.parse.urlparse(text if "://" in text else f"http://{text}").hostname or "").lower()
+        except ValueError:
+            return ""
+    a, b = name(url_a), name(url_b)
+    if not a or not b:
+        return False
+    here = [n == "::" or n.startswith("127.") or n in own_addresses() for n in (a, b)]
+    return all(here) or a == b
+
+
 def wanted(line: dict, how: str) -> bool:
     """Is this ledger line sent to a hub under `how` ("auto" | "all" | "off")?"""
     if how == "off" or not isinstance(line, dict):
