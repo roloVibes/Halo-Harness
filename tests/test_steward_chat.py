@@ -358,7 +358,8 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
 def test_make_steward_writes_what_its_row_said(ctx: Ctx):
     """3.6.0.38 (P6): Make Steward is ONE request (POST local/steward/model): ollama.steward.model, and models.think
     for that ref by the rule -- off on a plain thinking model, low on gpt-oss (it has no off), nothing on a model Halo
-    does not read as thinking, nothing when the ref is also a role's model; a cloud ref writes the model only. The row
+    does not read as thinking, nothing when the ref is also a role's model, nothing on an OpenAI-dialect host (its
+    calls go out on the OpenAI wire, which never carries models.think); a cloud ref writes the model only. The row
     says the same words before the press (GET local/steward/candidates `make`), the answer after it."""
     from halo_harness.providers.effort_on import think_choice_for
     from halo_harness.studio.api import Request, dispatch
@@ -368,24 +369,30 @@ def test_make_steward_writes_what_its_row_said(ctx: Ctx):
              "details": {"quantization_level": "Q4_K_M", "parameter_size": "8B"}}
     models = {"plain-think:8b": think, "gpt-oss:20b": think, "role-think:8b": think,
               "small-model:4b": {**think, "capabilities": ["completion", "tools"]}}
-    with SchedHome(hosts=[{"name": "gpu-box", "url": "http://gpu-box:11434"}]) as h:
+    with SchedHome(hosts=[{"name": "gpu-box", "url": "http://gpu-box:11434"},
+                          {"name": "proxy", "url": "http://proxy-box:11435", "dialect": "openai"}]) as h:
         h.catalogs["gpu-box"] = {"models": [{"model": m, "name": m, **row} for m, row in models.items()]}
+        h.catalogs["proxy"] = {"models": [{"model": "plain-think:8b", "name": "plain-think:8b", **think}]}
         h.config(**{"roles.worker": "ol:role-think:8b@gpu-box"})
 
         def call(method, path, body=None):
             return dispatch(Request(method=method, path=path, query={}, body=body or {}, cwd=Path(h.root),
                                     state_dir=h.state, server=None))
         ref = {m: f"ol:{m}@gpu-box" for m in models}
+        proxy = "ol:plain-think:8b@proxy"
         st, got = call("GET", "local/steward/candidates")
         said = {c["model"]: c.get("make") for c in got.get("candidates") or []}
         base = "Make Steward writes ollama.steward.model = {r}"
         want = {ref["plain-think:8b"]: base + " and models.think[{r}] = off: thinking off",
                 ref["gpt-oss:20b"]: base + " and models.think[{r}] = low: thinking low (this model has no off)",
                 ref["small-model:4b"]: base + "; no thinking setting for this model",
-                ref["role-think:8b"]: base + "; also your worker model: its thinking stays as it is"}
+                ref["role-think:8b"]: base + "; also your worker model: its thinking stays as it is",
+                proxy: base + "; models.think is not written: Halo does not send it to an OpenAI-dialect host"}
         for r, words in want.items():
             ctx.check(f"before the press, {r}: got {said.get(r)!r}", said.get(r) == words.format(r=r))
-        for m, value in (("plain-think:8b", "off"), ("gpt-oss:20b", "low"), ("small-model:4b", None), ("role-think:8b", None)):
+        ref["proxy"] = proxy
+        for m, value in (("plain-think:8b", "off"), ("gpt-oss:20b", "low"), ("small-model:4b", None), ("role-think:8b", None),
+                         ("proxy", None)):
             st, body = call("POST", "local/steward/model", {"model": ref[m]})
             ctx.check(f"{m}: 200, the answer says what was written, got {st} {body}", st == 200 and body.get("model") == ref[m]
                       and body.get("think") == value and body.get("line", "").startswith(

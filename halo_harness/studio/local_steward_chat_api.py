@@ -71,10 +71,14 @@ def make_plan(ref: str) -> dict:
     """3.6.0.38 (P6): what Make Steward writes for `ref` -> {model, think: "off" | "low" | None, says}. The think
     setting by the model card's options (model_card_api._effort): off on a plain one, low on a graded one (gpt-oss
     has no off), none when Halo does not read it as a thinking model or when the ref is also a session or role model.
+    None on an OpenAI-dialect host: its calls go out on the OpenAI wire (providers.ollama.apply_host_dialect), and
+    models.think reaches only the Ollama body (agent/loop._build_ollama_body_for_ref).
     A cloud ref (or "none") writes the model only. `says` is the row's words before the press and the answer's after."""
     ref = str(ref or "").strip()
     says, think = f"ollama.steward.model = {ref}", None
     if ref.startswith("ol:"):
+        from halo_harness.local_sched.facts import host_named, split_ref
+        from halo_harness.providers.ollama import host_is_openai_dialect
         from halo_harness.studio.model_card_api import _effort
         here = _effort(ref, _catalog(ref))
         shared = _shared(ref)
@@ -82,6 +86,8 @@ def make_plan(ref: str) -> dict:
             says += "; no thinking setting for this model"
         elif shared:
             says += f"; also your {', '.join(shared)} model: its thinking stays as it is"
+        elif host_is_openai_dialect(host_named(split_ref(ref)[1])):
+            says += "; models.think is not written: Halo does not send it to an OpenAI-dialect host"
         else:
             think = "off" if "off" in (here.get("options") or []) else "low"
             says += f" and models.think[{ref}] = {think}: " + (
