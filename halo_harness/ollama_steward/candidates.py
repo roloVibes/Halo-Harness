@@ -169,14 +169,12 @@ def _work_hosts() -> list:
 
 
 def _hand_outs_reach(host) -> bool:
-    """A hand-out could run on this host: hand-outs on (`guest.hand_out` local), the host his own local one
-    (model.own_local_why), and no entry of its name says `"hand_out": false` (JSON false only)."""
+    """A hand-out could run on this host: hand-outs on (`guest.hand_out` local) and the hand-out path's own test
+    says so (model.hand_out_why: his own local host, and no entry of its name says `"hand_out": false`)."""
     try:
         from halo_harness.guest.hand_out import setting
-        from halo_harness.model import HAND_OUT_MARK, _entries_named, own_local_why, parse_model_ref
-        if setting()[0] != "local" or own_local_why(parse_model_ref(f"ol:x@{host.name}")) != "":
-            return False
-        return not any(e.get(HAND_OUT_MARK) is False for e in _entries_named(host.name))
+        from halo_harness.model import hand_out_why, parse_model_ref
+        return setting()[0] == "local" and hand_out_why(parse_model_ref(f"ol:x@{host.name}")) == ""
     except Exception:
         return False
 
