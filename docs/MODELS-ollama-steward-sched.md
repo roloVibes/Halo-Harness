@@ -38,7 +38,7 @@ evicting the residents used furthest ahead and keeping back any that still fit b
 `halo local warm [<map>]` loads the warm set at session start ([COMMANDS-local.md](COMMANDS-local.md)): one row
 per model (loaded in N s at its window, already warm, or pivots later with its load time), then the total. A 1.x
 lineup file could declare its warm set (`warm: [coder, qwen2.5:1.5b]`, [MOVING-from-3.5.md](MOVING-from-3.5.md#what-is-gone-and-what-to-use)).
-Studio: each Local -> Hosts card has Warm and the warm-set line of the map in use.
+Studio: each Local -> Hosts card has Load and the warm-set line of the map in use.
 
 ## The pivot
 

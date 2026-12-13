@@ -109,7 +109,7 @@ A host this machine serves is controlled from here. A host another machine serve
 through its host door (`halo host serve` there, `halo host join` here, a control grant). 3.6.0.0 R8: an `ollama.hosts`
 entry with only Ollama on that machine is controlled from here through Ollama's own API (`halo local warm | unload |
 measure --host NAME` are the same calls; each button's title is its line). A host whose last read got no Ollama answer
-(nothing listening, or a page that is not Ollama's) has Warm, Unload and Measure off until **Refresh** reads one. When
+(nothing listening, or a page that is not Ollama's) has Load, Unload and Measure off until **Refresh** reads one. When
 a control cannot run, the buttons are off and the card says why and the way. Nothing here writes a server's settings.
 
 3.3.7.0 R1: a machine a paired `halo host` serves ([HOST.md](HOST.md)) is grouped first, under **SERVED BY HALO

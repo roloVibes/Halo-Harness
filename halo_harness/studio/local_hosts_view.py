@@ -98,10 +98,10 @@ def controls(host_url: str, host_name: str, served: bool, *, configured_ollama: 
     else the line that says how. 3.6.0.0 R8: an `ollama.hosts` entry (native Ollama) no paired halo host serves is
     controlled from here through Ollama's own API (`via: "Ollama's API"`: /api/generate with keep_alive, /api/pull,
     /api/ps) -- nothing runs on that machine but Ollama; a halo host that serves it keeps its own rules. `quiet`
-    (`silent(card)`): the last read got no Ollama answer -- Warm, Unload and Measure wait, saying why, until Refresh
+    (`silent(card)`): the last read got no Ollama answer -- Load, Unload and Measure wait, saying why, until Refresh
     reads one (a paired halo host says its own "did not answer")."""
     gone = "" if not (quiet and configured_ollama) else (
-        f"{host_name} did not answer as Ollama when it was last read ({quiet}): Warm, Unload and Measure wait "
+        f"{host_name} did not answer as Ollama when it was last read ({quiet}): Load, Unload and Measure wait "
         f"until it does (Refresh reads it again; halo local ps --host {host_name})")
     if served:
         return {"ok": False, "via": "", "why": gone} if gone else {"ok": True, "via": "this machine", "why": ""}

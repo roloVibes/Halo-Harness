@@ -94,12 +94,16 @@ def test_the_hosts_page_and_its_controls(ctx: Ctx):
               [["pc", "configured", "yes"], ["sagan", "configured", "yes"], ["box", "configured", "yes"], ["llama-box", "local server", "no"]])
     ctx.check(f"pc's numbers: 90% VRAM, who calls it, got {got.get('pc_vram')!r} {got.get('pc_users')!r}",
               got.get("pc_vram") == "90% VRAM" and got.get("pc_users") == "who calls it: this machine 12")
-    ctx.check(f"pc: Warm / Unload / Measure through Ollama's API, said on the card, got {got.get('pc_why')!r}",
+    ctx.check(f"pc: Load / Unload / Measure through Ollama's API, said on the card, got {got.get('pc_why')!r}",
               "through Ollama's own API" in str(got.get("pc_why")))
+    # 3.6.0.38 P7: the button reads Load (Warm was misread as Warn); the warm / cold words elsewhere stay
+    ctx.check(f"an installed model's button reads Load and the keep-alive pick names Load, got "
+              f"{got.get('load_label')!r} {got.get('keep_label')!r}",
+              got.get("load_label") == "Load" and "keep-alive for Load" in str(got.get("keep_label")))
     ctx.check(f"what each action does and costs, in plain words before it runs, got {got.get('pc_words')!r}",
-              all(w in str(got.get("pc_words")) for w in ("Warm: loads", "Unload: takes", "Measure: loads")))
+              all(w in str(got.get("pc_words")) for w in ("Load: loads", "Unload: takes", "Measure: loads")))
     ctx.check(f"a Refresh on each configured Ollama card, got {got.get('refresh')}", got.get("refresh") == ["pc", "sagan", "box"])
-    ctx.check(f"Measure beside Warm on box's installed rows, got {got.get('measure_title')!r}",
+    ctx.check(f"Measure beside Load on box's installed rows, got {got.get('measure_title')!r}",
               "halo local measure" in str(got.get("measure_title")))
     ctx.check(f"Load reached the fake (a generate), Unload sent keep_alive 0, got {got.get('loaded')} {got.get('unloaded')!r}",
               got.get("loaded") == ["qwen3.5:9b"] and got.get("unloaded") == 0)

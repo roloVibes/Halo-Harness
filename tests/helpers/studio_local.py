@@ -116,6 +116,9 @@ def hosts(c, url, ctx) -> dict:
     out["measure_title"] = c.js(f"{measure}?.title || ''")
     load = q('[data-testid=local-host-card][data-name="box"] [data-testid=local-host-model][data-model="qwen3.5:9b"] [data-testid=local-load]')
     loaded = card("box", '[data-testid=local-host-loaded][data-model="qwen3.5:9b"]')
+    # 3.6.0.38 P7: read before the press (after it the model is loaded and its row leaves the installed list)
+    out["load_label"] = c.js(f"{load}?.textContent || ''")
+    out["keep_label"] = c.js(f"{card('box', '.lc-keep label')}?.textContent || ''")
     press(c, load, f"!!{loaded}")
     out["loaded"] = [g["model"] for g in ctx["mock"].generated]
     press(c, card("box", '[data-testid=local-host-loaded][data-model="qwen3.5:9b"] [data-testid=local-unload]'),

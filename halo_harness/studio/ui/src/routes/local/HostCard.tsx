@@ -24,7 +24,7 @@ const KEEPS = ["", "5m", "30m", "1h", "-1"];
 
 // 3.6.0.0 R8: what each action does and what it costs, said in plain words on the card before anything runs.
 const WORDS = {
-  warm: "Warm: loads the model now at the window a turn will use, so the first turn does not wait. Costs its load time "
+  load: "Load: loads the model now at the window a turn will use, so the first turn does not wait. Costs its load time "
     + "(seconds; up to a minute for a big model over the network) and its memory on the card while it stays.",
   unload: "Unload: takes the model off the card now; the next turn on it loads it again.",
   measure: "Measure: loads the model at a few windows, one full load each (seconds to a minute each on a big model), "
@@ -161,13 +161,13 @@ export function HostCard({ h, fits }: { h: Host; fits: Record<string, Fit> }) {
               <span className="spacer" />
               <Button size="sm" variant="ghost" disabled={!!busy || !ctl.ok} title={ctl.ok ? `${WORDS.measure} (halo local measure ${m} --host ${h.name})` : ctl.why}
                       onClick={() => void measureModel(h.name, m)} data-testid="local-measure">Measure</Button>
-              <Button size="sm" disabled={!!busy || !ctl.ok} title={ctl.ok ? `${WORDS.warm} (halo local warm ${m} --host ${h.name}, via ${ctl.via})` : ctl.why}
-                      onClick={() => void loadModel(h.name, m, keep)} data-testid="local-load">Warm</Button>
+              <Button size="sm" disabled={!!busy || !ctl.ok} title={ctl.ok ? `${WORDS.load} (halo local warm ${m} --host ${h.name}, via ${ctl.via})` : ctl.why}
+                      onClick={() => void loadModel(h.name, m, keep)} data-testid="local-load">Load</Button>
               <Said k={`${h.name}|${m}`} />
             </li>
           ))}
           <li className="lc-keep">
-            <label className="mono muted">keep-alive for Warm{" "}
+            <label className="mono muted">keep-alive for Load{" "}
               <select value={keep} onChange={(e) => setKeep(e.target.value)} data-testid="local-keep" disabled={!ctl.ok}>
                 {KEEPS.map((v) => <option key={v} value={v}>{v === "" ? "the server's own" : v === "-1" ? "until unloaded" : v}</option>)}
               </select>
@@ -177,7 +177,7 @@ export function HostCard({ h, fits }: { h: Host; fits: Record<string, Fit> }) {
       )}
       {h.loaded.map((m) => <Said key={m.model} k={`${h.name}|${m.model}`} />)}
       {ctl.ok && h.kind.toLowerCase() === "ollama" && (h.loaded.length > 0 || h.models.length > 0) && (
-        <p className="muted lc-why" data-testid="local-acts-words">{WORDS.warm} {WORDS.unload} {WORDS.measure}</p>
+        <p className="muted lc-why" data-testid="local-acts-words">{WORDS.load} {WORDS.unload} {WORDS.measure}</p>
       )}
       <Said k={`refresh|${h.name}`} />
       {Object.keys(h.profiles).length > 0 && (
