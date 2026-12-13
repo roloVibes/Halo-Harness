@@ -244,8 +244,9 @@ def test_the_extra_blocks_have_their_caps(ctx: Ctx):
     from tests.helpers.steward_seed import card
     names = [f"box-{i}" for i in range(1, 6)]
     long_other = [{"name": "p" * 400, "bytes": 0}]
+    failed = [{"ok": False, "reader": f"reader-{i}", "detail": "no answer"} for i in range(8)]  # 12 lines in all
     with ChatHome([]) as h:
-        _with_hosts(h, names, cards={"box-1": card(others=long_other)})
+        _with_hosts(h, names, cards={"box-1": card(others=long_other), "box-2": {**card(), "sources": failed}})
         part = _cards_part(chat.context(chat.env_for(h.state), "q", [])[0])
     blocks = [n for n in names if f"Hardware of '{n}'" in part]
     ctx.check(f"three blocks, got {blocks}", blocks == names[:3] and chat.EXTRA_HOSTS == 3)
@@ -258,6 +259,11 @@ def test_the_extra_blocks_have_their_caps(ctx: Ctx):
               chat.EXTRA_LINE_CHARS == 160 and len(other) == 2 + 160 and other.endswith("p ..."))
     extra = part.split("Hardware of 'box-1'")[1].split("\n")
     ctx.check("no extra line passes the cap", all(len(x) <= 2 + 160 for x in part.split("\n")) and len(extra) > 3)
+    rows = part.split("\n")
+    at = {n: next((i for i, x in enumerate(rows) if x.startswith(f"  Hardware of '{n}'")), -1) for n in names[:3]}
+    two = rows[at["box-2"]:at["box-3"]] if -1 < at["box-2"] < at["box-3"] else []
+    ctx.check(f"a card of 12 lines gives a block of {chat.EXTRA_CARD_LINES}, got {len(two)}: {two[-1:]!r}",
+              chat.EXTRA_CARD_LINES == 8 and len(two) == 8 and two[-1] == "  not read: reader-3 (no answer)")
 
 
 @test
@@ -343,6 +349,9 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
     ctx.check(f"a model that is not an ol: ref gets no dialect command (its record reaches no call), got {cloud['answer']!r}",
               "700 tokens" in cloud["answer"] and "halo models dialect" not in cloud["answer"]
               and "halo models dialect" not in chat.empty_line(700, "hf:local/small-model"))
+    long = chat.empty_line(700, "ol:" + "m" * 100 + "@loop")
+    ctx.check(f"a long ref: the line is cut at {chat.EMPTY_ANSWER_CHARS} characters, got {len(long)}",
+              chat.EMPTY_ANSWER_CHARS == 240 and len(long) == 240 and long.startswith("the model wrote 700 tokens"))
 
 
 # ---- 3.6.0.25 T: the tuner (ollama_steward/tuner.py, tuner_notes.py) on the bench's fake -------------------------
