@@ -327,6 +327,7 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
         bare = _ask(h, "why?", caller=caller({"text": ""}))
         tool = _ask(h, "why?", caller=caller({"text": '{"tool": "card", "args": {"host": "loop"}}', "output_tokens": 9}))
         big = _ask(h, "why?", bigger=True, caller=caller({"text": "", "output_tokens": 700}))
+        cloud = _ask(h, "why?", model="or:vendor/reasoner", caller=caller({"text": "", "output_tokens": 700}))
     a = spent["answer"]
     ctx.check(f"700 tokens and no answer text, the remedy with the model's ref, no 'tool', got {a!r}",
               "700 tokens" in a and "none of them was answer text" in a and "can spend" in a
@@ -339,6 +340,9 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
               tool["answer"] == "the model answered with a tool on its last round" and len(tool["tools"]) == chat.ROUNDS - 1)
     ctx.check(f"the bigger model: no local-model remedy, got {big['answer']!r}", "700 tokens" in big["answer"]
               and "halo models dialect" not in big["answer"] and "tool" not in big["answer"])
+    ctx.check(f"a model that is not an ol: ref gets no dialect command (its record reaches no call), got {cloud['answer']!r}",
+              "700 tokens" in cloud["answer"] and "halo models dialect" not in cloud["answer"]
+              and "halo models dialect" not in chat.empty_line(700, "hf:local/small-model"))
 
 
 # ---- 3.6.0.25 T: the tuner (ollama_steward/tuner.py, tuner_notes.py) on the bench's fake -------------------------

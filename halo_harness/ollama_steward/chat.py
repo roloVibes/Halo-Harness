@@ -205,12 +205,14 @@ def cost_words(usage: dict, model: str, seconds: float) -> str:
 
 def empty_line(output_tokens, model: str, *, bigger: bool = False) -> str:
     """3.6.0.38 P1w: the answer when a reply had no answer text and asked no tool, from what the reply holds (its
-    `output_tokens`); at most EMPTY_ANSWER_CHARS. The remedy is the local model's (the dialect's thinking field)."""
+    `output_tokens`); at most EMPTY_ANSWER_CHARS. The remedy (the dialect's thinking field) only for an `ol:` ref: the
+    record `halo models dialect` writes reaches no other model's call (providers/dialect_apply._target)."""
     n = output_tokens if isinstance(output_tokens, int) and not isinstance(output_tokens, bool) else 0
     if n <= 0:
         return "the model's answer was empty"
+    fix = not bigger and str(model or "").startswith("ol:")
     line = f"the model wrote {n} tokens and none of them was answer text; a thinking model can spend its whole " \
-           "reply thinking" + ("" if bigger else f" (turn it off: halo models dialect {model} --set thinking=off)")
+           "reply thinking" + (f" (turn it off: halo models dialect {model} --set thinking=off)" if fix else "")
     return line[:EMPTY_ANSWER_CHARS]
 
 
