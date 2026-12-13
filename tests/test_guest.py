@@ -3171,18 +3171,20 @@ def _row(mock, name: str = "gpu-box", **kw) -> dict:
     return line(**{"host": {"name": name, "url": mock.base_url}, "model": "qwen3:30b", "ago": 1, **kw})
 
 
-def _ended(home: Path, rows=(), *, caller, jobs=None, model: str = "ol:qwen3:30b@gpu-box", before=None):
-    """A hand-out job made by hand on gpu-box (no worker), `rows` (each: session id -> a traffic record) written to the
-    traffic records, `before(jobs, job)`, then the job's end path run in this thread: (the job, its HandOuts)."""
+def _ended(home: Path, rows=(), *, caller, jobs=None, model: str = "ol:qwen3:30b@gpu-box", before=None,
+           args=None, text: str = "hi"):
+    """A hand-out job made by hand on gpu-box (no worker; its task from `args`, its answer `text`), `rows` (each:
+    session id -> a traffic record) written to the traffic records, `before(jobs, job)`, then the job's end path run
+    in this thread: (the job, its HandOuts)."""
     from halo_harness.guest import hand_out as H
     from halo_harness.ollama_steward.ledger import append_lines
     project = home / "proj"
     project.mkdir(exist_ok=True)
     jobs = jobs or _hand_outs(home, project)
     jobs.steward_caller = caller
-    task, _why = H.task_of({"goal": "Say hi", "mode": "none"})
+    task, _why = H.task_of(args or {"goal": "Say hi", "mode": "none"})
     job = H.Job(jobs, task, model, "ollama:gpu-box", {})
-    job.result = {"type": "result", "result": "hi", "subtype": "success"}
+    job.result = {"type": "result", "result": text, "subtype": "success"}
     with jobs._lock:  # noqa: SLF001 (the job table, as start() holds it)
         jobs.jobs[job.id] = job
     append_lines(home / ".halo", [r(job.session_id) for r in rows])
@@ -3489,6 +3491,75 @@ def test_a_late_steward_line_comes_in_a_new_server_dict_and_close_does_not_wait_
         finally:
             H.STEWARD_NOTE_WAIT_S = real_wait
             gate.set()
+            gpu.stop()
+            box.stop()
+
+
+@test
+def test_while_the_stewards_line_is_awaited_a_done_job_answers_its_checks_and_says_the_line_is_coming(ctx: Ctx):
+    """After the review of 3.6.0.38 C3 (B1): halo_job says done once the end path has set the job's final state, and the
+    end then waits up to STEWARD_NOTE_WAIT_S for the Steward's line. A client on wait false that reads halo_job_result
+    in that wait gets the answers to its checks (the ones it gets after the end) and the "is asked" line, said as the
+    model is asked, so it knows a later read has the line. On the job's machine and not loaded there, "is asked" is
+    never said (the model is not asked). Wrong builds caught: acceptance [] until `done`; "is asked" said only after
+    the wait; "is asked" said before the one read of the loaded list decides."""
+    import threading
+    from halo_harness.guest import hand_out as H
+    real_wait, real_say = H.STEWARD_NOTE_WAIT_S, H.Job._say
+    gate, entered, seen, notes = threading.Event(), threading.Event(), [], []
+    task = {"goal": "What is six times seven?", "mode": "none", "acceptance": ["gives a number"]}
+    text = 'The answer is 42.\n{"acceptance": [{"n": 1, "met": "yes", "why": "it says 42"}]}'
+    answered = [{"check": "gives a number", "answer": "yes: it says 42"}]
+    asked = f"The Steward's model {STEWARD_REF} is asked: a later halo_job_result has its line."
+
+    def slow(*a, **k):
+        entered.set()
+        gate.wait(60)
+        return {"text": "Late but here."}
+
+    def say(self, line, *, final):
+        real_say(self, line, final=final)
+        notes.append(str((self.server or {}).get("steward_note") or ""))
+    with _Home() as home:
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        cut = (lambda sid: _row(gpu, session=sid, done_reason="length"),)
+        ender = None
+        try:
+            _steward_on(home.path, gpu, box)
+            _loaded(box, "small-model:4b")
+            H.STEWARD_NOTE_WAIT_S = 60.0
+            ender = threading.Thread(target=lambda: _ended(home.path, cut, caller=slow, args=task, text=text,
+                                                           before=lambda _jobs, job: seen.append(job)), daemon=True)
+            ender.start()
+            ctx.check("the Steward's model is being asked", entered.wait(30) and len(seen) == 1)
+            job = seen[0] if seen else None
+            brief, packet = (job.brief(), job.packet()) if job is not None else ({}, {})
+            ctx.check(f"in the wait: halo_job says done, the end has not finished: {brief.get('state')}",
+                      brief.get("state") == "done" and job is not None and not job.done.is_set())
+            ctx.check(f"in the wait: the checks answered as after the end, got {packet.get('acceptance')}",
+                      packet.get("acceptance") == answered)
+            ctx.check(f"in the wait: the line says the model is asked, got {packet.get('server')}",
+                      (packet.get("server") or {}).get("steward_note", "").endswith(asked))
+            gate.set()
+            ender.join(30)
+            line = _line_thread(job) if job is not None else None
+            if line is not None:
+                line.join(30)
+            after = job.packet() if job is not None else {}
+            ctx.check(f"after the end: the same answers and the model's line, got {after.get('server')}",
+                      after.get("acceptance") == answered
+                      and (after.get("server") or {}).get("steward_note", "").endswith(f"{STEWARD_REF} said: Late but here."))
+            H.Job._say = say
+            box.ps_response = {"models": []}
+            job, _j = _ended(home.path, cut, caller=slow)
+            ctx.check(f"on its machine, not loaded: 'is asked' never said, got {notes}",
+                      bool(notes) and not any("is asked" in n for n in notes)
+                      and notes[-1].endswith("The Steward's model was not asked: it is not loaded and shares this job's machine."))
+        finally:
+            H.STEWARD_NOTE_WAIT_S, H.Job._say = real_wait, real_say
+            gate.set()
+            if ender is not None:
+                ender.join(30)
             gpu.stop()
             box.stop()
 

@@ -633,6 +633,9 @@ class Job:
         self.server: Optional[dict] = None
         self._note_lock = threading.Lock()  # 3.6.0.38 C3: who writes server's steward_note last (_say)
         self._note_final = False
+        # 3.6.0.38 C3, after the review (B1): the end path has read the worker's end record and set the final state
+        # (halo_job says it from here): the checks are answered from here, not only once `done` is set
+        self.settled = False
 
     # what is said of it
     def minutes(self) -> float:
@@ -669,7 +672,7 @@ class Job:
         r = self.result or {}
         usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
         out = {**self.brief(), "summary": text[(part - 1) * PART:part * PART], "part": part, "parts": parts,
-               "acceptance": answers(text, self.task["acceptance"]) if self.done.is_set() else [],
+               "acceptance": answers(text, self.task["acceptance"]) if self.settled else [],
                "permission_denials": r.get("permission_denials") or [], "num_turns": r.get("num_turns"),
                "usage": usage, "total_cost_usd": r.get("total_cost_usd"), "cost_complete": r.get("cost_complete"),
                "cost": COST, "stop_reason": r.get("stop_reason"), "subtype": r.get("subtype")}
@@ -740,12 +743,12 @@ class Job:
         end = time.monotonic() + STEWARD_NOTE_WAIT_S
         while not back.is_set() and not owner._closing and time.monotonic() < end:
             back.wait(min(0.1, max(0.0, end - time.monotonic())))
-        self._say(say(f"The Steward's model {ask[0]} is asked: a later halo_job_result has its line."), final=False)
 
     def _steward_line(self, ask: tuple, ctx: dict, found: list, say: Callable, back: threading.Event) -> None:
         """The thread: on this job's machine, ONE read of the Steward host's loaded list (the load guard's own
-        reader) and nothing more unless its model is loaded there; then the one call; its first line, said as what
-        that model said. Nothing is applied, landed or written."""
+        reader) and nothing more unless its model is loaded there; then "is asked" (after the review, B1: a client
+        that reads the result during the end's wait knows a later read has the line) and the one call; its first
+        line, said as what that model said. Nothing is applied, landed or written."""
         from halo_harness.ollama_steward import hand_out_note as N
         from halo_harness.peers.ollama_share import same_machine
         raw, ref, host, mine = ask
@@ -757,6 +760,7 @@ class Job:
                            "whether it is loaded is not known and it shares this job's machine")
                     self._say(say(f"The Steward's model was not asked: {why}."), final=True)
                     return
+            self._say(say(f"The Steward's model {raw} is asked: a later halo_job_result has its line."), final=False)
             try:
                 words = N.ask(raw, ctx, found, self.owner.steward_caller or N.live, state_dir=self.owner.state_dir)
             except Exception as e:  # its type only: a message can name an address
@@ -944,6 +948,7 @@ class Job:
             self.why = self.why or f"the turn cap ({self.task['turns']} turns)"
         elif self.state != "failed":
             self.state = "done" if r and not r.get("is_error") else "failed"
+        self.settled = True
         if self.proc is not None:
             from halo_harness import children
             children.unregister(self.proc.pid)
