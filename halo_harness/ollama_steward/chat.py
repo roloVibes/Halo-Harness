@@ -32,6 +32,7 @@ TOKENS = 6000
 EXTRA_HOSTS = 3  # 3.6.0.38 P2: at most this many configured ssh hosts with no card in the job's context get a block
 EXTRA_CARD_LINES = 8  # ... of at most this many lines (the job's blocks' own count)
 EXTRA_LINE_CHARS = 160  # ... each at most this many characters, " ..." at the cut
+EMPTY_ANSWER_CHARS = 240  # 3.6.0.38 P1w: the most the line for an empty answer says (empty_line)
 _FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
 _THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
 _GUIDE: dict = {}
@@ -202,6 +203,17 @@ def cost_words(usage: dict, model: str, seconds: float) -> str:
     return f"{usage.get('input_tokens') or '?'} in / {usage.get('output_tokens') or '?'} out tokens, no price known"
 
 
+def empty_line(output_tokens, model: str, *, bigger: bool = False) -> str:
+    """3.6.0.38 P1w: the answer when a reply had no answer text and asked no tool, from what the reply holds (its
+    `output_tokens`); at most EMPTY_ANSWER_CHARS. The remedy is the local model's (the dialect's thinking field)."""
+    n = output_tokens if isinstance(output_tokens, int) and not isinstance(output_tokens, bool) else 0
+    if n <= 0:
+        return "the model's answer was empty"
+    line = f"the model wrote {n} tokens and none of them was answer text; a thinking model can spend its whole " \
+           "reply thinking" + ("" if bigger else f" (turn it off: halo models dialect {model} --set thinking=off)")
+    return line[:EMPTY_ANSWER_CHARS]
+
+
 def _model(state_dir, bigger: bool, model: Optional[str]) -> "tuple[Optional[str], str]":
     if model:
         return model, "given"
@@ -244,7 +256,8 @@ def ask(state_dir, question: str, *, bigger: bool = False, caller: Optional[Call
         usage["local"] = reply.get("local")
         p = parse(reply.get("text"))
         if "tool" not in p or bigger or i == ROUNDS - 1:
-            answer = p.get("answer") or "the model answered with a tool on its last round"
+            answer = p.get("answer") or ("the model answered with a tool on its last round" if "tool" in p
+                                         else empty_line(reply.get("output_tokens"), model, bigger=bigger))
             break
         got = chat_tools.run(env, p["tool"], p["args"])
         row = {"tool": p["tool"], "args": p["args"], "ok": got.get("ok"), "text": str(got.get("text") or "")[:1200]}

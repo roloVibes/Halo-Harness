@@ -312,6 +312,35 @@ def test_the_bigger_models_price_counts_the_extra_block(ctx: Ctx):
               and f"~{n:,} tokens in" in c["line"])
 
 
+# ---- 3.6.0.38 P1w: the chat's line for an empty answer says what Halo knows ---------------------------------------
+
+@test
+def test_an_empty_answer_says_what_is_known(ctx: Ctx):
+    from halo_harness.ollama_steward import chat
+    from halo_harness.ollama_steward.chat_log import read
+
+    def caller(reply):
+        return lambda *a, **k: dict(reply)
+    with ChatHome([]) as h:
+        spent = _ask(h, "why?", caller=caller({"text": "", "output_tokens": 700}))
+        row = read(h.state)[-1]
+        bare = _ask(h, "why?", caller=caller({"text": ""}))
+        tool = _ask(h, "why?", caller=caller({"text": '{"tool": "card", "args": {"host": "loop"}}', "output_tokens": 9}))
+        big = _ask(h, "why?", bigger=True, caller=caller({"text": "", "output_tokens": 700}))
+    a = spent["answer"]
+    ctx.check(f"700 tokens and no answer text, the remedy with the model's ref, no 'tool', got {a!r}",
+              "700 tokens" in a and "none of them was answer text" in a and "can spend" in a
+              and f"halo models dialect ol:{STEWARD}@loop --set thinking=off" in a and "tool" not in a
+              and len(a) <= chat.EMPTY_ANSWER_CHARS == 240)
+    ctx.check(f"the log's answer row carries the same line, got {row.get('text')!r}", row.get("text") == a
+              and row.get("role") == "steward")
+    ctx.check(f"no token count: the answer was empty, got {bare['answer']!r}", bare["answer"] == "the model's answer was empty")
+    ctx.check(f"a tool on every round: today's line, got {tool['answer']!r} after {len(tool['tools'])} tools",
+              tool["answer"] == "the model answered with a tool on its last round" and len(tool["tools"]) == chat.ROUNDS - 1)
+    ctx.check(f"the bigger model: no local-model remedy, got {big['answer']!r}", "700 tokens" in big["answer"]
+              and "halo models dialect" not in big["answer"] and "tool" not in big["answer"])
+
+
 # ---- 3.6.0.25 T: the tuner (ollama_steward/tuner.py, tuner_notes.py) on the bench's fake -------------------------
 
 TUNER = "ant:tuner-test"
