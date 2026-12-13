@@ -3598,6 +3598,73 @@ def test_the_words_of_when_the_stewards_model_is_asked_tell_one_machine_by_the_a
 
 
 @test
+def test_the_shields_why_and_each_rules_clause_of_the_stewards_line_are_pinned_word_for_word(ctx: Ctx):
+    """After the review of 3.6.0.38 C3 (B3): model-facing texts held word for word, not by their constants: the why of
+    an entry that says hand_out: false; the clause when no rule names a cause; ruling 4, a rules' pass that raises
+    (in gather: the events still named, no cause known, the model not asked; in run_rules: the same clause, and the
+    gate goes on); a line thread that cannot start (the model not asked, its slot given back)."""
+    import threading
+    from halo_harness import model as M
+    from halo_harness.guest import hand_out as H
+    from halo_harness.ollama_steward import rules
+    ctx.check(f"the shield's why, word for word: {H.HAND_OUT_OFF!r}",
+              H.HAND_OUT_OFF == M.HAND_OUT_OFF == "its entry says hand_out: false")
+    real = (rules.gather, rules.run_rules, H.threading)
+    head = "Halo's rules, no model: of this job's 1 call, the reply hit its budget in 1; "
+    failed = "no cause is known (the rules' pass failed: RuntimeError). The Steward's model was not asked: "
+    called = []
+
+    def rec(*a, **k):
+        called.append(a)
+        return {"text": "Asked."}
+
+    def boom(*a, **k):
+        raise RuntimeError("no pass")
+
+    class NoThread:
+        def __init__(self, *a, **k):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+
+    class Threads:  # hand_out's threading, with a Thread that cannot start
+        Thread = NoThread
+
+        def __getattr__(self, name):
+            return getattr(threading, name)
+    with _Home() as home:
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        cut = (lambda sid: _row(gpu, session=sid, done_reason="length"),)
+        try:
+            _loaded(box, "small-model:4b")
+            _steward_on(home.path, gpu, box, steward="none")
+            rules.run_rules = lambda _ctx: []
+            job, _j = _ended(home.path, cut, caller=rec)
+            ctx.check(f"no rule names a cause: {_note(job)!r}", _note(job) == head + "no rule named a cause. "
+                      "The Steward's model was not asked: no Steward model is set.")
+            rules.run_rules = boom
+            job, _j = _ended(home.path, cut, caller=rec)
+            ctx.check(f"run_rules raises: the events named, no cause known, the gate went on: {_note(job)!r}",
+                      _note(job) == head + failed + "no Steward model is set.")
+            _steward_on(home.path, gpu, box)  # the Steward's model set and loaded: the gate would let it be asked
+            rules.run_rules, rules.gather = real[1], boom
+            job, _j = _ended(home.path, cut, caller=rec)
+            ctx.check(f"gather raises: the events named, no cause known, not asked: {_note(job)!r}",
+                      _note(job) == head + failed + "the rules' pass failed." and called == [])
+            rules.gather, rules.run_rules = real[0], (lambda _ctx: [])
+            job, jobs = _ended(home.path, cut, caller=rec, before=lambda _jobs, _job: setattr(H, "threading", Threads()))
+            H.threading = real[2]
+            ctx.check(f"no line thread: not asked, said by the error's type, the slot given back: {_note(job)!r}",
+                      _note(job) == head + "no rule named a cause. The Steward's model was not asked: RuntimeError."
+                      and called == [] and jobs._noting is None)  # noqa: SLF001
+        finally:
+            rules.gather, rules.run_rules, H.threading = real
+            gpu.stop()
+            box.stop()
+
+
+@test
 def test_the_hand_out_notes_call_warms_no_pack_policy_and_another_caller_of_live_call_still_does(ctx: Ctx):
     """3.6.0.38 C3 (P4, ruling 7): the guest server starts no process but a hand-out's worker, so the Steward's call
     for a hand-out's note builds its session with no armed pack policy warmed (`policy_gate.warm` replaced by a
