@@ -17,7 +17,8 @@ halo ollama steward chat "..." --bigger --yes                              # no 
 ```
 
 One turn of the steward's chat, the conversation Local -> Steward shows. The steward's own model
-(`ollama.steward.model`, else the best candidate) reads the job's context and the hosts' findings, may use its tools,
+(`ollama.steward.model`, else the best candidate) reads the job's context, the hosts' findings and the card of each
+`ollama.hosts` entry with `ssh` the job's context lacks (at most three; 3.6.0.38), may use its tools,
 and answers. The terminal prints each tool it used (`[card] Hardware of 'pc' ...`), the answer, each button's command
 (a retire, a download, a bench or the battery: the line to run), then the model and the cost:
 

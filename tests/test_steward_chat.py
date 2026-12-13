@@ -175,6 +175,143 @@ def test_the_prompts_front_is_byte_identical_from_round_to_round(ctx: Ctx):
     ctx.check("the budget drops the events first", chat.DROP[0] == "events" and chat.DROP[-1] == "findings")
 
 
+# ---- 3.6.0.38 P2: the chat gets the card of every configured host with `ssh` (the extra blocks) -----------------
+
+def _dead_url() -> str:
+    """A loopback url nothing listens on, its own port (the card cache is keyed by the url)."""
+    import socket
+    s = socket.socket()
+    try:
+        s.bind(("127.0.0.1", 0))
+        return f"http://127.0.0.1:{s.getsockname()[1]}"
+    finally:
+        s.close()
+
+
+def _with_hosts(h, ssh: list, plain: tuple = (), cards: "dict | None" = None) -> None:
+    """`loop` plus one entry per name in `ssh` (with `ssh`) and in `plain` (without), each at its own dead port; the
+    card reader answers a card per host name (`cards[name]`, else the rig's), None for a name mapped to None."""
+    from halo_harness.studio import ollama_hosts_view as V
+    from halo_harness.theme import set_config_value
+    from tests.helpers.steward_seed import card
+    set_config_value("ollama.hosts", [{"name": "loop", "url": h.url}]
+                     + [{"name": n, "url": _dead_url(), "ssh": n} for n in ssh]
+                     + [{"name": n, "url": _dead_url()} for n in plain])
+    cards = cards or {}
+
+    def read(host):
+        if host.name in cards:
+            return None if cards[host.name] is None else {**cards[host.name], "read_at": "fixture"}
+        return {**card(total_mib=24564, kv="q8_0"), "read_at": "fixture"}
+    V.READERS["card"] = read
+    V.reset_cache()
+
+
+def _cards_part(text: str) -> str:
+    return "Hardware cards:" + text.split("Hardware cards:", 1)[1].split("\n\n", 1)[0] if "Hardware cards:" in text else ""
+
+
+@test
+def test_the_chat_gets_the_card_of_a_configured_ssh_host_with_no_calls(ctx: Ctx):
+    import json as _json
+    from tests.helpers.steward_seed import card
+    with ChatHome([{"answer": "gpu-box has a 10 GiB card."}]) as h:
+        _with_hosts(h, ["gpu-box"], plain=("lan-box",), cards={"gpu-box": card(total_mib=10240)})
+        got = _ask(h, "what does gpu-box have?")
+        bodies = [r.get("body") for r in h.mock.requests if str(r.get("path")).startswith("/api/chat")]
+    user0 = (bodies[0] if isinstance(bodies[0], dict) else _json.loads(bodies[0]))["messages"][-1]["content"] if bodies else ""
+    part = _cards_part(user0)
+    ctx.check(f"the answer came back, got {got['answer']!r}", got["answer"] == "gpu-box has a 10 GiB card.")
+    ctx.check(f"gpu-box's card is in the Hardware cards part, got {part!r}", "  Hardware of 'gpu-box' (read fixture):"
+              in part and "  GPU 0: a 24 GB card [CUDA] 10.0 GiB, 10.0 GiB free" in part)
+    ctx.check("after loop's block, which keeps its place", part.find("Hardware of 'loop'") != -1
+              and part.find("Hardware of 'loop'") < part.find("Hardware of 'gpu-box'"))
+    ctx.check(f"lan-box (no ssh) is not in that part, got {part!r}", "lan-box" not in part)
+
+
+@test
+def test_an_ssh_host_whose_card_is_not_read_says_so(ctx: Ctx):
+    from halo_harness.ollama_steward import chat
+    with ChatHome([]) as h:
+        _with_hosts(h, ["gpu-box"], cards={"gpu-box": None})
+        part = _cards_part(chat.context(chat.env_for(h.state), "q", [])[0])
+    ctx.check(f"'gpu-box': no card read, got {part!r}", part.endswith("\n  'gpu-box': no card read"))
+
+
+@test
+def test_the_extra_blocks_have_their_caps(ctx: Ctx):
+    from halo_harness.ollama_steward import chat
+    from tests.helpers.steward_seed import card
+    names = [f"box-{i}" for i in range(1, 6)]
+    long_other = [{"name": "p" * 400, "bytes": 0}]
+    with ChatHome([]) as h:
+        _with_hosts(h, names, cards={"box-1": card(others=long_other)})
+        part = _cards_part(chat.context(chat.env_for(h.state), "q", [])[0])
+    blocks = [n for n in names if f"Hardware of '{n}'" in part]
+    ctx.check(f"three blocks, got {blocks}", blocks == names[:3] and chat.EXTRA_HOSTS == 3)
+    last = part.split("\n")[-1]
+    ctx.check(f"one line names the other two and the card tool, got {last!r}", last ==
+              "  'box-4', 'box-5': cards not shown here (the card tool reads one: "
+              '{"tool": "card", "args": {"host": "<name>"}})')
+    other = next((x for x in part.split("\n") if x.startswith("  other: ")), "")
+    ctx.check(f"a 400-character line is cut at {chat.EXTRA_LINE_CHARS} with ' ...', got {len(other)} {other[-8:]!r}",
+              chat.EXTRA_LINE_CHARS == 160 and len(other) == 2 + 160 and other.endswith("p ..."))
+    extra = part.split("Hardware of 'box-1'")[1].split("\n")
+    ctx.check("no extra line passes the cap", all(len(x) <= 2 + 160 for x in part.split("\n")) and len(extra) > 3)
+
+
+@test
+def test_the_jobs_note_context_does_not_move_with_ssh_hosts(ctx: Ctx):
+    """His words name the chat: the job's note (agent_prompt.context over rules.gather) gets no extra host."""
+    from halo_harness.ollama_steward import agent_prompt as P
+    from halo_harness.ollama_steward import chat
+    from halo_harness.ollama_steward.rules import gather, run_rules
+    from halo_harness.studio import ollama_hosts_view as V
+
+    def job_text(state):
+        g = gather(state, **V.readers())
+        return P.context(g, {"mode": "review", "findings": run_rules(g)})
+    with ChatHome([]) as h:
+        _with_hosts(h, [])
+        before = job_text(h.state)
+        _with_hosts(h, ["gpu-box", "box-2"])
+        after, env = job_text(h.state), chat.env_for(h.state)
+        chat_ctx = P.context(env["ctx"], {"mode": "review", "findings": env["found"]})
+    ctx.check("the job's text is byte for byte the same with two ssh hosts configured", before == after
+              and "gpu-box" not in after and "Hardware of 'loop'" in after)
+    ctx.check("the chat's ctx holds no extra card: the extra blocks live beside it",
+              "gpu-box" not in (env["ctx"].get("cards") or {}) and chat_ctx == after)
+
+
+@test
+def test_a_chat_with_no_ssh_host_gets_no_extra_line(ctx: Ctx):
+    from halo_harness.ollama_steward import agent_prompt as P
+    from halo_harness.ollama_steward import chat
+    with ChatHome([]) as h:
+        _with_hosts(h, [], plain=("lan-box",))
+        env = chat.env_for(h.state)
+        text = chat.context(env, "q", [])[0]
+        parts = P.context(env["ctx"], {"mode": env["mode"], "findings": env["found"]}).split("\n\n")
+    ctx.check("the cards section is the job context's Hardware part, byte for byte",
+              _cards_part(text) == "\n\n".join(p for p in parts if p.startswith("Hardware")) and "lan-box" not in
+              _cards_part(text))
+
+
+@test
+def test_the_bigger_models_price_counts_the_extra_block(ctx: Ctx):
+    from halo_harness.ollama_steward import chat, chat_log
+    from tests.helpers.steward_seed import card
+    with ChatHome([]) as h:
+        _with_hosts(h, [])
+        without = chat.bigger_cost(h.state, "q")["tokens"]
+        _with_hosts(h, ["gpu-box"], cards={"gpu-box": card(total_mib=10240)})
+        c = chat.bigger_cost(h.state, "q")
+        text, _left, n = chat.context(chat.env_for(h.state), "q", chat_log.turns(h.state))
+    ctx.check(f"the count grew by the block and is the text's, got {without} -> {c['tokens']} ({n})",
+              c["tokens"] > without and c["tokens"] == n and "Hardware of 'gpu-box'" in text
+              and f"~{n:,} tokens in" in c["line"])
+
+
 # ---- 3.6.0.25 T: the tuner (ollama_steward/tuner.py, tuner_notes.py) on the bench's fake -------------------------
 
 TUNER = "ant:tuner-test"

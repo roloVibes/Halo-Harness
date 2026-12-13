@@ -10,10 +10,12 @@ chat "<question>"`).
 The model is the steward's own (agent.choose_model); "ask a bigger model" sends the same context once to the session's
 main model (the configured `model`) and nothing else ever calls it. Each round the model answers one JSON object --
 {"tool": <name>, "args": {...}} to use a tool (ollama_steward/chat_tools.py: the reads, propose, apply, bench,
-battery), or {"answer": "..."} -- at most ROUNDS rounds. Its context: the job's (agent_prompt.context: the cards, the
-calls, the events, the findings -- a paired host's folded in -- the fit plans), the reservations and the bundles'
-verdict lines, the adviser's top suggestions with their ids, and the last turns; held under the token budget
-(`ollama.steward.chat_tokens`, 6,000), the events, then the calls, then the cards left out first and said so. Every
+battery), or {"answer": "..."} -- at most ROUNDS rounds. Its context: the job's (agent_prompt.context: the cards of
+the hosts with calls, the calls, the events, the findings -- a paired host's folded in -- the fit plans), after the
+job's cards the card of each configured `ssh` host the job's context lacks (3.6.0.38 P2: EXTRA_HOSTS, the rest named;
+EXTRA_CARD_LINES lines of EXTRA_LINE_CHARS), the reservations and the bundles' verdict lines, the adviser's top
+suggestions with their ids, and the last turns; held under the token budget (`ollama.steward.chat_tokens`, 6,000),
+the events, then the calls, then the local servers, then the cards left out first (DROP) and said so. Every
 row goes to the steward's session log (ollama_steward/chat_log.py); each answer carries its cost: "local, 4 s" or
 the dollars.
 """
@@ -27,6 +29,9 @@ from typing import Callable, Optional
 
 ROUNDS = 4
 TOKENS = 6000
+EXTRA_HOSTS = 3  # 3.6.0.38 P2: at most this many configured ssh hosts with no card in the job's context get a block
+EXTRA_CARD_LINES = 8  # ... of at most this many lines (the job's blocks' own count)
+EXTRA_LINE_CHARS = 160  # ... each at most this many characters, " ..." at the cut
 _FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
 _THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
 _GUIDE: dict = {}
@@ -67,9 +72,48 @@ def env_for(state_dir, readers: Optional[dict] = None) -> dict:
     from halo_harness.ollama_steward.rules import gather, run_rules
     from halo_harness.providers.ollama import resolve_ollama_hosts
     from halo_harness.studio import ollama_hosts_view as V  # the cached views (60 s): a conversation reads no host twice
-    ctx = gather(state_dir, **(readers if readers is not None else V.readers()))
+    readers = readers if readers is not None else V.readers()
+    ctx = gather(state_dir, **readers)
     found = fold(state_dir, run_rules(ctx))
-    return {"state": state_dir, "ctx": ctx, "found": found, "hosts": list(resolve_ollama_hosts()), "mode": steward.mode()}
+    hosts = list(resolve_ollama_hosts())
+    return {"state": state_dir, "ctx": ctx, "found": found, "hosts": hosts, "mode": steward.mode(),
+            **_extra(ctx, found, hosts, readers.get("card_reader"))}
+
+
+def _extra(ctx: dict, found: list, hosts: list, card_reader: Optional[Callable]) -> dict:
+    """3.6.0.38 P2: every configured host with `ssh` that the job's context gives no block (it had no calls): the
+    first EXTRA_HOSTS read with the chat's own card reader (the adviser's 60 s cache by default), the rest named."""
+    from halo_harness.ollama_steward.agent_prompt import _hosts_in
+    have, names = set(_hosts_in(ctx, found)), []
+    for h in hosts:
+        if getattr(h, "ssh", None) and h.name not in have and h.name not in names:
+            names.append(h.name)
+    cards = []
+    for name in names[:EXTRA_HOSTS]:
+        try:
+            card = card_reader(next(h for h in hosts if h.name == name)) if card_reader else None
+        except Exception:
+            card = None
+        cards.append((name, card))
+    return {"extra_cards": cards, "extra_rest": names[EXTRA_HOSTS:]}
+
+
+def _cut(line: str) -> str:
+    return line if len(line) <= EXTRA_LINE_CHARS else line[:EXTRA_LINE_CHARS - 4] + " ..."
+
+
+def _extra_lines(env: dict) -> list:
+    """The extra blocks, after the job's blocks in "Hardware cards:" (P2); each line under the caps above."""
+    from halo_harness.ollama_steward.hardware import format_card
+    out = []
+    for name, card in env.get("extra_cards") or []:
+        lines = format_card(card, host_name=name) if card else [f"'{name}': no card read"]
+        out += [f"  {_cut(x)}" for x in lines[:EXTRA_CARD_LINES]]
+    rest = env.get("extra_rest") or []
+    if rest:
+        out.append("  " + _cut(", ".join(f"'{n}'" for n in rest) + ": cards not shown here (the card tool reads one: "
+                               '{"tool": "card", "args": {"host": "<name>"}})'))
+    return out
 
 
 # 3.3.8.0 R2 (5b): the prompt in the order it changes -- the guide (system) never, then the mode and the
@@ -112,7 +156,7 @@ def _sections(env: dict) -> list:
     full = P.context(env["ctx"], {"mode": env["mode"], "findings": found})
     parts = full.split("\n\n")
     out.append(("mode", "\n\n".join(p for p in parts if p.startswith("Mode:"))))
-    out.append(("cards", "\n\n".join(p for p in parts if p.startswith("Hardware"))))
+    out.append(("cards", "\n".join(["\n\n".join(p for p in parts if p.startswith("Hardware"))] + _extra_lines(env))))
     out.append(("calls", "\n\n".join(p for p in parts if p.startswith(("Calls per model", "Machines")))))
     out.append(("events", "\n\n".join(p for p in parts if p.startswith("The last"))))
     return sorted([(n, t) for n, t in out if t.strip()], key=lambda s: ORDER.index(s[0]))

@@ -2,7 +2,8 @@
 cli_steward.cmd_ollama_steward sends these two here; docs/COMMANDS-ollama-steward-chat.md).
 
     halo ollama steward chat "<question>" [--bigger] [--yes] [--json]
-        one turn of the steward's chat: the steward's own model reads the job's context and the hosts' findings, may
+        one turn of the steward's chat: the steward's own model reads the job's context, the hosts' findings and the
+        card of each `ollama.hosts` entry with `ssh` the job's context lacks (3.6.0.38 P2, chat.EXTRA_HOSTS), may
         use its tools (the reads; a Halo-side change citing a finding; an adviser suggestion), and answers; the answer
         and its cost ("local, 4 s" / "$0.0012") are printed, a button's command beside it. --bigger asks the session's
         main model once with the same context: its cost is said first and, in a terminal, asked (--yes: no question)

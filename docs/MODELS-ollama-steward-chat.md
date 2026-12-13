@@ -10,8 +10,11 @@ Local -> Steward has a chat box to the steward's own small model (`ollama_stewar
 "<question>"` from a terminal, [COMMANDS-ollama-chat.md](COMMANDS-ollama-chat.md)). It is the 3.3.4.0 steward agent run
 as a conversation: it reads what the steward's job reads -- the hardware cards, the calls per model, the server
 events, the findings (a paired halo host's own folded in, its ids kept), the fit plans -- plus the reservations, the
-bundles' verdicts and the roster adviser's top suggestions with their ids, and the last few turns. It answers in
-plain words, with only the numbers it was given or a tool returned.
+bundles' verdicts and the roster adviser's top suggestions with their ids, and the last few turns. The job's cards
+are those of the hosts that had calls; the chat adds the card of every other `ollama.hosts` entry that has `ssh`
+(3.6.0.38), after the job's: at most three such hosts, each at most 8 lines of at most 160 characters, the others
+named in one line that says the `card` tool reads one. It answers in plain words, with only the numbers it was given
+or a tool returned.
 
 Each round the model answers one JSON object: `{"tool": <name>, "args": {...}}` to use a tool, or `{"answer": ...}`;
 at most four rounds a question. The tools (`ollama_steward/chat_tools.py`):
@@ -41,16 +44,19 @@ no tokens leave the LAN), the dollars for a priced cloud model, the tokens when 
 ## The context and its budget
 
 The context is held under `ollama.steward.chat_tokens` (6,000 by default: a 9 B steward at an 8 k window with room
-for its answer). The findings, the reservations, the adviser, the cards, the calls and the events are added in that
-order; when the budget is short the events go first, then the calls, then the cards, and the answer's row says what
-was left out.
+for its answer). The mode, the reservations, the adviser, the cards, the local servers, the calls, the findings and
+the events are added in that order; when the budget is short the events go first, then the calls, then the local
+servers, then the cards (each section whole), and the answer's row says what was left out. The extra cards of the
+`ssh` hosts are part of the cards, so on a short budget they can push the events, the calls and the servers out
+sooner.
 
 ## Ask a bigger model
 
 "Ask a bigger model..." says what it costs first -- "ask or:vendor/model once: ~3,412 tokens in -- about $0.0104 at
 or:vendor/model's catalog price" (`halo ollama steward chat --bigger` prints the same and asks in a terminal) -- then
 sends the same context once to the session's main model (the configured `model`): one call, no tools, its row
-marked `bigger`. Nothing else in the chat ever calls the main model.
+marked `bigger`. That context holds the extra `ssh` hosts' cards too (their GPUs, loaded models, the other
+processes on their GPU), and the "~N tokens" line counts them. Nothing else in the chat ever calls the main model.
 
 ## The candidates
 
