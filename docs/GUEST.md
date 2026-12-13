@@ -320,9 +320,13 @@ cause>." Then the Steward's model, with the guide and the note format its notes 
 alone, its proposals dropped (nothing is applied or kept), and only when: it is set by config (a running Steward
 job's model, else `ollama.steward.model`, else a local `compactionModel`; a model the Steward would pick itself is
 not asked); it is an Ollama model of your own local host (never `hf:` or a cloud model; a host whose entry says
-`"hand_out": false` still serves it); no other hand-out runs on its machine; it is on another machine than the
-job's, or loaded there now (one read of its loaded list); and this server is writing no other job's line. Else
-the line ends with why it was not asked. What the model says is said as what that model said. The job's end waits
+`"hand_out": false` still serves it); no other hand-out runs on a host that is one machine with its host by their
+addresses; its host and the job's are not one machine by their addresses, or it is loaded there now (one read of
+its loaded list); and this server is writing no other job's line. Else the line ends with why it was not asked.
+One machine is told from the addresses alone (the same name or address, or both this machine's own): a second
+address of one machine (a name and its address, another interface, WSL, a container) is not recognised, so there
+the model can be asked with no read of its loaded list (and load beside the worker's model), and a hand-out on that
+address does not keep it from being asked. What the model says is said as what that model said. The job's end waits
 up to 8 seconds for it, not at all once the server closes; a line that comes later is in a later `halo_job_result`
 ("is asked: a later halo_job_result has its line"). The call writes the one traffic record a Steward call always
 writes. This is not the hub's newest note that `halo ollama share` hands a member (also named `steward_note`).

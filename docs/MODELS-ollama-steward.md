@@ -190,8 +190,8 @@ R4, the steward's agent, selectable and cheap, and the job that runs it:
   `--watch` always does; ask: its chat, `halo ollama explain`. 3.6.0.38: with the job on, a hand-out that ends with
   a cut prompt, a reply that hit its budget or a CPU spill in its own calls gets one line in its result
   (`server.steward_note`, [GUEST.md](GUEST.md)): Halo's rules on that job's calls alone, then this model's line when
-  it may be asked (watching on or off): a local Ollama model, on the hand-out's machine only when loaded there now;
-  no note row, nothing applied.
+  it may be asked (watching on or off): a local Ollama model and, when its host and the hand-out's are one machine
+  by their addresses alone, only when loaded there now; no note row, nothing applied.
 - **The model**: `ollama.steward.model` (any model ref), else the
   configured `compactionModel` when it is a local model, else (3.3.7.0 R5) the best candidate, else the smallest
   local model this machine lists (by its size on disk; the candidates and the chat: [MODELS-ollama-steward-chat.md](MODELS-ollama-steward-chat.md)), else none: then the

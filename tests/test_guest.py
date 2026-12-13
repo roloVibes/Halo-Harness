@@ -3564,6 +3564,39 @@ def test_while_the_stewards_line_is_awaited_a_done_job_answers_its_checks_and_sa
             box.stop()
 
 
+def _steward_machine_word_faults(root: Path) -> list:
+    """After the review of 3.6.0.38 C3 (B2): each place that says when a hand-out's line asks the Steward's model tells
+    "one machine" as peers.ollama_share.same_machine does, by the addresses, and none promises "another machine" or
+    "the hand-out's own machine" (a second address of one machine is not recognised)."""
+    from halo_harness.settings_catalog_rows_b import ROWS
+
+    def flat(name: str) -> str:
+        return " ".join((root / "docs" / name).read_text(encoding="utf-8").split())
+    guest, steward = flat("GUEST.md"), flat("MODELS-ollama-steward.md")
+    config = (root / "docs" / "CONFIG.md").read_text(encoding="utf-8").splitlines()
+    at = guest.find("**The Steward's line**")
+    places = {"GUEST.md 'The Steward's line'": guest[at:guest.find("no result carries it", at)] if at >= 0 else "",
+              "CONFIG.md ollama.steward.watch": next((r for r in config if r.startswith("| `ollama.steward.watch` |")), ""),
+              "MODELS-ollama-steward.md, the job": steward[steward.find("3.6.0.38: with the job on"):steward.find("nothing applied.")],
+              "Settings' ollama.steward.watch": next((r.help for r in ROWS if r.key == "ollama.steward.watch"), "")}
+    out = []
+    for where, text in places.items():
+        wrong = [w for w in ("another machine", "own machine", "hand-out's machine", "runs on its machine") if w in text]
+        if not text or wrong or "one machine by their addresses" not in text:
+            out.append(f"{where}: {wrong or 'no word of the addresses'}")
+    return out
+
+
+@test
+def test_the_words_of_when_the_stewards_model_is_asked_tell_one_machine_by_the_addresses(ctx: Ctx):
+    """After the review of 3.6.0.38 C3 (B2): same_machine says only whether two addresses are one machine's; a second
+    address of one machine (a name and its address, WSL, a container) is taken for another. So Settings, CONFIG.md,
+    GUEST.md and MODELS-ollama-steward.md say "one machine by their addresses", never "another machine" or "the
+    hand-out's own machine"."""
+    faults = _steward_machine_word_faults(REPO)
+    ctx.check(f"each place tells one machine by the addresses, got {faults}", not faults)
+
+
 @test
 def test_the_hand_out_notes_call_warms_no_pack_policy_and_another_caller_of_live_call_still_does(ctx: Ctx):
     """3.6.0.38 C3 (P4, ruling 7): the guest server starts no process but a hand-out's worker, so the Steward's call
