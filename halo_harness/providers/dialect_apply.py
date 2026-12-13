@@ -1,15 +1,14 @@
 """halo_harness.providers.dialect_apply -- Halo 3.3.6.0 R4: the dialect record
 (providers/dialect.py) applied to a local model's calls (an `ol:` model, an `hf:local` server's), by
 agent/loop.py and agent/prompt_wire.py. Its thinking off reaches a session's Ollama-native requests for that
-model (its turns, its one-shot calls, its compaction summary: 3.6.0.38 P1), not the constrained JSON repair call
-(it builds its body itself), and in a session with no settings (a sub-agent's) only its turns (`thinking_off`
-says not off there; `apply_body` still adds it to a turn); the stop quirks, the reply reserve and the strip
-apply to the session's own turns.
+model (its turns, its one-shot calls, its compaction summary: 3.6.0.38 P1; a sub-agent's too, whose session has
+the parent's state dir and no settings), not the constrained JSON repair call (it builds its body itself); the
+stop quirks, the reply reserve and the strip apply to the session's own turns.
 
     record_for(session, ref=None) -> the record in force for `ref` (default: the session's model; {} for a cloud
         model), cached per model and turn, one slot per model (DIALECT_SLOTS)
-    thinking_off(session, ref=None) -> bool   the record says thinking off; never raises (no settings, no state
-        dir, an unreadable record: not off)
+    thinking_off(session, ref=None) -> bool   the record says thinking off; never raises (no state dir, an
+        unreadable record: not off)
     apply_body(session, body) -> body    the stop quirks as `stop` options, the reply reserve as a floor
         on `num_predict` / `max_tokens`, `think: false` when thinking is off (only when the body sets none)
     strips(session) -> bool              fence stripping in the parse paths (the repair round, the JSON
@@ -89,9 +88,11 @@ def record_for(session, ref=None) -> dict:
 
 def thinking_off(session, ref=None) -> bool:
     """The record of `ref` (default: the session's model) says thinking off. Never raises: a session with no
-    settings or no state dir, an unreadable file or record -- not off."""
+    state dir (a stand-in, a session made by hand), an unreadable file or record -- not off. A session with a
+    state dir and no settings is a sub-agent's (agent/subagent.py): its record is read, as `apply_body` reads it
+    for its turns."""
     try:
-        if getattr(session, "settings", None) is None or getattr(session, "state_dir", None) is None:
+        if getattr(session, "state_dir", None) is None:
             return False
         return (record_for(session, ref) or {}).get("thinking") == "off"
     except Exception:

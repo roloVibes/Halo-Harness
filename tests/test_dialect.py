@@ -294,8 +294,8 @@ def test_the_sessions_own_turn_is_sent_what_it_was_sent_before(ctx: Ctx):
 @test
 def test_each_ref_has_its_own_cached_record_and_a_bare_stand_in_is_never_off(ctx: Ctx):
     """record_for(session, ref): one slot per model under the same rule as before (per model and turn); a one-shot
-    on another ref never drops the session's own; thinking_off never raises: no settings, no state dir, an
-    unreadable record are all "not off"."""
+    on another ref never drops the session's own; thinking_off never raises: no state dir and an unreadable record
+    are "not off"; a session with a state dir and no settings (a sub-agent's) has its record read."""
     import halo_harness.providers.dialect as dialect_mod
     from halo_harness.model import parse_model_ref
     from halo_harness.providers.dialect import set_fields
@@ -327,8 +327,10 @@ def test_each_ref_has_its_own_cached_record_and_a_bare_stand_in_is_never_off(ctx
             dialect_mod.record = real
         ctx.check("a stand-in with no settings and no state dir: not off",
                   thinking_off(SimpleNamespace(model_ref=own)) is False)
-        ctx.check("no settings: not off",
-                  thinking_off(SimpleNamespace(model_ref=own, state_dir=h.state, turn_count=1, settings=None)) is False)
+        ctx.check("a state dir and no settings (a sub-agent's session): its record is read, off",
+                  thinking_off(SimpleNamespace(model_ref=own, state_dir=h.state, turn_count=1, settings=None)) is True
+                  and thinking_off(SimpleNamespace(model_ref=own, state_dir=h.state, turn_count=1)) is True
+                  and thinking_off(SimpleNamespace(model_ref=own, state_dir=h.state, turn_count=1), others[0]) is False)
         ctx.check("no state dir: not off",
                   thinking_off(SimpleNamespace(model_ref=own, turn_count=1, settings=settings)) is False)
         ctx.check("nothing at all: not off", thinking_off(object(), None) is False and thinking_off(None) is False)
@@ -366,11 +368,11 @@ def test_a_bare_session_with_no_settings_and_no_state_dir_builds_its_body(ctx: C
 
 
 @test
-def test_the_requests_the_dialects_thinking_off_does_not_reach_and_the_docs_name_them(ctx: Ctx):
-    """Two kinds of Ollama-native request for a model whose dialect says off still carry no think: the constrained
-    JSON repair call (it builds its body itself, agent/loop.py `_attempt_tool_repair_once`) and, in a session with no
-    settings (a sub-agent's: agent/subagent.py builds its Session without them), the one-shot calls and the
-    compaction summary; that session's own turns get it (apply_body). The docs say exactly that, never "every"."""
+def test_a_sub_agents_calls_get_the_dialects_thinking_off_and_the_docs_name_the_one_request_that_does_not(ctx: Ctx):
+    """A session with no settings (a sub-agent's: agent/subagent.py builds its Session with the parent's state dir and
+    without them) sends think false on its compaction summary and its one-shot calls too, as on its own turns, for a
+    model whose dialect says off. One Ollama-native request still carries no think: the constrained JSON repair call
+    (it builds its body itself, agent/loop.py `_attempt_tool_repair_once`). The docs say exactly that, never "every"."""
     import re
     msgs = [{"role": "user", "content": [{"type": "text", "text": "the conversation so far"}]}]
     schema = {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
@@ -385,8 +387,15 @@ def test_the_requests_the_dialects_thinking_off_does_not_reach_and_the_docs_name
         repair = (_chats(mock) or [{}])[0]
     ctx.check(f"the repair call: no think, got {repair.get('think', 'ABSENT')} format={'format' in repair}",
               "format" in repair and "think" not in repair)
-    ctx.check(f"no settings: the summary and the one-shot send no think, the own turn sends false; got {sent[1:]}",
-              len(sent) >= 4 and sent[1:3] == ["ABSENT", "ABSENT"] and sent[3:] and all(t is False for t in sent[3:]))
+    ctx.check(f"no settings: the summary, the one-shot and the own turn all send think false; got {sent[1:]}",
+              len(sent) >= 4 and all(t is False for t in sent[1:]))
+    with _ollama_session("own-mock:1b", records={"own-mock:1b": "native"}) as (s, mock):
+        s.settings = None
+        s._run_summary_call("Summarise the conversation.", msgs, [], 4096)
+        s.call_small_model(system_text="judge", user_text="the answer", max_tokens=8)
+        sent = [b.get("think", "ABSENT") for b in _chats(mock)]
+    ctx.check(f"no settings, a native record: no think key on the summary or the one-shot; got {sent}",
+              len(sent) >= 2 and all(t == "ABSENT" for t in sent))
     root = Path(__file__).resolve().parent.parent
     cards = (root / "docs" / "MODELS-cards.md").read_text(encoding="utf-8")
     cards = cards.split("## How Halo talks to it: the dialect record", 1)[-1].split("| Field |", 1)[0]
@@ -396,8 +405,10 @@ def test_the_requests_the_dialects_thinking_off_does_not_reach_and_the_docs_name
         pages[rel] = m.group(1) if m else ""
     for rel, words in pages.items():
         flat = " ".join(words.split())
-        ctx.check(f"{rel}: the dialect's thinking off names the repair call and a sub-agent, never 'every' request",
-                  "every Ollama-native request" not in flat and "repair call" in flat and "sub-agent" in flat)
+        ctx.check(f"{rel}: the dialect's thinking off names the repair call and a sub-agent's calls, never 'every' "
+                  f"request and never 'only' a sub-agent's turns",
+                  "every Ollama-native request" not in flat and "repair call" in flat and "a sub-agent's too" in flat
+                  and "only on its own turns" not in flat and "only to its own turns" not in flat)
 
 
 if __name__ == "__main__":
