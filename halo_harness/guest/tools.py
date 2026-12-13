@@ -44,7 +44,8 @@ WORDS = {
         "only what Halo knows: the trained and verified "
         "window, the measured speed and cold load, whether it calls tools, loaded_now (the window the server has it "
         "loaded at now; false: not loaded) and the tuner's guide line marked as the tuner's; each host block names "
-        "what is loaded there. What is not known says so. It starts nothing."),
+        "what is loaded there. steward: true marks his Steward's model and its host. What is not known says so. "
+        "It starts nothing."),
     "halo_hand_out": (
         "Hands one bounded task to an agent on the person's local model (his own machine or an Ollama host on his "
         "network; never paid or cloud). mode none: no tools, answers from what you send. mode read_only: reads "

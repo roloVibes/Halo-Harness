@@ -2744,6 +2744,158 @@ def test_the_doctor_names_an_openai_dialect_entry_and_a_native_entry_that_are_on
             proxy.stop()
 
 
+STEWARD_REF = "ol:small-model:4b@steward-box"  # 3.6.0.38 C2: the Steward's model of the tests below
+
+
+def _steward_box():
+    """A native stand-in on loopback whose model list also has small-model:4b (the Steward's model below)."""
+    mock = _answering()
+    first = mock.tags_response["models"][0]
+    mock.tags_response["models"].append({**first, "name": "small-model:4b", "model": "small-model:4b",
+                                         "digest": "sha256:deadbeef3"})
+    return mock
+
+
+def _two_boxes(home: Path, gpu, box, steward=STEWARD_REF, **entry) -> None:
+    """gpu-box (the default) and steward-box (`entry` added to its ollama.hosts entry), hand-outs on, the Steward set."""
+    hosts = [{"name": "gpu-box", "url": gpu.base_url, "default": True}, {"name": "steward-box", "url": box.base_url, **entry}]
+    _write_config(home, guest={"hand_out": "local"},
+                  ollama={"hosts": hosts, **({"steward": {"model": steward}} if steward is not None else {})})
+
+
+@test
+def test_an_entry_that_says_hand_out_false_takes_no_hand_out_and_his_sessions_keep_using_it(ctx: Ctx):
+    """3.6.0.38 C2 (P3 b, rulings 5 to 8): `"hand_out": false` on an ollama.hosts entry (JSON false only, checked
+    before any name lookup) keeps that host out of hand-outs: halo_models names it left out with HAND_OUT_OFF (the
+    Steward's mark on that entry), halo_capabilities and `no_host_line` say the same why, halo_hand_out refuses with one
+    line (no ALLOWED tail), a worker refuses to call it. A keyed entry says HAND_OUT_OFF, not "not marked". His
+    sessions, the Steward and a planner's pricing keep the host. The string "false", 0 and null do nothing. C1's doctor
+    row is not given for a proxy entry that says it."""
+    from halo_harness.crew import planner_cap
+    from halo_harness.guest import WORKER_MARK, worker_refuses
+    from halo_harness.guest import capabilities as C
+    from halo_harness.guest import hand_out as H
+    from halo_harness.model import own_local_why, parse_model_ref
+    from halo_harness.providers.ollama import resolve_ollama_hosts
+    with _Home() as home, _Env(PROBE_DOOR_WORD=None, OLLAMA_API_KEY=None):
+        state = home.path / ".halo"
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        proxy = _proxy("qwen3:30b")
+        try:
+            _two_boxes(home.path, gpu, box, hand_out=False)
+            got = H.models(state)
+            ctx.check(f"halo_models: steward-box left out with why and the Steward's mark, got {got.get('left_out')}",
+                      got.get("left_out") == [{"host": "steward-box", "why": H.HAND_OUT_OFF, "steward": True}])
+            ctx.check(f"and no row or block of it: {got['hosts']}", [h["host"] for h in got["hosts"]] == ["gpu-box"]
+                      and {r["host"] for r in got["models"]} == {"gpu-box"})
+            ctx.check(f"halo_capabilities: the same why, no mark, got {C.hosts(True, None).get('left_out')}",
+                      C.hosts(True, None).get("left_out") == [{"host": "steward-box", "why": H.HAND_OUT_OFF}])
+            seen = len(box.requests)
+            given, _h, why = H.choose(STEWARD_REF, state)
+            want = (f"{STEWARD_REF} cannot take a hand-out: its entry in ollama.hosts says hand_out: false; halo_models "
+                    "lists the models that can")
+            ctx.check(f"halo_hand_out's model check refuses with ruling 7's line, got {why!r}", not given and why == want)
+            job, said = _hand_outs(home.path, home.path).start({"goal": "x", "mode": "none", "model": STEWARD_REF})
+            ctx.check(f"a start refuses with that one line and starts nothing, got {said!r}",
+                      job is None and said == want and not _workers() and len(box.requests) == seen)
+            with _Env(**{WORKER_MARK: "1"}):
+                ctx.check("a worker refuses to call the shielded host, and still calls gpu-box",
+                          worker_refuses(parse_model_ref(STEWARD_REF, {}))
+                          and not worker_refuses(parse_model_ref("ol:qwen3:30b@gpu-box", {})))
+            ctx.check(f"his sessions keep the host: {[h.name for h in resolve_ollama_hosts()]}",
+                      [h.name for h in resolve_ollama_hosts()] == ["gpu-box", "steward-box"])
+            ctx.check("a planner on it is still priced as local, and own_local_why is unchanged",
+                      planner_cap.is_local(STEWARD_REF) is True and own_local_why(parse_model_ref(STEWARD_REF, {})) == "")
+            _two_boxes(home.path, gpu, box, hand_out=False, api_key_env="PROBE_DOOR_WORD")
+            ctx.check(f"a keyed entry that says it: HAND_OUT_OFF, not 'not marked', got {H.models(state).get('left_out')}",
+                      H.models(state).get("left_out") == [{"host": "steward-box", "why": H.HAND_OUT_OFF, "steward": True}])
+            _write_config(home.path, guest={"hand_out": "local"},
+                          ollama={"hosts": [{"name": "gpu-box", "url": gpu.base_url, "hand_out": False}]})
+            ctx.check(f"status and the doctor name it with why when none is left, got {H.no_host_line()!r}",
+                      H.no_host_line() == f"{H.QUALIFY_LINE} (left out: gpu-box: {H.HAND_OUT_OFF})")
+            for value in ("false", 0, None):
+                _two_boxes(home.path, gpu, box, hand_out=value)
+                got = H.models(state)
+                ctx.check(f"hand_out {value!r}: nothing changes, steward-box listed, got {got.get('left_out')}",
+                          "left_out" not in got and [h["host"] for h in got["hosts"]] == ["gpu-box", "steward-box"]
+                          and H.choose(STEWARD_REF, state)[0] == STEWARD_REF)
+            pair = [{"name": "proxy", "url": f"http://127.0.0.1:{proxy.port}", "dialect": "openai"},
+                    {"name": "native", "url": gpu.base_url}]
+            _write_config(home.path, guest={"hand_out": "local"}, ollama={"hosts": pair})
+            ctx.check("C1's doctor row with the proxy entry unmarked (the control)", H.same_machine_line() != "")
+            _write_config(home.path, guest={"hand_out": "local"},
+                          ollama={"hosts": [{**pair[0], "hand_out": False}, pair[1]]})
+            ctx.check(f"no doctor row once the proxy's entry says hand_out: false, got {H.same_machine_line()!r}",
+                      H.same_machine_line() == "")
+        finally:
+            gpu.stop()
+            box.stop()
+            proxy.stop()
+
+
+@test
+def test_halo_models_marks_his_steward_model_and_its_host_and_nothing_else(ctx: Ctx):
+    """3.6.0.38 C2 (P3 a, rulings 1 to 4): the Steward's model by config alone (a RUNNING Steward job's own model, else
+    ollama.steward.model, else a local compactionModel) gets `"steward": true` on its row and its host's block; no other
+    row or block carries the key; two calls give the same marks; the automatic ranking is never asked (it reads
+    hardware cards and loaded lists). A cloud ref, none, or nothing set: no mark anywhere. halo_capabilities gets no
+    mark. The description of halo_models says it in one sentence and stays within 600 characters."""
+    from halo_harness.guest import capabilities as C
+    from halo_harness.guest import hand_out as H
+    from halo_harness.guest import tools
+    from halo_harness.ollama_steward import agent, candidates, job_state
+    asked = []
+    real = (candidates.candidates, agent.local_models)
+
+    def marks(got):
+        return ([(r["ref"], r["steward"]) for r in got["models"] if "steward" in r],
+                [(h["host"], h["steward"]) for h in got["hosts"] if "steward" in h],
+                [e for e in got.get("left_out", []) if "steward" in e])
+    with _Home() as home, _Env(PROBE_DOOR_WORD=None):
+        state = home.path / ".halo"
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        candidates.candidates = lambda *a, **k: asked.append("candidates") or []
+        agent.local_models = lambda *a, **k: asked.append("local_models") or []
+        lock = None
+        try:
+            _two_boxes(home.path, gpu, box)
+            first, second = H.models(state), H.models(state)
+            ctx.check(f"the Steward's row and its host's block, nothing else: {marks(first)}",
+                      marks(first) == ([(STEWARD_REF, True)], [("steward-box", True)], []))
+            ctx.check("the same marks on a second call", marks(second) == marks(first))
+            caps = C.hosts(True, None)
+            ctx.check(f"halo_capabilities carries no mark: {caps}",
+                      bool(caps["hosts"]) and all("steward" not in e for e in caps["hosts"] + caps.get("left_out", [])))
+            for steward in ("or:vendor/small-model", "none", "off", None):
+                _two_boxes(home.path, gpu, box, steward=steward)
+                ctx.check(f"Steward {steward!r}: no mark anywhere", marks(H.models(state)) == ([], [], []))
+            _write_config(home.path, compactionModel="ol:qwen3:30b@gpu-box",
+                          ollama={"hosts": [{"name": "gpu-box", "url": gpu.base_url, "default": True},
+                                            {"name": "steward-box", "url": box.base_url}]})
+            ctx.check(f"no Steward set, a local compactionModel: that one, got {marks(H.models(state))}",
+                      marks(H.models(state)) == ([("ol:qwen3:30b@gpu-box", True)], [("gpu-box", True)], []))
+            _two_boxes(home.path, gpu, box)
+            lock, held = job_state.acquire(state, where="studio")
+            job_state.update(state, model="ol:qwen3:30b@gpu-box")
+            ctx.check(f"a running Steward job: its own model, got {marks(H.models(state))} ({held!r})",
+                      lock is not None and marks(H.models(state)) == ([("ol:qwen3:30b@gpu-box", True)], [("gpu-box", True)], []))
+            job_state.release(state, lock)
+            lock = None
+            ctx.check(f"the job stopped: the configured one again, got {marks(H.models(state))}",
+                      marks(H.models(state)) == ([(STEWARD_REF, True)], [("steward-box", True)], []))
+            ctx.check(f"the automatic ranking was never asked: {asked}", asked == [])
+            words = tools.WORDS["halo_models"]
+            ctx.check(f"the description says it in one sentence and stays within 600 characters ({len(words)})",
+                      " steward: true marks his Steward's model and its host. What is not known says so." in words
+                      and len(words) <= 600)
+        finally:
+            if lock is not None:
+                job_state.release(state, lock)
+            candidates.candidates, agent.local_models = real
+            gpu.stop()
+            box.stop()
+
+
 _WORKER_START = (  # a hand-out worker's own start code (cli -> headless), run as its own process: what it holds after it
     "import json, os\n"
     "from halo_harness.providers.config import load_provider_env_files\n"

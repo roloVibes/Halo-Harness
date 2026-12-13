@@ -78,13 +78,14 @@ def worker_refuses(ref) -> bool:
     """3.6.0.26 H (after the review): inside a hand-out worker every model it would call -- its small model, a title,
     an escalation, the ladder, a fallback, a sub-agent's, an image lane -- must be his own local one
     (model.is_own_local_ref); anything else is refused where its provider is resolved (headless._resolve_creds,
-    and Session.set_model for a switch), before a request is built. Outside a worker: False, nothing changes."""
+    and Session.set_model for a switch), before a request is built. Outside a worker: False, nothing changes.
+    3.6.0.38 C2 (P3): the hand-out test (model.hand_out_why), so a host whose entry says hand_out: false is refused too."""
     import os
     if os.environ.get(WORKER_MARK) != "1":
         return False
     try:
-        from halo_harness.model import is_own_local_ref
-        return not is_own_local_ref(ref)
+        from halo_harness.model import hand_out_why
+        return hand_out_why(ref) != ""
     except Exception:
         return True
 

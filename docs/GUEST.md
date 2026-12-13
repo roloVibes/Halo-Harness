@@ -185,7 +185,10 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   window). Neither trained nor verified window is the one a hand-out asks (below). What is not known says so. Native
   Ollama entries come before entries with `"dialect": "openai"` (in `hosts`, the rows, `left_out`, and so in what a cut
   of the list drops), each kind in its `ollama.hosts` order; `halo_capabilities` lists them in the same order. Your
-  sessions' host order is not changed.
+  sessions' host order is not changed. `"steward": true` marks the row of your Steward's model and its host's block
+  (or that host's `left_out` entry), and nothing else carries it: the model of a running Steward job, else
+  `ollama.steward.model`, else a local `compactionModel`, read from config with no host read. With none of them set,
+  a model the Steward picks itself is marked only while its job runs; `none`, `off` or a cloud model: no mark.
 - `halo_hand_out`: one task (a goal, up to 10 acceptance checks, up to 50 files, a model, a mode, the caps, `load`); it
   answers when the job ends (`wait: false`: a job id at once).
 - `halo_job`: a job's state, step, turns, tokens and minutes.
@@ -212,7 +215,14 @@ Not known: a job that ended hard (no end record) keeps its last reading for `tur
 **Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has no key (in its entry in
 `ollama.hosts` or in Halo's env file), or a key you marked (below), **and** whose address is local by the same test
 `--offline` applies (loopback, a private address, a single-label or `.local` name, or an entry you marked
-`offline_ok`).
+`offline_ok`), and whose entry does not say `"hand_out": false`.
+**`"hand_out": false`** on an entry (with a key or without) keeps that host out of hand-outs: `halo_models` lists it
+as left out ("its entry says hand_out: false"), `halo_hand_out` refuses its models and a worker never calls it; your
+sessions, the Steward and `/local` keep using it. Only JSON `false` counts (`"false"`, `0` and `null` do nothing).
+You set it by hand in `config.json`, as `true` (no tool and no model can set it); the host Halo makes from
+`OLLAMA_HOST` has no entry: add one to shield it. Version 3.6.0.37 reads `false` as an absent mark: after
+`halo update --to v3.6.0.37` a host without a key that it kept out is listed again and takes hand-outs, and one with
+a key stays out with "it has a key and is not marked for hand-outs".
 **A host of yours with a key** (an Ollama behind a gateway that wants one) serves a hand-out only when you mark its
 entry yourself with `"hand_out": true` (absent means off; no tool and no model can set it) **and** Halo finds it local
 itself when the job starts: every address its name resolves to then must be loopback, private or link-local
@@ -228,9 +238,11 @@ are refused and recorded; `tools.show_halo_secrets` does not count for a worker.
 starts and again when the worker picks its host; the connection then looks the name up once more, so a name whose
 answer changes in between (DNS rebinding) is not caught: mark only a name you control.
 Anything else (an `hf:`, `or:`, `ant:`, `dbx:`, `local:` or `oai:` model, a Claude model, a keyless host on a public
-address, a host with a key you did not mark) is refused with one line that says why and names the allowed ones.
+address, a host with a key you did not mark) is refused with one line that says why and names the allowed ones; a
+model on an entry that says `"hand_out": false` is refused with one line that says so and points to `halo_models`.
 `halo_models` names every host it left out, by its entry's name, with why ("it has a key and is not marked for
-hand-outs", "its address is not local", "it did not answer"), and when none qualifies one line says what would
+hand-outs", "its address is not local", "its entry says hand_out: false", "it did not answer"), and when none
+qualifies one line says what would
 (`none_qualify`); `halo_capabilities`, `halo guest status` and `halo doctor` say the same. A host that qualifies but
 did not answer is left out with "it did not answer" in `halo_models` and `halo_capabilities`, and with no host left
 they say "no host answers now" (`none_answers`), not that none qualifies; status and the doctor read no host and add

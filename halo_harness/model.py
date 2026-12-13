@@ -79,9 +79,11 @@ def is_own_local_ref(ref: "ModelRef", env: Optional[dict] = None) -> bool:
 
 
 HAND_OUT_MARK = "hand_out"  # 3.6.0.32 C2: his mark on an `ollama.hosts` entry with a key; absent = off, never inferred
+# (3.6.0.38 C2: `false` on any entry keeps it out of hand-outs: hand_out_why)
 KEYED_NOT_MARKED = "it has a key and is not marked for hand-outs"
 NOT_LOCAL = "its address is not local"
 KEY_NOT_IN_FILE = "its key is not in Halo's env file, and a worker is handed no key from the environment"
+HAND_OUT_OFF = "its entry says hand_out: false"  # 3.6.0.38 C2 (P3): his shield on any entry, JSON false only
 
 
 def own_local_why(ref: "ModelRef", env: Optional[dict] = None) -> str:
@@ -111,6 +113,21 @@ def own_local_why(ref: "ModelRef", env: Optional[dict] = None) -> str:
             return KEY_NOT_IN_FILE  # a worker reads the key from Halo's env file only: it could not log in there
         return "" if resolves_local(hostname) else NOT_LOCAL
     return "" if is_local_host(hostname, offline_ok=bool(getattr(host, "offline_ok", False))) else NOT_LOCAL
+
+
+def hand_out_why(ref: "ModelRef", env: Optional[dict] = None) -> str:
+    """3.6.0.38 C2 (P3): '' when a hand-out may use `ref`; else why not. HAND_OUT_OFF when any `ollama.hosts` entry of
+    its host's name says `"hand_out": false` (JSON false only: "false", 0 and null do nothing; checked before any name
+    lookup), else own_local_why. Only the hand-out path asks this (guest.hand_out.choose, hosts_why and _allowed;
+    guest.worker_refuses): own_local_why and is_own_local_ref stay as they are, so his sessions, the Steward, /local
+    and a planner's pricing (crew/planner_cap.py) keep using that host. The synthesized host has no entry: never."""
+    if ref.provider == "ollama":
+        from halo_harness.providers.ollama import resolve_ollama_host
+        host = resolve_ollama_host(ref.host, env)
+        if host is not None and not getattr(host, "synthesized", False) and any(
+                e.get(HAND_OUT_MARK) is False for e in _entries_named(host.name)):
+            return HAND_OUT_OFF
+    return own_local_why(ref, env)
 
 
 def _entries_named(name: str) -> list:
