@@ -796,7 +796,7 @@ def build_session(
     mcp_config: Optional[list] = None, strict_mcp_config: bool = False, print_mode: bool = True,
     continue_: bool = False, resume: Optional[str] = None, fork_session_flag: bool = False,
     agent: Optional[str] = None, agents_flag: Optional[str] = None, roles_flag: Optional[list] = None,
-    cli_flags: Optional[dict] = None,
+    cli_flags: Optional[dict] = None, warm_policies: bool = True,
 ) -> SessionBuild:
     """The ONE shared builder (finding 9). `print_mode` (True for `-p`,
     False for the TUI) is the single knob that decides `PermissionEngine.
@@ -1620,7 +1620,8 @@ def build_session(
     )
     session.opt_ins = _opt_ins or None  # 3.1.8.0 R5: its agent row's lines (the tool list, a worker's isolation)
     from halo_harness.agent.policy_gate import warm as _warm_policies
-    _warm_policies(cwd)  # 3.3.10.0 R2: an armed pack policy's process starts now, before the first tool call
+    if warm_policies:  # 3.6.0.38 (P4): False only for a hand-out note's Steward call (the guest server starts no process)
+        _warm_policies(cwd)  # 3.3.10.0 R2: an armed pack policy's process starts now, before the first tool call
     if hook_runner is not None:
         hook_runner.prompt_caller = session._call_model_for_hook
     # H9 whole-tree review finding 3 ("plus an atexit kill_all"): a safety

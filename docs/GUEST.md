@@ -197,7 +197,8 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   loaded" before, was "loaded again at N (was loaded at M) in X s" (loaded at another window than its calls carried),
   was "loaded in N s" (the server's own load time), was "not loaded at the start; not known whether its calls loaded
   it" (the server reported no load of a second or more) or "not known", and with `load: true` what was loaded before
-  it.
+  it; with `ollama.steward.job` on and a cut prompt, a reply that hit its budget or a CPU spill in the job's own
+  calls, `steward_note`: the Steward's line (below).
 - `halo_job_stop`: stop a job.
 
 **The numbers** (one meaning each, the same in `halo_job`, `halo_job_result` and the worker's row in Studio):
@@ -309,6 +310,23 @@ stop`, or the session's end. A stop asks the agent to end at its next step, then
 **Caps**: 12 turns (up to 40), 10 minutes of wall clock (up to 60; the model's load and any wait at the server count
 in it), two jobs at once per session and one per host; a third is refused (no queue). A job that hits a cap answers
 `stopped` with what it had.
+
+**The Steward's line** (`server.steward_note`, 3.6.0.38): with `ollama.steward.job` on, a job whose own turn calls
+(Halo's traffic records of its worker's session) carry a cut prompt, a reply that hit its budget or a CPU spill
+(`cpu-spill` from the server's log) ends with one line of at most 300 characters. First Halo's rules on that job's
+calls alone, run at the job's end in this server (no model, no network, nothing written): "Halo's rules, no model:
+of this job's N calls, <what they carried>; <the most severe finding for its host and model, or no rule named a
+cause>." Then the Steward's model, with the guide and the note format its notes always get, over that job's calls
+alone, its proposals dropped (nothing is applied or kept), and only when: it is set by config (a running Steward
+job's model, else `ollama.steward.model`, else a local `compactionModel`; a model the Steward would pick itself is
+not asked); it is an Ollama model of your own local host (never `hf:` or a cloud model; a host whose entry says
+`"hand_out": false` still serves it); no other hand-out runs on its machine; it is on another machine than the
+job's, or loaded there now (one read of its loaded list); and this server is writing no other job's line. Else
+the line ends with why it was not asked. What the model says is said as what that model said. The job's end waits
+up to 8 seconds for it, not at all once the server closes; a line that comes later is in a later `halo_job_result`
+("is asked: a later halo_job_result has its line"). The call writes the one traffic record a Steward call always
+writes. This is not the hub's newest note that `halo ollama share` hands a member (also named `steward_note`).
+After `halo update --to v3.6.0.37` no result carries it.
 
 **What is kept**: each job's record and result, in the bridge's memory and in `~/.halo/run/guest/<pid>.job.<id>.json`
 (yours alone) while the session lives, and beside it the job's own folder (`<pid>.job.<id>.plans/`: plan mode's plan

@@ -190,14 +190,17 @@ def write_note(state_dir, ctx: dict, done: dict, *, model: str, caller: Optional
     return row, outcomes
 
 
-def live_call(model: str, system_text: str, user_text: str, *, state_dir=None, timeout_s: float = 120.0) -> dict:
+def live_call(model: str, system_text: str, user_text: str, *, state_dir=None, timeout_s: float = 120.0,
+              warm_policies: bool = True) -> dict:
     """The one call: a bare session for `model` (the live pong's builder, init_cli), one `call_small_model`
-    request that never enters a session log -> {text, input_tokens, output_tokens, cost_usd, local}."""
+    request that never enters a session log -> {text, input_tokens, output_tokens, cost_usd, local}.
+    `warm_policies` False (3.6.0.38, a hand-out note's call in the guest server only): the session build starts no
+    armed pack policy's process."""
     from pathlib import Path
     from halo_harness import headless
     from halo_harness.model import is_local_model_ref
     build = headless.build_session(cwd=Path(state_dir) if state_dir else Path.cwd(), model_ref_raw=model, bare=True,
-                                   print_mode=True, max_turns=1)
+                                   print_mode=True, max_turns=1, warm_policies=warm_policies)
     session = build.session
     session.ledger_by = "steward"  # 3.3.13.1: its own call, tagged in the ledger and never read back by its rules
     usage: dict = {}

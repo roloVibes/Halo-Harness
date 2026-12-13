@@ -3144,6 +3144,382 @@ def test_a_marked_hosts_key_in_the_servers_own_environment_never_reaches_a_worke
             mock.stop()
 
 
+# ---- 3.6.0.38 C3 (P4): one line from the Steward in a finished hand-out's result ----------------------------------------
+NOTE_HEAD = "Halo's rules, no model: of this job's "
+LATE_LINE = (" With the Steward's job on and a cut prompt, a reply that hit its budget or a CPU spill in its calls, "
+             "server.steward_note: one line of Halo's rules on those calls, and what the Steward's model said when it "
+             "was asked (a later read has a line that came late).")
+
+
+def _steward_on(home: Path, gpu, box, steward=STEWARD_REF, job=True, **entry) -> None:
+    """gpu-box (the default) and steward-box (`entry` added to its ollama.hosts entry), hand-outs on, the Steward's job
+    switched `job` (None: never set), its model `steward` (None: not set)."""
+    hosts = [{"name": "gpu-box", "url": gpu.base_url, "default": True}, {"name": "steward-box", "url": box.base_url, **entry}]
+    cfg = {**({"job": job} if job is not None else {}), **({"model": steward} if steward is not None else {})}
+    _write_config(home, guest={"hand_out": "local"}, ollama={"hosts": hosts, "steward": cfg})
+
+
+def _loaded(mock, *models) -> None:
+    from tests.helpers.mock_ollama import partial_offload_ps_entry
+    mock.ps_response = {"models": [partial_offload_ps_entry(m, size=2 ** 30, size_vram=2 ** 30, context_length=4096)
+                                   for m in models]}
+
+
+def _row(mock, name: str = "gpu-box", **kw) -> dict:
+    """One traffic record of a call to `mock` (the shape a worker writes), a second old."""
+    from tests.helpers.steward_seed import line
+    return line(**{"host": {"name": name, "url": mock.base_url}, "model": "qwen3:30b", "ago": 1, **kw})
+
+
+def _ended(home: Path, rows=(), *, caller, jobs=None, model: str = "ol:qwen3:30b@gpu-box", before=None):
+    """A hand-out job made by hand on gpu-box (no worker), `rows` (each: session id -> a traffic record) written to the
+    traffic records, `before(jobs, job)`, then the job's end path run in this thread: (the job, its HandOuts)."""
+    from halo_harness.guest import hand_out as H
+    from halo_harness.ollama_steward.ledger import append_lines
+    project = home / "proj"
+    project.mkdir(exist_ok=True)
+    jobs = jobs or _hand_outs(home, project)
+    jobs.steward_caller = caller
+    task, _why = H.task_of({"goal": "Say hi", "mode": "none"})
+    job = H.Job(jobs, task, model, "ollama:gpu-box", {})
+    job.result = {"type": "result", "result": "hi", "subtype": "success"}
+    with jobs._lock:  # noqa: SLF001 (the job table, as start() holds it)
+        jobs.jobs[job.id] = job
+    append_lines(home / ".halo", [r(job.session_id) for r in rows])
+    if before is not None:
+        before(jobs, job)
+    job._end()  # noqa: SLF001 (the end path, with no worker)
+    return job, jobs
+
+
+def _note(job) -> str:
+    return str((job.server or {}).get("steward_note") or "")
+
+
+def _line_thread(job):
+    import threading
+    return next((t for t in threading.enumerate() if t.name == f"halo-steward-line-{job.id[:8]}"), None)
+
+
+@test
+def test_a_hand_outs_reply_that_hit_its_budget_gives_one_line_of_halos_rules_in_its_result(ctx: Ctx):
+    """3.6.0.38 C3 (P4, rulings 1 to 3, 9, 10): with `ollama.steward.job` on and no Steward model, a hand-out whose reply
+    hit its budget (the real worker's own call against the stand-in, done_reason length) ends with
+    `server.steward_note`: Halo's rules on this job's calls, the event in the post-mortem's words, and why the
+    Steward's model was not asked. The description of halo_job_result says it in one sentence, within 600 characters."""
+    from halo_harness.guest import tools
+    cut = [{"message": {"role": "assistant", "content": "half an ans"}, "done": True, "done_reason": "length",
+            "prompt_eval_count": "real", "eval_count": 6}]
+    with _Home() as home:
+        mock = _mock(cut)
+        try:
+            def on(_jobs):
+                _write_config(home.path, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}],
+                                                 "steward": {"job": True, "model": "none"}})
+            job, why, _m = _run_job(home.path, {"goal": "Say hi", "mode": "none"}, mock=mock, setup=on)
+            server = (job.packet().get("server") if job is not None else None) or {}
+            note = str(server.get("steward_note") or "")
+            ctx.check(f"started ({why!r}); server.steward_note: the rules' head, the cut reply in the post-mortem's words, "
+                      f"why the model was not asked, at most 300 characters; got {server}",
+                      job is not None and note.startswith(NOTE_HEAD) and "the reply hit its budget in " in note
+                      and note.endswith("The Steward's model was not asked: no Steward model is set.") and len(note) <= 300)
+            ctx.check(f"the rest of server is as before: {sorted(server)}",
+                      {"window", "model_was"} <= set(server) and set(server) <= {"window", "model_was", "steward_note"})
+        finally:
+            mock.stop()
+    desc = next(t for t in tools.tool_list() if t["name"] == "halo_job_result")["description"]
+    ctx.check(f"halo_job_result's description holds the sentence, at most 600 characters ({len(desc)})",
+              LATE_LINE in desc and len(desc) <= 600 and desc.endswith(" It changes nothing."))
+
+
+@test
+def test_the_stewards_line_comes_only_with_its_job_on_and_an_event_in_the_jobs_own_turn_calls(ctx: Ctx):
+    """3.6.0.38 C3 (P4, rulings 1 to 4): the job unset or off: no `steward_note` key; on with no event: no key; a
+    worker's own small or compaction call that ended at its limit is not a cut reply, another session's cut is not this
+    job's: no key; the server closing: no key. On: a cut prompt (trimmed, or prompt-trimmed in log_events), a reply that
+    hit its budget (reply-cut in log_events) and a CPU spill (cpu-spill in log_events) each give the line, in the
+    post-mortem's words. The rules' part writes nothing (no steward.jsonl, no file under the Steward's folder changes)."""
+    with _Home() as home:
+        state = home.path / ".halo"
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        called = []
+
+        def rec(*a, **k):
+            called.append(a)
+            return {"text": "a line"}
+
+        def files(_jobs=None, _job=None):
+            seen.clear()
+            seen.update({p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in (state / "ollama").rglob("*")})
+        seen: dict = {}
+        try:
+            cut = (lambda sid: _row(gpu, session=sid, done_reason="length"),)
+            for job_on in (None, False):
+                _steward_on(home.path, gpu, box, steward="none", job=job_on)
+                job, _j = _ended(home.path, cut, caller=rec)
+                ctx.check(f"the job {'unset' if job_on is None else 'off'}: no steward_note, got {job.server}",
+                          job.server is not None and "steward_note" not in job.server)
+            _steward_on(home.path, gpu, box, steward="none")
+            for what, rows in (("no event", (lambda sid: _row(gpu, session=sid),)),
+                               ("a small call at its limit", (lambda sid: _row(gpu, session=sid, kind="small",
+                                                                               done_reason="length"),)),
+                               ("a compaction call at its limit", (lambda sid: _row(gpu, session=sid, kind="compaction",
+                                                                                    done_reason="length"),)),
+                               ("another session's cut", (lambda sid: _row(gpu, session="another", done_reason="length"),))):
+                job, _j = _ended(home.path, rows, caller=rec)
+                ctx.check(f"on, {what}: no steward_note, got {job.server}",
+                          job.server is not None and "steward_note" not in job.server)
+            job, _j = _ended(home.path, cut, caller=rec, before=lambda jobs, _job: setattr(jobs, "_closing", True))
+            ctx.check(f"the server closing: no steward_note, got {job.server}", "steward_note" not in (job.server or {}))
+            for what, kw, said in (("trimmed", {"trimmed": True}, "the prompt was cut in 1"),
+                                   ("prompt-trimmed in the log", {"log_events": ["prompt-trimmed"]}, "the prompt was cut in 1"),
+                                   ("reply-cut in the log", {"log_events": ["reply-cut"]}, "the reply hit its budget in 1"),
+                                   ("cpu-spill in the log", {"log_events": ["cpu-spill"]},
+                                    "the server log showed a CPU spill in 1")):
+                job, _j = _ended(home.path, (lambda sid, kw=kw: _row(gpu, session=sid, **kw),), caller=rec, before=files)
+                note = _note(job)
+                after = {p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in (state / "ollama").rglob("*")}
+                ctx.check(f"{what}: the line names it ({said!r}) and why the model was not asked, got {note!r}",
+                          note.startswith(f"{NOTE_HEAD}1 call, {said}; ")
+                          and note.endswith("The Steward's model was not asked: no Steward model is set."))
+                ctx.check(f"{what}: nothing under the Steward's folder changed, {sorted(seen)} -> {sorted(after)}",
+                          after == seen and not (state / "ollama" / "steward.jsonl").exists())
+            ctx.check(f"no model was asked, got {called}", called == [])
+        finally:
+            gpu.stop()
+            box.stop()
+
+
+@test
+def test_the_stewards_model_is_asked_on_this_jobs_rows_alone_and_its_proposals_change_nothing(ctx: Ctx):
+    """3.6.0.38 C3 (P4, rulings 4 to 6, 9): the Steward's model on this job's machine and loaded there now: the caller is
+    called ONCE, with the Steward's existing guide as its system text and the existing context format over this job's
+    rows alone, mode off (a row of another session on gpu-box, one of another host and a server event are in the
+    records: none of them is in its text); its first line ends the note, said as what that model said; the proposals
+    block in its answer changes nothing (agent_proposals.land never called, no steward.jsonl, config.json the same).
+    On another machine (same_machine replaced for the pair) it is asked though not loaded, with no loaded-list read."""
+    from halo_harness.ollama_steward import agent_prompt, agent_proposals, hand_out_note as N
+    from halo_harness.ollama_steward.server_events import record_events
+    from halo_harness.peers import ollama_share
+    from tests.helpers.steward_seed import event
+    calls, landed = [], []
+    real = (agent_proposals.land, ollama_share.same_machine)
+    answer = ("The 30B on gpu-box ran out of reply room.\nRaise its reply budget.\n```proposals\n"
+              '[{"key": "gpu-box|qwen3:30b", "field": "num_predict", "to": 4096, "why": "cut"}]\n```')
+
+    def rec(model, system, user, **kw):
+        calls.append((model, system, user, kw))
+        return {"text": answer, "local": True}
+    with _Home() as home:
+        state = home.path / ".halo"
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        try:
+            agent_proposals.land = lambda *a, **k: landed.append(a) or []
+            _steward_on(home.path, gpu, box)
+            _loaded(box, "small-model:4b")
+            record_events(state, [event("cpu-spill", model="qwen3:30b", ago=1)], host="gpu-box")
+            cfg = (state / "config.json").read_text(encoding="utf-8")
+            rows = (lambda sid: _row(gpu, session=sid, done_reason="length"),
+                    lambda sid: _row(gpu, session="another", model="elsewhere:1b", done_reason="length"),
+                    lambda sid: _row(box, name="steward-box", session="far", model="far-model:2b", trimmed=True))
+            job, _j = _ended(home.path, rows, caller=rec)
+            note = _note(job)
+            model, system, user, kw = calls[0] if len(calls) == 1 else (None, "", "", {})
+            ctx.check(f"asked once, the Steward's model, its guide, the time limit: {[(c[0], c[3]) for c in calls]}",
+                      len(calls) == 1 and model == STEWARD_REF and system == agent_prompt.guide()
+                      and kw.get("timeout_s") == N.STEWARD_NOTE_S == 60 and Path(kw.get("state_dir")) == state)
+            ctx.check(f"the existing context format, mode off, this job's rows alone: {user!r}",
+                      user.startswith("Mode: off (auto applies changes") and "'gpu-box': no card read" in user
+                      and "qwen3:30b" in user and "elsewhere:1b" not in user and "far-model:2b" not in user
+                      and "steward-box" not in user and "The last 0 server events:" in user)
+            ctx.check(f"the note ends with what that model said, its first line: {note!r}",
+                      note.startswith(NOTE_HEAD) and len(note) <= 300
+                      and note.endswith(f"The Steward's model {STEWARD_REF} said: The 30B on gpu-box ran out of reply room."))
+            ctx.check(f"its proposals changed nothing: land {landed}, no steward.jsonl, config.json the same",
+                      landed == [] and not (state / "ollama" / "steward.jsonl").exists()
+                      and (state / "config.json").read_text(encoding="utf-8") == cfg)
+            ctx.check("the end waited for the line: no line thread is left", _line_thread(job) is None)
+            calls.clear()
+            _loaded(box)
+            ollama_share.same_machine = lambda a, b: False
+            reads = len([r for r in box.requests if r.get("path") == "/api/ps"])
+            job, _j = _ended(home.path, rows[:1], caller=rec)
+            ctx.check(f"another machine, not loaded: asked, with no read of its loaded list: {_note(job)!r}",
+                      len(calls) == 1 and _note(job).endswith(f"{STEWARD_REF} said: The 30B on gpu-box ran out of reply room.")
+                      and len([r for r in box.requests if r.get("path") == "/api/ps"]) == reads)
+        finally:
+            agent_proposals.land, ollama_share.same_machine = real
+            gpu.stop()
+            box.stop()
+
+
+@test
+def test_each_reason_the_stewards_model_is_not_asked_is_said_and_it_is_never_called(ctx: Ctx):
+    """3.6.0.38 C3 (P4, ruling 5): (a) no Steward model (none, or nothing set); (b) an hf: ref, a cloud ref, and an ol:
+    ref on a host with a key he did not mark; (c) another hand-out running on its machine; (d) on this job's machine
+    and not loaded there, or its loaded list not read; (e) this server answering for another job. The caller is never
+    called; the note ends with the reason. A host shielded with `hand_out: false` still serves the Steward: asked."""
+    from halo_harness.guest import hand_out as H
+    called = []
+
+    def rec(*a, **k):
+        called.append(a)
+        return {"text": "Asked."}
+    with _Home() as home:
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        cut = (lambda sid: _row(gpu, session=sid, done_reason="length"),)
+        other = None
+        try:
+            _loaded(box, "small-model:4b")
+            for what, steward, entry, why in (
+                    ("none", "none", {}, "no Steward model is set"), ("nothing set", None, {}, "no Steward model is set"),
+                    ("an hf: ref", "hf:local/tiny", {}, "it is not a local Ollama model"),
+                    ("a cloud ref", "or:qwen/qwen3-coder", {}, "it is not a local Ollama model"),
+                    ("a keyed host he did not mark", STEWARD_REF, {"api_key": "k-example"}, "it is not a local Ollama model")):
+                _steward_on(home.path, gpu, box, steward=steward, **entry)
+                job, _j = _ended(home.path, cut, caller=rec)
+                ctx.check(f"(a/b) {what}: not asked, said why, got {_note(job)!r}",
+                          _note(job).startswith(NOTE_HEAD) and _note(job).endswith(f"The Steward's model was not asked: {why}."))
+            _steward_on(home.path, gpu, box, hand_out=False)
+            job, _j = _ended(home.path, cut, caller=rec)
+            ctx.check(f"a host shielded with hand_out: false still serves the Steward: asked, got {_note(job)!r}",
+                      len(called) == 1 and _note(job).endswith(f"{STEWARD_REF} said: Asked."))
+            called.clear()
+            _steward_on(home.path, gpu, box)
+
+            def running(jobs, _job):
+                nonlocal other
+                task, _w = H.task_of({"goal": "Other", "mode": "none"})
+                other = H.Job(jobs, task, STEWARD_REF, "ollama:steward-box", {})
+                jobs.jobs[other.id] = other
+            job, _j = _ended(home.path, cut, caller=rec, before=running)
+            other.done.set()
+            ctx.check(f"(c) a hand-out running on its machine: not asked, got {_note(job)!r}",
+                      _note(job).endswith("The Steward's model was not asked: a hand-out is running on its machine."))
+            for what, ps, why in (("not loaded", {"models": []}, "it is not loaded and shares this job's machine"),
+                                  ("its loaded list not read", {"error": "no"},
+                                   "whether it is loaded is not known and it shares this job's machine")):
+                box.ps_response = ps
+                job, _j = _ended(home.path, cut, caller=rec)
+                ctx.check(f"(d) on this job's machine, {what}: not asked, got {_note(job)!r}",
+                          _note(job).endswith(f"The Steward's model was not asked: {why}."))
+            _loaded(box, "small-model:4b")
+            job, _j = _ended(home.path, cut, caller=rec, before=lambda jobs, _job: setattr(jobs, "_noting", object()))
+            ctx.check(f"(e) answering for another job: not asked, got {_note(job)!r}",
+                      _note(job).endswith("The Steward's model was not asked: it is answering for another job."))
+            ctx.check(f"the caller was never called in a to e, got {called}", called == [])
+        finally:
+            if other is not None:
+                other.done.set()
+            gpu.stop()
+            box.stop()
+
+
+@test
+def test_a_late_steward_line_comes_in_a_new_server_dict_and_close_does_not_wait_for_it(ctx: Ctx):
+    """3.6.0.38 C3 (P4, rulings 8, 9): a slow caller: the end path returns within its wait (shrunk here), the packet says
+    the model is asked, and once the caller answers the packet has its line in a NEW server dict (the old one is not
+    changed); HandOuts.close() during the wait returns at once (the wait is long here, close's own bound 8 s); a caller
+    that raises (its words name no address) and one that answers nothing: "gave no line (...)"; a 2,000-character
+    answer: the note stays within STEWARD_NOTE_CHARS, the model's words cut first, with " ..."."""
+    import threading
+    import time
+    from halo_harness.guest import hand_out as H
+    from halo_harness.ollama_steward import hand_out_note as N
+    real_wait = H.STEWARD_NOTE_WAIT_S
+    gate, entered = threading.Event(), threading.Event()
+
+    def slow(*a, **k):
+        entered.set()
+        gate.wait(60)
+        return {"text": "Late but here."}
+    with _Home() as home:
+        gpu, box = _answering(**{"qwen3:30b": 8192}), _steward_box()
+        cut = (lambda sid: _row(gpu, session=sid, done_reason="length"),)
+        try:
+            _steward_on(home.path, gpu, box)
+            _loaded(box, "small-model:4b")
+            H.STEWARD_NOTE_WAIT_S = 0.5
+            t0 = time.monotonic()
+            job, _j = _ended(home.path, cut, caller=slow)
+            took, first = time.monotonic() - t0, job.server
+            ctx.check(f"the end returned within its wait ({took:.1f} s), the packet says it is asked: {_note(job)!r}",
+                      took < 5.0 and job.done.is_set() and not gate.is_set()
+                      and job.packet()["server"]["steward_note"].endswith(
+                          f"The Steward's model {STEWARD_REF} is asked: a later halo_job_result has its line."))
+            gate.set()
+            t = _line_thread(job)
+            if t is not None:
+                t.join(30)
+            ctx.check(f"later: the line, in a new dict, the old one unchanged: {_note(job)!r}",
+                      job.server is not first and _note(job).endswith(f"{STEWARD_REF} said: Late but here.")
+                      and first["steward_note"].endswith("is asked: a later halo_job_result has its line."))
+            H.STEWARD_NOTE_WAIT_S = 60.0
+            gate.clear()
+            entered.clear()
+            project = home.path / "proj"
+            project.mkdir(exist_ok=True)
+            jobs, out = _hand_outs(home.path, project), []
+            ender = threading.Thread(target=lambda: out.append(_ended(home.path, cut, caller=slow, jobs=jobs)), daemon=True)
+            ender.start()
+            asked = entered.wait(30)
+            t0 = time.monotonic()
+            jobs.close()
+            took = time.monotonic() - t0
+            ender.join(10)
+            job = out[0][0] if out else None
+            ctx.check(f"close() during the wait returns at once ({took:.1f} s), the job ended, the packet says asked",
+                      asked and took < 3.0 and job is not None and job.done.is_set() and "is asked" in _note(job))
+            gate.set()
+            if job is not None and _line_thread(job) is not None:
+                _line_thread(job).join(30)
+            H.STEWARD_NOTE_WAIT_S = 8.0
+            for what, caller, tail in (
+                    ("a caller that raises", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no answer from 127.0.0.1:9")),
+                     f"The Steward's model {STEWARD_REF} gave no line (RuntimeError)."),
+                    ("a caller that answers nothing", lambda *a, **k: {"text": "```proposals\n[]\n```"},
+                     f"The Steward's model {STEWARD_REF} gave no line (the answer held no line).")):
+                job, _j = _ended(home.path, cut, caller=caller)
+                ctx.check(f"{what}: {_note(job)!r}", _note(job).endswith(tail) and "127.0.0.1" not in _note(job))
+            job, _j = _ended(home.path, cut, caller=lambda *a, **k: {"text": "word " * 400})
+            note = _note(job)
+            ctx.check(f"a 2,000-character answer: at most {N.STEWARD_NOTE_CHARS} characters, its words cut: {note!r}",
+                      N.STEWARD_NOTE_CHARS == 300 and len(note) <= 300 and note.startswith(NOTE_HEAD)
+                      and f"{STEWARD_REF} said: word word" in note and note.endswith(" ..."))
+        finally:
+            H.STEWARD_NOTE_WAIT_S = real_wait
+            gate.set()
+            gpu.stop()
+            box.stop()
+
+
+@test
+def test_the_hand_out_notes_call_warms_no_pack_policy_and_another_caller_of_live_call_still_does(ctx: Ctx):
+    """3.6.0.38 C3 (P4, ruling 7): the guest server starts no process but a hand-out's worker, so the Steward's call
+    for a hand-out's note builds its session with no armed pack policy warmed (`policy_gate.warm` replaced by a
+    recorder: never called), while another caller of `agent.live_call` warms as today (called once). Both answer
+    from a loopback stand-in."""
+    from halo_harness.agent import policy_gate
+    from halo_harness.ollama_steward import agent, hand_out_note as N
+    from tests.helpers.mock_ollama import MockUpstream
+    from tests.helpers.ollama_turns import _Script
+    warmed, real = [], policy_gate.warm
+    with _Home() as home:
+        mock = MockUpstream(scenarios={"small-model:4b": _Script([_said("One line.")])}).start()
+        try:
+            with _Env(OLLAMA_HOST=mock.base_url, HALO_NO_UPDATER="1", BRIDGE_TEST_NO_BACKGROUND_NET="1"):
+                _write_config(home.path, ollama={"hosts": [{"name": "steward-box", "url": mock.base_url, "default": True}]})
+                policy_gate.warm = lambda cwd: warmed.append(str(cwd)) or 0
+                got = N.live(STEWARD_REF, "Write one line.", "Say one line.", state_dir=home.path / ".halo")
+                ctx.check(f"the hand-out note's call: answered, no policy warmed: {got.get('text')!r} {warmed}",
+                          "One line." in str(got.get("text")) and warmed == [])
+                agent.live_call(STEWARD_REF, "Write one line.", "Say one line.", state_dir=home.path / ".halo", timeout_s=30)
+                ctx.check(f"another caller of live_call warms as today: {warmed}", len(warmed) == 1)
+        finally:
+            policy_gate.warm = real
+            mock.stop()
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

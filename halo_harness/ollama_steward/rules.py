@@ -110,10 +110,13 @@ def card_fit(group: dict, ctx: dict) -> Optional[int]:
 def gather(state_dir, *, since=SINCE, host: Optional[str] = None, cards: Optional[dict] = None,
            catalogs: Optional[dict] = None, card_reader: Optional[Callable] = None,
            catalog_reader: Optional[Callable] = None, hosts: Optional[list] = None, now: Optional[float] = None,
-           servers: Optional[list] = None) -> dict:
+           servers: Optional[list] = None, lines: Optional[list] = None, events: Optional[list] = None) -> dict:
     """Everything the rules read. `cards` / `catalogs` ({host name: card} /
     {host name: {model: catalog row}}) or the readers that fetch them are
-    the seams tests use; without either, the rules that need them say less."""
+    the seams tests use; without either, the rules that need them say less.
+    3.6.0.38 (P4): `lines` / `events`, the ledger lines and the server events
+    to judge in place of what the ledger and the events file hold (one
+    finished hand-out's own calls and no event: ollama_steward/hand_out_note.py)."""
     from halo_harness.ollama_steward.ledger import read_calls
     from halo_harness.ollama_steward.profiles import all_profiles, key_for
     from halo_harness.ollama_steward.server_events import read_events
@@ -121,7 +124,8 @@ def gather(state_dir, *, since=SINCE, host: Optional[str] = None, cards: Optiona
     if hosts is None:
         from halo_harness.providers.ollama import resolve_ollama_hosts
         hosts = resolve_ollama_hosts()
-    lines, events = read_calls(state_dir, since=since), read_events(state_dir, since=since)
+    lines = read_calls(state_dir, since=since) if lines is None else list(lines)
+    events = read_events(state_dir, since=since) if events is None else list(events)
     groups: dict = {}
     for line in lines:
         name, h = canonical_host(line.get("host") or {}, hosts)

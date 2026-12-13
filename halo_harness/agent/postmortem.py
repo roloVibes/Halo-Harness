@@ -22,11 +22,31 @@ from __future__ import annotations
 from typing import Optional
 
 MEMORY_SHARE = 0.5
+# 3.6.0.38 (P4): the words and the tests of one call's record, shared with a finished hand-out's Steward line
+# (ollama_steward/hand_out_note.py): one classifier, one set of words
+PROMPT_CUT, BUDGET_HIT, SPILL_SEEN = "the prompt was cut", "the reply hit its budget", "the server log showed a CPU spill"
+
+
+def turn_rows(rows: list) -> list:
+    """The session's turn calls (a worker's own small or compaction call is not one of its turns)."""
+    return [x for x in rows if x.get("kind") == "turn"]
+
+
+def prompt_cut(x: dict) -> bool:
+    return bool(x.get("trimmed")) or "prompt-trimmed" in (x.get("log_events") or [])
+
+
+def budget_hit(x: dict) -> bool:
+    return x.get("done_reason") == "length" or "reply-cut" in (x.get("log_events") or [])
+
+
+def spill_seen(x: dict) -> bool:
+    return "cpu-spill" in (x.get("log_events") or [])
 
 
 def _lines_of(state_dir, session_id: str, turn, at) -> "tuple[list, Optional[int]]":
     from halo_harness.ollama_steward.ledger import parse_at, read_calls
-    rows = [x for x in read_calls(state_dir) if x.get("session") == session_id and x.get("kind") == "turn"]
+    rows = turn_rows([x for x in read_calls(state_dir) if x.get("session") == session_id])
     if not rows:
         return [], None
     if turn is None and at is not None:
@@ -81,16 +101,16 @@ def postmortem(state_dir, session_id: str, *, turn=None, at=None, nodes=None) ->
     comp = last.get("composition") or {}
     kinds = sorted({k for x in lines for k in (x.get("log_events") or [])})
     causes: dict = {}
-    cut = next((x for x in lines if x.get("trimmed") or "prompt-trimmed" in (x.get("log_events") or [])), None)
+    cut = next((x for x in lines if prompt_cut(x)), None)
     if cut:
         s, e, c = cut.get("prompt_eval_count"), cut.get("estimate_tokens"), cut.get("num_ctx_sent")
         causes["cut"] = {"read": s, "sent": e, "window": c}
         lost = (f"; about {e - s:,} tokens were dropped" if isinstance(e, int) and isinstance(s, int) and e > s else "")
-        causes["cut"]["say"] = (f"the prompt was cut at {s:,} of {c:,}" if isinstance(s, int) and isinstance(c, int)
-                                else "the prompt was cut") + lost + ": Ollama keeps 4 tokens of the front and the tail, " \
+        causes["cut"]["say"] = (f"{PROMPT_CUT} at {s:,} of {c:,}" if isinstance(s, int) and isinstance(c, int)
+                                else PROMPT_CUT) + lost + ": Ollama keeps 4 tokens of the front and the tail, " \
                                 "so the task summary at the front was dropped"
-    if last.get("done_reason") == "length" or "reply-cut" in kinds:
-        causes["budget"] = {"say": f"the reply hit its budget ({last.get('eval_count') or 0:,} tokens, num_predict)"}
+    if budget_hit(last) or "reply-cut" in kinds:
+        causes["budget"] = {"say": f"{BUDGET_HIT} ({last.get('eval_count') or 0:,} tokens, num_predict)"}
     msgs = _turn_nodes(nodes if nodes is not None else _read_nodes(session_id), turn)
     if _thinking_only(msgs):
         causes["thinking_only"] = {"say": "it answered in thinking only: no text reached the reply"}

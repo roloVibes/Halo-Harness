@@ -30,6 +30,10 @@ newest sample, and the Local tab's live strip has one the moment it opens.
 person turns it on -- a fresh install, and a config that never set the key, both mean off; only `true` turns it on.
 Off, nothing of it starts: no watch, no timer, no sampler. `sync(...)` applies the switch at once (Studio calls it
 when Settings or `halo config set` changes the key), and `stop()` waits for its threads to end.
+
+3.6.0.38 (P4): the same switch (`enabled()`) also gives a finished hand-out of the MCP server one Steward line
+(ollama_steward/hand_out_note.py, called by guest/hand_out.Job): the rules on that job's calls alone and, under its
+own gate, the model; no StewardJob starts for it and nothing of it is written to steward.jsonl.
 """
 
 from __future__ import annotations

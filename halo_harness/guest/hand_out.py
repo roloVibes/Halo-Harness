@@ -68,6 +68,8 @@ POLICIES = ("local",)  # 3.6.0.32 C: the execution policies of this build (guest
 from halo_harness.model import HAND_OUT_OFF  # noqa: E402  (3.6.0.38 C2: halo_models' why for a shielded entry)
 # 3.6.0.38 C2 (ruling 7): halo_hand_out's refusal of a model whose host entry says hand_out: false
 OFF_ENTRY = "its entry in ollama.hosts says hand_out: false; halo_models lists the models that can"
+# 3.6.0.38 C3 (P4): a job's end waits this long for the Steward's model's line (not at all once the server closes)
+STEWARD_NOTE_WAIT_S = 8.0
 
 
 def setting() -> "tuple[str, object]":
@@ -629,6 +631,8 @@ class Job:
         self.ollama_url: Optional[str] = None
         self.beside = False  # started with load: true while another model was loaded there (guest.BESIDE_MARK)
         self.server: Optional[dict] = None
+        self._note_lock = threading.Lock()  # 3.6.0.38 C3: who writes server's steward_note last (_say)
+        self._note_final = False
 
     # what is said of it
     def minutes(self) -> float:
@@ -680,20 +684,100 @@ class Job:
             out["log_tail"] = "\n".join(self.log)[-2048:]
         return out
 
-    def server_said(self) -> dict:
-        """3.6.0.27 W (ruling 5): what happened on the server, from what Halo already has: the windows the worker's
-        calls carried (Halo's own traffic records of its session, ollama_steward/ledger), whether the model was loaded
-        before (the start's read of the loaded list and the server's own load times: `model_was`), and with
-        `load: true` what was loaded before it. Not known says so."""
+    def own_calls(self) -> list:
+        """Halo's own traffic records of the worker's session (ollama_steward/ledger), read ONCE at the job's end."""
         from halo_harness.ollama_steward.ledger import read_calls
         since = time.monotonic() - self.t0 + 120.0
-        calls = [c for c in read_calls(self.owner.state_dir, since=since) if c.get("session") == self.session_id]
+        return [c for c in read_calls(self.owner.state_dir, since=since) if c.get("session") == self.session_id]
+
+    def server_said(self, calls: Optional[list] = None) -> dict:
+        """3.6.0.27 W (ruling 5): what happened on the server, from what Halo already has: the windows the worker's
+        calls carried (`calls`: own_calls), whether the model was loaded before (the start's read of the loaded list
+        and the server's own load times: `model_was`), and with `load: true` what was loaded before it. Not known says
+        so. 3.6.0.38 C3 (P4): `steward_note` is added after it, by steward_note (only with the Steward's job on and
+        an event in the job's own turn calls)."""
+        calls = self.own_calls() if calls is None else calls
         windows = list(dict.fromkeys(c["num_ctx_sent"] for c in calls if isinstance(c.get("num_ctx_sent"), int)))
         out: dict = {"window": windows[0] if len(windows) == 1 else windows or "not known",
                      "model_was": model_was(self.was_loaded, self.loaded_window, calls)}
         if self.task.get("load"):
             out["loaded_before"] = self.before if self.before is not None else "not known"
         return out
+
+    def steward_note(self, calls: list) -> None:
+        """3.6.0.38 C3 (P4): `server.steward_note`, one line, only when `ollama.steward.job` is on (this process's
+        config, read as `setting()` reads guest.hand_out), the server is not closing, and this job's own TURN calls
+        carry a cut prompt, a reply that hit its budget or a CPU spill (ollama_steward/hand_out_note.py). In line:
+        Halo's rules on those calls alone (no model, no network, nothing written). Then the Steward's model, only
+        when HandOuts.steward_gate lets it, on ONE daemon thread this end waits for at most STEWARD_NOTE_WAIT_S (not
+        at all once the server closes); a line that comes later replaces `server` with a new dict (_say)."""
+        from halo_harness.agent.postmortem import turn_rows
+        from halo_harness.ollama_steward import hand_out_note as N
+        from halo_harness.ollama_steward.job import enabled
+        from halo_harness.providers.ollama import resolve_ollama_hosts
+        owner = self.owner
+        rows = turn_rows(calls)
+        said = N.events(rows) if rows and not owner._closing and enabled() else ""
+        if not said:
+            return
+        env = env_of(owner.project)
+        ctx, found, clause = N.rules_part(owner.state_dir, rows, resolve_ollama_hosts(env))
+
+        def say(tail: str, words: str = "") -> str:
+            return N.note(len(rows), said, clause, tail, words)
+        why, ask = owner.steward_gate(self, env) if ctx is not None else ("the rules' pass failed", None)
+        if ask is None:
+            self._say(say(f"The Steward's model was not asked: {why}."), final=True)
+            return
+        back = threading.Event()
+        try:
+            threading.Thread(target=self._steward_line, args=(ask, ctx, found, say, back), daemon=True,
+                             name=f"halo-steward-line-{self.id[:8]}").start()
+        except Exception as e:  # no thread: nothing asked, the slot is given back
+            owner.steward_done(self)
+            self._say(say(f"The Steward's model was not asked: {type(e).__name__}."), final=True)
+            return
+        end = time.monotonic() + STEWARD_NOTE_WAIT_S
+        while not back.is_set() and not owner._closing and time.monotonic() < end:
+            back.wait(min(0.1, max(0.0, end - time.monotonic())))
+        self._say(say(f"The Steward's model {ask[0]} is asked: a later halo_job_result has its line."), final=False)
+
+    def _steward_line(self, ask: tuple, ctx: dict, found: list, say: Callable, back: threading.Event) -> None:
+        """The thread: on this job's machine, ONE read of the Steward host's loaded list (the load guard's own
+        reader) and nothing more unless its model is loaded there; then the one call; its first line, said as what
+        that model said. Nothing is applied, landed or written."""
+        from halo_harness.ollama_steward import hand_out_note as N
+        from halo_harness.peers.ollama_share import same_machine
+        raw, ref, host, mine = ask
+        try:
+            if mine is None or same_machine(host.url, mine.url):
+                got = _loaded_now(ref.model, loaded_on(host))
+                if not isinstance(got, dict):
+                    why = ("it is not loaded and shares this job's machine" if got is False else
+                           "whether it is loaded is not known and it shares this job's machine")
+                    self._say(say(f"The Steward's model was not asked: {why}."), final=True)
+                    return
+            try:
+                words = N.ask(raw, ctx, found, self.owner.steward_caller or N.live, state_dir=self.owner.state_dir)
+            except Exception as e:  # its type only: a message can name an address
+                self._say(say(f"The Steward's model {raw} gave no line ({type(e).__name__})."), final=True)
+                return
+            self._say(say(f"The Steward's model {raw} said: ", words) if words
+                      else say(f"The Steward's model {raw} gave no line (the answer held no line)."), final=True)
+        except Exception as e:
+            self._say(say(f"The Steward's model {raw} gave no line ({type(e).__name__})."), final=True)
+        finally:
+            self.owner.steward_done(self)
+            back.set()
+
+    def _say(self, text: str, *, final: bool) -> None:
+        """`server` replaced by a NEW dict with `steward_note` (a reader may be writing the old one out); once a final
+        line is said, nothing replaces it."""
+        with self._note_lock:
+            if self._note_final:
+                return
+            self._note_final = final
+            self.server = {**(self.server or {}), "steward_note": text}
 
     # its life
     def run(self) -> None:
@@ -863,8 +947,15 @@ class Job:
         if self.proc is not None:
             from halo_harness import children
             children.unregister(self.proc.pid)
+        calls: list = []
         try:
-            self.server = self.server_said()
+            calls = self.own_calls()  # ONE traffic read per job end: server_said and the Steward's line share it
+            self.server = self.server_said(calls)
+        except Exception:
+            pass
+        try:
+            if self.server is not None:
+                self.steward_note(calls)  # 3.6.0.38 C3 (P4): before done, so a `wait` answer carries it
         except Exception:
             pass
         try:
@@ -894,10 +985,55 @@ class HandOuts:
         self.cut: Optional[Callable] = None
         self.client: Optional[str] = None  # 3.6.0.32 C2: the client's own name (guest/tools.Tools); None: Claude Code's words
         self._lock = threading.RLock()
+        # 3.6.0.38 C3 (P4): (model, system, user, *, state_dir, timeout_s) -> {"text"}: the Steward's one call for a
+        # finished job's line (None: hand_out_note.live, no pack policy warmed); the job whose line is being written
+        self.steward_caller: Optional[Callable] = None
+        self._noting: Optional[object] = None
 
     def running(self) -> list:
         with self._lock:
             return [j for j in self.jobs.values() if not j.done.is_set()]
+
+    def steward_gate(self, job: Job, env) -> "tuple[str, Optional[tuple]]":
+        """3.6.0.38 C3 (P4, ruling 5 a, b, c, e; d is the line thread's): ('', (ref string, ModelRef, its host, this
+        job's host)) when the Steward's model may be asked for `job`'s line, and this server's one line slot is
+        taken; else (why not, None). Its model by config alone (steward_by_config); an Ollama model of his own local
+        host (model.own_local_why: never hand_out_why, a host shielded from hand-outs still serves the Steward; never
+        an hf: ref, whose session starts a server, never a cloud one); no other hand-out running on its machine
+        (peers.ollama_share.same_machine); no other line being written (one at a time, no queue)."""
+        from halo_harness.model import own_local_why, parse_model_ref
+        from halo_harness.peers.ollama_share import same_machine
+        raw = steward_by_config(self.state_dir)
+        if not raw:
+            return "no Steward model is set", None
+        routes = _routes(self.state_dir)
+        try:
+            ref = parse_model_ref(raw, routes)
+            host = _host(ref, env) if ref.provider == "ollama" and own_local_why(ref, env) == "" else None
+        except Exception:
+            ref, host = None, None
+        if host is None:
+            return "it is not a local Ollama model", None
+
+        def host_of(j: Job):
+            try:
+                return _host(parse_model_ref(j.model, routes), env)
+            except Exception:
+                return None
+        for other in self.running():
+            h = host_of(other) if other is not job else None
+            if h is not None and same_machine(h.url, host.url):
+                return "a hand-out is running on its machine", None
+        with self._lock:
+            if self._noting is not None:
+                return "it is answering for another job", None
+            self._noting = job
+        return "", (raw, ref, host, host_of(job))
+
+    def steward_done(self, job: Job) -> None:
+        with self._lock:
+            if self._noting is job:
+                self._noting = None
 
     def path(self, job: Job) -> Path:
         return self.dir / f"{self.claude_pid}.job.{job.id}.json"

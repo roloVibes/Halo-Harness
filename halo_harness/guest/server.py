@@ -18,7 +18,10 @@ While it runs:
 * six tools (guest/tools.py): halo_capabilities always; the five hand-out tools when `guest.hand_out local` (read
   once, at the start), else they are not listed and each of them answers one plain line (hand_out.OFF_LINE);
 * it ends when its input closes; with hand-outs on it ran closing.install() FIRST, so every worker ends with it.
-It starts no process but a hand-out's worker, opens no other socket and keeps nothing after it.
+It starts no process but a hand-out's worker, opens no other socket and keeps nothing after it. 3.6.0.38 (P4): with
+`ollama.steward.job` on, a hand-out whose own calls carry a cut prompt, a reply that hit its budget or a CPU spill ends
+with one Steward line (hand_out.Job.steward_note): Halo's rules in line, and at most one outgoing call to the Steward's
+model at a time, on a daemon thread that ends with this process, its session built with no pack policy warmed.
 """
 
 from __future__ import annotations

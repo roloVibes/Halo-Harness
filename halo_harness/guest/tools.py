@@ -59,7 +59,10 @@ WORDS = {
     "halo_job_result": (
         "The result of one hand-out job: the agent's answer text (in parts of 20,000 characters: part 2, 3 and on "
         "read the rest), its answer to each acceptance check (or not answered), what it was denied, turns, tokens, "
-        "cost, and server: the window its calls carried and whether the model was loaded before. It changes nothing."),
+        "cost, and server: the window its calls carried and whether the model was loaded before. With the Steward's "
+        "job on and a cut prompt, a reply that hit its budget or a CPU spill in its calls, server.steward_note: one "
+        "line of Halo's rules on those calls, and what the Steward's model said when it was asked (a later read has a "
+        "line that came late). It changes nothing."),
     "halo_job_stop": (
         "Stops one hand-out job: Halo asks the agent to end at its next step, then ends its process. The answer says "
         "whether the stop was asked or the job has already ended."),
