@@ -10,9 +10,10 @@ dialect_apply.py; stored at ollama.profiles["<host>|<model>"]["dialect"]) on a f
 4. the applied body: stop quirks, the reserve floor, thinking off; the loop guard alone;
 5. `halo models dialect` (--set, --reset, --json) and the Studio routes (GET / POST local/host/<n>/dialect,
    GET local/host/<n>/measured), a value that does not fit its field -> 422;
-6. thinking off on every Ollama-native request built for that model (3.6.0.38 P1): a one-shot call reads its own
+6. thinking off on a session's Ollama-native requests for that model (3.6.0.38 P1): a one-shot call reads its own
    ref's record, compaction's summary request, the session's own turn unmoved, one cached record per model, a bare
-   stand-in never off (a fake Ollama on 127.0.0.1:0).
+   stand-in never off; the repair call and a sub-agent's one-shot calls and summary not reached, and the docs say
+   so (a fake Ollama on 127.0.0.1:0).
 Run: python -m tests.test_dialect
 """
 from __future__ import annotations
@@ -184,7 +185,7 @@ def test_the_cli_and_the_studio_routes(ctx: Ctx):
         ctx.check("no model: 422", _api(h, "GET", "local/host/box/dialect")[0] == 422)
 
 
-# ---- 3.6.0.38 P1: the dialect's thinking off reaches every Ollama-native request built for that model ----------
+# ---- 3.6.0.38 P1: the dialect's thinking off reaches a session's Ollama-native requests for that model ---------
 
 @contextmanager
 def _ollama_session(own: str, *, small=None, records=None, think=None, effort=None):
@@ -362,6 +363,41 @@ def test_a_bare_session_with_no_settings_and_no_state_dir_builds_its_body(ctx: C
     finally:
         mock.stop()
     ctx.check(f"built, no think, got {sorted(body)}", body.get("model") == "qwen3:30b" and "think" not in body)
+
+
+@test
+def test_the_requests_the_dialects_thinking_off_does_not_reach_and_the_docs_name_them(ctx: Ctx):
+    """Two kinds of Ollama-native request for a model whose dialect says off still carry no think: the constrained
+    JSON repair call (it builds its body itself, agent/loop.py `_attempt_tool_repair_once`) and, in a session with no
+    settings (a sub-agent's: agent/subagent.py builds its Session without them), the one-shot calls and the
+    compaction summary; that session's own turns get it (apply_body). The docs say exactly that, never "every"."""
+    import re
+    msgs = [{"role": "user", "content": [{"type": "text", "text": "the conversation so far"}]}]
+    schema = {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
+    with _ollama_session("own-mock:1b", records={"own-mock:1b": "off"}) as (s, mock):
+        s._attempt_tool_repair_once(tool_name="Read", schema=schema, error_message="path: required", raw_input="{}")
+        s.settings = None  # what a sub-agent's Session is
+        s._run_summary_call("Summarise the conversation.", msgs, [], 4096)
+        s.call_small_model(system_text="judge", user_text="the answer", max_tokens=8)
+        for _ev in s.turn("hi"):
+            pass
+        sent = [b.get("think", "ABSENT") for b in _chats(mock)]
+        repair = (_chats(mock) or [{}])[0]
+    ctx.check(f"the repair call: no think, got {repair.get('think', 'ABSENT')} format={'format' in repair}",
+              "format" in repair and "think" not in repair)
+    ctx.check(f"no settings: the summary and the one-shot send no think, the own turn sends false; got {sent[1:]}",
+              len(sent) >= 4 and sent[1:3] == ["ABSENT", "ABSENT"] and sent[3:] and all(t is False for t in sent[3:]))
+    root = Path(__file__).resolve().parent.parent
+    cards = (root / "docs" / "MODELS-cards.md").read_text(encoding="utf-8")
+    cards = cards.split("## How Halo talks to it: the dialect record", 1)[-1].split("| Field |", 1)[0]
+    pages = {"docs/MODELS-cards.md": cards}
+    for rel in ("docs/GLOSSARY.md", "halo_harness/templates/glossary/GLOSSARY.md"):
+        m = re.search(r"\n## dialect record\n+(.+?)\n", (root / rel).read_text(encoding="utf-8"))
+        pages[rel] = m.group(1) if m else ""
+    for rel, words in pages.items():
+        flat = " ".join(words.split())
+        ctx.check(f"{rel}: the dialect's thinking off names the repair call and a sub-agent, never 'every' request",
+                  "every Ollama-native request" not in flat and "repair call" in flat and "sub-agent" in flat)
 
 
 if __name__ == "__main__":

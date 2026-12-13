@@ -1,8 +1,10 @@
 """halo_harness.providers.dialect_apply -- Halo 3.3.6.0 R4: the dialect record
 (providers/dialect.py) applied to a local model's calls (an `ol:` model, an `hf:local` server's), by
-agent/loop.py and agent/prompt_wire.py. Its thinking off reaches every Ollama-native request built for that
-model (the session's turns, one-shot calls, compaction: 3.6.0.38 P1); the stop quirks, the reply reserve and
-the strip apply to the session's own turns.
+agent/loop.py and agent/prompt_wire.py. Its thinking off reaches a session's Ollama-native requests for that
+model (its turns, its one-shot calls, its compaction summary: 3.6.0.38 P1), not the constrained JSON repair call
+(it builds its body itself), and in a session with no settings (a sub-agent's) only its turns (`thinking_off`
+says not off there; `apply_body` still adds it to a turn); the stop quirks, the reply reserve and the strip
+apply to the session's own turns.
 
     record_for(session, ref=None) -> the record in force for `ref` (default: the session's model; {} for a cloud
         model), cached per model and turn, one slot per model (DIALECT_SLOTS)
