@@ -345,6 +345,8 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
         think_on = _ask(h, "why?", caller=caller(empty))
         set_think_choice(ref, "off")
         think_off = _ask(h, "why?", caller=caller(empty))
+        set_think_choice(ref, "default")  # no think field is sent for it, so the record's off reaches the call
+        think_default = _ask(h, "why?", caller=caller(empty))
         set_think_choice(ref, None)
         dialect.set_fields("loop", STEWARD, {"thinking": "off"})
         already = _ask(h, "why?", caller=caller(empty))
@@ -360,6 +362,8 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
               and len(a) <= chat.EMPTY_ANSWER_CHARS == 240)
     ctx.check(f"models.think set for the ref (on, then off): it comes first, so no dialect command, got "
               f"{think_on['answer']!r} / {think_off['answer']!r}", think_on["answer"] == plain == think_off["answer"])
+    ctx.check(f"models.think says default (no think field is sent for it): the command is named, got "
+              f"{think_default['answer']!r}", think_default["answer"] == a)
     ctx.check(f"the stored record says off already: no command to run again, got {already['answer']!r}; the field "
               f"reset: the command is back, got {again['answer']!r}", already["answer"] == plain and again["answer"] == a)
     ctx.check(f"an OpenAI-dialect host entry (its wire carries no think field) and a host that does not resolve: no "

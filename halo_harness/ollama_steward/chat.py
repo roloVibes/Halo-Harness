@@ -206,8 +206,9 @@ def cost_words(usage: dict, model: str, seconds: float) -> str:
 def dialect_off_reaches(model: str) -> bool:
     """3.6.0.38: `halo models dialect <model> --set thinking=off` would change this model's next call. True only for
     an `ol:` ref (the record reaches no other model's call, providers/dialect_apply._target) on a host that speaks
-    Ollama's own API (an OpenAI-dialect entry's wire carries no think field), with no `models.think.<ref>` (that
-    setting comes first, agent/loop._build_ollama_body_for_ref) and a stored record that does not say off already.
+    Ollama's own API (an OpenAI-dialect entry's wire carries no think field), with no `models.think.<ref>` that
+    sends a think field (that setting comes first, agent/loop._build_ollama_body_for_ref; `default` sends none, so
+    the record's off still reaches the call) and a stored record that does not say off already.
     Config reads only, no request; a host that does not resolve or anything unreadable: False (no remedy is named)."""
     ref = str(model or "")
     if not ref.startswith("ol:"):
@@ -219,7 +220,7 @@ def dialect_off_reaches(model: str) -> bool:
         from halo_harness.providers.ollama import host_is_openai_dialect
         name, host_name = split_ref(ref)
         host = host_named(host_name)
-        if host is None or host_is_openai_dialect(host) or think_choice_for(ref) is not None:
+        if host is None or host_is_openai_dialect(host) or think_choice_for(ref) not in (None, "default"):
             return False
         return stored(host, name).get("thinking") != "off"
     except Exception:

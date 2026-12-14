@@ -164,7 +164,8 @@ yourself.
   small session object for each line it asked for until it ends (about 0.15 MB each). The call's session build runs
   short reads of its own (`git`, the card's reader: `nvidia-smi`, or over `ssh`); on Linux and macOS one that is
   running when the server ends is not stopped by Halo and ends by its own limit of seconds (read from the code, not
-  run).
+  run). A server that ends while the Steward's model is still being asked leaves that one call's session file
+  (about 50 KB) in the `sessions` folder of the Halo home (read from the code, not run).
 - **One machine is told from the addresses alone** (the doctor's row for a proxy entry and a native entry, the
   Steward's groups, the Steward's line): a name and its address, another interface, WSL or a container read as two
   machines. There the Steward's model can be asked with no read of its loaded list and load beside the worker's
@@ -180,10 +181,11 @@ yourself.
   the cards; an ssh host that does not answer can hold a question up for about 25 seconds; an earlier wrong answer is
   sent again as an earlier turn for up to four questions.
 - **Make Steward**: the row in use has no button; on an OpenAI-dialect host it does not turn thinking off; the
-  full-GPU twin is a shown command, shown by Halo's fit arithmetic (weights and the context at 8,192). That
-  arithmetic is too high for a model with sliding-window layers: for one Gemma 4 model it said 12.1 GB where Ollama
-  had it loaded in 7.2 GB at a window twice as large, so the row said "does not fit the card" for a model that runs
-  wholly on the GPU.
+  full-GPU twin is a shown command, shown by Halo's fit arithmetic (the file's size and the context at 8,192). That
+  arithmetic is too high for some models. Seen on real hosts: for one Gemma 4 model (sliding-window layers) it said
+  12.1 GB where Ollama had it loaded in 7.2 GB at a window twice as large, and for one Qwen 4 model 30.9 GB where
+  Ollama had it loaded in 20.1 GB. Such a row says "does not fit the card" and shows a twin for a model that runs
+  wholly on the GPU; a tag you named yourself (not Halo's `-halo` name) is not recognised as a twin.
 - **The Steward's reply rule** says "the reply had no room" for every cut reply; its count "at the window's end"
   tells a reply the window squeezed from one that reached its own budget.
 

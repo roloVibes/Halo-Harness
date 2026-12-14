@@ -55,15 +55,17 @@ Steward shows one flat list with Use; the Hosts button reads Warm.
   says how many tokens the model wrote and that a thinking model can spend its whole reply thinking: `the model wrote
   700 tokens and none of them was answer text; a thinking model can spend its whole reply thinking (turn it off: halo
   models dialect ol:small-model:4b@gpu-box --set thinking=off)`. The command is named only where it changes that
-  model's next call: an `ol:` model on a host that speaks Ollama's own API, with no `models.think` set for it and a
-  dialect that does not say off already. With no token count: `the model's answer was empty`. At most 240 characters.
+  model's next call: an `ol:` model on a host that speaks Ollama's own API, with no `models.think` choice for it
+  that sends a think field (`default` sends none) and a dialect that does not say off already. With no token count:
+  `the model's answer was empty`. At most 240 characters.
 - **A reply cut by its own budget is no longer called a small window.** The Steward's window rule counted every cut
   reply (`done_reason: length`) as the window's and proposed a larger `num_ctx` for it, which `auto` mode applies: a
   reload at a larger window that could not have helped. A real hand-out showed it: a 640-token prompt, a reply cut at
   its 16,384-token budget, a window of 98,304, and the line "the window 98304 is too small for the prompts". Now a
   cut reply whose prompt (the larger of the server's count and Halo's own estimate) plus reply is under 90 % of the
   window sent is the reply rule's finding alone ("1 replies cut (0 at the window's end)"). A cut near the window's
-  end, and one whose counts are not known, stay the window rule's evidence.
+  end, and one with a count missing (the window, the reply or the server's count of the prompt), stay the window
+  rule's evidence.
 - **A call of the Steward's model no longer leaves a session file.** Every such call (a note, a chat turn, the host's
   duty, the tuner) left the transcript its bare session starts, about 50 KB, in the `sessions` folder of the Halo
   home, where it was listed as a session. It is removed when the call ends. Files that earlier versions left stay.
@@ -97,10 +99,11 @@ Steward shows one flat list with Use; the Hosts button reads Warm.
   when the server is closing; a line that comes later is in the next `halo_job_result`; a call that returns nothing
   after its 60 seconds ends the line with "gave no line (no answer came within its 60 seconds, or the answer held no
   line)". No always-on helper: no Steward job starts for this, and the one thread per line ends with the server. The
-  call's session build runs the short reads every session build runs (`git` in the Halo home, the OS version, the
-  card of the Steward's host: `nvidia-smi` at most once a minute, over `ssh` for an entry with `ssh`), each with its
-  own limit of seconds; no pack policy's process starts. With the setting off (the default), or with none of those
-  events, the result is as before.
+  call's session build runs the short reads every session build runs: `git` in the Halo home and the card of the
+  Steward's host (`nvidia-smi` at most once a minute, over `ssh` for an entry with `ssh`), each with its own limit
+  of seconds, and the OS version from Python (on Windows that can be one `ver` command per process, with no limit of
+  Halo's); no pack policy's process starts. With the setting off (the default), or with none of those events, the
+  result is as before.
 - **`halo doctor` names a proxy entry and a native entry that are one machine (P5).** With hand-outs on, one warning
   row when an entry marked `"dialect": "openai"` and a native Ollama entry that both qualify for hand-outs are one
   machine by their addresses. It names the two entries, never an address, and says what follows: through the proxy
@@ -151,10 +154,11 @@ Steward shows one flat list with Use; the Hosts button reads Warm.
   from one the window squeezed; its count "at the window's end" does.
 - The shield: after `halo update --to v3.6.0.37` a host without a key takes hand-outs again.
 - Make Steward: the row in use has no button; on an OpenAI-dialect host it does not turn thinking off; the twin is a
-  shown command, shown by Halo's fit arithmetic (weights and the context at 8,192). That arithmetic is too high for
-  a model with sliding-window layers: for one Gemma 4 model it said 12.1 GB where Ollama had it loaded in 7.2 GB at a
-  window twice as large, so the row said "does not fit the card" and showed a twin for a model that runs wholly on
-  the GPU.
+  shown command, shown by Halo's fit arithmetic (the file's size and the context at 8,192). That arithmetic is too
+  high for some models. Seen on real hosts: for one Gemma 4 model (sliding-window layers) it said 12.1 GB where
+  Ollama had it loaded in 7.2 GB at a window twice as large, and for one Qwen 4 model 30.9 GB where Ollama had it
+  loaded in 20.1 GB. Such a row says "does not fit the card" and shows a twin for a model that runs wholly on the
+  GPU; a tag you named yourself (not Halo's `-halo` name) is not recognised as a twin.
 - The Load button's hover names `halo local warm`.
 
 ## [3.6.0.37] - 2026-12-09

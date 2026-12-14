@@ -65,15 +65,15 @@ def chosen_cut(g: dict, ev: dict, within_s: float = CHOSEN_S) -> bool:
 def short_of_window(x: dict) -> bool:
     """3.6.0.38: a cut reply that ended with the window far from full: the reply's own budget stopped it, not the
     window. The prompt is the larger of the server's count and Halo's own estimate (the estimate is what squeezed the
-    reply's room); prompt plus reply under NEAR of the window sent. A count that is missing: not known, so False (the
-    cut stays the window rule's evidence, as before)."""
+    reply's room); prompt plus reply under NEAR of the window sent. The window, the reply's count or the server's count
+    of the prompt missing: not known, so False (the cut stays the window rule's evidence, as before). Halo's estimate
+    alone does not say how full the window was: it can be under the server's count."""
     def count(v) -> bool:
         return isinstance(v, int) and not isinstance(v, bool)
-    sent, reply = x.get("num_ctx_sent"), x.get("eval_count")
-    prompts = [v for v in (x.get("prompt_eval_count"), x.get("estimate_tokens")) if count(v)]
-    if not count(sent) or sent <= 0 or not count(reply) or not prompts:
+    sent, reply, prompt, estimate = (x.get(k) for k in ("num_ctx_sent", "eval_count", "prompt_eval_count", "estimate_tokens"))
+    if not count(sent) or sent <= 0 or not count(reply) or not count(prompt):
         return False
-    return max(prompts) + reply < NEAR * sent
+    return max(prompt, estimate if count(estimate) else 0) + reply < NEAR * sent
 
 
 def too_small(g: dict, ctx: dict) -> list:

@@ -76,7 +76,8 @@ def test_a_reply_cut_by_its_budget_with_the_window_far_from_full_is_not_a_small_
     """3.6.0.38 (seen on a real hand-out: a 640-token prompt, a reply cut at its 16,384-token budget, a window of
     98,304; the note said "the window 98304 is too small for the prompts"): a cut reply is the window rule's evidence
     only when it ended near the window's end. The reply rule still names the cut. A cut whose prompt Halo estimated
-    larger than the server counted (the window squeezed the reply's room), and a cut with no counts, stay evidence."""
+    larger than the server counted (the window squeezed the reply's room), a cut with no counts, and a cut with no
+    count of the prompt from the server (Halo's estimate alone does not say how full the window was) stay evidence."""
     model = line()["model"]  # the fixture lines' own model
     with Home() as h:
         h.cap(model, 131072)
@@ -99,6 +100,12 @@ def test_a_reply_cut_by_its_budget_with_the_window_far_from_full_is_not_a_small_
         f = _one(_found(h), "window-small")
         ctx.check(f"a cut with no counts stays evidence (not known), got {f.get('finding')}",
                   f.get("evidence", {}).get("numbers", {}).get("cuts") == 1)
+    with Home() as h:
+        h.cap(model, 131072)
+        h.calls(line(num_ctx_sent=98304, prompt_eval_count=None, estimate_tokens=80000, eval_count=1000, done_reason="length"))
+        f = _one(_found(h), "window-small")
+        ctx.check(f"no count of the prompt from the server: how full the window was is not known, so the cut stays "
+                  f"evidence, got {f.get('finding')}", f.get("evidence", {}).get("numbers", {}).get("cuts") == 1)
     with Home() as h:
         h.cap(model, 65536)
         h.calls(line(trimmed=True, prompt_eval_count=12000),

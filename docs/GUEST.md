@@ -330,11 +330,12 @@ address does not keep it from being asked. What the model says is said as what t
 up to 8 seconds for it, not at all once the server closes; a line that comes later is in a later `halo_job_result`
 ("is asked: a later halo_job_result has its line"). The call writes the traffic record a Steward call always writes
 and the host's governor state; the transcript of its bare session is removed when it ends. Its session build runs the
-short reads every session build runs (`git` in the Halo home, the OS version, the card of the Steward's host:
-`nvidia-smi` at most once a minute, over `ssh` for an entry with `ssh`), each with its own limit of seconds; no pack
-policy's process starts. A call that returns nothing after its 60 seconds ends the line with "gave no line (no answer
-came within its 60 seconds, or the answer held no line)". This is not the hub's newest note that a member gets back
-with its ledger push (also named `steward_note`).
+short reads every session build runs: `git` in the Halo home and the card of the Steward's host (`nvidia-smi` at most
+once a minute, over `ssh` for an entry with `ssh`), each with its own limit of seconds, and the OS version from
+Python (on Windows that can be one `ver` command per process, with no limit of Halo's); no pack policy's process
+starts. A call that returns nothing after its 60 seconds ends the line with "gave no line (no answer came within its
+60 seconds, or the answer held no line)". This is not the hub's newest note that a member gets back with its ledger
+push (also named `steward_note`).
 After `halo update --to v3.6.0.37` no result carries it.
 
 **What is kept**: each job's record and result, in the bridge's memory and in `~/.halo/run/guest/<pid>.job.<id>.json`
