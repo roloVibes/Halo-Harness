@@ -19,6 +19,12 @@ for this release:
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session;
 - what 3.6.0.31's shorter request (each request sent once) saves: no record of the runs that measured it is kept with
   the evidence;
+- of 3.6.0.38's changes: Make Steward's press, the Steward's three groups and the Load button in a real browser on
+  real hosts (driven in a headless browser on stand-ins); the doctor's row for a proxy entry and a native entry on
+  one machine; a hand-out's Steward line for a cut prompt or a CPU spill, with the Steward's model on the worker's own
+  machine, or with Claude Code as the client (run for real once, by the builder: a hand-out whose reply hit its
+  budget, the Steward's model on a second machine, a script as the MCP client); `"hand_out": false` from inside a
+  worker; thinking off on gpt-oss and in a sub-agent's one-shot calls;
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -149,7 +155,37 @@ yourself.
   own, and a `studio.json` file can stay behind. What these do to a later install is not known.
 - **The Claude Code plugin's scope**: in the one real run, enabling it printed `scope: project`, yet a second folder
   listed it as enabled; how that run's installed copy was made was not recorded.
+- **`"hand_out": false` on a host entry is read by 3.6.0.38 and later.** After `halo update --to v3.6.0.37` a host
+  without a key that the mark kept out takes hand-outs again, with no word about it.
+- **The Steward's line in a hand-out's result** (`server.steward_note`, 3.6.0.38): a cut prompt on an OpenAI-dialect
+  host is not seen; with `ollama.ledger` false there is no line; a cloud or `hf:` Steward model is not asked, nor,
+  while no Steward job runs, a model the Steward would pick by itself; one line at a time per MCP server; a client
+  that reads the result in the moment before the line is decided gets no `steward_note` yet; the server keeps one
+  small session object for each line it asked for until it ends (about 0.15 MB each). The call's session build runs
+  short reads of its own (`git`, the card's reader: `nvidia-smi`, or over `ssh`); on Linux and macOS one that is
+  running when the server ends is not stopped by Halo and ends by its own limit of seconds (read from the code, not
+  run).
+- **One machine is told from the addresses alone** (the doctor's row for a proxy entry and a native entry, the
+  Steward's groups, the Steward's line): a name and its address, another interface, WSL or a container read as two
+  machines. There the Steward's model can be asked with no read of its loaded list and load beside the worker's
+  model.
 - **`halo mcp serve --old-tools`** (the raw tools) is deprecated and still there; when it goes is not decided yet.
+
+## Local models and the Steward
+
+- **Thinking off does not reach every request.** An OpenAI-dialect host entry and an `hf:local` server get no `think`
+  field (Halo sends none on those wires), and the constrained JSON repair call sends none. Whether `think: false`
+  cuts gpt-oss's thinking, or is refused by an Ollama for a model without the thinking capability, is not known.
+- **The Steward's chat**: at most three extra ssh hosts' cards; a host without `ssh` and without calls is not among
+  the cards; an ssh host that does not answer can hold a question up for about 25 seconds; an earlier wrong answer is
+  sent again as an earlier turn for up to four questions.
+- **Make Steward**: the row in use has no button; on an OpenAI-dialect host it does not turn thinking off; the
+  full-GPU twin is a shown command, shown by Halo's fit arithmetic (weights and the context at 8,192). That
+  arithmetic is too high for a model with sliding-window layers: for one Gemma 4 model it said 12.1 GB where Ollama
+  had it loaded in 7.2 GB at a window twice as large, so the row said "does not fit the card" for a model that runs
+  wholly on the GPU.
+- **The Steward's reply rule** says "the reply had no room" for every cut reply; its count "at the window's end"
+  tells a reply the window squeezed from one that reached its own budget.
 
 ## Project instructions
 
