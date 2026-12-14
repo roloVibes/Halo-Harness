@@ -203,14 +203,37 @@ def cost_words(usage: dict, model: str, seconds: float) -> str:
     return f"{usage.get('input_tokens') or '?'} in / {usage.get('output_tokens') or '?'} out tokens, no price known"
 
 
+def dialect_off_reaches(model: str) -> bool:
+    """3.6.0.38: `halo models dialect <model> --set thinking=off` would change this model's next call. True only for
+    an `ol:` ref (the record reaches no other model's call, providers/dialect_apply._target) on a host that speaks
+    Ollama's own API (an OpenAI-dialect entry's wire carries no think field), with no `models.think.<ref>` (that
+    setting comes first, agent/loop._build_ollama_body_for_ref) and a stored record that does not say off already.
+    Config reads only, no request; a host that does not resolve or anything unreadable: False (no remedy is named)."""
+    ref = str(model or "")
+    if not ref.startswith("ol:"):
+        return False
+    try:
+        from halo_harness.local_sched.facts import host_named, split_ref
+        from halo_harness.providers.dialect import stored
+        from halo_harness.providers.effort_on import think_choice_for
+        from halo_harness.providers.ollama import host_is_openai_dialect
+        name, host_name = split_ref(ref)
+        host = host_named(host_name)
+        if host is None or host_is_openai_dialect(host) or think_choice_for(ref) is not None:
+            return False
+        return stored(host, name).get("thinking") != "off"
+    except Exception:
+        return False
+
+
 def empty_line(output_tokens, model: str, *, bigger: bool = False) -> str:
     """3.6.0.38 P1w: the answer when a reply had no answer text and asked no tool, from what the reply holds (its
-    `output_tokens`); at most EMPTY_ANSWER_CHARS. The remedy (the dialect's thinking field) only for an `ol:` ref: the
-    record `halo models dialect` writes reaches no other model's call (providers/dialect_apply._target)."""
+    `output_tokens`); at most EMPTY_ANSWER_CHARS. The remedy (the dialect's thinking field) is named only where that
+    command changes the model's next call (`dialect_off_reaches`), never for the bigger model."""
     n = output_tokens if isinstance(output_tokens, int) and not isinstance(output_tokens, bool) else 0
     if n <= 0:
         return "the model's answer was empty"
-    fix = not bigger and str(model or "").startswith("ol:")
+    fix = not bigger and dialect_off_reaches(model)
     line = f"the model wrote {n} tokens and none of them was answer text; a thinking model can spend its whole " \
            "reply thinking" + (f" (turn it off: halo models dialect {model} --set thinking=off)" if fix else "")
     return line[:EMPTY_ANSWER_CHARS]

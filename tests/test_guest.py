@@ -3483,6 +3483,16 @@ def test_a_late_steward_line_comes_in_a_new_server_dict_and_close_does_not_wait_
                      f"The Steward's model {STEWARD_REF} gave no line (the answer held no line).")):
                 job, _j = _ended(home.path, cut, caller=caller)
                 ctx.check(f"{what}: {_note(job)!r}", _note(job).endswith(tail) and "127.0.0.1" not in _note(job))
+            real_limit = N.STEWARD_NOTE_S
+            try:  # the join's review: a call the time limit stopped comes back with no text and no error
+                N.STEWARD_NOTE_S = 0.2
+                job, _j = _ended(home.path, cut, caller=lambda *a, **k: time.sleep(0.4) or {"text": ""})
+            finally:
+                N.STEWARD_NOTE_S = real_limit
+            ctx.check(f"nothing back once the call's time limit has passed: the line does not say an answer came: {_note(job)!r}",
+                      real_limit == 60.0 and _note(job).endswith(
+                          f"The Steward's model {STEWARD_REF} gave no line (no answer came within its 0.2 seconds, or "
+                          "the answer held no line)."))
             job, _j = _ended(home.path, cut, caller=lambda *a, **k: {"text": "word " * 400})
             note = _note(job)
             ctx.check(f"a 2,000-character answer: at most {N.STEWARD_NOTE_CHARS} characters, its words cut: {note!r}",
@@ -3666,10 +3676,10 @@ def test_the_shields_why_and_each_rules_clause_of_the_stewards_line_are_pinned_w
 
 @test
 def test_the_hand_out_notes_call_warms_no_pack_policy_and_another_caller_of_live_call_still_does(ctx: Ctx):
-    """3.6.0.38 C3 (P4, ruling 7): the guest server starts no process but a hand-out's worker, so the Steward's call
-    for a hand-out's note builds its session with no armed pack policy warmed (`policy_gate.warm` replaced by a
-    recorder: never called), while another caller of `agent.live_call` warms as today (called once). Both answer
-    from a loopback stand-in."""
+    """3.6.0.38 C3 (P4, ruling 7): the guest server starts no pack policy's process, so the Steward's call for a
+    hand-out's note builds its session with no armed pack policy warmed (`policy_gate.warm` replaced by a recorder:
+    never called), while another caller of `agent.live_call` warms as today (called once). Both answer from a
+    loopback stand-in, and neither leaves its bare session's transcript in the home (the join's review)."""
     from halo_harness.agent import policy_gate
     from halo_harness.ollama_steward import agent, hand_out_note as N
     from tests.helpers.mock_ollama import MockUpstream
@@ -3684,8 +3694,13 @@ def test_the_hand_out_notes_call_warms_no_pack_policy_and_another_caller_of_live
                 got = N.live(STEWARD_REF, "Write one line.", "Say one line.", state_dir=home.path / ".halo")
                 ctx.check(f"the hand-out note's call: answered, no policy warmed: {got.get('text')!r} {warmed}",
                           "One line." in str(got.get("text")) and warmed == [])
+
+                def kept() -> list:
+                    return sorted(str(f.relative_to(home.path)) for f in (home.path / ".halo" / "sessions").rglob("*.jsonl"))
+                ctx.check(f"the join's review: the call's bare session leaves no transcript in the home: {kept()}", kept() == [])
                 agent.live_call(STEWARD_REF, "Write one line.", "Say one line.", state_dir=home.path / ".halo", timeout_s=30)
                 ctx.check(f"another caller of live_call warms as today: {warmed}", len(warmed) == 1)
+                ctx.check(f"and leaves no transcript either: {kept()}", kept() == [])
         finally:
             policy_gate.warm = real
             mock.stop()

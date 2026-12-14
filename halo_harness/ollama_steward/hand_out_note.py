@@ -9,11 +9,13 @@ in peers/ollama_share.py, is another thing.)
         server; then rules.run_rules); clause: the most severe finding of the job's host and model, or why none
     ask(model, ctx, findings, caller, state_dir=) -> the first line of the model's note ('' = none); the Steward's
         existing guide and context format (agent_prompt), mode off; a proposals block in the answer is DROPPED
-    live(...)          the call: agent.live_call with no armed pack policy warmed (the guest server starts no process)
+    live(...)          the call: agent.live_call with no armed pack policy warmed (no pack policy's process starts in
+        the guest server; the session build's own short reads still run: git in the Halo home, the card's reader)
     note(calls, said, clause, tail, words) -> the line, at most STEWARD_NOTE_CHARS (the model's words cut first)
 
 Nothing here writes: no steward.jsonl row, no profile change, no proposal landed. The model's call writes the one
-traffic record every Steward call writes (`kind: small`, `by: steward`).
+traffic record every Steward call writes (`kind: small`, `by: steward`) and the host's governor state every call
+updates; the transcript its bare session starts is removed when the call ends (agent._drop_transcript).
 """
 
 from __future__ import annotations

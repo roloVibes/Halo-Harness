@@ -327,29 +327,51 @@ def test_an_empty_answer_says_what_is_known(ctx: Ctx):
 
     def caller(reply):
         return lambda *a, **k: dict(reply)
+    plain = "the model wrote 700 tokens and none of them was answer text; a thinking model can spend its whole reply thinking"
+    ref, empty = f"ol:{STEWARD}@loop", {"text": "", "output_tokens": 700}
     with ChatHome([]) as h:
-        spent = _ask(h, "why?", caller=caller({"text": "", "output_tokens": 700}))
+        from halo_harness.providers import dialect
+        from halo_harness.providers.effort_on import set_think_choice
+        from halo_harness.theme import get_config_value, set_config_value
+        spent = _ask(h, "why?", caller=caller(empty))
         row = read(h.state)[-1]
         bare = _ask(h, "why?", caller=caller({"text": ""}))
         tool = _ask(h, "why?", caller=caller({"text": '{"tool": "card", "args": {"host": "loop"}}', "output_tokens": 9}))
-        big = _ask(h, "why?", bigger=True, caller=caller({"text": "", "output_tokens": 700}))
-        cloud = _ask(h, "why?", model="or:vendor/reasoner", caller=caller({"text": "", "output_tokens": 700}))
+        big = _ask(h, "why?", bigger=True, caller=caller(empty))
+        cloud = _ask(h, "why?", model="or:vendor/reasoner", caller=caller(empty))
+        long = chat.empty_line(700, "ol:" + "m" * 100 + "@loop")
+        # the join's review: the command is named only where it changes the model's next call
+        set_think_choice(ref, "on")
+        think_on = _ask(h, "why?", caller=caller(empty))
+        set_think_choice(ref, "off")
+        think_off = _ask(h, "why?", caller=caller(empty))
+        set_think_choice(ref, None)
+        dialect.set_fields("loop", STEWARD, {"thinking": "off"})
+        already = _ask(h, "why?", caller=caller(empty))
+        dialect.reset("loop", STEWARD, "thinking")
+        again = _ask(h, "why?", caller=caller(empty))
+        set_config_value("ollama.hosts", list(get_config_value("ollama.hosts", default=[]))
+                         + [{"name": "proxy", "url": h.url + "/v1", "dialect": "openai"}])
+        proxy = _ask(h, "why?", model=f"ol:{STEWARD}@proxy", caller=caller(empty))
+        gone = _ask(h, "why?", model=f"ol:{STEWARD}@no-such-host", caller=caller(empty))
     a = spent["answer"]
-    ctx.check(f"700 tokens and no answer text, the remedy with the model's ref, no 'tool', got {a!r}",
-              "700 tokens" in a and "none of them was answer text" in a and "can spend" in a
-              and f"halo models dialect ol:{STEWARD}@loop --set thinking=off" in a and "tool" not in a
+    ctx.check(f"700 tokens and no answer text, the remedy with the model's ref, word for word, got {a!r}",
+              a == f"{plain} (turn it off: halo models dialect {ref} --set thinking=off)" and "tool" not in a
               and len(a) <= chat.EMPTY_ANSWER_CHARS == 240)
+    ctx.check(f"models.think set for the ref (on, then off): it comes first, so no dialect command, got "
+              f"{think_on['answer']!r} / {think_off['answer']!r}", think_on["answer"] == plain == think_off["answer"])
+    ctx.check(f"the stored record says off already: no command to run again, got {already['answer']!r}; the field "
+              f"reset: the command is back, got {again['answer']!r}", already["answer"] == plain and again["answer"] == a)
+    ctx.check(f"an OpenAI-dialect host entry (its wire carries no think field) and a host that does not resolve: no "
+              f"command, got {proxy['answer']!r} / {gone['answer']!r}", proxy["answer"] == plain == gone["answer"])
     ctx.check(f"the log's answer row carries the same line, got {row.get('text')!r}", row.get("text") == a
               and row.get("role") == "steward")
     ctx.check(f"no token count: the answer was empty, got {bare['answer']!r}", bare["answer"] == "the model's answer was empty")
     ctx.check(f"a tool on every round: today's line, got {tool['answer']!r} after {len(tool['tools'])} tools",
               tool["answer"] == "the model answered with a tool on its last round" and len(tool["tools"]) == chat.ROUNDS - 1)
-    ctx.check(f"the bigger model: no local-model remedy, got {big['answer']!r}", "700 tokens" in big["answer"]
-              and "halo models dialect" not in big["answer"] and "tool" not in big["answer"])
+    ctx.check(f"the bigger model: no local-model remedy, word for word, got {big['answer']!r}", big["answer"] == plain)
     ctx.check(f"a model that is not an ol: ref gets no dialect command (its record reaches no call), got {cloud['answer']!r}",
-              "700 tokens" in cloud["answer"] and "halo models dialect" not in cloud["answer"]
-              and "halo models dialect" not in chat.empty_line(700, "hf:local/small-model"))
-    long = chat.empty_line(700, "ol:" + "m" * 100 + "@loop")
+              cloud["answer"] == plain and chat.empty_line(700, "hf:local/small-model") == plain)
     ctx.check(f"a long ref: the line is cut at {chat.EMPTY_ANSWER_CHARS} characters, got {len(long)}",
               chat.EMPTY_ANSWER_CHARS == 240 and len(long) == 240 and long.startswith("the model wrote 700 tokens"))
 

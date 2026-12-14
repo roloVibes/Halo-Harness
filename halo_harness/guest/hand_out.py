@@ -761,13 +761,18 @@ class Job:
                     self._say(say(f"The Steward's model was not asked: {why}."), final=True)
                     return
             self._say(say(f"The Steward's model {raw} is asked: a later halo_job_result has its line."), final=False)
+            t0 = time.monotonic()
             try:
                 words = N.ask(raw, ctx, found, self.owner.steward_caller or N.live, state_dir=self.owner.state_dir)
             except Exception as e:  # its type only: a message can name an address
                 self._say(say(f"The Steward's model {raw} gave no line ({type(e).__name__})."), final=True)
                 return
+            # a call its time limit stopped comes back with no text and no error (agent/loop.call_small_model): past
+            # the limit, the line does not say an answer came
+            none = ("the answer held no line" if time.monotonic() - t0 < N.STEWARD_NOTE_S else
+                    f"no answer came within its {N.STEWARD_NOTE_S:g} seconds, or the answer held no line")
             self._say(say(f"The Steward's model {raw} said: ", words) if words
-                      else say(f"The Steward's model {raw} gave no line (the answer held no line)."), final=True)
+                      else say(f"The Steward's model {raw} gave no line ({none})."), final=True)
         except Exception as e:
             self._say(say(f"The Steward's model {raw} gave no line ({type(e).__name__})."), final=True)
         finally:

@@ -190,10 +190,23 @@ def write_note(state_dir, ctx: dict, done: dict, *, model: str, caller: Optional
     return row, outcomes
 
 
+def _drop_transcript(session) -> None:
+    """3.6.0.38 (the join's review): the bare session's own transcript (the meta, system prompt and snapshot nodes its
+    build wrote: about 50 KB a call, listed as a session of the state dir) is removed after the one call. The id is
+    this call's own and nothing reads it again. Never raises; a file that cannot be removed stays."""
+    try:
+        path = getattr(getattr(session, "log", None), "path", None)
+        if path is not None and path.is_file():
+            path.unlink()
+    except Exception:
+        pass
+
+
 def live_call(model: str, system_text: str, user_text: str, *, state_dir=None, timeout_s: float = 120.0,
               warm_policies: bool = True) -> dict:
     """The one call: a bare session for `model` (the live pong's builder, init_cli), one `call_small_model`
-    request that never enters a session log -> {text, input_tokens, output_tokens, cost_usd, local}.
+    request that never enters a session log -> {text, input_tokens, output_tokens, cost_usd, local}. The transcript
+    the session build itself starts is removed at the end (3.6.0.38, `_drop_transcript`).
     `warm_policies` False (3.6.0.38, a hand-out note's call in the guest server only): the session build starts no
     armed pack policy's process."""
     from pathlib import Path
@@ -213,6 +226,7 @@ def live_call(model: str, system_text: str, user_text: str, *, state_dir=None, t
                 build.mcp_manager.close_all()
             except Exception:
                 pass
+        _drop_transcript(session)
     tin, tout = usage.get("input_tokens"), usage.get("output_tokens")
     prof = getattr(session, "model_profile", None)
     pin, pout = getattr(prof, "price_in", None), getattr(prof, "price_out", None)
