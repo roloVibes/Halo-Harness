@@ -2,9 +2,12 @@
 rules (knowledge/symptoms.md, `prompt-trimmed`, `cpu-spill`; R1 and R2's
 findings):
 
-(a) too small: trims, cut replies, or a p95 prompt within 10 % of the
-    window sent -> raise `num_ctx` toward the cap (the learned cap, else what
-    the card fits, else `max_ctx`); at the cap, the tuned twin. A trim of a
+(a) too small: trims, replies cut near the window's end, or a p95 prompt
+    within 10 % of the window sent -> raise `num_ctx` toward the cap (the
+    learned cap, else what the card fits, else `max_ctx`); at the cap, the
+    tuned twin. A reply cut with the window far from full hit its own budget
+    (3.6.0.38, `short_of_window`): rules_reply's finding, never a larger
+    window. A trim of a
     window sent at 4,096 or 8,192 is its own finding, "a small window was
     asked for" (every real trim on the measured host was one: 3.2.3.0's
     calibration bug), naming the call's kind and the window's source.
@@ -59,8 +62,23 @@ def chosen_cut(g: dict, ev: dict, within_s: float = CHOSEN_S) -> bool:
     return False
 
 
+def short_of_window(x: dict) -> bool:
+    """3.6.0.38: a cut reply that ended with the window far from full: the reply's own budget stopped it, not the
+    window. The prompt is the larger of the server's count and Halo's own estimate (the estimate is what squeezed the
+    reply's room); prompt plus reply under NEAR of the window sent. A count that is missing: not known, so False (the
+    cut stays the window rule's evidence, as before)."""
+    def count(v) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool)
+    sent, reply = x.get("num_ctx_sent"), x.get("eval_count")
+    prompts = [v for v in (x.get("prompt_eval_count"), x.get("estimate_tokens")) if count(v)]
+    if not count(sent) or sent <= 0 or not count(reply) or not prompts:
+        return False
+    return max(prompts) + reply < NEAR * sent
+
+
 def too_small(g: dict, ctx: dict) -> list:
     s, out = g["stats"], []
+    cuts = [x for x in s["cuts"] if not short_of_window(x)]
     window = _current(g)
     small = [x for x in s["trims"] if x.get("num_ctx_sent") in SMALL_ASKED]
     small_ev = [e for e in g["events"] if e.get("kind") == "prompt-trimmed"
@@ -78,27 +96,27 @@ def too_small(g: dict, ctx: dict) -> list:
         return out
     p95 = s["p95"]
     near = p95 is not None and p95 >= NEAR * window
-    if not (s["trims"] or s["cuts"] or near):
+    if not (s["trims"] or cuts or near):
         return out
     cap, cap_src = g["cap"], g["cap_source"]
-    nums = {"window": window, "p95_prompt": p95, "trims": len(s["trims"]), "cuts": len(s["cuts"]), "cap": cap}
-    why = (f"{len(s['trims'])} trims, {len(s['cuts'])} cut replies" + (f", p95 prompt {p95:.0f} of {window}" if near else ""))
+    nums = {"window": window, "p95_prompt": p95, "trims": len(s["trims"]), "cuts": len(cuts), "cap": cap}
+    why = (f"{len(s['trims'])} trims, {len(cuts)} cut replies" + (f", p95 prompt {p95:.0f} of {window}" if near else ""))
     if cap and cap > window:
         want = max(2 * window, _pow2_ceil(int((p95 or 0) * 1.25) + REPLY_ROOM))
         to = min(cap, want)
         out.append(finding("window-small", g, "warn", f"the window {window} is too small for the prompts: {why}",
-                           calls=(s["trims"] + s["cuts"])[:8], numbers=nums,
+                           calls=(s["trims"] + cuts)[:8], numbers=nums,
                            proposal=proposal("num_ctx", g["profile"].get("num_ctx"), to,
                                              f"{why}; raised toward the {cap_src} ({cap})")))
     elif cap and cap <= window:
         model, host = g["model"], g["host"]
         out.append(finding("window-small", g, "warn", f"the window {window} is at the {cap_src} and still too small: "
-                           f"{why}", calls=(s["trims"] + s["cuts"])[:8], numbers=nums,
+                           f"{why}", calls=(s["trims"] + cuts)[:8], numbers=nums,
                            server_hint=hint(None, f"halo ollama tune {model} --host {host}",
                                             "a twin with every layer on the GPU and one fixed window; no disk")))
     else:
         out.append(finding("window-small", g, "warn", f"the window {window} is too small ({why}) and no cap is "
-                           f"measured for it", calls=(s["trims"] + s["cuts"])[:8], numbers=nums,
+                           f"measured for it", calls=(s["trims"] + cuts)[:8], numbers=nums,
                            server_hint=hint(None, f"halo ollama calibrate {g['model']} --host {g['host']}",
                                             "a few loads of the model, about a minute")))
     return out

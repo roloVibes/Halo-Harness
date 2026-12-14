@@ -134,9 +134,9 @@ R3, the steward judges, plans the fit, adjusts:
 - **The findings**: `halo ollama steward findings [--host H] [--since 24h]
   [--json]` ([COMMANDS-ollama.md](COMMANDS-ollama.md)) reads the ledger
   (every member's lines on a hub), the events, the hardware card and the
-  learned caps per host and model. A window too small (trims, cut replies,
-  a p95 prompt within 10 % of it; a 4,096 or 8,192 window asked for is its
-  own finding), too large (prompts far under it, with reloads or a spill),
+  learned caps per host and model. A window too small (trims, replies cut near its end, a p95 prompt within 10 % of
+  it; a 4,096 or 8,192 window asked for is its own finding; since 3.6.0.38 a reply cut with the window far from full
+  is the reply's finding alone, with no larger window proposed), too large (prompts far under it, with reloads or a spill),
   two windows for one model, replies cut, a session past 80 % of its
   window that never compacted, a cut reply resent, a slow box, two models
   thrashing one card. Each finding says what it saw (the ledger lines'
