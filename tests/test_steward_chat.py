@@ -454,8 +454,8 @@ def test_the_twin_command_shows_only_where_it_works(ctx: Ctx):
         ctx.check(f"the 27B crowds main out on pc: its twin's command and what it does, got {big.get('twin')}",
                   big.get("fits_beside_main") is False and big.get("twin") == {
                       "cli": f"halo models twin {BIG} --window 8192 --host pc",
-                      "says": "makes qwen3.8-halo:27b on pc, loads it there at 8,192 and times one warm call; it asks "
-                              "Ollama for every layer on the GPU; the twin then shows as its own row"})
+                      "says": f"makes {BIG.replace(':', '-halo:', 1)} on pc, loads it there at 8,192 and times one warm "
+                              "call; it asks Ollama for every layer on the GPU; the twin then shows as its own row"})
         ctx.check(f"a row that fits: none, got {by.get(f'ol:{SMALL}@pc', {}).get('twin')}",
                   f"ol:{SMALL}@pc" in by and by[f"ol:{SMALL}@pc"].get("twin") is None)
         proxy = by.get(f"ol:{BIG}@proxy", {})

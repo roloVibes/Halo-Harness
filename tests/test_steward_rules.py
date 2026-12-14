@@ -77,8 +77,9 @@ def test_a_reply_cut_by_its_budget_with_the_window_far_from_full_is_not_a_small_
     98,304; the note said "the window 98304 is too small for the prompts"): a cut reply is the window rule's evidence
     only when it ended near the window's end. The reply rule still names the cut. A cut whose prompt Halo estimated
     larger than the server counted (the window squeezed the reply's room), and a cut with no counts, stay evidence."""
+    model = line()["model"]  # the fixture lines' own model
     with Home() as h:
-        h.cap("qwen3.8:27b", 131072)
+        h.cap(model, 131072)
         h.calls(line(num_ctx_sent=98304, prompt_eval_count=640, estimate_tokens=600, eval_count=16384, done_reason="length"))
         found = _found(h)
         ctx.check(f"no window finding and no larger window proposed, got {[(f['rule'], f.get('proposal')) for f in found]}",
@@ -87,19 +88,19 @@ def test_a_reply_cut_by_its_budget_with_the_window_far_from_full_is_not_a_small_
         ctx.check(f"the reply rule names the cut, not at the window's end, got {cut.get('finding')}",
                   "1 replies cut (0 at the window's end)" in cut.get("finding", ""))
     with Home() as h:
-        h.cap("qwen3.8:27b", 65536)
+        h.cap(model, 65536)
         h.calls(line(num_ctx_sent=8192, prompt_eval_count=5000, estimate_tokens=6500, eval_count=1500, done_reason="length"))
         f = _one(_found(h), "window-small")
         ctx.check(f"Halo's estimate plus the reply at the window's end: the window's cut, got {f.get('finding')}",
                   f.get("evidence", {}).get("numbers", {}).get("cuts") == 1 and "0 trims, 1 cut replies" in f.get("finding", ""))
     with Home() as h:
-        h.cap("qwen3.8:27b", 65536)
+        h.cap(model, 65536)
         h.calls(line(prompt_eval_count=None, eval_count=None, done_reason="length"))
         f = _one(_found(h), "window-small")
         ctx.check(f"a cut with no counts stays evidence (not known), got {f.get('finding')}",
                   f.get("evidence", {}).get("numbers", {}).get("cuts") == 1)
     with Home() as h:
-        h.cap("qwen3.8:27b", 65536)
+        h.cap(model, 65536)
         h.calls(line(trimmed=True, prompt_eval_count=12000),
                 line(num_ctx_sent=32768, prompt_eval_count=640, eval_count=16384, done_reason="length"),
                 line(prompt_eval_count=32000, done_reason="length"))
