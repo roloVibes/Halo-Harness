@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.38] - unreleased
+## [3.6.0.38] - 2026-12-14
 
 Seven points from using Halo as an MCP server for local models: thinking `off` on a local model now reaches the
 Steward's calls, and the Steward, hand-outs and the Local pages say more of what they know. Two older faults found on
