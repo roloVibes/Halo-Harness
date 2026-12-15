@@ -1,0 +1,438 @@
+"""tests.test_path_click_core -- 3.6.0.39, the shared core of "click a file in the chat" (no window, no Textual).
+
+The owner: "I want to click on files in the chat of halo harness and then it open a browser to where that file is. So
+tired of copying locations. It should work for Linux Kali, macOS, and windows".
+
+  * halo_harness/reveal.py: a short name (a path from the session's folder, a file name) is looked for in the folder
+    given only; a network text or folder is refused before any look; macOS shows a folder in its parent (`open -R`,
+    an app is a folder there and `open X.app` starts it); Linux asks the desktop's file manager over the session bus to
+    pick the file out (ShowItems) or open the folder (ShowFolders), else the folder opens with xdg-open as before; no
+    reason holds the path; the no-window words name the machine and the way to copy.
+  * halo_harness/tui/path_click.py: the grammar against the one table both grammars run
+    (tests/fixtures/path_candidates.json); what a link of a reply is (a web address or a path, never a program).
+Nothing here starts a program: every start and every bus call is a stand-in.
+"""
+from __future__ import annotations
+
+TIER = "fast"
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tests.helpers.runner import Ctx, SkipTest, new_registry, print_results, run_all  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+TABLE = REPO / "tests" / "fixtures" / "path_candidates.json"
+
+test, TESTS = new_registry()
+
+
+class _Starts:
+    """A stand-in for subprocess.Popen: records each start, starts nothing."""
+
+    def __init__(self, fail: bool = False):
+        self.seen: list = []
+        self.fail = fail
+
+    def __call__(self, argv, **kw):
+        self.seen.append((list(argv), kw))
+        if self.fail:
+            raise OSError("no such program")
+        return self
+
+
+class _Runs:
+    """A stand-in for the bus client's run: records each call, answers `code` (or raises `exc`)."""
+
+    def __init__(self, code: int = 0, exc=None):
+        self.seen: list = []
+        self.code, self.exc = code, exc
+
+    def __call__(self, argv, **kw):
+        self.seen.append((list(argv), kw))
+        if self.exc is not None:
+            raise self.exc
+        return subprocess.CompletedProcess(argv, self.code, b"()", b"")
+
+
+class _Which:
+    """reveal's shutil.which replaced: answers a full path for the names given."""
+
+    def __init__(self, reveal, names):
+        self.reveal, self.names = reveal, dict(names)
+
+    def __enter__(self):
+        self.saved = self.reveal.shutil.which
+        self.reveal.shutil.which = lambda name: self.names.get(name)
+        return self
+
+    def __exit__(self, *exc):
+        self.reveal.shutil.which = self.saved
+        return False
+
+
+def _project() -> Path:
+    base = Path(tempfile.mkdtemp(prefix="click-core-"))
+    (base / "src").mkdir()
+    (base / "src" / "app.py").write_text("x", encoding="utf-8")
+    (base / "report.md").write_text("x", encoding="utf-8")
+    (base / ".env").write_text("x", encoding="utf-8")
+    return base
+
+
+@test
+def test_a_short_name_is_looked_for_in_the_given_folder_only(ctx: Ctx):
+    from halo_harness import reveal
+    base = _project()
+    got = {t: reveal.target_in(t, base) for t in ("report.md", "src/app.py", "./src/app.py", ".env")}
+    ctx.check(f"a file name and a path from the folder are found there, got {got}",
+              got["report.md"] == base / "report.md" and got["src/app.py"] == base / "src" / "app.py"
+              and got["./src/app.py"] == base / "src" / "app.py" and got[".env"] == base / ".env")
+    if sys.platform.startswith("win"):
+        ctx.check("Windows: a backslash separates too",
+                  reveal.target_in("src\\app.py", base) == base / "src" / "app.py")
+    refused = ["../report.md", "src/../report.md", "~x", "~/report.md-not-there", "/report.md", "\\report.md",
+               "C:report.md", "a:b", "src//app.py", "a" * 398 + ".md", "gone.md", "", "report.md\nx"]
+    got = {t[:20]: reveal.target_in(t, base) for t in refused}
+    ctx.check(f"`..`, `~`, a leading slash, a drive or a colon, an empty part, 401 characters, a missing name: "
+              f"none, got {got}", all(v is None for v in got.values()))
+    ctx.check("no folder given: a short name is never looked for", reveal.target_in("report.md", None) is None)
+    ctx.check("a folder that is a file: nothing", reveal.target_in("report.md", base / "report.md") is None)
+    full = str(base / "report.md")
+    ctx.check("a full text acts as target, with a folder or without",
+              reveal.target_in(full, base) == reveal.target(full) == Path(full)
+              and reveal.target_in(full, None) == Path(full))
+    ctx.check("a missing full path: none", reveal.target_in(str(base / "gone.md"), base) is None)
+
+
+@test
+def test_a_network_base_or_name_is_refused_before_any_look(ctx: Ctx):
+    from halo_harness import closing, reveal  # imported before the looks are recorded
+    from halo_harness.tui import path_click
+    base = _project()
+    looks: list = []
+    saved = {}
+    ctx.check("reveal and closing are loaded before the looks are recorded", bool(closing and reveal))
+
+    def rec(owner, name):
+        real = getattr(owner, name)
+        saved[(owner, name)] = real
+
+        def stand_in(*a, **k):
+            looks.append((name, str(a[0]) if a else ""))
+            return real(*a, **k)
+        setattr(owner, name, stand_in)
+    for owner, name in ((Path, "exists"), (Path, "is_dir"), (Path, "stat"), (Path, "is_file"), (os, "stat"),
+                        (os, "lstat"), (os.path, "exists"), (os.path, "isdir"), (os.path, "realpath")):
+        rec(owner, name)
+    try:
+        texts = ["\\\\gpu-box\\share\\x.txt", "//gpu-box/share/x.txt", "\\\\?\\C:\\x.txt", '"//gpu-box/share/x"']
+        got = [reveal.target_in(t, base) for t in texts]
+        got += [reveal.target_in("report.md", b) for b in ("\\\\gpu-box\\share", "//gpu-box/share", "//gpu-box")]
+        whys = [reveal.reveal(t, base=base, env={}, start=_Starts(), run=_Runs()) for t in texts]
+        whys += [reveal.reveal("report.md", base="//gpu-box/share", env={}, start=_Starts(), run=_Runs())]
+        kind, text = path_click.link_kind("//gpu-box/share/x.bat")
+        link_why = reveal.reveal(text, base=base, env={}, start=_Starts(), run=_Runs())
+        kind2, text2 = path_click.link_kind("%5C%5Cgpu-box%5Cshare%5Cx.bat")
+        link_why2 = reveal.reveal(text2, base=base, env={}, start=_Starts(), run=_Runs())
+        bus = reveal._bus({"XDG_RUNTIME_DIR": "//gpu-box/run"})
+    finally:
+        for (owner, name), real in saved.items():
+            setattr(owner, name, real)
+    ctx.check(f"every network text and folder: nothing, got {got}", all(g is None for g in got))
+    ctx.check(f"reveal says why and starts nothing, got {whys}", all(w for w in whys))
+    ctx.check(f"a link's network address is a path that is refused too, got {kind} {link_why!r} {kind2} {link_why2!r}",
+              kind == kind2 == "path" and link_why == link_why2 == reveal.NOT_HERE)
+    ctx.check("a network runtime folder is no bus", bus is None)
+    ctx.check(f"not one look at the disk, got {looks}", looks == [])
+
+
+@test
+def test_macos_shows_a_folder_in_its_parent_and_never_opens_it(ctx: Ctx):
+    from halo_harness import reveal
+    base = _project()
+    app = base / "Calc.app"
+    (app / "Contents").mkdir(parents=True)
+    ctx.check("argv for an app folder: open -R", reveal.argv_for(app, "darwin") == ["/usr/bin/open", "-R", str(app)])
+    for p in (app, base, base / "report.md"):
+        st = _Starts()
+        why = reveal.reveal(str(p), platform="darwin", env={}, start=st)
+        ctx.check(f"macOS, {p.name}: shown with open -R, got {why!r} {st.seen and st.seen[0][0]}",
+                  why == "" and len(st.seen) == 1 and st.seen[0][0] == ["/usr/bin/open", "-R", str(p)])
+
+
+def _posix_only():
+    if os.name != "posix":
+        raise SkipTest("the Linux bus step builds a POSIX file address: run on Linux or macOS")
+
+
+def _uri(p: Path) -> str:
+    a = os.path.abspath(str(p))
+    item = os.path.join(os.path.realpath(os.path.dirname(a)), os.path.basename(a))
+    return "file://" + urllib.parse.quote(os.fsencode(item), safe="/")
+
+
+GDBUS = "/usr/bin/gdbus"
+XDG = "/usr/bin/xdg-open"
+
+
+def _gdbus_argv(method: str, uri: str) -> list:
+    return [GDBUS, "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path",
+            "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1." + method,
+            "['" + uri + "']", ""]
+
+
+@test
+def test_linux_asks_the_file_manager_to_pick_the_file_out_first(ctx: Ctx):
+    _posix_only()
+    from halo_harness import reveal
+    base = _project()
+    folder = base / "a folder"
+    folder.mkdir()
+    odd = folder / "a b,c'd%e#f\u00e9.txt"
+    odd.write_text("x", encoding="utf-8")
+    env = {"DISPLAY": ":0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/9/bus"}
+    with _Which(reveal, {"gdbus": GDBUS, "xdg-open": XDG, "dbus-send": "/usr/bin/dbus-send"}):
+        st, rn = _Starts(), _Runs(0)
+        why = reveal.reveal(str(odd), platform="linux", env=env, start=st, run=rn)
+        argv, kw = rn.seen[0] if rn.seen else ([], {})
+        ctx.check(f"a file: ShowItems through gdbus, the exact argument list, got {argv}",
+                  why == "" and len(rn.seen) == 1 and argv == _gdbus_argv("ShowItems", _uri(odd)))
+        ctx.check("no xdg-open after the file manager answered", st.seen == [])
+        sent = argv[-2] if argv else ""
+        ctx.check(f"space, comma, quote, percent, hash and an accent are encoded, got {sent}",
+                  all(s in sent for s in ("%20", "%2C", "%27", "%25", "%23", "%C3%A9"))
+                  and "," not in sent[2:-2] and "'" not in sent[2:-2] and " " not in sent)
+        ctx.check("the bus client: no shell, nothing read from the terminal, its output captured, 5 s at most, the bus "
+                  "named in its environment",
+                  not kw.get("shell") and kw.get("stdin") == subprocess.DEVNULL and kw.get("capture_output") is True
+                  and kw.get("timeout") == reveal.SHOW_ITEMS_S == 5.0
+                  and kw.get("env", {}).get("DBUS_SESSION_BUS_ADDRESS") == env["DBUS_SESSION_BUS_ADDRESS"])
+        run_dir = base / "run"
+        run_dir.mkdir()
+        (run_dir / "bus").write_text("", encoding="utf-8")
+        rn = _Runs(0)
+        why = reveal.reveal(str(odd), platform="linux", env={"DISPLAY": ":0", "XDG_RUNTIME_DIR": str(run_dir)},
+                            start=_Starts(), run=rn)
+        told = rn.seen and rn.seen[0][1].get('env', {}).get('DBUS_SESSION_BUS_ADDRESS')
+        ctx.check(f"only XDG_RUNTIME_DIR/bus: the child is told unix:path=..., got {told}",
+                  why == "" and len(rn.seen) == 1
+                  and rn.seen[0][1]["env"]["DBUS_SESSION_BUS_ADDRESS"] == "unix:path=" + str(run_dir / "bus"))
+        rn = _Runs(0)
+        why = reveal.reveal(str(folder), platform="linux", env=env, start=_Starts(), run=rn)
+        ctx.check(f"a folder: ShowFolders with the folder's own address (the folder itself opens), got {rn.seen}",
+                  why == "" and len(rn.seen) == 1 and rn.seen[0][0] == _gdbus_argv("ShowFolders", _uri(folder)))
+        real = base / "real.txt"
+        real.write_text("x", encoding="utf-8")
+        link = folder / "link.txt"
+        try:
+            link.symlink_to(real)
+        except OSError:
+            link = None
+        if link is not None:
+            rn = _Runs(0)
+            reveal.reveal(str(link), platform="linux", env=env, start=_Starts(), run=rn)
+            got = rn.seen and rn.seen[0][0][-2]
+            ctx.check(f"a link is shown as the link in its folder, not as its target, got {got}",
+                      rn.seen and rn.seen[0][0][-2].endswith("/a%20folder/link.txt']"))
+    with _Which(reveal, {"dbus-send": "/usr/bin/dbus-send", "xdg-open": XDG}):
+        rn = _Runs(0)
+        why = reveal.reveal(str(odd), platform="linux", env=env, start=_Starts(), run=rn)
+        ctx.check(f"no gdbus: dbus-send, its own argument list, got {rn.seen and rn.seen[0][0]}",
+                  why == "" and len(rn.seen) == 1 and rn.seen[0][0] == [
+                      "/usr/bin/dbus-send", "--session", "--print-reply", "--reply-timeout=4000",
+                      "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
+                      "org.freedesktop.FileManager1.ShowItems", "array:string:" + _uri(odd), "string:"])
+
+
+@test
+def test_linux_falls_back_to_the_folder_and_never_opens_two_windows(ctx: Ctx):
+    _posix_only()
+    from halo_harness import reveal
+    base = _project()
+    f = base / "report.md"
+    env = {"DISPLAY": ":0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/9/bus"}
+    with _Which(reveal, {"gdbus": GDBUS, "xdg-open": XDG}):
+        for name, rn in (("the bus answered 1 (no file manager owns the name)", _Runs(1)),
+                         ("gdbus could not start", _Runs(exc=OSError("gone")))):
+            st = _Starts()
+            why = reveal.reveal(str(f), platform="linux", env=env, start=st, run=rn)
+            ctx.check(f"{name}: the folder opens with xdg-open, got {why!r} {st.seen and st.seen[0][0]}",
+                      why == "" and len(rn.seen) == 1 and len(st.seen) == 1 and st.seen[0][0] == [XDG, str(base)])
+        st = _Starts()
+        why = reveal.reveal(str(f), platform="linux", env=env, start=st,
+                            run=_Runs(exc=subprocess.TimeoutExpired([GDBUS], 5.0)))
+        ctx.check(f"no answer in 5 s: said so, and nothing else is started (it may still open), got {why!r}",
+                  why == reveal.NO_ANSWER and st.seen == [])
+        for name, e in (("no bus known", {"DISPLAY": ":0"}),
+                        ("a runtime folder without a bus", {"DISPLAY": ":0", "XDG_RUNTIME_DIR": str(base)}),
+                        ("a relative runtime folder", {"DISPLAY": ":0", "XDG_RUNTIME_DIR": "run"})):
+            st, rn = _Starts(), _Runs(0)
+            why = reveal.reveal(str(f), platform="linux", env=e, start=st, run=rn)
+            ctx.check(f"{name}: the bus is never asked, the folder opens, got {why!r} {rn.seen}",
+                      why == "" and rn.seen == [] and st.seen and st.seen[0][0] == [XDG, str(base)])
+    with _Which(reveal, {"xdg-open": XDG}):
+        st, rn = _Starts(), _Runs(0)
+        why = reveal.reveal(str(f), platform="linux", env=env, start=st, run=rn)
+        ctx.check(f"neither gdbus nor dbus-send: the bus is never asked, the folder opens, got {rn.seen}",
+                  why == "" and rn.seen == [] and st.seen and st.seen[0][0] == [XDG, str(base)])
+    with _Which(reveal, {"gdbus": GDBUS, "xdg-open": XDG}):
+        st, rn = _Starts(), _Runs(0)
+        why = reveal.reveal(str(f), platform="linux", env={}, start=st, run=rn)
+        ctx.check(f"no display: neither the bus nor xdg-open, got {why!r}", rn.seen == [] and st.seen == [] and why)
+
+
+@test
+def test_no_answer_of_reveal_holds_the_path(ctx: Ctx):
+    from halo_harness import closing, reveal
+    base = Path(tempfile.mkdtemp(prefix="click-core-")) / "SECRETDIRq7"
+    base.mkdir()
+    f = base / "SECRETNAMEz9.md"
+    f.write_text("x", encoding="utf-8")
+    whys = {
+        "full, missing": reveal.reveal(str(base / "SECRETGONEx1.md"), env={}, start=_Starts()),
+        "short, missing": reveal.reveal("SECRETGONEx1.md", base=base, env={}, start=_Starts()),
+        "short, no folder": reveal.reveal("SECRETNAMEz9.md", env={}, start=_Starts()),
+        "over SSH": reveal.reveal(str(f), env={"SSH_CONNECTION": "x"}, start=_Starts()),
+        "no display": reveal.reveal(str(f), platform="linux", env={}, start=_Starts()),
+        "start failed": reveal.reveal("SECRETNAMEz9.md", base=base, platform="win32", env={}, start=_Starts(fail=True)),
+    }
+    with _Which(reveal, {}):
+        whys["no xdg-open"] = reveal.reveal(str(f), platform="linux", env={"DISPLAY": ":0"}, start=_Starts())
+    if os.name == "posix":
+        with _Which(reveal, {"gdbus": GDBUS}):
+            whys["no answer"] = reveal.reveal(str(f), platform="linux", start=_Starts(),
+                                              env={"DISPLAY": ":0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/x"},
+                                              run=_Runs(exc=subprocess.TimeoutExpired(["x"], 5)))
+    saved = closing.stop_asked
+    closing.stop_asked = lambda: True
+    try:
+        whys["closing"] = reveal.reveal(str(f), env={}, start=_Starts())
+    finally:
+        closing.stop_asked = saved
+    ctx.check(f"every case says why, got {whys}", all(whys.values()))
+    ctx.check(f"a short name gone from the folder: {reveal.NOT_IN_FOLDER!r}, got {whys['short, missing']!r}",
+              whys["short, missing"] == reveal.NOT_IN_FOLDER == "not found in the session's folder")
+    ctx.check("a full path, or a short name with no folder: NOT_HERE, unchanged",
+              whys["full, missing"] == whys["short, no folder"] == reveal.NOT_HERE
+              == "not a full path of a file or folder that exists on this machine")
+    held = {k: v for k, v in whys.items() if "SECRET" in v}
+    ctx.check(f"no reason holds the path or a name of it, got {held}", held == {})
+
+
+@test
+def test_the_no_window_words_name_the_machine_and_the_way_to_copy(ctx: Ctx):
+    from halo_harness import reveal
+    f = _project() / "report.md"
+    ssh = reveal.reveal(str(f), platform="win32", env={"SSH_CONNECTION": "x"}, start=_Starts())
+    ctx.check(f"over SSH, got {ssh!r}",
+              ssh == "no window can open on the machine Halo runs on (this is an SSH session); "
+              "select the path to copy it")
+    nodisp = reveal.reveal(str(f), platform="linux", env={}, start=_Starts())
+    ctx.check(f"no display, got {nodisp!r}", nodisp == "no window can open on the machine Halo runs on "
+              "(no DISPLAY or WAYLAND_DISPLAY); select the path to copy it")
+    line = f"Cannot show that path in the file manager: {nodisp}"
+    ctx.check(f"the longest line fits the status bar's 160 characters ({len(line)})", len(line) <= 160)
+
+
+def _rows():
+    return json.loads(TABLE.read_text(encoding="utf-8"))["rows"]
+
+
+@test
+def test_the_shared_table_of_forms_holds_in_python(ctx: Ctx):
+    """tests/fixtures/path_candidates.json, B8: path_at mid-drawn, a look that says yes to exactly the sent texts ->
+    (sent, True); a short one with a look that says no -> (None, False); a never word, a look that says yes to all ->
+    (None, False); offered() by shape only says the same."""
+    from halo_harness.tui.path_click import offered, path_at
+    rows = _rows()
+    ctx.check(f"the table holds rows ({len(rows)})", len(rows) >= 10)
+    for row in rows:
+        text = row["text"]
+        for win in ({"windows": [True], "posix": [False]}.get(row["os"]) or [True, False]):
+            sents = {p[1] for p in row["parts"]}
+            yes = (lambda t, s=sents: Path(t) if t in s else None)
+            no = (lambda t: None)
+            pos = 0
+            for drawn, sent, kind in row["parts"]:
+                at = text.index(drawn, pos)
+                pos = at + len(drawn)
+                name = f"[{'win' if win else 'posix'}] {text!r}: {drawn!r}"
+                for col in (at, at + len(drawn) // 2, at + len(drawn) - 1):
+                    got = path_at(text, col, target=yes, windows=win)
+                    ctx.check(f"{name} at {col - at}: want ({sent!r}, True), got {got}", got == (sent, True))
+                    ctx.check(f"{name} at {col - at}: offered by its shape", offered(text, col, windows=win))
+                if kind in "RB":
+                    got = path_at(text, at + len(drawn) // 2, target=no, windows=win)
+                    ctx.check(f"{name}: not there -> (None, False), got {got}", got == (None, False))
+            for word in row["never"]:
+                at = text.index(word)
+                name = f"[{'win' if win else 'posix'}] {text!r}: never {word!r}"
+                for col in range(at, at + len(word)):
+                    got = path_at(text, col, target=lambda t: Path(t or "x"), windows=win)
+                    if got != (None, False):
+                        ctx.check(f"{name} at {col - at}: want (None, False), got {got}", False)
+                        break
+                    if offered(text, col, windows=win):
+                        ctx.check(f"{name} at {col - at}: never offered", False)
+                        break
+                else:
+                    ctx.check(f"{name}: no candidate covers it", True)
+
+
+@test
+def test_a_link_of_a_reply_is_a_web_address_or_a_path_never_a_program(ctx: Ctx):
+    from halo_harness.tui.path_click import link_kind
+    cases = {
+        "https://example.com/a": ("web", "https://example.com/a"),
+        "HTTP://EXAMPLE.COM": ("web", "HTTP://EXAMPLE.COM"),
+        "mailto:a@example.com": ("web", "mailto:a@example.com"),
+        "tool.bat": ("path", "tool.bat"),
+        "./run.sh": ("path", "./run.sh"),
+        "C:/x/tool.bat": ("path", "C:/x/tool.bat"),
+        "C:%5Cx%5Ctool.bat": ("path", "C:\\x\\tool.bat"),
+        "docs/a.md#L12": ("path", "docs/a.md"),
+        "src/app.py:12": ("path", "src/app.py"),
+        "src/app.py:12:3": ("path", "src/app.py"),
+        "my%20notes/a.md": ("path", "my notes/a.md"),
+        "//host/share/x.bat": ("path", "//host/share/x.bat"),
+        "file:///C:/x/a.md": ("path", "file:///C:/x/a.md"),
+        "ftp://example.com/x": ("path", "ftp://example.com/x"),
+        "javascript:alert(1)": ("path", "javascript:alert(1)"),
+        "www.example.com": ("path", "www.example.com"),
+        "https://example.com/\r\nx": ("path", "https://example.com/\r\nx"),
+        "": ("none", ""),
+        "#top": ("none", ""),
+    }
+    for href, want in cases.items():
+        got = link_kind(href)
+        ctx.check(f"{href!r}: want {want}, got {got}", got == want)
+
+
+@test
+def test_a_file_name_is_no_web_link_in_a_reply_parser(ctx: Ctx):
+    """X2: fuzzy links off in the reply's parser: a bare file name, `www.example.com` and `example.com` are text; a
+    scheme link and a mail address stay links."""
+    from halo_harness.tui.widgets.transcript import AssistantText
+    md = AssistantText.reply_parser()
+
+    def links(text):
+        return [c.attrs.get("href") for tok in md.parseInline(text) for c in (tok.children or [])
+                if c.type == "link_open"]
+    for text in ("app.py", "README.md", "main.rs", "x.sh", "www.example.com", "example.com", "report.md"):
+        ctx.check(f"{text!r} is text, got {links(text)}", links(text) == [])
+    ctx.check("https:// stays a link", links("see https://example.com/a now") == ["https://example.com/a"])
+    ctx.check("a mail address stays a mailto link", links("a@example.com") == ["mailto:a@example.com"])
+
+
+if __name__ == "__main__":
+    ctx = Ctx()
+    results, passed, failed, skipped = run_all(TESTS, ctx)
+    sys.exit(print_results(results, passed, failed, skipped))
