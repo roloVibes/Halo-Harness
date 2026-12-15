@@ -1292,7 +1292,6 @@ def _cmd_update(args: str, facade: HeadlessFacade) -> str:
     # available's own docstring; this path is explicitly "exactly like
     # halo update --check", which gets the same treatment.
     avail = upd.latest_available(upd.default_channel(build), refresh=True)
-    kind = upd.install_kind()
     lines = [f"installed: {upd.format_version_line(build)}"]
     if avail.get("commit"):
         ref = f", {avail['ref']}" if avail.get("ref") else ""
@@ -1305,7 +1304,8 @@ def _cmd_update(args: str, facade: HeadlessFacade) -> str:
     else:
         lines.append("Run `halo update` from a shell, or open the full-screen TUI and use /update there "
                       "(it quits halo and updates after it exits).")
-        lines.append(f"(halo update runs: {kind.get('reinstall_cmd') or 'unknown'})")
+        from halo_harness.update_detached import reinstall_cmd  # 3.6.0.39 S: the command that runs, not the pin
+        lines.append(f"(halo update runs: {reinstall_cmd()[0] or 'unknown'})")
     return "\n".join(lines)
 
 

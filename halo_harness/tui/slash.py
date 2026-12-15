@@ -829,7 +829,10 @@ def _update_worker(app) -> None:
     # explicit, deliberate ask, never the passive startup note just below
     # (which stays cache-first on purpose).
     avail = upd.latest_available(upd.default_channel(build), refresh=True)
-    kind = upd.install_kind()
+    # 3.6.0.39 S: the command that RUNS after Enter (the same function builds it then), not the install's own pin
+    # (on stable the installed tag's command was shown while the newest tag's ran; with the pin move, on main too)
+    from halo_harness.update_detached import reinstall_cmd
+    shown_cmd, _kind = reinstall_cmd()
     checkout = Path(build["checkout"]) if build.get("checkout") else None
     from halo_harness.update_cli import older_release  # 3.6.0.0 R13: versions, not commit counts on two lines
     older = older_release(build, avail, avail.get("channel") or upd.default_channel(build))
@@ -846,7 +849,7 @@ def _update_worker(app) -> None:
         available_line = f"{avail['commit']}{ref}"
     else:
         available_line = f"unknown ({avail.get('reason') or 'no reason given'})"
-    dialog = UpdateDialog(installed_line, available_line, lines, kind.get("reinstall_cmd"),
+    dialog = UpdateDialog(installed_line, available_line, lines, shown_cmd,
                            up_to_date=up_to_date, ordering=ordering, older=older)
     app.call_from_thread(app.push_screen, dialog, lambda result: _on_update_dialog_result(app, result))
 

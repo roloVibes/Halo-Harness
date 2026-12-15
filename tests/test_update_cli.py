@@ -1211,6 +1211,42 @@ def test_slash_update_moves_the_same_commit_pin_on_main(ctx: Ctx):
 
 
 @test
+def test_the_update_dialog_and_the_report_show_the_command_that_runs(ctx: Ctx):
+    """3.6.0.39 S: `/update`'s dialog and the `-p /update` report showed the install's own command, its pin, while the
+    command that ran was the moved one: on the stable channel the installed tag's and not the newest tag's, and with
+    the pin move on main too. Both show what update_detached.reinstall_cmd builds: the command that runs."""
+    from halo_harness import update_detached as UD
+    from halo_harness.commands import builtins as B
+    from halo_harness.tui import slash
+
+    class _App:  # what the worker asks of the app: the dialog is built off the UI thread and handed over
+        def __init__(self):
+            self.pushed: list = []
+
+        def call_from_thread(self, fn, *args):
+            return fn(*args)
+
+        def push_screen(self, dialog, callback=None):
+            self.pushed.append(dialog)
+
+    for label, rev, ends in (("main, a commit pin", _PIN, f" {_GIT}@master"),
+                             ("stable, a tag pin", _OLD, f" {_GIT}@{_NEW}")):
+        saved = _pinned(rev)
+        try:
+            runs = UD.reinstall_cmd()[0] or ""
+            ctx.check(f"{label}: what runs moves the pin, got {runs!r}", runs.endswith(ends) and rev not in runs)
+            app = _App()
+            slash._update_worker(app)
+            shown = app.pushed[0].command if app.pushed else None
+            ctx.check(f"{label}: the dialog shows the command that runs, got {shown!r}", shown == runs)
+            report = B._cmd_update("", None)
+            ctx.check(f"{label}: the -p report names the command that runs, got {report[-300:]!r}",
+                      f"(halo update runs: {runs})" in report and f"@{rev}" not in report)
+        finally:
+            _unpin(*saved)
+
+
+@test
 def test_only_a_tag_or_commit_pin_of_a_git_install_on_main_is_moved(ctx: Ctx):
     """3.6.0.39 S: what the move leaves alone -- the stable channel, --to, an install with no pin, a branch pin, a
     clone -- and what it moves besides a full commit: a short one, and a tag pin whose config says main."""
