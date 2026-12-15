@@ -681,12 +681,17 @@ class StatusBar(Static):
         mcp_shown = True
         or_balance_shown = bool(or_balance_str)
         throughput_shown = bool(throughput_str)
+        # 3.6.0.39: a notice that is shown takes part in the fit. It is the row's last segment and the row is one
+        # line high, so a row already full cut it off at the terminal's edge (the click hint, a reason, "loading").
+        # The segments that may go (throughput, MCP, the balance, the folder) give way to it for as long as it
+        # shows. The model's label never does: it is shortened only as far as the row without the notice asks.
+        notice_now = self.notice_shown()
         if width and self.cwd:
             def _overflow(loc: str, mcp_on: bool, bal_on: bool, tp_on: bool) -> int:
                 bits = [b for b in (ctx_str, cost_str, bal_on and or_balance_str, mode_str, effort_str,
                                      offline_str, remote_str, permission_str, needs_you_str, agents_str, bg_jobs_str,
                                      oldest_str, hang_str, mcp_on and mcp_str, tp_on and throughput_str,
-                                     gov_str, spinner_str, new_str) if b]
+                                     gov_str, spinner_str, new_str, notice_now) if b]
                 # Each segment below is rendered as "<text> " with a "│ "
                 # separator before it -- 3 extra columns per segment is
                 # that separator plus its own trailing space, a close-
@@ -726,6 +731,8 @@ class StatusBar(Static):
             if over > 0 and loc_str:
                 loc_str = ""
                 over = _overflow(loc_str, mcp_shown, or_balance_shown, throughput_shown)
+            if notice_now:
+                over -= len(notice_now) + 3
             if over > 0:
                 model_label = truncate_label_left(model_label, max(4, len(model_label) - over))
         if not mcp_shown:
@@ -811,10 +818,14 @@ class StatusBar(Static):
         if new_str:
             text.append("│ ", style="dim")
             text.append(f"{new_str} ", style="bold magenta")
-        _notice = self.notice_shown()
-        if _notice:
+        if notice_now:
             text.append("│ ", style="dim")
-            text.append(f"{_notice} ", style="bold cyan")
+            notice = Text(notice_now, style="bold cyan")
+            room = width - text.cell_len if width else 0
+            if 0 < room < notice.cell_len:
+                notice.truncate(room, overflow="ellipsis")  # what does not fit ends in "…", never at a bare edge
+            text.append_text(notice)
+            text.append(" ")
         if self.statusline_text:
             text.append("│ ", style="dim")
             # U5 scope D: a `statusLine` script's own ANSI colour codes
