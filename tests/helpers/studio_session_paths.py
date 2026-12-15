@@ -55,15 +55,43 @@ def _press(c, expr: str) -> bool:
 
 
 def paths(c, rig) -> dict:
+    """3.6.0.36's scene, then 3.6.0.39's (tests/helpers/studio_short_paths.py) on the same page: reveal.reveal and
+    reveal.target_in are stand-ins (nothing opens); `based` records each reveal with its `base`, `looks` each look."""
     from halo_harness import reveal
     from tests.helpers.studio_live_rig import Live
+    from tests.helpers.studio_short_paths import short_scene
     asked: list = []
-    saved = reveal.reveal
-    reveal.reveal = lambda path, **kw: asked.append(path) or ("" if Path(os.path.expanduser(path)).exists() else reveal.NOT_HERE)
+    based: list = []
+    looks: list = []
+
+    def target_in(text, base):
+        looks.append((text, base))
+        t = os.path.expanduser(text)
+        p = Path(t) if os.path.isabs(t) else (Path(base) / text if base else None)
+        return p if p is not None and p.exists() else None
+
+    def stand_in(path, **kw):
+        asked.append(path)
+        based.append((path, kw.get("base")))
+        p = Path(os.path.expanduser(path))
+        p = p if p.is_absolute() else (Path(kw["base"]) / path if kw.get("base") else None)
+        return "" if p is not None and p.exists() else reveal.NOT_HERE
+    saved, saved_in = reveal.reveal, getattr(reveal, "target_in", None)
+    reveal.reveal, reveal.target_in = stand_in, target_in
     try:
-        return {**_scene(c, rig, Live(rig), asked), "not_here": reveal.NOT_HERE}
+        lv = Live(rig)
+        out = {**_scene(c, rig, lv, asked), "not_here": reveal.NOT_HERE}
+        try:  # its own key: a fault here never hides what 3.6.0.36's checks saw
+            out["short"] = short_scene(c, rig, lv, based, looks)
+        except Exception as e:  # noqa: BLE001
+            out["short"] = {"error": f"{type(e).__name__}: {e}"[:600]}
+        return out
     finally:
         reveal.reveal = saved
+        if saved_in is None:
+            del reveal.target_in
+        else:
+            reveal.target_in = saved_in
 
 
 def _scene(c, rig, lv, asked: list) -> dict:

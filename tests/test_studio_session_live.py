@@ -28,6 +28,8 @@ mid-work) plus three extra agents and scripted feed frames
 11. (3.6.0.23 PV) the objective and the plan chip in the Feed's title bar, the Feed's head unmoved; the plan's list
     opens on a click (the one move), the fold kept across a reload.
 12. (3.6.0.36, point 4) a full path in a row is a control: a click asks Studio to open its folder (a stand-in here).
+13. (3.6.0.39) a short name (`out/report.md`) becomes a control only when a rest of the pointer found it in the
+    session's own folder; a reply's code block carries its paths; the Prompt panel opens files too.
 Run: python -m tests.test_studio_session_live
 """
 from __future__ import annotations
@@ -452,6 +454,94 @@ def test_a_full_path_in_a_row_opens_its_folder_on_a_click(ctx: Ctx):
     src = (REPO / "halo_harness" / "studio" / "ui" / "src" / "routes" / "session" / "PathText.tsx").read_text(encoding="utf-8")
     ctx.check("a row of another machine's harness (a peer) gets no control: only a local harness's rows are read",
               "h?.local ? pathOs(h.os) : null" in src)
+
+
+def _short(ctx: Ctx) -> dict:
+    """3.6.0.39's part of the `paths` run (tests/helpers/studio_short_paths.py), after 3.6.0.36's on the same page."""
+    r, got = _driver("paths")
+    _ran(ctx, r, got)
+    s = got.get("short") or {}
+    ctx.check(f"the 3.6.0.39 scene ran to its end, got {s.get('error')!r}", "error" not in s and bool(s))
+    ctx.check(f"the rig's session has a registry row whose folder is the project, got {s.get('cwd')!r} "
+              f"{s.get('proj')!r}",
+              bool(s.get("cwd")) and s.get("cwd") == s.get("proj"))
+    return s
+
+
+@test
+def test_a_short_name_becomes_a_control_only_when_it_is_a_file(ctx: Ctx):
+    """3.6.0.39 (the owner: "I want to click on files in the chat of halo harness and then it open a browser to where
+    that file is"): a short name in a Feed row is plain text until a rest of the pointer finds it in the session's
+    own folder; drawing and streaming ask nothing; a click shows it from that folder; a double click once; a drag
+    nothing."""
+    s = _short(ctx)
+    cwd, name = s.get("cwd"), "out/report.md"
+    ctx.check(f"drawn and grown over 50 stream frames (pointer away): no look, no reveal, no control, "
+              f"got {s.get('drawn')}",
+              s.get("drawn") == {"looks": [], "reveals": [], "controls": 0} and s.get("streamed_whole") is True)
+    ctx.check(f"a short name not found yet is a plain span (no class, no role, no tab stop), "
+              f"got {s.get('plain_html')!r}",
+              s.get("plain_html") == "<span>gone.md</span>")
+    ctx.check(f"a rest on a file that is there: one look with the session's folder, then a control, "
+              f"got {s.get('rest_looks')} "
+              f"{s.get('rest_control')} (reached: {s.get('rest_reached')})",
+              s.get("rest_looks") == [[name, cwd]] and s.get("rest_control") is True)
+    ctx.check(f"a rest on a name that is not there: one look, and it stays plain, got {s.get('gone_looks')} "
+              f"{s.get('gone_plain')}",
+              s.get("gone_looks") == [["gone.md", cwd]] and s.get("gone_plain") == [True, False])
+    ctx.check(f"a click shows it with the session's folder as base and does not choose the row, got {s.get('click')} "
+              f"{s.get('row_chosen')!r} (reached: {s.get('click_reached')})",
+              s.get("click") == [[name, cwd]] and not s.get("row_chosen"))
+    ctx.check(f"a double click opens one window, got {s.get('double')}", s.get("double") == [[name, cwd]])
+    ctx.check(f"a drag over it opens nothing, got {s.get('drag')} (selected {s.get('drag_selected')!r})",
+              s.get("drag") == [])
+    ctx.check("the row's text is what was said, character for character, before and after",
+              bool(s.get("said")) and s.get("text_before") == s.get("said") and s.get("text_after") == s.get("said"))
+
+
+@test
+def test_a_fenced_block_in_a_reply_carries_its_paths(ctx: Ctx):
+    """3.6.0.39: the paths in a text reply's code block are controls too (they were plain there, unlike OUT, THINK and
+    TALK); the block's code reads as written."""
+    s = _short(ctx)
+    fence = s.get("fence") or []
+    full = fence[0] if fence else ""
+    ctx.check(f"the block's full path and its short name (found already) are controls, got {fence}",
+              len(fence) == 2 and full.endswith("report.md") and fence[1] == "out/report.md")
+    ctx.check(f"the block's code is as written, got {s.get('fence_code')!r}",
+              str(s.get("fence_code")).strip() == f"{full}\nout/report.md")
+    ctx.check(f"a click on the block's full path shows it (no session folder needed), got {s.get('fence_click')}",
+              s.get("fence_click") == [[full, None]])
+
+
+@test
+def test_the_prompt_panel_opens_files_too(ctx: Ctx):
+    """3.6.0.39: the Prompt panel (the chat) carries the same controls: a reply's full path (a click once, a double
+    click once, a drag nothing), its short name on a rest, a `!echo`'s output and its tool row's target."""
+    s = _short(ctx)
+    p = s.get("prompt") or {}
+    cwd, name = s.get("cwd"), "out/report.md"
+    full = (s.get("fence") or [""])[0]
+    ctx.check(f"the Prompt panel's part ran to its end, got {p.get('error')!r} {p.get('row_html')!r} "
+              f"{p.get('feed_paths')}", "error" not in p and bool(p))
+    ctx.check(f"a reply's full path is a control; drawing it asked nothing, got {p.get('drawn')} "
+              f"{p.get('drawn_asked')}",
+              p.get("drawn") is True and p.get("drawn_asked") == [[], []])
+    ctx.check(f"its short name is plain until a rest, got {p.get('short_plain')}",
+              p.get("short_plain") == [True, False])
+    ctx.check(f"a click on the full path shows it once, got {p.get('full_click')} (all: {p})",
+              p.get("full_click") == [[full, None]])
+    ctx.check(f"a double click once, got {p.get('full_double')}", p.get("full_double") == [[full, None]])
+    ctx.check(f"a drag nothing, got {p.get('full_drag')}", p.get("full_drag") == [])
+    ctx.check(f"a rest finds the short name in the session's folder, got {p.get('rest_looks')} {p.get('rest_control')}",
+              p.get("rest_looks") == [[name, cwd]] and p.get("rest_control") is True)
+    ctx.check(f"a click shows it from that folder, got {p.get('short_click')}", p.get("short_click") == [[name, cwd]])
+    ctx.check("the reply's text is unchanged", p.get("text_same") is True)
+    ctx.check(f"a slash command's output carries it, got {p.get('slash_control')} {p.get('slash_click')}",
+              p.get("slash_control") is True and p.get("slash_click") == [[name, cwd]])
+    ctx.check(f"the tool row (its target or its result) carries it, got {p.get('tool_control')} {p.get('tool_click')} "
+              f"{p.get('tool_text')!r} (tool rows: {p.get('tools_seen')})",
+              p.get("tool_control") is True and p.get("tool_click") == [[name, cwd]])
 
 
 if __name__ == "__main__":

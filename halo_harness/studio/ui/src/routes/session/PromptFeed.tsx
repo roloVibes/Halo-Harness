@@ -7,14 +7,18 @@
 // already keeps (shared/liveFeed.ts, the session's main agent) plus the turns and outputs of promptStore.ts.
 // 3.6.0.11: a prompt typed before Studio attached (the backlog's `asked` line of main) is a turn too (promptRows.ts).
 // 3.6.0.37 P12b: a prompt's row carries "Rewind to here" (RewindAsk.tsx) when the session says it can rewind.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+// 3.6.0.39: a file named in a reply (its code blocks too), a tool's target or result, a slash command's output, a note
+// or your own turn is a control that shows it in the file manager (PathText.tsx), as in the Feed; ask cards are not.
+// Each row is memo'd, so a text frame draws again only the line it changed.
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useBorn } from "../../lib/motion/born";
 import { CopyButton, Empty } from "../../lib/ui";
 import { replySource } from "../../lib/copyText";
 import { short } from "../orchestra/format";
 import { keyOf } from "../fleet/store";
 import { useLive, type LiveLine } from "../shared/liveFeed";
-import { LADDER, STATE_WORDS, usePrompt, type Receipt } from "./promptStore";
+import { LADDER, STATE_WORDS, usePrompt, type Out, type Receipt, type Turn } from "./promptStore";
+import { PathText } from "./PathText";
 import { feedRows } from "./promptRows";
 import { answer, stopBang } from "./promptSend";
 import { askLabel, BANG_STOP, BANG_STOP_TITLE, isBang, STEERING } from "./promptWords";
@@ -89,13 +93,13 @@ function Ask({ sid, l }: { sid: string; l: LiveLine }) {
   );
 }
 
-function LiveBody({ sid, l }: { sid: string; l: LiveLine }) {
+const LiveBody = memo(function LiveBody({ sid, l }: { sid: string; l: LiveLine }) {
   if (l.kind === "ask") return <Ask sid={sid} l={l} />;
   if (l.kind === "tool") {
     const row = (
       <div className="spp-tool mono" data-testid="prompt-tool" data-error={l.error || undefined} data-running={!l.ended || undefined}>
-        <span className="spp-dot">⏺</span> {l.tool}{l.target ? ` ${short(l.target, 70)}` : ""}
-        {l.result !== undefined && <span className="muted"> {l.error ? "✕" : "→"} {short(l.result, 110)}</span>}
+        <span className="spp-dot">⏺</span> {l.tool}{l.target ? <>{" "}<PathText text={short(l.target, 70)} k={l.key} whole={l.target} /></> : ""}
+        {l.result !== undefined && <span className="muted"> {l.error ? "✕" : "→"} <PathText text={short(l.result, 110)} k={l.key} /></span>}
         {l.policy && <div className="spp-policy" data-testid="prompt-tool-policy">{l.policy}</div>}
       </div>
     );
@@ -109,23 +113,59 @@ function LiveBody({ sid, l }: { sid: string; l: LiveLine }) {
       </div>
     );
   }
-  if (l.kind === "you") return <div className="spp-steer" data-testid="prompt-steer-row"><span className="mono muted">↳ steer: </span>{short(l.text, 300)}</div>;
+  if (l.kind === "you") return <div className="spp-steer" data-testid="prompt-steer-row"><span className="mono muted">↳ steer: </span><PathText text={short(l.text, 300)} k={l.key} /></div>;
   if (l.kind === "state" || l.kind === "error") return <div className="spp-state mono" data-state={l.state || (l.kind === "error" ? "failed" : "")}>{short(l.text, 200)}</div>;
   return <Reply l={l} />;
-}
+});
 
 /** 3.6.0.6 C: a reply, its code blocks each with a Copy, and its own Copy on the line under it (room from the first draw). */
-function Reply({ l }: { l: LiveLine }) {
+const Reply = memo(function Reply({ l }: { l: LiveLine }) {
   const box = useRef<HTMLDivElement>(null);
   return (
     <div ref={box}>
-      <ReplyText text={l.text} className="spp-text" testid="prompt-text" />
+      <ReplyText text={l.text} className="spp-text" testid="prompt-text" k={l.key} />
       <div className="spp-reply-foot">
         <CopyButton testid="copy-reply" text={() => replySource(l)} of={() => box.current?.querySelector("[data-reply]")} title={REPLY_TITLE} />
       </div>
     </div>
   );
-}
+});
+
+type TurnProps = { t: Turn; r?: Receipt; sid: string; k: string; rewind: boolean; last: number };
+// a turn heard before Studio attached is made again on every frame (promptRows.ts asTurn): the same turn by its fields
+const sameTurn = (a: Turn, b: Turn) => (Object.keys(a) as (keyof Turn)[]).every((f) => a[f] === b[f]) && Object.keys(a).length === Object.keys(b).length;
+
+const TurnRow = memo(function TurnRow({ t, r, sid, k, rewind, last }: TurnProps) {
+  return (
+    <div className="spp-row spp-you" data-testid="prompt-turn" data-ts={t.ts} data-via={t.via || undefined} data-receipt={t.receipt || undefined}
+         data-steer={t.steer || undefined}
+         data-receipt-state={r?.state || undefined}>
+      <span className="spp-you-mark mono">›</span>
+      <span className="spp-you-text"><PathText text={t.text} k={k} /></span>
+      {rewind && !t.steer && t.seq !== undefined && <RewindLink sid={sid} seq={t.seq} from={t.ts} to={last} />}
+      {t.receipt && <Marks r={r} />}
+      {t.steer && <div className="spp-steering mono muted" data-testid="prompt-steering">{STEERING}</div>}
+    </div>
+  );
+}, (a, b) => a.r === b.r && a.sid === b.sid && a.k === b.k && a.rewind === b.rewind && a.last === b.last && sameTurn(a.t, b.t));
+
+const OutRow = memo(function OutRow({ o, k }: { o: Out; k: string }) {
+  if (o.note) return <div className="spp-row spp-note mono muted" data-testid="prompt-note"><PathText text={o.lines.join("\n")} k={k} /></div>;
+  return (
+    <div className="spp-row spp-out" data-testid="prompt-slash-out" data-error={o.error || undefined}>
+      <div className="spp-out-cmd mono">{o.line}</div>
+      <pre className="spp-out-lines mono" data-testid="prompt-slash-lines"><PathText text={o.lines.join("\n")} k={k} /></pre>
+    </div>
+  );
+});
+
+const LineRow = memo(function LineRow({ sid, l }: { sid: string; l: LiveLine }) {
+  return (
+    <div className="spp-row" data-kind={l.kind} data-testid="prompt-line" data-n={l.n} data-ts={l.ts}>
+      <LiveBody sid={sid} l={l} />
+    </div>
+  );
+});
 
 export function PromptFeed({ sid, hid, rewind = false }: { sid: string; hid: string; rewind?: boolean }) {
   const key = keyOf(hid, sid, "main");
@@ -146,28 +186,9 @@ export function PromptFeed({ sid, hid, rewind = false }: { sid: string; hid: str
   return (
     <div className="spp-feed" ref={box} data-testid="prompt-feed">
       {rows.map((r) =>
-        r.turn ? (
-          <div key={"t" + r.turn.n} className="spp-row spp-you" data-testid="prompt-turn" data-ts={r.ts} data-via={r.turn.via || undefined} data-receipt={r.turn.receipt || undefined}
-               data-steer={r.turn.steer || undefined}
-               data-receipt-state={receipts[r.turn.receipt]?.state || undefined}>
-            <span className="spp-you-mark mono">›</span>
-            <span className="spp-you-text">{r.turn.text}</span>
-            {rewind && !r.turn.steer && r.turn.seq !== undefined && <RewindLink sid={sid} seq={r.turn.seq} from={r.ts} to={last} />}
-            {r.turn.receipt && <Marks r={receipts[r.turn.receipt]} />}
-            {r.turn.steer && <div className="spp-steering mono muted" data-testid="prompt-steering">{STEERING}</div>}
-          </div>
-        ) : r.out?.note ? (
-          <div key={"o" + r.out.n} className="spp-row spp-note mono muted" data-testid="prompt-note">{r.out.lines.join("\n")}</div>
-        ) : r.out ? (
-          <div key={"o" + r.out.n} className="spp-row spp-out" data-testid="prompt-slash-out" data-error={r.out.error || undefined}>
-            <div className="spp-out-cmd mono">{r.out.line}</div>
-            <pre className="spp-out-lines mono" data-testid="prompt-slash-lines">{r.out.lines.join("\n")}</pre>
-          </div>
-        ) : (
-          <div key={"l" + r.line!.n} className="spp-row" data-kind={r.line!.kind} data-testid="prompt-line" data-n={r.line!.n} data-ts={r.ts}>
-            <LiveBody sid={sid} l={r.line!} />
-          </div>
-        ),
+        r.turn ? <TurnRow key={"t" + r.turn.n} t={r.turn} r={receipts[r.turn.receipt]} sid={sid} k={key} rewind={rewind} last={last} />
+        : r.out ? <OutRow key={"o" + r.out.n} o={r.out} k={key} />
+        : <LineRow key={"l" + r.line!.n} sid={sid} l={r.line!} />,
       )}
     </div>
   );

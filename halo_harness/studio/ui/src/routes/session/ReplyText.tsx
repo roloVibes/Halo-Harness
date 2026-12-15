@@ -11,7 +11,7 @@ import { PathText } from "./PathText";
 export const REPLY_TITLE = "Copy: this reply as the agent wrote it, onto the clipboard (nothing is written anywhere else)";
 const CODE_TITLE = "Copy: this block's code only, its indentation kept, onto the clipboard (nothing is written anywhere else)";
 
-function Block({ s }: { s: Code }) {
+function Block({ s, k }: { s: Code; k?: string }) {
   const body = useRef<HTMLDivElement>(null);
   return (
     <div className="reply-code" data-testid="reply-code">
@@ -19,7 +19,7 @@ function Block({ s }: { s: Code }) {
         <span>{s.open}</span>
         <CopyButton testid="copy-code" text={() => s.body} of={() => body.current} title={CODE_TITLE} />
       </div>
-      <div className="reply-code-body" ref={body}>{s.body}</div>
+      <div className="reply-code-body" ref={body}>{k ? <PathText text={s.body} k={k} /> : s.body}</div>
       {s.close && <div className="reply-fence">{s.close}</div>}
     </div>
   );
@@ -31,8 +31,9 @@ function edge(t: string, before: boolean, after: boolean): string {
   return after ? s.replace(/\r?\n$/, "") : s;
 }
 
-/** 3.6.0.36: `k` (the Session Feed's row key) makes each full path of the prose, inline code included, a control that
- *  opens its folder (PathText.tsx); the Prompt panel's feed passes none. */
+/** 3.6.0.36: `k` (the row key) makes each path of the prose, inline code included, a control that opens its folder
+ *  (PathText.tsx); 3.6.0.39: a code block's paths too (its Copy still copies the block's code as written), and the
+ *  Prompt panel's feed passes its row key as the Feed does. */
 type Props = { text: string; className: string; testid: string; kind?: string; typing?: boolean; k?: string };
 
 export function ReplyText({ text, className, testid, kind, typing, k }: Props) {
@@ -40,7 +41,7 @@ export function ReplyText({ text, className, testid, kind, typing, k }: Props) {
   const prose = (t: string, i: number) => (k ? <PathText key={i} text={t} k={k} /> : t);
   return (
     <div className={className} data-testid={testid} data-kind={kind} data-typing={typing || undefined} data-reply="">
-      {segs.map((s, i) => (s.code ? <Block key={i} s={s} /> : prose(edge(s.text, i > 0, i < segs.length - 1), i)))}
+      {segs.map((s, i) => (s.code ? <Block key={i} s={s} k={k} /> : prose(edge(s.text, i > 0, i < segs.length - 1), i)))}
     </div>
   );
 }
