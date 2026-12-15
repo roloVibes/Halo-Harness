@@ -336,7 +336,8 @@ options:
 `halo update --check` prints installed vs. available, up to 15 commits
 between them, and the exact reinstall command this box would run, then
 exits 0 (up to date), 10 (an update is available), or 1 (couldn't tell --
-offline, no git, rate-limited). Without `--check` (3.2.2.0), it first stops
+offline, no git, rate-limited); with `--to` (3.6.0.39), 10 when the target is
+another build than the installed one. Without `--check` (3.2.2.0), it first stops
 every other process of this install still running, in order: the ones
 halo registered (`~/.halo/run/children.json`: a detached Studio, `--bg`
 runs, schedule fires; the Studio in `~/.halo/studio.json`; the supervisor;

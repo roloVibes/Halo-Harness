@@ -10,6 +10,41 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.39 (2026-12-15)
+
+Every place is the file and line as of tag `v3.6.0.38`. Each line below is unchanged in
+[CHANGELOG.md](../CHANGELOG.md); the correction is added under its paragraph.
+
+- **`CHANGELOG.md:17`** (3.6.0.38)
+  - Was, and stays: "Going back: `halo update --to v3.6.0.37` goes back."
+  - Added: "Correction (2026-12-15, in 3.6.0.39): from 3.6.0.38 that command installs nothing while Halo takes
+    3.6.0.38 for the newest release: it says "already up to date". The going back was shown with `update.check` false
+    in a home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.38."
+  - The evidence: on the released 3.6.0.38, installed from the public repository with the update check on,
+    `halo update --to v3.6.0.37` said "already up to date -- 8a07ef3 is the newest on stable (v3.6.0.38)", exited 0
+    and left 3.6.0.38 installed. Run 2026-12-15 on Linux, in a scratch install and on a second machine's own install.
+    The command compared the installed commit with the newest on offer and returned before `--to` was read; that
+    code stood in every release since 2.0.2. With `update.check` false and no stored answer Halo does not know the
+    newest release, and there `--to` went on: this is how the going back had been shown.
+  - Corrected 2026-12-15, in 3.6.0.39, with the command itself.
+- **`CHANGELOG.md:213`** (3.6.0.37)
+  - Was, and stays: "Going back: `halo update --to v3.6.0.36` goes back."
+  - Added: "Correction (2026-12-15, in 3.6.0.39): from 3.6.0.37 that command installed nothing while Halo took
+    3.6.0.37 for the newest release: it said "already up to date". The going back was shown with `update.check` false
+    in a home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.37."
+  - The evidence: the same code is in 3.6.0.37 (read, not run there as the newest release: 3.6.0.38 had followed
+    it), and its going back had been shown with `update.check` false in a home that had never looked. With 3.6.0.38
+    the newest and the check on, `halo update --to v3.6.0.36` did go back from the released 3.6.0.37 (run 2026-12-15).
+  - Corrected 2026-12-15, in 3.6.0.39.
+- **`CHANGELOG.md:400-401`** (3.6.0.36)
+  - Was, and stays: "3.6.0.35 reads everything it writes, so `halo update --to v3.6.0.35` goes back."
+  - Added: "Correction (2026-12-15, in 3.6.0.39): from 3.6.0.36 that command installed nothing while Halo took
+    3.6.0.36 for the newest release: it said "already up to date". The going back was shown with `update.check` false
+    in a home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.36."
+  - The evidence: the same code is in 3.6.0.36 (read, not run there as the newest release), and its going back
+    had been shown with `update.check` false in a home that had never looked.
+  - Corrected 2026-12-15, in 3.6.0.39.
+
 ## Corrected in 3.6.0.37 (2026-12-08)
 
 Every place is the file and line as of tag `v3.6.0.36`.

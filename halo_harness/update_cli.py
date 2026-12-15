@@ -75,7 +75,7 @@ def _to_refusal(to: str, kind: dict, cmd: Optional[str], build: dict) -> Optiona
     else:
         why = f"it runs from a plain source directory ({spec}) with no git metadata"
         do = "replace the directory"
-    return f"halo update: --to {to} cannot move this install: {why}. Nothing was changed; {do}."
+    return f"halo update: --to {to} cannot move this install: {why}. Nothing was stopped or installed; {do}."
 
 
 def _print_report(build: dict, avail: dict, lines: list, count, cmd: Optional[str], *,

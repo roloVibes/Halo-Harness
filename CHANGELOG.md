@@ -8,6 +8,113 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.39] - unreleased
+
+One fault put right: `halo update --to <tag>` installed nothing on the newest release. The way back that the notes of
+3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not go back from each of them while it was the newest. No new capability.
+
+Going back: `halo update --to v3.6.0.38` goes back from this version, on an install made by the installers or with
+uv, pipx or pip from git. This version writes no new file, key or record kind and changes no stored value.
+
+After going back, what differs: the fault is in 3.6.0.38 and in every version before it, back to 2.0.2. There
+`halo update --to <tag>` installs nothing while Halo takes the installed version for the newest release: it says
+"already up to date" and exits 0. Halo takes it so from its look at the repository (on by default) or, with
+`update.check` false, from the last answer it stored. So from 3.6.0.38 or an earlier version:
+
+- while a later release is the newest and the look is on, `halo update --to <tag>` goes back (shown from 3.6.0.37
+  while 3.6.0.38 was the newest);
+- with the look off, delete `update-check.json` in the Halo home (`~/.halo/`) first: with no stored answer Halo does
+  not know the newest release, and `--to` goes on (shown from 3.6.0.38). That update still reads the release's
+  checksums and its lock from the repository.
+
+### Fixed
+
+- **`halo update --to <tag>` goes back from the newest release.** On an install that was the newest release (on the
+  main channel: the head of its branch), `halo update --to` said "already up to date -- <commit> is the newest on
+  stable" and exited 0, whatever `--to` named: the installed commit was compared with the one on offer, and `--to`
+  was not read. It stood so since 2.0.2. The going back in the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 had each
+  been shown with `update.check` false in a home that had never looked, where Halo does not know the newest release
+  and `--to` goes on. With the look on, as it is by default, it did not go back. Now, with `--to`, "already up to
+  date" is said only when the target names what is installed: the tag or branch on offer, or the installed commit (7
+  to 40 hex digits). Any other target is installed as when the commits differ: for a release tag (`v3.6.0.38`) the
+  release's checksums are read first, Halo's other programs of this install are stopped, and the updater checks that
+  the target's version answers (for a commit: that commit) and puts the old install back when it does not. A branch
+  name gets no such check.
+- **`halo update --check --to <tag>` names the command to type and exits 10.** It ended `to apply: halo update`,
+  which installs the newest release and not the target; it ends `to apply: halo update --to <tag>` now. On the
+  newest release it exited 0, "up to date", under that line; it exits 10 when the target is another build than the
+  installed one. When the newest release is not known it exits 1 as before, and now prints the line too.
+- **`--to` on an install it cannot aim says so and installs nothing.** `--to` aims an install from git (uv, pipx,
+  pip) and a clone the installers left on a tag. A clone on a branch is moved with `git pull` whatever `--to` names,
+  an install from an archive or a folder installs the same source again, and a plain source directory has no
+  command. By the code of 3.6.0.38, not run there: where `--to` went on, a release tag stopped Halo's other
+  programs, failed the version check and had the old install put back, and a branch name, which gets no check, said
+  done having moved nothing. Now one line says why, before anything is stopped or installed, and the exit code is
+  1: `halo update: --to v3.6.0.38 cannot move this install: it is a clone on a branch (<folder>), which
+  `halo update` moves with `git pull`. Nothing was stopped or installed; in that clone, check out v3.6.0.38
+  yourself and install from it again.` `--to <the clone's own branch>` still pulls.
+
+What does not change: a plain `halo update`; `--to` where it already went on (an install that is not the newest, or
+a newest release that is not known); `--channel`, `--force`, `--keep-running`, `--no-verify`; `/update`; the command
+each kind of install runs.
+
+### Docs
+
+- **The released notes are not rewritten.** Under the "Going back" paragraph of 3.6.0.36, 3.6.0.37 and 3.6.0.38 a
+  line that starts `Correction (2026-12-15, in 3.6.0.39):` is added; [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has
+  the entry. The copies of those notes inside the three releases (`halo whatsnew` there) keep the old words.
+- `docs/HANDBOOK.md`, `docs/COMMANDS-health.md` and `docs/INSTALL.md` say what `--to` moves, what it refuses and what
+  `--check --to` exits with; `docs/KNOWN-LIMITS.md` has the limits below.
+
+### Known limits
+
+- 3.6.0.38 and earlier keep the fault: a correction reaches only the versions that carry it.
+- `--to` does not move a clone on a branch, an install from an archive or a folder, or a plain source directory (it
+  says so now). In a clone, check out the tag yourself and install from it again, with its `requirements.lock`.
+- Only a release tag (`v` and digits) gets the checksums read and the version check, and only a commit of 7 to 40
+  hex digits gets a commit check. A branch name, or a tag written another way (`3.6.0.38` without its `v`), is
+  installed with no check of what answers.
+- A target that does not exist (read in the code, not run): a `v` tag is refused before anything is stopped, in
+  words that blame the network ("offline or rate-limited"); another name stops Halo's other programs before its
+  install fails.
+- Going back stops Studio, background runs and the other sessions of this install first, as every update does.
+- Found while this was checked, old, and not put right here: after a failed update that Halo put back, a uv install
+  from git is left pinned to its commit. Halo then takes it for the main channel, and every later plain
+  `halo update` installs that same commit again, fails its check and is put back. Shown on 3.6.0.37; the code of
+  that path is the same in 3.6.0.38 and in this version. `halo update --to <tag>` and `halo update --channel stable`
+  each got out of it.
+
+What was run for real, by the builder and not by a person using Halo: on one Linux box (WSL), with uv, each run in a
+scratch folder with its own home and tool folder.
+
+- The fault, on the released 3.6.0.38 installed from the public repository, the look on:
+  `halo update --to v3.6.0.37` said "already up to date -- 8a07ef3 is the newest on stable (v3.6.0.38)", exited 0
+  and left 3.6.0.38 installed; `halo update --check --to v3.6.0.37` ended `to apply: halo update` and exited 0. A
+  second Linux machine's own install of 3.6.0.38 gave the same answer. With `update.check` false and the stored
+  answer still there it said the same, "from the cache"; with the stored answer deleted it installed 3.6.0.37.
+- From a version that is not the newest: the released 3.6.0.37, the look on, 3.6.0.38 the newest:
+  `halo update --to v3.6.0.36` installed 3.6.0.36.
+- The corrected code, before its release: installed from a local copy of the repository under a tag that exists
+  only there, and told through its stored answer, with `update.check` false, that it is the newest release (the
+  public repository cannot say that before this release). `--check --to v3.6.0.38` ended `to apply: halo update --to
+  v3.6.0.38` and exited 10; `--to <its own tag>` said "already up to date"; `--to v3.6.0.38` installed 3.6.0.38;
+  from the corrected code again, `--to v3.6.0.37` installed 3.6.0.37; each with its target's lock, its checksums
+  read from the public release. The released 3.6.0.38 under the same arrangement said "already up to date" and
+  stayed. A clone left on a tag (the installers' kind, made by hand) went back to 3.6.0.38 the same way. A clone on
+  a branch got the one line and exit 1, with and without `--check`, and stayed as it was.
+- The update command's own test module: 41 of 41 pass with the correction. Six are new and fail on 3.6.0.38's
+  code, as does the one older test that had pinned exit 0 for `--check --to`.
+
+What was not run:
+
+- Windows and macOS: none of the above. On Windows the install is handed to an updater in its own window; this
+  version does not change that path's code, and going back was not run there on any version.
+- pipx and pip installs. An install from an archive or a folder and a plain source directory: their refusal is held
+  by the test module with stand-ins, not by a real install. The installers themselves: the clone was made by hand.
+- The corrected code with the look on and a live answer that names it the newest release: that needs this release
+  to exist.
+- No person has used the changed command.
+
 ## [3.6.0.38] - 2026-12-14
 
 Seven points from using Halo as an MCP server for local models: thinking `off` on a local model now reaches the
@@ -19,6 +126,9 @@ writes are values of things 3.6.0.37 already reads: `ollama.steward.model` and `
 from Make Steward; `body_flags.think: false` on the traffic line of a one-shot or compaction call (3.6.0.37 writes the
 same on a turn's line); the new words of an empty answer in a row of the Steward's chat log (the same keys). One thing
 you can write by hand is new: `"hand_out": false` on an `ollama.hosts` entry. 3.6.0.37 reads it as no mark.
+  Correction (2026-12-15, in 3.6.0.39): from 3.6.0.38 that command installs nothing while Halo takes 3.6.0.38 for
+  the newest release: it says "already up to date". The going back was shown with `update.check` false in a
+  home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.38.
 
 After going back, what differs: a host without a key and with a local address that `"hand_out": false` kept out takes
 hand-outs again, with no word about it (a host with a key stays out, as every keyed host not marked `true` does there;
@@ -224,6 +334,9 @@ writes to `<project>/.claude/settings.local.json` (a key 3.6.0.36 obeys); the se
 only when you set one (read by nothing there). Read in 3.6.0.36's code, not run: Halo's lines as text in a helper's
 hand-back; new step values of a `rewind` node (printed as text); a `map_step` frame with state `waiting` (drawn as
 "next"). In the browser only: Run it's last "Wait for me before:" pick.
+  Correction (2026-12-15, in 3.6.0.39): from 3.6.0.37 that command installed nothing while Halo took 3.6.0.37 for
+  the newest release: it said "already up to date". The going back was shown with `update.check` false in a
+  home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.37.
 
 After going back, what differs: in Studio's Feed backlog of a session that ran on 3.6.0.37 a failed call's row starts
 with its `[error class: ...]` line; a held run is not possible (`--hold-before` is an unknown argument; a 3.6.0.37
@@ -400,6 +513,9 @@ What was not run:
 Eleven points from the owner's own use of 3.6.0.35. Nothing new is stored by this version: 3.6.0.35 reads everything
 it writes, so `halo update --to v3.6.0.35` goes back. Studio's two new view choices (Full output, Timeline) are kept
 in the browser only.
+  Correction (2026-12-15, in 3.6.0.39): from 3.6.0.36 that command installed nothing while Halo took 3.6.0.36 for
+  the newest release: it said "already up to date". The going back was shown with `update.check` false in a
+  home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.36.
 
 ### Changed
 

@@ -198,6 +198,13 @@ On the stable channel a plain `halo update` moves a `git+https` install pinned
 at a tag to the newest tag. After it installs a newer version its last lines are that version's summary;
 `halo whatsnew` (or `/whatsnew`) shows what it changed, from the changelog the package ships (3.3.16.2).
 
+**Going back to an older release:** `halo update --to v<version>` installs that release (its checksums are read
+first, Halo's other programs of this install are stopped, and the version that answers is checked). It aims an
+install from git (uv, pipx, pip) and a clone the installer left on a tag; on a clone on a branch, an install from an
+archive or a folder, or a plain source directory it says so and installs nothing (3.6.0.39). On 3.6.0.38 and earlier
+it installs nothing while Halo takes the installed version for the newest release:
+[KNOWN-LIMITS.md](KNOWN-LIMITS.md#installing-and-systems) has the ways round it.
+
 **If `halo update` stops at `invalid peer certificate: UnknownIssuer`** (an install older than 3.3.16.0):
 uv checks TLS against its own bundled roots, not the system store, so a network that re-signs
 traffic, or a CA that only the system store has, fails the check, and the old updater could not

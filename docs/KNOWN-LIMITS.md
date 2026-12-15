@@ -205,6 +205,22 @@ yourself.
 - **On Windows the installer can clear two settings of your PowerShell session.** When its install of Halo fails, it
   tries once more with the system's certificate store and afterwards removes `UV_SYSTEM_CERTS` and `UV_NATIVE_TLS`
   from the session, also when you had set them yourself. Set them again if you use them.
+- **On 3.6.0.38 and earlier, `halo update --to <tag>` installs nothing while Halo takes the installed version for
+  the newest release.** It says "already up to date" and exits 0. Halo takes it so from its look at the
+  repository or, with `update.check` false, from the last answer it stored. 3.6.0.39 and later go back. On an
+  earlier version: while a later release is the newest and the look is on, `--to` goes back; with the look off,
+  delete `update-check.json` in the Halo home (`~/.halo/`) first. Shown on Linux with uv; not run on Windows or
+  macOS, nor with pipx or pip.
+- **`--to` does not move every install.** It aims an install from git (uv, pipx, pip) and a clone the installers
+  left on a tag. On a clone on a branch, an install from an archive or a folder, or a plain source directory,
+  3.6.0.39 prints one line, exits 1 and installs nothing; in a clone, check out the tag yourself and install
+  from it again, with its `requirements.lock`. Only a release tag (`v` and digits) gets the checksums read and
+  the version check; a commit gets a commit check; a branch name gets no check of what answers.
+- **After a failed update that Halo put back, a plain `halo update` can fail every time.** The put-back pins a uv
+  install from git to its commit. Halo then takes the install for the main channel, and each plain `halo update`
+  installs that same commit again, fails its check and is put back. `halo update --to <tag>` or
+  `halo update --channel stable` gets out. Shown on Linux with uv on 3.6.0.37; the same code is in 3.6.0.38 and
+  3.6.0.39. pipx and pip installs take the same path in the code and were not run.
 - **Closing was checked on Windows, on graceful ends only.** A hard kill of Halo, or of the bridge, in a real run has
   not been checked, and "what Halo started" in that check is Halo's own list. After a crash, `halo ps` lists what
   Halo recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.

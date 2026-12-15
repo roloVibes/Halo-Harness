@@ -824,7 +824,7 @@ def test_to_on_an_install_it_cannot_aim_is_refused_before_anything_is_stopped(ct
                     ctx.check(f"{label}, offer {offered}, {argv}: one line says why, exit 1, got {code} {out!r} {err!r}",
                               code == 1 and err.strip().count("\n") == 0 and words in err
                               and f"halo update: --to {argv[-1]} cannot move this install" in err
-                              and "Nothing was changed" in err)
+                              and "Nothing was stopped or installed" in err)
                     ctx.check(f"{label}, offer {offered}, {argv}: nothing handed to the updater, nothing stopped, "
                               f"no 'done', no 'up to date', no command to type, got {out!r}",
                               len(PLANS) == before and orig["stopped"] == [] and "done" not in out
