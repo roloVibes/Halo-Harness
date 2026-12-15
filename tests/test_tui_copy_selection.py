@@ -526,15 +526,27 @@ def test_a_click_on_a_full_path_anywhere_in_the_transcript_shows_it_in_the_file_
                     ctx.check(f"the long path is drawn over two rows ({first} .. {cells['a path wrapped over rows']})",
                               cells["a path wrapped over rows"][1] > first[1])
                 notices = _capture(app)
-                opened: list = []  # Textual's Markdown makes "report.md" a web link ("http://report.md"): never opened
-                app.open_url = lambda url, **kw: opened.append(url)
-                for name, (_w, _col, _line, want) in places.items():
-                    rv.asked.clear()
-                    await pilot.click(offset=cells[name])
-                    await pilot.pause(0.05)
-                    ctx.check(f"{name}: the file manager was asked for {want!r}, got {rv.asked}", rv.asked == [want])
-                    ctx.check(f"{name}: the keys stay in the chat box, got {app.focused!r}",
-                              app.focused is app.prompt_input)
+                # 3.6.0.39: a file name in a reply is no web link any more ("report.md" was "http://report.md"), and
+                # no click reaches a web page or Textual's opener: every door is recorded here.
+                import webbrowser
+                from halo_harness import closing
+                opened: list = []
+                app.open_url = lambda url, **kw: opened.append(("app.open_url", url))
+                saved_doors = (webbrowser.open, closing.open_url)
+                webbrowser.open = lambda url, *a, **kw: opened.append(("webbrowser.open", url))
+                closing.open_url = lambda url: opened.append(("closing.open_url", url)) or True
+                try:
+                    for name, (_w, _col, _line, want) in places.items():
+                        rv.asked.clear()
+                        await pilot.click(offset=cells[name])
+                        await pilot.pause(0.05)
+                        await app.workers.wait_for_complete()
+                        ctx.check(f"{name}: the file manager was asked for {want!r}, got {rv.asked}",
+                                  rv.asked == [want])
+                        ctx.check(f"{name}: the keys stay in the chat box, got {app.focused!r}",
+                                  app.focused is app.prompt_input)
+                finally:
+                    webbrowser.open, closing.open_url = saved_doors
                 await app.workers.wait_for_complete()
                 ctx.check(f"no web page was opened for a path, got {opened}", opened == [])
                 ctx.check(f"nothing was copied, got {env.sink}", env.sink == [])
@@ -563,6 +575,7 @@ def test_a_click_on_a_path_that_cannot_be_shown_says_why_in_one_quiet_line(ctx: 
                 with _Reveal(None) as rv:
                     await pilot.click(offset=_cell_at_text(app, note, len("GONE-AT ") + 4))
                     await pilot.pause(0.05)
+                    await app.workers.wait_for_complete()
                     shown = app.status_bar.notice_shown() or ""
                     ctx.check(f"the reveal was asked for the path as written, got {rv.asked}", rv.asked == [missing])
                     ctx.check(f"nothing was started, got {rv.started}", rv.started == [])
@@ -570,6 +583,7 @@ def test_a_click_on_a_path_that_cannot_be_shown_says_why_in_one_quiet_line(ctx: 
                 with _Reveal("no window can open here (an SSH session)") as rv:
                     await pilot.click(offset=_cell_at_text(app, here, len("HERE-AT ") + 4))
                     await pilot.pause(0.05)
+                    await app.workers.wait_for_complete()
                     shown = app.status_bar.notice_shown() or ""
                     ctx.check(f"the SSH reason is the line, got {shown!r}", "an SSH session" in shown)
                 ctx.check(f"never a dialog, got {type(app.screen).__name__}", app.screen is app.screen_stack[0])
@@ -591,6 +605,7 @@ def test_a_click_on_ordinary_text_or_a_drag_over_a_path_shows_nothing(ctx: Ctx):
                 notices = _capture(app)
                 await pilot.click(offset=_cell(_leaf_with(first, "ALPHA-ONE"), "ALPHA-ONE"))
                 await pilot.pause(0.05)
+                await app.workers.wait_for_complete()
                 ctx.check(f"a click on words asks nothing, got {rv.asked}", rv.asked == [])
                 ctx.check(f"and says nothing, got {notices} / {app.status_bar.notice_shown()!r}",
                           not notices and not app.status_bar.notice_shown())

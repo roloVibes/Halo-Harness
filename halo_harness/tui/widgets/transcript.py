@@ -445,9 +445,22 @@ class AssistantText(Markdown):
     widget-render tick)."""
 
     def __init__(self) -> None:
-        super().__init__("")
+        # 3.6.0.39: no "fuzzy" links (a bare "app.py" or "README.md" was the web link "http://app.py"), and Halo
+        # opens every link itself (on_markdown_link_clicked), never Textual's opener.
+        super().__init__("", parser_factory=AssistantText.reply_parser, open_links=False)
         self._stream = None
         self.raw_text = ""
+
+    @staticmethod
+    def reply_parser():
+        """A reply's Markdown parser: Textual's own ("gfm-like") with fuzzy links off. A link needs its scheme
+        (`https://`, `mailto:`, or an address that holds an `@`); `app.py`, `README.md`, `www.example.com` stay
+        text."""
+        from markdown_it import MarkdownIt
+        md = MarkdownIt("gfm-like")
+        if md.linkify is not None:
+            md.linkify.set({"fuzzy_link": False})
+        return md
 
     def copy_text(self) -> str:
         """W4c item 1: the markdown SOURCE this streamed, never Textual's
@@ -457,10 +470,13 @@ class AssistantText(Markdown):
         return self.raw_text
 
     def on_markdown_link_clicked(self, event) -> None:
-        """3.6.0.36 point 4: Textual's Markdown makes "report.md" of a full path a web link ("http://report.md"); a
-        click that showed the path in the file manager (tui/path_click.py) opens no web page."""
-        if getattr(self.app, "_path_click_shown", False):
-            event.prevent_default()
+        """3.6.0.39 (X1): Halo decides every click on a link of a reply. Textual's own handler never runs (it handed
+        ANY address to the system's opener: a `.bat` a model linked to ran). A web address goes to the browser through
+        Halo's door; any other address is a path, shown in the file manager (tui/path_click.link_clicked)."""
+        event.prevent_default()
+        event.stop()
+        from halo_harness.tui import path_click
+        path_click.link_clicked(self.app, event.href)
 
     def start_stream(self) -> None:
         # `Markdown.get_stream` is a classmethod taking the widget as an
