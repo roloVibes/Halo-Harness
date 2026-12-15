@@ -188,7 +188,7 @@ R4, the steward's agent, selectable and cheap, and the job that runs it:
   applies at once; `ollama.steward.apply: off` keeps the findings and the notes and applies nothing. 3.4.0.1:
   started with Studio or the hub, the job calls no model (no note, no probe) unless `ollama.steward.watch: true`;
   `--watch` always does; ask: its chat, `halo ollama explain`. 3.6.0.38: with the job on, a hand-out that ends with
-  a cut prompt, a reply that hit its budget or a CPU spill in its own calls gets one line in its result
+  a cut prompt, a reply that hit its budget or a CPU spill in its own turn calls gets one line in its result
   (`server.steward_note`, [GUEST.md](GUEST.md)): Halo's rules on that job's calls alone, then this model's line when
   it may be asked (watching on or off): a local Ollama model and, when its host and the hand-out's are one machine
   by their addresses alone, only when loaded there now; no note row, nothing applied.

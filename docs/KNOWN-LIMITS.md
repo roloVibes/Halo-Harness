@@ -156,20 +156,19 @@ yourself.
 - **The Claude Code plugin's scope**: in the one real run, enabling it printed `scope: project`, yet a second folder
   listed it as enabled; how that run's installed copy was made was not recorded.
 - **`"hand_out": false` on a host entry is read by 3.6.0.38 and later.** After `halo update --to v3.6.0.37` a host
-  without a key that the mark kept out takes hand-outs again, with no word about it.
+  without a key and with a local address that the mark kept out takes hand-outs again, with no word about it.
 - **The Steward's line in a hand-out's result** (`server.steward_note`, 3.6.0.38): a cut prompt on an OpenAI-dialect
   host is not seen; with `ollama.ledger` false there is no line; a cloud or `hf:` Steward model is not asked, nor,
   while no Steward job runs, a model the Steward would pick by itself; one line at a time per MCP server; a client
   that reads the result in the moment before the line is decided gets no `steward_note` yet; the server keeps one
   small session object for each line it asked for until it ends (about 0.15 MB each). The call's session build runs
-  short reads of its own (`git`, the card's reader: `nvidia-smi`, or over `ssh`); on Linux and macOS one that is
-  running when the server ends is not stopped by Halo and ends by its own limit of seconds (read from the code, not
-  run). A server that ends while the Steward's model is still being asked leaves that one call's session file
-  (about 50 KB) in the `sessions` folder of the Halo home (read from the code, not run).
+  short reads of its own (`git`, the card's reader: `nvidia-smi`, or over `ssh`). A server that ends while the
+  Steward's model is still being asked leaves that one call's session file (about 50 KB) in the `sessions` folder of
+  the Halo home (read from the code, not run).
 - **One machine is told from the addresses alone** (the doctor's row for a proxy entry and a native entry, the
-  Steward's groups, the Steward's line): a name and its address, another interface, WSL or a container read as two
-  machines. There the Steward's model can be asked with no read of its loaded list and load beside the worker's
-  model.
+  Steward's groups, the Steward's line): a remote machine's name and its address, another interface, WSL or a
+  container read as two machines. There the Steward's model can be asked with no read of its loaded list and load
+  beside the worker's model.
 - **`halo mcp serve --old-tools`** (the raw tools) is deprecated and still there; when it goes is not decided yet.
 
 ## Local models and the Steward
@@ -177,17 +176,19 @@ yourself.
 - **Thinking off does not reach every request.** An OpenAI-dialect host entry and an `hf:local` server get no `think`
   field (Halo sends none on those wires), and the constrained JSON repair call sends none. Whether `think: false`
   cuts gpt-oss's thinking, or is refused by an Ollama for a model without the thinking capability, is not known.
-- **The Steward's chat**: at most three extra ssh hosts' cards; a host without `ssh` and without calls is not among
-  the cards; an ssh host that does not answer can hold a question up for about 25 seconds; an earlier wrong answer is
-  sent again as an earlier turn for up to four questions.
+- **The Steward's chat**: at most three extra ssh hosts' cards; a host without `ssh`, without calls and without a
+  server-log event that names a model is not among the cards; an ssh host that does not answer can hold a question up
+  for about 25 seconds; an earlier wrong answer is sent again as an earlier turn for up to four questions.
 - **Make Steward**: the row in use has no button; on an OpenAI-dialect host it does not turn thinking off; the
   full-GPU twin is a shown command, shown by Halo's fit arithmetic (the file's size and the context at 8,192). That
   arithmetic is too high for some models. Seen on real hosts: for one Gemma 4 model (sliding-window layers) it said
   12.1 GB where Ollama had it loaded in 7.2 GB at a window twice as large, and for one Qwen 4 model 30.9 GB where
-  Ollama had it loaded in 20.1 GB. Such a row says "does not fit the card" and shows a twin for a model that runs
-  wholly on the GPU; a tag you named yourself (not Halo's `-halo` name) is not recognised as a twin.
-- **The Steward's reply rule** says "the reply had no room" for every cut reply; its count "at the window's end"
-  tells a reply the window squeezed from one that reached its own budget.
+  Ollama had it loaded in 20.1 GB. Such a row says "does not fit the card" (or "does not fit beside <model>") and
+  shows a twin for a model that runs wholly on the GPU; a tag you named yourself (not Halo's `-halo` name) is not
+  recognised as a twin.
+- **The Steward's reply rule**: its words for a cut reply ("the reply had no room") are the same whatever cut it; its
+  count "at the window's end" uses the server's own counts, so a reply that Halo's own estimate squeezed is counted
+  with the ones that reached their budget.
 
 ## Project instructions
 

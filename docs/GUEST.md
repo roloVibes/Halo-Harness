@@ -188,7 +188,8 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   sessions' host order is not changed. `"steward": true` marks the row of your Steward's model and its host's block
   (or that host's `left_out` entry), and nothing else carries it: the model of a running Steward job, else
   `ollama.steward.model`, else a local `compactionModel`, read from config with no host read. With none of them set,
-  a model the Steward picks itself is marked only while its job runs; `none`, `off` or a cloud model: no mark.
+  a model the Steward picks itself is marked only while its job runs; `none`, `off` or a model that is not an
+  Ollama model: no mark.
 - `halo_hand_out`: one task (a goal, up to 10 acceptance checks, up to 50 files, a model, a mode, the caps, `load`); it
   answers when the job ends (`wait: false`: a job id at once).
 - `halo_job`: a job's state, step, turns, tokens and minutes.
@@ -222,8 +223,9 @@ as left out ("its entry says hand_out: false"), `halo_hand_out` refuses its mode
 sessions, the Steward and `/local` keep using it. Only JSON `false` counts (`"false"`, `0` and `null` do nothing).
 You set it by hand in `config.json`, as `true` (no tool and no model can set it); the host Halo makes from
 `OLLAMA_HOST` has no entry: add one to shield it. Version 3.6.0.37 reads `false` as an absent mark: after
-`halo update --to v3.6.0.37` a host without a key that it kept out is listed again and takes hand-outs, and one with
-a key stays out with "it has a key and is not marked for hand-outs".
+`halo update --to v3.6.0.37` a host without a key and with a local address that it kept out is listed again and
+takes hand-outs; one with a key stays out with "it has a key and is not marked for hand-outs", one whose address is
+not local with "its address is not local".
 **A host of yours with a key** (an Ollama behind a gateway that wants one) serves a hand-out only when you mark its
 entry yourself with `"hand_out": true` (absent means off; no tool and no model can set it) **and** Halo finds it local
 itself when the job starts: every address its name resolves to then must be loopback, private or link-local
@@ -324,7 +326,8 @@ not asked); it is an Ollama model of your own local host (never `hf:` or a cloud
 addresses; its host and the job's are not one machine by their addresses, or it is loaded there now (one read of
 its loaded list); and this server is writing no other job's line. Else the line ends with why it was not asked.
 One machine is told from the addresses alone (the same name or address, or both this machine's own): a second
-address of one machine (a name and its address, another interface, WSL, a container) is not recognised, so there
+address of one machine (another interface, WSL, a container, or a remote machine's name beside its address) is not
+recognised, so there
 the model can be asked with no read of its loaded list (and load beside the worker's model), and a hand-out on that
 address does not keep it from being asked. What the model says is said as what that model said. The job's end waits
 up to 8 seconds for it, not at all once the server closes; a line that comes later is in a later `halo_job_result`

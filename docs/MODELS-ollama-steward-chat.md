@@ -11,10 +11,10 @@ Local -> Steward has a chat box to the steward's own small model (`ollama_stewar
 as a conversation: it reads what the steward's job reads -- the hardware cards, the calls per model, the server
 events, the findings (a paired halo host's own folded in, its ids kept), the fit plans -- plus the reservations, the
 bundles' verdicts and the roster adviser's top suggestions with their ids, and the last few turns. The job's cards
-are those of the hosts that had calls; the chat adds the card of every other `ollama.hosts` entry that has `ssh`
-(3.6.0.38), after the job's: at most three such hosts, each at most 8 lines of at most 160 characters, the others
-named in one line that says the `card` tool reads one. It answers in plain words, with only the numbers it was given
-or a tool returned.
+are those of the hosts that had calls or a server-log event that names a model; the chat adds the card of every
+other `ollama.hosts` entry that has `ssh` (3.6.0.38), after the job's: at most three such hosts, each at most 8
+lines of at most 160 characters, the others named in one line that says the `card` tool reads one. It answers in
+plain words, with only the numbers it was given or a tool returned.
 
 Each round the model answers one JSON object: `{"tool": <name>, "args": {...}}` to use a tool, or `{"answer": ...}`;
 at most four rounds a question. The tools (`ollama_steward/chat_tools.py`):
