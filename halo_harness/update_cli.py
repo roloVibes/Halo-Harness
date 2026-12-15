@@ -42,8 +42,44 @@ def _retarget_cmd(cmd: str, spec: Optional[str], to: str) -> str:
                   upd.constraints_url(to), cmd)
 
 
+def _to_names_installed(to: str, build: dict, avail: dict) -> bool:
+    """3.6.0.39: on an install that IS the commit on offer, does `--to X` name that same build? Only two spellings
+    say so for certain: the ref on offer itself (the newest tag on stable, the branch on main), and the installed
+    commit (7 to 40 hex digits). Anything else -- an older tag, another branch, another commit -- is a move the
+    person asked for; a wrong "no" here only installs the same build again, a wrong "yes" installs nothing."""
+    if to == avail.get("ref"):
+        return True
+    from halo_harness.update_plan import _HEX_RE
+    mine, asked = (build.get("commit") or "").lower(), to.lower()
+    return bool(mine) and bool(_HEX_RE.match(asked)) and asked.startswith(mine)
+
+
+def _to_refusal(to: str, kind: dict, cmd: Optional[str], build: dict) -> Optional[str]:
+    """3.6.0.39: the one line for `--to X` on an install whose command X cannot aim, else None. A uv, pipx or pip
+    install from git carries `@X` once the command is moved; a clone the installers left on a tag carries
+    `checkout --detach X`. A clone on a branch is moved with `git pull` whatever X is, an install from an archive or
+    a folder installs the same source again, a plain source directory has no command. There a run used to stop every
+    other halo program and then fail its version check and put the old install back -- or, for a branch name (which
+    gets no check), say done having moved nothing. `--to <the clone's own branch>` is what the pull does: allowed."""
+    if cmd and (f"@{to}" in cmd or "checkout --detach " in cmd):
+        return None
+    name, spec = kind.get("kind") or "unknown", kind.get("spec") or "?"
+    if cmd and name in ("editable_checkout", "dir_checkout", "bare_checkout"):
+        if to == build.get("branch"):
+            return None
+        why = f"it is a clone on a branch ({spec}), which `halo update` moves with `git pull`"
+        do = f"in that clone, check out {to} yourself and install from it again"
+    elif cmd:
+        why = f"it was not installed from git ({name}: {spec}), so the same source would be installed again"
+        do = f"install {to} from the repository instead (docs/INSTALL.md)"
+    else:
+        why = f"it runs from a plain source directory ({spec}) with no git metadata"
+        do = "replace the directory"
+    return f"halo update: --to {to} cannot move this install: {why}. Nothing was changed; {do}."
+
+
 def _print_report(build: dict, avail: dict, lines: list, count, cmd: Optional[str], *,
-                   ordering: Optional[bool] = None, show_cmd: bool = True) -> None:
+                   ordering: Optional[bool] = None, show_cmd: bool = True, to: Optional[str] = None) -> None:
     print(f"installed: {upd.format_version_line(build)}")
     if avail.get("commit"):
         ref = f", {avail['ref']}" if avail.get("ref") else ""
@@ -67,7 +103,9 @@ def _print_report(build: dict, avail: dict, lines: list, count, cmd: Optional[st
     if show_cmd:
         # 3.0.2.0: this is what `halo update` runs for you, not a command
         # to copy (it read as one, and its `&&` is not PowerShell 5.1).
-        print(f"to apply: halo update  (it runs: {cmd or 'unknown -- could not determine how halo was installed'})")
+        # 3.6.0.39: with --to the command to type carries it (a plain `halo update` moves to the newest instead).
+        how = f"halo update --to {to}" if to else "halo update"
+        print(f"to apply: {how}  (it runs: {cmd or 'unknown -- could not determine how halo was installed'})")
 
 
 def older_release(build: dict, avail: dict, channel: Optional[str]) -> Optional[str]:
@@ -297,6 +335,11 @@ def cmd_update(argv: "list[str]") -> int:
     new_ref = args.to or stable_tag
     if new_ref and cmd and kind.get("spec"):
         cmd = _retarget_cmd(cmd, kind["spec"], new_ref)
+    if args.to:  # 3.6.0.39: an install --to cannot aim says so now, before anything is stopped or installed
+        refusal = _to_refusal(args.to, kind, cmd, build)
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 1
     checkout = Path(build["checkout"]) if build.get("checkout") else None
     older = None if args.to else older_release(build, avail, channel)  # 3.6.0.0 R13: versions, not commit counts
     if older:
@@ -309,10 +352,16 @@ def cmd_update(argv: "list[str]") -> int:
                                                                                             checkout)
     if ahead:
         lines, count, code = [], None, 0
+    # 3.6.0.39: `--to X` on an install that IS the commit on offer. "already up to date" below used to answer every
+    # such call, so `halo update --to <the release before>` from the newest release installed nothing and exited 0.
+    # `to_moves`: --to was given and does not name the build that is installed (when the commits differ, or what is
+    # on offer is unknown, --to always goes on, as before).
+    to_moves = bool(args.to) and not (code == 0 and _to_names_installed(args.to, build, avail))
     # The reinstall command is shown only when there is something to apply
-    # (or a --to was asked for) and this is a --check: an apply prints "running: ..." itself,
+    # (or a --to asks for another build) and this is a --check: an apply prints "running: ..." itself,
     # and an up-to-date install has nothing to run.
-    _print_report(build, avail, lines, count, cmd, ordering=ordering, show_cmd=bool(args.check and (code == 10 or args.to)))
+    _print_report(build, avail, lines, count, cmd, ordering=ordering,
+                  show_cmd=bool(args.check and (code == 10 or to_moves)), to=args.to if to_moves else None)
     if older:
         print(older)
     if ahead:
@@ -326,18 +375,20 @@ def cmd_update(argv: "list[str]") -> int:
         if artifact_line:
             print(artifact_line)
     if args.check:
-        if code == 10 or args.to:  # 3.6.0.25 G: what an apply would end, said; nothing is ended
+        if code == 10 or to_moves:  # 3.6.0.25 G: what an apply would end, said; nothing is ended
             from halo_harness import update_stop
             for row in update_stop.bridge_lines(would=True):
                 print(f"halo update: {row}")
-        return code
+        # 3.6.0.39: 10 means "the command would install something". With --to naming another build that holds on
+        # the newest release too (it answered 0, "up to date", under a line that named a command to run).
+        return 10 if code == 0 and to_moves else code
     if older:
         print(f"halo update: not moving back -- {older}", file=sys.stderr)
         return 1
     if ahead:
         print(f"halo update: nothing to install -- {ahead}")
         return 0
-    if code == 0:
+    if code == 0 and not to_moves:
         where = f" ({avail.get('ref')})" if avail.get("ref") else ""
         print(f"halo update: already up to date -- {build.get('commit') or '?'} is the newest on {channel}{where}{cache_note(avail)}")
         return 0

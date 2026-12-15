@@ -529,10 +529,11 @@ def test_slash_update_hands_off_to_the_detached_updater(ctx: Ctx):
 
 @test
 def test_cmd_update_to_retargets_the_spec_in_the_printed_command(ctx: Ctx):
-    orig = _patch_all(installed_commit="aaaaaaa", available_commit="aaaaaaa")  # up to date -> --check only prints
+    orig = _patch_all(installed_commit="aaaaaaa", available_commit="aaaaaaa")  # what is on offer is installed
     try:
         code, out, _err = _capture(update_cli.cmd_update, ["--check", "--to", "v9.9.9"])
-        ctx.check(f"exit 0 (up to date, --to is cosmetic here), got {code}", code == 0)
+        ctx.check(f"3.6.0.39: exit 10 -- --to names another build, so something would be installed (it was 0), got {code}",
+                  code == 10)
         ctx.check(f"the printed command targets v9.9.9, got {out!r}",
                   "git+https://github.com/roloVibes/Halo-Harness@v9.9.9" in out)
     finally:
@@ -604,6 +605,263 @@ def test_an_older_release_is_called_older_and_never_installed_by_accident(ctx: C
     finally:
         upd.default_channel, upd.tag_checksums = saved
         _restore_all(orig)
+
+
+# ---- 3.6.0.39: `halo update --to <an older release>` from the newest release. The tags are made up, so these tests
+# hold after every real release.
+_GIT = "git+https://github.com/roloVibes/Halo-Harness"
+_NEW, _OLD = "v9.9.9", "v9.9.8"
+
+
+def _on_the_newest_release(*, channel="stable", after_version=f"halo {_OLD[1:]} (ccccccc, {_OLD})"):
+    """This install IS what is on offer: a uv tool install pinned to the tag _NEW, its command carrying that tag's
+    lock as a real one does; the stable channel offers _NEW at the same commit (channel "main": the branch's head).
+    Nothing reaches the network and nothing of this environment is read: the lock is never fetched (pin_locally
+    hands the command back), the release's checksums are a fake that records what was asked for, no install metadata
+    is read. The fake install then answers `after_version`. Returns (orig, extra, asked) for `_leave`."""
+    from halo_harness import update_install as UI
+    spec = f"{_GIT}@{_NEW}"
+    orig = _patch_all(installed_commit="aaaaaaa", available_commit="aaaaaaa", after_version=after_version)
+    extra = {"default_channel": upd.default_channel, "tag_checksums": upd.tag_checksums,
+             "_direct_url": upd._direct_url, "pin_locally": UI.pin_locally}
+    asked: list = []
+    upd.installed_build = lambda **kw: {"version": _NEW[1:], "commit": "aaaaaaa", "requested_revision": _NEW,
+                                         "checkout": None, "branch": None, "editable": False}
+    upd.latest_available = lambda *a, **kw: {"channel": channel, "commit": "aaaaaaa",
+                                              "ref": _NEW if channel == "stable" else "master",
+                                              "reason": None, "source": "live"}
+    upd.install_kind = lambda **kw: {"kind": "uv_tool", "spec": spec, "reinstall_cmd":
+                                      f"uv tool install --reinstall --constraints {upd.constraints_url(_NEW)} {spec}"}
+    upd.commits_between = lambda *a, **kw: ([], None)
+    upd.default_channel = lambda build=None: channel
+    upd.tag_checksums = lambda tag, **kw: asked.append(tag) or [{"name": "checksums.txt"}]
+    upd._direct_url = lambda: None
+    UI.pin_locally = lambda cmd, fetch=None: (cmd, "")
+    return orig, extra, asked
+
+
+def _leave(orig: dict, extra: dict) -> None:
+    from halo_harness import update_install as UI
+    UI.pin_locally = extra.pop("pin_locally")
+    for name, value in extra.items():
+        setattr(upd, name, value)
+    _restore_all(orig)
+
+
+def _went_back(ctx: Ctx, label: str, code: int, out: str, err: str, launched: list) -> None:
+    plan = launched[0] if launched else {}
+    cmd = (plan.get("install") or {}).get("cmd") or ""
+    ctx.check(f"{label}: 'already up to date' is not said for another tag, got {code} {out[-300:]!r} {err!r}",
+              "already up to date" not in out)
+    ctx.check(f"{label}: one install is handed to the updater, got {len(launched)}", len(launched) == 1)
+    ctx.check(f"{label}: its command installs {_OLD} with {_OLD}'s lock and names {_NEW} nowhere, got {cmd!r}",
+              cmd.endswith(f"{_GIT}@{_OLD}") and upd.constraints_url(_OLD) in cmd and _NEW not in cmd)
+    ctx.check(f"{label}: the updater checks that {_OLD[1:]} answers afterwards, got {plan.get('expect')!r}",
+              (plan.get("expect") or {}).get("version") == _OLD[1:])
+    ctx.check(f"{label}: the fake install answers {_OLD[1:]}, so the run ends 0, got {code}", code == 0)
+
+
+@test
+def test_to_an_older_release_goes_back_from_the_newest_release(ctx: Ctx):
+    """3.6.0.39 (found while showing the way back from 3.6.0.38, installed from the public repository into a fresh
+    home): on the newest release `halo update --to <the one before>` answered "already up to date" and installed
+    nothing, exit 0 -- the commit on offer was the installed one, and that ended the run before --to was read. It went
+    back only where Halo did not know the newest release (update checks off in a home that had never looked), which
+    is how the way back had been shown. Red on v3.6.0.38 (cmd_update's `if code == 0`)."""
+    from tests.helpers.update_inline import PLANS
+    for channel in ("stable", "main"):
+        orig, extra, asked = _on_the_newest_release(channel=channel)
+        try:
+            before = len(PLANS)
+            code, out, err = _capture(update_cli.cmd_update, ["--to", _OLD])
+            _went_back(ctx, f"on {channel}", code, out, err, PLANS[before:])
+            ctx.check(f"on {channel}: the checksums of {_OLD}'s release were asked for, got {asked}", asked == [_OLD])
+        finally:
+            _leave(orig, extra)
+    orig, extra, _asked = _on_the_newest_release()
+    upd.latest_available = lambda *a, **kw: {"channel": "stable", "commit": None, "ref": None,
+                                              "reason": "network unavailable", "source": "live"}
+    try:
+        before = len(PLANS)
+        code, out, err = _capture(update_cli.cmd_update, ["--to", _OLD])
+        _went_back(ctx, "nothing known on offer (it went back before, and still does)", code, out, err, PLANS[before:])
+    finally:
+        _leave(orig, extra)
+
+
+@test
+def test_to_an_older_release_goes_back_when_the_offer_is_the_cache(ctx: Ctx):
+    """3.6.0.39: the same with what is on offer read from the cache -- `update.check` false after an earlier look:
+    the real latest_available over an update-check.json written here. Red on v3.6.0.38 ("already up to date ...
+    (from the cache ...)"): switching the check off was no way round once any look had been cached."""
+    import json
+    import time
+    from halo_harness.theme import set_config_value
+    from tests.helpers.update_inline import PLANS
+    state_dir = Path(tempfile.mkdtemp(prefix="halo-upd-to-"))
+    old_state_dir_env = os.environ.get("BRIDGE_STATE_DIR")
+    os.environ["BRIDGE_STATE_DIR"] = str(state_dir)
+    orig, extra, _asked = _on_the_newest_release()
+    upd.latest_available = orig["latest_available"]  # the real one: with the check off it answers from the cache
+    try:
+        (state_dir / "update-check.json").write_text(json.dumps({"stable": {
+            "channel": "stable", "commit": "aaaaaaa", "ref": _NEW, "reason": None,
+            "checked_at": time.time() - 3600}}), encoding="utf-8")
+        set_config_value("update.check", False)
+        before = len(PLANS)
+        code, out, err = _capture(update_cli.cmd_update, ["--to", _OLD])
+        ctx.check(f"what is on offer came from the cache, got {out[:300]!r}",
+                  f"available (stable): aaaaaaa, {_NEW} (from the cache" in out)
+        _went_back(ctx, "the offer from the cache", code, out, err, PLANS[before:])
+    finally:
+        _leave(orig, extra)
+        if old_state_dir_env is None:
+            os.environ.pop("BRIDGE_STATE_DIR", None)
+        else:
+            os.environ["BRIDGE_STATE_DIR"] = old_state_dir_env
+
+
+@test
+def test_to_the_build_that_is_installed_installs_nothing(ctx: Ctx):
+    """3.6.0.39: --to names what is installed -- the ref on offer, or the installed commit in any length or case --
+    and nothing is installed, said in the words of before. A name that only STARTS like the commit is another ref."""
+    from tests.helpers.update_inline import PLANS
+    orig, extra, asked = _on_the_newest_release()
+    try:
+        for to in (_NEW, "aaaaaaa", "AAAAAAA", "aaaaaaa" + "0" * 33):
+            before = len(PLANS)
+            code, out, _err = _capture(update_cli.cmd_update, ["--to", to])
+            ctx.check(f"--to {to}: already up to date, nothing handed to the updater, got {code} {out!r}",
+                      code == 0 and f"already up to date -- aaaaaaa is the newest on stable ({_NEW})" in out
+                      and len(PLANS) == before)
+            code, out, _err = _capture(update_cli.cmd_update, ["--check", "--to", to])
+            ctx.check(f"--check --to {to}: exit 0, no command, nothing to apply, got {code} {out!r}",
+                      code == 0 and "to apply" not in out and "uv tool install" not in out and len(PLANS) == before)
+        ctx.check(f"no release's checksums were asked for, got {asked}", asked == [])
+    finally:
+        _leave(orig, extra)
+    orig, extra, _asked = _on_the_newest_release(after_version=f"halo {_NEW[1:]} (aaaaaaa, aaaaaaa-fix)")
+    try:
+        before = len(PLANS)
+        code, out, _err = _capture(update_cli.cmd_update, ["--to", "aaaaaaa-fix"])
+        ctx.check(f"a branch named like the commit is another ref and is installed, got {code} {out[-200:]!r}",
+                  code == 0 and len(PLANS) == before + 1
+                  and PLANS[-1]["install"]["cmd"].endswith(f"{_GIT}@aaaaaaa-fix"))
+    finally:
+        _leave(orig, extra)
+    orig, extra, _asked = _on_the_newest_release(channel="main")
+    try:
+        before = len(PLANS)
+        code, out, _err = _capture(update_cli.cmd_update, ["--to", "master"])
+        ctx.check(f"on the main line, --to the branch whose head is installed: up to date, got {code} {out!r}",
+                  code == 0 and "already up to date -- aaaaaaa is the newest on main (master)" in out
+                  and len(PLANS) == before)
+    finally:
+        _leave(orig, extra)
+
+
+@test
+def test_check_with_to_names_the_command_to_type(ctx: Ctx):
+    """3.6.0.39: `halo update --check --to X` ended "to apply: halo update" -- and that command, typed, moved to the
+    newest release (or said "already up to date"), never to X -- and exited 0 on the newest release. The line carries
+    the --to now and the exit is 10 (something would be installed); --check still installs and runs nothing."""
+    from tests.helpers.update_inline import PLANS
+    orig, extra, _asked = _on_the_newest_release()
+
+    def boom(cmd, **kw):
+        raise AssertionError(f"--check must never run anything, got {cmd!r}")
+    upd.run = boom
+    try:
+        before = len(PLANS)
+        code, out, _err = _capture(update_cli.cmd_update, ["--check", "--to", _OLD])
+        ctx.check(f"on the newest release: the line names --to {_OLD} and the command it runs, got {out!r}",
+                  f"to apply: halo update --to {_OLD}  (it runs: uv tool install --reinstall --constraints "
+                  f"{upd.constraints_url(_OLD)} {_GIT}@{_OLD})" in out)
+        ctx.check(f"exit 10: something would be installed (it was 0), got {code}", code == 10)
+        ctx.check("--check hands nothing to the updater and says no 'already up to date'",
+                  len(PLANS) == before and "already up to date" not in out)
+    finally:
+        _leave(orig, extra)
+    orig = _patch_all(installed_commit="aaaaaaa", available_commit="bbbbbbb")
+    try:
+        code, out, _err = _capture(update_cli.cmd_update, ["--check", "--to", _OLD])
+        ctx.check(f"with an update pending too: the line names --to {_OLD}, exit 10, got {code} {out!r}",
+                  code == 10 and f"to apply: halo update --to {_OLD}  (it runs: " in out and f"@{_OLD}" in out)
+        code, out, _err = _capture(update_cli.cmd_update, ["--check"])
+        ctx.check(f"without --to the line is the plain command, got {out!r}",
+                  code == 10 and "to apply: halo update  (it runs: " in out and "--to" not in out)
+    finally:
+        _restore_all(orig)
+
+
+_CLONE = {"kind": "dir_checkout", "spec": "/x/clone",
+          "reinstall_cmd": "git -C /x/clone pull --ff-only && uv tool install --reinstall /x/clone"}
+
+
+@test
+def test_to_on_an_install_it_cannot_aim_is_refused_before_anything_is_stopped(ctx: Ctx):
+    """3.6.0.39: a clone on a branch is moved with `git pull` whatever --to names; an install from an archive is
+    installed from the same source again; a plain source directory has no command. `--to X` there stopped every
+    other halo program, then failed its version check and put the old install back -- or, for a branch name (which
+    gets no check), said done having moved nothing; on the newest release it said "already up to date". Now: one
+    line, exit 1, nothing stopped or installed, with --check too."""
+    from tests.helpers.update_inline import PLANS
+    archive = "https://example.invalid/halo-9.9.9.tar.gz"
+    kinds = [("a clone on a branch", _CLONE, "it is a clone on a branch (/x/clone)"),
+             ("an install from an archive", {"kind": "uv_tool", "spec": archive,
+                                             "reinstall_cmd": f"uv tool install --reinstall {archive}"},
+              f"it was not installed from git (uv_tool: {archive})"),
+             ("a plain source directory", {"kind": "source_dir", "spec": "/x/src", "reinstall_cmd": None},
+              "it runs from a plain source directory (/x/src)")]
+    for label, kind, words in kinds:
+        for offered in ("aaaaaaa", "bbbbbbb"):  # this install is what is on offer / an update is pending
+            orig = _patch_all(installed_commit="aaaaaaa", available_commit=offered, other_pids=[4242])
+            upd.install_kind = lambda **kw: dict(kind)
+            try:
+                for argv in (["--to", _OLD], ["--check", "--to", _OLD], ["--to", "some-branch"]):
+                    before = len(PLANS)
+                    code, out, err = _capture(update_cli.cmd_update, argv)
+                    ctx.check(f"{label}, offer {offered}, {argv}: one line says why, exit 1, got {code} {out!r} {err!r}",
+                              code == 1 and err.strip().count("\n") == 0 and words in err
+                              and f"halo update: --to {argv[-1]} cannot move this install" in err
+                              and "Nothing was changed" in err)
+                    ctx.check(f"{label}, offer {offered}, {argv}: nothing handed to the updater, nothing stopped, "
+                              f"no 'done', no 'up to date', no command to type, got {out!r}",
+                              len(PLANS) == before and orig["stopped"] == [] and "done" not in out
+                              and "up to date" not in out and "to apply" not in out)
+            finally:
+                _restore_all(orig)
+    orig = _patch_all(installed_commit="aaaaaaa", available_commit="bbbbbbb")
+    upd.install_kind = lambda **kw: dict(_CLONE)
+    try:
+        before = len(PLANS)
+        code, out, err = _capture(update_cli.cmd_update, ["--to", "master"])  # the fake clone is on master
+        ctx.check(f"--to the clone's own branch is what the pull does, and goes on, got {code} {out[-200:]!r} {err!r}",
+                  code == 0 and len(PLANS) == before + 1 and "pull --ff-only" in PLANS[-1]["install"]["cmd"])
+    finally:
+        _restore_all(orig)
+
+
+@test
+def test_to_moves_a_clone_the_installer_left_on_a_tag(ctx: Ctx):
+    """3.6.0.39: the installers' clone sits on a tag (detached) and is moved with `git checkout --detach <target>`:
+    from the newest release, --to the one before goes back there too (it said "already up to date")."""
+    from tests.helpers.update_inline import PLANS
+    orig, extra, _asked = _on_the_newest_release()
+    upd.install_kind = lambda **kw: {"kind": "dir_checkout", "spec": "/x/clone", "reinstall_cmd":
+                                      "git -C /x/clone fetch --tags --force origin && git -C /x/clone checkout --detach "
+                                      f"{kw.get('target') or _NEW} && uv tool install --reinstall /x/clone"}
+    try:
+        before = len(PLANS)
+        code, out, err = _capture(update_cli.cmd_update, ["--to", _OLD])
+        cmd = PLANS[-1]["install"]["cmd"] if len(PLANS) > before else ""
+        ctx.check(f"one install is handed over, and it checks out {_OLD}, got {code} {cmd!r} {out[-200:]!r} {err!r}",
+                  code == 0 and len(PLANS) == before + 1 and f"checkout --detach {_OLD} " in cmd
+                  and "already up to date" not in out)
+        ctx.check(f"the updater checks that {_OLD[1:]} answers afterwards, got {PLANS[-1]['expect']!r}",
+                  PLANS[-1]["expect"].get("version") == _OLD[1:])
+    finally:
+        _leave(orig, extra)
 
 
 @test
