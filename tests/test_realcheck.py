@@ -53,18 +53,21 @@ def test_list_names_every_step_and_an_unknown_step_is_a_usage_error(ctx: Ctx):
         rc = m.main(["--list"])
     lines = out.getvalue().splitlines()
     names = [line.split()[0] for line in lines]
-    ctx.check(f"the twenty-one steps in order, got {names}", rc == 0 and names == [
-        "starts", "first-run", "theme", "question", "turn", "copy-drag", "studio", "prompt", "session-map",
-        "auto-groups", "auto-ready-lines", "live-scene", "made-at-once", "browser", "plan", "packs", "local", "update",
-        "closing", "no-reuse", "idle-cpu"])
+    ctx.check(f"the twenty-two steps in order, got {names}", rc == 0 and names == [
+        "starts", "first-run", "theme", "question", "turn", "copy-drag", "path-click", "studio", "prompt",
+        "session-map", "auto-groups", "auto-ready-lines", "live-scene", "made-at-once", "browser", "plan", "packs",
+        "local", "update", "closing", "no-reuse", "idle-cpu"])
     # 3.6.0.2 P6: `prompt` (one prompt in two views) after `studio`; 3.6.0.5: the two Auto steps after `session-map`;
     # 3.6.0.7: `copy-drag` (a drag over an earlier answer in a terminal session) after `turn`; 3.6.0.8: `browser`,
     # the built-in Browser tool, after the two Auto steps; 3.6.0.14 K1: `live-scene` (the drawing of a running session
     # on Auto) after them, before `browser`; K2: idle-cpu measures its minute with Agents -> Live open; 3.6.0.15 K1:
     # `made-at-once` (a pick in a running helper's box acts at once) right after live-scene
     # 3.6.0.28 P1: `plan` (Plan a project through Studio's routes, Studio killed in a call) after `browser`
+    # 3.6.0.39 X6: `path-click` (a click on a file in a terminal session reaches the file manager's door), after
+    # copy-drag
     win = sys.platform == "win32"
     for step, want, words in (("copy-drag", "120s" if win else "60s", "120 s on Windows, 60 s elsewhere"),
+                              ("path-click", "120s" if win else "60s", "120 s on Windows, 60 s elsewhere"),
                               ("session-map", "180s" if win else "120s", "180 s on Windows, 120 s elsewhere"),
                               ("auto-groups", "150s" if win else "90s", "150 s on Windows, 90 s elsewhere"),
                               ("auto-ready-lines", "180s" if win else "120s", "180 s on Windows, 120 s elsewhere"),
@@ -95,8 +98,8 @@ def test_list_names_every_step_and_an_unknown_step_is_a_usage_error(ctx: Ctx):
             m.main([])
             with redirect_stdout(listed):
                 m.main(["--list"])
-    ctx.check(f"a plain run is all twenty-one steps, live-scene and made-at-once among them, got {ran[:1]}",
-              len(ran) == 4 and ran[0] == names and len(ran[0]) == 21 and "live-scene" in ran[0]
+    ctx.check(f"a plain run is all twenty-two steps, live-scene and made-at-once among them, got {ran[:1]}",
+              len(ran) == 4 and ran[0] == names and len(ran[0]) == 22 and "live-scene" in ran[0]
               and "made-at-once" in ran[0])
     ctx.check(f"--only live-scene runs it, alone or with others, got {ran[1:3]}",
               ran[1:3] == [["live-scene"], ["starts", "live-scene"]])
@@ -2825,6 +2828,49 @@ def test_copy_drag_reads_the_screen_and_the_clipboard_program(ctx: Ctx):
         b"\x1b[<0;9;3M", b"\x1b[<32;15;3M", b"\x1b[<32;21;3M", b"\x1b[<0;21;3m"])
     ctx.check("clip.exe's UTF-16LE with its BOM", read_copy(b"\xff\xfe" + "déjà".encode("utf-16-le")) == "déjà")
     ctx.check("UTF-8 elsewhere", read_copy("déjà".encode("utf-8")) == "déjà")
+
+
+@test
+def test_path_click_judges_the_doors_stand_ins_and_the_status_line(ctx: Ctx):
+    """3.6.0.39 X6: path-click's pure parts. The door's stand-in writes each run (its bus, one line per argument, the
+    empty last one too) and fails while its flag exists; the judge of a ShowItems run says each thing wrong; a line on
+    the screen is read with its spaces drawn as cursor moves."""
+    from realcheck import steps_click as K
+    from realcheck.steps_copy import cells
+    base = Path(tempfile.mkdtemp(prefix="rc-click-"))
+    want = base / "a folder" / "note one.txt"
+    uri = K.item_uri(want)
+    ctx.check(f"the address is the file's, its space encoded, got {uri!r}",
+              uri.startswith("file://") and uri.endswith("/a%20folder/note%20one.txt") and " " not in uri)
+    bus = "unix:path=/x/no-bus"
+    good = {"bus": bus, "args": ["call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path",
+                                 "/org/freedesktop/FileManager1", "--method", K.SHOW_ITEMS, f"['{uri}']", ""]}
+    ctx.check("a right run: nothing to say", K.judge_show_items(good, want, bus) == "")
+    ctx.check("no run: said", K.judge_show_items(None, want, bus) == "the gdbus stand-in was not run")
+    other = dict(good, args=[a.replace("ShowItems", "ShowFolders") for a in good["args"]])
+    ctx.check("ShowFolders for a file: said", "ShowItems" in K.judge_show_items(other, want, bus))
+    ctx.check("another file: said", "was not given" in K.judge_show_items(good, base / "report.md", bus))
+    ctx.check("another bus: said", "its bus was" in K.judge_show_items(good, want, "unix:path=/y"))
+    raw = ("\x1b[2J\x1b[40;3HCannot\x1b[1Cshow that path in the file manager: no window can open on the machine Halo "
+           "runs on (HALO_NO_BROWSER is set); select the path to copy it").encode()
+    grid = cells(raw, 230, 40)
+    ctx.check("the line read from the screen, a space drawn as a move", K.said(grid, K.NO_WINDOW))
+    ctx.check("nothing said on an empty screen", not K.said(cells(b"\x1b[2J", 230, 40), K.SAID))
+    if os.name == "nt":
+        return  # the stand-in is a POSIX shell script: it runs on Linux and macOS only (Windows uses no stand-in)
+    log, flag = base / "runs.txt", base / "fails"
+    prog = base / "gdbus"
+    prog.write_text(K.stand_in(log, flag), encoding="utf-8")
+    prog.chmod(0o755)
+    env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=bus)
+    first = subprocess.run([str(prog)] + good["args"], env=env, timeout=30).returncode
+    flag.write_text("x", encoding="utf-8")
+    second = subprocess.run([str(prog), "it's, [a]"], env=env, timeout=30).returncode
+    runs = K.calls(log)
+    ctx.check(f"exit 0, then 1 while the flag is there, got {first} {second}", (first, second) == (0, 1))
+    ctx.check(f"each run written down as given, got {runs}",
+              runs == [good, {"bus": bus, "args": ["it's, [a]"]}])
+    ctx.check("no log: no runs", K.calls(base / "none.txt") == [])
 
 
 @test

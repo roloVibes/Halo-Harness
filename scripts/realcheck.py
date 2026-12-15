@@ -50,7 +50,7 @@ def _steps() -> list:
     """(name, budget seconds, what it checks, the function)."""
     from realcheck import steps_a as A, steps_b as B, steps_c as C, steps_close as Z, steps_map as M, steps_prompt as P
     from realcheck import steps_auto as S, steps_browser as W, steps_copy as K, steps_live as L, steps_made as D
-    from realcheck import steps_plan as N
+    from realcheck import steps_click as Q, steps_plan as N
     return [
         ("starts", 20, "`halo --version` and `--help` answer in 2 s; --help names every command", A.starts),
         ("first-run", 120, "`halo init` in a fresh home: address, page, Setup's read, no beep, instrument", A.first_run),
@@ -60,6 +60,9 @@ def _steps() -> list:
         ("copy-drag", 120 if sys.platform == "win32" else 60, "a drag over words of an earlier answer in a terminal "
          "session copies those words on release (each time) and on Ctrl+C; Ctrl+C with nothing selected the last answer",
          K.copy_drag),
+        ("path-click", 120 if sys.platform == "win32" else 60, "a click on a file named in a terminal session (a full "
+         "path, `src/app.py:12`, `report.md`) reaches the file manager's door, `nofile.md` nothing, never a web page; "
+         "Linux: the bus asked to pick the file out, its folder when the bus fails", Q.path_click),
         ("studio", 300, "Studio walked through in headless Chrome: each section loads, holds still, a prompt", B.studio),
         ("prompt", 120, "one prompt in two views: Studio's sends show once in a terminal session, /model, an ask "
          "answered in Studio, no user or host name, follows after /clear", P.prompt),
