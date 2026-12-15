@@ -1,0 +1,289 @@
+{
+ "about": "3.6.0.39: the forms of a file name in a session's text, one table for both grammars. A row: os ('windows': drive paths, both slashes separate; 'posix': '/' and '~/' paths, only '/' separates; 'both': the row holds on each), text, parts ([drawn, sent, kind] in the order they stand in the text; kind F = a full path, R = a path from the session's folder, B = a file name), never (words no candidate may cover). drawn is what the control shows (a ':12' or ':12:3' line tail included), sent is what is looked up and shown (the tail left off). An R or B part is a candidate by its shape only: whether it is a control is decided by a look in the session's folder. The never words are checked with a look that says yes to everything.",
+ "rows": [
+  {
+   "os": "windows",
+   "text": "Wrote C:\\w\\out\\report.md.",
+   "parts": [
+    [
+     "C:\\w\\out\\report.md",
+     "C:\\w\\out\\report.md",
+     "F"
+    ]
+   ],
+   "never": [
+    "Wrote"
+   ]
+  },
+  {
+   "os": "windows",
+   "text": "see src\\app.py:12 and docs/x.md",
+   "parts": [
+    [
+     "src\\app.py:12",
+     "src\\app.py",
+     "R"
+    ],
+    [
+     "docs/x.md",
+     "docs/x.md",
+     "R"
+    ]
+   ],
+   "never": [
+    "see",
+    "and"
+   ]
+  },
+  {
+   "os": "windows",
+   "text": "C:\\x\\a.py:12:import os",
+   "parts": [
+    [
+     "C:\\x\\a.py:12",
+     "C:\\x\\a.py",
+     "F"
+    ]
+   ],
+   "never": [
+    "import",
+    "os"
+   ]
+  },
+  {
+   "os": "windows",
+   "text": ".\\tools\\run.ps1 or ./Makefile",
+   "parts": [
+    [
+     ".\\tools\\run.ps1",
+     ".\\tools\\run.ps1",
+     "R"
+    ],
+    [
+     "./Makefile",
+     "./Makefile",
+     "R"
+    ]
+   ],
+   "never": [
+    "or"
+   ]
+  },
+  {
+   "os": "windows",
+   "text": "README.md, .env and app.py:12:3.",
+   "parts": [
+    [
+     "README.md",
+     "README.md",
+     "B"
+    ],
+    [
+     ".env",
+     ".env",
+     "B"
+    ],
+    [
+     "app.py:12:3",
+     "app.py",
+     "B"
+    ]
+   ],
+   "never": [
+    "and"
+   ]
+  },
+  {
+   "os": "windows",
+   "text": "C:x.md \\x\\y.md ..\\x\\y.md",
+   "parts": [],
+   "never": [
+    "C:x.md",
+    "\\x\\y.md",
+    "..\\x\\y.md"
+   ]
+  },
+  {
+   "os": "posix",
+   "text": "saved to /srv/work/out/report.md. open ~/notes/a.md",
+   "parts": [
+    [
+     "/srv/work/out/report.md",
+     "/srv/work/out/report.md",
+     "F"
+    ],
+    [
+     "~/notes/a.md",
+     "~/notes/a.md",
+     "F"
+    ]
+   ],
+   "never": [
+    "saved"
+   ]
+  },
+  {
+   "os": "posix",
+   "text": "see src/app.py:12:3, (./run) --out=dist/a.js",
+   "parts": [
+    [
+     "src/app.py:12:3",
+     "src/app.py",
+     "R"
+    ],
+    [
+     "./run",
+     "./run",
+     "R"
+    ],
+    [
+     "dist/a.js",
+     "dist/a.js",
+     "R"
+    ]
+   ],
+   "never": [
+    "see",
+    "--out"
+   ]
+  },
+  {
+   "os": "posix",
+   "text": "**src/app.py** and notes/caf\u00e9.md",
+   "parts": [
+    [
+     "src/app.py",
+     "src/app.py",
+     "R"
+    ],
+    [
+     "notes/caf\u00e9.md",
+     "notes/caf\u00e9.md",
+     "R"
+    ]
+   ],
+   "never": [
+    "and"
+   ]
+  },
+  {
+   "os": "posix",
+   "text": "use `src/app.py:12` here",
+   "parts": [
+    [
+     "src/app.py:12",
+     "src/app.py",
+     "R"
+    ]
+   ],
+   "never": [
+    "use",
+    "here"
+   ]
+  },
+  {
+   "os": "posix",
+   "text": "see [app.py](src/app.py) and [a.md:12](docs/a.md#L12)",
+   "parts": [
+    [
+     "app.py",
+     "app.py",
+     "B"
+    ],
+    [
+     "src/app.py",
+     "src/app.py",
+     "R"
+    ],
+    [
+     "a.md:12",
+     "a.md",
+     "B"
+    ],
+    [
+     "docs/a.md",
+     "docs/a.md",
+     "R"
+    ]
+   ],
+   "never": [
+    "see",
+    "and",
+    "L12"
+   ]
+  },
+  {
+   "os": "posix",
+   "text": "e.g. i.e. node.js www.example.com React.memo",
+   "parts": [
+    [
+     "e.g",
+     "e.g",
+     "B"
+    ],
+    [
+     "i.e",
+     "i.e",
+     "B"
+    ],
+    [
+     "node.js",
+     "node.js",
+     "B"
+    ],
+    [
+     "www.example.com",
+     "www.example.com",
+     "B"
+    ],
+    [
+     "React.memo",
+     "React.memo",
+     "B"
+    ]
+   ],
+   "never": []
+  },
+  {
+   "os": "posix",
+   "text": "a\\b.md ../x/y.md ~x.md src/app.p\u2026",
+   "parts": [],
+   "never": [
+    "a\\b.md",
+    "../x/y.md",
+    "~x.md",
+    "src/app.p\u2026"
+   ]
+  },
+  {
+   "os": "both",
+   "text": "v9.9.9.38 1.5x 12/15 1/2 and/or km/h TCP/IP 10:30 16:9 203.0.113.7:8188",
+   "parts": [],
+   "never": [
+    "v9.9.9.38",
+    "1.5x",
+    "12/15",
+    "1/2",
+    "and/or",
+    "km/h",
+    "TCP/IP",
+    "10:30",
+    "16:9",
+    "203.0.113.7:8188"
+   ]
+  },
+  {
+   "os": "both",
+   "text": "https://example.com/a/b.py a@b.com foo.bar() /help Makefile src/Makefile",
+   "parts": [],
+   "never": [
+    "https://example.com/a/b.py",
+    "a@b.com",
+    "foo.bar()",
+    "/help",
+    "Makefile",
+    "src/Makefile"
+   ]
+  }
+ ]
+}
