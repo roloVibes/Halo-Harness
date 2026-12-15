@@ -1,41 +1,113 @@
-"""halo_harness.reveal -- show a file in the system's file manager (3.6.0.36).
+"""halo_harness.reveal -- show a file in the system's file manager (3.6.0.36; short names, Linux pick-out 3.6.0.39).
 
-A full path Halo showed is clicked, in the terminal or in Studio: the folder that holds the file opens, with the file
-selected where the system can do that (Windows and macOS; on Linux the folder opens). The file manager is the PERSON'S
-own program, started the way their editor is (closing.start_persons): no owner variables, out of Halo's Job, no ledger
-row, so the closing procedure never counts it and never ends it.
+A path Halo showed is clicked, in the terminal or in Studio: the folder that holds the file opens, with the file
+selected where the system can do that. Windows: Explorer `/select,`. macOS: `open -R` for a file AND a folder (an app
+is a folder there, and `open X.app` would START it). Linux: the desktop's file manager is asked over the session bus
+(`org.freedesktop.FileManager1`: `ShowItems` picks a file out, `ShowFolders` opens a folder) when a bus is known and
+`gdbus` or `dbus-send` is there; when that fails, `xdg-open` opens the folder as before. The file manager is the
+PERSON'S own program, started the way their editor is (closing.start_persons): no owner variables, out of Halo's Job,
+no ledger row, so the closing procedure never counts it and never ends it. The bus client (`gdbus`) is Halo's own
+short child (subprocess_safe), ended with Halo; the bus itself starts the file manager when it is not running.
+
+A path may be full, or short: a path from a folder (`src/app.py`) or a file name (`README.md`). A short one is looked
+for in ONE folder the caller names (`base`: the session's starting folder), never searched for, never with `..`, a
+drive, a `~` or a leading slash.
 
 Nothing is ever run AS a program here: a file is selected, a folder is opened. The path travels as ONE argument, never
-through a shell. A path is text a model may have written: only a full path of something that exists on this machine
-is shown, and a network path (two leading slashes) is refused BEFORE anything looks at it (asking whether it exists
-would already reach out to the machine it names).
+through a shell. A path is text a model may have written: only a path of something that exists on this machine is
+shown, and a network path (two leading slashes or backslashes, as the text or as the folder) is refused BEFORE
+anything looks at it (asking whether it exists would already reach out to the machine it names). No path and no file
+name is ever logged or put into a reason this module answers.
 """
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path
 from typing import Callable, Optional
 
 NOT_HERE = "not a full path of a file or folder that exists on this machine"
+NOT_IN_FOLDER = "not found in the session's folder"
+NO_ANSWER = "the file manager has not answered in 5 s"
+SHOW_ITEMS_S = 5.0
+MAX_SHORT = 400  # a short name longer than this is never looked for
+
+_URI_OK = re.compile(r"file:///[A-Za-z0-9%/._~-]+")
+
+
+def _clean(path) -> str:
+    return str(path or "").strip().strip('"').strip("'").strip()
+
+
+def _network(text: str) -> bool:
+    """A network or device path (`\\\\host\\share`, `//host/share`, `\\\\?\\...`): never touched."""
+    return text[:2] in ("\\\\", "//")
 
 
 def target(path) -> Optional[Path]:
     """The existing full path `path` names (`~` expanded), else None: relative, missing, empty, a network path."""
-    text = str(path or "").strip().strip('"').strip("'").strip()
+    text = _clean(path)
     if not text or any(ch in text for ch in "\x00\r\n"):
         return None
-    if text[:2] in ("\\\\", "//"):  # a network or device path: never touched, not even to ask whether it exists
+    if _network(text):  # a network or device path: never touched, not even to ask whether it exists
         return None
     try:
-        p = Path(os.path.expanduser(text))
+        expanded = os.path.expanduser(text)
+        if _network(expanded):  # a home folder on a network share: the same rule
+            return None
+        p = Path(expanded)
         if not p.is_absolute() or not p.exists():
             return None
     except (OSError, ValueError):
         return None
     return p
+
+
+def _windows() -> bool:
+    return sys.platform.startswith("win")
+
+
+def target_in(text, base) -> Optional[Path]:
+    """The existing path `text` names: a full path as `target` takes it; a short one (a path from a folder or a file
+    name) only inside the folder `base`. None for anything else: no base, a network text or base, `..`, an empty part,
+    a drive or a colon, a leading `~ / \\`, more than MAX_SHORT characters, missing. Nothing on disk is asked about
+    before every rule on the text and the base has passed."""
+    t = _clean(text)
+    if not t or any(ch in t for ch in "\x00\r\n") or _network(t):
+        return None
+    try:
+        if Path(os.path.expanduser(t)).is_absolute():
+            return target(t)
+    except (OSError, ValueError):
+        return None
+    if base is None or len(t) > MAX_SHORT or t[0] in "~/\\" or ":" in t:
+        return None
+    parts = re.split(r"[\\/]", t) if _windows() else t.split("/")
+    if any(part in ("", "..") for part in parts):
+        return None
+    raw = str(base).strip()
+    if not raw or any(ch in raw for ch in "\x00\r\n") or _network(raw):
+        return None
+    try:
+        b = os.path.abspath(raw)
+        if _network(b):
+            return None
+        folder = Path(b)
+        if not folder.is_dir():
+            return None
+        p = folder / t
+        return p if p.exists() else None
+    except (OSError, ValueError):
+        return None
+
+
+def _looks_full(text) -> bool:
+    t = _clean(text)
+    return not t or _network(t) or t[0] in "/\\~" or re.match(r"[A-Za-z]:[\\/]", t) is not None
 
 
 def _program(platform: str) -> Optional[str]:
@@ -48,34 +120,106 @@ def _program(platform: str) -> Optional[str]:
 
 
 def argv_for(p: Path, platform: Optional[str] = None) -> Optional[list]:
-    """The command that shows `p`: its folder with the file selected (Windows, macOS), else its folder. None when
-    this machine has no such command (Linux without xdg-open)."""
+    """The command that shows `p`. Windows: a file selected in its folder, a folder opened. macOS: `open -R`, for a
+    file and a folder alike (shown in its parent, never opened: an app is a folder there). Linux: the folder that holds
+    a file, or the folder itself. None when this machine has no such command (Linux without xdg-open)."""
     platform = sys.platform if platform is None else platform
     prog = _program(platform)
     if not prog:
         return None
+    if platform == "darwin":
+        return [prog, "-R", str(p)]
     is_dir = p.is_dir()
     if platform.startswith("win"):
         return [prog, str(p)] if is_dir else [prog, "/select,", str(p)]
-    if platform == "darwin":
-        return [prog, str(p)] if is_dir else [prog, "-R", str(p)]
     return [prog, str(p if is_dir else p.parent)]
 
 
-def reveal(path, *, platform: Optional[str] = None, env: Optional[dict] = None,
-           start: Optional[Callable] = None) -> str:
-    """Show `path` in the file manager. "" when the file manager was started; else the plain reason nothing opened.
-    `start` stands in for subprocess.Popen in a test."""
-    p = target(path)
+def _bus(env) -> Optional[str]:
+    """The session bus's address: the variable, else `$XDG_RUNTIME_DIR/bus` when it is there. None: no bus is known
+    (and none is ever started for this)."""
+    addr = (env.get("DBUS_SESSION_BUS_ADDRESS") or "").strip()
+    if addr:
+        return addr
+    run_dir = (env.get("XDG_RUNTIME_DIR") or "").strip()
+    if not run_dir or not os.path.isabs(run_dir) or _network(run_dir):
+        return None
+    sock = os.path.join(run_dir, "bus")
+    try:
+        return "unix:path=" + sock if os.path.exists(sock) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _item_uri(p: Path) -> Optional[str]:
+    """The `file://` address of `p` where it is NAMED (its folder's links resolved, its own name not: a link is shown
+    as the link in the folder that holds it). None unless every character is a safe one (no `,` `'` `[` ever reaches
+    the bus's text syntax)."""
+    a = os.path.abspath(str(p))
+    folder = os.path.dirname(a)
+    item = a if folder == a else os.path.join(os.path.realpath(folder), os.path.basename(a))
+    uri = "file://" + urllib.parse.quote(os.fsencode(item), safe="/")
+    return uri if _URI_OK.fullmatch(uri) else None
+
+
+def _show_items(p: Path, env, run: Optional[Callable]) -> Optional[str]:
+    """Linux: ask the desktop's file manager over the session bus to pick the file out (`ShowItems`) or open the folder
+    (`ShowFolders`). "" when it answered; NO_ANSWER when it did not answer in time (nothing more is started: it may
+    still open late); None when this way is not there or failed (the caller opens the folder with xdg-open)."""
+    addr = _bus(os.environ if env is None else env)
+    if not addr:
+        return None
+    try:
+        is_dir = p.is_dir()
+        uri = _item_uri(p)
+    except (OSError, ValueError):
+        return None
+    if not uri:
+        return None
+    method = "org.freedesktop.FileManager1." + ("ShowFolders" if is_dir else "ShowItems")
+    gdbus = shutil.which("gdbus")
+    if gdbus:
+        argv = [gdbus, "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path",
+                "/org/freedesktop/FileManager1", "--method", method, "['" + uri + "']", ""]
+    else:
+        dbus_send = shutil.which("dbus-send")
+        if not dbus_send:
+            return None
+        argv = [dbus_send, "--session", "--print-reply", "--reply-timeout=4000", "--dest=org.freedesktop.FileManager1",
+                "/org/freedesktop/FileManager1", method, "array:string:" + uri, "string:"]
+    if run is None:
+        from halo_harness import subprocess_safe
+        run = subprocess_safe.run
+    try:  # Halo's own short child (marked, ended with Halo); its output is dropped, never logged
+        done = run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=SHOW_ITEMS_S,
+                   env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=addr))
+    except subprocess.TimeoutExpired:
+        return NO_ANSWER
+    except (OSError, ValueError):
+        return None
+    return "" if getattr(done, "returncode", 1) == 0 else None
+
+
+def reveal(path, *, base=None, platform: Optional[str] = None, env: Optional[dict] = None,
+           start: Optional[Callable] = None, run: Optional[Callable] = None) -> str:
+    """Show `path` in the file manager. "" when the file manager was started or answered; else the plain reason
+    nothing opened (never holding the path). A short `path` is looked for in the folder `base` only (no `base`: only a
+    full path is shown). `start` stands in for subprocess.Popen and `run` for the bus client's run in a test."""
+    p = target_in(path, base)
     if p is None:
-        return NOT_HERE
+        return NOT_HERE if base is None or _looks_full(path) else NOT_IN_FOLDER
     from halo_harness import closing
     if closing.stop_asked():
         return "Halo is closing"
     from halo_harness.studio import setup_door  # the rule every door asks: never over SSH, never with no display
     why = setup_door.no_browser_reason(env, platform)
     if why:
-        return f"no window can open here ({why})"
+        return f"no window can open on the machine Halo runs on ({why}); select the path to copy it"
+    platform = sys.platform if platform is None else platform
+    if not (platform.startswith("win") or platform == "darwin"):
+        shown = _show_items(p, env, run)
+        if shown is not None:
+            return shown
     argv = argv_for(p, platform)
     if not argv:
         return "this machine has no command that opens a folder (xdg-open was not found)"
