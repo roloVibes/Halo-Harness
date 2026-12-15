@@ -58,7 +58,7 @@ installed row is one request (`POST local/steward/model`): it writes `ollama.ste
 model's thinking -- `models.think[<ref>] = off` on a thinking model, `low` on gpt-oss (it has no off), nothing on a
 model Halo does not read as thinking, nothing when the same ref is also your session, a role's or the compaction
 model (`models.think` is keyed by the ref: those would change too; Settings -> Models turns it off), and nothing on an
-OpenAI-dialect host (Halo does not send `models.think` there). The line under the button says what the press writes;
+OpenAI-dialect host (Halo does not send `models.think` there). The words next to the button say what the press writes;
 the answer says what it wrote. Settings -> Models shows and turns back the think setting. An installed row whose
 model does not fit at the steward's window (8,192) shows the command that makes a full-GPU twin,
 `halo models twin <model> --window 8192 --host <host>`: it makes `<name>-halo:<tag>` on that host, loads it there and

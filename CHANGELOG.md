@@ -118,7 +118,7 @@ Hosts button reads Warm.
   **Make Steward** replaces Use: one press writes `ollama.steward.model` and the model's thinking by one rule
   (`models.think.<ref>` = `off` on a thinking model, `low` on gpt-oss; nothing on a model Halo does not read as
   thinking, when the same ref is also your session's, a role's or the compaction model, or on an OpenAI-dialect host).
-  The line under the button says what the press will write; the answer says what it wrote. An installed row whose
+  The words next to the button say what the press will write; the answer says what it wrote. An installed row whose
   model does not fit at the Steward's window by Halo's arithmetic shows the command that makes a full-GPU twin (`halo
   models twin <model> --window 8192 --host <host>`), except on an OpenAI-dialect host or for a twin; Studio does not
   run it. The CLOUD block holds the model picker with cloud rows only and their prices, the lines that say what a
@@ -163,6 +163,48 @@ Hosts button reads Warm.
   20.1 GB. Such a row says "does not fit the card" (or "does not fit beside <model>") and shows a twin for a model
   that runs wholly on the GPU; a tag you named yourself (not Halo's `-halo` name) is not recognised as a twin.
 - The Load button's hover names `halo local warm`.
+
+What was run for real, by the builder and not by a person using Halo: on two real machines with real local models,
+with a script as the MCP client (not Claude Code), on this round's code as it stood before its last fixes.
+
+- Thinking off: on a real Ollama host the Steward's call carried `think: false` from the dialect record alone, where
+  the code before this round sent no `think` field in the same home. The empty answer itself was not provoked again.
+- The chat: the card of an ssh host with no calls but the Steward's own was in the chat's context, and one question
+  about that host was answered in one call (the code before this round needed two calls and a tool).
+- `halo_capabilities` and `halo_models`: the two native entries listed, the proxy entry left out with its reason,
+  the `steward` mark on the model's row and on its host. With `"hand_out": false` on the Steward's host: the host
+  under `left_out` with its reason, a hand-out to a model there refused at once with nothing loaded, and the
+  Steward's model on that host still answered the chat.
+- The Steward's candidates: from the command, the rows with their groups (dedicated, co-residing); from a running
+  Studio's own API, the same number of rows in the same groups, each with what Make Steward would write. The press
+  itself was not made: Studio refused the script (a write needs the owner's proof, which the script did not have).
+- Two hand-outs whose reply hit its budget, with the Steward's model on a second machine: the rules' line came with
+  the result, the model's line in a later `halo_job_result`. The first run showed the wrong cause that "A reply cut
+  by its own budget" above puts right; the second, on the corrected code, named the reply's budget and left no
+  session file.
+
+What was not run:
+
+- Linux: the whole suite ran in WSL on the build machine, on this version's code but for its last small fix (the two
+  test modules of that fix ran there after it): bridge 102 of 102 and terminal 253 of 253 passed; of the other 9,118
+  tests 8,777 passed, 332 were skipped and 9 failed. The nine fail the same way there on 3.6.0.37's code: six of
+  Studio's copy tests and three that expect a browser in a default place (that box has one only through
+  `HALO_CHROME`).
+- Of the tests skipped there, 249 need node, which that WSL has not. The 28 modules that hold 227 of them ran on
+  Windows (415 tests, all passed); the other 22, in five modules that drive a browser or open windows, ran on
+  neither. The two tests that build the wheel were skipped there (no setuptools) and passed on Windows; two tests of
+  the update's pip lock were skipped for the same reason and ran on neither.
+- Hosted runners: one run, on this version's code before its last changes of words (notes, docs pages, one code
+  comment). Every Linux and Windows job was green, and so was every macOS job that had run when this was written: the
+  real-use checks, the upgrade check and two of the four suite shards (of the other two, one had found no runner and
+  one was still running). The run on the final commit follows the push.
+- On the build machine's Windows: each change's own test modules and the ones named above, not the whole suite.
+  macOS: nowhere but on the hosted runners.
+- In a real browser on real hosts: nothing. Studio's Steward page and the Load button were driven in headless Chrome
+  in WSL, on stand-ins. Not run for real: Make Steward's press; a full-GPU twin made from the shown command; the
+  order of a proxy entry and a native entry that both take hand-outs, and the doctor's row for two such entries on
+  one machine; a Steward line for a cut prompt or a CPU spill, for two hand-outs at once, with Claude Code as the
+  client, or with the Steward's model on the worker's own machine. No person has used these changes.
 
 ## [3.6.0.37] - 2026-12-09
 
