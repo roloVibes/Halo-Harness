@@ -1,18 +1,26 @@
-// A row's text in the Session Feed with each full path in it a control (3.6.0.36, the owner: "when halo gives a full
-// path of a deliverable or file, can it launch the file explorer when clicked and go to the folder that hosts that
-// file?"). A click asks Studio (POST files/reveal, studio/files_api.py) to open the folder that holds it, the file
-// selected where the system can, on the machine that runs Studio. Nothing is asked when the row is drawn: the click
-// asks. The path stays the text it was (the row's textContent and its Copy are unchanged); a drag that selects it is
-// no click. When Studio could not show it, its reason reads as one quiet line under the path for a few seconds (as
-// Copy says "Select and copy it yourself"), drawn by CSS from `data-why`, so it is no text of the row. Which texts are
-// paths follows the platform of the row's harness (lib/fullPaths.ts); a row of another machine's harness (a peer) has
-// none: the path is not on this machine.
+// A row's text in the Session view with each path in it a control (3.6.0.36, the owner: "when halo gives a full path of
+// a deliverable or file, can it launch the file explorer when clicked and go to the folder that hosts that file?";
+// 3.6.0.39: "I want to click on files in the chat of halo harness and then it open a browser to where that file is. So
+// tired of copying locations"). A click asks Studio (POST files/reveal, studio/files_api.py) to open the folder that
+// holds it, the file selected where the system can, on the machine that runs Studio. Nothing is asked when the row is
+// drawn or while its text streams in. A full path is a control by its shape and the click asks. A short name (a path
+// from the session's folder, or a file name; lib/fullPaths.ts) stays plain text (no class, no role, no tab stop) until
+// the pointer rests on it 150 ms or a click lands on it: then ONE look asks Studio whether the session's own folder
+// holds it (the server finds that folder from the session id; the page never sends a folder), and only a yes makes it a
+// control. A yes is kept for the page's life, a no is not (the file may come later). A tab that can only look asks
+// nothing. The path stays the text it was (the row's textContent and its Copy are unchanged); a drag that selects it is
+// no click; a double click opens one window. When Studio could not show it, its reason reads as one quiet line under the
+// path for a few seconds (as Copy says "Select and copy it yourself"), drawn by CSS from `data-why`, so it is no text of
+// the row. Which texts are paths follows the platform of the row's harness; a row of another machine's harness (a peer)
+// has none: the path is not on this machine.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { api } from "../../lib/api";
 import { isPathClick, pathOs, pathParts } from "../../lib/fullPaths";
+import { useViewOnly } from "../../lib/ui/OwnerTab";
 import { parseKey, useFleet } from "../fleet/store";
 
 const WHY_MS = 6000;
+const REST_MS = 150;
 export const PATH_TITLE = "Open the folder that holds it, in the file manager of the machine that runs Studio";
 
 /** The path platform of the row `k`'s harness when it is this machine's; null for a peer's or an unknown one. */
@@ -23,25 +31,51 @@ function useRowOs(k: string) {
   });
 }
 
-function PathLink({ text, path }: { text: string; path: string }) {
+/** Ask Studio to show it; "" when it did, else why not. A short name goes with its session: the server's folder. */
+function show(path: string, sid?: string): Promise<string> {
+  return api.post<{ ok: boolean; why?: string }>("files/reveal", sid ? { path, session: sid } : { path })
+    .then((r) => (r.ok ? "" : r.why || "the folder could not be opened"), (err) => String(err?.message || err));
+}
+
+const found = new Map<string, true>(); // "<session>\n<name>" a look found there: a control for the page's life
+const asking = new Map<string, Promise<boolean>>(); // one look in flight per (session, name)
+
+/** Whether the session's folder holds `rel` now: one look (never two at once for the same name); an error is a no. */
+function look(sid: string, rel: string): Promise<boolean> {
+  const id = sid + "\n" + rel;
+  if (found.has(id)) return Promise.resolve(true);
+  let p = asking.get(id);
+  if (!p) {
+    p = api.post<{ here?: boolean }>("files/reveal", { path: rel, session: sid, look: true })
+      .then((r) => r?.here === true, () => false)
+      .then((yes) => (asking.delete(id), yes && found.set(id, true), yes));
+    asking.set(id, p);
+  }
+  return p;
+}
+
+function PathLink({ text, path, sid, asked }: { text: string; path: string; sid?: string; asked?: Promise<string> }) {
   const [why, setWhy] = useState("");
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const said = (p: Promise<string>) => {
+    window.clearTimeout(timer.current);
+    setWhy("");
+    void p.then((w) => {
+      setWhy(w);
+      if (w) timer.current = window.setTimeout(() => setWhy(""), WHY_MS);
+    });
+  };
+  useEffect(() => void (asked && said(asked)), [asked]); // a click that waited for the look (ShortPath)
   const down = useRef<[number, number] | null>(null);
   const go = (e: MouseEvent | KeyboardEvent) => {
     e.stopPropagation();
+    if (e.detail > 1) return; // the second click of a double click: one window
     const began = down.current;
     down.current = null;
     // a drag is no click: he is selecting it to copy, whether or not the browser selected anything
     if (!isPathClick(began, "clientX" in e ? [e.clientX, e.clientY] : null, String(window.getSelection() || ""))) return;
-    window.clearTimeout(timer.current);
-    setWhy("");
-    api.post<{ ok: boolean; why?: string }>("files/reveal", { path })
-      .then((r) => (r.ok ? "" : r.why || "the folder could not be opened"), (err) => String(err?.message || err))
-      .then((w) => {
-        setWhy(w);
-        if (w) timer.current = window.setTimeout(() => setWhy(""), WHY_MS);
-      });
+    said(show(path, sid));
   };
   return (
     <span role="button" tabIndex={0} className="slv-path" data-testid="session-live-path" data-why={why || undefined} title={why || PATH_TITLE}
@@ -52,14 +86,56 @@ function PathLink({ text, path }: { text: string; path: string }) {
   );
 }
 
-/** `text` of the row `k` with its full paths as controls; `whole` (a tool's target drawn cut): when the whole of it is
- *  one path, the drawn text is that one control. */
+/** A short name: plain text until a rest of the pointer or a click found it in the session's folder. */
+function ShortPath({ text, rel, sid }: { text: string; rel: string; sid: string }) {
+  const [yes, setYes] = useState(() => found.has(sid + "\n" + rel));
+  const [asked, setAsked] = useState<Promise<string>>();
+  const viewOnly = useViewOnly();
+  const timer = useRef(0);
+  const down = useRef<[number, number] | null>(null);
+  const alive = useRef(true);
+  useEffect(() => () => {
+    alive.current = false;
+    window.clearTimeout(timer.current);
+  }, []);
+  if (yes) return <PathLink text={text} path={rel} sid={sid} asked={asked} />;
+  if (viewOnly || !sid) return <span>{text}</span>;
+  const ask = () => look(sid, rel).then((y) => (y && alive.current && setYes(true), y));
+  const rest = (e: MouseEvent) => {
+    window.clearTimeout(timer.current);
+    if (!e.buttons) timer.current = window.setTimeout(() => void ask(), REST_MS); // a held button: he is selecting
+  };
+  const click = (e: MouseEvent) => {
+    window.clearTimeout(timer.current);
+    const began = down.current;
+    down.current = null;
+    if (e.detail > 1 || !isPathClick(began, [e.clientX, e.clientY], String(window.getSelection() || ""))) return;
+    // the row's own click goes on (this is plain text yet); the folder opens only when the look says it is there
+    void ask().then((y) => y && alive.current && setAsked(show(rel, sid)));
+  };
+  return (
+    <span onMouseEnter={rest} onMouseMove={rest} onMouseLeave={() => window.clearTimeout(timer.current)}
+          onMouseDown={(e) => (window.clearTimeout(timer.current), (down.current = [e.clientX, e.clientY]))} onClick={click}>
+      {text}
+    </span>
+  );
+}
+
+/** `text` of the row `k` with its paths as controls; `whole` (a tool's target drawn cut): when the whole of it is one
+ *  path, the drawn text is that one control. */
 export function PathText({ text, k, whole }: { text: string; k: string; whole?: string }) {
   const os = useRowOs(k);
+  const sid = parseKey(k).s;
   const parts = useMemo(() => {
     const all = whole !== undefined ? pathParts(whole.trim(), os) : null;
-    return all && all.length === 1 && all[0].path ? [{ text, path: all[0].path }] : pathParts(text, os);
+    const one = all && all.length === 1 ? all[0] : null;
+    return one?.path ? [{ text, path: one.path }] : one?.rel ? [{ text, rel: one.rel }] : pathParts(text, os);
   }, [text, whole, os]);
-  if (parts.length === 1 && !parts[0].path) return <>{text}</>;
-  return <>{parts.map((p, i) => (p.path ? <PathLink key={i} text={p.text} path={p.path} /> : p.text))}</>;
+  if (parts.length === 1 && !parts[0].path && !parts[0].rel) return <>{text}</>;
+  return (
+    <>
+      {parts.map((p, i) => (p.path ? <PathLink key={i} text={p.text} path={p.path} />
+        : p.rel ? <ShortPath key={`r${i}\n${p.rel}`} text={p.text} rel={p.rel} sid={sid} /> : p.text))}
+    </>
+  );
 }

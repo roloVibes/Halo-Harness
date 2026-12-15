@@ -188,6 +188,12 @@ def listed(session_id: str) -> bool:
     return any(r.get("session_id") == session_id for r in _load(registry_path()))
 
 
+def row(session_id: str) -> Optional[dict]:
+    """3.6.0.39: this id's row as the file holds it, or None. One plain read, no lock, no probe (as `listed`): Studio's
+    files/reveal finds a session's starting folder (`cwd`) with it on a click or a rest of the pointer."""
+    return next((r for r in _load(registry_path()) if r.get("session_id") == session_id), None)
+
+
 def entry_for(session_id: str) -> Optional[dict]:
     return next((r for r in list_live() if r.get("session_id") == session_id), None)
 
