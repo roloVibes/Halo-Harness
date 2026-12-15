@@ -322,6 +322,27 @@ def test_default_channel_tag_vs_branch(ctx: Ctx):
               upd.default_channel({"requested_revision": "v2.0.3"}) == "stable")
     ctx.check("a branch name -> main", upd.default_channel({"requested_revision": "master"}) == "main")
     ctx.check("nothing at all -> main", upd.default_channel({}) == "main")
+    ctx.check("a commit id -> main", upd.default_channel({"requested_revision": "e" * 40}) == "main")
+
+
+@test
+def test_a_tag_install_that_was_put_back_still_follows_the_stable_channel(ctx: Ctx):
+    """3.6.0.39 S: the round trip. A uv install from a release tag, put back after a failed update: the spec the
+    put-back installs is what the next install records as its requested revision (uv records the ref it was given),
+    and the channel is read from that. Put back at its commit id the channel read as main, and every later plain
+    `halo update` installed that same commit again. The tag and the commit are made up."""
+    from halo_harness import update_plan as UP
+    url, tag, full = "https://github.com/o/r", "v9.9.8", "e" * 40
+    du = {"url": url, "vcs_info": {"vcs": "git", "commit_id": full, "requested_revision": tag}}
+    spec = upd._spec_from_direct_url(du)
+    ctx.check(f"installed from the tag: stable, got {spec!r}",
+              spec.endswith(f"@{tag}") and upd.default_channel(upd.installed_build(direct_url=du)) == "stable")
+    back = UP.previous_install({"kind": "uv_tool", "spec": spec}, upd.installed_build(direct_url=du),
+                               f"uv tool install --reinstall {spec}", None, direct_url=du) or {}
+    rev = back.get("cmd", "").rsplit("@", 1)[-1]
+    after = {"url": url, "vcs_info": {"vcs": "git", "commit_id": full, "requested_revision": rev}}
+    ctx.check(f"put back, it still reads as stable, got {back} -> {rev!r}",
+              upd.default_channel(upd.installed_build(direct_url=after)) == "stable")
 
 
 # ---------------------------------------------------------------------------

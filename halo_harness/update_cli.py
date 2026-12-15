@@ -54,6 +54,21 @@ def _to_names_installed(to: str, build: dict, avail: dict) -> bool:
     return bool(mine) and bool(_HEX_RE.match(asked)) and asked.startswith(mine)
 
 
+def main_pin_move(channel: Optional[str], avail: dict, kind: dict, to: Optional[str], build: dict) -> Optional[str]:
+    """3.6.0.39 S: the ref a plain update on the main channel moves a git install pinned to a release tag or a commit
+    (7 to 40 hex) to -- the ref on offer, the default branch -- else None. Installed again as pinned it is the same
+    build: main's check (anything but the installed commit) failed and the old install was put back, every run.
+    `cmd_update` and `/update` (update_detached.reinstall_cmd) both ask this. The ref is never handed to
+    `expectation`: as a target it would be a label with no check."""
+    spec, rev = str(kind.get("spec") or ""), str(build.get("requested_revision") or "")
+    if to or channel != "main" or not avail.get("ref") or not rev or not spec.startswith("git+"):
+        return None
+    if not spec.endswith(f"@{rev}"):
+        return None
+    from halo_harness.update_plan import _HEX_RE
+    return avail["ref"] if upd._TAG_RE.match(rev) or _HEX_RE.match(rev.lower()) else None
+
+
 def _to_refusal(to: str, kind: dict, cmd: Optional[str], build: dict) -> Optional[str]:
     """3.6.0.39: the one line for `--to X` on an install whose command X cannot aim, else None. A uv, pipx or pip
     install from git carries `@X` once the command is moved; a clone the installers left on a tag carries
@@ -333,8 +348,10 @@ def cmd_update(argv: "list[str]") -> int:
     # to reinstall the same old tag.
     stable_tag = avail.get("ref") if channel == "stable" and upd._TAG_RE.match(avail.get("ref") or "") else None
     new_ref = args.to or stable_tag
-    if new_ref and cmd and kind.get("spec"):
-        cmd = _retarget_cmd(cmd, kind["spec"], new_ref)
+    # 3.6.0.39 S: on main a tag or commit pin moves to the branch on offer; the check stays new_ref's (not_commit)
+    move_to = new_ref or main_pin_move(channel, avail, kind, args.to, build)
+    if move_to and cmd and kind.get("spec"):
+        cmd = _retarget_cmd(cmd, kind["spec"], move_to)
     if args.to:  # 3.6.0.39: an install --to cannot aim says so now, before anything is stopped or installed
         refusal = _to_refusal(args.to, kind, cmd, build)
         if refusal:

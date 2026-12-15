@@ -181,7 +181,7 @@ def reinstall_cmd(to: Optional[str] = None) -> "tuple[Optional[str], dict]":
     """The command `halo update` would run (the channel's newest, `--to` aside), and the install kind."""
     from halo_harness import update as upd
     from halo_harness.update_checkout import pick_target
-    from halo_harness.update_cli import _retarget_cmd
+    from halo_harness.update_cli import _retarget_cmd, main_pin_move
     build = upd.installed_build()
     channel = upd.default_channel(build)
     avail = upd.latest_available(channel)  # the /update dialog has just refreshed it
@@ -196,8 +196,9 @@ def reinstall_cmd(to: Optional[str] = None) -> "tuple[Optional[str], dict]":
     kind = {**kind, "current_cmd": kind.get("reinstall_cmd"), "expect": expectation(new_ref, channel, avail, build),
             "older": None if to else (older_release(build, avail, channel)
                                       or ahead_of_offer(build, avail, channel, checkout))}
-    if new_ref and cmd and kind.get("spec"):
-        cmd = _retarget_cmd(cmd, kind["spec"], new_ref)
+    move_to = new_ref or main_pin_move(channel, avail, kind, to, build)  # 3.6.0.39 S: as cmd_update; expect stays
+    if move_to and cmd and kind.get("spec"):
+        cmd = _retarget_cmd(cmd, kind["spec"], move_to)
     return cmd, kind
 
 

@@ -218,7 +218,10 @@ def test_the_plan_differs_per_platform_and_keeps_the_previous_install(ctx: Ctx):
     kind = {"kind": "uv_tool", "spec": "git+https://github.com/o/r@master"}
     cur = ("uv tool install --reinstall --constraints https://raw.githubusercontent.com/o/r/master/requirements.lock "
            "git+https://github.com/o/r@master")
-    got = UP.previous_install(kind, before, cur, lock, direct_url={"vcs_info": {"vcs": "git", "commit_id": "f" * 40}})
+    # 3.6.0.39 S: the install, its build and its direct_url agree (the build said v3.5.0.1 under an @master spec)
+    on_master = {"version": "3.5.0.1", "commit": "fffffff", "branch": None, "requested_revision": "master"}
+    got = UP.previous_install(kind, on_master, cur, lock, direct_url={"url": "https://github.com/o/r", "vcs_info": {
+        "vcs": "git", "commit_id": "f" * 40, "requested_revision": "master"}})
     ctx.check(f"a git install is put back at its exact commit with the lock of this environment, got {got}",
               got and got["cmd"].endswith("git+https://github.com/o/r@" + "f" * 40)
               and f"--constraints {lock}" in got["cmd"] and "raw.githubusercontent" not in got["cmd"])
@@ -235,6 +238,43 @@ def test_the_plan_differs_per_platform_and_keeps_the_previous_install(ctx: Ctx):
               "==" in text and "halo-harness==" not in text.lower())
     ctx.check("main: anything but the commit installed now must answer (the branch may move meanwhile)",
               UP.expectation(None, "main", {"commit": "def5678", "ref": "master"}, before)["not_commit"] == "abc1234")
+
+
+@test
+def test_a_release_tag_is_put_back_at_its_tag_not_at_its_commit(ctx: Ctx):
+    """3.6.0.39 S (shown end to end with uv on Linux): a uv, pipx or pip install from git pinned to a release tag was
+    put back at its full commit id. Its channel then read as main, and every later plain `halo update` installed that
+    same commit again, failed its check and put it back, exit 1. A tag install is put back at the tag, with the lock
+    of this environment; every other git install still at its commit. The tag and the commit are made up."""
+    tag, full = "v9.9.8", "e" * 40
+    raw, url = "https://raw.githubusercontent.com/o/r", "https://github.com/o/r"
+    lock = str(Path(tempfile.mkdtemp()) / "prev.lock")
+    before = {"version": "9.9.8", "commit": full[:7], "branch": None, "requested_revision": tag}
+    cmds = {"uv_tool": "uv tool install --reinstall --constraints {raw}/{ref}/requirements.lock {spec}",
+            "pipx": 'pipx install --force --pip-args="--constraint {raw}/{ref}/requirements.lock" {spec}',
+            "pip": "/venv/bin/python -m pip install --upgrade --constraint {raw}/{ref}/requirements.lock {spec}"}
+    for k, form in cmds.items():
+        spec = f"git+{url}@{tag}"
+        du = {"url": url, "vcs_info": {"vcs": "git", "commit_id": full, "requested_revision": tag}}
+        got = UP.previous_install({"kind": k, "spec": spec}, before, form.format(raw=raw, ref=tag, spec=spec), lock,
+                                  direct_url=du) or {}
+        ctx.check(f"{k}: put back at {tag}, with the lock of this environment, no raw lock, got {got}",
+                  got.get("cmd", "").endswith(f"git+{url}@{tag}") and full not in got.get("cmd", "")
+                  and lock in got.get("cmd", "") and "raw.githubusercontent" not in got.get("cmd", ""))
+    for label, rev in (("a commit pin", full), ("a branch pin", "master"), ("no pin", None)):
+        spec = f"git+{url}@{rev}" if rev else f"git+{url}"
+        du = {"url": url, "vcs_info": {"vcs": "git", "commit_id": full, **({"requested_revision": rev} if rev else {})}}
+        got = UP.previous_install({"kind": "uv_tool", "spec": spec}, {**before, "requested_revision": rev},
+                                  cmds["uv_tool"].format(raw=raw, ref=rev or "master", spec=spec), lock,
+                                  direct_url=du) or {}
+        ctx.check(f"{label}: still put back at its commit, got {got}",
+                  got.get("cmd", "").endswith(f"git+{url}@{full}") and lock in got.get("cmd", ""))
+    spec = f"git+{url}@{tag}"
+    got = UP.previous_install({"kind": "uv_tool", "spec": spec}, before, cmds["uv_tool"].format(
+        raw=raw, ref=tag, spec=spec), lock, direct_url={"url": url, "vcs_info": {"vcs": "git", "commit_id": full,
+                                                                                    "requested_revision": "v9.9.7"}})
+    ctx.check(f"a tag the spec does not end with: the commit, as before, got {got}",
+              (got or {}).get("cmd", "").endswith(f"git+{url}@{full}"))
 
 
 @test

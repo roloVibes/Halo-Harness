@@ -1111,6 +1111,131 @@ def test_a_build_ahead_of_the_main_line_is_told_and_nothing_is_offered(ctx: Ctx)
         _restore_all(orig)
 
 
+# ---- 3.6.0.39 S: a git install pinned to a commit on the main channel (a put-back left it so, or --to, or the extras
+# line). The tags and the commit are made up, as above.
+_PIN = "aaaaaaa" + "5" * 33  # the installed commit, in full
+_MAIN_EXPECT = {"not_commit": "aaaaaaa", "label": "master (bbbbbbb)"}
+
+
+def _pinned(rev, *, channel=None, kind=None):
+    """A uv tool install from git pinned to `rev` (its requested revision; None: no pin), its command carrying that
+    ref's lock as a real one does (`kind` replaces it). On offer, another commit (bbbbbbb): master on main, _NEW on
+    stable. The channel is read for real, from the pin and a scratch config home (`channel` writes update.channel
+    there). Nothing reaches the network. Returns what `_unpin` puts back."""
+    from halo_harness import update_install as UI
+    from halo_harness.theme import set_config_value
+    home = os.environ.get("BRIDGE_STATE_DIR")
+    os.environ["BRIDGE_STATE_DIR"] = str(Path(tempfile.mkdtemp(prefix="halo-upd-pin-")))
+    if channel:
+        set_config_value("update.channel", channel)
+    spec = f"{_GIT}@{rev}" if rev else _GIT
+    orig = _patch_all(installed_commit="aaaaaaa", available_commit="bbbbbbb",
+                      after_version=f"halo {_NEW[1:]} (bbbbbbb, master)")
+    extra = {"tag_checksums": upd.tag_checksums, "_direct_url": upd._direct_url, "pin_locally": UI.pin_locally}
+    upd.installed_build = lambda **kw: {"version": _OLD[1:], "commit": "aaaaaaa", "requested_revision": rev,
+                                         "checkout": None, "branch": None, "editable": False}
+    upd.latest_available = lambda channel=None, *a, **kw: {"channel": channel, "commit": "bbbbbbb", "reason": None,
+                                                            "ref": _NEW if channel == "stable" else "master",
+                                                            "source": "live"}
+    plain = {"kind": "uv_tool", "spec": spec,
+             "reinstall_cmd": f"uv tool install --reinstall --constraints {upd.constraints_url(rev)} {spec}"}
+    upd.install_kind = lambda **kw: dict(kind or plain)
+    upd.tag_checksums = lambda tag, **kw: [{"name": "checksums.txt"}]
+    vcs = {"vcs": "git", "commit_id": _PIN, **({"requested_revision": rev} if rev else {})}
+    upd._direct_url = lambda: {"url": _GIT[4:], "vcs_info": vcs}
+    UI.pin_locally = lambda cmd, fetch=None: (cmd, "")
+    return orig, extra, home
+
+
+def _unpin(orig: dict, extra: dict, home) -> None:
+    _leave(orig, extra)
+    os.environ.pop("BRIDGE_STATE_DIR", None) if home is None else os.environ.update(BRIDGE_STATE_DIR=home)
+
+
+def _runs(out: str) -> str:
+    """The command a `--check` names ("to apply: ... (it runs: <cmd>)"), or ""."""
+    line = next((ln for ln in out.splitlines() if "(it runs: " in ln), "")
+    return line.split("(it runs: ", 1)[1].rstrip()[:-1] if line else ""
+
+
+@test
+def test_a_commit_pin_on_main_moves_to_the_branch_with_the_same_check(ctx: Ctx):
+    """3.6.0.39 S (shown end to end with uv on Linux): after one failed update that Halo put back, a uv install from
+    git is pinned to its full commit id and its channel reads main. A plain `halo update` installed that same commit
+    again, the check "anything but the installed commit" failed and the old one was put back, exit 1 -- every run,
+    each one stopping Studio and every other halo program first. Now it moves to the branch on offer, with that
+    branch's lock, and the check is the same."""
+    from tests.helpers.update_inline import PLANS
+    saved = _pinned(_PIN)
+    try:
+        code, out, _err = _capture(update_cli.cmd_update, ["--check"])
+        runs = _runs(out)
+        ctx.check(f"--check: exit 10, the command installs master with master's lock, got {code} {runs!r}",
+                  code == 10 and runs.endswith(f" {_GIT}@master") and upd.constraints_url("master") in runs
+                  and _PIN not in runs)
+        before = len(PLANS)
+        code, out, err = _capture(update_cli.cmd_update, [])
+        plan = PLANS[-1] if len(PLANS) > before else {}
+        cmd = (plan.get("install") or {}).get("cmd") or ""
+        ctx.check(f"one install handed over: master, with master's lock, the pin nowhere, got {cmd!r}",
+                  len(PLANS) == before + 1 and cmd.endswith(f" {_GIT}@master")
+                  and upd.constraints_url("master") in cmd and _PIN not in cmd)
+        ctx.check(f"the check is still 'anything but the installed commit', got {plan.get('expect')!r}",
+                  plan.get("expect") == _MAIN_EXPECT)
+        ctx.check(f"the way back is the install as it is, got {plan.get('restore')!r}",
+                  ((plan.get("restore") or {}).get("cmd") or "").endswith(f"{_GIT}@{_PIN}"))
+        ctx.check(f"the fake install answers bbbbbbb: exit 0, got {code} {out[-300:]!r} {err!r}", code == 0)
+    finally:
+        _unpin(*saved)
+
+
+@test
+def test_slash_update_moves_the_same_commit_pin_on_main(ctx: Ctx):
+    """3.6.0.39 S: `/update` builds its command a second time (update_detached.reinstall_cmd); a correction in
+    `halo update` alone left it looping. The same pin through that function itself, not a stand-in."""
+    from halo_harness import update_detached as UD
+    saved = _pinned(_PIN)
+    try:
+        cmd, kind = UD.reinstall_cmd()
+        ctx.check(f"master, with master's lock, the pin nowhere, got {cmd!r}",
+                  (cmd or "").endswith(f" {_GIT}@master") and upd.constraints_url("master") in cmd
+                  and _PIN not in cmd)
+        ctx.check(f"the same check, got {kind.get('expect')!r}", kind.get("expect") == _MAIN_EXPECT)
+        ctx.check(f"the way back is built from the install as it is, got {kind.get('current_cmd')!r}",
+                  str(kind.get("current_cmd")).endswith(f"{_GIT}@{_PIN}") and not kind.get("older"))
+        cmd, kind = UD.reinstall_cmd(to=_OLD)
+        ctx.check(f"--to still goes where it says, got {cmd!r} {kind.get('expect')!r}",
+                  (cmd or "").endswith(f" {_GIT}@{_OLD}") and (kind.get("expect") or {}).get("version") == _OLD[1:])
+    finally:
+        _unpin(*saved)
+
+
+@test
+def test_only_a_tag_or_commit_pin_of_a_git_install_on_main_is_moved(ctx: Ctx):
+    """3.6.0.39 S: what the move leaves alone -- the stable channel, --to, an install with no pin, a branch pin, a
+    clone -- and what it moves besides a full commit: a short one, and a tag pin whose config says main."""
+    clone = {"kind": "dir_checkout", "spec": "/x/clone",
+             "reinstall_cmd": "git -C /x/clone pull --ff-only && uv tool install --reinstall /x/clone"}
+    lock = upd.constraints_url
+    cases = [("stable, a tag pin: to the newest tag, as before", _OLD, None, None, [], f"{_GIT}@{_NEW}", lock(_NEW)),
+             ("main, --to: where --to says", _PIN, None, None, ["--to", _OLD], f"{_GIT}@{_OLD}", lock(_OLD)),
+             ("main, no pin: as it is", None, None, None, [], f" {_GIT}", lock(None)),
+             ("main, a branch pin: as it is", "rc/x", None, None, [], f"{_GIT}@rc/x", lock("rc/x")),
+             ("main, a clone on a tag: as it is", _OLD, "main", clone, [], clone["reinstall_cmd"], None),
+             ("main, a short commit pin: moved", "aaaaaaa", None, None, [], f"{_GIT}@master", lock("master")),
+             ("a tag pin, update.channel main in config: moved", _OLD, "main", None, [], f"{_GIT}@master",
+              lock("master"))]
+    for label, rev, channel, kind, argv, ends, lock_url in cases:
+        saved = _pinned(rev, channel=channel, kind=kind)
+        try:
+            code, out, _err = _capture(update_cli.cmd_update, ["--check", *argv])
+            runs = _runs(out)
+            ctx.check(f"{label}: got {code} {runs!r}",
+                      code == 10 and runs.endswith(ends) and (lock_url is None or lock_url in runs))
+        finally:
+            _unpin(*saved)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

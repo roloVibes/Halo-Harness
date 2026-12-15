@@ -3,8 +3,9 @@
 
     expectation(target, channel, avail, before)  what `halo --version` must answer after the install
     previous_install(kind, before, current_cmd, lock)  the command that puts back what is installed now: the exact
-                                                  spec (a git install's commit, a checkout's commit) and a lock of
-                                                  the packages of this environment (`<state>/run/update-previous.lock`)
+                                                  spec (a git install's release tag, else its commit; a checkout's
+                                                  commit) and a lock of the packages of this environment
+                                                  (`<state>/run/update-previous.lock`)
     freeze_lock(path)                             that lock, from this environment's own package metadata
     build_plan(...)                               the plan file's content
     outside_python()                              a Python that is NOT the environment being replaced
@@ -131,7 +132,10 @@ def previous_install(kind: dict, before: dict, current_cmd: Optional[str], lock:
     if k in ("uv_tool", "pipx", "pip"):
         prev = spec
         vcs = direct_url.get("vcs_info") if isinstance(direct_url, dict) else None
-        if spec.startswith("git+") and isinstance(vcs, dict) and vcs.get("commit_id"):
+        rev = vcs.get("requested_revision") if isinstance(vcs, dict) else None
+        if spec.startswith("git+") and tag_version(rev) and spec.endswith(f"@{rev}"):
+            pass  # 3.6.0.39 S: a release tag is put back as that tag; at its commit id the channel read as main
+        elif spec.startswith("git+") and isinstance(vcs, dict) and vcs.get("commit_id"):
             prev = f"{spec.split('@', 1)[0]}@{vcs['commit_id']}"
         elif spec.startswith("git+") and before.get("commit"):
             prev = f"{spec.split('@', 1)[0]}@{before['commit']}"
