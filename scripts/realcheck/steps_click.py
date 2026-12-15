@@ -6,7 +6,8 @@ A real `halo` in a terminal of its own (a pty, on Windows a pseudoconsole), the 
 holding `src/app.py`, `report.md` and `a folder/note one.txt`. One turn whose text names the full path of `note
 one.txt`, `src/app.py:12`, `report.md` and `nofile.md`: the person's own prompt row shows them. Each is clicked with
 the bytes a terminal sends for a click (an SGR press and release on one cell, steps_copy.drag_bytes' form), in a
-terminal 230 columns wide so the long path stays on one row.
+terminal 400 columns wide so the long path stays on one row and the status bar has room for the whole line after
+the session's folder (230 left it cut on Linux).
 
 What a click must reach is the file manager's DOOR, never a real window:
   * Linux: stand-ins named `gdbus` and `xdg-open` (small `#!/bin/sh` scripts, first on the PATH of the halo it starts)
@@ -35,7 +36,7 @@ from realcheck.core import Fail, excerpt, wait_until
 from realcheck.steps_a import _no_leftovers
 from realcheck.steps_copy import cells, find
 
-COLS, ROWS = 230, 40
+COLS, ROWS = 400, 40
 NO_WINDOW = ("Cannot show that path in the file manager: no window can open on the machine Halo runs on "
              "(HALO_NO_BROWSER is set); select the path to copy it")
 SAID = "Cannot show"  # the start of every line a click puts in the status bar when nothing was shown
@@ -190,8 +191,9 @@ def _bus_clicks(t, files: dict, folder: Path, si: dict, bus: str, ev: dict, bad:
 
 
 def _status(t) -> str:
+    """The line a click put on the screen (from SAID on), else the screen's last row."""
     rows = ["".join(row).rstrip() for row in _grid(t)]
-    return next((r for r in rows if SAID in r), rows[-1] if rows else "")
+    return next((r[r.find(SAID):] for r in rows if SAID in r), rows[-1] if rows else "")
 
 
 def _closed_clicks(t, ev: dict, bad: list) -> None:
@@ -212,7 +214,7 @@ def _closed_clicks(t, ev: dict, bad: list) -> None:
         if not wait_until(lambda: said(_grid(t), NO_WINDOW), 8.0):
             bad.append(f"a click on `{words}` did not put {NO_WINDOW!r} on the screen; the status row: "
                        f"{excerpt(_status(t), 200)!r}")
-        ev.setdefault("lines", {})[words] = excerpt(_status(t), 230)
+        ev.setdefault("lines", {})[words] = excerpt(_status(t), 200)
 
 
 def path_click(ctx, door: str = ""):
