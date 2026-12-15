@@ -195,7 +195,8 @@ keeps the dependency versions pinned to `requirements.lock` (`--constraints`;
 pip and pipx get a copy without its hashes: pip cannot check hashes for a git
 or folder install and refuses the whole install when a constraint has them).
 On the stable channel a plain `halo update` moves a `git+https` install pinned
-at a tag to the newest tag. After it installs a newer version its last lines are that version's summary;
+at a tag to the newest tag. On the main channel it moves an install pinned at a
+release tag or a commit to the branch on offer (3.6.0.39). After it installs a newer version its last lines are that version's summary;
 `halo whatsnew` (or `/whatsnew`) shows what it changed, from the changelog the package ships (3.3.16.2).
 
 **Going back to an older release:** `halo update --to v<version>` installs that release (its checksums are read

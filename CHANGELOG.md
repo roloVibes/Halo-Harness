@@ -10,8 +10,9 @@ version.
 
 ## [3.6.0.39] - unreleased
 
-One fault put right: `halo update --to <tag>` installed nothing on the newest release. The way back that the notes of
-3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not go back from each of them while it was the newest. No new capability.
+Two faults of `halo update` put right. `halo update --to <tag>` installed nothing on the newest release: the way back
+that the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not go back from each of them while it was the newest. And
+after one failed update that Halo put back, every later plain `halo update` failed.
 
 Going back: `halo update --to v3.6.0.38` goes back from this version, on an install made by the installers or with
 uv, pipx or pip from git. This version writes no new file, key or record kind and changes no stored value.
@@ -53,10 +54,23 @@ After going back, what differs: the fault is in 3.6.0.38 and in every version be
   1: `halo update: --to v3.6.0.38 cannot move this install: it is a clone on a branch (<folder>), which
   `halo update` moves with `git pull`. Nothing was stopped or installed; in that clone, check out v3.6.0.38
   yourself and install from it again.` `--to <the clone's own branch>` still pulls.
+- **A failed update that Halo put back no longer leaves every later `halo update` failing.** When an update fails,
+  Halo installs the old build again. For an install from git (uv, pipx, pip) it did so at the build's full commit
+  id, whatever the install had been pinned to. An install from a release tag then read as the main channel, and
+  every later plain `halo update` installed that same commit again, failed the check that another commit answers,
+  and was put back, each time after stopping Studio and the other sessions of this install. It stood so since
+  3.6.0.0. Two changes. An install pinned to a release tag is put back at that tag, so it stays on the stable
+  channel and the next `halo update` goes to the newest release. And on the main channel a plain `halo update`
+  moves an install from git that is pinned to a release tag or to a commit to the branch on offer (`master`), with
+  the same check that another commit answers; `halo update --check` names that command, and `/update` builds the
+  same one.
+- **`/update` shows the command that runs.** The dialog of `/update` and the report of `halo -p /update` showed the
+  install's own command with its own pin: on the stable channel the installed tag's, while the newest tag's ran.
+  Both now show the command that runs after Enter (one function builds both).
 
-What does not change: a plain `halo update`; `--to` where it already went on (an install that is not the newest, or
-a newest release that is not known); `--channel`, `--force`, `--keep-running`, `--no-verify`; `/update`; the command
-each kind of install runs.
+What does not change: a plain `halo update` on an install that follows the stable channel or is not pinned; `--to`
+where it already went on (an install that is not the newest, or a newest release that is not known); `--channel`,
+`--force`, `--keep-running`, `--no-verify`; the command each kind of install runs for those.
 
 ### Docs
 
@@ -78,11 +92,19 @@ each kind of install runs.
   words that blame the network ("offline or rate-limited"); another name stops Halo's other programs before its
   install fails.
 - Going back stops Studio, background runs and the other sessions of this install first, as every update does.
-- Found while this was checked, old, and not put right here: after a failed update that Halo put back, a uv install
-  from git is left pinned to its commit. Halo then takes it for the main channel, and every later plain
-  `halo update` installs that same commit again, fails its check and is put back. Shown on 3.6.0.37; the code of
-  that path is the same in 3.6.0.38 and in this version. `halo update --to <tag>` and `halo update --channel stable`
-  each got out of it.
+- The put-back is made by the version an update starts FROM. So an update from 3.6.0.38 or an earlier version that
+  fails is still put back at its commit id, and that install is caught as before: it reads `halo <version>
+  (<commit>, <the same commit in full>)`, and its plain `halo update` fails each time. This holds for a failed
+  update INTO this version too. `halo update --to v3.6.0.39` or `halo update --channel stable` gets it out (both
+  shown on a caught 3.6.0.37, each going to 3.6.0.38).
+- An install pinned to a commit on purpose (`halo update --to <commit>`) is moved to `master` by a plain
+  `halo update` now. Before, that update failed each time. To stay on a commit, do not run a plain update.
+- An install pinned to a branch other than the default one is still put back at its commit after a failed update;
+  the next plain update then moves it to `master`, not back to its branch. A branch whose name is 7 to 40 hex
+  digits reads as a commit.
+- On Windows `halo update` exits 0 once the updater has started, also when the update then fails; the outcome is in
+  the updater's window and in the next `halo update`'s "last update:" line (read in the code, not run). Old, not
+  changed here.
 
 What was run for real, by the builder and not by a person using Halo: on one Linux box (WSL), with uv, each run in a
 scratch folder with its own home and tool folder.
@@ -102,8 +124,22 @@ scratch folder with its own home and tool folder.
   read from the public release. The released 3.6.0.38 under the same arrangement said "already up to date" and
   stayed. A clone left on a tag (the installers' kind, made by hand) went back to 3.6.0.38 the same way. A clone on
   a branch got the one line and exit 1, with and without `--check`, and stayed as it was.
-- The update command's own test module: 41 of 41 pass with the correction. Six are new and fail on 3.6.0.38's
-  code, as does the one older test that had pinned exit 0 for `--check --to`.
+- The put-back, before its release: two builds from a local copy of the repository, the corrected code and the code
+  just before the correction, each with only its version line set to 3.6.0.37 so that the public 3.6.0.38 was a
+  newer release for it, each under a tag that exists only in that copy. The look was on and its answer live. One
+  update was made to fail (a stand-in `uv` refused the one install of 3.6.0.38). Without the correction the install
+  came back pinned to its full commit id and read as the main channel, and the next plain `halo update` failed and
+  was put back, exit 1. With the correction it came back pinned to its tag, still on the stable channel, and the
+  next plain `halo update` installed 3.6.0.38, exit 0. An install of the corrected code pinned to its full commit
+  id: `halo update --check` named the command with `@master` and master's lock, and the plain update installed the
+  local copy's `master` (one commit further), exit 0; the code before the correction, pinned the same way, failed,
+  exit 1.
+- With the network cut (a proxy address nothing listens on), uv 0.12.19 could install again neither the full commit
+  it had just installed nor its tag; the old install kept answering after each failed attempt. So a put-back at a
+  tag is not worse without a network than one at a commit was.
+- The update command's test modules pass with both corrections. For `--to`: six new tests fail on 3.6.0.38's code,
+  as does the one older test that had pinned exit 0 for `--check --to`. For the put-back: six new tests, each
+  shown failing on the code before its correction.
 
 What was not run:
 
@@ -113,6 +149,8 @@ What was not run:
   by the test module with stand-ins, not by a real install. The installers themselves: the clone was made by hand.
 - The corrected code with the look on and a live answer that names it the newest release: that needs this release
   to exist.
+- The put-back through `/update` in a terminal session: its command is built by the same code and held by a test,
+  not by a real run. What the `/update` dialog shows is held by a test, not looked at in a real session.
 - No person has used the changed command.
 
 ## [3.6.0.38] - 2026-12-14

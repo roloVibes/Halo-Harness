@@ -216,11 +216,20 @@ yourself.
   3.6.0.39 prints one line, exits 1 and installs nothing; in a clone, check out the tag yourself and install
   from it again, with its `requirements.lock`. Only a release tag (`v` and digits) gets the checksums read and
   the version check; a commit gets a commit check; a branch name gets no check of what answers.
-- **After a failed update that Halo put back, a plain `halo update` can fail every time.** The put-back pins a uv
-  install from git to its commit. Halo then takes the install for the main channel, and each plain `halo update`
-  installs that same commit again, fails its check and is put back. `halo update --to <tag>` or
-  `halo update --channel stable` gets out. Shown on Linux with uv on 3.6.0.37; the same code is in 3.6.0.38 and
-  3.6.0.39. pipx and pip installs take the same path in the code and were not run.
+- **On 3.6.0.38 and earlier, after a failed update that Halo put back, a plain `halo update` fails every time.**
+  The put-back pins an install from git to its commit. Halo then takes the install for the main channel, and each
+  plain `halo update` installs that same commit again, fails its check and is put back. 3.6.0.39 puts an install
+  from a release tag back at its tag, and on the main channel moves an install pinned to a release tag or a commit
+  to the branch on offer. The put-back is made by the version an update starts from, so a failed update from an
+  earlier version, also one into 3.6.0.39, still leaves the install caught: it reads `halo <version> (<commit>,
+  <the same commit in full>)`. `halo update --to <tag>` or `halo update --channel stable` gets out. Shown on Linux
+  with uv; pipx and pip installs take the same path in the code and were not run; not run on Windows or macOS.
+- **A plain `halo update` does not keep a commit pin (3.6.0.39).** On the main channel an install from git pinned
+  to a commit or to a release tag is moved to `master`. An install pinned to a branch other than the default one
+  is put back at its commit after a failed update, and the next plain update moves it to `master`, not back to its
+  branch. A branch whose name is 7 to 40 hex digits reads as a commit.
+- **On Windows `halo update` exits 0 once the updater has started**, also when the update then fails: the outcome
+  is in the updater's window and in the next `halo update`'s "last update:" line (read in the code, not run).
 - **Closing was checked on Windows, on graceful ends only.** A hard kill of Halo, or of the bridge, in a real run has
   not been checked, and "what Halo started" in that check is Halo's own list. After a crash, `halo ps` lists what
   Halo recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.
