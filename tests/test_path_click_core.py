@@ -134,15 +134,32 @@ def test_a_network_base_or_name_is_refused_before_any_look(ctx: Ctx):
         rec(owner, name)
     try:
         texts = ["\\\\gpu-box\\share\\x.txt", "//gpu-box/share/x.txt", "\\\\?\\C:\\x.txt", '"//gpu-box/share/x"']
+        # 3.6.0.39: the MIXED forms, which Windows reads as the same network path (a review's finding: the rule took
+        # only two slashes of the same kind, and one look at a path that begins with a slash and a backslash
+        # already reached out to the machine it names)
+        texts += ["/\\gpu-box\\share\\x.bat", "\\/gpu-box/share/x.bat", "/\\.\\UNC\\gpu-box\\share\\x", "\\/?/C:/x.txt",
+                  '"/\\gpu-box/share/x"', " /\\gpu-box/share/x.txt"]
         got = [reveal.target_in(t, base) for t in texts]
-        got += [reveal.target_in("report.md", b) for b in ("\\\\gpu-box\\share", "//gpu-box/share", "//gpu-box")]
+        got += [reveal.target(t) for t in texts]
+        got += [reveal.target_in("report.md", b) for b in ("\\\\gpu-box\\share", "//gpu-box/share", "//gpu-box",
+                                                           "/\\gpu-box\\share", "\\/gpu-box/share")]
         whys = [reveal.reveal(t, base=base, env={}, start=_Starts(), run=_Runs()) for t in texts]
         whys += [reveal.reveal("report.md", base="//gpu-box/share", env={}, start=_Starts(), run=_Runs())]
         kind, text = path_click.link_kind("//gpu-box/share/x.bat")
         link_why = reveal.reveal(text, base=base, env={}, start=_Starts(), run=_Runs())
         kind2, text2 = path_click.link_kind("%5C%5Cgpu-box%5Cshare%5Cx.bat")
         link_why2 = reveal.reveal(text2, base=base, env={}, start=_Starts(), run=_Runs())
+        mixed = []
+        for href in ("/%5Cgpu-box%5Cshare%5Cx.bat", "/\\gpu-box\\share\\x.bat", "%5C/gpu-box/share/x.bat",
+                     "%2F%5Cgpu-box/share/x.bat"):
+            k, text3 = path_click.link_kind(href)
+            mixed.append((k, reveal.reveal(text3, base=base, env={}, start=_Starts(), run=_Runs())))
+        # the plain text of a reply, as a click and a rest of the pointer read it (the grammar offers these forms)
+        line = "see /\\gpu-box\\share\\x.bat and \\/gpu-box/share/y.bat here"
+        at = [path_click.path_at(line, line.index(name), target=lambda t: reveal.target_in(t, base), windows=w)
+              for name in ("x.bat", "y.bat") for w in (True, False)]
         bus = reveal._bus({"XDG_RUNTIME_DIR": "//gpu-box/run"})
+        bus2 = reveal._bus({"XDG_RUNTIME_DIR": "/\\gpu-box/run"})
     finally:
         for (owner, name), real in saved.items():
             setattr(owner, name, real)
@@ -150,7 +167,11 @@ def test_a_network_base_or_name_is_refused_before_any_look(ctx: Ctx):
     ctx.check(f"reveal says why and starts nothing, got {whys}", all(w for w in whys))
     ctx.check(f"a link's network address is a path that is refused too, got {kind} {link_why!r} {kind2} {link_why2!r}",
               kind == kind2 == "path" and link_why == link_why2 == reveal.NOT_HERE)
-    ctx.check("a network runtime folder is no bus", bus is None)
+    ctx.check(f"the mixed forms as a link's address: a path, refused, got {mixed}",
+              all(k == "path" and why == reveal.NOT_HERE for k, why in mixed))
+    ctx.check(f"the mixed forms in a reply's text: no file is answered for them, got {at}",
+              all(found is False for _text, found in at))
+    ctx.check("a network runtime folder is no bus", bus is None and bus2 is None)
     ctx.check(f"not one look at the disk, got {looks}", looks == [])
 
 
@@ -250,6 +271,38 @@ def test_linux_asks_the_file_manager_to_pick_the_file_out_first(ctx: Ctx):
                       "/usr/bin/dbus-send", "--session", "--print-reply", "--reply-timeout=4000",
                       "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
                       "org.freedesktop.FileManager1.ShowItems", "array:string:" + _uri(odd), "string:"])
+
+
+@test
+def test_only_a_bus_of_this_machine_is_asked_and_none_is_ever_started(ctx: Ctx):
+    """3.6.0.39, a review's finding: `autolaunch:` in the variable made the bus client START a bus (one that outlives
+    Halo), and `tcp:` names another machine. Only `unix:` addresses are taken, every part of them."""
+    from halo_harness import reveal
+    base = _project()
+    run_dir = base / "run"
+    run_dir.mkdir()
+    taken = ["unix:path=/run/user/9/bus", "unix:abstract=/tmp/dbus-made-up,guid=0123",
+             "unix:path=/run/user/9/bus;unix:path=/tmp/second"]
+    refused = ["autolaunch:", "autolaunch:scope=*user", "unix:path=/run/user/9/bus;autolaunch:",
+               "tcp:host=gpu-box,port=1", "launchd:env=DBUS_LAUNCHD_SESSION_BUS_SOCKET", "nonce-tcp:host=gpu-box",
+               ";", " "]
+    for addr in taken:
+        ctx.check(f"{addr!r} is the bus", reveal._bus({"DBUS_SESSION_BUS_ADDRESS": addr}) == addr)
+    for addr in refused:
+        got = reveal._bus({"DBUS_SESSION_BUS_ADDRESS": addr, "XDG_RUNTIME_DIR": str(run_dir)})
+        ctx.check(f"{addr!r} is no bus (no socket in the runtime folder either), got {got!r}", got is None)
+    (run_dir / "bus").write_text("", encoding="utf-8")
+    got = reveal._bus({"DBUS_SESSION_BUS_ADDRESS": "autolaunch:", "XDG_RUNTIME_DIR": str(run_dir)})
+    ctx.check(f"with the socket there, the socket is the bus, never the address that starts one, got {got!r}",
+              got == "unix:path=" + os.path.join(str(run_dir), "bus"))
+    target = base / "report.md"
+    target.write_text("x", encoding="utf-8")
+    with _Which(reveal, {"gdbus": GDBUS, "xdg-open": XDG, "dbus-send": "/usr/bin/dbus-send"}):
+        st, rn = _Starts(), _Runs(0)
+        why = reveal.reveal(str(target), platform="linux", start=st, run=rn,
+                            env={"DISPLAY": ":0", "DBUS_SESSION_BUS_ADDRESS": "autolaunch:"})
+        ctx.check(f"a click with only `autolaunch:` known: the bus client is never run, the folder opens, got {why!r} "
+                  f"{rn.seen} {st.seen}", why == "" and rn.seen == [] and len(st.seen) == 1)
 
 
 @test
@@ -408,12 +461,23 @@ def test_a_link_of_a_reply_is_a_web_address_or_a_path_never_a_program(ctx: Ctx):
         "javascript:alert(1)": ("path", "javascript:alert(1)"),
         "www.example.com": ("path", "www.example.com"),
         "https://example.com/\r\nx": ("path", "https://example.com/\r\nx"),
+        # 3.6.0.39, a review's finding: Textual hands the address over decoded once, and a space or a quote in it
+        # would be an argument of its own where the person's BROWSER is a command line. One word, always.
+        "https://example.com/a --made-up-flag=x": ("web", "https://example.com/a%20--made-up-flag=x"),
+        'https://example.com/a" --made-up-flag="x': ("web", "https://example.com/a%22%20--made-up-flag=%22x"),
+        "https://example.com/a\tb'c": ("web", "https://example.com/a%09b%27c"),
+        "https://example.com/a%20b?q=1&r=2#frag": ("web", "https://example.com/a%20b?q=1&r=2#frag"),
+        "https://example.com/caf\u00e9": ("web", "https://example.com/caf%C3%A9"),
+        "mailto:a@example.com?subject=two words": ("web", "mailto:a@example.com?subject=two%20words"),
         "": ("none", ""),
         "#top": ("none", ""),
     }
     for href, want in cases.items():
         got = link_kind(href)
         ctx.check(f"{href!r}: want {want}, got {got}", got == want)
+        if got[0] == "web":
+            ctx.check(f"{href!r}: the web address is one word with no quote in it, got {got[1]!r}",
+                      not any(ch in got[1] for ch in " \t\"'<>^|`") and got[1].isascii())
 
 
 @test

@@ -684,8 +684,12 @@ class StatusBar(Static):
         # 3.6.0.39: a notice that is shown takes part in the fit. It is the row's last segment and the row is one
         # line high, so a row already full cut it off at the terminal's edge (the click hint, a reason, "loading").
         # The segments that may go (throughput, MCP, the balance, the folder) give way to it for as long as it
-        # shows. The model's label never does: it is shortened only as far as the row without the notice asks.
+        # shows. When the row still cannot hold it at its end, it is drawn near the row's start instead
+        # (`notice_early`): after the model's label and the two parts a person must act on (a permission that waits,
+        # "needs you"), which are never pushed out by a notice. The label gives way as far as these need, and the
+        # edge cuts the row's tail.
         notice_now = self.notice_shown()
+        notice_early = False
         if width and self.cwd:
             def _overflow(loc: str, mcp_on: bool, bal_on: bool, tp_on: bool) -> int:
                 bits = [b for b in (ctx_str, cost_str, bal_on and or_balance_str, mode_str, effort_str,
@@ -731,9 +735,13 @@ class StatusBar(Static):
             if over > 0 and loc_str:
                 loc_str = ""
                 over = _overflow(loc_str, mcp_shown, or_balance_shown, throughput_shown)
-            if notice_now:
-                over -= len(notice_now) + 3
-            if over > 0:
+            if notice_now and over > 0:
+                notice_early = True
+                first = sum(len(b) + 3 for b in (permission_str, needs_you_str) if b)
+                need = len(model_label) + 3 + first + len(notice_now) + 3 - width
+                if need > 0:
+                    model_label = truncate_label_left(model_label, max(4, len(model_label) - need))
+            elif over > 0:
                 model_label = truncate_label_left(model_label, max(4, len(model_label) - over))
         if not mcp_shown:
             mcp_str = ""
@@ -742,10 +750,28 @@ class StatusBar(Static):
         if not throughput_shown:
             throughput_str = ""
 
+        def _notice_into(row: Text) -> None:
+            row.append("│ ", style="dim")
+            notice = Text(notice_now, style="bold cyan")
+            room = width - row.cell_len if width else 0
+            if 0 < room < notice.cell_len:
+                notice.truncate(room, overflow="ellipsis")  # what does not fit ends in "…", never at a bare edge
+            row.append_text(notice)
+            row.append(" ")
+
+        def _to_act_on_into(row: Text) -> None:
+            for part in (permission_str, needs_you_str):
+                if part:
+                    row.append("│ ", style="dim")
+                    row.append(f"{part} ", style="bold yellow")
+
         text = Text()
         text.append(f" {model_label} ", style=model_style)
         if throughput_str:
             text.append(f"{throughput_str} ", style="dim")
+        if notice_early:
+            _to_act_on_into(text)
+            _notice_into(text)
         text.append("│ ", style="dim")
         if self.context_limit:
             filled = max(0, min(10, round((self.context_pct or 0) / 10)))
@@ -770,12 +796,8 @@ class StatusBar(Static):
         if remote_str:
             text.append("│ ", style="dim")
             text.append(f"{remote_str} ", style="bold green")
-        if permission_str:
-            text.append("│ ", style="dim")
-            text.append(f"{permission_str} ", style="bold yellow")
-        if needs_you_str:
-            text.append("│ ", style="dim")
-            text.append(f"{needs_you_str} ", style="bold yellow")
+        if not notice_early:
+            _to_act_on_into(text)
         if agents_str:
             text.append("│ ", style="dim")
             text.append(f"{agents_str} ", style="cyan")
@@ -818,14 +840,8 @@ class StatusBar(Static):
         if new_str:
             text.append("│ ", style="dim")
             text.append(f"{new_str} ", style="bold magenta")
-        if notice_now:
-            text.append("│ ", style="dim")
-            notice = Text(notice_now, style="bold cyan")
-            room = width - text.cell_len if width else 0
-            if 0 < room < notice.cell_len:
-                notice.truncate(room, overflow="ellipsis")  # what does not fit ends in "…", never at a bare edge
-            text.append_text(notice)
-            text.append(" ")
+        if notice_now and not notice_early:
+            _notice_into(text)
         if self.statusline_text:
             text.append("│ ", style="dim")
             # U5 scope D: a `statusLine` script's own ANSI colour codes
@@ -838,4 +854,6 @@ class StatusBar(Static):
             except Exception:
                 text.append(self.statusline_text)
             text.append(" ")
+        if notice_early and text.cell_len > width:
+            text.truncate(width, overflow="ellipsis")  # the tail after the notice: cut at the edge, and seen to be
         update_in_place(self, text)
