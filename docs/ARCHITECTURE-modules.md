@@ -22,9 +22,13 @@ this list against the tree.
   key, and Studio's single answer to it), `studio/model.py` (what Studio
   shows, built from the wizard's and the CLI's functions)
 - the live feed: `studio/events.py` (the registry watcher), `studio/events_sse.py`
-  (`GET /api/events`), `studio/feed_kinds.py` (the frame kinds it asks for); 3.6.0.36: `studio/files_api.py`
-  (`POST /api/files/reveal`: a full path clicked in the Feed opens the file manager at its folder, behind the owner
-  proof; it asks `halo_harness/reveal.py`, which the terminal's `tui/path_click.py` asks too)
+  (`GET /api/events`), `studio/feed_kinds.py` (the frame kinds it asks for); 3.6.0.36, 3.6.0.39: `studio/files_api.py`
+  (`POST /api/files/reveal`: a path clicked in the Feed or the Prompt panel opens the file manager at its folder,
+  behind the owner proof. Five exact forms: a full path; a short name in a session's folder; a look whether that
+  name is there; a full path cut at a space, taken as far as the longest one that is there; a look how far that
+  goes. It asks `halo_harness/reveal.py`, which the terminal's `tui/path_click.py` asks too. Which texts are paths is
+  decided by two grammars, the terminal's in Python and the page's in `ui/src/lib/fullPaths.ts`; one table,
+  `tests/fixtures/path_candidates.json`, holds both to the same answers)
 - Roles and models: `studio/roles_api.py`,
   `studio/models_api.py` (the coach's routes left with the coach pack in 3.4.0.0); the live sessions: `studio/sessions_api.py` (3.3.11.0 R1: the Prompt panel's
   sends with their receipts, its slash list and the receipts' rows: `studio/sessions_prompt_api.py`; the session's

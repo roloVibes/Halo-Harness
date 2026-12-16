@@ -138,7 +138,8 @@ def test_a_network_base_or_name_is_refused_before_any_look(ctx: Ctx):
         # only two slashes of the same kind, and one look at a path that begins with a slash and a backslash
         # already reached out to the machine it names)
         texts += ["/\\gpu-box\\share\\x.bat", "\\/gpu-box/share/x.bat", "/\\.\\UNC\\gpu-box\\share\\x", "\\/?/C:/x.txt",
-                  '"/\\gpu-box/share/x"', " /\\gpu-box/share/x.txt"]
+                  '"/\\gpu-box/share/x"', " /\\gpu-box/share/x.txt", "\\??\\UNC\\gpu-box\\share\\x.txt",
+                  "/??/UNC/gpu-box/share/x.txt"]
         got = [reveal.target_in(t, base) for t in texts]
         got += [reveal.target(t) for t in texts]
         got += [reveal.target_in("report.md", b) for b in ("\\\\gpu-box\\share", "//gpu-box/share", "//gpu-box",

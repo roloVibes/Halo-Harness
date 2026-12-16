@@ -128,8 +128,38 @@ yourself.
 - **The fallback model an agent's More box saves is not used.** Agents -> 1 · Agents -> More -> FALLBACK MODEL is
   kept in the agent's file and read by nothing: a helper on that agent gets no fallback model from it.
 - **A model picked in Studio switches the session's model** in tests with stand-ins; no real run of it is recorded.
-- **A path clicked in Session's Feed opens its folder on the machine that runs Studio**, not on the one you sit at:
-  reach that Studio from another machine and the file manager opens there.
+- **A path clicked in Session's Feed or Prompt panel opens its folder on the machine that runs Studio**, not on the
+  one you sit at: reach that Studio from another machine and the file manager opens there.
+- **A click on a file in the chat (3.6.0.39), the terminal and Studio:**
+  - A short name (`src/app.py`, `README.md`) is looked for in the session's STARTING folder only: not after a `cd`,
+    not in a helper's own work tree, not in a folder you added. A name without an ending (`Makefile`, `LICENSE`) is
+    taken only when written with `./` in front.
+  - The file is shown, never opened. To open it, use the file manager's window that came.
+  - Linux: the file is picked out only where the desktop's file manager answers `org.freedesktop.FileManager1` on
+    the session bus (run for real with XFCE's Thunar only). Where no session bus is known, where its address is not
+    a socket of this machine (`unix:`), or where the file manager does not answer it, the folder opens and you look
+    for the file yourself. When the file manager has not answered in 5 s the line says so and nothing else is
+    started; the window may still come late.
+  - In an SSH session, with no display, or with `HALO_NO_BROWSER` set, no window can open: the status bar says why,
+    and you select the path to copy it. The terminal's hint (`Click: show <name> in the file manager`) is not shown
+    there, and it needs a terminal that reports the pointer's moves while no button is held.
+  - A path on another machine (two leading slashes of either kind) is never looked at and never shown. A drive
+    letter that is mapped to another machine is looked at like any drive.
+  - A terminal narrower than a long status line cuts it with `…`: the model's name gives way first, then the end of
+    the line. While a line shows in a narrow terminal, the row's other parts (the context meter, the mode) may be
+    cut; a permission that waits and "needs you" are never pushed out.
+  - A file name in a terminal reply is no web link, and neither is an address written without `https://`
+    (`www.example.com`): select it to copy it. A link's address that holds `%` and two hex digits arrives decoded
+    once (the terminal library does it): a file whose real name holds such text may not be found, and a web
+    address with an encoded `#`, `?` or `&` in it reaches the browser with that character decoded.
+  - On Windows a name the system reserves for a device (`NUL.md`, `CON.txt`) may answer "exists" and be shown.
+- **In Studio a short name becomes a link only after the pointer rests on it** (or you click it), and a full path
+  with a space and no quotes is underlined only up to its first space until then. A click on the words after that
+  space, before the underline has grown, is a click on plain text. A path of more than 8 space-separated pieces,
+  over 400 characters, going on to the next line, or carrying a line number after a space (`a b/x.py:12`) is not
+  taken whole: put it in quotes or backticks and it is exact. For a session that is not in this machine's registry,
+  or a private one, a short name says `that session is not running on this machine`; full paths still work. With a
+  session, Studio looks only for a name in that session's folder; a full path is shown only by a click.
 - **On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
   Session showed that session and its worker. Look in Session for a Claude Code session.
 
