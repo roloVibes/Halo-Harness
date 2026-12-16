@@ -221,29 +221,47 @@ class _Platform:
 def test_the_automounters_host_folder_is_a_network_path(ctx: Ctx):
     """3.6.0.39, a review's finding: where the automounter's host map is on (macOS, Linux with autofs), `/net/<host>`
     is the machine `<host>`, and one look at a path under it makes the system reach out to that machine. The rule is
-    read on the text, with `.` and `..` folded first; Windows has no such folder."""
+    read on the text AS THE SYSTEM WALKS IT (a second finding: `/net/<host>/../../tmp` folds to `/tmp`, but the
+    system looks `<host>` up before it steps back): refused as soon as the first folder is `net`, and for a `net`
+    after a `..` (a link on the disk, then `..`). The root's other names count as the root. Windows has no such
+    folder."""
     from halo_harness import closing, reveal  # imported before the looks are recorded
     from halo_harness.tui import path_click
     ctx.check("reveal and closing are loaded before the looks are recorded", bool(closing and reveal))
     under = ["/net/gpu-box/share/x.md", "/net/gpu-box", "/net", "/net/", "/./net/gpu-box/x.md", "/../net/gpu-box/x.md",
-             "/srv/../net/gpu-box/x.md", "/net/./gpu-box/../gpu-box/x.md", '"/net/gpu-box/share/x.md"']
-    beside = ["/network/x.md", "/srv/net/x.md", "/netx", "net/x.md", "/srv/net"]
+             "/srv/../net/gpu-box/x.md", "/net/./gpu-box/../gpu-box/x.md", '"/net/gpu-box/share/x.md"',
+             "/net/gpu-box/../../tmp", "/net/gpu-box/../../tmp/x.md", "/net/gpu-box/..", "/var/run/../net/gpu-box/x.md",
+             "/srv/a/b/../net/gpu-box"]
+    beside = ["/network/x.md", "/srv/net/x.md", "/netx", "net/x.md", "/srv/net", "/srv/net/../x.md", "/home/u/net/x.md",
+              "/proc/net/x", "/System/net/x.md", "/Volumes/net", "/.vol/net/x.md", "/System/Volumes/net/x.md",
+              "/home/u/proj/root/x.md", "./net/x.md", "src/net/core.py"]
+    roots = {"linux": ["/proc/self/root/net/gpu-box/x.md", "/proc/1/root/net/gpu-box", "/proc/self/cwd/net/gpu-box",
+                       "/proc/self/task/7/root/net/gpu-box/x.md", "/proc/self/root/proc/self/root/net/gpu-box",
+                       "/proc/thread-self/root/../net/gpu-box"],
+             "darwin": ["/System/Volumes/Data/net/gpu-box/x.md", "/system/volumes/data/NET/gpu-box",
+                        "/Volumes/Made Up HD/net/gpu-box/x.md", "/.vol/16777220/2/net/gpu-box",
+                        "/System/Volumes/Data/Volumes/Made Up HD/Net/gpu-box"],
+             "win32": []}
     for name, want_under, want_case in (("linux", True, False), ("darwin", True, True), ("win32", False, False)):
         with _Platform(name):
             got = [reveal._network(reveal._clean(t)) for t in under]
             other = [reveal._network(t) for t in beside]
             case = reveal._network("/Net/gpu-box/x.md")
-        ctx.check(f"{name}: a text under /net is a network path: {want_under}, got {got}",
+            own = [reveal._network(t) for t in roots[name]]
+        ctx.check(f"{name}: a text whose walk reaches /net is a network path: {want_under}, got {got}",
                   all(g is want_under for g in got))
         ctx.check(f"{name}: a folder that only looks like it is none, got {other}", not any(other))
         ctx.check(f"{name}: `/Net` in another case: {want_case} (macOS folds the case of a name), got {case}",
                   case is want_case)
+        ctx.check(f"{name}: /net under another name of the root is a network path, got {own}", all(own))
     if os.name != "posix":
         raise SkipTest("the looks under /net are asked about on Linux and macOS only (Windows has no such folder)")
     base = _project()
     with _Looks() as looks:
         got = [reveal.target(t) for t in under] + [reveal.target_in(t, base) for t in under]
         got += [reveal.target_in("report.md", b) for b in ("/net/gpu-box/share", "/net", "/srv/../net/gpu-box")]
+        got += [reveal.target_in("net/gpu-box/x.md", "/")]  # the folder and the name TOGETHER name it
+        got += [reveal.target(t) for t in roots.get(sys.platform, [])]
         whys = [reveal.reveal(t, base=base, env={"DISPLAY": ":0"}, start=_Starts(), run=_Runs()) for t in under]
         far = [reveal.longest("/net/gpu-box/a", " b c.md"), reveal.longest("/srv/../net/gpu-box/a", " b")]
         line = "see /net/gpu-box/share/x.md here"

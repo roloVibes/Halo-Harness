@@ -49,22 +49,53 @@ def _clean(path) -> str:
     return str(path or "").strip().strip('"').strip("'").strip()
 
 
+def _reaches_net(text: str) -> bool:
+    """Whether the walk the system makes through the POSIX path `text` reaches the automounter's `/net`. Where its host
+    map is on (macOS, Linux with autofs), a look at `/net/<host>` makes the system reach out to the machine `<host>`.
+    The parts are taken in order, as the system takes them (`.` stays, `..` steps up): yes as soon as the first folder
+    is `net`, so `/net/<host>/../../tmp` is refused although it folds to `/tmp` (the system looks `<host>` up BEFORE it
+    steps back). Yes too for a `net` that comes after a `..`: after a link on the disk, `..` leads where the text does
+    not say (`/var/run/../net/<host>`). Other names of the root, the ones every machine has, are read as the root:
+    on Linux `/proc/<id>/root` and `/proc/<id>/cwd` (a program's own folder: not known here); on macOS the data
+    volume `/System/Volumes/Data`, a volume by its name (`/Volumes/<name>`: the start-up volume's name is a link to
+    the root) and a folder by its numbers (`/.vol/<volume>/<folder>`). macOS folds the case of a name. Text only:
+    nothing here looks at a disk, so a link that somebody made on the disk is not seen (docs/KNOWN-LIMITS.md)."""
+    mac = sys.platform == "darwin"
+    walk: list = []
+    stepped_up = False
+    for part in text.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            stepped_up = True
+            if walk:
+                walk.pop()
+            continue
+        name = part.casefold() if mac else part
+        if name == "net" and (stepped_up or not walk):
+            return True
+        walk.append(name)
+        if mac:
+            if (walk == ["system", "volumes", "data"] or (len(walk) == 2 and walk[0] == "volumes")
+                    or (len(walk) == 3 and walk[0] == ".vol")):
+                walk.clear()
+        elif name in ("root", "cwd") and walk[0] == "proc" and len(walk) >= 3:
+            walk.clear()
+    return False
+
+
 def _network(text: str) -> bool:
     """A network or device path: never touched. Its first two characters are slashes of EITHER kind: `\\\\host\\share`,
     `//host/share`, `\\\\?\\...`, and the mixed forms `/\\host\\share` and `\\/host/share`, which Windows reads as the
     same network path; Windows' own namespace form, a slash, two question marks and a slash; and, off Windows, a path
-    under `/net` (the automounter's host map). Decided on the text alone (pathlib's pure reading of it is asked
-    too): nothing here looks at a disk."""
+    whose walk reaches `/net` (the automounter's host map: `_reaches_net`). Decided on the text alone (pathlib's pure
+    reading of it is asked too): nothing here looks at a disk."""
     if len(text) >= 2 and text[0] in "/\\" and text[1] in "/\\":
         return True
     if _NT_FORM.match(text):  # the system's own namespace form (`\\??\\UNC\\host\\share`): the same rule
         return True
-    if text[:1] == "/" and not _windows():
-        # `/net/<host>/...`: where the automounter's host map is on (macOS, Linux with autofs), a look at it makes
-        # the system reach out to the machine the text names. Read on the text alone, `.` and `..` folded first.
-        first = [part for part in posixpath.normpath(text).split("/") if part][:1]
-        if first and (first[0].casefold() if sys.platform == "darwin" else first[0]) == "net":
-            return True
+    if text[:1] == "/" and not _windows() and _reaches_net(text):
+        return True
     try:
         return PureWindowsPath(text).drive.startswith("\\\\")
     except (TypeError, ValueError):
@@ -120,9 +151,11 @@ def target_in(text, base) -> Optional[Path]:
         if _network(b):
             return None
         folder = Path(b)
+        p = folder / t
+        if _network(str(p)):  # the folder and the name TOGETHER (a session in `/`, the name `net/<host>/x`)
+            return None
         if not folder.is_dir():
             return None
-        p = folder / t
         return p if p.exists() else None
     except (OSError, ValueError):
         return None

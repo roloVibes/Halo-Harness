@@ -19,8 +19,8 @@ Two faults of `halo update` are put right. `halo update --to <tag>` installed no
 going back that the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not work from the newest release. And after
 one failed update that Halo put back, every later plain `halo update` failed.
 
-On Windows, update: in 3.6.0.36, 3.6.0.37 and 3.6.0.38 a click on a folder whose name holds a comma could run a
-file (Fixed, below).
+On Windows, please update: in 3.6.0.36 to 3.6.0.38 a click on a folder whose full path has a comma and no space
+could run a file (Fixed, below).
 
 Going back: `halo update --to v3.6.0.38` goes back from this version, on an install made by the installers or with
 uv, pipx or pip from git. This version writes no new file, key or record kind and changes no stored value.
@@ -39,8 +39,9 @@ with `update.check` false, from the last answer it stored. So from 3.6.0.38 or a
 The click, after going back to 3.6.0.38: only a full path can be clicked. In a terminal reply a bare file name is a
 web link again (`http://report.md`), and a link a model wrote goes to the system's opener again. On Windows a path
 that begins with a slash and a backslash is looked at again, although it names another machine, and a click on a
-folder whose name holds a comma can run a file again (Fixed, below). Linux opens the folder with no file picked
-out. On macOS a click on an app's path starts the app. In Studio the Prompt panel has no paths to click, a path
+folder whose full path has a comma and no space can run a file again (Fixed, below). On Linux and macOS a path
+under the automounter's `/net` is looked at again. Linux opens the folder with no file picked out. On macOS a
+click on an app's path starts the app. In Studio the Prompt panel has no paths to click, a path
 inside a code block of the Feed is plain text (by the code), and a full path with a space is cut at the space. In
 the terminal a click's line in a full status row starts at the terminal's edge.
 
@@ -105,8 +106,11 @@ the terminal a click's line in a full status row starts at the terminal's edge.
   makes room for a click's line while it shows. The parts that only tell give way, one at a time and only as far
   as needed: throughput, MCP, the balance, the folder, the effort, the cost, the context meter; then the model's
   name is shortened. The mode, a permission that waits, "needs you" and the live clock of a turn never give way.
-  What the row still cannot hold of the line ends in `…` at the row's last cell. Every other notice ("loading
-  <model>", a finished background job, voice) is drawn as before, and so is a row with room for everything.
+  What the row still cannot hold of the line ends in `…` at the row's last cell. When fewer than 16 cells of the
+  line could show (a permission's keys fill a narrow row), the line is not drawn and nothing gives way. The text
+  of your own `statusLine` script, the row's very last part, waits while a click's line shows unless the row
+  holds both whole. Every other notice ("loading <model>", a finished background job, voice) is drawn as before,
+  and so is a row with room for everything.
 - **With a session, Studio's route looks only for a short name.** A text that looks like a full path is never
   looked up through a session's folder (the look says no); a full path is shown only by a click, as in 3.6.0.36.
 - **Linux: only a session bus of this machine is asked.** The bus address is taken from the environment only when
@@ -115,8 +119,9 @@ the terminal a click's line in a full status row starts at the terminal's edge.
   there. A file manager started that way may still start a bus of its own, as before (Known limits).
 - **Linux: a starter is taken only by its full path.** `xdg-open`, `gdbus` and `dbus-send` are looked up on PATH.
   An empty or relative entry there answers a file of the current folder, which is the session's project. Such an
-  answer is not taken now, and the click says that `xdg-open` was not found. Read in the code and held by a test;
-  no such PATH was run.
+  answer is not taken now. Without `gdbus` and `dbus-send` the folder opens through `xdg-open`, with no file
+  picked out; without `xdg-open` the click says that it was not found. Read in the code and held by a test; no
+  such PATH was run.
 
 ### Fixed
 
@@ -131,11 +136,16 @@ the terminal a click's line in a full status row starts at the terminal's edge.
   space in it in the chat, and a file of the name after the comma in the folder Halo runs in. A project you did
   not write can bring all three. Now Halo writes Explorer's command line itself, with the path always inside
   quotes: with the same names the real Explorer opened the folder and selected the file, and nothing ran.
-- **Linux, macOS: a path under the automounter's `/net` is refused like any network path.** Where the
-  automounter's host map is on, `/net/<host>` is the machine `<host>`, and one look at a path under it makes the
-  system reach out to that machine. A click looked at such a path since 3.6.0.36, and in this round's code a rest
-  of the pointer did too (read in the code; no machine with that map was at hand). Now a path whose first folder
-  is `/net` is refused before anything looks, with `.` and `..` folded first (on macOS in any letter case).
+- **Linux, macOS: a path that goes through the automounter's `/net` is refused like any network path.** Where
+  the automounter's host map is on, `/net/<host>` is the machine `<host>`, and one look at a path under it makes
+  the system reach out to that machine. A click looked at such a path since 3.6.0.36, and in this round's code a
+  rest of the pointer did too (read in the code; no machine with that map was at hand). Now such a path is
+  refused before anything looks. Its text is read the way the system walks it: `/net/<host>/../../tmp` is refused
+  although it ends in `/tmp`, because the system asks for `<host>` before it steps back. A `net` that comes after
+  a `..` is refused too (after a link on the disk, `..` leads elsewhere than the text says), and so is `/net`
+  behind another name of the root that every machine has: `/proc/<id>/root` and `/proc/<id>/cwd` on Linux; on
+  macOS `/System/Volumes/Data`, `/Volumes/<name>` and `/.vol/<numbers>`, in any letter case. A short name is
+  read together with the session's folder. The macOS names are by knowledge of the system, not run on a Mac.
 - **A path on another machine is refused in every spelling (Windows).** Halo never looks at a network path: asking
   whether it exists already reaches out to the machine it names. The rule took two leading slashes of the same kind
   (`\\host\share`, `//host/share`). Windows reads a slash and a backslash in either order the same way, and such a
@@ -241,16 +251,22 @@ where it already went on (an install that is not the newest, or a newest release
 - The click, where no window can open (an SSH session, no display): the line says why, and you select the path to
   copy it. No hint is shown there. The hint also needs a terminal that reports the pointer's moves while no button
   is held; which terminal programs do was not looked at.
-- The click, a narrow terminal: the reason line is 142 to 149 characters long. While it shows, the folder, the
-  cost and the context meter leave the row and the model's name is shortened. With nothing else in the row the
-  line is whole from about 165 columns (170 for the no-display reason), and from about 180 (185) while a turn
-  runs; a narrower terminal shows its beginning and `…`: widen the window to read the rest. The hint is whole
-  from about 60 columns (80 while a turn runs). Measured on the status bar alone, with no real terminal window.
+- The click, a narrow terminal: the reason line is 142 to 149 characters long. While it shows, the row's other
+  parts give way as far as needed: in a narrow terminal the folder, the cost and the context meter leave the
+  row and the model's name is shortened. With nothing else in the row the line is whole from about 165 columns
+  (170 for the no-display reason), and from about 180 (185) while a turn runs; a narrower terminal shows its
+  beginning and `…`: widen the window to read the rest. The hint is whole from about 60 columns (80 while a turn
+  runs). While a permission waits, its keys stay in the row: a click's line is drawn from about 95 columns (125
+  when "needs you" and a turn's clock show too) and not at all in a narrower terminal; the hint is whole from
+  about 120 (150). Measured on the status bar alone, with no real terminal window.
 - The click reads a path's TEXT. A drive letter mapped to another machine, or a link on the disk that leads to
   one, is looked at like any folder. And a folder you do not trust is as risky to open in the file manager as to
   browse yourself: the file manager may draw previews and icons of what is in it.
-- The click, Linux and macOS: a path under `/net` is never looked at and never shown, also where `/net` is an
-  ordinary folder or the session's own folder is there. Select the path to copy it.
+- The click, Linux and macOS: a path that goes through `/net` is never looked at and never shown, also where
+  `/net` is an ordinary folder or the session's own folder is there. The same holds for a path that steps up
+  with `..` and then names a folder `net` (`../net/x.md`), and for a folder `net` right behind
+  `/proc/<id>/root`, `/proc/<id>/cwd` or, on macOS, `/Volumes/<name>`. Select the path to copy it. A link that
+  somebody made on the disk and that leads into `/net` is followed like any folder (the rule reads the text).
 - The click, a link in a terminal reply: its address arrives decoded once (the terminal library does it). A file
   whose real name holds `%` and two hex digits may not be found, and a web address with an encoded `#`, `?` or `&`
   reaches the browser with that character decoded.
@@ -289,8 +305,9 @@ in a REPLY of that model, the bytes a terminal sends for a click.
   port, the same Thunar. While the reply was drawn the page sent no request to the route. In the Feed a click on a
   full path and on `src/app.py:12` after a rest, and in the Prompt panel a click on a full path, on
   `./src/zebra.py` after a rest and on `report.md` in the person's own turn, each brought the folder with the file
-  highlighted. Each rest sent one look. A double click sent one request and brought one window. A drag selected text and sent nothing. `nofile.md` stayed plain text and a click on it opened
-  nothing. The full path with a space: drawn, underlined to its first space; after a rest the underline covered
+  highlighted. Each rest sent one look. A double click sent one request and brought one window. A drag selected
+  text and sent nothing. `nofile.md` stayed plain text and a click on it opened nothing. The full path with a
+  space: drawn, underlined to its first space; after a rest the underline covered
   the whole path (one look, answered with how far it goes); a click brought `a folder` with `note one.txt`
   highlighted. In the Prompt panel a click on that path as it stood, not grown, brought the same window. The rows'
   text stayed the reply's text. One Ctrl+C ended Studio with exit 0.
@@ -303,10 +320,12 @@ in a REPLY of that model, the bytes a terminal sends for a click.
   left. Asked through Halo's own function, with no click: in a folder with a space in its name, files named with
   a comma, `&`, `^`, `%`, `;` and `=` were each selected; with no space anywhere in the path, the files
   `docs,run.bat` and `Smith,John.md` were each selected and the folder `d,run.bat` was opened, and no `.bat` ran.
+  A folder named `%OS%.bat`, beside a file named for the value of `OS`, was opened as a folder, and a file
+  `%OS%.md` was selected: Explorer did not put a variable's value into the name, and nothing ran.
 - The real-run step `path-click` passed on Linux (WSL), with its stand-ins for `gdbus` and `xdg-open`.
 - The new and changed test modules pass, on Linux (WSL) and on Windows: the click's core (14 tests on Linux; on
   Windows 11, the 3 that need a POSIX system skipped), the terminal's click (8), the longest path (4), the status
-  bar's notice (8), and Studio's route and page (13 on Windows; on Linux (WSL) 10, its 3 page tests skipped for
+  bar's notice (10), and Studio's route and page (13 on Windows; on Linux (WSL) 10, its 3 page tests skipped for
   want of a `node` that runs TypeScript: the hosted Linux runner runs them, and counts a skip as a failure). The
   builders showed their new tests failing on the code before; so does each check added after the reviews.
 
@@ -316,10 +335,10 @@ install.
 
 - The fault, on the released 3.6.0.38 installed from the public repository, the look on:
   `halo update --to v3.6.0.37` said "already up to date -- 8a07ef3 is the newest on stable (v3.6.0.38)", exited 0
-  and left 3.6.0.38 installed; `halo update --check --to v3.6.0.37` ended `to apply: halo update` and exited 0. The
-  Linux VM's own install of 3.6.0.38 said "already up to date" too, and stayed 3.6.0.38. With `update.check` false
-  and the stored answer still there it said the same, "from the cache"; with the stored answer deleted it
-  installed 3.6.0.37.
+  and left 3.6.0.38 installed; `halo update --check --to v3.6.0.37` ended `to apply: halo update` and exited 0.
+  With `update.check` false and the stored answer still there that install said the same, "from the cache"; with
+  the stored answer deleted it installed 3.6.0.37. A Linux VM's own install of 3.6.0.38, the look on, said
+  "already up to date" too, and stayed 3.6.0.38.
 - From a version that is not the newest: the released 3.6.0.37, the look on, 3.6.0.38 the newest:
   `halo update --to v3.6.0.36` installed 3.6.0.36.
 - The corrected code, before its release: installed from a local copy of the repository under a tag that exists
@@ -340,6 +359,8 @@ install.
   id: `halo update --check` named the command with `@master` and master's lock, and the plain update installed the
   local copy's `master` (one commit further), exit 0; the code before the correction, pinned the same way, failed,
   exit 1.
+- Both runs of the corrected code (the going back, the put-back) were made again on this version's finished
+  code, with the same outcomes.
 - With the network cut (a proxy address nothing listens on), uv 0.12.19 could install again neither the full commit
   it had just installed nor its tag; the old install kept answering after each failed attempt. So a put-back at a
   tag is not worse without a network than one at a commit was.
@@ -359,7 +380,10 @@ What was not run:
 - Studio's page with the real Explorer on Windows, and any browser other than a headless Chrome.
 - Another Linux desktop's file manager than XFCE's Thunar (Nautilus, Dolphin, Nemo, PCManFM).
 - A real network share: the network rule is held by tests with a recorder that counts every look at the disk.
-- A machine with the automounter's `/net` map on: that rule is held by a test with the same recorder.
+- A machine with the automounter's `/net` map on: that rule is held by a test with the same recorder. The names
+  of the root that macOS has (`/System/Volumes/Data`, `/Volumes/<name>`, `/.vol`) are by knowledge of the system:
+  whether a look through them reaches the automounter was not run.
+- The status bar beside a real `statusLine` script: the tests set the script's text; no script was run.
 - Windows, a click in a released version on a name with a comma: the click's own function of 3.6.0.38 was asked
   directly. Whether Explorer also finds the name after the comma on the PATH (a folder named `x,calc.exe`) was not
   looked at.

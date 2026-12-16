@@ -80,7 +80,10 @@ While it shows, the row is counted as it is drawn and the parts that only
 tell give way to it, one at a time and only as far as needed: throughput,
 MCP, the balance, the folder, the effort, the cost, the context meter, then
 the model's label; the mode, a waiting permission, "needs you" and the live
-clock never do. Every other notice takes no room from anything.
+clock never do. A line of which fewer than 16 cells could show is not drawn,
+and then nothing gives way. A `statusLine` script's text (the row's very
+last part) is drawn beside a click's line only when the row holds both
+whole. Every other notice takes no room from anything.
 
 **OpenRouter balance (H15 part 2 addendum 4).** A segment right after
 cost, two decimals (`StatusBar.set_or_balance`) -- the one provider with a
