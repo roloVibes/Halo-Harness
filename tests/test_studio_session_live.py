@@ -30,6 +30,7 @@ mid-work) plus three extra agents and scripted feed frames
 12. (3.6.0.36, point 4) a full path in a row is a control: a click asks Studio to open its folder (a stand-in here).
 13. (3.6.0.39) a short name (`out/report.md`) becomes a control only when a rest of the pointer found it in the
     session's own folder; a reply's code block carries its paths; the Prompt panel opens files too.
+14. (3.6.0.39, X8) an unquoted full path with a space grows over its whole length after a rest; a click shows it whole.
 Run: python -m tests.test_studio_session_live
 """
 from __future__ import annotations
@@ -542,6 +543,47 @@ def test_the_prompt_panel_opens_files_too(ctx: Ctx):
     ctx.check(f"the tool row (its target or its result) carries it, got {p.get('tool_control')} {p.get('tool_click')} "
               f"{p.get('tool_text')!r} (tool rows: {p.get('tools_seen')})",
               p.get("tool_control") is True and p.get("tool_click") == [[name, cwd]])
+
+
+@test
+def test_a_full_path_with_a_space_grows_on_a_rest_and_a_click_shows_it_whole(ctx: Ctx):
+    """3.6.0.39, X8: an unquoted full path with a space (`<proj>/a folder/note one.txt`) is drawn up to its space and
+    asks nothing while drawn or streamed; a rest asks ONE look and the control grows over the whole path; a click
+    shows the whole path (the server decides); a double click once; a drag nothing; the row's text unchanged; a row
+    clicked at once shows the whole path too."""
+    r, got = _driver("paths")
+    _ran(ctx, r, got)
+    s = got.get("space") or {}
+    ctx.check(f"the X8 scene ran to its end, got {s.get('error')!r}", "error" not in s and bool(s))
+    note, head = s.get("note") or "?", s.get("head") or "?"
+    d = s.get("drawn") or {}
+    ctx.check(f"drawn and streamed (pointer away): no request reached the route, the control is the first word, "
+              f"got {d}", d.get("looks") == [] and d.get("reveals") == [] and d.get("bodies") == []
+              and d.get("controls") == [head] and s.get("streamed_whole") is True)
+    looks = s.get("rest_looks") or []
+    ctx.check(f"a rest: one look with the path and the rest of its line, nothing shown, got {looks} "
+              f"{s.get('rest_reveals')} (reached: {s.get('rest_reached')})",
+              len(looks) == 1 and looks[0][0] == head and str(looks[0][1]).startswith(note[len(head):])
+              and s.get("rest_reveals") == [])
+    ctx.check(f"... and the control grows over the whole path, got {s.get('grown')} {s.get('controls_grown')}",
+              s.get("grown") is True and s.get("controls_grown") == [note])
+    ctx.check(f"a second rest asks nothing, got {s.get('again_bodies')}", s.get("again_bodies") == [])
+    cb = s.get("click_bodies") or []
+    ctx.check(f"a click shows the whole path, one request with the path and the rest of its line, got {s.get('click')} "
+              f"{cb} (reached: {s.get('click_reached')})",
+              s.get("click") == [[note, None]] and len(cb) == 1 and sorted(cb[0]) == ["more", "path"]
+              and cb[0].get("path") == head and not s.get("row_chosen"))
+    ctx.check(f"a double click opens one window, got {s.get('double')}", s.get("double") == [[note, None]])
+    ctx.check(f"a drag over it opens nothing, got {s.get('drag')} (selected {s.get('drag_selected')!r})",
+              s.get("drag") == [])
+    ctx.check("the row's text is what was said, character for character, drawn, grown and after",
+              bool(s.get("said")) and s.get("text_before") == s.get("said") == s.get("text_grown")
+              == s.get("text_after"))
+    ctx.check(f"a row clicked at once (no rest): the whole path is shown and the control grows, got "
+              f"{s.get('first_click')} {s.get('first_grown')} {len(s.get('first_looks') or [])} "
+              f"(reached: {s.get('first_reached')})",
+              s.get("first_click") == [[note, None]] and s.get("first_grown") is True
+              and len(s.get("first_looks") or []) == 2 and s.get("text2") == s.get("said2"))
 
 
 if __name__ == "__main__":

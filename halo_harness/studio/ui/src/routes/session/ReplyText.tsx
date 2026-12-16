@@ -41,7 +41,8 @@ export function ReplyText({ text, className, testid, kind, typing, k }: Props) {
   const prose = (t: string, i: number) => (k ? <PathText key={i} text={t} k={k} /> : t);
   return (
     <div className={className} data-testid={testid} data-kind={kind} data-typing={typing || undefined} data-reply="">
-      {segs.map((s, i) => (s.code ? <Block key={i} s={s} k={k} /> : prose(edge(s.text, i > 0, i < segs.length - 1), i)))}
+      {segs.map((s, i) => (s.code ? <Block key={i} s={s} k={k} />
+        : prose(edge(s.text, i > 0, i < segs.length - 1), i)))}
     </div>
   );
 }
