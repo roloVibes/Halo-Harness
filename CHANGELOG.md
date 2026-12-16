@@ -10,9 +10,12 @@ version.
 
 ## [3.6.0.39] - unreleased
 
-Two faults of `halo update` put right. `halo update --to <tag>` installed nothing on the newest release: the way back
-that the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not go back from each of them while it was the newest. And
-after one failed update that Halo put back, every later plain `halo update` failed.
+A click on a file named in the chat opens the folder that holds it, with the file picked out: now for a file written
+the short way (`report.md`, `src/app.py:12`) as well as for a full path, in the terminal and in Studio's Session view.
+The file itself is never opened and never run. It was run for real on Linux and on Windows, and not on a real Mac
+(below). And two faults of `halo update` are put right: `halo update --to <tag>` installed nothing on the newest
+release (the way back that the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not go back from each of them while
+it was the newest), and after one failed update that Halo put back, every later plain `halo update` failed.
 
 Going back: `halo update --to v3.6.0.38` goes back from this version, on an install made by the installers or with
 uv, pipx or pip from git. This version writes no new file, key or record kind and changes no stored value.
@@ -28,8 +31,86 @@ After going back, what differs: the fault is in 3.6.0.38 and in every version be
   not know the newest release, and `--to` goes on (shown from 3.6.0.38). That update still reads the release's
   checksums and its lock from the repository.
 
+The click, after going back to 3.6.0.38: only a full path can be clicked. In a terminal reply a bare file name is a
+web link again (`http://report.md`), and a link a model wrote goes to the system's opener again. On Windows a path
+that begins with a slash and a backslash is looked at again, although it names another machine. Linux opens the
+folder with no file picked out. On macOS a click on an app's path starts the app. Studio's Prompt panel has no paths
+to click, and a full path with a space is cut at the space. A status-bar notice in a full row starts at the
+terminal's edge.
+
+### Added
+
+- **A click on a file written the short way opens its folder, with the file picked out.** Since 3.6.0.36 a click
+  worked on a full path. Now it also works on:
+  - a path from the session's folder: `src/app.py`, `./run`, on Windows also `docs\x.md`;
+  - a file name with an ending: `README.md`, `.env`;
+  - either one with a line: `app.py:12`, `src/app.py:12:3` (the line is not looked up).
+
+  A short name is looked for in ONE folder, the one the session started in; nothing is searched. The file manager
+  shows the file (Explorer, Finder, the Linux desktop's file manager); the file is never opened and never run. A
+  word that is no file there (`e.g.`, `node.js`, a version number) does nothing and says nothing. A double click
+  opens one window. A drag over a name still copies it and opens nothing.
+- **In the terminal** the click works in a reply's text, inline code and code blocks, in a tool's row (a search hit
+  `src/app.py:12:import os` too), in a note and in your own prompt row. Rest the pointer on a file for a moment and
+  the status bar says `Click: show <name> in the file manager`: only where your terminal reports the pointer's
+  moves, never over another message, never in an SSH session. Every look at the disk and every start of the file
+  manager runs off the screen's thread, so a slow disk or a slow file manager does not hold the keys.
+- **In Studio's Session view** the click now works in the Prompt panel as well as in the Feed: in a reply and its
+  code blocks, a tool's target and result, a slash command's output, a note, your own turns and your steer lines. A
+  full path is underlined as before. A short name stays plain text until the pointer rests on it for a moment or you
+  click it; Studio then looks for it in the session's folder, and only when it is there does it become underlined
+  and open. Drawing or streaming a reply asks the server nothing, and a tab that can only look asks nothing.
+- **In Studio a full path with a space can be clicked.** A path written with a space and no quotes
+  (`/srv/My Project/report.md`) was underlined only up to its first space, and a click said it was not there. Drawn,
+  it still is underlined up to the space, and nothing is asked. Rest the pointer on it and Studio asks once how far
+  the path goes; the underline grows over the whole path that is there. A click, grown or not, opens the folder of
+  the longest path that is there. A path in quotes or backticks was already exact.
+- **Linux: the file is picked out.** The desktop's file manager is asked over the session bus to show the file
+  (`org.freedesktop.FileManager1`, through `gdbus` or `dbus-send`). Before, Linux opened the folder with no file
+  picked out. Where no session bus is known, or the file manager does not answer it, the folder opens as before.
+- **A real-run step, `path-click`** (for the hosted runners): a real `halo` in a terminal gets the bytes of a click
+  on a full path, on `src/app.py:12`, on `report.md` and on a name that is no file. On Linux stand-ins for `gdbus`
+  and `xdg-open` write down what they were asked. On macOS and Windows the click must reach the file manager's
+  door. The realcheck step has 70 minutes now and its job 75: the steps' own budgets already added up to more than
+  the old 60.
+
+### Changed
+
+- **A link in a terminal reply never reaches the system's opener.** A reply can hold a link a model wrote. Halo now
+  decides every click on one. An `https://`, `http://` or `mailto:` address goes to your browser through Halo's own
+  door, as one word (a space or a quote in it is percent-encoded). ANY other address (`[the tool](tool.bat)`,
+  `./run.sh`, a path on another machine) is read as a path and shown in the file manager like a clicked file name,
+  or the status bar says why not. It is never opened and never run. Before, the terminal library handed any address
+  to the system's opener, which on Windows starts a file with its own program (read in the code; a test showed the
+  address reaching that opener, no file was started to show it).
+- **A file name in a terminal reply is no web link.** A bare `report.md` or `app.py` in a reply was drawn as a link
+  to `http://report.md`, and so was an address written without its scheme (`www.example.com`). Neither is a link
+  now: the file name is a file you can click, the address is text you can select.
+- **macOS: a folder is shown in its parent, never opened.** An app is a folder there, and by the code a click on an
+  app's path started the app (`open <path>`). Now `open -R` is used for files and folders alike. Not run on a Mac.
+- **Where no window can open** (an SSH session, no display, `HALO_NO_BROWSER`) the line reads `Cannot show that
+  path in the file manager: no window can open on the machine Halo runs on (<reason>); select the path to copy it`.
+- **A notice in the terminal's status bar stands where it can be read.** A notice (the click's hint, the reason a
+  path cannot be shown, "loading <model>") was the last part of the one-row bar, and the fit that drops what a
+  narrow terminal has no room for did not count it: in a full row it began at the terminal's edge and could not be
+  read. Now the parts that may go (throughput, MCP, the balance, the folder) give way to a notice while it shows.
+  When the row still cannot hold it at its end, it is drawn near the row's start, after the model's name and after
+  a permission that waits and "needs you", which a notice never pushes out; the model's name is shortened as far as
+  needed, and the row's tail is cut with `…`. A row with room for everything is drawn as before.
+- **With a session, Studio's route looks only for a short name.** A text that looks like a full path is never
+  looked up through a session's folder (the look says no); a full path is shown only by a click, as in 3.6.0.36.
+- **Linux: only a session bus of this machine is asked.** The bus address is taken from the environment only when
+  every part of it is a socket of this machine (`unix:`). An `autolaunch:` address made the bus client start a bus
+  of its own, which would have outlived Halo (read in the code, not run); the folder opens through `xdg-open` there.
+
 ### Fixed
 
+- **A path on another machine is refused in every spelling (Windows).** Halo never looks at a network path: asking
+  whether it exists already reaches out to the machine it names. The rule took two leading slashes of the same kind
+  (`\\host\share`, `//host/share`). Windows reads a slash and a backslash in either order the same way, and such a
+  text was looked at: by a click since 3.6.0.36, and in this round's code also by a rest of the pointer and by a
+  link's address. Found by a review before release and shown with a recorder that counts every look at the disk,
+  not on a real share. Now two leading slashes of either kind, in any order, are refused before anything looks.
 - **`halo update --to <tag>` goes back from the newest release.** On an install that was the newest release (on the
   main channel: the head of its branch), `halo update --to` said "already up to date -- <commit> is the newest on
   stable" and exited 0, whatever `--to` named: the installed commit was compared with the one on offer, and `--to`
@@ -79,6 +160,12 @@ where it already went on (an install that is not the newest, or a newest release
   the entry. The copies of those notes inside the three releases (`halo whatsnew` there) keep the old words.
 - `docs/HANDBOOK.md`, `docs/COMMANDS-health.md` and `docs/INSTALL.md` say what `--to` moves, what it refuses and what
   `--check --to` exits with; `docs/KNOWN-LIMITS.md` has the limits below.
+- **One more correction to released notes.** Under the click's paragraph of 3.6.0.36 a line that starts
+  `Correction (2026-12-15, in 3.6.0.39):` says that a network path written with a slash and a backslash was looked
+  at; [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has the entry.
+- The click: `docs/harness/INSTALL.md` (the transcript), `docs/STUDIO-sections.md` (the Session view),
+  `docs/KNOWN-LIMITS.md` (its limits), `docs/DEVELOPMENT.md` (the `path-click` step),
+  `docs/ARCHITECTURE-modules.md` (the route's forms, the two grammars and their one table).
 
 ### Known limits
 
@@ -105,9 +192,73 @@ where it already went on (an install that is not the newest, or a newest release
 - On Windows `halo update` exits 0 once the updater has started, also when the update then fails; the outcome is in
   the updater's window and in the next `halo update`'s "last update:" line (read in the code, not run). Old, not
   changed here.
+- The click, a short name: it is looked for in the session's STARTING folder only: not after a `cd`, not in a
+  helper's own work tree, not in a folder you added. A name without an ending (`Makefile`, `LICENSE`) is taken only
+  when written with `./` in front.
+- The click, Linux: the file is picked out only where the desktop's file manager answers
+  `org.freedesktop.FileManager1` on the session bus (run for real with XFCE's Thunar only). Elsewhere the folder
+  opens and you look for the file yourself. When the file manager has not answered in 5 s the line says so and
+  nothing else is started; the window may still come late.
+- The click, where no window can open (an SSH session, no display): the line says why, and you select the path to
+  copy it. No hint is shown there. The hint also needs a terminal that reports the pointer's moves while no button
+  is held; which terminal programs do was not looked at.
+- The click, a narrow terminal: the reason line is 142 characters long. A terminal narrower than about 150 columns
+  shows its beginning and `…`; widen the window to read the rest. While a notice shows in a narrow terminal, the
+  row's other parts (the context meter, the mode) may be cut.
+- The click, a drive letter that is mapped to another machine is looked at like any drive.
+- The click, a link in a terminal reply: its address arrives decoded once (the terminal library does it). A file
+  whose real name holds `%` and two hex digits may not be found, and a web address with an encoded `#`, `?` or `&`
+  reaches the browser with that character decoded.
+- The click, Windows: a name the system reserves for a device (`NUL.md`, `CON.txt`) may answer "exists" and be
+  shown.
+- The click, Studio: a short name becomes a link only after the pointer rests on it or you click it. A full path
+  with a space is underlined only up to the space until then, and a click on the words after the space, before the
+  underline has grown, is a click on plain text. A path of more than 8 space-separated pieces, over 400 characters,
+  going on to the next line, written in bold in a raw row, or carrying a line number after a space
+  (`a b/x.py:12`) is not taken whole: put it in quotes or backticks. A look that found nothing is kept until the
+  page is loaded again, so a file written after the first rest does not grow the underline; the click still finds
+  it. For a session that is not in this machine's registry, or a private one, a short name says
+  `that session is not running on this machine`; full paths still work. The window opens on the machine that runs
+  Studio.
 
-What was run for real, by the builder and not by a person using Halo: on one Linux box (WSL), with uv, each run in a
-scratch folder with its own home and tool folder.
+The click: what was run for real, by a driver and not by a person using Halo. Each terminal run: a real `halo` in a
+pseudo-terminal (the repository's real-run harness), a scratch home, a stand-in model on loopback, the clicked words
+in a REPLY of that model, the bytes a terminal sends for a click.
+
+- **Linux (one VM, a virtual display, XFCE's Thunar), the terminal, with a session bus.** A click on a full path
+  with a space, on a full path, on `src/app.py:12`, on `./src/zebra.py`, on a bare `report.md` and on a link to a
+  script each brought one Thunar window on the folder that holds the file, with the file highlighted (read in the
+  window's picture and title). A double click brought one window. `nofile.md` and `e.g.` brought nothing and no
+  line. The hint came within a second of the pointer's rest and went within a second of its move off. The linked
+  script was not run. The web link reached the run's stand-in browser once, with exactly its address. A folder's
+  path opened that folder. Halo ended with exit 0, and nothing of the run was left.
+- **The same with no session bus:** each folder opened through `xdg-open`, no file picked out, no error line.
+- **The same as a person over ssh, with no display:** no window anywhere. Each click on a file wrote the whole line
+  `Cannot show that path in the file manager: no window can open on the machine Halo runs on (this is an SSH
+  session); select the path to copy it` (the terminal 230 columns wide). The web link wrote its own line, and the
+  stand-in browser was not asked. No hint was shown.
+- **Linux, Studio:** a real `halo studio` and a session, the page in a headless Chrome driven over its debugging
+  port, the same Thunar. While the reply was drawn the page sent no request to the route. A click on a full path,
+  on `src/app.py:12` after a rest, and on `report.md` in the person's own turn each brought the folder with the file
+  highlighted, in the Feed and in the Prompt panel. Each rest sent one look. A double click sent one request and
+  brought one window. A drag selected text and sent nothing. `nofile.md` stayed plain text and a click on it opened
+  nothing. The full path with a space: drawn, underlined to its first space; after a rest the underline covered
+  the whole path (one look, answered with how far it goes); a click brought `a folder` with `note one.txt`
+  highlighted. In the Prompt panel a click on that path as it stood, not grown, brought the same window. The rows'
+  text stayed the reply's text. One Ctrl+C ended Studio with exit 0.
+- **Windows (one PC, the real Explorer), the terminal.** The full path with a space brought an Explorer window on
+  `a folder` with `note one.txt` selected (read through the shell's own list of its windows: the folder, the
+  selected item). `src/app.py:12` and the backslash form `src\zebra.py:3` each brought `src` with the file
+  selected; `report.md` brought the session's folder with it selected. A double click brought one window. The link
+  to `tools\run.bat` brought `tools` with `run.bat` selected, and the script was not run. The web link reached the
+  stand-in browser once. A folder's path opened that folder. Exit 0, nothing left, no Explorer window left.
+- The real-run step `path-click` passed on Linux (WSL), with its stand-ins for `gdbus` and `xdg-open`.
+- The new and changed test modules pass on Linux (WSL), and the plain ones on Windows: the click's core (11
+  tests), the terminal's click (8), Studio's route and page (13), the longest path (4), the status bar's notice
+  (6). The builders showed their new tests failing on the code before; so does each check added after the reviews.
+
+The update faults: what was run for real, by the builder and not by a person using Halo: on one Linux box (WSL), with
+uv, each run in a scratch folder with its own home and tool folder.
 
 - The fault, on the released 3.6.0.38 installed from the public repository, the look on:
   `halo update --to v3.6.0.37` said "already up to date -- 8a07ef3 is the newest on stable (v3.6.0.38)", exited 0
@@ -143,6 +294,17 @@ scratch folder with its own home and tool folder.
 
 What was not run:
 
+- The click on macOS: nothing was run on a real Mac (the one at hand did not answer). What stands for macOS is the
+  argument list (`open -R <path>`), held by tests, and the hosted macOS runner's `path-click` step: it shows that a
+  click finds the file and reaches the file manager's door; Finder itself is not opened there.
+- The click in a real terminal window (Windows Terminal, a Linux terminal program, Terminal.app): the driver writes
+  the bytes a terminal sends. Whether your terminal reports the pointer's moves with no button held was not looked
+  at; the hint needs that.
+- Studio's page with the real Explorer on Windows, and any browser other than a headless Chrome.
+- Another Linux desktop's file manager than XFCE's Thunar (Nautilus, Dolphin, Nemo, PCManFM).
+- A real network share: the network rule is held by tests with a recorder that counts every look at the disk.
+- A session bus address that starts a bus (`autolaunch:`): the rule is held by a test; no such desktop was run.
+- No person has used the click.
 - Windows and macOS: none of the above. On Windows the install is handed to an updater in its own window; this
   version does not change that path's code, and going back was not run there on any version.
 - pipx and pip installs. An install from an archive or a folder and a plain source directory: their refusal is held
@@ -582,6 +744,10 @@ in the browser only.
   window opens on the machine that runs Studio (the route needs the owner proof, like every route that starts a
   program). In the terminal a Windows path that a reply's Markdown drew without a backslash (the one before a name
   that begins with punctuation, as in `\.config` or `\_temp`) is found as it is on disk.
+  Correction (2026-12-15, in 3.6.0.39): a network path whose first two characters are a slash and a backslash, in
+  either order, was not refused on Windows: the click looked at it, and that look already reaches out to the machine
+  it names. Read in the code and shown with a recorder that counts every look at the disk, not on a real share.
+  From 3.6.0.39 it is refused before anything looks.
 - **The terminal's chat box is larger and takes a click anywhere.** It is 3 rows tall when empty (was 1) and grows
   to 12 (was 8). A click on any part of it, the empty room and the prompt sign included, gives it the keys and the
   blinking cursor; a click on the transcript no longer takes the keys away (Tab still reaches the transcript).

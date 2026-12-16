@@ -44,6 +44,20 @@ Every place is the file and line as of tag `v3.6.0.38`. Each line below is uncha
   - The evidence: the same code is in 3.6.0.36 (read, not run there as the newest release), and its going back
     had been shown with `update.check` false in a home that had never looked.
   - Corrected 2026-12-15, in 3.6.0.39.
+- **`CHANGELOG.md:426-427`** (3.6.0.36)
+  - Was, and stays: "A path that is not there, a network path, or a place where no window can open gets one quiet
+    line saying why."
+  - Added: "Correction (2026-12-15, in 3.6.0.39): a network path whose first two characters are a slash and a
+    backslash, in either order, was not refused on Windows: the click looked at it, and that look already reaches
+    out to the machine it names. Read in the code and shown with a recorder that counts every look at the disk,
+    not on a real share. From 3.6.0.39 it is refused before anything looks."
+  - The evidence: the rule compared the first two characters with two backslashes or two slashes. Windows reads
+    a slash followed by a backslash (and the other order) as the start of a network path too. Run 2026-12-15 on
+    Windows on the released file of 3.6.0.36 and of 3.6.0.38 (the same file in all three releases): for both
+    mixed spellings it asked whether the network path exists, and for the two plain spellings it asked nothing.
+    A recorder answered in the system's place, so nothing reached out; the host name was made up; no real
+    share was used. Found by an independent review of 3.6.0.39 before its release.
+  - Corrected 2026-12-15, in 3.6.0.39, with the rule itself.
 
 ## Corrected in 3.6.0.37 (2026-12-08)
 
