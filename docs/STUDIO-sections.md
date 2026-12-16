@@ -81,21 +81,15 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    and Stop.
    A full path in a row (its text, its inline code, a tool's target or
    result) is underlined: click it and the file manager opens the folder
-   that holds it, the file selected where the system can. The file itself
-   is never opened or run. It opens on the machine that runs Studio, not
-   the one you sit at; when it cannot, the reason reads under the path for
-   a few seconds. A drag over a path selects it, to copy. A path of another
-   machine's session is plain text.
-   3.6.0.39: the same in the Prompt panel (a reply and its code blocks, a
-   tool's target and result, a slash command's output, a note, your own
-   turns and steer lines). A file written the short way (`src/app.py:12`,
-   `README.md`) is plain text until the pointer rests on it for a moment
-   or you click it: Studio then looks for it in the folder the session
-   started in, and only when it is there does it become underlined and
-   open. A full path written with a space and no quotes is underlined up
-   to its first space; rest the pointer on it and the underline grows over
-   the whole path that is there. A click shows the longest path that is
-   there. Drawing a reply asks the server nothing.
+   that holds it, the file selected where the system can; the file is
+   never opened or run. It opens on the machine that runs Studio, not the
+   one you sit at; when it cannot, the reason reads under the path for a
+   few seconds. A drag over a path selects it, to copy. A path of another
+   machine's session is plain text. 3.6.0.39: the same in the Prompt
+   panel; a short name (`src/app.py:12`, `README.md`) is plain text until
+   the pointer rests on it or you click it and it is found in the
+   session's starting folder; a full path with a space and no quotes is
+   underlined up to the space, and a rest grows it over the whole path.
    Hover a line and that agent's node lights on the map. The newest 500
    lines stay in the column; the full log is in Activity.
    **Thinking you can see** (3.3.16.2): a model's reasoning is its own kind,
