@@ -16,6 +16,12 @@ import time
 from tests.helpers.studio_short_paths import FEED_ROWS, PATHS, _ctl, _dbl, _drag, _park, _rest, _since, _wait
 
 
+def _bodies(rec: list, n: int, settle: float = 1.0) -> list:
+    """The route's bodies since `n`, as they came (dicts: `_since` would make each a list of its keys)."""
+    time.sleep(settle)
+    return [dict(b) if isinstance(b, dict) else b for b in rec[n:]]
+
+
 def space_scene(c, rig, lv, based: list, longs: list, bodies: list) -> dict:
     from tests.helpers.studio_session_paths import COL, _press
     out: dict = {}
@@ -41,7 +47,7 @@ def space_scene(c, rig, lv, based: list, longs: list, bodies: list) -> dict:
         time.sleep(0.02)
     out["said"] = said
     out["streamed_whole"] = _wait(c, f"{body}.textContent === {said!r}", 15)
-    out["drawn"] = {"looks": _since(longs, n_l), "reveals": _since(based, n_b, 0), "bodies": _since(bodies, n_q, 0),
+    out["drawn"] = {"looks": _since(longs, n_l), "reveals": _since(based, n_b, 0), "bodies": _bodies(bodies, n_q, 0),
                     "controls": c.js(f"[...({row}).querySelectorAll('{PATHS}')].map((e) => e.textContent)")}
     out["text_before"] = c.js(f"{body}.textContent")
 
@@ -57,12 +63,12 @@ def space_scene(c, rig, lv, based: list, longs: list, bodies: list) -> dict:
     _park(c)
     n_q = len(bodies)
     _rest(c, _ctl(row, str(note)))
-    out["again_bodies"] = _since(bodies, n_q)
+    out["again_bodies"] = _bodies(bodies, n_q)
     # a click shows the whole path; a double click once; a drag nothing
     n_b, n_q = len(based), len(bodies)
     out["click_reached"] = _press(c, _ctl(row, str(note)))
     out["click"] = _since(based, n_b)
-    out["click_bodies"] = _since(bodies, n_q, 0)
+    out["click_bodies"] = _bodies(bodies, n_q, 0)
     out["row_chosen"] = c.js(f"({row}).dataset.target || ''")
     n_b = len(based)
     _dbl(c, _ctl(row, str(note)))
