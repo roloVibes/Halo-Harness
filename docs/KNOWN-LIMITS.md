@@ -151,16 +151,23 @@ yourself.
   - In an SSH session, with no display, or with `HALO_NO_BROWSER` set, no window can open: the status bar says why,
     and you select the path to copy it. The terminal's hint (`Click: show <name> in the file manager`) is not shown
     there, and it needs a terminal that reports the pointer's moves while no button is held.
-  - A path on another machine (two leading slashes of either kind; on Linux and macOS also a path under `/net`,
-    the automounter's host folder) is never looked at and never shown, also where `/net` is an ordinary folder or
-    the session's own folder is there. The rule reads the path's TEXT: a drive letter mapped to another machine,
-    or a link on the disk that leads to one, is looked at like any folder. A folder you do not trust is as risky
-    to open in the file manager as to browse yourself (the file manager may draw previews and icons).
-  - While a click's line shows in the terminal's status bar, the folder, the cost and the context meter leave the
-    row and the model's name is shortened; the mode, a permission that waits, "needs you" and the live clock stay.
-    The reason line is 142 to 149 characters long: with nothing else in the row it is whole from about 165
-    columns (170 for the no-display reason), from about 180 (185) while a turn runs. A narrower terminal shows its
-    beginning and `…`: widen the window to read the rest.
+  - A path on another machine (two leading slashes of either kind; on Linux and macOS also a path that goes
+    through `/net`, the automounter's host folder) is never looked at and never shown, also where `/net` is an
+    ordinary folder or the session's own folder is there. On Linux and macOS the same holds for a path that steps
+    up with `..` and then names a folder `net` (`../net/x.md`), and for a folder `net` right behind another name
+    of the root (`/proc/<id>/root`, `/proc/<id>/cwd`; on macOS `/System/Volumes/Data`, `/Volumes/<name>`,
+    `/.vol/<numbers>`). The rule reads the path's TEXT: a drive letter mapped to another machine, or a link on
+    the disk that leads to one (or into `/net`), is looked at like any folder. A folder you do not trust is as
+    risky to open in the file manager as to browse yourself (the file manager may draw previews and icons).
+  - While a click's line shows in the terminal's status bar, the row's other parts give way as far as needed: in
+    a narrow terminal the folder, the cost and the context meter leave the row and the model's name is
+    shortened; the mode, a permission that waits, "needs you" and the live clock stay. The reason line is 142 to
+    149 characters long: with nothing else in the row it is whole from about 165 columns (170 for the no-display
+    reason), from about 180 (185) while a turn runs. A narrower terminal shows its beginning and `…`: widen the
+    window to read the rest. While a permission waits, its keys stay: a click's line is drawn from about 95
+    columns (125 when "needs you" and a turn's clock show too), and in a narrower terminal it is not drawn at
+    all. The text of your own `statusLine` script is not drawn while a click's line shows, unless the row holds
+    both whole.
   - A file name in a terminal reply is no web link, and neither is an address written without `https://`
     (`www.example.com`): select it to copy it. A link's address that holds `%` and two hex digits arrives decoded
     once (the terminal library does it): a file whose real name holds such text may not be found, and a web

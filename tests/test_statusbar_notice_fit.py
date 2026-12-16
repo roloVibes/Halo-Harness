@@ -13,6 +13,9 @@ cannot be shown) answers what the person just did, so the row makes room for it 
   * the row keeps its order, the line stays its last part, and what the row still cannot hold of it ends in "…" at the
     row's last cell, never past the edge;
   * the row is counted as it is drawn: the context meter's bar too, and a character two cells wide as two;
+  * a `statusLine` script's text, the row's very last part, stays only when the row holds the line AND it, whole; else
+    it waits until the line is gone (drawn after a cut line it made the row wider than the terminal);
+  * a line of which fewer than 16 cells could show is not drawn, and then nothing gives way for it;
   * the line gone, the row is as it was.
 
 Every OTHER notice ("loading <model>" for two minutes, a finished background job, voice) takes no room from anything:
@@ -43,6 +46,8 @@ REASON = ("Cannot show that path in the file manager: no window can open on the 
 LOADING = "loading a-made-up-model:30b on gpu-box (18.6 GB)"
 DONE = "background work finished: the run of the tests ended, no message needed"
 KEYS = "permission needed: 1 yes · 2 session · 3 always · 4 no"
+LONG_HINT = "Click: show a-very-long-deliverable-name-for-the-quarterly-report-final-v2.md in the file manager"
+SCRIPT = "git:main +2"  # what a `statusLine` script of the person might print
 
 
 def _app():
@@ -336,6 +341,117 @@ def test_a_row_with_room_is_drawn_as_before_with_the_notice_after_it(ctx: Ctx):
                     ctx.check(f"every part as before, then the notice (a click's line: {first}): {got!r}",
                               got == f"{before} │ {HINT}")
     asyncio.run(body())
+
+
+@test
+def test_a_statusline_scripts_text_waits_while_a_cut_clicks_line_shows(ctx: Ctx):
+    """A reader's finding on the first form of this build: the cut was fitted as if the line were the row's last part,
+    then the `statusLine` script's text was drawn after the "…". The row as built was wider than the terminal, the
+    terminal wrapped it by words, and the cut word left the one visible row: "... │ Click: show", no name, no "…"."""
+    async def body():
+        with _Env():
+            for width in (100, 120):
+                app = _app()
+                async with app.run_test(size=(width, 30)) as pilot:
+                    await pilot.pause(0.1)
+                    bar = app.status_bar
+                    bar.model = "ol:a-made-up-model:30b-gpu"
+                    bar.cwd = "~/project/" + FOLDER
+                    bar.permission_pending = True
+                    bar.set_statusline_text(SCRIPT)
+                    bar.set_notice(None)
+                    await pilot.pause(0.05)
+                    before = _built(bar)
+                    ctx.check(f"{width}: with no notice the script's text ends the row: {before!r}",
+                              before.endswith(f"│ {SCRIPT} "))
+                    for notice in (LONG_HINT, REASON):
+                        bar.set_notice(notice, 30, first=True)
+                        await pilot.pause(0.05)
+                        built, got = _built(bar), _drawn(bar)
+                        ctx.check(f"{width}: the row as built is no wider than the terminal: {cell_len(built)}",
+                                  cell_len(built) <= width)
+                        shown = got.rsplit("│", 1)[1].strip()
+                        ctx.check(f"{width}: the line is cut at the row's last cell, ending in an ellipsis: {got!r}",
+                                  got.endswith("…") and cell_len(got) == width and len(shown) > 16
+                                  and notice.startswith(shown[:-1]))
+                        ctx.check(f"{width}: the script's text waits: {got!r}", SCRIPT not in built)
+                        ctx.check(f"{width}: the keys of the permission stay: {got!r}", KEYS in got)
+                    bar.set_notice(None)
+                    await pilot.pause(0.05)
+                    ctx.check(f"{width}: the line gone, the row is as it was: {_built(bar)!r}", _built(bar) == before)
+            app = _app()
+            async with app.run_test(size=(230, 30)) as pilot:
+                await pilot.pause(0.1)
+                bar = app.status_bar
+                bar.model = MODEL
+                bar.cwd = "~/project/" + FOLDER
+                bar.set_statusline_text(SCRIPT)
+                bar.set_notice(None)
+                await pilot.pause(0.05)
+                before = _built(bar)
+                bar.set_notice(HINT, 30, first=True)
+                await pilot.pause(0.05)
+                built = _built(bar)
+                head = before[:-len(f"│ {SCRIPT} ")]
+                ctx.check(f"a row with room for both: every part as before, the line, then the script's text: {built!r}",
+                          built == f"{head}│ {HINT} │ {SCRIPT} " and cell_len(built) <= 230)
+                # a script's text too long to stand beside the line: it waits although the line is whole
+                bar.set_statusline_text("branch " + "x" * 150)
+                await pilot.pause(0.05)
+                built = _built(bar)
+                ctx.check(f"a script's text the row cannot hold beside the line waits: {built!r}",
+                          built.endswith(f"│ {HINT} ") and "branch x" not in built and cell_len(built) <= 230)
+    asyncio.run(body())
+
+
+@test
+def test_nothing_gives_way_for_a_line_that_could_not_be_read(ctx: Ctx):
+    """A reader's point: in a row that the parts never given up already fill (a permission that waits, "needs you",
+    the live clock), the first form still gave up the meter, the cost and the folder and cut the label to 4, then drew
+    no line or a stub of three letters. Now the row is either the row with a readable line, or the row as it was."""
+    async def body():
+        with _Env():
+            kinds = set()
+            for width in range(60, 201, 10):
+                app = _app()
+                async with app.run_test(size=(width, 30)) as pilot:
+                    await pilot.pause(0.1)
+                    bar = app.status_bar
+                    _busy(bar)
+                    bar.permission_pending = True
+                    bar.needs_you_count = 3
+                    bar._refresh_display()
+                    await pilot.pause(0.05)
+                    before = _built(bar)
+                    for notice in (HINT, REASON):
+                        bar.set_notice(notice, 30, first=True)
+                        await pilot.pause(0.05)
+                        built = _built(bar)
+                        tail = built.rsplit("│", 1)[1].strip()
+                        whole = built.endswith(f"│ {notice} ")
+                        cut = tail.endswith("…") and notice.startswith(tail[:-1]) and cell_len(tail) >= 16
+                        if whole or cut:
+                            kinds.add("line")
+                            ctx.check(f"{width}: a line that shows stays inside the row: {cell_len(built)}",
+                                      cell_len(built) <= width)
+                            ctx.check(f"{width}: the keys, 'needs you' and the mode stay: {built!r}",
+                                      KEYS in built and "needs you · 3" in built and "bypass" in built)
+                        else:
+                            kinds.add("none")
+                            ctx.check(f"{width}: no readable line: the row is as it was, nothing given up: {built!r}",
+                                      _same_but_the_clock(built, before))
+                        bar.set_notice(None)
+                        await pilot.pause(0.05)
+            ctx.check(f"both kinds of row were met between 60 and 200 columns: {sorted(kinds)}",
+                      kinds == {"line", "none"})
+    asyncio.run(body())
+
+
+def _same_but_the_clock(a: str, b: str) -> bool:
+    """Two rows that differ at most in the live clock's own cells (its frame and its seconds move while a test runs)."""
+    import re
+    clock = re.compile(r"\S waiting [0-9]+ s")  # its frame, the word, its seconds: "⠋ waiting 0 s"
+    return "waiting" in a and clock.sub("<clock>", a) == clock.sub("<clock>", b)
 
 
 if __name__ == "__main__":

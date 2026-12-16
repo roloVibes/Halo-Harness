@@ -49,6 +49,29 @@ def _app(cwd: Path):
     return BridgeApp(FakeController(), cwd=str(cwd))
 
 
+class _Desktop:
+    """Surroundings in which a window may open, whatever the suite itself runs in (an SSH session, a runner with no
+    display, HALO_NO_BROWSER set): the three marks Halo reads are taken away and, on Linux with no display named, a
+    made-up Wayland display is named. Nothing opens: the doors are stand-ins. Everything is put back at the end."""
+    MARKS = ("HALO_NO_BROWSER", "SSH_CONNECTION", "SSH_TTY", "DISPLAY", "WAYLAND_DISPLAY")
+
+    def __enter__(self):
+        self._saved = {k: os.environ.get(k) for k in self.MARKS}
+        for k in self.MARKS[:3]:
+            os.environ.pop(k, None)
+        if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            os.environ["WAYLAND_DISPLAY"] = "test-desktop"
+        return self
+
+    def __exit__(self, *exc):
+        for k, v in self._saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        return False
+
+
 class _Doors:
     """Every way a click could reach a program, recorded: reveal.reveal (a stand-in answering `answer`, or `call`),
     reveal.target_in (counted, then the real one), closing.open_url, webbrowser.open, os.startfile, App.open_url."""
@@ -286,8 +309,7 @@ def test_resting_on_a_file_says_it_can_be_clicked(ctx: Ctx):
         await pilot.pause(0.05)
 
     async def body():
-        saved_ssh = os.environ.pop("SSH_CONNECTION", None), os.environ.pop("SSH_TTY", None)
-        with _Env():
+        with _Desktop(), _Env():
             app = _app(proj)
             async with app.run_test(size=(120, 40)) as pilot:
                 await pilot.pause(0.2)
@@ -341,9 +363,6 @@ def test_resting_on_a_file_says_it_can_be_clicked(ctx: Ctx):
                     await pilot.pause(0.4)
                     await app.workers.wait_for_complete()
                     ctx.check(f"a reply with 200 names streamed: no look, got {len(doors.looks)}", doors.looks == [])
-        for k, v in zip(("SSH_CONNECTION", "SSH_TTY"), saved_ssh):
-            if v is not None:
-                os.environ[k] = v
     asyncio.run(body())
 
 

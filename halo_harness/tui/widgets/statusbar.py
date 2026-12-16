@@ -31,6 +31,7 @@ SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 PERMISSION_WAITING_TAG = "permission needed · Tab goes to it"
 _CTX_BAR = "[{bar}] "  # the context meter's own bar, drawn before "ctx ..." when the model's window is known
 _CTX_BAR_COLS = len(_CTX_BAR.format(bar="-" * 10))
+_CLICK_LINE_MIN = 16  # a click's line of which fewer cells could show is not drawn, and nothing gives way for it
 
 
 def remote_chip(count: int, ascii_mode: bool = False) -> str:
@@ -752,9 +753,16 @@ class StatusBar(Static):
         # The row is counted in cells exactly as it is drawn below (the meter's own bar too, which the fit above
         # leaves out). Every other notice ("loading <model>" for two minutes, a finished background job, voice) takes
         # no room from anything: the row is the released one, the notice after it.
+        # A `statusLine` script's text is the row's very last part, after a notice, and no fit counts it. While a
+        # click's line shows it stays only when the row holds the line AND it, whole, with nothing given up; else it
+        # waits until the line is gone (drawn after a cut line it made the row wider than the terminal, and the cut
+        # word left the row). And when the parts that are never given up leave the line fewer than _CLICK_LINE_MIN
+        # cells whatever else goes, nothing goes: the row stays as it was and the line is not drawn.
         notice_now = self.notice_shown()
         claim = notice_now if (notice_now and self.notice_first and width) else None
         ctx_shown = cost_shown = True
+        claim_drawn = bool(claim)
+        statusline_shown = True
         if claim:
             def _cells() -> int:
                 n = cell_len(model_label) + 2
@@ -775,6 +783,13 @@ class StatusBar(Static):
             def _short() -> int:  # how many cells the row is short of holding the click's line whole at its end
                 return _cells() + cell_len(claim) + 3 - width
 
+            if self.statusline_text:
+                try:
+                    statusline_cells = Text.from_ansi(self.statusline_text).cell_len + 3
+                except Exception:
+                    statusline_cells = cell_len(self.statusline_text) + 3
+                statusline_shown = _short() + statusline_cells <= 0
+            kept = (throughput_str, mcp_str, or_balance_str, loc_str, effort_str, cost_shown, ctx_shown, model_label)
             if _short() > 0:
                 throughput_str = ""
             if _short() > 0:
@@ -794,6 +809,11 @@ class StatusBar(Static):
                 ctx_shown = False
             if _short() > 0:
                 model_label = truncate_label_left(model_label, max(4, len(model_label) - _short()))
+            if width - _cells() - 2 < min(_CLICK_LINE_MIN, cell_len(claim) + 1):
+                (throughput_str, mcp_str, or_balance_str, loc_str, effort_str, cost_shown, ctx_shown,
+                 model_label) = kept
+                claim_drawn = False
+                statusline_shown = True
 
         text = Text()
         text.append(f" {model_label} ", style=model_style)
@@ -875,21 +895,24 @@ class StatusBar(Static):
             text.append(f"{new_str} ", style="bold magenta")
         if claim:
             # the click's line: whole when the row holds it; else as much as the row holds, ending in "…" at the
-            # terminal's last cell (never past the edge, where it could not be seen to be cut)
+            # terminal's last cell (never past the edge, where it could not be seen to be cut); not at all when
+            # fewer than _CLICK_LINE_MIN cells of it could show (the row then gave nothing up, above)
             line = Text(claim, style="bold cyan")
             room = width - text.cell_len - 2
-            if room >= line.cell_len + 1:
+            if not claim_drawn:
+                pass
+            elif room >= line.cell_len + 1:
                 text.append("│ ", style="dim")
                 text.append_text(line)
                 text.append(" ")
-            elif room >= 4:
+            elif room >= _CLICK_LINE_MIN:
                 line.truncate(room, overflow="ellipsis")
                 text.append("│ ", style="dim")
                 text.append_text(line)
         elif notice_now:
             text.append("│ ", style="dim")
             text.append(f"{notice_now} ", style="bold cyan")
-        if self.statusline_text:
+        if self.statusline_text and statusline_shown:
             text.append("│ ", style="dim")
             # U5 scope D: a `statusLine` script's own ANSI colour codes
             # (a common thing for these scripts to emit) are preserved,
