@@ -234,13 +234,15 @@ def test_the_automounters_host_folder_is_a_network_path(ctx: Ctx):
              "/srv/a/b/../net/gpu-box"]
     beside = ["/network/x.md", "/srv/net/x.md", "/netx", "net/x.md", "/srv/net", "/srv/net/../x.md", "/home/u/net/x.md",
               "/proc/net/x", "/System/net/x.md", "/Volumes/net", "/.vol/net/x.md", "/System/Volumes/net/x.md",
-              "/home/u/proj/root/x.md", "./net/x.md", "src/net/core.py"]
+              "/home/u/proj/root/x.md", "./net/x.md", "src/net/core.py", "/.resolve/net", "/srv/.nofollow/net/x.md"]
     roots = {"linux": ["/proc/self/root/net/gpu-box/x.md", "/proc/1/root/net/gpu-box", "/proc/self/cwd/net/gpu-box",
                        "/proc/self/task/7/root/net/gpu-box/x.md", "/proc/self/root/proc/self/root/net/gpu-box",
                        "/proc/thread-self/root/../net/gpu-box"],
              "darwin": ["/System/Volumes/Data/net/gpu-box/x.md", "/system/volumes/data/NET/gpu-box",
                         "/Volumes/Made Up HD/net/gpu-box/x.md", "/.vol/16777220/2/net/gpu-box",
-                        "/System/Volumes/Data/Volumes/Made Up HD/Net/gpu-box"],
+                        "/System/Volumes/Data/Volumes/Made Up HD/Net/gpu-box", "/.nofollow/net/gpu-box/x.md",
+                        "/.resolve/1/net/gpu-box", "/.nofollow/System/Volumes/Data/net/gpu-box",
+                        "/.resolve/1/.vol/16777220/2/net/gpu-box"],
              "win32": []}
     for name, want_under, want_case in (("linux", True, False), ("darwin", True, True), ("win32", False, False)):
         with _Platform(name):
