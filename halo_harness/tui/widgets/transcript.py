@@ -470,9 +470,11 @@ class AssistantText(Markdown):
         return self.raw_text
 
     def on_markdown_link_clicked(self, event) -> None:
-        """3.6.0.39 (X1): Halo decides every click on a link of a reply. Textual's own handler never runs (it handed
-        ANY address to the system's opener: a `.bat` a model linked to ran). A web address goes to the browser through
-        Halo's door; any other address is a path, shown in the file manager (tui/path_click.link_clicked)."""
+        """3.6.0.39 (X1): Halo decides every click on a link of a reply. Textual's own handler never runs: it hands ANY
+        address to the system's opener (`webbrowser.open`), which on Windows starts a file with its own program, a
+        linked `.bat` included (read in the code; shown in a test only as far as the address reaching that opener).
+        A web address goes to the browser through Halo's door; any other address is a path, shown in the file manager
+        (tui/path_click.link_clicked)."""
         event.prevent_default()
         event.stop()
         from halo_harness.tui import path_click

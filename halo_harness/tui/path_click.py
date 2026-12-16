@@ -272,13 +272,21 @@ def _last_name(text: str) -> str:
 _WEB = re.compile(r"(?:https?://|mailto:)", re.IGNORECASE)
 
 
+_WEB_KEEPS = "%/:=&?~#+!$,;@()*[]-._"  # what a web address holds as it is; every other character is percent-encoded
+
+
 def link_kind(href: str) -> "tuple[str, str]":
     """What a link's address is: ("web", address) for an `http://`, `https://` or `mailto:` address; ("path", text)
     for any other address (the part before `#`, percent-decoded, its line tail off); ("none", "") when that is
-    empty. Nothing else is a web address: not `file:`, not `javascript:`, not a bare `www.example.com`."""
+    empty. Nothing else is a web address: not `file:`, not `javascript:`, not a bare `www.example.com`.
+
+    A web address is answered as ONE word: a space, a quote, a control character or a letter outside ASCII in it is
+    percent-encoded. Textual hands a link's address over decoded once (`%20` arrives as a space), and where the
+    person's BROWSER is a command line, a space or a quote in the address would reach their browser as an argument of
+    its own, written by a model."""
     href = str(href or "")
     if _WEB.match(href) and not any(ch in href for ch in "\x00\r\n"):
-        return "web", href
+        return "web", urllib.parse.quote(href, safe=_WEB_KEEPS)
     text = urllib.parse.unquote(href.split("#", 1)[0])
     m = re.search(r":\d{1,7}(?::\d{1,7})?\Z", text)
     if m and m.start() > 0:

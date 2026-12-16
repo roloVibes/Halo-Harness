@@ -15,9 +15,9 @@ drive, a `~` or a leading slash.
 
 Nothing is ever run AS a program here: a file is selected, a folder is opened. The path travels as ONE argument, never
 through a shell. A path is text a model may have written: only a path of something that exists on this machine is
-shown, and a network path (two leading slashes or backslashes, as the text or as the folder) is refused BEFORE
-anything looks at it (asking whether it exists would already reach out to the machine it names). No path and no file
-name is ever logged or put into a reason this module answers.
+shown, and a network path (two leading slashes of either kind, mixed or not, as the text or as the folder) is refused
+BEFORE anything looks at it (asking whether it exists would already reach out to the machine it names). No path and no
+file name is ever logged or put into a reason this module answers.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Callable, Optional
 
 NOT_HERE = "not a full path of a file or folder that exists on this machine"
@@ -44,8 +44,16 @@ def _clean(path) -> str:
 
 
 def _network(text: str) -> bool:
-    """A network or device path (`\\\\host\\share`, `//host/share`, `\\\\?\\...`): never touched."""
-    return text[:2] in ("\\\\", "//")
+    """A network or device path: never touched. Its first two characters are slashes of EITHER kind: `\\\\host\\share`,
+    `//host/share`, `\\\\?\\...`, and the mixed forms `/\\host\\share` and `\\/host/share`, which Windows reads as the
+    same network path. Decided on the text alone (pathlib's pure reading of it is asked too): nothing here looks at a
+    disk."""
+    if len(text) >= 2 and text[0] in "/\\" and text[1] in "/\\":
+        return True
+    try:
+        return PureWindowsPath(text).drive.startswith("\\\\")
+    except (TypeError, ValueError):
+        return True
 
 
 def target(path) -> Optional[Path]:
@@ -137,9 +145,12 @@ def argv_for(p: Path, platform: Optional[str] = None) -> Optional[list]:
 
 def _bus(env) -> Optional[str]:
     """The session bus's address: the variable, else `$XDG_RUNTIME_DIR/bus` when it is there. None: no bus is known
-    (and none is ever started for this)."""
+    (and none is ever started for this). Only an address of sockets on this machine (`unix:`, every part of it) is
+    taken from the variable: `autolaunch:` would make the bus client START a bus that outlives Halo, and `tcp:` names
+    another machine."""
     addr = (env.get("DBUS_SESSION_BUS_ADDRESS") or "").strip()
-    if addr:
+    parts = [part.strip() for part in addr.split(";") if part.strip()]
+    if parts and all(part.startswith("unix:") for part in parts):
         return addr
     run_dir = (env.get("XDG_RUNTIME_DIR") or "").strip()
     if not run_dir or not os.path.isabs(run_dir) or _network(run_dir):

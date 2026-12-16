@@ -350,8 +350,12 @@ get the most out of it, on any of them.
   A click on the transcript leaves the keys in the chat box (Tab still reaches it), and a click anywhere on
   the chat box -- its rows, the prompt sign, the line above it -- gives it the keys and the blinking cursor
   back; a click that is not on the text puts the cursor at the end of the text.
-  A click on a full path in the transcript opens its folder in the file manager (the file selected on Windows and
-  macOS); a path not on this machine gets one status-bar line saying why; a drag over a path still copies it.
+  A click on a file in the transcript opens its folder in the file manager with the file picked out (on Linux where
+  the desktop's file manager offers that): a full path, a path from the session's folder (`src/app.py`) or a file
+  name (`README.md`), with or without `:12`. The file itself is never opened or run. Resting the pointer on one says
+  so in the status bar; a full path that is not on this machine, and a place where no window can open, get one
+  status-bar line saying why; a drag over a path still copies it. A link in a reply opens in your browser only for
+  an `https://`, `http://` or `mailto:` address; any other link is shown in the file manager as a file, never opened.
 - **Clipboard (OSC 52)**: Ctrl+C on a selected transcript run copies via
   OSC 52, which works over SSH and through tmux (with tmux's own
   `set -g set-clipboard on`, the default) without any extra tooling. As a

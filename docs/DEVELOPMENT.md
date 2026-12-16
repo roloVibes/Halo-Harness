@@ -233,7 +233,14 @@ two answers; the terminal's own mouse sequences drag over words of the first; on
 clipboard holds exactly those words, and after a click Ctrl+C holds the last answer; the clipboard is a small program
 of the step's own, named as the system's clipboard program is, first on halo's PATH, that writes what it is given
 into the scratch home; on Windows a second one of the same name lies in the folder halo runs in and must never be
-started; no browser), `studio` (headless Chrome through every section: drawn
+started; no browser), `path-click` (3.6.0.39, a session in a terminal 400 columns wide gets one turn naming the full
+path of `a folder/note one.txt`, `src/app.py:12`, `report.md` and `nofile.md`; each is clicked with the terminal's
+own mouse bytes. On Linux stand-ins named `gdbus` and `xdg-open`, first on halo's PATH with a made-up session bus,
+write down each run: `src/app.py:12` and `report.md` each ask the file manager over the bus (`ShowItems`) for that
+file; with the bus stand-in failing, the full path opens `a folder` through `xdg-open`. On macOS and Windows, with
+`HALO_NO_BROWSER=1`, the two clicks each put the no-window line on the screen: the click found the file and reached
+the file manager's door. On all three `nofile.md` runs nothing and says nothing, the browser stand-in is never
+asked, and nothing is left), `studio` (headless Chrome through every section: drawn
 in 5 s, no failed /api call, no console error, `hold_still`, two early choices, one prompt from the Prompt panel;
 SKIP without Chrome), `prompt` (3.6.0.2, one prompt in two views: its own Studio and a session in a terminal; a
 prompt sent the way Studio's Prompt sends it shows once in the terminal, `/model` sent from Studio switches the model,
