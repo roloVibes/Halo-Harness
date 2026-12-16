@@ -77,7 +77,9 @@ function lookTake(path: string, more: string): Promise<number> {
   return p;
 }
 
-type LinkProps = { text: string; path: string; sid?: string; asked?: Promise<string>; more?: string; grew?: () => void };
+type LinkProps = {
+  text: string; path: string; sid?: string; asked?: Promise<string>; more?: string; grew?: () => void;
+};
 
 function PathLink({ text, path, sid, asked, more, grew }: LinkProps) {
   const [why, setWhy] = useState("");
