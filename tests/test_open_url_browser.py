@@ -372,7 +372,7 @@ class _Started:
     seen: list = []
 
     def __init__(self, args, **kw):
-        _Started.seen.append((list(args), kw))
+        _Started.seen.append((args if isinstance(args, str) else list(args), kw))  # Explorer's is ONE line, a string
 
 
 def _reveal(path, platform, env=None):
@@ -415,18 +415,34 @@ def test_reveal_starts_the_file_manager_as_the_persons_own_program(ctx: Ctx):
         os.environ[closing.WATCH] = "4242:1"
         try:
             why, seen = _reveal(f, "win32")
-            args, kw = seen[0] if seen else ([], {})
-            ctx.check(f"Windows: explorer by its full path, the file selected, the path one argument, got {args}",
-                      why == "" and len(seen) == 1 and args[1:] == ["/select,", str(f)]
-                      and ntpath.isabs(args[0]) and "/" not in args[0]
-                      and args[0].lower().endswith("\\explorer.exe"))
+            line, kw = seen[0] if seen else ("", {})
+            tail = f' /select, "{f}"'
+            prog = line[:-len(tail)] if isinstance(line, str) else ""
+            bare = prog.strip('"')  # the program stands in quotes of its own where the system's folder holds a space
+            ctx.check(f"Windows: ONE command line, explorer by its full path, the file selected, the path in quotes, "
+                      f"got {line!r}",
+                      why == "" and len(seen) == 1 and isinstance(line, str) and line.endswith(tail)
+                      and ntpath.isabs(bare) and "/" not in bare and bare.lower().endswith("\\explorer.exe"))
             ctx.check("no shell, nothing to read or write, and none of Halo's owner variables in its environment",
                       not kw.get("shell") and kw.get("stdin") == subprocess.DEVNULL
                       and kw.get("stdout") == subprocess.DEVNULL and kw.get("stderr") == subprocess.DEVNULL
                       and "HALO_OWNER" not in kw.get("env", {"HALO_OWNER": 1}) and closing.WATCH not in kw.get("env", {}))
             why, seen = _reveal(tmp, "win32")
-            ctx.check(f"Windows, a folder: the folder itself opens, got {seen and seen[0][0][1:]}",
-                      why == "" and seen[0][0][1:] == [str(Path(tmp))])
+            ctx.check(f"Windows, a folder: the folder itself opens, in quotes too, got {seen and seen[0][0]!r}",
+                      why == "" and len(seen) == 1 and seen[0][0] == f'{prog} "{Path(tmp)}"')
+            # 3.6.0.39: Explorer splits its own command line at commas. A path with a comma and no space used to reach
+            # it bare, and the real Explorer took what follows the comma as an object of its own (a folder named
+            # `d,run.bat`: it RAN the `run.bat` of the current folder). In quotes the whole path is one object.
+            comma_file = Path(tmp) / "docs,run.bat"
+            comma_file.write_text("x", encoding="utf-8")
+            comma_dir = Path(tmp) / "d,run.bat"
+            comma_dir.mkdir()
+            why, seen = _reveal(comma_file, "win32")
+            ctx.check(f"Windows, a comma in a file's name: the whole path in quotes, got {seen and seen[0][0]!r}",
+                      why == "" and len(seen) == 1 and seen[0][0] == f'{prog} /select, "{comma_file}"')
+            why, seen = _reveal(comma_dir, "win32")
+            ctx.check(f"Windows, a comma in a folder's name: the whole path in quotes, got {seen and seen[0][0]!r}",
+                      why == "" and len(seen) == 1 and seen[0][0] == f'{prog} "{comma_dir}"')
             why, seen = _reveal(f, "darwin")
             ctx.check(f"macOS: open -R on the file, got {seen and seen[0][0]}",
                       why == "" and seen[0][0] == ["/usr/bin/open", "-R", str(f)])

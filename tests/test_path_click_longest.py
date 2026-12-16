@@ -174,6 +174,22 @@ def test_a_network_path_is_refused_before_any_look(ctx: Ctx):
         got = reveal.longest(str(root / "a"), " folder/note one.txt..")
     ctx.check(f"two dots that are no piece of their own (a sentence's end) are no step up: looked at, got {got[1]}",
               got == (str(root / "a") + " folder/note one.txt", len(" folder/note one.txt")))
+    # 3.6.0.39, a review's finding: ONE candidate may fold away on Windows although `more` as a whole holds no `..`
+    # piece. ` x\.. more`: the candidate that ends at ` x\..` is the folder of `path` itself. A lone ` .` adds only
+    # what Windows drops from a name's end: the candidate would be `path`, and its look would say whether the CUT
+    # path is there. Neither is ever looked at; the other candidates are looked at as they stand.
+    for more in (" .", "  .", " ...", " . ", " .\t", " . ."):
+        with _DiskCalls() as d, _Target(reveal) as t:
+            got = reveal.longest(str(root / "a"), more)
+        ctx.check(f"only dots and spaces after the path ({more!r}): the path and 0, not one look, got {got[1]} "
+                  f"{t.seen} {d.seen[:2]}", got == (str(root / "a"), 0) and t.seen == [] and d.seen == [])
+    for more, folded in ((" x\\.. more", " x\\.."), (" x/.. more", " x/.."), (" x/ .. more", " x/ .."),
+                         (" x/... more", " x/...")):
+        with _Target(reveal) as t:
+            got = reveal.longest(str(root / "a"), more)
+        ctx.check(f"{more!r}: the candidate that folds away is never looked at, the others are, got {t.seen}",
+                  got == (str(root / "a"), 0) and str(root / "a") + folded not in t.seen
+                  and str(root / "a") + more in t.seen)
 
 
 @test

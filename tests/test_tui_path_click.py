@@ -251,7 +251,8 @@ def test_a_click_on_a_link_never_reaches_an_opener(ctx: Ctx):
                     ctx.check(f"the tool: reveal asked once with tool.bat from the session's folder, got {doors.asked}",
                               doors.asked == [("tool.bat", app.cwd)])
                     ctx.check(f"the tool: shown (selected in its folder), never run, got {started}",
-                              len(started) == 1 and "/select," in started[0] and started[0][-1].endswith("tool.bat"))
+                              len(started) == 1 and isinstance(started[0], str) and " /select, " in started[0]
+                              and started[0].endswith('tool.bat"'))
                     doors.asked.clear()
                     disk.clear()
                     await _click(app, pilot, _word_cell(app, para, "far", 1))

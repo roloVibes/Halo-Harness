@@ -25,6 +25,11 @@ for this release:
   machine, or with Claude Code as the client (run for real once, by the builder: a hand-out whose reply hit its
   budget, the Steward's model on a second machine, a script as the MCP client); `"hand_out": false` from inside a
   worker; thinking off on gpt-oss and in a sub-agent's one-shot calls;
+- of 3.6.0.39's changes: the click on a real Mac; the click in a real terminal window (a driver wrote the bytes a
+  terminal sends) and by a person; Studio's page with the real Explorer on Windows, and in a browser other than a
+  headless Chrome; a Linux file manager other than XFCE's Thunar; a real network share, and a machine with the
+  automounter's `/net` map; `halo update --to` and the put-back on Windows, on macOS, with pipx or pip, and through
+  the installers (run for real on Linux with uv only);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -140,26 +145,39 @@ yourself.
     a socket of this machine (`unix:`), or where the file manager does not answer it, the folder opens and you look
     for the file yourself. When the file manager has not answered in 5 s the line says so and nothing else is
     started; the window may still come late.
+  - Linux with a display and no session bus: the file manager that `xdg-open` starts is your own program and stays
+    open after Halo. There the opener or the file manager may start a session bus and helper programs of its own,
+    and they stay as well. Halo does not end them. It is so since 3.6.0.36.
   - In an SSH session, with no display, or with `HALO_NO_BROWSER` set, no window can open: the status bar says why,
     and you select the path to copy it. The terminal's hint (`Click: show <name> in the file manager`) is not shown
     there, and it needs a terminal that reports the pointer's moves while no button is held.
-  - A path on another machine (two leading slashes of either kind) is never looked at and never shown. A drive
-    letter that is mapped to another machine is looked at like any drive.
-  - A terminal narrower than a long status line cuts it with `…`: the model's name gives way first, then the end of
-    the line. While a line shows in a narrow terminal, the row's other parts (the context meter, the mode) may be
-    cut; a permission that waits and "needs you" are never pushed out.
+  - A path on another machine (two leading slashes of either kind; on Linux and macOS also a path under `/net`,
+    the automounter's host folder) is never looked at and never shown, also where `/net` is an ordinary folder or
+    the session's own folder is there. The rule reads the path's TEXT: a drive letter mapped to another machine,
+    or a link on the disk that leads to one, is looked at like any folder. A folder you do not trust is as risky
+    to open in the file manager as to browse yourself (the file manager may draw previews and icons).
+  - While a click's line shows in the terminal's status bar, the folder, the cost and the context meter leave the
+    row and the model's name is shortened; the mode, a permission that waits, "needs you" and the live clock stay.
+    The reason line is 142 to 149 characters long: with nothing else in the row it is whole from about 165
+    columns (170 for the no-display reason), from about 180 (185) while a turn runs. A narrower terminal shows its
+    beginning and `…`: widen the window to read the rest.
   - A file name in a terminal reply is no web link, and neither is an address written without `https://`
     (`www.example.com`): select it to copy it. A link's address that holds `%` and two hex digits arrives decoded
     once (the terminal library does it): a file whose real name holds such text may not be found, and a web
     address with an encoded `#`, `?` or `&` in it reaches the browser with that character decoded.
-  - On Windows a name the system reserves for a device (`NUL.md`, `CON.txt`) may answer "exists" and be shown.
+  - On Windows a path whose last name is one the system reserves for a device may answer "exists" and go to
+    Explorer; what Explorer then shows was not run. Seen on one Windows 11 PC: `NUL` in a folder that is there
+    answered "exists"; `CON`, `nul.txt` and `aux.py` did not.
 - **In Studio a short name becomes a link only after the pointer rests on it** (or you click it), and a full path
   with a space and no quotes is underlined only up to its first space until then. A click on the words after that
   space, before the underline has grown, is a click on plain text. A path of more than 8 space-separated pieces,
   over 400 characters, going on to the next line, or carrying a line number after a space (`a b/x.py:12`) is not
-  taken whole: put it in quotes or backticks and it is exact. For a session that is not in this machine's registry,
-  or a private one, a short name says `that session is not running on this machine`; full paths still work. With a
-  session, Studio looks only for a name in that session's folder; a full path is shown only by a click.
+  taken whole: put it in quotes or backticks and it is exact. A path written in bold in a raw row is not taken
+  whole either. For a full path with a space, a look that found nothing is kept until the page is loaded again;
+  the click still finds the file. For a session that is not in this machine's registry (one that has ended), or a
+  private one, a short name stays plain text: a rest or a click on it does nothing and shows no line; full paths
+  still work. With a session, Studio looks only for a name in that session's folder; a full path is shown only by
+  a click.
 - **On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
   Session showed that session and its worker. Look in Session for a Claude Code session.
 
@@ -245,7 +263,11 @@ yourself.
   left on a tag. On a clone on a branch, an install from an archive or a folder, or a plain source directory,
   3.6.0.39 prints one line, exits 1 and installs nothing; in a clone, check out the tag yourself and install
   from it again, with its `requirements.lock`. Only a release tag (`v` and digits) gets the checksums read and
-  the version check; a commit gets a commit check; a branch name gets no check of what answers.
+  the version check; a commit gets a commit check; a branch name gets no check of what answers. On a clone on a
+  branch, `--to <its own branch>` pulls and `--to origin/<branch>` is refused. A target that does not exist (read
+  in the code, not run): a `v` tag is refused before anything is stopped, in words that blame the network
+  ("offline or rate-limited"); another name stops Halo's other programs before its install fails. Going back
+  stops Studio, background runs and the other sessions of this install first, as every update does.
 - **On 3.6.0.38 and earlier, after a failed update that Halo put back, a plain `halo update` fails every time.**
   The put-back pins an install from git to its commit. Halo then takes the install for the main channel, and each
   plain `halo update` installs that same commit again, fails its check and is put back. 3.6.0.39 puts an install

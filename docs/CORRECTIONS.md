@@ -22,7 +22,7 @@ Every place is the file and line as of tag `v3.6.0.38`. Each line below is uncha
     in a home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.38."
   - The evidence: on the released 3.6.0.38, installed from the public repository with the update check on,
     `halo update --to v3.6.0.37` said "already up to date -- 8a07ef3 is the newest on stable (v3.6.0.38)", exited 0
-    and left 3.6.0.38 installed. Run 2026-12-15 on Linux, in a scratch install and on a second machine's own install.
+    and left 3.6.0.38 installed. Run 2026-12-15 on Linux, in a scratch install and on a Linux VM's own install.
     The command compared the installed commit with the newest on offer and returned before `--to` was read; that
     code stood in every release since 2.0.2. With `update.check` false and no stored answer Halo does not know the
     newest release, and there `--to` went on: this is how the going back had been shown.
@@ -58,6 +58,25 @@ Every place is the file and line as of tag `v3.6.0.38`. Each line below is uncha
     A recorder answered in the system's place, so nothing reached out; the host name was made up; no real
     share was used. Found by an independent review of 3.6.0.39 before its release.
   - Corrected 2026-12-15, in 3.6.0.39, with the rule itself.
+- **`CHANGELOG.md:424-426`** (3.6.0.36)
+  - Was, and stays: "In the terminal's transcript and in Session's Feed in Studio, a click on a full path of a file
+    or folder that exists opens the system's file manager at the folder that holds it (the file selected on Windows
+    and macOS)."
+  - Added: "Correction (2026-12-15, in 3.6.0.39): on Windows a click on a path with a comma and no space did not
+    show that path. For a folder named `d,run.bat` Explorer RAN the `run.bat` of the folder Halo's process works
+    in; for a file named `docs,run.bat` it opened the folder with `run.bat` selected. Run with the real Explorer
+    through the click's own function of 3.6.0.38, the same file in 3.6.0.36 and 3.6.0.37. From 3.6.0.39 the path
+    stands in quotes."
+  - The evidence: Explorer splits its own command line at commas, and the click handed it the path as an argument
+    list, which is put in quotes only where an argument holds a space. Run 2026-12-15 on one Windows 11 PC with the
+    real Explorer, on files made for the run (`.bat` files that only write a marker file beside themselves). The
+    click's own function of the released 3.6.0.38, asked directly with no click, answered that the folder
+    `d,run.bat` was shown, while Explorer ran the `run.bat` of the function's working folder; for the file
+    `docs,run.bat` Explorer opened the folder with `run.bat` selected. The same command line started from another
+    folder ran that folder's `run.bat`; with no such file anywhere Explorer opened the Documents folder. A path
+    with a space was always in quotes and was shown as written. No session of a released Halo was clicked. Found
+    by an independent review of 3.6.0.39 before its release, as a reading of Explorer's command line, then run.
+  - Corrected 2026-12-15, in 3.6.0.39: Halo writes Explorer's command line itself, the path always inside quotes.
 
 ## Corrected in 3.6.0.37 (2026-12-08)
 

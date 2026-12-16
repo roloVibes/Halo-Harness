@@ -42,7 +42,7 @@ class _Starts:
         self.fail = fail
 
     def __call__(self, argv, **kw):
-        self.seen.append((list(argv), kw))
+        self.seen.append((argv if isinstance(argv, str) else list(argv), kw))  # Explorer's is ONE line, a string
         if self.fail:
             raise OSError("no such program")
         return self
@@ -176,6 +176,162 @@ def test_a_network_base_or_name_is_refused_before_any_look(ctx: Ctx):
     ctx.check(f"not one look at the disk, got {looks}", looks == [])
 
 
+class _Looks:
+    """Every look at the disk the click's core can make, recorded (then made as asked)."""
+
+    NAMES = ((Path, "exists"), (Path, "is_dir"), (Path, "stat"), (Path, "is_file"), (os, "stat"), (os, "lstat"),
+             (os.path, "exists"), (os.path, "isdir"), (os.path, "realpath"))
+
+    def __enter__(self):
+        self.seen: list = []
+        self._saved = [(owner, name, getattr(owner, name)) for owner, name in self.NAMES]
+        for owner, name, real in self._saved:
+            setattr(owner, name, self._wrap(name, real))
+        return self
+
+    def _wrap(self, name, real):
+        def stand_in(*a, **k):
+            self.seen.append((name, str(a[0]) if a else ""))
+            return real(*a, **k)
+        return stand_in
+
+    def __exit__(self, *exc):
+        for owner, name, real in self._saved:
+            setattr(owner, name, real)
+        return False
+
+
+class _Platform:
+    """sys.platform for the length of one text-only question (nothing else runs inside)."""
+
+    def __init__(self, name: str):
+        self.name = name
+
+    def __enter__(self):
+        self.saved = sys.platform
+        sys.platform = self.name
+        return self
+
+    def __exit__(self, *exc):
+        sys.platform = self.saved
+        return False
+
+
+@test
+def test_the_automounters_host_folder_is_a_network_path(ctx: Ctx):
+    """3.6.0.39, a review's finding: where the automounter's host map is on (macOS, Linux with autofs), `/net/<host>`
+    is the machine `<host>`, and one look at a path under it makes the system reach out to that machine. The rule is
+    read on the text, with `.` and `..` folded first; Windows has no such folder."""
+    from halo_harness import closing, reveal  # imported before the looks are recorded
+    from halo_harness.tui import path_click
+    ctx.check("reveal and closing are loaded before the looks are recorded", bool(closing and reveal))
+    under = ["/net/gpu-box/share/x.md", "/net/gpu-box", "/net", "/net/", "/./net/gpu-box/x.md", "/../net/gpu-box/x.md",
+             "/srv/../net/gpu-box/x.md", "/net/./gpu-box/../gpu-box/x.md", '"/net/gpu-box/share/x.md"']
+    beside = ["/network/x.md", "/srv/net/x.md", "/netx", "net/x.md", "/srv/net"]
+    for name, want_under, want_case in (("linux", True, False), ("darwin", True, True), ("win32", False, False)):
+        with _Platform(name):
+            got = [reveal._network(reveal._clean(t)) for t in under]
+            other = [reveal._network(t) for t in beside]
+            case = reveal._network("/Net/gpu-box/x.md")
+        ctx.check(f"{name}: a text under /net is a network path: {want_under}, got {got}",
+                  all(g is want_under for g in got))
+        ctx.check(f"{name}: a folder that only looks like it is none, got {other}", not any(other))
+        ctx.check(f"{name}: `/Net` in another case: {want_case} (macOS folds the case of a name), got {case}",
+                  case is want_case)
+    if os.name != "posix":
+        raise SkipTest("the looks under /net are asked about on Linux and macOS only (Windows has no such folder)")
+    base = _project()
+    with _Looks() as looks:
+        got = [reveal.target(t) for t in under] + [reveal.target_in(t, base) for t in under]
+        got += [reveal.target_in("report.md", b) for b in ("/net/gpu-box/share", "/net", "/srv/../net/gpu-box")]
+        whys = [reveal.reveal(t, base=base, env={"DISPLAY": ":0"}, start=_Starts(), run=_Runs()) for t in under]
+        far = [reveal.longest("/net/gpu-box/a", " b c.md"), reveal.longest("/srv/../net/gpu-box/a", " b")]
+        line = "see /net/gpu-box/share/x.md here"
+        at = path_click.path_at(line, line.index("x.md"), target=lambda t: reveal.target_in(t, base), windows=False)
+        bus = reveal._bus({"XDG_RUNTIME_DIR": "/net/gpu-box/run"})
+    ctx.check(f"a text or a folder under /net: nothing, got {got}", all(g is None for g in got))
+    ctx.check(f"reveal says the plain reason and starts nothing, got {set(whys)}",
+              all(w == reveal.NOT_HERE for w in whys))
+    ctx.check(f"a path cut at a space under /net: not looked for, got {far}", [took for _text, took in far] == [0, 0])
+    ctx.check(f"in a reply's text: no file is answered for it, got {at}", at[1] is False)
+    ctx.check("a runtime folder under /net is no bus", bus is None)
+    ctx.check(f"not one look at the disk, got {looks.seen}", looks.seen == [])
+
+
+@test
+def test_explorers_command_line_holds_the_path_in_quotes(ctx: Ctx):
+    """3.6.0.39, a review's finding, then seen with the real Explorer: Explorer splits its own command line at commas,
+    and an argument list quotes an argument only where it holds a space. A path with a comma and no space reached
+    Explorer bare: for a FILE it selected another file of the folder, and for a FOLDER named `d,run.bat` it RAN the
+    `run.bat` of the current folder. The command line is written out here, the path always inside quotes."""
+    from halo_harness import reveal
+    prog = "C:\\Windows\\explorer.exe"
+    line = reveal._explorer_line
+    ctx.check("a file: /select, then the path in quotes",
+              line(prog, "C:\\p\\docs,run.bat", False) == 'C:\\Windows\\explorer.exe /select, "C:\\p\\docs,run.bat"')
+    ctx.check("a folder: the path in quotes",
+              line(prog, "C:\\p\\d,run.bat", True) == 'C:\\Windows\\explorer.exe "C:\\p\\d,run.bat"')
+    ctx.check("a path with a space, `&`, `^`, `%`, `;`, `=`: the same quotes, nothing else added",
+              line(prog, "C:\\my docs\\R&D ^a %b%;c=d.md", False)
+              == 'C:\\Windows\\explorer.exe /select, "C:\\my docs\\R&D ^a %b%;c=d.md"')
+    ctx.check("a drive's root ends in a backslash and stands bare (a backslash would escape the closing quote)",
+              line(prog, "C:\\", True) == "C:\\Windows\\explorer.exe C:\\")
+    ctx.check("a text that cannot stand in quotes is never written: a quote in it, a backslash at its end",
+              line(prog, 'C:\\p\\a".md', False) is None and line(prog, 'C:\\p\\a" /root,"x', True) is None
+              and line(prog, "C:\\p\\folder\\", True) is None and line(prog, "\\", True) is None)
+    ctx.check("the system's folder with a space: the program in quotes of its own",
+              line("C:\\Win dows\\explorer.exe", "C:\\p\\a.md", False)
+              == '"C:\\Win dows\\explorer.exe" /select, "C:\\p\\a.md"')
+    base = _project()
+    comma_file = base / "docs,run.bat"
+    comma_file.write_text("x", encoding="utf-8")
+    comma_dir = base / "d,run.bat"
+    comma_dir.mkdir()
+    for p, is_dir in ((comma_file, False), (comma_dir, True)):
+        st = _Starts()
+        why = reveal.reveal(str(p), platform="win32", env={}, start=st)
+        got = st.seen[0][0] if st.seen else None
+        ctx.check(f"a click on {p.name}: ONE command line that ends in the whole path in quotes, got {got!r}",
+                  why == "" and len(st.seen) == 1 and isinstance(got, str)
+                  and got.endswith((" " if is_dir else " /select, ") + '"' + str(p) + '"')
+                  and got.count('"') == 2 and not st.seen[0][1].get("shell"))
+    if os.name == "posix":  # no Windows name holds a quote: such a file can only be made off Windows
+        odd = base / 'a" b.md'
+        odd.write_text("x", encoding="utf-8")
+        st = _Starts()
+        why = reveal.reveal(str(odd), platform="win32", env={}, start=st)
+        ctx.check(f"a name with a quote, asked for Windows: nothing starts, the plain reason, got {why!r} "
+                  f"{[s[0] for s in st.seen]}", why == reveal.NOT_HERE and st.seen == [])
+
+
+@test
+def test_a_starter_found_beside_the_current_folder_is_never_run(ctx: Ctx):
+    """3.6.0.39, a review's finding: an empty or relative entry in PATH makes `shutil.which` answer a file of the
+    CURRENT folder (the session's project). Linux's starters are taken by a full path only."""
+    from halo_harness import reveal
+    f = _project() / "report.md"
+    for found in ("xdg-open", "./xdg-open", "bin/xdg-open", ".\\xdg-open"):
+        with _Which(reveal, {"xdg-open": found}):
+            st = _Starts()
+            why = reveal.reveal(str(f), platform="linux", env={"DISPLAY": ":0"}, start=st)
+            ctx.check(f"xdg-open answered as {found!r}: not taken, nothing starts, got {why!r} "
+                      f"{[s[0] for s in st.seen]}",
+                      reveal._program("linux") is None and st.seen == [] and "xdg-open was not found" in why)
+    with _Which(reveal, {"xdg-open": XDG}):
+        ctx.check("a full path is taken", reveal._program("linux") == XDG and reveal._which("xdg-open") == XDG)
+    if os.name != "posix":
+        return
+    env = {"DISPLAY": ":0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/9/bus"}
+    for names in ({"gdbus": "gdbus", "dbus-send": "./dbus-send", "xdg-open": XDG},
+                  {"gdbus": "bin/gdbus", "xdg-open": XDG}):
+        with _Which(reveal, names):
+            st, rn = _Starts(), _Runs(0)
+            why = reveal.reveal(str(f), platform="linux", env=env, start=st, run=rn)
+            ctx.check(f"the bus clients answered as {names}: never run, the folder opens with the full xdg-open, got "
+                      f"{why!r} {[r[0] for r in rn.seen]} {st.seen and st.seen[0][0]}",
+                      why == "" and rn.seen == [] and len(st.seen) == 1 and st.seen[0][0] == [XDG, str(f.parent)])
+
+
 @test
 def test_macos_shows_a_folder_in_its_parent_and_never_opens_it(ctx: Ctx):
     from halo_harness import reveal
@@ -249,7 +405,8 @@ def test_linux_asks_the_file_manager_to_pick_the_file_out_first(ctx: Ctx):
                   and rn.seen[0][1]["env"]["DBUS_SESSION_BUS_ADDRESS"] == "unix:path=" + str(run_dir / "bus"))
         rn = _Runs(0)
         why = reveal.reveal(str(folder), platform="linux", env=env, start=_Starts(), run=rn)
-        ctx.check(f"a folder: ShowFolders with the folder's own address (the folder itself opens), got {rn.seen}",
+        ctx.check("a folder: ShowFolders with the folder's own address (the folder itself opens), got "
+                  f"{[r[0] for r in rn.seen]}",
                   why == "" and len(rn.seen) == 1 and rn.seen[0][0] == _gdbus_argv("ShowFolders", _uri(folder)))
         real = base / "real.txt"
         real.write_text("x", encoding="utf-8")
@@ -303,7 +460,8 @@ def test_only_a_bus_of_this_machine_is_asked_and_none_is_ever_started(ctx: Ctx):
         why = reveal.reveal(str(target), platform="linux", start=st, run=rn,
                             env={"DISPLAY": ":0", "DBUS_SESSION_BUS_ADDRESS": "autolaunch:"})
         ctx.check(f"a click with only `autolaunch:` known: the bus client is never run, the folder opens, got {why!r} "
-                  f"{rn.seen} {st.seen}", why == "" and rn.seen == [] and len(st.seen) == 1)
+                  f"{[r[0] for r in rn.seen]} {[s[0] for s in st.seen]}",
+                  why == "" and rn.seen == [] and len(st.seen) == 1)
 
 
 @test
@@ -330,12 +488,13 @@ def test_linux_falls_back_to_the_folder_and_never_opens_two_windows(ctx: Ctx):
                         ("a relative runtime folder", {"DISPLAY": ":0", "XDG_RUNTIME_DIR": "run"})):
             st, rn = _Starts(), _Runs(0)
             why = reveal.reveal(str(f), platform="linux", env=e, start=st, run=rn)
-            ctx.check(f"{name}: the bus is never asked, the folder opens, got {why!r} {rn.seen}",
+            ctx.check(f"{name}: the bus is never asked, the folder opens, got {why!r} {[r[0] for r in rn.seen]}",
                       why == "" and rn.seen == [] and st.seen and st.seen[0][0] == [XDG, str(base)])
     with _Which(reveal, {"xdg-open": XDG}):
         st, rn = _Starts(), _Runs(0)
         why = reveal.reveal(str(f), platform="linux", env=env, start=st, run=rn)
-        ctx.check(f"neither gdbus nor dbus-send: the bus is never asked, the folder opens, got {rn.seen}",
+        ctx.check("neither gdbus nor dbus-send: the bus is never asked, the folder opens, got "
+                  f"{[r[0] for r in rn.seen]}",
                   why == "" and rn.seen == [] and st.seen and st.seen[0][0] == [XDG, str(base)])
     with _Which(reveal, {"gdbus": GDBUS, "xdg-open": XDG}):
         st, rn = _Starts(), _Runs(0)
