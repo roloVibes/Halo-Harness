@@ -58,11 +58,24 @@ def paths(c, rig) -> dict:
     """3.6.0.36's scene, then 3.6.0.39's (tests/helpers/studio_short_paths.py) on the same page: reveal.reveal and
     reveal.target_in are stand-ins (nothing opens); `based` records each reveal with its `base`, `looks` each look."""
     from halo_harness import reveal
+    from halo_harness.studio import files_api
     from tests.helpers.studio_live_rig import Live
     from tests.helpers.studio_short_paths import short_scene
+    from tests.helpers.studio_space_paths import space_scene
     asked: list = []
     based: list = []
     looks: list = []
+    longs: list = []  # each reveal.longest the route made (the real one answers)
+    bodies: list = []  # each body that reached the route past its guards (a 422 one too)
+    real_longest, real_problems = reveal.longest, files_api._problems
+
+    def longest(path, more):
+        longs.append((path, more))
+        return real_longest(path, more)
+
+    def problems(body):
+        bodies.append(body)
+        return real_problems(body)
 
     def target_in(text, base):
         looks.append((text, base))
@@ -78,6 +91,7 @@ def paths(c, rig) -> dict:
         return "" if p is not None and p.exists() else reveal.NOT_HERE
     saved, saved_in = reveal.reveal, getattr(reveal, "target_in", None)
     reveal.reveal, reveal.target_in = stand_in, target_in
+    reveal.longest, files_api._problems = longest, problems
     try:
         lv = Live(rig)
         out = {**_scene(c, rig, lv, asked), "not_here": reveal.NOT_HERE}
@@ -85,8 +99,13 @@ def paths(c, rig) -> dict:
             out["short"] = short_scene(c, rig, lv, based, looks)
         except Exception as e:  # noqa: BLE001
             out["short"] = {"error": f"{type(e).__name__}: {e}"[:600]}
+        try:  # its own key too (X8: a full path with a space)
+            out["space"] = space_scene(c, rig, lv, based, longs, bodies)
+        except Exception as e:  # noqa: BLE001
+            out["space"] = {"error": f"{type(e).__name__}: {e}"[:600]}
         return out
     finally:
+        reveal.longest, files_api._problems = real_longest, real_problems
         reveal.reveal = saved
         if saved_in is None:
             del reveal.target_in
