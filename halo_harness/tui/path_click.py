@@ -335,9 +335,9 @@ def _spot(app, x: int, y: int) -> Optional[tuple]:
 
 
 def _say(app, text: Optional[str], seconds: float = NOTICE_S) -> None:
-    """From a worker: one line in the status bar, on the loop."""
+    """From a worker: one line in the status bar, on the loop. It answers a click: the row makes room for it."""
     try:
-        app.call_from_thread(app.status_bar.set_notice, text, seconds)
+        app.call_from_thread(functools.partial(app.status_bar.set_notice, text, seconds, first=True))
     except Exception:  # the app is closing
         pass
 
@@ -428,7 +428,7 @@ def _hint_on(app, at, name: Optional[str]) -> None:
     shown, mine = bar.notice_shown(), getattr(app, "_path_hint", None)
     if shown is not None and shown != mine:
         return  # another notice is up: never replaced
-    bar.set_notice(f"Click: show {name} in the file manager", HINT_S)
+    bar.set_notice(f"Click: show {name} in the file manager", HINT_S, first=True)
     app._path_hint = bar.notice_shown()
 
 

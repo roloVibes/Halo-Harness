@@ -13,17 +13,22 @@ version.
 A click on a file named in the chat opens the folder that holds it, with the file picked out: now for a file written
 the short way (`report.md`, `src/app.py:12`) as well as for a full path, in the terminal and in Studio's Session view.
 The file itself is never opened and never run. It was run for real on Linux and on Windows, and not on a real Mac
-(below). And two faults of `halo update` are put right: `halo update --to <tag>` installed nothing on the newest
-release (the way back that the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not go back from each of them while
-it was the newest), and after one failed update that Halo put back, every later plain `halo update` failed.
+(below).
+
+Two faults of `halo update` are put right. `halo update --to <tag>` installed nothing on the newest release: the
+going back that the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not work from the newest release. And after
+one failed update that Halo put back, every later plain `halo update` failed.
+
+On Windows, update: in 3.6.0.36, 3.6.0.37 and 3.6.0.38 a click on a folder whose name holds a comma could run a
+file (Fixed, below).
 
 Going back: `halo update --to v3.6.0.38` goes back from this version, on an install made by the installers or with
 uv, pipx or pip from git. This version writes no new file, key or record kind and changes no stored value.
 
 After going back, what differs: the fault is in 3.6.0.38 and in every version before it, back to 2.0.2. There
-`halo update --to <tag>` installs nothing while Halo takes the installed version for the newest release: it says
-"already up to date" and exits 0. Halo takes it so from its look at the repository (on by default) or, with
-`update.check` false, from the last answer it stored. So from 3.6.0.38 or an earlier version:
+`halo update --to <tag>` installs nothing while the installed version is the newest release Halo knows of: it says
+"already up to date" and exits 0. Halo knows the newest release from its look at the repository (on by default) or,
+with `update.check` false, from the last answer it stored. So from 3.6.0.38 or an earlier version:
 
 - while a later release is the newest and the look is on, `halo update --to <tag>` goes back (shown from 3.6.0.37
   while 3.6.0.38 was the newest);
@@ -33,10 +38,11 @@ After going back, what differs: the fault is in 3.6.0.38 and in every version be
 
 The click, after going back to 3.6.0.38: only a full path can be clicked. In a terminal reply a bare file name is a
 web link again (`http://report.md`), and a link a model wrote goes to the system's opener again. On Windows a path
-that begins with a slash and a backslash is looked at again, although it names another machine. Linux opens the
-folder with no file picked out. On macOS a click on an app's path starts the app. Studio's Prompt panel has no paths
-to click, and a full path with a space is cut at the space. A status-bar notice in a full row starts at the
-terminal's edge.
+that begins with a slash and a backslash is looked at again, although it names another machine, and a click on a
+folder whose name holds a comma can run a file again (Fixed, below). Linux opens the folder with no file picked
+out. On macOS a click on an app's path starts the app. In Studio the Prompt panel has no paths to click, a path
+inside a code block of the Feed is plain text (by the code), and a full path with a space is cut at the space. In
+the terminal a click's line in a full status row starts at the terminal's edge.
 
 ### Added
 
@@ -49,7 +55,7 @@ terminal's edge.
   A short name is looked for in ONE folder, the one the session started in; nothing is searched. The file manager
   shows the file (Explorer, Finder, the Linux desktop's file manager); the file is never opened and never run. A
   word that is no file there (`e.g.`, `node.js`, a version number) does nothing and says nothing. A double click
-  opens one window. A drag over a name still copies it and opens nothing.
+  opens one window. A drag over a name selects it (the terminal copies it) and opens nothing.
 - **In the terminal** the click works in a reply's text, inline code and code blocks, in a tool's row (a search hit
   `src/app.py:12:import os` too), in a note and in your own prompt row. Rest the pointer on a file for a moment and
   the status bar says `Click: show <name> in the file manager`: only where your terminal reports the pointer's
@@ -67,18 +73,21 @@ terminal's edge.
   the longest path that is there. A path in quotes or backticks was already exact.
 - **Linux: the file is picked out.** The desktop's file manager is asked over the session bus to show the file
   (`org.freedesktop.FileManager1`, through `gdbus` or `dbus-send`). Before, Linux opened the folder with no file
-  picked out. Where no session bus is known, or the file manager does not answer it, the folder opens as before.
+  picked out. Where no session bus is known, or no file manager takes the call, the folder opens as before; a file
+  manager that has not answered in 5 s is a known limit, below.
 - **A real-run step, `path-click`** (for the hosted runners): a real `halo` in a terminal gets the bytes of a click
-  on a full path, on `src/app.py:12`, on `report.md` and on a name that is no file. On Linux stand-ins for `gdbus`
-  and `xdg-open` write down what they were asked. On macOS and Windows the click must reach the file manager's
-  door. The realcheck step has 70 minutes now and its job 75: the steps' own budgets already added up to more than
-  the old 60.
+  on `src/app.py:12`, on `report.md` and on a name that is no file. On Linux stand-ins for `gdbus` and `xdg-open`
+  write down what they were asked, and a full path is clicked too. On macOS and Windows no window is allowed
+  (`HALO_NO_BROWSER`): each click must find the file and get the "no window can open" line, so the step never
+  reaches those systems' own starters. The realcheck step has 70 minutes now and its job 75: the steps' own
+  budgets already added up to more than the old 60.
 
 ### Changed
 
 - **A link in a terminal reply never reaches the system's opener.** A reply can hold a link a model wrote. Halo now
-  decides every click on one. An `https://`, `http://` or `mailto:` address goes to your browser through Halo's own
-  door, as one word (a space or a quote in it is percent-encoded). ANY other address (`[the tool](tool.bat)`,
+  decides every click on one. An `https://`, `http://` or `mailto:` address goes through Halo's own door, the one
+  that opens your browser, as one word (a space or a quote in it is percent-encoded). ANY other address
+  (`[the tool](tool.bat)`,
   `./run.sh`, a path on another machine) is read as a path and shown in the file manager like a clicked file name,
   or the status bar says why not. It is never opened and never run. Before, the terminal library handed any address
   to the system's opener, which on Windows starts a file with its own program (read in the code; a test showed the
@@ -90,21 +99,43 @@ terminal's edge.
   app's path started the app (`open <path>`). Now `open -R` is used for files and folders alike. Not run on a Mac.
 - **Where no window can open** (an SSH session, no display, `HALO_NO_BROWSER`) the line reads `Cannot show that
   path in the file manager: no window can open on the machine Halo runs on (<reason>); select the path to copy it`.
-- **A notice in the terminal's status bar stands where it can be read.** A notice (the click's hint, the reason a
-  path cannot be shown, "loading <model>") was the last part of the one-row bar, and the fit that drops what a
-  narrow terminal has no room for did not count it: in a full row it began at the terminal's edge and could not be
-  read. Now the parts that may go (throughput, MCP, the balance, the folder) give way to a notice while it shows.
-  When the row still cannot hold it at its end, it is drawn near the row's start, after the model's name and after
-  a permission that waits and "needs you", which a notice never pushes out; the model's name is shortened as far as
-  needed, and the row's tail is cut with `…`. A row with room for everything is drawn as before.
+- **A click's line in the terminal's status bar can be read.** The bar is one row and a notice is its last part.
+  The fit that drops what a narrow terminal has no room for does not count a notice, so in a full row the click's
+  hint, or the reason a path cannot be shown, began at the terminal's edge and could not be read. Now the row
+  makes room for a click's line while it shows. The parts that only tell give way, one at a time and only as far
+  as needed: throughput, MCP, the balance, the folder, the effort, the cost, the context meter; then the model's
+  name is shortened. The mode, a permission that waits, "needs you" and the live clock of a turn never give way.
+  What the row still cannot hold of the line ends in `…` at the row's last cell. Every other notice ("loading
+  <model>", a finished background job, voice) is drawn as before, and so is a row with room for everything.
 - **With a session, Studio's route looks only for a short name.** A text that looks like a full path is never
   looked up through a session's folder (the look says no); a full path is shown only by a click, as in 3.6.0.36.
 - **Linux: only a session bus of this machine is asked.** The bus address is taken from the environment only when
   every part of it is a socket of this machine (`unix:`). An `autolaunch:` address made the bus client start a bus
-  of its own, which would have outlived Halo (read in the code, not run); the folder opens through `xdg-open` there.
+  of its own, which would have outlived Halo (read in the code, not run); the folder opens through `xdg-open`
+  there. A file manager started that way may still start a bus of its own, as before (Known limits).
+- **Linux: a starter is taken only by its full path.** `xdg-open`, `gdbus` and `dbus-send` are looked up on PATH.
+  An empty or relative entry there answers a file of the current folder, which is the session's project. Such an
+  answer is not taken now, and the click says that `xdg-open` was not found. Read in the code and held by a test;
+  no such PATH was run.
 
 ### Fixed
 
+- **Windows: a click on a path with a comma shows that path, and can no longer run a file.** Explorer splits its
+  own command line at commas, and Halo handed it a path without quotes unless the path held a space. Run with the
+  real Explorer on files made for the run, through the click's own function of 3.6.0.38 asked directly (no click;
+  the function is the same file in 3.6.0.36 and 3.6.0.37): for a folder named `d,run.bat` Explorer did not open
+  the folder, it RAN the `run.bat` of the function's working folder; for a file named `docs,run.bat` it opened
+  the folder with `run.bat` selected. The same command line started from another folder ran that folder's
+  `run.bat`, and with no such file anywhere Explorer opened the Documents folder. So in those versions a click
+  could run a file when three things came together: a folder with such a name on the disk, its full path with no
+  space in it in the chat, and a file of the name after the comma in the folder Halo runs in. A project you did
+  not write can bring all three. Now Halo writes Explorer's command line itself, with the path always inside
+  quotes: with the same names the real Explorer opened the folder and selected the file, and nothing ran.
+- **Linux, macOS: a path under the automounter's `/net` is refused like any network path.** Where the
+  automounter's host map is on, `/net/<host>` is the machine `<host>`, and one look at a path under it makes the
+  system reach out to that machine. A click looked at such a path since 3.6.0.36, and in this round's code a rest
+  of the pointer did too (read in the code; no machine with that map was at hand). Now a path whose first folder
+  is `/net` is refused before anything looks, with `.` and `..` folded first (on macOS in any letter case).
 - **A path on another machine is refused in every spelling (Windows).** Halo never looks at a network path: asking
   whether it exists already reaches out to the machine it names. The rule took two leading slashes of the same kind
   (`\\host\share`, `//host/share`). Windows reads a slash and a backslash in either order the same way, and such a
@@ -124,17 +155,19 @@ terminal's edge.
   name gets no such check.
 - **`halo update --check --to <tag>` names the command to type and exits 10.** It ended `to apply: halo update`,
   which installs the newest release and not the target; it ends `to apply: halo update --to <tag>` now. On the
-  newest release it exited 0, "up to date", under that line; it exits 10 when the target is another build than the
-  installed one. When the newest release is not known it exits 1 as before, and now prints the line too.
+  newest release it exited 0 (the code for up to date) under that line; it exits 10 when the target is another
+  build than the installed one. When the newest release is not known it exits 1 as before, and its line names
+  `--to <tag>` now.
 - **`--to` on an install it cannot aim says so and installs nothing.** `--to` aims an install from git (uv, pipx,
-  pip) and a clone the installers left on a tag. A clone on a branch is moved with `git pull` whatever `--to` names,
-  an install from an archive or a folder installs the same source again, and a plain source directory has no
-  command. By the code of 3.6.0.38, not run there: where `--to` went on, a release tag stopped Halo's other
-  programs, failed the version check and had the old install put back, and a branch name, which gets no check, said
-  done having moved nothing. Now one line says why, before anything is stopped or installed, and the exit code is
-  1: `halo update: --to v3.6.0.38 cannot move this install: it is a clone on a branch (<folder>), which
-  `halo update` moves with `git pull`. Nothing was stopped or installed; in that clone, check out v3.6.0.38
-  yourself and install from it again.` `--to <the clone's own branch>` still pulls.
+  pip) and a clone the installers left on a tag. It cannot aim three kinds. A clone on a branch is moved with
+  `git pull`, whatever `--to` names. An install from an archive or a folder installs the same source again. A
+  plain source directory has no update command. By the code of 3.6.0.38, not run there: where `--to` went on, a
+  release tag stopped Halo's other programs, failed the version check and had the old install put back, and a
+  branch name, which gets no check, said done having moved nothing. Now one line says why, before anything is
+  stopped or installed, and the exit code is 1: `halo update: --to v3.6.0.38 cannot move this install: it is a
+  clone on a branch (<folder>), which `halo update` moves with `git pull`. Nothing was stopped or installed; in
+  that clone, check out v3.6.0.38 yourself and install from it again.` `--to <the clone's own branch>` still
+  pulls; the branch written as `origin/<branch>` is refused now (by the code; 3.6.0.38 pulled, by its code).
 - **A failed update that Halo put back no longer leaves every later `halo update` failing.** When an update fails,
   Halo installs the old build again. For an install from git (uv, pipx, pip) it did so at the build's full commit
   id, whatever the install had been pinned to. An install from a release tag then read as the main channel, and
@@ -150,8 +183,9 @@ terminal's edge.
   Both now show the command that runs after Enter (one function builds both).
 
 What does not change: a plain `halo update` on an install that follows the stable channel or is not pinned; `--to`
-where it already went on (an install that is not the newest, or a newest release that is not known); `--channel`,
-`--force`, `--keep-running`, `--no-verify`; the command each kind of install runs for those.
+where it already went on (an install that is not the newest, or a newest release that is not known); `--force`,
+`--keep-running`, `--no-verify`, `--channel stable`; the command each kind of install runs for those. With
+`--channel main`, an install pinned to a release tag or to a commit is moved to `master` now, as above.
 
 ### Docs
 
@@ -160,9 +194,10 @@ where it already went on (an install that is not the newest, or a newest release
   the entry. The copies of those notes inside the three releases (`halo whatsnew` there) keep the old words.
 - `docs/HANDBOOK.md`, `docs/COMMANDS-health.md` and `docs/INSTALL.md` say what `--to` moves, what it refuses and what
   `--check --to` exits with; `docs/KNOWN-LIMITS.md` has the limits below.
-- **One more correction to released notes.** Under the click's paragraph of 3.6.0.36 a line that starts
-  `Correction (2026-12-15, in 3.6.0.39):` says that a network path written with a slash and a backslash was looked
-  at; [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has the entry.
+- **Two more corrections to released notes.** Under the click's paragraph of 3.6.0.36 two lines that start
+  `Correction (2026-12-15, in 3.6.0.39):` say that a network path written with a slash and a backslash was looked
+  at, and that on Windows a click on a folder whose name holds a comma could run a file;
+  [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has the entries.
 - The click: `docs/harness/INSTALL.md` (the transcript), `docs/STUDIO-sections.md` (the Session view),
   `docs/KNOWN-LIMITS.md` (its limits), `docs/DEVELOPMENT.md` (the `path-click` step),
   `docs/ARCHITECTURE-modules.md` (the route's forms, the two grammars and their one table).
@@ -199,27 +234,38 @@ where it already went on (an install that is not the newest, or a newest release
   `org.freedesktop.FileManager1` on the session bus (run for real with XFCE's Thunar only). Elsewhere the folder
   opens and you look for the file yourself. When the file manager has not answered in 5 s the line says so and
   nothing else is started; the window may still come late.
+- The click, Linux with a display and no session bus: the file manager that `xdg-open` starts is your own
+  program and stays open after Halo, as a browser's window does. There the opener or the file manager may start
+  a session bus and helper programs of its own, and they stay as well (seen in the run on the Linux VM: a
+  `dbus-launch`, a `dbus-daemon` and the desktop's helpers). Halo does not end them. It is so since 3.6.0.36.
 - The click, where no window can open (an SSH session, no display): the line says why, and you select the path to
   copy it. No hint is shown there. The hint also needs a terminal that reports the pointer's moves while no button
   is held; which terminal programs do was not looked at.
-- The click, a narrow terminal: the reason line is 142 characters long. A terminal narrower than about 150 columns
-  shows its beginning and `…`; widen the window to read the rest. While a notice shows in a narrow terminal, the
-  row's other parts (the context meter, the mode) may be cut.
-- The click, a drive letter that is mapped to another machine is looked at like any drive.
+- The click, a narrow terminal: the reason line is 142 to 149 characters long. While it shows, the folder, the
+  cost and the context meter leave the row and the model's name is shortened. With nothing else in the row the
+  line is whole from about 165 columns (170 for the no-display reason), and from about 180 (185) while a turn
+  runs; a narrower terminal shows its beginning and `…`: widen the window to read the rest. The hint is whole
+  from about 60 columns (80 while a turn runs). Measured on the status bar alone, with no real terminal window.
+- The click reads a path's TEXT. A drive letter mapped to another machine, or a link on the disk that leads to
+  one, is looked at like any folder. And a folder you do not trust is as risky to open in the file manager as to
+  browse yourself: the file manager may draw previews and icons of what is in it.
+- The click, Linux and macOS: a path under `/net` is never looked at and never shown, also where `/net` is an
+  ordinary folder or the session's own folder is there. Select the path to copy it.
 - The click, a link in a terminal reply: its address arrives decoded once (the terminal library does it). A file
   whose real name holds `%` and two hex digits may not be found, and a web address with an encoded `#`, `?` or `&`
   reaches the browser with that character decoded.
-- The click, Windows: a name the system reserves for a device (`NUL.md`, `CON.txt`) may answer "exists" and be
-  shown.
+- The click, Windows: a path whose last name is one the system reserves for a device may answer "exists" and go
+  to Explorer; what Explorer then shows was not run. Seen on one Windows 11 PC: `NUL` in a folder that is there
+  answered "exists"; `CON`, `nul.txt` and `aux.py` did not.
 - The click, Studio: a short name becomes a link only after the pointer rests on it or you click it. A full path
   with a space is underlined only up to the space until then, and a click on the words after the space, before the
   underline has grown, is a click on plain text. A path of more than 8 space-separated pieces, over 400 characters,
   going on to the next line, written in bold in a raw row, or carrying a line number after a space
-  (`a b/x.py:12`) is not taken whole: put it in quotes or backticks. A look that found nothing is kept until the
-  page is loaded again, so a file written after the first rest does not grow the underline; the click still finds
-  it. For a session that is not in this machine's registry, or a private one, a short name says
-  `that session is not running on this machine`; full paths still work. The window opens on the machine that runs
-  Studio.
+  (`a b/x.py:12`) is not taken whole: put it in quotes or backticks. For a full path with a space, a look that
+  found nothing is kept until the page is loaded again, so a file written after the first rest does not grow the
+  underline; the click still finds it. For a session that is not in this machine's registry (one that has ended),
+  or a private one, a short name stays plain text: a rest or a click on it does nothing and shows no line. Full
+  paths still work. The window opens on the machine that runs Studio.
 
 The click: what was run for real, by a driver and not by a person using Halo. Each terminal run: a real `halo` in a
 pseudo-terminal (the repository's real-run harness), a scratch home, a stand-in model on loopback, the clicked words
@@ -232,16 +278,18 @@ in a REPLY of that model, the bytes a terminal sends for a click.
   line. The hint came within a second of the pointer's rest and went within a second of its move off. The linked
   script was not run. The web link reached the run's stand-in browser once, with exactly its address. A folder's
   path opened that folder. Halo ended with exit 0, and nothing of the run was left.
-- **The same with no session bus:** each folder opened through `xdg-open`, no file picked out, no error line.
+- **The same with no session bus:** each folder opened through `xdg-open`, no file picked out, no error line. After
+  Halo had ended, a session bus and helper programs were still running that the system's opener or the file
+  manager had started for themselves; the check's harness ended them (a limit, above).
 - **The same as a person over ssh, with no display:** no window anywhere. Each click on a file wrote the whole line
   `Cannot show that path in the file manager: no window can open on the machine Halo runs on (this is an SSH
   session); select the path to copy it` (the terminal 230 columns wide). The web link wrote its own line, and the
   stand-in browser was not asked. No hint was shown.
 - **Linux, Studio:** a real `halo studio` and a session, the page in a headless Chrome driven over its debugging
-  port, the same Thunar. While the reply was drawn the page sent no request to the route. A click on a full path,
-  on `src/app.py:12` after a rest, and on `report.md` in the person's own turn each brought the folder with the file
-  highlighted, in the Feed and in the Prompt panel. Each rest sent one look. A double click sent one request and
-  brought one window. A drag selected text and sent nothing. `nofile.md` stayed plain text and a click on it opened
+  port, the same Thunar. While the reply was drawn the page sent no request to the route. In the Feed a click on a
+  full path and on `src/app.py:12` after a rest, and in the Prompt panel a click on a full path, on
+  `./src/zebra.py` after a rest and on `report.md` in the person's own turn, each brought the folder with the file
+  highlighted. Each rest sent one look. A double click sent one request and brought one window. A drag selected text and sent nothing. `nofile.md` stayed plain text and a click on it opened
   nothing. The full path with a space: drawn, underlined to its first space; after a rest the underline covered
   the whole path (one look, answered with how far it goes); a click brought `a folder` with `note one.txt`
   highlighted. In the Prompt panel a click on that path as it stood, not grown, brought the same window. The rows'
@@ -250,21 +298,28 @@ in a REPLY of that model, the bytes a terminal sends for a click.
   `a folder` with `note one.txt` selected (read through the shell's own list of its windows: the folder, the
   selected item). `src/app.py:12` and the backslash form `src\zebra.py:3` each brought `src` with the file
   selected; `report.md` brought the session's folder with it selected. A double click brought one window. The link
-  to `tools\run.bat` brought `tools` with `run.bat` selected, and the script was not run. The web link reached the
-  stand-in browser once. A folder's path opened that folder. Exit 0, nothing left, no Explorer window left.
+  `[CLICKTOOL](tools/run.bat)` brought `tools` with `run.bat` selected, and the script was not run. The web link
+  reached the stand-in browser once. A folder's path opened that folder. Exit 0, nothing left, no Explorer window
+  left. Asked through Halo's own function, with no click: in a folder with a space in its name, files named with
+  a comma, `&`, `^`, `%`, `;` and `=` were each selected; with no space anywhere in the path, the files
+  `docs,run.bat` and `Smith,John.md` were each selected and the folder `d,run.bat` was opened, and no `.bat` ran.
 - The real-run step `path-click` passed on Linux (WSL), with its stand-ins for `gdbus` and `xdg-open`.
-- The new and changed test modules pass on Linux (WSL), and the plain ones on Windows: the click's core (11
-  tests), the terminal's click (8), Studio's route and page (13), the longest path (4), the status bar's notice
-  (6). The builders showed their new tests failing on the code before; so does each check added after the reviews.
+- The new and changed test modules pass, on Linux (WSL) and on Windows: the click's core (14 tests on Linux; on
+  Windows 11, the 3 that need a POSIX system skipped), the terminal's click (8), the longest path (4), the status
+  bar's notice (8), and Studio's route and page (13 on Windows; on Linux (WSL) 10, its 3 page tests skipped for
+  want of a `node` that runs TypeScript: the hosted Linux runner runs them, and counts a skip as a failure). The
+  builders showed their new tests failing on the code before; so does each check added after the reviews.
 
 The update faults: what was run for real, by the builder and not by a person using Halo: on one Linux box (WSL), with
-uv, each run in a scratch folder with its own home and tool folder.
+uv, each run in a scratch folder with its own home and tool folder; the fault itself also on a Linux VM's own
+install.
 
 - The fault, on the released 3.6.0.38 installed from the public repository, the look on:
   `halo update --to v3.6.0.37` said "already up to date -- 8a07ef3 is the newest on stable (v3.6.0.38)", exited 0
-  and left 3.6.0.38 installed; `halo update --check --to v3.6.0.37` ended `to apply: halo update` and exited 0. A
-  second Linux machine's own install of 3.6.0.38 gave the same answer. With `update.check` false and the stored
-  answer still there it said the same, "from the cache"; with the stored answer deleted it installed 3.6.0.37.
+  and left 3.6.0.38 installed; `halo update --check --to v3.6.0.37` ended `to apply: halo update` and exited 0. The
+  Linux VM's own install of 3.6.0.38 said "already up to date" too, and stayed 3.6.0.38. With `update.check` false
+  and the stored answer still there it said the same, "from the cache"; with the stored answer deleted it
+  installed 3.6.0.37.
 - From a version that is not the newest: the released 3.6.0.37, the look on, 3.6.0.38 the newest:
   `halo update --to v3.6.0.36` installed 3.6.0.36.
 - The corrected code, before its release: installed from a local copy of the repository under a tag that exists
@@ -295,14 +350,21 @@ uv, each run in a scratch folder with its own home and tool folder.
 What was not run:
 
 - The click on macOS: nothing was run on a real Mac (the one at hand did not answer). What stands for macOS is the
-  argument list (`open -R <path>`), held by tests, and the hosted macOS runner's `path-click` step: it shows that a
-  click finds the file and reaches the file manager's door; Finder itself is not opened there.
+  argument list (`open -R <path>`), held by tests, and the hosted macOS runner's `path-click` step. In that step
+  no window is allowed: a click must find the file and get the "no window can open" line. It never reaches
+  `open -R`, and Finder is not opened.
 - The click in a real terminal window (Windows Terminal, a Linux terminal program, Terminal.app): the driver writes
   the bytes a terminal sends. Whether your terminal reports the pointer's moves with no button held was not looked
   at; the hint needs that.
 - Studio's page with the real Explorer on Windows, and any browser other than a headless Chrome.
 - Another Linux desktop's file manager than XFCE's Thunar (Nautilus, Dolphin, Nemo, PCManFM).
 - A real network share: the network rule is held by tests with a recorder that counts every look at the disk.
+- A machine with the automounter's `/net` map on: that rule is held by a test with the same recorder.
+- Windows, a click in a released version on a name with a comma: the click's own function of 3.6.0.38 was asked
+  directly. Whether Explorer also finds the name after the comma on the PATH (a folder named `x,calc.exe`) was not
+  looked at.
+- The click in the Linux VM's own desktop session: the runs used a virtual display with a session bus of their
+  own.
 - A session bus address that starts a bus (`autolaunch:`): the rule is held by a test; no such desktop was run.
 - No person has used the click.
 - Windows and macOS: none of the above. On Windows the install is handed to an updater in its own window; this
@@ -748,6 +810,10 @@ in the browser only.
   either order, was not refused on Windows: the click looked at it, and that look already reaches out to the machine
   it names. Read in the code and shown with a recorder that counts every look at the disk, not on a real share.
   From 3.6.0.39 it is refused before anything looks.
+  Correction (2026-12-15, in 3.6.0.39): on Windows a click on a path with a comma and no space did not show that
+  path. For a folder named `d,run.bat` Explorer RAN the `run.bat` of the folder Halo's process works in; for a file
+  named `docs,run.bat` it opened the folder with `run.bat` selected. Run with the real Explorer through the click's
+  own function of 3.6.0.38, the same file in 3.6.0.36 and 3.6.0.37. From 3.6.0.39 the path stands in quotes.
 - **The terminal's chat box is larger and takes a click anywhere.** It is 3 rows tall when empty (was 1) and grows
   to 12 (was 8). A click on any part of it, the empty room and the prompt sign included, gives it the keys and the
   blinking cursor; a click on the transcript no longer takes the keys away (Tab still reaches the transcript).

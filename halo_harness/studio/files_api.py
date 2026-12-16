@@ -103,7 +103,10 @@ def post_reveal(req):
             why = FAILED
         return 200, ({"ok": True} if not why else {"ok": False, "why": why})
     if "session" not in body:
-        why = reveal.reveal(path)
+        try:
+            why = reveal.reveal(path)
+        except (OSError, ValueError):
+            why = FAILED
         return 200, ({"ok": True} if not why else {"ok": False, "why": why})
     if reveal.looks_full(path):  # with a session only a short name: a full path is never looked up here
         return 200, ({"here": False} if body.get("look") is True else {"ok": False, "why": reveal.NOT_IN_FOLDER})

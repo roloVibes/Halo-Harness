@@ -239,6 +239,8 @@ class _Studio:
         def fake_reveal(path, **kw):
             self.asked.append((path, kw))
             if "base" not in kw:
+                if self.fail_look:
+                    raise OSError(f"[Errno 5] the disk failed reading {path}")
                 return "" if Path(path).exists() else reveal.NOT_HERE
             return "" if target_in(path, kw["base"]) is not None else "not found in the session's folder"
 
@@ -310,6 +312,10 @@ def test_the_route_finds_a_short_name_in_the_sessions_own_folder(ctx: Ctx):
         got = s.post({"path": "src/app.py", "session": s.sid, "look": True})
         ctx.check(f"a look the disk fails: not here, and its error (it names the path) is never sent, got {got}",
                   got == (200, {"here": False}) and "app.py" not in json.dumps(got[1]))
+        from halo_harness.studio import files_api
+        got = s.post({"path": full})
+        ctx.check(f"a click on a full path the disk fails: the plain reason, its error is never sent, got {got}",
+                  got == (200, {"ok": False, "why": files_api.FAILED}) and "app.py" not in json.dumps(got[1]))
         ctx.check(f"nothing probed the registry's sessions (no lock, no socket), got {s.probed}", s.probed == [])
 
 
@@ -508,6 +514,21 @@ class _Disk:
         return False
 
 
+def _shown(start) -> str:
+    """The path a start names: the last item of an argument list; Explorer's ONE command line ends in the path, in
+    quotes (3.6.0.39)."""
+    if isinstance(start, str):
+        return start.rsplit('"', 2)[1] if start.endswith('"') and start.count('"') >= 2 else ""
+    return start[-1] if start else ""
+
+
+def _starter(start) -> str:
+    """The program a start runs: the first item of an argument list, the first word of Explorer's command line."""
+    if isinstance(start, str):
+        return start[1:].split('"', 1)[0] if start.startswith('"') else start.split(" ", 1)[0]
+    return start[0] if start else ""
+
+
 class _RealEnv:
     """A window may open (no HALO_NO_BROWSER, no SSH, a display on Linux), no session bus, and on Linux an `xdg-open`
     on PATH (never run: closing.start_persons is the stand-in, the START of a program, nothing else)."""
@@ -533,7 +554,8 @@ class _RealEnv:
                 os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
         self.started: list = []
         self._closing, self._start = closing, closing.start_persons
-        closing.start_persons = lambda fn, args, **kw: self.started.append(list(args))
+        closing.start_persons = lambda fn, args, **kw: self.started.append(
+            args if isinstance(args, str) else list(args))  # Explorer's is ONE command line, a string
         return self
 
     def __exit__(self, *exc):
@@ -560,7 +582,7 @@ def test_the_route_with_reveals_own_functions(ctx: Ctx):
         ctx.check(f"a look at a short name that is there: here, nothing started, got {got} {env.started}",
                   got == (200, {"here": True}) and env.started == [])
         got = s.post({"path": "src/app.py", "session": s.sid})
-        shown = env.started[-1][-1] if env.started else ""
+        shown = _shown(env.started[-1]) if env.started else ""
         ctx.check(f"a click on it: one start that names the file or its folder, got {got} {env.started}",
                   got == (200, {"ok": True}) and len(env.started) == 1 and shown in (str(app), str(app.parent)))
         got = [s.post({"path": "gone.md", "session": s.sid, "look": True}),
@@ -592,12 +614,12 @@ def test_the_route_with_reveals_own_functions(ctx: Ctx):
         ctx.check(f"a full path with a space: take reaches its end, got {got}", got == (200, {"take": len(rest)}))
         n = len(env.started)
         got = s.post({"path": head, "more": rest + ". then"})
-        shown = env.started[-1][-1] if len(env.started) > n else ""
+        shown = _shown(env.started[-1]) if len(env.started) > n else ""
         ctx.check(f"... and the click shows that file (or its folder), got {got} {env.started[n:]}",
                   got == (200, {"ok": True}) and len(env.started) == n + 1
                   and shown in (note, str(Path(note).parent)))
         ctx.check(f"nothing was ever started but the file manager's starter, got {env.started}",
-                  all(Path(a[0]).name.lower() in ("explorer.exe", "open", "xdg-open") for a in env.started))
+                  all(Path(_starter(a)).name.lower() in ("explorer.exe", "open", "xdg-open") for a in env.started))
 
 
 SESSION = UI / "routes" / "session"

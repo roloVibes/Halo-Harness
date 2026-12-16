@@ -73,7 +73,14 @@ fallback formula computed from a models.dev-resolved Databricks price) or
 a narrow terminal the cwd/branch segment shrinks first (down to nothing),
 and only then is the model label itself left-truncated with a leading
 ellipsis (`truncate_label_left`) -- ctx and cost stay visible before cwd
-does.
+does. A notice (`set_notice`) is the row's last part and that fit does not
+count it. 3.6.0.39: `set_notice(text, seconds, first=True)` marks a click's
+own line (`tui/path_click.py`: the hint, the reason a path cannot be shown).
+While it shows, the row is counted as it is drawn and the parts that only
+tell give way to it, one at a time and only as far as needed: throughput,
+MCP, the balance, the folder, the effort, the cost, the context meter, then
+the model's label; the mode, a waiting permission, "needs you" and the live
+clock never do. Every other notice takes no room from anything.
 
 **OpenRouter balance (H15 part 2 addendum 4).** A segment right after
 cost, two decimals (`StatusBar.set_or_balance`) -- the one provider with a

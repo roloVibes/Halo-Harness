@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 
+from rich.cells import cell_len
 from rich.text import Text
 from textual.widgets import Static
 
@@ -28,6 +29,8 @@ _LIVE_PHASE_WORDS = frozenset({"thinking", "writing", "tool", "waiting"})
 SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 # 3.6.0.2 P5 batch 4 (J1 M5): the permission tag while the card waits (its keys go into the box).
 PERMISSION_WAITING_TAG = "permission needed · Tab goes to it"
+_CTX_BAR = "[{bar}] "  # the context meter's own bar, drawn before "ctx ..." when the model's window is known
+_CTX_BAR_COLS = len(_CTX_BAR.format(bar="-" * 10))
 
 
 def remote_chip(count: int, ascii_mode: bool = False) -> str:
@@ -196,6 +199,7 @@ class StatusBar(Static):
         # Ollama steward's note), then gone; None when there is none.
         self.notice_text: "str | None" = None
         self.notice_until: float = 0.0
+        self.notice_first = False  # 3.6.0.39: the notice answers a click (set_notice(first=True)): the row makes room
         # Halo 2.0.3 round 5b (brief item 7): `ol:`-only throughput, right
         # next to the model chip -- None/None/None (segment omitted
         # entirely) until the first `ol:` reply of the session, or after a
@@ -215,9 +219,13 @@ class StatusBar(Static):
         self.statusline_text = text
         self._refresh_display()
 
-    def set_notice(self, text: "str | None", seconds: float = 30.0) -> None:
-        """3.3.4.0 R4: show `text` (one line) in the bar for `seconds`, then drop it."""
+    def set_notice(self, text: "str | None", seconds: float = 30.0, *, first: bool = False) -> None:
+        """3.3.4.0 R4: show `text` (one line) in the bar for `seconds`, then drop it. 3.6.0.39, `first`: the line
+        answers what the person just did with the pointer (a click's reason, the hint of a rest), so it must be
+        readable NOW: while it shows, the row's other parts make room for it (`_refresh_display`). Every other notice
+        is drawn as before: after everything else, as far as the row goes."""
         self.notice_text = (str(text).splitlines() or [""])[0][:160] if text else None
+        self.notice_first = bool(first and self.notice_text)
         self.notice_until = time.monotonic() + max(0.0, float(seconds))
         self._refresh_display()
         if self.notice_text:
@@ -681,21 +689,12 @@ class StatusBar(Static):
         mcp_shown = True
         or_balance_shown = bool(or_balance_str)
         throughput_shown = bool(throughput_str)
-        # 3.6.0.39: a notice that is shown takes part in the fit. It is the row's last segment and the row is one
-        # line high, so a row already full cut it off at the terminal's edge (the click hint, a reason, "loading").
-        # The segments that may go (throughput, MCP, the balance, the folder) give way to it for as long as it
-        # shows. When the row still cannot hold it at its end, it is drawn near the row's start instead
-        # (`notice_early`): after the model's label and the two parts a person must act on (a permission that waits,
-        # "needs you"), which are never pushed out by a notice. The label gives way as far as these need, and the
-        # edge cuts the row's tail.
-        notice_now = self.notice_shown()
-        notice_early = False
         if width and self.cwd:
             def _overflow(loc: str, mcp_on: bool, bal_on: bool, tp_on: bool) -> int:
                 bits = [b for b in (ctx_str, cost_str, bal_on and or_balance_str, mode_str, effort_str,
                                      offline_str, remote_str, permission_str, needs_you_str, agents_str, bg_jobs_str,
                                      oldest_str, hang_str, mcp_on and mcp_str, tp_on and throughput_str,
-                                     gov_str, spinner_str, new_str, notice_now) if b]
+                                     gov_str, spinner_str, new_str) if b]
                 # Each segment below is rendered as "<text> " with a "│ "
                 # separator before it -- 3 extra columns per segment is
                 # that separator plus its own trailing space, a close-
@@ -735,13 +734,7 @@ class StatusBar(Static):
             if over > 0 and loc_str:
                 loc_str = ""
                 over = _overflow(loc_str, mcp_shown, or_balance_shown, throughput_shown)
-            if notice_now and over > 0:
-                notice_early = True
-                first = sum(len(b) + 3 for b in (permission_str, needs_you_str) if b)
-                need = len(model_label) + 3 + first + len(notice_now) + 3 - width
-                if need > 0:
-                    model_label = truncate_label_left(model_label, max(4, len(model_label) - need))
-            elif over > 0:
+            if over > 0:
                 model_label = truncate_label_left(model_label, max(4, len(model_label) - over))
         if not mcp_shown:
             mcp_str = ""
@@ -750,37 +743,73 @@ class StatusBar(Static):
         if not throughput_shown:
             throughput_str = ""
 
-        def _notice_into(row: Text) -> None:
-            row.append("│ ", style="dim")
-            notice = Text(notice_now, style="bold cyan")
-            room = width - row.cell_len if width else 0
-            if 0 < room < notice.cell_len:
-                notice.truncate(room, overflow="ellipsis")  # what does not fit ends in "…", never at a bare edge
-            row.append_text(notice)
-            row.append(" ")
+        # 3.6.0.39: a click's own line (`set_notice(..., first=True)`: the hint of a rest, the reason a path cannot be
+        # shown). A notice is the row's last part and the fit above does not count it: in a row already full it began
+        # at the terminal's edge and could not be read. While such a line shows, the row makes room for it, one part
+        # at a time until it fits: throughput, MCP, the balance, the folder (its last name, then none), the effort,
+        # the cost, the context meter; then the model's label is shortened. What a person acts on or watches is never
+        # given up for it: the mode, a permission that waits, "needs you", agents, background jobs, the live clock.
+        # The row is counted in cells exactly as it is drawn below (the meter's own bar too, which the fit above
+        # leaves out). Every other notice ("loading <model>" for two minutes, a finished background job, voice) takes
+        # no room from anything: the row is the released one, the notice after it.
+        notice_now = self.notice_shown()
+        claim = notice_now if (notice_now and self.notice_first and width) else None
+        ctx_shown = cost_shown = True
+        if claim:
+            def _cells() -> int:
+                n = cell_len(model_label) + 2
+                if throughput_str:
+                    n += cell_len(throughput_str) + 1
+                if ctx_shown:
+                    n += cell_len(ctx_str) + 3 + (_CTX_BAR_COLS if self.context_limit else 0)
+                if cost_shown:
+                    n += cell_len(cost_str) + 3
+                n += cell_len(mode_str) + 3
+                for part in (or_balance_str, effort_str, offline_str, remote_str, permission_str, needs_you_str,
+                             agents_str, bg_jobs_str, oldest_str, hang_str, loc_str, mcp_str, gov_str, spinner_str,
+                             new_str):
+                    if part:
+                        n += cell_len(part) + 3
+                return n
 
-        def _to_act_on_into(row: Text) -> None:
-            for part in (permission_str, needs_you_str):
-                if part:
-                    row.append("│ ", style="dim")
-                    row.append(f"{part} ", style="bold yellow")
+            def _short() -> int:  # how many cells the row is short of holding the click's line whole at its end
+                return _cells() + cell_len(claim) + 3 - width
+
+            if _short() > 0:
+                throughput_str = ""
+            if _short() > 0:
+                mcp_str = ""
+            if _short() > 0:
+                or_balance_str = ""
+            if _short() > 0 and loc_str:
+                last = _cwd_last_component(self.cwd)
+                loc_str = f"{last} ({self.branch})" if self.branch else last
+            if _short() > 0:
+                loc_str = ""
+            if _short() > 0:
+                effort_str = ""
+            if _short() > 0:
+                cost_shown = False
+            if _short() > 0:
+                ctx_shown = False
+            if _short() > 0:
+                model_label = truncate_label_left(model_label, max(4, len(model_label) - _short()))
 
         text = Text()
         text.append(f" {model_label} ", style=model_style)
         if throughput_str:
             text.append(f"{throughput_str} ", style="dim")
-        if notice_early:
-            _to_act_on_into(text)
-            _notice_into(text)
-        text.append("│ ", style="dim")
-        if self.context_limit:
-            filled = max(0, min(10, round((self.context_pct or 0) / 10)))
-            bar = "#" * filled + "-" * (10 - filled)
-            text.append(f"[{bar}] {ctx_str} ", style=self._context_style())
-        else:
-            text.append(f"{ctx_str} ", style="dim")
-        text.append("│ ", style="dim")
-        text.append(f"{cost_str} ", style="dim")
+        if ctx_shown:
+            text.append("│ ", style="dim")
+            if self.context_limit:
+                filled = max(0, min(10, round((self.context_pct or 0) / 10)))
+                bar = "#" * filled + "-" * (10 - filled)
+                text.append(f"{_CTX_BAR.format(bar=bar)}{ctx_str} ", style=self._context_style())
+            else:
+                text.append(f"{ctx_str} ", style="dim")
+        if cost_shown:
+            text.append("│ ", style="dim")
+            text.append(f"{cost_str} ", style="dim")
         if or_balance_str:
             text.append("│ ", style="dim")
             text.append(f"{or_balance_str} ", style="dim" if or_balance_stale else "")
@@ -796,8 +825,12 @@ class StatusBar(Static):
         if remote_str:
             text.append("│ ", style="dim")
             text.append(f"{remote_str} ", style="bold green")
-        if not notice_early:
-            _to_act_on_into(text)
+        if permission_str:
+            text.append("│ ", style="dim")
+            text.append(f"{permission_str} ", style="bold yellow")
+        if needs_you_str:
+            text.append("│ ", style="dim")
+            text.append(f"{needs_you_str} ", style="bold yellow")
         if agents_str:
             text.append("│ ", style="dim")
             text.append(f"{agents_str} ", style="cyan")
@@ -840,8 +873,22 @@ class StatusBar(Static):
         if new_str:
             text.append("│ ", style="dim")
             text.append(f"{new_str} ", style="bold magenta")
-        if notice_now and not notice_early:
-            _notice_into(text)
+        if claim:
+            # the click's line: whole when the row holds it; else as much as the row holds, ending in "…" at the
+            # terminal's last cell (never past the edge, where it could not be seen to be cut)
+            line = Text(claim, style="bold cyan")
+            room = width - text.cell_len - 2
+            if room >= line.cell_len + 1:
+                text.append("│ ", style="dim")
+                text.append_text(line)
+                text.append(" ")
+            elif room >= 4:
+                line.truncate(room, overflow="ellipsis")
+                text.append("│ ", style="dim")
+                text.append_text(line)
+        elif notice_now:
+            text.append("│ ", style="dim")
+            text.append(f"{notice_now} ", style="bold cyan")
         if self.statusline_text:
             text.append("│ ", style="dim")
             # U5 scope D: a `statusLine` script's own ANSI colour codes
@@ -854,6 +901,4 @@ class StatusBar(Static):
             except Exception:
                 text.append(self.statusline_text)
             text.append(" ")
-        if notice_early and text.cell_len > width:
-            text.truncate(width, overflow="ellipsis")  # the tail after the notice: cut at the edge, and seen to be
         update_in_place(self, text)

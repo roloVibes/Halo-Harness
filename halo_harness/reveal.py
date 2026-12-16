@@ -15,14 +15,18 @@ drive, a `~` or a leading slash. A full path written with a space and no quotes 
 taken as far as the longest one that is there (`longest`: only looks, at most 16).
 
 Nothing is ever run AS a program here: a file is selected, a folder is opened. The path travels as ONE argument, never
-through a shell. A path is text a model may have written: only a path of something that exists on this machine is
-shown, and a network path (two leading slashes of either kind, mixed or not, as the text or as the folder) is refused
-BEFORE anything looks at it (asking whether it exists would already reach out to the machine it names). No path and no
-file name is ever logged or put into a reason this module answers.
+through a shell; for Explorer, which splits its own command line at commas, always inside quotes. The starters are
+taken by their full paths only. A path is text a model may have written: only a path of something that exists on this
+machine is shown, and a network path (two leading slashes of either kind, mixed or not, or the automounter's
+`/net/<host>`, as the text or as the folder) is refused BEFORE anything looks at it (asking whether it exists would
+already reach out to the machine it names). The rule reads the TEXT: a link or a mapped drive on the disk that leads
+to another machine is followed like any folder. No path and no file name is ever logged or put into a reason this
+module answers.
 """
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -48,12 +52,19 @@ def _clean(path) -> str:
 def _network(text: str) -> bool:
     """A network or device path: never touched. Its first two characters are slashes of EITHER kind: `\\\\host\\share`,
     `//host/share`, `\\\\?\\...`, and the mixed forms `/\\host\\share` and `\\/host/share`, which Windows reads as the
-    same network path; and Windows' own namespace form, a slash, two question marks and a slash. Decided on the text
-    alone (pathlib's pure reading of it is asked too): nothing here looks at a disk."""
+    same network path; Windows' own namespace form, a slash, two question marks and a slash; and, off Windows, a path
+    under `/net` (the automounter's host map). Decided on the text alone (pathlib's pure reading of it is asked
+    too): nothing here looks at a disk."""
     if len(text) >= 2 and text[0] in "/\\" and text[1] in "/\\":
         return True
     if _NT_FORM.match(text):  # the system's own namespace form (`\\??\\UNC\\host\\share`): the same rule
         return True
+    if text[:1] == "/" and not _windows():
+        # `/net/<host>/...`: where the automounter's host map is on (macOS, Linux with autofs), a look at it makes
+        # the system reach out to the machine the text names. Read on the text alone, `.` and `..` folded first.
+        first = [part for part in posixpath.normpath(text).split("/") if part][:1]
+        if first and (first[0].casefold() if sys.platform == "darwin" else first[0]) == "net":
+            return True
     try:
         return PureWindowsPath(text).drive.startswith("\\\\")
     except (TypeError, ValueError):
@@ -133,6 +144,17 @@ _TRAILING = ".,;:!?)]}>'\"`"  # what ends a sentence, never a path's (the termin
 _WORD = re.compile(r"[^ \t]+")
 
 
+def _folds(tail: str) -> bool:
+    """Whether the words after a cut path, as one candidate takes them, fold away on Windows: a first piece that adds
+    only spaces and dots to the name before it (Windows drops those from a name's end, so the candidate would be the
+    cut path itself), or a later piece of dots and spaces only (`..` steps to the folder above, `.` and `...` stay
+    where they are). Such a candidate says nothing about a longer path that holds the space."""
+    pieces = re.split(r"[\\/]", tail)
+    if not pieces[0].strip(" \t."):
+        return True
+    return any("." in piece and not piece.strip(" \t.") for piece in pieces[1:])
+
+
 def longest(path, more) -> "tuple[str, int]":
     """The longest full path that is there among `path + more[:k]`, where `more` is the text that follows `path` on
     its line (Studio cuts an unquoted full path at its first space or tab; this finds how far it goes, as the terminal
@@ -143,8 +165,9 @@ def longest(path, more) -> "tuple[str, int]":
     NUL, CR or LF, or a relative text), and a network `path` is refused before any look. A `more` that holds a step
     to the folder above (`..` as a piece of it) is never looked at: Windows folds such a step before it asks the
     disk, and the look's answer would say whether ANY path of the drive is there, not only a longer path that holds
-    the space. At most MAX_LOOKS looks; a look that fails on the disk is a no. Only looks: nothing is shown, opened
-    or started here."""
+    the space. The same holds for one candidate whose own words fold away (`_folds`: ` x\\..` before more words, a
+    lone ` .`): it is skipped, never looked at. At most MAX_LOOKS looks; a look that fails on the disk is a no. Only
+    looks: nothing is shown, opened or started here."""
     path, more = str(path or ""), str(more or "")
     head = _clean(path)
     if not head or not more or _network(head) or any(ch in path + more for ch in "\x00\r\n"):
@@ -157,7 +180,7 @@ def longest(path, more) -> "tuple[str, int]":
     for k in reversed(ends):
         raw = more[:k]
         for tail in (raw.rstrip(_TRAILING).rstrip(" \t"), raw):
-            if not tail.strip() or tail in seen or len(path) + len(tail) > MAX_LONGEST:
+            if not tail.strip() or tail in seen or len(path) + len(tail) > MAX_LONGEST or _folds(tail):
                 continue
             seen.add(tail)
             cand = path + tail
@@ -174,19 +197,47 @@ def longest(path, more) -> "tuple[str, int]":
     return path, 0
 
 
+def _which(name: str) -> Optional[str]:
+    """`shutil.which` for one of Linux's starters, taken only when it answers a full path: an empty or relative entry
+    in PATH makes it answer a file of the CURRENT folder, and a project's own `xdg-open` or `gdbus` is never run by a
+    click."""
+    found = shutil.which(name)
+    return found if found and posixpath.isabs(found) else None
+
+
 def _program(platform: str) -> Optional[str]:
     """The file manager's starter by its full path (never a bare name looked up beside the current folder)."""
     if platform.startswith("win"):
         return (os.environ.get("SystemRoot") or r"C:\Windows").rstrip("\\/") + "\\explorer.exe"
     if platform == "darwin":
         return "/usr/bin/open"
-    return shutil.which("xdg-open")
+    return _which("xdg-open")
 
 
-def argv_for(p: Path, platform: Optional[str] = None) -> Optional[list]:
-    """The command that shows `p`. Windows: a file selected in its folder, a folder opened. macOS: `open -R`, for a
+def _explorer_line(prog: str, path: str, is_dir: bool) -> Optional[str]:
+    """Explorer's command line, written out, the path ALWAYS inside quotes. Explorer splits its own command line at
+    commas (`/select,<object>`, `/root,<object>`), and an argument list is quoted for it only where an argument holds
+    a space: a path with a comma and no space reached Explorer bare, and what follows the comma was an object of its
+    own, which Halo never looked at. In quotes the whole path is one object (run for real with a comma in the name).
+    None for a text that cannot stand in quotes: one holding a quote (no Windows name does), or ending in a
+    backslash, which would escape the closing quote; a drive's root (`C:\\`) ends so and needs no quotes."""
+    if '"' in path:
+        return None
+    if path.endswith("\\"):
+        if not re.fullmatch(r"[A-Za-z]:\\", path):
+            return None
+        quoted = path
+    else:
+        quoted = '"' + path + '"'
+    return subprocess.list2cmdline([prog]) + (" " if is_dir else " /select, ") + quoted
+
+
+def argv_for(p: Path, platform: Optional[str] = None) -> "Optional[list | str]":
+    """The command that shows `p`. Windows: a file selected in its folder, a folder opened; ONE command line string
+    (`_explorer_line`: the path in quotes), which the system takes as it is, with no shell. macOS: `open -R`, for a
     file and a folder alike (shown in its parent, never opened: an app is a folder there). Linux: the folder that holds
-    a file, or the folder itself. None when this machine has no such command (Linux without xdg-open)."""
+    a file, or the folder itself. None when this machine has no such command (Linux without xdg-open), or when the
+    path cannot be written for Explorer."""
     platform = sys.platform if platform is None else platform
     prog = _program(platform)
     if not prog:
@@ -195,7 +246,7 @@ def argv_for(p: Path, platform: Optional[str] = None) -> Optional[list]:
         return [prog, "-R", str(p)]
     is_dir = p.is_dir()
     if platform.startswith("win"):
-        return [prog, str(p)] if is_dir else [prog, "/select,", str(p)]
+        return _explorer_line(prog, str(p), is_dir)
     return [prog, str(p if is_dir else p.parent)]
 
 
@@ -244,12 +295,12 @@ def _show_items(p: Path, env, run: Optional[Callable]) -> Optional[str]:
     if not uri:
         return None
     method = "org.freedesktop.FileManager1." + ("ShowFolders" if is_dir else "ShowItems")
-    gdbus = shutil.which("gdbus")
+    gdbus = _which("gdbus")
     if gdbus:
         argv = [gdbus, "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path",
                 "/org/freedesktop/FileManager1", "--method", method, "['" + uri + "']", ""]
     else:
-        dbus_send = shutil.which("dbus-send")
+        dbus_send = _which("dbus-send")
         if not dbus_send:
             return None
         argv = [dbus_send, "--session", "--print-reply", "--reply-timeout=4000", "--dest=org.freedesktop.FileManager1",
@@ -289,6 +340,8 @@ def reveal(path, *, base=None, platform: Optional[str] = None, env: Optional[dic
             return shown
     argv = argv_for(p, platform)
     if not argv:
+        if platform.startswith("win"):
+            return NOT_HERE  # a text Explorer's command line cannot hold (a quote in it): no such path exists there
         return "this machine has no command that opens a folder (xdg-open was not found)"
     kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
           "env": closing.scrubbed_env()}
