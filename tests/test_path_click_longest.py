@@ -144,13 +144,16 @@ def test_eight_pieces_and_400_characters_and_no_more(ctx: Ctx):
 
 @test
 def test_a_network_path_is_refused_before_any_look(ctx: Ctx):
-    """A network `path`, or one `more` would make (a quote cleaned off its front), or a line break: (path, 0) and not
-    one look on the disk; a `..` in `more` goes to `target` unchanged (one path under the root `path` names)."""
+    """A network `path` (two leading slashes of either kind, mixed too), or one `more` would make (a quote cleaned off
+    its front), or a line break: (path, 0) and not one look on the disk. A `..` as a piece of `more` is never looked
+    at either (a review's finding: Windows folds it before it asks the disk, so the look would say whether any path
+    of the drive is there)."""
     from halo_harness import reveal
     with _DiskCalls() as d, _Target(reveal) as t:
         cases = [("//gpu-box/share/x", " y.md"), ("\\\\gpu-box\\share\\x", " y.md"), ('"', " //gpu-box/share/x.md"),
                  ("'", " \\\\gpu-box\\share\\x.md"), ("/srv/a", " b\nc"), ("/srv/a", " b\x00c"), ("", " x"),
-                 ("/srv/a", "")]
+                 ("/srv/a", ""), ("/\\gpu-box\\share\\a", " b c"), ("\\/gpu-box/share/a", " b c"),
+                 ("\\??\\UNC\\gpu-box\\share\\a", " b c"), ('"', " /\\gpu-box/share/x.md")]
         got = [reveal.longest(p, m) for p, m in cases]
         ctx.check(f"each answers the path and 0, got {got}", got == [(p, 0) for p, _ in cases])
         named = [c for c in d.seen if "gpu-box" in c[1]]
@@ -158,14 +161,19 @@ def test_a_network_path_is_refused_before_any_look(ctx: Ctx):
         ctx.check(f"target was never asked about a network text, got {t.seen}",
                   all("gpu-box" not in s for s in t.seen))
     root = _tree()
-    climb = " folder/../../../etc/passwd"
+    there = root / "a folder" / "note one.txt"
+    ctx.check(f"the file the climbs end at is there: {there}", there.is_file())
+    climbs = [" folder/../a folder/note one.txt", " x/../a folder/note one.txt", " x\\..\\a folder\\note one.txt",
+              " folder/ .. /a folder/note one.txt", " folder/..", " .."]
+    for climb in climbs:
+        with _DiskCalls() as d, _Target(reveal) as t:
+            got = reveal.longest(str(root / "a"), climb)
+        ctx.check(f"a `..` piece in more ({climb!r}): the path and 0, target never asked, the disk never asked, "
+                  f"got {got[1]} {t.seen} {d.seen[:2]}", got == (str(root / "a"), 0) and t.seen == [] and d.seen == [])
     with _Target(reveal) as t:
-        got = reveal.longest(str(root / "a"), climb)
-        ctx.check(f"a `..` in more: the candidate goes to target as it stands, got {t.seen[:1]}",
-                  bool(t.seen) and t.seen[0] == str(root / "a") + climb)
-    ctx.check(f"... and the answer is the path or that text as it stands (a full path the page could send as "
-              f"{{path}} anyway), never one made up, got {got}",
-              got in ((str(root / "a"), 0), (str(root / "a") + climb, len(climb))))
+        got = reveal.longest(str(root / "a"), " folder/note one.txt..")
+    ctx.check(f"two dots that are no piece of their own (a sentence's end) are no step up: looked at, got {got[1]}",
+              got == (str(root / "a") + " folder/note one.txt", len(" folder/note one.txt")))
 
 
 @test

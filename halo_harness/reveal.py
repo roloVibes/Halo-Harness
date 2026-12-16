@@ -38,6 +38,7 @@ SHOW_ITEMS_S = 5.0
 MAX_SHORT = 400  # a short name longer than this is never looked for
 
 _URI_OK = re.compile(r"file:///[A-Za-z0-9%/._~-]+")
+_NT_FORM = re.compile(r"[\\/]\?\?[\\/]")
 
 
 def _clean(path) -> str:
@@ -47,9 +48,11 @@ def _clean(path) -> str:
 def _network(text: str) -> bool:
     """A network or device path: never touched. Its first two characters are slashes of EITHER kind: `\\\\host\\share`,
     `//host/share`, `\\\\?\\...`, and the mixed forms `/\\host\\share` and `\\/host/share`, which Windows reads as the
-    same network path. Decided on the text alone (pathlib's pure reading of it is asked too): nothing here looks at a
-    disk."""
+    same network path; and Windows' own namespace form, a slash, two question marks and a slash. Decided on the text
+    alone (pathlib's pure reading of it is asked too): nothing here looks at a disk."""
     if len(text) >= 2 and text[0] in "/\\" and text[1] in "/\\":
+        return True
+    if _NT_FORM.match(text):  # the system's own namespace form (`\\??\\UNC\\host\\share`): the same rule
         return True
     try:
         return PureWindowsPath(text).drive.startswith("\\\\")
@@ -137,11 +140,16 @@ def longest(path, more) -> "tuple[str, int]":
     characters in all; each also with the sentence's marks taken off its end (tried first: Windows says "there" for
     `a.txt.` too). Longest first; the first that `target` finds wins: (that text, how many characters of `more` it
     took). None there: (path, 0). Each candidate goes to `target` as it is (its rules hold: never a network path, a
-    NUL, CR or LF, or a relative text), and a network `path` is refused before any look. At most MAX_LOOKS looks; a
-    look that fails on the disk is a no. Only looks: nothing is shown, opened or started here."""
+    NUL, CR or LF, or a relative text), and a network `path` is refused before any look. A `more` that holds a step
+    to the folder above (`..` as a piece of it) is never looked at: Windows folds such a step before it asks the
+    disk, and the look's answer would say whether ANY path of the drive is there, not only a longer path that holds
+    the space. At most MAX_LOOKS looks; a look that fails on the disk is a no. Only looks: nothing is shown, opened
+    or started here."""
     path, more = str(path or ""), str(more or "")
     head = _clean(path)
     if not head or not more or _network(head) or any(ch in path + more for ch in "\x00\r\n"):
+        return path, 0
+    if any(piece.strip(" \t") == ".." for piece in re.split(r"[\\/]", more)):
         return path, 0
     ends = [m.end() for m in _WORD.finditer(more)][:MAX_PIECES - 1]
     seen: set = set()
