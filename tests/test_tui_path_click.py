@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from halo_harness.tui import path_click  # noqa: E402
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
 from tests.test_tui_copy_selection import _cell_at_text, _drag, _Env, _full_text, _leaf_with  # noqa: E402
 
@@ -340,17 +341,27 @@ def test_resting_on_a_file_says_it_can_be_clicked(ctx: Ctx):
                                   bar.notice_shown() is None and doors.looks == [])
                     finally:
                         os.environ.pop("SSH_CONNECTION", None)
-                    # 20 moves inside src/app.py: no look while moving, a few after the rest
+                    # 20 moves inside src/app.py: a move itself never looks, and the 20 share ONE timer. The rest
+                    # time is held long while the pointer moves: on a slow machine two moves lie further apart than
+                    # the real rest time, and a look between them would be right.
                     doors.looks.clear()
                     cells = [_word_cell(app, note, "src/app.py", k) for k in range(10)]
-                    for i in range(20):
-                        await pilot.hover(offset=cells[i % 10])
+                    timers = []
+                    held, path_click.REST_S = path_click.REST_S, 600.0
+                    try:
+                        for i in range(20):
+                            await pilot.hover(offset=cells[i % 10])
+                            timers.append(getattr(app, "_path_rest_timer", None))
+                    finally:
+                        path_click.REST_S = held
                     moving = len(doors.looks)
-                    await pilot.pause(0.8)
-                    await app.workers.wait_for_complete()
-                    await pilot.pause(0.05)
-                    ctx.check(f"20 moves: no look while moving, at most 16 after the rest, got {moving} then "
-                              f"{len(doors.looks)}", moving == 0 and 1 <= len(doors.looks) <= 16)
+                    one = timers[0] is not None and all(t is timers[0] for t in timers)
+                    ctx.check(f"20 moves: no look while moving and one timer for all of them, got {moving} looks, "
+                              f"one timer {one}", moving == 0 and one)
+                    path_click._rest_stop(app)  # the long timer of the moves
+                    await rest(app, pilot, cells[3])
+                    ctx.check(f"then a rest: a look, at most 16, got {len(doors.looks)}",
+                              1 <= len(doors.looks) <= 16)
                     ctx.check(f"and the hint names the file, got {bar.notice_shown()!r}",
                               bar.notice_shown() == "Click: show app.py in the file manager")
                     ctx.check(f"a rest never asks the file manager, got {doors.asked}", doors.asked == [])
@@ -377,15 +388,29 @@ def test_a_slow_file_manager_never_holds_the_keys(ctx: Ctx):
                 await pilot.pause(0.2)
                 note = await app.transcript.add_note("SLOW-AT report.md here")
                 await pilot.pause(0.2)
-                with _Doors(app, wait_s=2.0) as doors:
-                    t0 = time.monotonic()
-                    await pilot.click(offset=_word_cell(app, note, "report.md", 2))
-                    for key in ("a", "b"):
-                        await pilot.press(key)
-                    await pilot.pause(0.1)
-                    took = time.monotonic() - t0
-                    ctx.check(f"the keys reached the chat box while the file manager was slow ({took:.2f} s), got "
-                              f"{app.prompt_input.text!r}", app.prompt_input.text == "ab" and took < 1.5)
+                go_on, answered = threading.Event(), threading.Event()
+
+                def slow(path, **kw):  # a file manager that answers only after the keys were seen (or 30 s)
+                    go_on.wait(30)
+                    answered.set()
+                    return ""
+
+                with _Doors(app, call=slow) as doors:
+                    try:
+                        await pilot.click(offset=_word_cell(app, note, "report.md", 2))
+                        for _ in range(200):
+                            if doors.asked:
+                                break
+                            await pilot.pause(0.05)
+                        for key in ("a", "b"):
+                            await pilot.press(key)
+                        await pilot.pause(0.1)
+                        ctx.check(f"the keys reached the chat box while the file manager had not answered, got "
+                                  f"{app.prompt_input.text!r}, asked {len(doors.asked)}, answered "
+                                  f"{answered.is_set()}", app.prompt_input.text == "ab" and len(doors.asked) == 1
+                                  and not answered.is_set())
+                    finally:
+                        go_on.set()
                     await app.workers.wait_for_complete()
                     ctx.check(f"and the file manager was asked once, got {doors.asked}",
                               doors.asked == [("report.md", app.cwd)])
@@ -407,14 +432,24 @@ def test_a_double_click_on_a_path_opens_one_window(ctx: Ctx):
                 await pilot.pause(0.2)
                 para = _leaf_with(reply, "LINK-AT")
                 with _Doors(app) as doors:
-                    await _click(app, pilot, _word_cell(app, note, "src/app.py", 3), times=2)
-                    ctx.check(f"a short name: one window, got {doors.asked}", doors.asked == [("src/app.py", app.cwd)])
-                    doors.asked.clear()
-                    await _click(app, pilot, _word_cell(app, note, full, 4), times=2)
-                    ctx.check(f"a full path: one window, got {doors.asked}", [a for a, _b in doors.asked] == [full])
-                    doors.asked.clear()
-                    await _click(app, pilot, _word_cell(app, para, "the app", 2), times=2)
-                    ctx.check(f"a link: one window, got {doors.asked}", doors.asked == [("src/app.py", app.cwd)])
+                    # The window of a double click is held long for the pilot's two clicks: on a slow machine they
+                    # lie further apart than a person's. The real window is back for the click a second later.
+                    held, path_click.DOUBLE_S = path_click.DOUBLE_S, 600.0
+                    try:
+                        await _click(app, pilot, _word_cell(app, note, "src/app.py", 3), times=2)
+                        ctx.check(f"a short name: one window, got {doors.asked}",
+                                  doors.asked == [("src/app.py", app.cwd)])
+                        doors.asked.clear()
+                        await _click(app, pilot, _word_cell(app, note, full, 4), times=2)
+                        ctx.check(f"a full path: one window, got {doors.asked}",
+                                  [a for a, _b in doors.asked] == [full])
+                        doors.asked.clear()
+                        await _click(app, pilot, _word_cell(app, para, "the app", 2), times=2)
+                        ctx.check(f"a link: one window, got {doors.asked}", doors.asked == [("src/app.py", app.cwd)])
+                    finally:
+                        path_click.DOUBLE_S = held
+                    ctx.check(f"the real window of a double click is a second at most, got {path_click.DOUBLE_S}",
+                              0 < path_click.DOUBLE_S <= 1.0)
                     await pilot.pause(1.1)
                     doors.asked.clear()
                     await _click(app, pilot, _word_cell(app, note, "src/app.py", 3))

@@ -156,18 +156,19 @@ yourself.
     ordinary folder or the session's own folder is there. On Linux and macOS the same holds for a path that steps
     up with `..` and then names a folder `net` (`../net/x.md`), and for a folder `net` right behind another name
     of the root (`/proc/<id>/root`, `/proc/<id>/cwd`; on macOS `/System/Volumes/Data`, `/Volumes/<name>`,
-    `/.vol/<numbers>`). The rule reads the path's TEXT: a drive letter mapped to another machine, or a link on
-    the disk that leads to one (or into `/net`), is looked at like any folder. A folder you do not trust is as
-    risky to open in the file manager as to browse yourself (the file manager may draw previews and icons).
+    `/.vol/<numbers>`, `/.nofollow/`, `/.resolve/<flags>/`). The rule reads the path's TEXT: a drive letter
+    mapped to another machine, or a link on the disk that leads to one (or into `/net`), is looked at like any
+    folder. A folder you do not trust is as risky to open in the file manager as to browse yourself (the file
+    manager may draw previews and icons).
   - While a click's line shows in the terminal's status bar, the row's other parts give way as far as needed: in
     a narrow terminal the folder, the cost and the context meter leave the row and the model's name is
     shortened; the mode, a permission that waits, "needs you" and the live clock stay. The reason line is 142 to
     149 characters long: with nothing else in the row it is whole from about 165 columns (170 for the no-display
-    reason), from about 180 (185) while a turn runs. A narrower terminal shows its beginning and `…`: widen the
-    window to read the rest. While a permission waits, its keys stay: a click's line is drawn from about 95
-    columns (125 when "needs you" and a turn's clock show too), and in a narrower terminal it is not drawn at
-    all. The text of your own `statusLine` script is not drawn while a click's line shows, unless the row holds
-    both whole.
+    reason), from about 180 (190) while a turn runs. A narrower terminal shows its beginning and `…`: widen the
+    window to read the rest. A line of which fewer than 16 cells could show is not drawn at all: with nothing
+    else in the row that is below about 36 columns, while a turn runs below about 52, and while a permission
+    waits (its keys stay) below about 95 (125 when "needs you" and a turn's clock show too). The text of your
+    own `statusLine` script is not drawn while a click's line shows, unless the row holds both whole.
   - A file name in a terminal reply is no web link, and neither is an address written without `https://`
     (`www.example.com`): select it to copy it. A link's address that holds `%` and two hex digits arrives decoded
     once (the terminal library does it): a file whose real name holds such text may not be found, and a web

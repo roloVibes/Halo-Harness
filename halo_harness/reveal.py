@@ -57,9 +57,11 @@ def _reaches_net(text: str) -> bool:
     steps back). Yes too for a `net` that comes after a `..`: after a link on the disk, `..` leads where the text does
     not say (`/var/run/../net/<host>`). Other names of the root, the ones every machine has, are read as the root:
     on Linux `/proc/<id>/root` and `/proc/<id>/cwd` (a program's own folder: not known here); on macOS the data
-    volume `/System/Volumes/Data`, a volume by its name (`/Volumes/<name>`: the start-up volume's name is a link to
-    the root) and a folder by its numbers (`/.vol/<volume>/<folder>`). macOS folds the case of a name. Text only:
-    nothing here looks at a disk, so a link that somebody made on the disk is not seen (docs/KNOWN-LIMITS.md)."""
+    volume `/System/Volumes/Data` (where the automounter's `/net` is mounted since 10.15), a volume by its name
+    (`/Volumes/<name>`: the start-up volume's name is a link to the root), a folder by its numbers
+    (`/.vol/<volume>/<folder>`) and the two prefixes the system itself takes off a path before it walks the rest,
+    `/.nofollow/` and `/.resolve/<flags>/`. macOS folds the case of a name. Text only: nothing here looks at a
+    disk, so a link that somebody made on the disk is not seen (docs/KNOWN-LIMITS.md)."""
     mac = sys.platform == "darwin"
     walk: list = []
     stepped_up = False
@@ -76,7 +78,8 @@ def _reaches_net(text: str) -> bool:
             return True
         walk.append(name)
         if mac:
-            if (walk == ["system", "volumes", "data"] or (len(walk) == 2 and walk[0] == "volumes")
+            if (walk == ["system", "volumes", "data"] or walk == [".nofollow"]
+                    or (len(walk) == 2 and walk[0] in ("volumes", ".resolve"))
                     or (len(walk) == 3 and walk[0] == ".vol")):
                 walk.clear()
         elif name in ("root", "cwd") and walk[0] == "proc" and len(walk) >= 3:
