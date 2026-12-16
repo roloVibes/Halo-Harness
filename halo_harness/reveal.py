@@ -11,7 +11,8 @@ short child (subprocess_safe), ended with Halo; the bus itself starts the file m
 
 A path may be full, or short: a path from a folder (`src/app.py`) or a file name (`README.md`). A short one is looked
 for in ONE folder the caller names (`base`: the session's starting folder), never searched for, never with `..`, a
-drive, a `~` or a leading slash.
+drive, a `~` or a leading slash. A full path written with a space and no quotes (Studio cuts it at the space) is
+taken as far as the longest one that is there (`longest`: only looks, at most 16).
 
 Nothing is ever run AS a program here: a file is selected, a folder is opened. The path travels as ONE argument, never
 through a shell. A path is text a model may have written: only a path of something that exists on this machine is
@@ -105,9 +106,56 @@ def target_in(text, base) -> Optional[Path]:
         return None
 
 
-def _looks_full(text) -> bool:
+def looks_full(text) -> bool:
+    """Whether `text` is no short name: empty, a network text, a leading `/`, `\\` or `~`, or a drive (`C:\\`, `C:/`).
+    Text only: nothing on disk is asked."""
     t = _clean(text)
     return not t or _network(t) or t[0] in "/\\~" or re.match(r"[A-Za-z]:[\\/]", t) is not None
+
+
+_looks_full = looks_full  # the name reveal() has used since 3.6.0.39's first half
+
+MAX_LONGEST = 400  # a full path with a space (Studio, X8): no candidate longer than this
+MAX_PIECES = 8  # the path and at most 7 words after it (the terminal's tui/path_click.py _MAX_PIECES)
+MAX_LOOKS = 16  # at most this many `target` looks for one longest()
+_TRAILING = ".,;:!?)]}>'\"`"  # what ends a sentence, never a path's (the terminal's _TRAILING)
+_WORD = re.compile(r"[^ \t]+")
+
+
+def longest(path, more) -> "tuple[str, int]":
+    """The longest full path that is there among `path + more[:k]`, where `more` is the text that follows `path` on
+    its line (Studio cuts an unquoted full path at its first space or tab; this finds how far it goes, as the terminal
+    does). k ends a word of `more` (a word = no space, no tab), for its first MAX_PIECES - 1 words, at most MAX_LONGEST
+    characters in all; each also with the sentence's marks taken off its end (tried first: Windows says "there" for
+    `a.txt.` too). Longest first; the first that `target` finds wins: (that text, how many characters of `more` it
+    took). None there: (path, 0). Each candidate goes to `target` as it is (its rules hold: never a network path, a
+    NUL, CR or LF, or a relative text), and a network `path` is refused before any look. At most MAX_LOOKS looks; a
+    look that fails on the disk is a no. Only looks: nothing is shown, opened or started here."""
+    path, more = str(path or ""), str(more or "")
+    head = _clean(path)
+    if not head or not more or _network(head) or any(ch in path + more for ch in "\x00\r\n"):
+        return path, 0
+    ends = [m.end() for m in _WORD.finditer(more)][:MAX_PIECES - 1]
+    seen: set = set()
+    looks = 0
+    for k in reversed(ends):
+        raw = more[:k]
+        for tail in (raw.rstrip(_TRAILING).rstrip(" \t"), raw):
+            if not tail.strip() or tail in seen or len(path) + len(tail) > MAX_LONGEST:
+                continue
+            seen.add(tail)
+            cand = path + tail
+            if _network(_clean(cand)):
+                continue
+            if looks >= MAX_LOOKS:
+                return path, 0
+            looks += 1
+            try:
+                if target(cand) is not None:
+                    return cand, len(tail)
+            except (OSError, ValueError):
+                continue
+    return path, 0
 
 
 def _program(platform: str) -> Optional[str]:
