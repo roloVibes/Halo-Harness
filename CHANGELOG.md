@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.39] - unreleased
+## [3.6.0.39] - 2026-12-17
 
 A click on a file named in the chat opens the folder that holds it, with the file picked out: now for a file written
 the short way (`report.md`, `src/app.py:12`) as well as for a full path, in the terminal and in Studio's Session view.
