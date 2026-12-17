@@ -306,6 +306,11 @@ def test_resting_on_a_file_says_it_can_be_clicked(ctx: Ctx):
     async def rest(app, pilot, cell):
         await pilot.hover(offset=cell)
         await pilot.pause(0.7)
+        # a slow machine fires the rest timer late: wait until it has fired, or the next step meets it (on the hosted
+        # Windows runner the timer of the rest over SSH fired at the first of the 20 moves and looked)
+        end = time.monotonic() + 10
+        while getattr(app, "_path_rest_timer", None) is not None and time.monotonic() < end:
+            await pilot.pause(0.05)
         await app.workers.wait_for_complete()
         await pilot.pause(0.05)
 
