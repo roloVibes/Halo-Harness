@@ -709,12 +709,19 @@ def test_a_helper_past_its_time_limit_is_stopped_at_its_next_step_resumed_once_t
             steps(h, b)
         SCENARIOS["agent-slow"] = slow_model
         session = _make_session(fh, scenario="agent-slow", mock=mock)
-        before = {t.ident for t in threading.enumerate()}
+        # 3.6.0.39: the threads THIS run started, compared as objects (an ident is used again). A thread that was there
+        # before and ends meanwhile is no leftover: the agent registry's 1 s flush timers of the fan-out test two
+        # before end a few tens of ms before this test starts, and on the macOS runner they ended inside it; a set of
+        # idents that had to EQUAL the first one never could again, and the test waited out its 30 s.
+        before = set(threading.enumerate())
+
+        def left():
+            return [t for t in threading.enumerate() if t not in before]
         _run_agent_dispatch(session, "call_bg", "general-purpose", "work", extra_input={"run_in_background": True})
         deadline = time.monotonic() + 30.0
         while time.monotonic() < deadline and not session._pending_agent_notices:
             time.sleep(0.05)
-        while time.monotonic() < deadline and {t.ident for t in threading.enumerate()} != before:
+        while time.monotonic() < deadline and left():
             time.sleep(0.05)
         notice = (session._pending_agent_notices or [""])[0]
         ctx.check(f"the stop line first inside the tag, got {notice!r}",
@@ -731,7 +738,8 @@ def test_a_helper_past_its_time_limit_is_stopped_at_its_next_step_resumed_once_t
         ctx.check(f"resumed once with Halo's sentence, got {users!r}",
                   "Halo: your run ended (its time limit of 1 minute ran out). Continue the task and hand back your "
                   "result." in users and "never reached" not in notice)
-        ctx.check("no thread is left (the watcher was joined)", {t.ident for t in threading.enumerate()} == before)
+        rest = left()
+        ctx.check(f"no thread of this run is left (the watcher was joined), got {[t.name for t in rest]!r}", not rest)
         from halo_harness.agent.helper_retry import retried_line
         ctx.check("a retry that finished after the time ran out: the first run's limit",
                   retried_line(("time", None), None, 60)
