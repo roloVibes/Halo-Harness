@@ -274,11 +274,11 @@
   },
   {
    "os": "both",
-   "text": "https://example.com/a/b.py a@b.com foo.bar() /help Makefile src/Makefile",
+   "text": "https://example.com/a/b.py a@example.com foo.bar() /help Makefile src/Makefile",
    "parts": [],
    "never": [
     "https://example.com/a/b.py",
-    "a@b.com",
+    "a@example.com",
     "foo.bar()",
     "/help",
     "Makefile",
