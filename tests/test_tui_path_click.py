@@ -193,7 +193,7 @@ def test_a_click_on_a_short_name_shows_it_from_the_sessions_folder(ctx: Ctx):
 def test_a_word_that_is_no_file_asks_nothing_and_says_nothing(ctx: Ctx):
     proj = _project()
     words = ["e.g.", "i.e.", "node.js", "www.example.com", "React.memo", "v9.9.9", "1.5x", "and/or", "TCP/IP", "10:30",
-             "https://example.com/a/b.py", "a@b.com", "foo.bar()", "/help", "Makefile", "gone.md", "../x/y.md"]
+             "https://example.com/a/b.py", "a@example.com", "foo.bar()", "/help", "Makefile", "gone.md", "../x/y.md"]
 
     async def body():
         with _Env():
