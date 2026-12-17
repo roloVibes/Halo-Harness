@@ -2840,8 +2840,9 @@ def test_path_click_judges_the_doors_stand_ins_and_the_status_line(ctx: Ctx):
     base = Path(tempfile.mkdtemp(prefix="rc-click-"))
     want = base / "a folder" / "note one.txt"
     uri = K.item_uri(want)
-    ctx.check(f"the address is the file's, its space encoded, got {uri!r}",
-              uri.startswith("file://") and uri.endswith("/a%20folder/note%20one.txt") and " " not in uri)
+    if os.name != "nt":  # the bus door, and with it this address, is Linux's (a Windows path has a drive and `\`)
+        ctx.check(f"the address is the file's, its space encoded, got {uri!r}",
+                  uri.startswith("file://") and uri.endswith("/a%20folder/note%20one.txt") and " " not in uri)
     bus = "unix:path=/x/no-bus"
     good = {"bus": bus, "args": ["call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path",
                                  "/org/freedesktop/FileManager1", "--method", K.SHOW_ITEMS, f"['{uri}']", ""]}
