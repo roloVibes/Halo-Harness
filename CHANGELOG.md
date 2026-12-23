@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.40] - unreleased
+## [3.6.0.40] - 2026-12-23
 
 Studio marks a workflow run by how it ended. A run that ran to its end without a success, and a run you stopped,
 got the mark of a failed run (a red ✕, a red edge) on the Feed, on Live and on the Map, beside words that said how

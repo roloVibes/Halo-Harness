@@ -1,5 +1,89 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.40] - 2026-12-23
+
+Studio marks a workflow run by how it ended. A run that ran to its end without a success, and a run you stopped,
+got the mark of a failed run (a red ✕, a red edge) on the Feed, on Live and on the Map, beside words that said how
+it ended. Now a run that ran to its end without a success gets a faint □, a stopped run the stopped ■, and only a
+run that failed the red ✕. A success is drawn done (✓, green), as before.
+
+The pages now name what real runs showed. Of what consent for commands never lifts, real runs on 3.6.0.39 refused
+the commands a deny rule matches, a command writing where an ask rule for changes points, the commands of an agent
+not named beside one that was, and every command of a later run without consent. The pages had said these were
+tested on stand-ins only. Two more limits are corrected the same way (Docs, below).
+
+Going back: `halo update --to v3.6.0.39` goes back from this version. This version adds two fields to the agent
+rows it writes: a workflow step's agent row names its step (`crew.step_name`), and a run's own row keeps the time
+it ended (`ended`, as a helper's row does). After going back a run is marked by its row again (the red ✕).
+
+### Fixed
+
+- **A run that ran to its end is no longer marked as failed.** A workflow run's own row is `failed` for every end
+  that is not a success, and Studio took the run's mark from that row: on Session's Feed, Prompt and Live, the
+  Feed in Agents → 4 · Live, the Steer box's line, the Map's boxes, blocks, helpers and groups, the Cost panel,
+  the Agent panel's pill and its motion, and the Activity panel's timeline. The mark now follows how the run
+  ended: done (✓, green) for a success, a faint □ for a run that ran to its end without one, the stopped ■ for a
+  run stopped by you or at a cap, and the red ✕ only for a run that failed. On Auto a group counts a run that ran
+  to its end without a success as `not a success`, now in the calm colour, a stopped run as `stopped` and a run
+  that failed as `failed`; before, every run that was not a success counted as `not a success`, in red. The words
+  beside the mark were already right (3.6.0.33), except on the pinned stream's line, which said the row's word
+  `failed`; it says how the run ended now.
+- **A step's row names the step's own agent.** A step whose check another agent answers was drawn with the
+  checking agent and its model ("2 Fix it · tester" for the coder's step). It now names the agent that ran the
+  step, with that agent's model; the step's state still follows every agent of it.
+- **Agents → 4 · Live names a run's steps and its time.** Where the page had not seen the run's start it drew the
+  steps without names ("step 1", "step 2"), and the run's group's time as "0 s". Each step's agent row now names
+  its step, and the run's own row keeps the time it ended.
+- **A helper stopped before its answer says it was stopped.** A step stopped with Ctrl+C before its agent wrote a
+  final answer handed back "(the sub-agent finished without producing a final text answer)". It now hands back
+  "(the sub-agent was stopped before it handed back a final text answer)".
+- **A second Ctrl+C at the very end of `halo workflows run` ends it with 1.** On Linux and macOS a second press that
+  landed in the process's last instant, after Halo's closing procedure had run, ended the process by the signal
+  itself, which a shell reads as 130; a test caught it on hosted Linux and macOS machines. It now ends with 1, as
+  `docs/COMMANDS-workflows.md` says. Windows takes the key through its console handler and was not affected.
+- **A hand-out's row in Studio says its end when `halo_job` does.** At a job's end Halo set what `halo_job` says
+  first and wrote the worker's row in Studio last, after the end's file work, so for that long a client could
+  read "done" from `halo_job` and "running" from Studio's row; a test caught it on a hosted Windows machine. The
+  row now takes the end first.
+- **Studio's Stop stops a running workflow run.** A Stop on a run's own row (asked first: "Stop bug-fix at its
+  next step?") was written on the row, and main's lane said the run was stopped, but the run read only the
+  session's stop and went on to its end. It now ends `stopped by you` before its next step or round; the call
+  running then ends as it would. Shown with stand-ins (a test), not in a real run.
+
+### Docs
+
+- Of what consent never lifts, `docs/KNOWN-LIMITS.md` and `docs/STUDIO-workflows.md` named one case run for real
+  (an Edit in a home at `default`). Real runs on 3.6.0.39 showed four more: the commands a deny rule matches, a
+  command that writes where an ask rule for changes points (its refusal names the mode's ask, not the rule), the
+  commands of an agent not named beside one that was, and every command of a later run without consent. The pages
+  now name what real runs showed.
+- `docs/KNOWN-LIMITS.md` said no real run had recorded the exit codes of `halo workflows run`. Ten real runs on
+  3.6.0.39 recorded 0, 1 and 2; 3 was not recorded there (real runs on 3.6.0.33 and 3.6.0.34 had recorded it).
+- `docs/KNOWN-LIMITS.md` said no real failed page open had been checked for Studio's launch token in its error
+  line. One was, on 3.6.0.39: the line left the rest of the address out, and the token was not found in that
+  run's saved output.
+- [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has the four entries. The released notes are not changed: each said
+  what was so on its own release.
+- `docs/STUDIO-workflows.md`, `docs/STUDIO-sections.md` and `docs/STUDIO-groups.md` say how a run's end is
+  marked.
+
+### Known limits
+
+- The Workflow tool's line in main's lane keeps its ✕ for every run that was not a success: the tool's result is
+  an error for main then, as before.
+- A stopped run keeps, in the Agent panel's pill and on the Activity panel's timeline, the colour a stopped helper
+  has there: the colour of a fault.
+- A run's own row keeps the state `failed` for every end that is not a success, and what reads that state is as
+  before: such a run is kept on view until you dismiss it, and offers Dismiss, as a failed agent is.
+- A run whose row was written before 3.6.0.33 has no end words and keeps the mark of its row.
+- A page opened in the middle of a run names the steps that have started; the next ones are named as they start.
+  Rows written by 3.6.0.39 or an earlier version name no step, and a run's own row there keeps no end time.
+- A helper that ends without a final answer at the moment its run is stopped hands back the stopped words.
+- On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored for the rest of
+  the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
+  known).
+- The marks were checked with stand-ins (in node, and in headless Chrome on Linux), not in a real run.
+
 ## [3.6.0.39] - 2026-12-17
 
 A click on a file named in the chat opens the folder that holds it, with the file picked out: now for a file written
@@ -1334,63 +1418,3 @@ From a finished plan to a workflow: Plan a project now makes the workflow that b
 
 - No run of a made workflow on a real model (the checks use the stand-in provider); no planner turn on a real
   LOCAL model (the build machine's Ollama was not running). The page was driven in headless Chrome on Linux only.
-
-## [3.6.0.28] - 2026-11-28
-
-Plan a project: Studio asks you about a project a few questions at a time and writes the plan beside the talk.
-
-### Added
-
-- **Plan a project** (Studio, Agents -> 2 · Workflows, the button at the top of the list). Say what you want to
-  build; the planner asks in rounds of 3 to 5 questions, grouped by topic: the goal and who it is for, scope and
-  what is out, constraints and data, interfaces and the quality bar, risks and what done means. Each question
-  comes with 2 to 4 answers, the recommended one first, and one line on why the answer matters. Answer with a
-  click or a key, in your own words, or with "You decide" (the recommended answer is kept as an assumption).
-  "Enough" ends the interview at any round: the plan is finished from what is known, and what was not answered
-  is listed as open. The same question is never asked twice, whatever the model repeats.
-- **The plan builds beside the talk**: the goal and who it is for, principles, what is in and out of scope, each
-  decision with the answers that were offered and why it mattered, small tasks each with its files and how it
-  is checked, risks, open questions, assumptions, and what done means. A placeholder ("TBD", "to be decided",
-  an empty check) is never taken as content: the plan's own "What the plan still lacks" list names it. The plan
-  does not only grow: the model takes a line or a task out again when your answer settled it or it says it
-  better, one line at a time; a question you left unanswered stays in the open list whatever the model sends.
-- **You see what it costs before anything runs.** The planner has no default model: until you pick one from
-  your models (the pick saves itself as `studio.planner.model`) nothing is called. Before the first question
-  the page says the model, what this plan has spent, roughly what the next round costs ("free (local)" for a
-  local model; "unknown", never $0, when Halo knows no price), the cap, the depth and where the files go.
-  `studio.planner.cap_usd` (default 1.00) is what ONE plan may spend: at the cap nothing more is called and
-  one line says so. The builder box and its day cap are untouched. Once a plan is open those facts are one
-  line (the model, what the plan has spent, the next call's cost; a finished plan names no next call) so the
-  questions are what the page shows; a click on the line shows every fact again. A plan keeps the model it was
-  started with. An `ol:` model on a host entry that carries a key (an account somewhere, not your machine) is
-  not called local or free: its calls count toward the cap.
-- **Depth**: quick (one round), standard (about five), deep (about eight).
-- **A local model is asked the way your session asks it.** Every call of a plan carries the window your own
-  session asks for that model, so the model is not loaded a second time at another window. Before you start,
-  the page says whether the model is loaded now and at which window, or that the first question loads it, or
-  that another model is loaded and may be unloaded. When the model's window holds fewer rounds than the depth,
-  the page says how many before the first call; a record that no longer fits is never sent cut.
-- **Where it is written.** `<project>/.halo/plans/<name>/plan.yaml` and a `plan.md` made from it. The first
-  time, a `.halo/plans/.gitignore` keeps plans out of git: delete that file to keep them in git. The talk (the
-  rounds as asked and answered) is kept in Halo's home; the plan's files hold your goal, each question you
-  answered and what you chose or typed. In your home folder, or in a folder you have not trusted, nothing is
-  written into the folder: the plan goes under Halo's home and the page says where.
-- **Stop, close, come back.** A round's call has a Stop (one that comes before the call was sent sends and
-  charges nothing); closing Studio ends the wait; the same plan is there
-  at the same question when you open it again, your answers kept ("Ask again" sends them once more). A reply
-  that is cut off, put in a code block, wrapped in other words or sent twice is read and mended, or refused
-  whole: the plan stays as it was and one line says what happened.
-- `docs/PLANNER.md`, and a `plan` step in the real-use check (Studio killed during a planner call and started
-  again: the same question, the files there, nothing left running).
-
-### Not in this release
-
-- The planner has not read your project (the page says so: it asks). A review of the plan, an orchestration
-  proposed from it and Run from a plan are the next rounds. What an ordinary session's model is sent does not
-  change, and nothing of this opens by itself.
-
-### Not verified in the making
-
-- No planner turn on a real LOCAL model (the build machine's Ollama was not running). Two short interviews on a
-  real cloud model were run by hand (three calls each): the replies read as rounds and the plan filled. The
-  page was driven in headless Chrome on Linux only; a browser on Windows or macOS was not.
