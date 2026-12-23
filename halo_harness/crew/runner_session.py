@@ -68,9 +68,24 @@ class SessionBackend:
     def stopped(self) -> bool:
         """A person's stop: the session's `abort` is set. 3.6.0.33 R-M1: not when THIS backend's cap watcher set it (it
         cuts the call through the same `abort`, which every foreground child shares): the run then ends by the cap's
-        own path. A stop already set when the watcher looked is a person's stop (the watcher leaves it alone)."""
+        own path. A stop already set when the watcher looked is a person's stop (the watcher leaves it alone).
+        3.6.0.40: or a stop on the run's own row: Studio's Stop for the run ("at its next step": agents/<id>/command
+        stop writes it on the row), or Studio closing. The runner read only the session's stop, so the run went on to
+        its end while main's lane said it was stopped. The calls running then end as they would (the row's stop never
+        cuts them); the runner reads it between its calls, as it reads the session's."""
         ab = getattr(self.parent, "abort", None)
-        return bool(ab is not None and getattr(ab, "is_set", lambda: False)()) and not self._capped
+        if bool(ab is not None and getattr(ab, "is_set", lambda: False)()) and not self._capped:
+            return True
+        return self._stopped_on_row()
+
+    def _stopped_on_row(self) -> bool:
+        if not self.node:
+            return False  # a door with no row of its own (the Workflow tool's, a try): the session's stop only
+        try:
+            from halo_harness.agent.agent_registry import tree_for
+            return tree_for(self.parent).controls.stop_record(self.node) is not None
+        except Exception:
+            return False
 
     def _runtime_for(self, raw: dict):
         """The session's runtime with this agent's crew spec under its name (the workflow's agent, as its file says)."""

@@ -53,6 +53,10 @@ it ended (`ended`, as a helper's row does). After going back a run is marked by 
   first and wrote the worker's row in Studio last, after the end's file work, so for that long a client could
   read "done" from `halo_job` and "running" from Studio's row; a test caught it on a hosted Windows machine. The
   row now takes the end first.
+- **Studio's Stop stops a running workflow run.** A Stop on a run's own row (asked first: "Stop bug-fix at its
+  next step?") was written on the row, and main's lane said the run was stopped, but the run read only the
+  session's stop and went on to its end. It now ends `stopped by you` before its next step or round; the call
+  running then ends as it would. Shown with stand-ins (a test), not in a real run.
 
 ### Docs
 

@@ -121,7 +121,9 @@ for main whenever a run is not a success. On Auto a group counts a run that ran 
 `not a success`, in the calm colour; a stopped run counts as `stopped`, and a run that failed as `failed`.
 
 - **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
-  end is never a success by itself.
+  end is never a success by itself. Studio's Stop on a running run's row asks first ("Stop bug-fix at its next
+  step?"), then ends the run `stopped by you` before its next step or round; the call running then ends as it would
+  (3.6.0.40: before, the run went on to its end).
 - **the task**, per step and for the run: `met` (its check said yes), `not met` (its last answer was a no), `not
   known` (the check was never answered, its answer was neither a yes nor a no, the step never reached it, or its check
   could not run: see below), `no check` (the step has none; a skipped step too). The run: not met when any step is;

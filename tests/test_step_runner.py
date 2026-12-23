@@ -1111,6 +1111,62 @@ def test_studios_hold_is_the_runs_row_waiting_for_resume_or_a_stop(ctx: Ctx):
 
 
 @test
+def test_a_stop_on_a_running_runs_row_stops_it_at_its_next_step(ctx: Ctx):
+    """3.6.0.40: Studio's Stop for a running workflow run ("Stop bug-fix at its next step?", in the Feed, Live and the
+    Map's drawer) sends the run's own row a stop (agents/<id>/command stop -> the tree's controls.stop). The stop was
+    written on the row, and main's lane said the run was stopped, but the step runner read only the session's stop:
+    the run went on to its end. The runner now reads the row's stop (and Studio closing) between its calls as it reads
+    the session's: the run ends as stopped by you, with no further step. The calls then running end as they would (the
+    row's stop never cuts them). Red on 3.6.0.39: backend.stopped() stayed false and step 2 ran."""
+    from types import SimpleNamespace
+    from halo_harness.agent.agent_registry import tree_for
+    from halo_harness.crew import runner_hold as H, runner_session
+    from halo_harness.workflows import receipts
+    for how in ("a stop on the run's row", "Studio closing"):
+        session = SimpleNamespace(abort=threading.Event(), session_id=f"s-row-stop-{how[:6]}")
+        key = receipts.node(session, "ship-a-fix", "steps", state="running", does="x")
+        tree = tree_for(session)
+        backend = runner_session.SessionBackend(SimpleNamespace(parent=session, agents={}), "t", "ship-a-fix", node=key,
+                                                ask=H.ROW)
+        ctx.check(f"{how}: a run under way is not stopped, got {backend.stopped()}", backend.stopped() is False)
+        if how == "Studio closing":
+            tree.controls.begin_shutdown("Studio is stopping", "Studio")
+        else:
+            tree.controls.stop(key, "stopped from Studio", "Studio")
+        ctx.check(f"{how}: the runner reads it as a stop, got {backend.stopped()}", backend.stopped() is True)
+        ctx.check(f"{how}: the session's own stop is not set by it (the calls running are not cut), got "
+                  f"{session.abort.is_set()}", session.abort.is_set() is False)
+    other = SimpleNamespace(abort=threading.Event(), session_id="s-row-stop-other")
+    mine = receipts.node(other, "ship-a-fix", "steps", state="running", does="x")
+    theirs = receipts.node(other, "idea-check", "steps", state="running", does="y")
+    tree_for(other).controls.stop(theirs, "stopped from Studio", "Studio")
+    b2 = runner_session.SessionBackend(SimpleNamespace(parent=other, agents={}), "t", "ship-a-fix", node=mine)
+    ctx.check(f"a stop on another run's row leaves this run going, got {b2.stopped()}", b2.stopped() is False)
+    bare = runner_session.SessionBackend(SimpleNamespace(parent=SimpleNamespace(abort=threading.Event()), agents={}), "t", "x")
+    ctx.check(f"a run with no row of its own (another door): only the session's stop, got {bare.stopped()}",
+              bare.stopped() is False)
+    # the runner itself: a row stop pressed while step 1's call runs ends the run there, as stopped by you
+    from halo_harness.crew import runner
+    session = SimpleNamespace(abort=threading.Event(), session_id="s-row-stop-run")
+    key = receipts.node(session, "ship-a-fix", "steps", state="running", does="x")
+    tree = tree_for(session)
+    backend = runner_session.SessionBackend(SimpleNamespace(parent=session, agents={}), "t", "ship-a-fix", node=key)
+    backend.session_left = lambda: None
+    calls: list = []
+
+    def agent(raw, prompt, *, step, limit_usd=None):
+        calls.append((str(raw.get("name")), step))
+        if step == 1:
+            tree.controls.stop(key, "stopped from Studio", "Studio")  # pressed while step 1's call runs
+        return runner.Call(text="implementer changed basket.py", cost_usd=0.0)
+
+    backend.agent = agent
+    res = runner.run(_two_steps(), "fix the discount", resolve=AGENTS.get, backend=backend)
+    ctx.check(f"the run ends after step 1, stopped by you, step 2 never asked, got {res.state} {res.line!r} {calls}",
+              res.state == "stopped" and res.line == "stopped by you during step 1" and [s for _n, s in calls] == [1])
+
+
+@test
 def test_a_runs_node_keeps_its_end_time(ctx: Ctx):
     """3.6.0.40: a workflow run's own node (the row Live and Agents draw for the run) keeps the time it ended (`ended`),
     as a helper's row does, so a page that did not see the run end still knows how long it ran. Red on 3.6.0.39: the
