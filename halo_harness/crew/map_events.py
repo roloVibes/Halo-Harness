@@ -19,7 +19,7 @@ record keeps the very same events:
                each workflow it wrote);
                ready, later and p3 on Auto (crew/ready_now.py)
 
-A spawned agent's row carries `crew: {map, box, line?, agent, saved, workflow?, step?, made_up?}` (agent/
+A spawned agent's row carries `crew: {map, box, line?, agent, saved, workflow?, step?, step_name?, made_up?}` (agent/
 agent_registry.py FIELDS; 3.6.0.2 R13): the box it runs for (a workflow's step: its caller's box, the workflow and the
 step), the agent it runs and whether that is a saved agent; `made_up` only for `general-purpose` or a name no spec
 knows. Every frame goes to the TOP session's feed and log, and none once the session is closed (`close`, called by
@@ -157,9 +157,10 @@ def _when(w) -> str:
 
 
 def tag(runtime, child, mc, box: str, *, line: str = "", made_up: bool = False, agent: str = "", saved=None,
-        workflow: str = "", step=None) -> str:
+        workflow: str = "", step=None, step_name: str = "") -> str:
     """The child's row says the box it runs for (a made-up helper: the box that started it), the agent it runs and
-    whether that is a saved agent, a workflow's step its workflow and step (R13). Its agent id."""
+    whether that is a saved agent, a workflow's step its workflow, its step and (3.6.0.40) the step's name (R13). Its
+    agent id."""
     aid = str(getattr(child, "agent_id", "") or "")
     if not aid:
         return ""
@@ -174,6 +175,8 @@ def tag(runtime, child, mc, box: str, *, line: str = "", made_up: bool = False, 
         crew["workflow"] = workflow
     if step is not None:
         crew["step"] = step
+    if step_name:
+        crew["step_name"] = str(step_name)  # 3.6.0.40: a page that saw no start frame names the step
     if made_up:
         crew["made_up"] = True
     try:

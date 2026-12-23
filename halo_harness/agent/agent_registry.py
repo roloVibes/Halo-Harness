@@ -48,7 +48,8 @@ FIELDS = ("agent_id", "parent", "name", "role", "bio", "lineup", "model", "kind"
           "spawn",  # 3.3.16.3: {step, description, lead} -- the parent's step that started it (agent_hooks.spawn_of)
           "crew",  # 3.6.0.0 R4: {map, box, line?, made_up?} -- the map box it runs for (crew/map_events.py tag)
           "turn", "turn_total",  # 3.6.0.10 M10, main's row only: {n, helpers, tools, ended}, {helpers, tools}
-          "ended",  # 3.6.0.15 F4, a helper row only: time.time() of its end, sent with the end state
+          "ended",  # 3.6.0.15 F4, a helper row: time.time() of its end, sent with the end state; 3.6.0.40: a
+                    # workflow run's node too (workflows/receipts.py node)
           "pause_set",  # 3.6.0.15 F3: a pause is set on THIS agent (its own key in controls.pauses) until a resume
           "plan",  # 3.6.0.23 PV: its last successful TodoWrite list [{content, status, activeForm, n}] (agent_observe.py)
           "plan_count",  # and that whole list's true counts {all, done} (the list itself is capped)

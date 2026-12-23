@@ -56,7 +56,10 @@ const DEFAULT_KEYS: Record<string, Record<string, string>> = {
   plan: { a: "accept", r: "redo", s: "stop", o: "open" },
   approval: { a: "approve", r: "reject", s: "stop", o: "open" },
 };
-export const GLYPH: Record<string, string> = { running: "●", queued: "○", waiting: "◆", paused: "❚❚", done: "✓", failed: "✕", stopped: "■" };
+export const GLYPH: Record<string, string> = { running: "●", queued: "○", waiting: "◆", paused: "❚❚", done: "✓", failed: "✕", stopped: "■",
+  // 3.6.0.40: □ = a workflow run that ran to its end without a success (nowWords.ts markState), in the glyph's calm
+  // base colour (session-live.css .slv-glyph, --faint); ✕ and its red are only for a run, or an agent, that failed
+  ended: "□" };
 
 /** 3.6.0.36: a guest's (Claude Code's, an MCP client's) row offers its steer disabled, with the watch-only line, as the
  *  head's Steer did before it went: such a session takes no steer. */

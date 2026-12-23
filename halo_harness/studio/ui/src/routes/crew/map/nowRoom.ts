@@ -44,7 +44,8 @@ export function wrapRows(text: string, width: number): number {
   return rows;
 }
 const COST_CH = 8; // the cost part of the longest form: "<$0.0001", "$0.0400", "$123.45" all fit eight characters
-const COUNTED = ["running", "queued", "waiting", "done", "stopped", "failed"]; // every raw state countParts counts
+// every raw state countParts counts, except `ended` (3.6.0.40, below)
+const COUNTED = ["running", "queued", "waiting", "done", "stopped", "failed"];
 const standIn = (raws: string[], ended: number): AutoGroup => ({ n: 0, key: "", by: "task", name: "", first: 0,
   members: raws.map((raw, i) => ({ aid: `${i}`, parent: "", who: "", description: "", model: "", state: "idle", raw, cost: 1,
                                     reason: "", made: false, started: 1, ended })) });
@@ -54,7 +55,9 @@ export function countsRows(members: number, width: number): number {
   const k = Math.max(1, members), cost = "$".padEnd(COST_CH, "0");
   // 3.6.0.33 S2: the held rows are NOT raised for "{n} not a success" (a run's ended node that was not a success): the
   // longest form stays the one with "{f} failed", so no group changes its height at any width because of that word. A
-  // line that holds it beside every other part wraps into one more row then (the line wraps, nothing is cut).
+  // line that holds it beside every other part wraps into one more row then (the line wraps, nothing is cut). Since
+  // 3.6.0.40 "{n} not a success" is raw `ended` (a run that ran to its end without a success), and it is still left out
+  // of the longest form.
   const parts = countParts(standIn(COUNTED, 0)).map((p) => p.text);
   const all = [...parts.slice(0, -1).map((t) => t.replace(/^\d+/, String(k))), cost].join(" · ");
   const done = doneLine(standIn(Array(k).fill("done"), 1 + 59 * 60)).replace(/\S*\$\S*/, cost);

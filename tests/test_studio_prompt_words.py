@@ -651,7 +651,9 @@ console.log(JSON.stringify([w.pipMeta({ kind: "tui" }, "idle", 0, "halo"), w.pip
     ctx.check(f"state · cost · name, a space on each side of every dot; got {got}",
               got == ["idle · $0.0000 · halo", "running · not known · claude-code", "done · $0.5000 · a-very-long-har…"])
     pip = (fleet / "Pip.tsx").read_text(encoding="utf-8")
-    ctx.check("the pinned stream prints that line (3.6.0.26 H: with its agent, a worker shows its figure)", "{pipMeta(ref.s, a.state, a.cost_usd, ref.h.name, a)}" in pip)
+    # 3.6.0.40: a workflow run's node says how its run ended ("ran to its end"), never its row's `failed`
+    ctx.check("the pinned stream prints that line (3.6.0.26 H: with its agent, a worker shows its figure; 3.6.0.40: a "
+              "run's node with its end words)", "{pipMeta(ref.s, endHow(a) || a.state, a.cost_usd, ref.h.name, a)}" in pip)
 
 
 if __name__ == "__main__":

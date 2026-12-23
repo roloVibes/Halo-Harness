@@ -545,9 +545,11 @@ def test_a_runs_ended_node_in_a_group_says_the_runs_end_words(ctx: Ctx):
     """3.6.0.33 S1 S2 S3 (brief S): a workflow run that ran to its end and was not a success sits on Auto as a group's
     member (state `failed`, its run's words in `square.end`). Its state line, its hover (G4), the group's hover (G3) and
     the text a click hands the card say the run's end words (nowWords.ts endWords, the one function); the group's counts
-    line counts it as "{n} not a success" (bad), never in "{f} failed"; its NOW follows the run's lifecycle
-    (`square.life`): "ran to its end in {span}", "stopped after {span}", "failed after {span}". A member that is not a
-    run's node keeps every word. Red on bbe5f6e5: the member read "failed" and the counts "1 agent · 1 failed · $0.0045"."""
+    line counts it as "{n} not a success", never in "{f} failed"; its NOW follows the run's lifecycle (`square.life`):
+    "ran to its end in {span}", "stopped after {span}", "failed after {span}". A member that is not a run's node keeps
+    every word. Red on bbe5f6e5: the member read "failed" and the counts "1 agent · 1 failed · $0.0045". 3.6.0.40 (the
+    gate on v3.6.0.39, fault 1): its edge is drawn by how the run ended (`ended`, never failed), "{n} not a success" is
+    in the calm colour, and a run that failed counts in "{f} failed" beside a plain member that failed."""
     rows = [MAIN, _run_node("sq-b", 1, "failed", "done", False, RUN_END_B)]
     mixed = [MAIN, _run_node("sq-b", 1, "failed", "done", False, RUN_END_B, model="kimi-k3"),
              _run_node("sq-a", 2, "done", "done", True, RUN_END_A),
@@ -575,12 +577,13 @@ console.log(JSON.stringify(out));"""
               RUN_END_B + f" · $0.0045 · 1{NB}min" in (got.get("g4") or []) and not any("failed" in x for x in got.get("g4") or []))
     ctx.check(f"S1 the group's hover (G3) says them and never 'failed', got {got.get('g3')}",
               f"bug-fix · {RUN_END_B}" in (got.get("g3") or []) and not any("failed" in x for x in got.get("g3") or []))
-    ctx.check(f"S1 the edge is still drawn by the state (failed), got {got.get('edge')}", got.get("edge") == "failed")
-    ctx.check(f"S2 the counts line: '1 not a success' (bad), no 'failed', got {got.get('counts')!r} {got.get('parts')}",
-              got.get("counts") == "1 agent · 1 not a success · $0.0045"
-              and [p.get("bad", False) for p in got.get("parts") or []] == [False, True, False])
-    ctx.check(f"S2 a success counts done, a failed run and a plain failed member keep 'failed', got {got.get('mixParts')}",
-              got.get("mixParts") == [["4 agents", False], ["1 done", False], ["2 not a success", True], ["1 failed", True],
+    ctx.check(f"3.6.0.40: the edge is drawn by how the run ended, got {got.get('edge')}", got.get("edge") == "ended")
+    ctx.check(f"S2 the counts line: '1 not a success' (calm since 3.6.0.40), no 'failed', got {got.get('counts')!r} "
+              f"{got.get('parts')}", got.get("counts") == "1 agent · 1 not a success · $0.0045"
+              and [p.get("bad", False) for p in got.get("parts") or []] == [False, False, False])
+    ctx.check(f"S2 a success counts done, a run that ran to its end 'not a success' (calm); 3.6.0.40: a run that failed "
+              f"counts 'failed' (bad) beside a plain failed member, got {got.get('mixParts')}",
+              got.get("mixParts") == [["4 agents", False], ["1 done", False], ["1 not a success", False], ["2 failed", True],
                                       ["$0.0135", False]])
     ctx.check(f"S1 each member's state line: model and end words; a run that failed says its own words; a plain member "
               f"its state word, got {got.get('states')}",
@@ -698,6 +701,75 @@ console.log(JSON.stringify(out));"""
               "stateFit(m, text, sk.current, held)" in member and "useRef<Kept>({ rows: stateRows(m.model, text), grown: false })"
               in member and "minHeight: sf.rows * 17" in member and "the member keeps its height but for NOW's one growth."
               not in member and "a run's member" in member and "a run's member" in room)
+
+
+@test
+def test_a_runs_member_is_marked_by_how_its_run_ended(ctx: Ctx):
+    """3.6.0.40 (the gate on v3.6.0.39, fault 1): a workflow run's node is `failed` in its row for every end that is not
+    a success, and its member on Auto took its edge (`state`) and its raw state (`raw`: the counts and the ring) from
+    that row: a red edge, a FAILED ring when it ended and a red "not a success" in its group's counts, for a run that
+    ran to its end and for one stopped by you or at a cap. Both now follow how the run ended (nowWords.ts runMark):
+    `ended` for a run that ran to its end without a success (a calm edge, no ring, "{n} not a success" in the calm
+    colour), `stopped` for a run stopped by you or at a cap (calm, no ring, "{k} stopped"), `failed` only for a run that
+    failed (its edge --bad, FAILED, "{f} failed" in --bad), done for a success. Red on v3.6.0.39: the four runs that
+    were not a success read failed, rang FAILED and counted "4 not a success" in --bad."""
+    stopped = "stopped by you · task: not known · verified: none · not a success"
+    rows = [MAIN, _run_node("sq-b", 1, "failed", "done", False, RUN_END_B),
+            _run_node("sq-s", 2, "failed", "stopped", False, stopped),
+            _run_node("sq-k", 3, "failed", "capped", False, RUN_END_D),
+            _run_node("sq-c", 4, "failed", "failed", False, RUN_END_C),
+            _run_node("sq-a", 5, "done", "done", True, RUN_END_A)]
+    js = """const g = M.og.autoGroups(D.rows, {}).find((x) => x.n === 2);
+const box = (raw) => ({id: "m", kind: "member", raw, top: 10, bottom: 20, left: 10, right: 20});
+const view = {top: 0, bottom: 100, left: 0, right: 100, pointer: null, now: 1e6};
+const ring = (m) => M.rings.ringEvents([box("running")], [box(M.gw.rawOf(m))], view, null, {}).map((r) => r.kind);
+console.log(JSON.stringify({marks: Object.fromEntries(g.members.map((m) => [m.aid, [m.state, m.raw]])),
+  parts: M.gw.countParts(g).map((p) => [p.text, !!p.bad]), rings: Object.fromEntries(g.members.map((m) => [m.aid, ring(m)]))}));"""
+    got = _run(["og", "gw", "rings"], js, {"rows": rows})
+    ctx.check(f"edge and raw: ran to its end ended, stopped by you or at a cap stopped, failed failed, a success done, "
+              f"got {got.get('marks')}", got.get("marks") == {"sq-b": ["ended", "ended"], "sq-s": ["stopped", "stopped"],
+                                                             "sq-k": ["stopped", "stopped"], "sq-c": ["failed", "failed"],
+                                                             "sq-a": ["done", "done"]})
+    ctx.check(f"the counts: '2 stopped' and '1 not a success' calm, only '1 failed' bad, got {got.get('parts')}",
+              got.get("parts") == [["5 agents", False], ["1 done", False], ["2 stopped", False], ["1 not a success", False],
+                                   ["1 failed", True], ["$0.0225", False]])
+    ctx.check(f"the ring when it ends: none for ended or stopped, FAILED only for a run that failed, DONE for a success, "
+              f"got {got.get('rings')}",
+              got.get("rings") == {"sq-b": [], "sq-s": [], "sq-k": [], "sq-c": ["failed"], "sq-a": ["done"]})
+
+
+@test
+def test_a_steps_row_names_the_steps_own_agent(ctx: Ctx):
+    """3.6.0.40 (the gate on v3.6.0.39, Studio's minor faults): a step whose check another agent answers (`repeat.by`:
+    crew/runner.py asks the check after the step's own calls and tags its row with the same step) was drawn with the
+    checking agent and its model ("2 Fix it · tester" for the coder's step), in a workflow's block and in its group on
+    Auto; and a page that heard no start frame (one opened after it) named the step "step 2". A step's row now names the
+    step's own agent (its `agent` frame's, else its first row's) on that agent's model, and a row's `crew.step_name`
+    (crew/map_events.py tag) names a step no frame named; the group's step state is still its newest row's (the check
+    under way). Red on v3.6.0.39: "step 2", and the checking agent "tester" on its own model."""
+    def tag(agent):
+        return {"workflow": "bug-fix", "step": 2, "step_name": "Fix it", "agent": agent, "saved": True}
+
+    def frame(kind, **kw):
+        return {"event": "map_step", "data": {"map": "auto", "box": "workflow:bug-fix", "workflow": "bug-fix", "kind": kind,
+                                              "t": T0, **kw}}
+    run = dict(key="workflow:bug-fix#tu1", n=1, by="workflow")
+    rows = [MAIN, kid("c1", 1, name="coder", model="kimi-k3", state="done", crew=tag("coder"), **run),
+            kid("t1", 2, name="tester", model="glm-5", state="running", crew=tag("tester"), **run)]
+    ev = [frame("start", steps=["Find it", "Fix it"]), frame("agent", n=2, name="coder")]
+    js = """const late = M.ov.blocksOf({boxes: [], lines: []}, D.rows, [], () => "main")["bug-fix"];
+const heard = M.ov.blocksOf({boxes: [], lines: []}, D.rows, D.ev, () => "main")["bug-fix"];
+const g = M.og.autoGroups(D.rows, {"bug-fix": heard}).find((x) => x.workflow === "bug-fix");
+console.log(JSON.stringify({late: late.steps, heard: heard.steps, group: g ? g.steps : null}));"""
+    got = _run(["ov", "og"], js, {"rows": rows, "ev": ev})
+    fix = {"n": 2, "step": "Fix it", "agent": "coder", "model": "kimi-k3", "state": "done"}
+    first = {"n": 1, "step": "Find it", "agent": "", "model": "", "state": "next"}
+    ctx.check(f"a page that heard no frame: the step named by its rows, its own agent on its model, got {got.get('late')}",
+              got.get("late") == [fix])
+    ctx.check(f"with the frames: the start frame's names, the agent frame's agent on its model, got {got.get('heard')}",
+              got.get("heard") == [first, fix])
+    ctx.check(f"the group on Auto: the same agent and model, the state its newest row's (the check under way), got "
+              f"{got.get('group')}", got.get("group") == [first, {**fix, "state": "working"}])
 
 
 @test

@@ -1,9 +1,9 @@
 """tests.test_map_run_tags -- Halo 3.6.0.2 "Session map" R13 and R48: the rows and frames a run on a map says.
 
-1. (R13) every child's `crew` row says `{map, box, line?, agent, saved, workflow?, step?}`; `made_up` only for a
-   `general-purpose` call or a name no spec knows: a Workflow-tool step's child (SessionBackend._child) is tagged with
-   its workflow and step under its caller's box; a saved agent main names with no line on the default map is that saved
-   agent, not a made-up helper;
+1. (R13) every child's `crew` row says `{map, box, line?, agent, saved, workflow?, step?, step_name?}`; `made_up` only
+   for a `general-purpose` call or a name no spec knows: a Workflow-tool step's child (SessionBackend._child) is tagged
+   with its workflow and step (3.6.0.40: and the step's name) under its caller's box; a saved agent main names with no
+   line on the default map is that saved agent, not a made-up helper;
 2. (R48) the Workflow tool's door sends one hand-off from the REAL caller's box to `workflow:{W}` and keys its steps'
    frames to that workflow; a made-up child, or a saved agent with no line on the default map, hands off to
    `made-up:{aid}`; `off` is True only off the default map with no line followed;
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tests.helpers.packs_home import PacksHome  # noqa: E402
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
-from tests.helpers.workflow_fakes import FakeChild, FakeRuntime, run_tool  # noqa: E402
+from tests.helpers.workflow_fakes import FakeRuntime, run_tool  # noqa: E402
 from tests.test_map_chains import call, flow, runtime as map_runtime, spawning  # noqa: E402
 
 test, TESTS = new_registry()
@@ -99,8 +99,10 @@ def test_workflow_tool_step_children_are_tagged(ctx: Ctx):
         ctx.check(f"two steps, coder then reviewer, got {[c['who'] for c in calls]}", [c["who"] for c in calls] == ["coder", "reviewer"])
         for i, c in enumerate(calls, 1):
             crew = row(rt, c["aid"]).get("crew")
-            ctx.check(f"step {i}'s child is the workflow's step under main, a saved agent, got {crew}",
-                      crew == {"map": "auto", "box": "main", "workflow": "review", "step": i, "agent": c["who"], "saved": True})
+            ctx.check(f"step {i}'s child is the workflow's step under main, a saved agent, and (3.6.0.40) its step's "
+                      f"name, got {crew}",
+                      crew == {"map": "auto", "box": "main", "workflow": "review", "step": i,
+                               "step_name": REVIEW["steps"][i - 1]["name"], "agent": c["who"], "saved": True})
         ctx.check("the step rows keep their workflow receipt mark (square)",
                   all((row(rt, c["aid"]).get("square") or {}).get("name") == "review" for c in calls))
 

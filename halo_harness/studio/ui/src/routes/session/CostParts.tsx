@@ -7,7 +7,7 @@
 // "calls", never "turns" (the panel's TURNS are the session's user turns).
 import { cost, short } from "../orchestra/format";
 import type { AgentRow } from "../fleet/types";
-import { endWords } from "../crew/live/nowWords";
+import { endWords, markState } from "../crew/live/nowWords";
 import type { Sample } from "./spend";
 
 /** 12, 4.3k, 1.2M. */
@@ -82,8 +82,9 @@ export function ShareBar({ rows }: { rows: Share[] }) {
 
 export function AgentLine({ r }: { r: Share }) {
   const { a } = r;
+  // 3.6.0.40: the row's colour follows how a run's ended node's run ended (markState), never its row's `failed`
   return (
-    <div className="sco-row" data-state={a.state || "none"} data-testid="session-cost-agent" data-key={r.key}>
+    <div className="sco-row" data-state={markState(a) || "none"} data-testid="session-cost-agent" data-key={r.key}>
       <span className="sco-swatch" data-hc={r.hc} aria-hidden="true" />
       <span className="sco-row-name">{short(a.name || a.role || a.agent_id, 22)}</span>
       {/* 3.6.0.33 O2: a workflow run's node says success or not, its whole end words on hover; never "failed" for one that ran to its end */}

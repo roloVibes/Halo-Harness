@@ -1,6 +1,6 @@
 // The words of Auto's groups (3.6.0.5 B9 B11 B13 B30, section 3 (b)), letter for letter, one function per line: a group's
-// counts line (zero parts left out, "{f} failed" and 3.6.0.33's "{n} not a success" their own parts so the page draws
-// them in --bad) and its all-done form, a
+// counts line (zero parts left out, "{f} failed" its own part so the page draws it in --bad; 3.6.0.33's "{n} not a
+// success", a run that ran to its end without a success, its own part, calm since 3.6.0.40) and its all-done form, a
 // member's two lines (and a child of a child's third), "+{n} more", the hovers G3 (a group's head), G4 (a member) and G5
 // (main on Auto). Pure: no React, no DOM, no store, no clock of its own (tests/test_map_groups.py runs it in node).
 // STATE_WORDS lives here (LitBits.tsx re-exports it) so the words of a box's state are written once.
@@ -14,7 +14,9 @@ import { clock } from "./truthWords";
 // 3.6.0.15 F5: every amount a group's words write is the box heads' own formatter (one drawing, one form of an amount)
 import { cost as money } from "../../orchestra/format";
 
-export const STATE_WORDS: Record<BoxState, string> = { working: "working", waiting: "waiting on you", done: "done", failed: "failed", idle: "not used yet" };
+export const STATE_WORDS: Record<BoxState, string> = {
+  working: "working", waiting: "waiting on you", done: "done", failed: "failed", idle: "not used yet",
+  ended: "ran to its end", stopped: "stopped" }; // 3.6.0.40: a run's ended node's marks (overlay.ts BoxState)
 
 export const SHOWN_MEMBERS = 8; // B11: up to 8 members shown, then "+{n} more"
 export const NAMES_SHOWN = 12; // G5: twelve names, then "and {n} more"
@@ -31,26 +33,27 @@ const agents = (k: number): string => `${k} ${k === 1 ? "agent" : "agents"}`;
 const cost = (g: AutoGroup): number => g.members.reduce((s, m) => s + (Number(m.cost) || 0), 0);
 /** 3.6.0.13 L4 with R1: a member's raw state (the row's), from its box state when a stand-in has none. */
 export const rawOf = (m: Member): string =>
-  m.raw || ({ working: "running", waiting: "waiting", done: "done", failed: "failed" } as Record<string, string>)[m.state] || "";
+  m.raw || ({ working: "running", waiting: "waiting", done: "done", failed: "failed", ended: "ended",
+    stopped: "stopped" } as Record<string, string>)[m.state] || "";
 const allDone = (g: AutoGroup): boolean => g.members.length > 0 && g.members.every((m) => rawOf(m) === "done");
 
 export type CountPart = { text: string; bad?: boolean; warn?: boolean };
-/** 3.6.0.33 S2: a member that is a workflow run's ended node whose run was not a success. */
-const notASuccess = (m: Member): boolean => !!m.end && !m.success;
 /** The counts line's parts, in order, from each member's RAW state (3.6.0.13 L4, R1): agents, working (running, paused),
- *  queued, waiting on you (`warn`), done, stopped, (3.6.0.33 S2) not a success (`bad`: a run's ended node whose run was not
- *  a success, counted in no other part), failed (`bad`), cost; a part that is zero is left out. */
+ *  queued, waiting on you (`warn`), done, stopped, (3.6.0.33 S2) not a success, failed (`bad`), cost; a part that is
+ *  zero is left out. 3.6.0.40: a run's ended node's raw state is its mark (overlayGroups.ts, nowWords.ts runMark):
+ *  "{n} not a success" counts raw `ended` (a run that ran to its end without a success) and is calm, like its member's
+ *  edge; a run stopped by you or at a cap counts in "{k} stopped", only a run that failed in "{f} failed" (`bad`). */
 export function countParts(g: AutoGroup): CountPart[] {
-  const n = (...raw: string[]) => g.members.filter((m) => !notASuccess(m) && raw.includes(rawOf(m))).length;
+  const n = (...raw: string[]) => g.members.filter((m) => raw.includes(rawOf(m))).length;
   const out: CountPart[] = [{ text: agents(g.members.length) }];
-  const [w, q, v, d, k, f, c] = [n("running", "paused"), n("queued"), n("waiting"), n("done"), n("stopped"), n("failed"), cost(g)];
-  const x = g.members.filter(notASuccess).length;
+  const [w, q, v, d, k, x, f, c] = [n("running", "paused"), n("queued"), n("waiting"), n("done"), n("stopped"),
+    n("ended"), n("failed"), cost(g)];
   if (w) out.push({ text: `${w} working` });
   if (q) out.push({ text: `${q} queued` });
   if (v) out.push({ text: `${v} waiting on you`, warn: true });
   if (d) out.push({ text: `${d} done` });
   if (k) out.push({ text: `${k} stopped` });
-  if (x) out.push({ text: `${x} not a success`, bad: true });
+  if (x) out.push({ text: `${x} not a success` }); // 3.6.0.40: calm, like its member's edge
   if (f) out.push({ text: `${f} failed`, bad: true });
   if (c > 0) out.push({ text: money(c) });
   return out;

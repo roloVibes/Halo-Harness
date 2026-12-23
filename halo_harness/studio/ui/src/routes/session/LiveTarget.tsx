@@ -7,7 +7,7 @@
 // node, Tab) it says what it was for a few seconds.
 import { useEffect, useRef, useState } from "react";
 import { short } from "../orchestra/format";
-import { nodeWords } from "../crew/live/nowWords";
+import { markState, nodeWords } from "../crew/live/nowWords";
 import { useNow } from "../fleet/store";
 import { useLive, useOpenTool } from "../shared/liveFeed";
 import { hueOf } from "../shared/hues";
@@ -46,7 +46,8 @@ function useCall(t: SteerTo): string {
 
 export function TargetLine({ t, name }: { t: SteerTo; name: string }) {
   const call = useCall(t);
-  const state = String(t.ref?.a.state || "");
+  // 3.6.0.40: a run's ended node's glyph and colour as its run ended (markState), never its row's `failed`
+  const state = t.ref ? markState(t.ref.a) : "";
   const last = useRef({ key: t.key, name });
   const [was, setWas] = useState("");
   useEffect(() => {

@@ -27,7 +27,7 @@ WATCH_S = 0.5
 
 class SessionBackend:
     def __init__(self, runtime, tool_id: str, workflow: str, does: str = "", spawn=None, node: str = "", crew=None,
-                 consent=None, ask=None) -> None:
+                 consent=None, ask=None, steps=()) -> None:
         self.runtime, self.tool_id, self.workflow, self.does = runtime, tool_id or "crew", workflow, does
         self.consent = consent  # R: this run's command consent (crew/run_consent.py), None for every other door
         # P11 (crew/runner_hold.py): how a hold is asked -- runner_hold.ROW (Studio's Run it: the run's own row), a
@@ -36,6 +36,7 @@ class SessionBackend:
         self.parent = getattr(runtime, "parent", None)
         self.node = node
         self.crew = crew  # (the map control, the caller's box) on a map: each step's child is tagged (R13); None: no map
+        self.steps = [str(x or "") for x in steps]  # 3.6.0.40: each step's name by its number, from 1
         self._spawn = spawn
         self._n = 0
         self._lock = threading.Lock()
@@ -105,7 +106,9 @@ class SessionBackend:
             mark_child(self.parent, child, self.workflow, "steps", does=self.does)
             if self.crew is not None:  # R13: the workflow's step under its caller's box, a saved agent
                 from halo_harness.crew.map_events import tag
-                tag(self.runtime, child, self.crew[0], self.crew[1], agent=name, saved=True, workflow=self.workflow, step=step)
+                named = self.steps[step - 1] if 0 < step <= len(self.steps) else ""
+                tag(self.runtime, child, self.crew[0], self.crew[1], agent=name, saved=True, workflow=self.workflow,
+                    step=step, step_name=named)
 
         watch = threading.Thread(target=_watch, args=(box, done, limit_usd, stop), daemon=True, name="crew-watch")
         watch.start()
@@ -191,7 +194,8 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     does = str(wf.get("for") or "")
     key = receipts.node(session, name, "steps", state="running", does=does)
     said = _talk(session, key, name, request)
-    backend = SessionBackend(runtime, tool_id, name, does, spawn=spawn, node=key, crew=crew, consent=consent, ask=ask)
+    backend = SessionBackend(runtime, tool_id, name, does, spawn=spawn, node=key, crew=crew, consent=consent, ask=ask,
+                             steps=[s.get("name") for s in wf.get("steps") or [] if isinstance(s, dict)])
 
     def resolve(agent: str):
         return store.load("agent", agent, cwd=cwd)
@@ -207,7 +211,8 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     _talk(session, key, name, res.text or res.line, back=True, re=said)
     # R: Live's row is green ("done") only for a success. O2: the row's state draws it; its WORDS are the run's end words
     # (the node's `square.end`, also its last text), so the Feed, Live's row and the Map's box never say "failed" for a
-    # run that ran to its end
+    # run that ran to its end. 3.6.0.40: its MARK is not the row state either: Studio marks the node by square.life and
+    # square.success (nowWords.ts markState)
     said_end = run_truth.words(res)
     receipts.node(session, name, "steps", state="done" if res.success else "failed", cost_usd=res.cost_usd, key=key,
                   does=does, end={"end": said_end, "life": res.state, "success": res.success})

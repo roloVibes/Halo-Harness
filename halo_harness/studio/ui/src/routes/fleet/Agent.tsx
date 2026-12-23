@@ -17,7 +17,7 @@ import { pauseSet, pauseWord } from "./pauseFact";
 import { endedAt } from "../crew/map/truth";
 import { AgentExtras, RecentSessions } from "./AgentHistory";
 import { nowText } from "../crew/live/nodeBits";
-import { endHow, endWords } from "../crew/live/nowWords";
+import { badgeOf, endHow, endWords, markState } from "../crew/live/nowWords";
 import { Steer } from "./Steer";
 import { EMPTY, outputOf, thinkingOf, watch, workingOf } from "./streams";
 import { OutputView, ThinkingView, Typed, WorkingView } from "./StreamViews";
@@ -43,7 +43,9 @@ function Head({ r }: { r: AgentRef }) {
         {/* 3.6.0.27 W: the pill, the name and the role keep one line (the pill never clips, the name keeps the room
             left); Watch and the cost go together to the line below when the row is short */}
         <span className="fa-head-lead">
-          <span className="og-badge mono" title={endWords(a) || undefined} data-state={a.state === "running" ? "running" : a.state === "done" ? "finished" : a.state === "failed" || a.state === "stopped" ? "stopped" : a.state === "waiting" || a.state === "paused" ? "interrupted" : "none"}>
+          {/* 3.6.0.40: the pill's colour follows how a run's ended node's run ended (badgeOf(markState)), never its
+              row's `failed`: a run that ran to its end gets the plain pill */}
+          <span className="og-badge mono" title={endWords(a) || undefined} data-state={badgeOf(markState(a))}>
             {/* S5: a run's ended node: how its run ended (the first of its end words), never "failed" for one that ran to its end */}
             {(endHow(a) || String(a.state || "?")).toUpperCase()}
           </span>

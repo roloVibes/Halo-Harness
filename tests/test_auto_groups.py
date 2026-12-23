@@ -972,6 +972,7 @@ _DOC_LINES = [
     (_GROUPS, ["{n} agents · all done · ${cost} · {time}"], {"n": "2", "cost": "0.0300", "time": "42 s"}, "head_done"),
     (_GROUPS, ["1 agent · 1 stopped"], {}, "head_stopped"),
     (_GROUPS, ["2 agents · 1 done · 1 stopped"], {}, "head_done_stopped"),
+    (_GROUPS, ["1 agent · 1 not a success"], {}, "head_not_a_success"),  # 3.6.0.40: a run that ran to its end, calm
     (_GROUPS, ["↓ {name} · waits on you"], {"name": "review"}, "slot_down"),
     (_GROUPS, ["↑ {name} · waits on you"], {"name": "review"}, "slot_up"),
     (_GROUPS, ["{name} · waits on you · under the open box"], {"name": "review"}, "slot_under"),
@@ -1046,6 +1047,7 @@ console.log(JSON.stringify({
   head_done: counts([m("done", "done", { ended: 130, cost: 0.02 }), m("done", "done", { ended: 142 })]),
   head_stopped: counts([m("stopped", "idle", { cost: 0 })]),
   head_done_stopped: counts([m("done", "done", { cost: 0, ended: 120 }), m("stopped", "idle", { cost: 0 })]),
+  head_not_a_success: counts([m("ended", "ended", { cost: 0 })]),
   slot_down: G.slotWords("review", "down", 0), slot_up: G.slotWords("review", "up", 0),
   slot_under: G.slotWords("review", "under", 0), slot_working: G.slotWords("review", "working", 0),
   slot_more3: G.slotWords("review", "working", 3), slot_more1: G.slotWords("review", "working", 1),

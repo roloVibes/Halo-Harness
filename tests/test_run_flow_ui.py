@@ -177,17 +177,22 @@ console.log(JSON.stringify(out));""")
 
 @test
 def test_a_map_boxs_run_that_is_not_a_success_is_not_drawn_done(ctx: Ctx):
-    """Package R ruling 4 (map/overlayBlocks.ts): a workflow box's run on the Map whose end frame says it ran to its end
-    but is not a success is drawn failed, a success done. Wrong build caught: the block drawn from the lifecycle alone."""
+    """Package R ruling 4 (map/overlayBlocks.ts): a workflow box's run on the Map is drawn done only for a success; a
+    run whose end frame says it ran to its end but is not a success is never drawn done. 3.6.0.40: drawn as it ended:
+    such a run is `ended`, one stopped by you or at a cap `stopped`, and only a run that failed `failed` (on v3.6.0.39
+    every end that was not a success was drawn failed: the gate saw the failed mark on a run that ran to its end and on
+    a stopped one). Wrong builds caught: the block drawn from the lifecycle alone; every such end drawn failed."""
     from tests.helpers import node_ts
     mod = (SRC / "routes" / "crew" / "map" / "overlayBlocks.ts").resolve().as_uri()
     got = node_ts.run(f"""const M = await import({json.dumps(mod)});
 const m = {{boxes: [{{id: 'b1', workflow: 'ship'}}], lines: []}};
-const ev = (success) => [{{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'start', steps: ['Make']}}}},
+const ev = (state, success) => [{{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'start', steps: ['Make']}}}},
   {{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'step', n: 1, name: 'Make', state: 'done'}}}},
-  {{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'end', state: 'done', success}}}}];
-console.log(JSON.stringify({{no: M.blocksOf(m, [], ev(false), () => '').ship.state, yes: M.blocksOf(m, [], ev(true), () => '').ship.state}}));""")
-    ctx.check(f"not a success: failed; a success: done, got {got}", got == {"no": "failed", "yes": "done"})
+  {{event: 'map_step', data: {{workflow: 'ship', box: 'b1', kind: 'end', state, success}}}}];
+console.log(JSON.stringify([['done', false], ['done', true], ['stopped', false], ['capped', false], ['failed', false]]
+  .map(([s, ok]) => M.blocksOf(m, [], ev(s, ok), () => '').ship.state)));""")
+    ctx.check(f"ran to its end, not a success: ended; a success: done; stopped by you or at a cap: stopped; failed: "
+              f"failed, got {got}", got == ["ended", "done", "stopped", "stopped", "failed"])
 
 
 WORDS_ABC = {"a": ("done", "done", True, "ran to its end · task: met · verified: self-reported · a success"),
@@ -355,7 +360,7 @@ def test_every_other_place_that_names_a_runs_node_says_its_end_words(ctx: Ctx):
     had no end words."""
     from tests.helpers import node_ts
     uri = lambda p: json.dumps((SRC / "routes" / p).resolve().as_uri())  # noqa: E731
-    _state, life, success, end = WORDS_ABC["b"][0], WORDS_ABC["b"][1], WORDS_ABC["b"][2], WORDS_ABC["b"][3]
+    life, success, end = WORDS_ABC["b"][1:]  # its row state is the overlay's own: 'failed' in sq below
     got = node_ts.run(f"""const O = await import({uri("crew/map/overlay.ts")});
 const sq = (id, parent) => ({{agent_id: id, parent, name: 'ship', kind: 'square', state: 'failed', last_text: {json.dumps(end)},
   square: {{name: 'ship', engine: 'steps', end: {json.dumps(end)}, life: {json.dumps(life)}, success: {json.dumps(success)}}}}});
@@ -363,13 +368,15 @@ const main = {{agent_id: 'main', parent: null, name: 'main', kind: 'main', state
 const m = {{boxes: [{{id: 'code', agent: 'coder'}}], lines: [{{from: 'main', to: 'code', when: 'always'}}]}};
 const ov = O.overlay(m, [main, sq('sq-1', 'main'), sq('sq-2', 'ghost'), {{agent_id: 'h1', parent: 'main', name: 'x', state: 'failed'}}], [], 0);
 console.log(JSON.stringify({{helpers: ov.helpers.map((h) => [h.aid, h.state, h.end || '']), strangers: ov.strangers.map((x) => [x.aid, x.state, x.end || ''])}}));""")
-    ctx.check(f"main's helper that is a run's node carries its end words (drawn failed); another helper none, got {got.get('helpers')}",
-              got.get("helpers") == [["sq-1", "failed", end], ["h1", "failed", ""]])
-    ctx.check(f"a run's node off the map carries them too, got {got.get('strangers')}", got.get("strangers") == [["sq-2", "failed", end]])
+    # 3.6.0.40: such a node is marked as its run ended (`ended`, never failed); a plain helper that failed keeps failed
+    ctx.check(f"main's helper that is a run's node carries its end words (marked as its run ended); another helper none, "
+              f"got {got.get('helpers')}", got.get("helpers") == [["sq-1", "ended", end], ["h1", "failed", ""]])
+    ctx.check(f"a run's node off the map carries them too (marked as its run ended), got {got.get('strangers')}",
+              got.get("strangers") == [["sq-2", "ended", end]])
     src = {p: (SRC / "routes" / p).read_text(encoding="utf-8") for p in
            ("crew/map/LitMini.tsx", "session/DownBox.tsx", "crew/map/MapBox.tsx", "crew/map/LitBits.tsx", "crew/map/FeedParts.tsx",
             "crew/map/Strip.tsx", "crew/map/StepIn.tsx", "session/LiveTarget.tsx", "session/LiveSteer.tsx", "fleet/Agent.tsx",
-            "crew/map/overlayBlocks.ts", "fleet/pload.ts", "crew/map/Feed.tsx")}
+            "crew/map/overlayBlocks.ts", "fleet/pload.ts", "crew/map/Feed.tsx", "fleet/Pip.tsx")}
     want = {"crew/map/LitMini.tsx": ["end: (h ? h.end : ov?.boxes[b.id]?.end) || \"\"", "{end || STATE_WORDS[st]}"],
             "session/DownBox.tsx": ["blk?.words || ob?.end || litState(b, L.ov).end || STATE_WORDS[st]", "${end || STATE_WORDS[st]}"],
             "crew/map/MapBox.tsx": ["helper.end || STATE_WORDS[helper.state]", "helper?.end || ob?.end || STATE_WORDS[state]"],
@@ -383,7 +390,8 @@ console.log(JSON.stringify({{helpers: ov.helpers.map((h) => [h.aid, h.state, h.e
                                 "(endHow(ref.a) || String(ref.a.state || \"\")).toUpperCase()"],
             "crew/map/overlayBlocks.ts": ["find((r) => endWords(r))"],
             "fleet/pload.ts": ["${endWords(r.a) || state}"],
-            "crew/map/Feed.tsx": ["said: nodeWords(a.row) || undefined"]}  # P11: nodeWords = endWords, else a hold's
+            "crew/map/Feed.tsx": ["said: nodeWords(a.row) || undefined"],  # P11: nodeWords = endWords, else a hold's
+            "fleet/Pip.tsx": ["pipMeta(ref.s, endHow(a) || a.state"]}  # 3.6.0.40: the pinned stream's line, not `failed`
     for p, needles in want.items():
         ctx.check(f"{p} says a run's node's end words where it said its state word", all(n in src[p] for n in needles))
     # R2-S5: the glance's kicker keeps its separator's space on both sides for every agent ("RUNNING · $0.0100")
@@ -415,6 +423,62 @@ console.log(JSON.stringify(out));""")
                   got.get(k) == f"Seen: ship: {end}; this hides it here")
     ctx.check(f"(b) never 'failed' for a run that ran to its end, got {got.get('b')!r}", "failed" not in str(got.get("b")))
     ctx.check(f"another agent keeps its words, got {got.get('plain')!r}", got.get("plain") == "Seen: coder failed; this hides it here")
+
+
+# 3.6.0.40: every place that draws the mark of a workflow run's node (its glyph, its colour, its pill, its motion), the
+# line that says it reads the one rule (nowWords.ts markState / runMark)
+MARK_SITES = {"session/LiveRows.tsx": ['ended: "□"'],
+              "session/Live.tsx": ["state: markState(r.a)"],
+              "crew/map/Feed.tsx": ["state: runMark(a.row) || a.state"],
+              "shared/liveTree.ts": ["text: squareEnd(r.a).slice(0, 300), state: markState(r.a)"],
+              "session/LiveTarget.tsx": ['const state = t.ref ? markState(t.ref.a) : "";'],
+              "session/CostParts.tsx": ['data-state={markState(a) || "none"}'],
+              "fleet/Agent.tsx": ["data-state={badgeOf(markState(a))}"],
+              "fleet/store.ts": ['switch (a ? markState(a) : "")', 'case "ended":'],
+              "fleet/pload.ts": ["const state = markState(r.a);"],
+              "session/DownBox.tsx": ['ended: "ended", stopped: "stopped"']}
+
+
+@test
+def test_a_runs_ended_node_is_marked_by_how_its_run_ended(ctx: Ctx):
+    """3.6.0.40 (the gate on v3.6.0.39, fault 1): a workflow run's own row is `failed` for every end that is not a success
+    (crew/runner_session.py), and every surface took the run's MARK from that row: a red ✕, a red line, a red pill, beside
+    words that said "ran to its end" or "stopped by you". The mark now follows how the run ended (nowWords.ts markState,
+    from `square.life` and `square.success`): done for a success, `ended` (a calm □) for a run that ran to its end
+    without one, `stopped` (■) for a run stopped by you or at a cap, `failed` only for a run that failed; a row that is
+    not a run's ended node (a run under way, a held run, any other agent, a row with no end words) keeps its own state.
+    The Agent panel's pill maps a mark as it mapped a row's state, `ended` to its plain pill. Every place that draws such
+    a mark reads the rule, and no style gives `ended` a colour of its own: each place's calm base draws it. Red on
+    v3.6.0.39: nowWords.ts had no markState."""
+    import re
+    from tests.helpers import node_ts
+    uri = json.dumps((SRC / "routes" / "crew" / "live" / "nowWords.ts").resolve().as_uri())
+    got = node_ts.run(f"""const N = await import({uri});
+const sq = (state, life, success, end = 'x') => ({{state, square: {{end, life, success}}}});
+const plain = ['running', 'queued', 'waiting', 'paused', 'done', 'stopped', 'failed', ''];
+console.log(JSON.stringify({{
+  runs: [sq('done', 'done', true), sq('failed', 'done', false), sq('failed', 'stopped', false),
+         sq('failed', 'capped', false), sq('failed', 'failed', false)].map(N.markState),
+  live: [N.markState(sq('running', '', false)), N.markState({{state: 'paused', square: {{hold: 'w'}}}})],
+  plain: plain.map((state) => N.markState({{state}})), want: plain,
+  bare: N.markState({{state: 'failed', square: {{life: 'done', success: false}}}}),
+  badge: ['running', 'done', 'ended', 'stopped', 'failed', 'waiting', 'paused', 'queued', ''].map(N.badgeOf)}}));""")
+    ctx.check(f"a success done, ran to its end ended, stopped by you or at a cap stopped, failed failed, got "
+              f"{got.get('runs')}", got.get("runs") == ["done", "ended", "stopped", "stopped", "failed"])
+    ctx.check(f"a run under way and a held run keep their state, got {got.get('live')}",
+              got.get("live") == ["running", "paused"])
+    ctx.check(f"every other row keeps its own state, got {got.get('plain')}",
+              bool(got.get("want")) and got.get("plain") == got.get("want"))
+    ctx.check(f"a row with no end words keeps its state, got {got.get('bare')!r}", got.get("bare") == "failed")
+    ctx.check(f"the pill: as a row's state mapped, ended plain, got {got.get('badge')}", got.get("badge") == [
+        "running", "finished", "none", "stopped", "stopped", "interrupted", "interrupted", "none", "none"])
+    for p, needles in MARK_SITES.items():
+        text = (SRC / "routes" / p).read_text(encoding="utf-8")
+        ctx.check(f"{p} draws a run's node's mark through the rule: missing {[n for n in needles if n not in text]}",
+                  all(n in text for n in needles))
+    styles = {str(p.relative_to(SRC)): p.read_text(encoding="utf-8") for p in SRC.rglob("*.css")}
+    keyed = sorted(k for k, t in styles.items() if re.search(r"""data-(?:state|raw)\s*=\s*["']?ended["']?\s*\]""", t))
+    ctx.check(f"no style selects the mark `ended` (each place's calm base draws it), got {keyed}", bool(styles) and not keyed)
 
 
 @test

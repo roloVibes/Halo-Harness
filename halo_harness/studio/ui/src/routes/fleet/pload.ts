@@ -9,7 +9,7 @@
 import { api, ApiError } from "../../lib/api";
 import { onEvent, type FeedFrame } from "../../lib/events";
 import { allAgents, fleet, keyOf, localId } from "./store";
-import { endWords } from "../crew/live/nowWords";
+import { endWords, markState } from "../crew/live/nowWords";
 import { lineOf, packOf } from "../packs/events";
 import { panels, type AttnRow, type Conflicts, type Costs, type LogKind, type LogLine, type Seg } from "./pstore";
 
@@ -103,7 +103,9 @@ function noteStates(): void {
   const s = panels.get();
   let lanes: Record<string, Seg[]> | null = null;
   for (const r of allAgents(fleet.get())) {
-    const state = String(r.a.state || "");
+    // 3.6.0.40: a run's ended node's lane segment is marked as its run ended (`ended` is drawn calm), never its row's
+    // `failed`; its Activity line keeps saying the run's end words
+    const state = markState(r.a);
     const segs = s.lanes[r.key];
     const last = segs?.[segs.length - 1];
     if (last && last.state === state) continue;

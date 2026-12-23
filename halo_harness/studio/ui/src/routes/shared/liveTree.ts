@@ -21,7 +21,7 @@ import { loadTail } from "../fleet/streams";
 import type { AgentKey, Entry } from "../fleet/types";
 import { onEvent } from "../../lib/events";
 import { addLine, addSteer, fromEntry, live, startLive, talkedBack } from "./liveFeed";
-import { endWords as squareEnd, holdWords } from "../crew/live/nowWords";
+import { endWords as squareEnd, holdWords, markState } from "../crew/live/nowWords";
 import { onTalk } from "./liveTalk";
 import { onThink } from "./liveThink";
 
@@ -58,7 +58,10 @@ function onTree(): void {
       const why = r.a.model_reason ? ` ${r.a.role || nameOf(r.a)} on ${r.a.model || "main's model"}: ${r.a.model_reason}` : parent ? " it" : "";
       addLine({ key: r.key, kind: "spawn", ts: now, text: `${who}${why}${r.a.task ? (r.a.model_reason ? " · " : ": ") + r.a.task : ""}` });
     } else if (was && squareEnd(r.a)) { // 3.6.0.33 O2: a workflow run's lane ends with the run's end words
-      addLine({ key: r.key, kind: r.a.square?.life === "failed" ? "error" : "state", ts: now, text: squareEnd(r.a).slice(0, 300), state: st });
+      // 3.6.0.40: its STATE line is marked as the run ended (markState), never its row's `failed`; the `failed` the
+      // branches below say stays the row's own (any other agent that failed)
+      addLine({ key: r.key, kind: r.a.square?.life === "failed" ? "error" : "state", ts: now,
+                text: squareEnd(r.a).slice(0, 300), state: markState(r.a) });
     } else if (st === "done" && was) {
       const said = live.get().lines.slice(-60).some((l) => l.key === r.key && l.kind === "output");
       if (!said && !talkedBack(r.key)) addLine({ key: r.key, kind: "output", ts: now, text: String(r.a.last_text || "done"), state: "done" });

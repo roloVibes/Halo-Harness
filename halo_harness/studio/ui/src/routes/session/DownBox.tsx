@@ -20,7 +20,10 @@ import type { BoxState } from "../crew/map/overlay";
 import type { Hit } from "../crew/map/stepInTarget";
 import { hoverLines, newTag, stepRow } from "../crew/map/truth";
 
-const BLOCK_ST: Record<string, BoxState> = { running: "working", done: "done", failed: "failed" };
+// 3.6.0.40: a workflow's box is drawn as its run ended (overlayBlocks.ts lifeMark): `ended` and `stopped` keep the
+// box's calm base, only a run that failed is drawn failed
+const BLOCK_ST: Record<string, BoxState> = { running: "working", done: "done", failed: "failed",
+  ended: "ended", stopped: "stopped" };
 
 /** `built`: when a build in this session wrote this box (R29: tagged "new {t}", `data-new`); a drawing `L.unlit` (Just
  *  built, R30) has no `data-lit`. `live`: the box of Agents -> Live's drawing (R34: the same face; its own test ids,

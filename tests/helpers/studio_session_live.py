@@ -13,11 +13,17 @@ runs it as a subprocess with a scrubbed environment:
                                                        1000 lines and the DOM cap; 3.1.7.0 R1: Fleet's time and
                                                        KIND columns, the narrow layout, a tool row's whole result
                                                        (tests/helpers/studio_session_insight.py)
+    python -m tests.helpers.studio_session_live runmark
+                                                       3.6.0.40: a workflow run's node ends once per way a run
+                                                       ends (ran to its end without a success, stopped, a success,
+                                                       failed): its lane's last line, its tag's state, glyph and
+                                                       glyph colour, its STATE line's state
 
 The last stdout line is a JSON object of what it saw (exit 2: no Chrome).
 No model is called."""
 from __future__ import annotations
 
+import json
 import sys
 import time
 from contextlib import contextmanager
@@ -31,6 +37,26 @@ from tests.helpers.chrome_driver import Driver  # noqa: E402
 COL = "document.querySelector('[data-testid=\"session-live-detail\"]')"
 LINES = "[...document.querySelectorAll('[data-testid=\"session-live-line\"]')]"
 SCROLL = "document.querySelector('[data-testid=\"session-live-scroll\"]')"
+# 3.6.0.2 R15: the session's drawing holds its boxes and the rows in them (the page has read GET live)
+DRAWN = ("document.querySelectorAll('[data-testid=\"session-map\"] :is([data-testid=\"session-lit-box\"], "
+         "[data-testid=\"session-map-row\"])').length >= 3")
+# 3.6.0.40: a workflow run's node as crew/runner_session.py leaves it at its end, one per way a run ends: the row's
+# state is "done" only for a success and "failed" for every other end; how the run ended is in `square` (the end words,
+# the life, the success). name: (life, success, the end words)
+RUN_ENDS = {"run-ended": ("done", False, "ran to its end · task: not met · verified: self-reported · not a success"),
+            "run-stopped": ("stopped", False, "stopped by you · task: not known · verified: none · not a success"),
+            "run-done": ("done", True, "ran to its end · task: met · verified: self-reported · a success"),
+            "run-failed": ("failed", False, "failed · task: not known · verified: none · not a success")}
+PROBE = """(root, v) => { const s = document.createElement('span'); s.style.color = `var(${v})`; root.appendChild(s);
+  const c = getComputedStyle(s).color; s.remove(); return c; }"""
+# an agent's lane in the Feed: [its last line's tag state, the tag's glyph, the glyph's colour, the state of its newest
+# STATE line]; null before the lane has a line
+MARK = f"""(key) => {{ const ls = [...({COL}?.querySelectorAll('[data-testid="session-live-line"]') || [])]
+    .filter((l) => l.dataset.key === key);
+  const t = ls[ls.length - 1]?.querySelector('[data-testid="session-live-tag"]'), g = t?.querySelector('.slv-glyph');
+  const s = ls.map((l) => l.querySelector('.slv-state')).filter(Boolean).pop();
+  return t ? [t.dataset.state || '', g?.textContent || '', g ? getComputedStyle(g).color : '', s?.dataset.state || '']
+    : null; }}"""
 
 
 def lines(c) -> list:
@@ -55,7 +81,7 @@ def live(c, rig) -> dict:
     lv = Live(rig)
     out: dict = {}
     c.go(rig.url("session"))
-    c.wait(f"!!{COL} && document.querySelectorAll('[data-testid=\"session-map\"] :is([data-testid=\"session-lit-box\"], [data-testid=\"session-map-row\"])').length >= 3", 40)  # 3.6.0.2 R15: boxes and the rows in them
+    c.wait(f"!!{COL} && {DRAWN}", 40)  # 3.6.0.2 R15: boxes and the rows in them
     time.sleep(0.8)
     out["arrangement"] = arrangement(c)
     out["titles"] = c.js("Object.fromEntries(['session-map', 'session-live'].map((p) => [p, (document.querySelector("
@@ -164,6 +190,34 @@ def flood(c, lv) -> dict:
             "older": c.js("document.querySelector('[data-testid=\"session-live-older\"]')?.textContent || ''")}
 
 
+def runmark(c, rig) -> dict:
+    """3.6.0.40: a workflow run's node ends while Session's Feed is open, once per way a run ends (RUN_ENDS). `marks`:
+    each run's lane as MARK reads it once its tag no longer says running and its STATE line is drawn; `probe`: the
+    colours of --faint, --ok and --bad. 3.6.0.39 marked a run that ran to its end without a success, and a stopped
+    run, the way it marks a failed one (✕ in --bad, a `failed` STATE line) beside its end words."""
+    from tests.helpers.studio_live_rig import Live
+    lv = Live(rig)
+    c.go(rig.url("session"))
+    c.wait(f"!!{COL} && {DRAWN}", 40)
+    time.sleep(0.8)
+    for i, name in enumerate(RUN_ENDS):  # each starts running: the Feed has seen it before it ends
+        lv.spawn(f"sq{i}m4rk0", name, name, "", f"square {name}")
+        c.wait(f"{LINES}.some((l) => l.dataset.key === {json.dumps(lv.key(name))} && l.dataset.kind === 'spawn')", 15)
+    for name, (life, ok, end) in RUN_ENDS.items():
+        lv.state(name, state="done" if ok else "failed", kind="square", current="", last_text=end,
+                 square={"name": name, "engine": "steps", "end": end, "life": life, "success": ok})
+    marks: dict = {}
+    for name in RUN_ENDS:
+        mark = f"({MARK})({json.dumps(lv.key(name))})"
+        ended = f"(() => {{ const m = {mark}; return !!m && !!m[0] && m[0] !== 'running' && !!m[3] && m; }})()"
+        try:
+            marks[name] = c.wait(ended, 15)
+        except TimeoutError:
+            marks[name] = c.js(mark)  # the reading says what it showed
+    probe = c.js(f"Object.fromEntries(['--faint', '--ok', '--bad'].map((v) => [v, ({PROBE})({COL}, v)]))")
+    return {"marks": marks, "probe": probe}
+
+
 class LiveDriver(Driver):
     no_chrome = {"skip": "no Chrome found"}
 
@@ -178,6 +232,9 @@ class LiveDriver(Driver):
             if self.argv[:1] == ["paths"]:  # 3.6.0.36 point 4 (tests/helpers/studio_session_paths.py)
                 from tests.helpers.studio_session_paths import paths
                 yield ((paths, (c, rig)),)
+                return
+            if self.argv[:1] == ["runmark"]:  # 3.6.0.40: a run's node marked by how its run ended
+                yield ((runmark, (c, rig)),)
                 return
             yield ((live, (c, rig)),)
 

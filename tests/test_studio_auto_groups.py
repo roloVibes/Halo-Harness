@@ -26,7 +26,7 @@ Chrome (tests/helpers/studio_auto_groups_draw.py; on the Linux VM, never on the 
 11. (3.6.0.15 F1) At the drawer's narrowest no box moves when a group's counts take a part (a wait, an end, a cost).
 12. (3.6.0.15 F6) A fan-out (`batch`) child in a tool call reads "{tool} · {s}", as a lone helper does.
 13. (3.6.0.33 S6) A workflow run that ran to its end and was not a success: its end words on Session's Live drawing and
-   on Agents -> 4 · Live, "failed" on neither.
+   on Agents -> 4 · Live, "failed" on neither; (3.6.0.40) its member marked `ended`, its edge calm, no part in --bad.
 Run: python -m tests.test_studio_auto_groups
 """
 from __future__ import annotations
@@ -103,7 +103,11 @@ def test_a_run_that_ran_to_its_end_is_never_called_failed_on_either_drawing(ctx:
     """3.6.0.33 S6 (brief S; criteria 5d, 6f): a session on Auto whose workflow run ran to its end and was not a success.
     On Session's Live drawing and on Agents -> 4 · Live (with the card a click on the run's member opens) the page's text
     holds the run's end words and the word "failed" nowhere: the member says the end words, the group's counts "1 not a
-    success", its NOW "ran to its end in {span}". Red on bbe5f6e5: "1 agent · 1 failed · $0.0045" and "failed"."""
+    success", its NOW "ran to its end in {span}". Red on bbe5f6e5: "1 agent · 1 failed · $0.0045" and "failed".
+    3.6.0.40: nor is it marked failed. On Session's drawing its member's state and raw are `ended`, its edge the
+    member's calm base (--line-strong, neither --bad nor --ok) and no count part is drawn in --bad. 3.6.0.39 drew the
+    marks of a failed run there (state and raw failed, the edge --bad, "1 not a success" in --bad) beside the right
+    words."""
     from tests.helpers.studio_auto_groups_draw import RUN_END
     d = _ran(ctx, "runend")
     for where in ("session", "live", "card"):
@@ -116,6 +120,14 @@ def test_a_run_that_ran_to_its_end_is_never_called_failed_on_either_drawing(ctx:
               and str(s.get("now")).startswith("ran to its end in "))
     ctx.check(f"the card says the member's line and the end words, got {d.get('card_state')!r}",
               str(d.get("card_state")).endswith(RUN_END))
+    mk = d.get("mark") or {}
+    pr = mk.get("probe") or {}
+    ctx.check(f"3.6.0.40: the run's member is marked as its run ended (state and raw `ended`), never failed, got "
+              f"{mk.get('state')!r} {mk.get('raw')!r}", mk.get("state") == "ended" and mk.get("raw") == "ended")
+    ctx.check(f"its edge is the member's calm base (--line-strong), neither --bad nor --ok, got {mk.get('edge')!r} "
+              f"{pr}", bool(mk.get("edge")) and mk.get("edge") == pr.get("--line-strong")
+              and mk.get("edge") not in (pr.get("--bad"), pr.get("--ok")))
+    ctx.check(f"its group draws no count part in --bad, got {mk.get('bad')}", mk.get("bad") == [])
 
 
 @test

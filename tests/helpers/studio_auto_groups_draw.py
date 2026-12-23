@@ -24,7 +24,8 @@ No model is called.
             group 1's rect in each state
     fanout  (3.6.0.15 F6) a batch of three (one running, two queued) and a lone helper, each runner in a Bash call: NOW
     runend  (3.6.0.33 S6) a workflow run that ran to its end and was not a success: the text of Session's Live drawing
-            and of Agents -> 4 · Live (and the card on the run's member) holds its end words and no "failed"
+            and of Agents -> 4 · Live (and the card on the run's member) holds its end words and no "failed"; (3.6.0.40)
+            its member's mark on Session's drawing (state, raw, edge) and its group's count parts drawn in --bad
     longest (batch 7-8, last: it narrows the drawer) Session's slot with the 60-character sample of ordinary letters,
             then a 25-character name, each with a two-digit count, at the default drawer width and at its narrowest
     countsstill (3.6.0.15 F1) the drawer at its narrowest: a group's counts take a part (a wait, an end, a cost) under a
@@ -103,7 +104,7 @@ def scene(c, rig, rows: Rows, a: str, b: str) -> dict:
     out["two"] = _groups(c)
     out["main"] = c.js(f"({RECT})({M}.querySelector('[data-box=main]'))")
     out["mainRows"] = c.js(f"{M}.querySelector('[data-box=main]').querySelectorAll('[data-testid=session-map-row]').length")
-    c.click_on(f"document.querySelector('[data-testid=session-lit-open]')")
+    c.click_on("document.querySelector('[data-testid=session-lit-open]')")
     c.wait(f"{LW}?.dataset.map === 'auto' && {LW}.querySelectorAll('[data-testid=live-group]').length === 3", 30)
     time.sleep(0.8)
     out["live"] = c.js(f"""(() => {{ const w = {LW}; return {{ map: w.dataset.map, main: ({RECT})(w.querySelector('[data-map-box=main]')),
@@ -431,7 +432,7 @@ def scrolls(c, rig, rows: Rows, a: str, b: str) -> dict:
         _live_open(c, 4)
         time.sleep(0.6)
         _live_open(c, 4)
-        c.wait(f"window.__pulses.presses.length === 2 && performance.now() - window.__pulses.t0 > window.__pulses.presses[1] + 3500", 12)
+        c.wait("window.__pulses.presses.length === 2 && performance.now() - window.__pulses.t0 > window.__pulses.presses[1] + 3500", 12)
         out["twice"] = c.js(f"({{...window.__pulses, end: ({LGROUP})(4).hasAttribute('data-pulse')}})")
     finally:
         if ident:
@@ -703,7 +704,10 @@ def runend(c, rig, rows: Rows, a: str, b: str) -> dict:
     """3.6.0.33 S6 (brief S): a session on Auto whose workflow run ran to its end and was not a success: the run's node as
     crew/runner_session.py leaves it (state failed, its run's words in `square.end`, a child of main in a task group)
     beside its steps' group (all done). The text of Session's Live drawing, then of Agents -> 4 · Live (the drawing, its
-    Feed, and the card a click on the run's member opens): the run's end words on each, the word "failed" on none."""
+    Feed, and the card a click on the run's member opens): the run's end words on each, the word "failed" on none.
+    3.6.0.40: `mark`, the member's mark on Session's drawing (3.6.0.39 drew such a run as a failed one: state and raw
+    failed, its edge and its group's "1 not a success" in --bad), with the colours of --bad, --ok and --line-strong
+    (the member's calm base edge) to read it against."""
     now = time.time()
     main = _main(rows, a, state="done", current="")
     steps = [member(f"w{i}", "coder", f"step {i} of bug-fix", "", 1, key="workflow:bug-fix#tu1", by="workflow", state="done")
@@ -717,6 +721,13 @@ def runend(c, rig, rows: Rows, a: str, b: str) -> dict:
     c.wait(f"!!{M}.querySelector('[data-member=\"sq-1\"]') && !!({GROUP})(2)", 20)
     time.sleep(0.8)
     out = {"session": c.js(f"({SAID})({M})")}
+    # 3.6.0.40: the run's mark on Session's drawing: its member's state and raw (GroupMember.tsx), its edge (the left
+    # border, styles/map-down.css .mp-member) and its group's count parts drawn in --bad, beside the colours they are
+    # read against
+    out["mark"] = c.js(f"""(() => {{ const m = {M}.querySelector('[data-member="sq-1"]'), g = ({GROUP})(2);
+      return {{edge: m ? getComputedStyle(m).borderLeftColor : '', state: m?.dataset.state || '',
+        raw: m?.dataset.raw || '', bad: [...(g?.querySelectorAll('.mp-bad') || [])].map((e) => e.textContent),
+        probe: Object.fromEntries(['--bad', '--ok', '--line-strong'].map((v) => [v, ({PROBE})({M}, v)]))}}; }})()""")
     c.click_on("document.querySelector('[data-testid=session-lit-open]')")
     c.wait(f"{LW}?.dataset.map === 'auto' && !!{LW}.querySelector('[data-member=\"sq-1\"]')", 30)
     time.sleep(0.8)

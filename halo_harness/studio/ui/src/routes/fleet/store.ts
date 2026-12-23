@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createStore, useStore, writeLocal } from "../../lib/store";
 import { settle, type MotionState } from "../../lib/motion";
 import { isGuest, WATCH_ONLY } from "../session/promptWords";
+import { markState } from "../crew/live/nowWords";
 import { LIVE_STATES, type Activity, type AgentKey, type AgentRef, type AgentRow, type Harness, type LitEdge, type SessionRow, type Stream } from "./types";
 
 export type StreamTab = "thinking" | "working" | "output";
@@ -195,8 +196,10 @@ export function useNow(on: boolean, ms = 1000): number {
 /** 3.1.5.0 R3: how long a finished agent stays green (it fades out over this) before it settles. */
 export const DONE_MS = 10_000;
 
+/** 3.6.0.40: a run's ended node moves as its run ended (nowWords.ts markState): `error` only for a run that failed,
+ *  idle for one that ran to its end without a success (`ended`) or was stopped; its row says `failed` for both. */
 export function agentMotion(a: AgentRow | undefined, doneAt = 0): MotionState {
-  switch (a?.state) {
+  switch (a ? markState(a) : "") {
     case "running":
       return "working";
     case "waiting":
@@ -208,6 +211,7 @@ export function agentMotion(a: AgentRow | undefined, doneAt = 0): MotionState {
       return settle(doneAt, DONE_MS);
     case "queued":
     case "stopped":
+    case "ended":
       return "idle";
     default:
       return "none";

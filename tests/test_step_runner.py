@@ -1111,6 +1111,29 @@ def test_studios_hold_is_the_runs_row_waiting_for_resume_or_a_stop(ctx: Ctx):
 
 
 @test
+def test_a_runs_node_keeps_its_end_time(ctx: Ctx):
+    """3.6.0.40: a workflow run's own node (the row Live and Agents draw for the run) keeps the time it ended (`ended`),
+    as a helper's row does, so a page that did not see the run end still knows how long it ran. Red on 3.6.0.39: the
+    node's end never set it, so on a page opened after the run (Agents -> 4 · Live) the run's group read "0 s" while
+    Session's drawer, which had seen the end, read the run's real time."""
+    from types import SimpleNamespace
+    from halo_harness.agent.agent_registry import tree_for
+    from halo_harness.workflows import receipts
+    session = SimpleNamespace(abort=threading.Event(), session_id="s-ended")
+    key = receipts.node(session, "ship-a-fix", "steps", state="running", does="x")
+    tree = tree_for(session)
+    ctx.check(f"a run under way has no end time yet, got {(tree.row(key) or {}).get('ended')!r}",
+              (tree.row(key) or {}).get("ended") is None)
+    t0 = time.time()
+    receipts.node(session, "ship-a-fix", "steps", state="failed", key=key, does="x",
+                  end={"end": "ran to its end · task: not met · verified: self-reported · not a success",
+                       "life": "done", "success": False})
+    ended = (tree.row(key) or {}).get("ended")
+    ctx.check(f"its end keeps the time it ended, got {ended!r} (the end came after {t0})",
+              isinstance(ended, float) and t0 <= ended <= time.time())
+
+
+@test
 def test_the_terminals_question_only_y_goes_on(ctx: Ctx):
     """P11: `halo workflows run --hold-before N` on a terminal asks the question; only y goes on; anything else, an end
     of input, or a stop pressed while it waits (the session's abort) is a stop."""

@@ -31,6 +31,8 @@ mid-work) plus three extra agents and scripted feed frames
 13. (3.6.0.39) a short name (`out/report.md`) becomes a control only when a rest of the pointer found it in the
     session's own folder; a reply's code block carries its paths; the Prompt panel opens files too.
 14. (3.6.0.39, X8) an unquoted full path with a space grows over its whole length after a rest; a click shows it whole.
+15. (3.6.0.40) a workflow run's node is marked by how its run ended: □ (calm) ran to its end without a success, ■
+    stopped, ✓ a success, ✕ (red) only a failed run.
 Run: python -m tests.test_studio_session_live
 """
 from __future__ import annotations
@@ -584,6 +586,28 @@ def test_a_full_path_with_a_space_grows_on_a_rest_and_a_click_shows_it_whole(ctx
               f"(reached: {s.get('first_reached')})",
               s.get("first_click") == [[note, None]] and s.get("first_grown") is True
               and len(s.get("first_looks") or []) == 2 and s.get("text2") == s.get("said2"))
+
+
+@test
+def test_a_runs_node_is_marked_by_how_its_run_ended(ctx: Ctx):
+    """3.6.0.40: a workflow run's node that ends while the Feed is open is marked by how its run ended
+    (tests/helpers/studio_session_live.py runmark): its lane's tag and its STATE line say `ended` (□ in the calm
+    --faint) for a run that ran to its end without a success, `stopped` (■, --faint) for a stopped run, `done`
+    (✓, --ok) for a success and `failed` (✕, --bad) only for a run that failed. The node's row is `failed` for every
+    end that is not a success (crew/runner_session.py), and 3.6.0.39 drew that row's mark: ✕ in --bad and a `failed`
+    STATE line for a run that ran to its end and for a stopped run, beside their end words."""
+    r, got = _driver("runmark")
+    _ran(ctx, r, got)
+    p, m = got.get("probe") or {}, got.get("marks") or {}
+    ctx.check(f"the calm colour and the failed one read apart, got {p}",
+              bool(p.get("--faint")) and p.get("--faint") != p.get("--bad"))
+    want = {"run-ended": ["ended", "□", p.get("--faint"), "ended"],
+            "run-stopped": ["stopped", "■", p.get("--faint"), "stopped"],
+            "run-done": ["done", "✓", p.get("--ok"), "done"],
+            "run-failed": ["failed", "✕", p.get("--bad"), "failed"]}
+    for name, w in want.items():
+        ctx.check(f"{name}: [its tag's state, glyph, glyph colour, its STATE line's state] is {w}, got {m.get(name)} "
+                  f"(all: {m})", m.get(name) == w)
 
 
 if __name__ == "__main__":

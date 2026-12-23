@@ -78,7 +78,8 @@ def node(session, ref: str, engine: str, *, state: str, cost_usd: float = 0.0, k
          end: "dict | None" = None) -> str:
     """An orchestra square's node under the agent that called it; returns its key (pass it back to update). `end`
     (3.6.0.33 O2, a step runner's run only): {end: the run's end words, life, success} on its `square`, the words
-    also its last text, so every view of the row says them (crew/run_truth.py end_words)."""
+    also its last text, so every view of the row says them (crew/run_truth.py end_words), and (3.6.0.40) the node's
+    `ended`, as a helper's row keeps it (agent/agent_observe.py ended): a page that did not see the end has its time."""
     try:
         from halo_harness.agent.agent_registry import agent_key, tree_for
         tree = tree_for(session)
@@ -88,7 +89,7 @@ def node(session, ref: str, engine: str, *, state: str, cost_usd: float = 0.0, k
                      square={"name": ref, "engine": engine, "does": does}, since=time.time())
         elif end:
             tree.update(key, state=state, cost_usd=round(float(cost_usd or 0.0), 6), last_text=str(end.get("end") or ""),
-                        square={"name": ref, "engine": engine, "does": does, **end})
+                        square={"name": ref, "engine": engine, "does": does, **end}, ended=time.time())
         else:
             tree.update(key, state=state, cost_usd=round(float(cost_usd or 0.0), 6))
     except Exception:

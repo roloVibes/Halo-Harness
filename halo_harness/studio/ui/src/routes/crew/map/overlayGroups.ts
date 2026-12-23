@@ -11,14 +11,16 @@
 // members like any other group.
 import type { AgentRow } from "../../fleet/types";
 import { groupName, isMainRow, placeGroups } from "../live/groups";
-import { endLife, endWords, holdWords } from "../live/nowWords";
+import { endLife, endWords, holdWords, runMark } from "../live/nowWords";
 import type { StepRow } from "./mapTypes";
 import { stateOf, type BoxState, type OvRow } from "./overlay";
-import { rowStep, type BlockLit } from "./overlayBlocks";
+import { rowStep, runEnd, type BlockLit } from "./overlayBlocks";
 
 export type GRow = OvRow & { spawn?: AgentRow["spawn"]; since?: number | null; model_reason?: string | null; ended?: number | null };
 /** `raw`: the row's own state (agent/agent_registry.py STATES; 3.6.0.13 L1): `state` reads queued as working and stopped as
- *  done, NOW and the state word read `raw`. */
+ *  done, NOW and the state word read `raw`. 3.6.0.40: for a run's ended node, `raw` is its mark (nowWords.ts runMark:
+ *  done, ended, stopped or failed, as its run ended) and `state` its box's (overlayBlocks.ts runEnd), never its row's
+ *  `failed`: its edge, its ring and its group's counts follow how the run ended. */
 export type Member = { aid: string; parent: string; who: string; description: string; model: string; state: BoxState; raw: string;
   cost: number; reason: string; made: boolean; started: number; ended: number; by?: string; step?: number;
   forStep?: string;
@@ -61,7 +63,10 @@ export function autoGroups(rows: GRow[], blocks: Record<string, BlockLit> = {}):
       if (str(r.parent) !== main) m.by = str(r.parent);
       if (typeof r.crew?.step === "number") m.step = r.crew.step;
       if (str(r.spawn?.plan_step)) m.forStep = str(r.spawn?.plan_step); // 3.6.0.23 PV: its parent's step, frozen at its start
-      if (endWords(r)) Object.assign(m, { end: endWords(r), life: endLife(r), success: !!r.square?.success }); // 3.6.0.33 S1
+      if (endWords(r)) { // 3.6.0.33 S1; 3.6.0.40: its edge, ring and counts follow how its run ended
+        Object.assign(m, { end: endWords(r), life: endLife(r), success: !!r.square?.success,
+          state: runEnd([r], m.state).state, raw: runMark(r) });
+      }
       if (holdWords(r)) Object.assign(m, { hold: holdWords(r) }); // P11
       return m;
     });
@@ -72,9 +77,15 @@ export function autoGroups(rows: GRow[], blocks: Record<string, BlockLit> = {}):
     if (list.length) {
       ag.steps = [...list].sort((p, q) => p.n - q.n).map((s) => {
         const mine = g.rows.filter((r) => str(r.crew?.workflow) === w && Number(r.crew?.step) === s.n);
-        const r = mine[mine.length - 1]; // the newest round of that step
-        return r ? { n: s.n, step: s.step, agent: str(r.crew?.agent) || str(r.name) || s.agent, model: str(r.model), state: rowStep(str(r.state)) }
-          : { n: s.n, step: s.step, agent: s.agent, model: "", state: "next" as const };
+        const r = mine[mine.length - 1]; // the newest round of that step: the step's state
+        if (!r) return { n: s.n, step: s.step, agent: s.agent, model: "", state: "next" as const };
+        // 3.6.0.40: the step's own agent (its block's, else this run's first row of the step) on the model of that
+        // agent's newest row in THIS run; never the agent that answered its check (asked after the step's own calls,
+        // its row tagged the same step). The block is the workflow's, shared by its runs: its model can be another's.
+        const who = (x: GRow) => str(x.crew?.agent) || str(x.name);
+        const agent = s.agent || who(mine[0]);
+        const own = [...mine].reverse().find((x) => agent.split(" + ").includes(who(x)));
+        return { n: s.n, step: s.step, agent, model: str(own?.model), state: rowStep(str(r.state)) };
       });
     }
     out.push(ag);
