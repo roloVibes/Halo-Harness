@@ -10,6 +10,76 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.40 (2026-12-17)
+
+Every place is the file and line as of tag `v3.6.0.39`. Each of these said less than the record of real runs: it named
+as not run for real, or not checked, what real runs had shown. The runs are those made to validate 3.6.0.39, and for
+exit 3 those made to validate 3.6.0.33 and 3.6.0.34.
+
+- **`docs/KNOWN-LIMITS.md:82-85`**
+  - Was: "**Of what consent never lifts, one case was seen in a real run**: Edit in a home at `default`. A deny rule,
+    an ask rule, a hook, a pack's policy, restricted mode, plan mode and a tool the agent does not have are tested on
+    stand-ins. A named agent beside an unnamed one that asks for a command is tested on stand-ins; it was not run for
+    real."
+  - Now: "**Of what consent never lifts, five cases were seen in real runs** on 3.6.0.39 (on Windows, on one cloud
+    model), each case in its own run, each refused call listed in the run's receipt: an Edit in a home at `default`
+    (seen first on 3.6.0.32); a command a deny rule matches; a command that writes where an ask rule for changes
+    points (its refusal names the mode's ask, not the rule); a named agent beside an unnamed one that asks for a
+    command: every command of the unnamed one refused while the named one's ran; a later run in the same home without
+    consent, after one with it: every command refused. A call that an ask rule names, a path a Read or Edit rule
+    denies, a hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the agent
+    does not have, an agent's Write, a helper and main are tested on stand-ins."
+  - The evidence: real runs on 3.6.0.39, on Windows, on one cloud model, each case in its own run, each under consent
+    for commands but the later run. Deny rules for `python` in the project's own settings refused the nine commands
+    they matched (test runs, in Bash and in PowerShell), and none ran. A command that would append to a file where an
+    ask rule for changes points (`Edit(protected/**)`) was refused, and the file stayed as it was (the same SHA-256
+    before and after); the refusal named the mode's ask, so the record does not show which of Halo's reasons refused
+    it. Beside a named agent, every refusal (15) was the unnamed one's and every command that ran was the named one's.
+    A later run in the same home without consent, after one with it, had all 29 of its commands refused. In a home at
+    `default` the four Edits asked were refused and listed, and the file they were to change was the same before and
+    after.
+  - Corrected 2026-12-17, in 3.6.0.40.
+- **`docs/KNOWN-LIMITS.md:104`**
+  - Was: "**The exit codes of `halo workflows run` are tested on stand-ins.** No real run has recorded them yet."
+  - Now: "**The exit codes of `halo workflows run`: real runs on 3.6.0.39 recorded 0, 1 and 2** (ten runs, on Windows,
+    on one cloud model, driven by a script: 0 once; 1 once, a run stopped with Ctrl+C; 2 eight times); 3 was not
+    recorded there. One real run on 3.6.0.33 and one on 3.6.0.34 recorded a 3; on 3.6.0.39 it is tested on stand-ins."
+  - The evidence: the last line of each of ten real runs on 3.6.0.39 ends with its exit code, and the code each run
+    exited with was saved beside it: 0 once, 1 once (a run stopped with Ctrl+C, typed into its terminal by the script
+    that drove it), 2 eight times. The last line of a real run on 3.6.0.33, and of one on 3.6.0.34, ends "exit 3".
+  - Corrected 2026-12-17, in 3.6.0.40.
+- **`docs/KNOWN-LIMITS.md:305-306`**
+  - Was: "**Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this
+    release has been checked."
+  - Now: "**Studio's launch token stays out of error lines** in tests with stand-ins, and in one real failed page open
+    on 3.6.0.39 (on Windows: `halo studio --no-open`, then its stop, then a page open in Halo's own browser, which was
+    refused): its error line left the rest of the address out, and a search of that run's saved output found no token.
+    That shows no exposure in those places in that run, nothing more."
+  - The evidence: on 3.6.0.39, on Windows, `halo studio --no-open` was started and stopped, and a page open in Halo's
+    own browser was then refused (net::ERR_CONNECTION_REFUSED). Its error line named the address only up to its port,
+    then "(the rest of the address is left out of this line)". A search found the token 0 times in the whole error
+    text, in every file of the run's scratch home and in everything the script that drove it printed: no exposure in
+    those places in that run, nothing more.
+  - Corrected 2026-12-17, in 3.6.0.40.
+- **`docs/STUDIO-workflows.md:199-206`**
+  - Was: "Of the list above, one item has been run for real (a real model, a real run): an agent's Edit refused under
+    consent in a home at `default` (3.6.0.32). Every other item is tested on stand-ins only today (the tests' scripted
+    model in a scratch home): a deny rule, an ask rule of yours, a command that writes where an ask rule for changes
+    points, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, a command sent to the
+    background, plan mode, `--restricted`, a tool the agent does not have, an agent's Write refused under consent, and
+    another agent of the run, a helper, a later run or main."
+  - Now: "Of the list above, five items have been run for real (a real model, a real run), each in its own run, each
+    refused call listed in the run's receipt: an agent's Edit refused under consent in a home at `default` (3.6.0.32,
+    and again on 3.6.0.39), and on 3.6.0.39 (on Windows, on one cloud model) a deny rule, a command that writes where
+    an ask rule for changes points (its refusal names the mode's ask, not the rule), another agent of the run (every
+    command of the agent not named refused while the named one's ran) and a later run without consent after one with
+    it (every command refused). Every other item is tested on stand-ins only today (the tests' scripted model in a
+    scratch home): a call an ask rule of yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a
+    pack's policy, a command sent to the background, plan mode, `--restricted`, a tool the agent does not have, an
+    agent's Write refused under consent, a helper and main."
+  - The evidence: the runs of the first entry.
+  - Corrected 2026-12-17, in 3.6.0.40.
+
 ## Corrected in 3.6.0.39 (2026-12-15)
 
 Every place is the file and line as of tag `v3.6.0.38`. Each line below is unchanged in

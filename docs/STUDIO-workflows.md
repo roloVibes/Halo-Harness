@@ -114,8 +114,11 @@ Every run says three things apart, in the same words wherever its end is shown (
 line `halo workflows run` prints, the Workflow tool's result, Run it's notification, Live's row, the Try it record,
 the Map's box, on Auto the run's member in its group, and the last line of the workflow's own lane in the Feed): `ran
 to its end · task: not known · verified: none (its check could not run: 4 commands refused) · not a success`. No view
-says `failed` for a run that ran to its end; only a success is drawn done (green). On Auto a group counts such a run
-as `not a success`, apart from the helpers that failed.
+says `failed` for a run that ran to its end, and since 3.6.0.40 none marks it so: such a run gets a faint □ and a calm
+edge, a run stopped by you or at a cap the stopped ■, and only a run that failed the red ✕; only a success is drawn
+done (green). One place keeps the ✕: the Workflow tool's line in main's lane, because the tool's result is an error
+for main whenever a run is not a success. On Auto a group counts a run that ran to its end without a success as
+`not a success`, in the calm colour; a stopped run counts as `stopped`, and a run that failed as `failed`.
 
 - **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
   end is never a success by itself.
@@ -196,14 +199,17 @@ to the background (its shell would outlive the run), plan mode, `--restricted`, 
 any other agent of the run, a helper, a later run or main. It never gives a wider mode: an agent that asks before
 changes is still asked before its Edit and Write calls, so those are refused.
 
-**Run for real, or tested on stand-ins** (3.6.0.33). A command under consent can itself change files, so a refused
-Edit does not mean the file stayed as it was: a command of the same run may have made that change. Of the list
-above, one item has been run for real (a real model, a real run): an agent's Edit refused under consent in a home at
-`default` (3.6.0.32). Every other item is tested on stand-ins only today (the tests' scripted model in a scratch
-home): a deny rule, an ask rule of yours, a command that writes where an ask rule for changes points, a path a Read or
-Edit rule denies, your own PreToolUse hook, a pack's policy, a command sent to the background, plan mode,
-`--restricted`, a tool the agent does not have, an agent's Write refused under consent, and another agent of the run,
-a helper, a later run or main.
+**Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
+refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Of the list
+above, five items have been run for real (a real model, a real run), each in its own run, each refused call listed in
+the run's receipt: an agent's Edit refused under consent in a home at `default` (3.6.0.32, and again on 3.6.0.39), and
+on 3.6.0.39 (on Windows, on one cloud model) a deny rule, a command that writes where an ask rule for changes points
+(its refusal names the mode's ask, not the rule), another agent of the run (every command of the agent not named
+refused while the named one's ran) and a later run without consent after one with it (every command refused). Every
+other item is tested on stand-ins only today (the tests' scripted model in a scratch home): a call an ask rule of
+yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, a command sent to the
+background, plan mode, `--restricted`, a tool the agent does not have, an agent's Write refused under consent, a
+helper and main.
 
 **A command can change files.** Consent for an agent's commands is consent for what those commands do: an agent that
 may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only

@@ -55,9 +55,11 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    columns (3.1.7.0): the time, the kind (`TOOL`, `TEXT`, `THINK`, `OUT`,
    `ASK`, `SPAWN`, `STATE`, `YOU`, `ERR`) and the agent's tag: its own
    colour, its name and its state glyph (cyan works, amber waits, green
-   done, red failed). In a narrow column the time, the kind and the tag
-   share one row and the line runs under them. A tool call is one compact
-   row, "runs Bash", what it runs on and its time ticking while it runs,
+   done, red failed; a faint ■ stopped and, for a workflow run that ran to
+   its end without a success, a faint □). In a narrow column the time, the
+   kind and the tag share one row and the line runs under them. A tool call
+   is one compact row, "runs Bash", what it runs on and its time ticking
+   while it runs,
    then the first line of its result; click the row and its whole result
    opens under it. An output or a hand-back is a block; an ask is an amber
    card with its `A` / `R` / `S` / `O` answers. The head is one row

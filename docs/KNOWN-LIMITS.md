@@ -79,10 +79,14 @@ yourself.
   write a file with a command), and it can reach outside the folder it runs in. A path rule holds for a command only
   where Halo can read the path in it: not inside `python -c "..."`. Allow commands only for a run you would let run
   them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
-- **Of what consent never lifts, one case was seen in a real run**: Edit in a home at `default`. A deny rule, an ask
-  rule, a hook, a pack's policy, restricted mode, plan mode and a tool the agent does not have are tested on
-  stand-ins. A named agent beside an unnamed one that asks for a command is tested on stand-ins; it was not run for
-  real.
+- **Of what consent never lifts, five cases were seen in real runs** on 3.6.0.39 (on Windows, on one cloud model),
+  each case in its own run, each refused call listed in the run's receipt: an Edit in a home at `default` (seen first
+  on 3.6.0.32); a command a deny rule matches; a command that writes where an ask rule for changes points (its refusal
+  names the mode's ask, not the rule); a named agent beside an unnamed one that asks for a command: every command of
+  the unnamed one refused while the named one's ran; a later run in the same home without consent, after one with it:
+  every command refused. A call that an ask rule names, a path a Read or Edit rule denies, a hook, a pack's policy, a
+  command sent to the background, restricted mode, plan mode, a tool the agent does not have, an agent's Write, a
+  helper and main are tested on stand-ins.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for.
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
@@ -101,7 +105,9 @@ yourself.
   driven by a script.
 - **A second run in the same folder starts from what the first left.** It finds the first run's files and may only
   check them. To see a workflow build from nothing, run it in a new, empty folder.
-- **The exit codes of `halo workflows run` are tested on stand-ins.** No real run has recorded them yet.
+- **The exit codes of `halo workflows run`: real runs on 3.6.0.39 recorded 0, 1 and 2** (ten runs, on Windows, on one
+  cloud model, driven by a script: 0 once; 1 once, a run stopped with Ctrl+C; 2 eight times); 3 was not recorded
+  there. One real run on 3.6.0.33 and one on 3.6.0.34 recorded a 3; on 3.6.0.39 it is tested on stand-ins.
 - **A run that waits for you before a step waits with no time limit** (3.6.0.37, `--hold-before`, Studio's "Wait for
   me before:"). It waits until Go on, Stop, or the end of its session (Studio closing ends a Run it session).
 - **In Git Bash's own window without winpty, Python sees no terminal**, so a run given `--hold-before` does not start
@@ -302,8 +308,10 @@ yourself.
   a helper already running keeps the rules it started with. Studio's permission card has no such answer.
 - **`halo studio --no-open` prints Studio's address with its launch token**, by design. A script that saves that
   output keeps a live token: keep such a file private, or end that Studio when you are done.
-- **Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this
-  release has been checked.
+- **Studio's launch token stays out of error lines** in tests with stand-ins, and in one real failed page open on
+  3.6.0.39 (on Windows: `halo studio --no-open`, then its stop, then a page open in Halo's own browser, which was
+  refused): its error line left the rest of the address out, and a search of that run's saved output found no token.
+  That shows no exposure in those places in that run, nothing more.
 - **`/rewind`, `/undo` and `/redo` put files back; only `/rewind turn N` takes the conversation back too**, for a
   turn of this run (not one from before a resume); Studio's "Rewind to here" on a prompt's row does it for any prompt
   of the log, in a terminal session or one Studio started.

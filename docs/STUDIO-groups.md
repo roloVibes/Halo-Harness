@@ -24,7 +24,9 @@ each would be at least 200 px wide, else two a row when each would be at least 1
   the helper was started, kept as they were then; nothing when the parent had no step in progress.
 - **The colour** comes from four that repeat in the order the boxes start (the fifth box takes the first colour again).
   The colour never says how the work goes: each helper's left edge says its state. A queued or a stopped helper has a
-  calm edge: it is neither working nor done.
+  calm edge: it is neither working nor done. A workflow run's member is edged by how its run ended (3.6.0.40): green
+  only for a success, the colour of a fault only for a run that failed, calm for a run that ran to its end without a
+  success or was stopped.
 
 ## What each helper does now
 
@@ -62,8 +64,9 @@ The head names the work, then counts its helpers: "{n} agents · {w} working · 
 · {k} stopped · {f} failed · ${cost}" ("1 agent"; "{w} working" counts running and paused helpers; a part that is zero is
 left out; "{v} waiting on you" in amber, "failed" in the colour of a fault). When every helper ended done it reads "{n}
 agents · all done · ${cost} · {time}". A helper you stopped keeps the counts line: "1 agent · 1 stopped", "2 agents · 1
-done · 1 stopped". Under it, a line says which models were picked and why (for example "3 readers on kimi-k3 for a pdf in
-the task").
+done · 1 stopped". A workflow run that ran to its end without a success counts as "not a success", in the calm colour:
+"1 agent · 1 not a success"; a stopped run counts as "stopped", a run that failed as "failed" (3.6.0.40). Under it, a
+line says which models were picked and why (for example "3 readers on kimi-k3 for a pdf in the task").
 
 A cost reads as the boxes write it: four decimals under $1 ("$0.0024"), two from $1 ("$12.50"), and an amount above
 zero that would round to nothing "<$0.0001"; a group that spent nothing leaves the cost out of its counts line. The

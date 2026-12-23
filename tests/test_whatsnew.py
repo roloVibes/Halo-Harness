@@ -224,8 +224,10 @@ _W_CORRECTED = (
      "`docs/EXTENSION_API.md:1276`"),
     ("docs/KNOWN-LIMITS.md", "seen in browser tests with a stand-in model only", "a few real runs made on 3.6.0.33's "
      "code to try the tooling that collects the evidence; those runs are not validation", "`docs/KNOWN-LIMITS.md:74-75`"),
-    ("docs/KNOWN-LIMITS.md", "asks for a command was not exercised", "asks for a command is tested on stand-ins; it was "
-     "not run for real", "`docs/KNOWN-LIMITS.md:43-45`"),
+    # 3.6.0.40: KNOWN-LIMITS.md:82-85 now names the real run of this case on 3.6.0.39; its old words stay gone
+    ("docs/KNOWN-LIMITS.md", "asks for a command was not exercised",
+     "a named agent beside an unnamed one that asks for a command: every command of the unnamed one refused while "
+     "the named one's ran", "`docs/KNOWN-LIMITS.md:43-45`"),
     ("docs/KNOWN-LIMITS.md", "is there for this one release only", "is deprecated and still there; when it goes is not "
      "decided", "`docs/KNOWN-LIMITS.md:109`"),
     ("docs/KNOWN-LIMITS.md", "\x00", "a running Studio refusing a request made with an old launch token (one from an "
@@ -398,6 +400,89 @@ def test_the_notes_of_3_6_0_35_say_the_fix_and_the_limits_page_says_the_other_or
               "In the other order (the test command refused first, another command of that agent run afterwards) the "
               "refusal reads as recovered" in limits and "its yes reads `met` and the run a success (exit 0), and its no "
               "reads `not met`: seen with a no in one real run on 3.6.0.34" in limits)
+
+
+@test
+def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx):
+    """3.6.0.40: three limits and one paragraph of Studio's workflows page said less than the real runs made to validate
+    3.6.0.39 showed. Of what command consent never lifts they named one case run for real, where those runs showed
+    five; of the exit codes of `halo workflows run`, that no real run had recorded them, where ten recorded 0, 1 and 2
+    (and one run each on 3.6.0.33 and 3.6.0.34 a 3); of Studio's launch token, that no real failed page open had been
+    checked, where one was. Each place has its entry in docs/CORRECTIONS.md's 3.6.0.40 section, the released notes
+    stay as released, and what the real runs did not show stays named as tested on stand-ins. Studio's pages say how a
+    run's end is marked. The notes: a 3.6.0.40 section, unreleased until its release dates it (both forms are the
+    section), with Fixed (among them a second Ctrl+C that ended a run by the signal, 130 in a shell), Docs and Known
+    limits, every line at most 118 characters. Red on v3.6.0.39: no 3.6.0.40 section anywhere, and the old sentences
+    stood."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    notes = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    head = re.search(r"^## \[3\.6\.0\.40\] - (unreleased|\d{4}-\d{2}-\d{2})$", notes, re.MULTILINE)
+    older = re.search(r"^## \[3\.6\.0\.39\] - \d{4}-\d{2}-\d{2}$", notes, re.MULTILINE)
+    sec = notes[head.start():older.start()] if head and older and head.start() < older.start() else ""
+    flat = norm(sec)
+    ctx.check("CHANGELOG.md: a 3.6.0.40 section (unreleased, or dated by its release) above 3.6.0.39", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for name in ("### Fixed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {name!r}", f"\n{name}\n" in sec)
+    ctx.check("its notes say the three corrections", "pages now name what real runs showed" in flat
+              and "3 was not recorded there" in flat and "One was, on 3.6.0.39" in flat)
+    fixed = norm(sec[sec.find("\n### Fixed\n"):sec.find("\n### Docs\n")]) if "\n### Docs\n" in sec else ""
+    ctx.check("its Fixed list: a second Ctrl+C at the very end of a run ends it with 1, no longer by the signal (130)",
+              "A second Ctrl+C at the very end of `halo workflows run` ends it with 1." in fixed
+              and "which a shell reads as 130" in fixed
+              and "It now ends with 1, as `docs/COMMANDS-workflows.md` says." in fixed)
+    released = norm(notes)
+    ctx.check("the released lines stay as released",
+              "a named agent beside an unnamed one is tested on stand-ins." in released
+              and "The list of what command consent never lifts says which item was run for real (one)" in released)
+
+    limits = norm((REPO / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8"))
+    for gone in ("one case was seen in a real run", "No real run has recorded them yet",
+                 "no real failed page open on this release has been checked"):
+        ctx.check(f"docs/KNOWN-LIMITS.md no longer says {gone!r}", gone not in limits)
+    for now in ("five cases were seen in real runs", "3 was not recorded there",
+                "in one real failed page open on 3.6.0.39"):
+        ctx.check(f"docs/KNOWN-LIMITS.md says {now!r}", now in limits)
+    flows = norm((REPO / "docs" / "STUDIO-workflows.md").read_text(encoding="utf-8"))
+    ctx.check("docs/STUDIO-workflows.md no longer says one item has been run for real",
+              "one item has been run for real" not in flows)
+    for now in ("five items have been run for real", "since 3.6.0.40 none marks it so"):
+        ctx.check(f"docs/STUDIO-workflows.md says {now!r}", now in flows)
+    # What the real runs did not show stays named as tested on stand-ins; the ask rule's case says only what its record
+    # shows: its refusal named the mode's ask, so the record does not show the rule refusing it.
+    a = limits.find("five cases were seen in real runs")
+    bullet = limits[a:limits.find(" - **", a)] if a >= 0 else ""
+    rest = bullet[bullet.find("A call that an ask rule names"):] if "A call that an ask rule names" in bullet else ""
+    ctx.check("the limits page names the rest as tested on stand-ins", "tested on stand-ins" in rest and all(
+        item in rest for item in ("a hook", "a pack's policy", "restricted mode", "plan mode",
+                                  "a tool the agent does not have", "an agent's Write", "a helper and main")))
+    b = flows.find("five items have been run for real")
+    para = flows[b:flows.find("**A command can change files.**", b)] if b >= 0 else ""
+    rest = para[para.find("Every other item is tested on stand-ins only today"):] if "Every other item" in para else ""
+    ctx.check("Studio's workflows page names the rest as tested on stand-ins", all(
+        item in rest for item in ("a call an ask rule of yours names", "your own PreToolUse hook", "a pack's policy",
+                                  "plan mode", "`--restricted`", "a tool the agent does not have",
+                                  "an agent's Write refused under consent", "a helper and main")))
+    ctx.check("on both pages the ask rule's case says its refusal named the mode's ask, not the rule",
+              all("its refusal names the mode's ask, not the rule" in p for p in (bullet, para)))
+    sections = norm((REPO / "docs" / "STUDIO-sections.md").read_text(encoding="utf-8"))
+    ctx.check("docs/STUDIO-sections.md names the faint □ of a run that ran to its end without a success",
+              "a faint □" in sections)
+    groups = norm((REPO / "docs" / "STUDIO-groups.md").read_text(encoding="utf-8"))
+    ctx.check("docs/STUDIO-groups.md says a run's member is edged by how its run ended",
+              "A workflow run's member is edged by how its run ended" in groups)
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    new = re.search(r"## Corrected in 3\.6\.0\.40 \(\d{4}-\d{2}-\d{2}\)", corr)
+    at, nxt = (new.start() if new else -1), corr.find("## Corrected in 3.6.0.39 (2026-12-15)")
+    entries = corr[at:nxt] if 0 <= at < nxt else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.40 section, newest first", bool(entries))
+    ctx.check("its lead says these sentences said less than the record of real runs",
+              "said less than the record of real runs" in entries)
+    for place in ("`docs/KNOWN-LIMITS.md:82-85`", "`docs/KNOWN-LIMITS.md:104`", "`docs/KNOWN-LIMITS.md:305-306`",
+                  "`docs/STUDIO-workflows.md:199-206`"):
+        ctx.check(f"{place} has its entry in the 3.6.0.40 section", f"**{place}**" in entries)
 
 
 if __name__ == "__main__":
