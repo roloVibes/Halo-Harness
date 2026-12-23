@@ -29,6 +29,37 @@ def _require_powershell() -> str:
     raise SkipTest("no pwsh/powershell on PATH")
 
 
+# 3.6.0.40: a dry run takes about 2 s. On a hosted Windows runner one did not end within the old 60 s (94.5 s in all:
+# a program the script had started kept the output open for half a minute after the script was stopped), and the
+# failure showed nothing the script had printed, so which step stalled is not known. The bound for "it does not end"
+# is 180 s; a run that ends but takes longer than SLOW_S prints a note with its last lines, and one that does not end
+# shows what it printed so far.
+DRY_RUN_LIMIT_S = 180.0
+SLOW_S = 30.0
+
+
+def _text(raw) -> str:
+    return raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw or "")
+
+
+def _dry_run(ctx: Ctx, exe: str, *args: str, env=None):
+    """The script run with `args`, within DRY_RUN_LIMIT_S; when it does not end, a failed check that says what it had
+    printed so far."""
+    import time
+    t0 = time.monotonic()
+    try:
+        result = subprocess.run([exe, "-NoProfile", "-File", str(SCRIPT), *args], capture_output=True, text=True,
+                                timeout=DRY_RUN_LIMIT_S, env=env)
+    except subprocess.TimeoutExpired as exc:
+        ctx.check(f"the dry run {list(args)} ends within {DRY_RUN_LIMIT_S:.0f} s; after {time.monotonic() - t0:.1f} s "
+                  f"it had printed stdout={_text(exc.stdout)[-1500:]!r} stderr={_text(exc.stderr)[-600:]!r}", False)
+    took = time.monotonic() - t0
+    if took > SLOW_S:
+        tail = [x for x in result.stdout.splitlines() if x.strip()][-6:]
+        print(f"  note: the dry run {list(args)} took {took:.1f} s (about 2 s is usual); its last lines: {tail!r}")
+    return result
+
+
 test, TESTS = new_registry()
 
 
@@ -56,8 +87,7 @@ def test_install_halo_ps1_parses_as_a_scriptblock(ctx: Ctx):
 @test
 def test_install_halo_ps1_dry_run_no_clone_prints_commands_and_exits_0(ctx: Ctx):
     exe = _require_powershell()
-    result = subprocess.run([exe, "-NoProfile", "-File", str(SCRIPT), "-NoClone", "-DryRun"],
-                             capture_output=True, text=True, timeout=60)
+    result = _dry_run(ctx, exe, "-NoClone", "-DryRun")
     out = result.stdout
     ctx.check(f"exits 0, got {result.returncode} stdout={out!r} stderr={result.stderr!r}", result.returncode == 0)
     ctx.check(f"prints the install command as a dry run, got {out!r}",
@@ -71,8 +101,7 @@ def test_install_halo_ps1_dry_run_clone_path_never_touches_the_filesystem(ctx: C
     exe = _require_powershell()
     scratch = Path(tempfile.mkdtemp(prefix="install-halo-ps1-dry-run-"))
     clone_dir = scratch / "Halo-Harness-clone-target"
-    result = subprocess.run([exe, "-NoProfile", "-File", str(SCRIPT), "-DryRun", "-CloneDir", str(clone_dir)],
-                             capture_output=True, text=True, timeout=60)
+    result = _dry_run(ctx, exe, "-DryRun", "-CloneDir", str(clone_dir))
     out = result.stdout
     ctx.check(f"exits 0, got {result.returncode} stdout={out!r} stderr={result.stderr!r}", result.returncode == 0)
     ctx.check(f"prints the git clone command as a dry run, got {out!r}",

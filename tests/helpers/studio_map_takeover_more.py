@@ -12,6 +12,11 @@ from tests.helpers.studio_map_takeover_steps import FD, back_to_map, to_feed
 from tests.helpers.studio_live_feed import MD, MD_SHOWN
 
 CARD = "document.getElementById('halo-hover-card')"
+# 3.6.0.40 (GG): this ask's command carries its id, so its card in the Feed is found by its own words. The clocks step
+# left an ask card of the same reviewer for the same push (perm-clk), a card shows no id, and the key the step pressed
+# matched every ask card (`:last-of-type` in each row), so it took the FIRST card in the Feed.
+R4B = "perm-r4b"
+R4B_CMD = f"git push origin feature/basket  # {R4B}"
 
 
 def letter(c, ch: str) -> None:
@@ -56,17 +61,25 @@ def hover(c, rig, lv, sent) -> dict:
 
 def ask(c, rig, lv, sent) -> dict:
     """A real pending ask: the session row lists it (`pending`, so Studio makes its Attention row) and its frame names
-    the reviewer; the drawer's key answers it through the Attention row and the session's socket receives it."""
-    rig.controller.register_pending_permission("perm-r4b", "Bash", {"command": "git push origin feature/basket"})  # a real waiter
+    the reviewer; the drawer's key answers it through the Attention row and the session's socket receives it.
+    3.6.0.40 (GG): the key pressed is on the card that carries this ask's words (R4B_CMD); the Feed's ask cards at the
+    press and what the answer route got (tests/helpers/studio_map_takeover.py record_route) are kept, and the check's
+    message prints them."""
+    rig.controller.register_pending_permission(R4B, "Bash", {"command": R4B_CMD})  # a real waiter
     lv.state("reviewer", state="waiting")
-    lv.ask("reviewer", "permission_request", {"id": "perm-r4b", "name": "Bash", "input": {"command": "git push origin feature/basket"}})
-    lv.refresh(pending={"permission": ["perm-r4b"]})
+    lv.ask("reviewer", "permission_request", {"id": R4B, "name": "Bash", "input": {"command": R4B_CMD}})
+    lv.refresh(pending={"permission": [R4B]})
     to_feed(c, lv, "check")  # R57: the Feed is 4 · Live's
-    key = f"{FD}?.querySelector('[data-testid=session-live-ask]:last-of-type [data-testid=session-live-key][data-key=a]')"
+    asks = f"[...({FD}?.querySelectorAll('[data-testid=session-live-ask]') || [])]"
+    card = f"{asks}.find((x) => x.querySelector('.slv-ask-what')?.textContent.includes('# {R4B}'))"
+    key = f"{card}?.querySelector('[data-testid=session-live-key][data-key=a]')"
     out = {"row": c.wait(f"{FD}?.dataset.filter === 'check' && {key}?.title.includes('Attention row') && {key}.title", 30)}
+    out["ask_cards"] = c.js(f"{asks}.map((x) => (x.querySelector('.slv-ask-what')?.textContent || '').slice(0, 80))")
     before = len(sent)
+    posted = len(rig.routes)
     press(c, key)
     got = wait_for(lambda: [d for d in sent[before:] if "perm-r4b" in json.dumps(d["fields"])], 20) or [{}]
+    out["route"] = rig.routes[posted:]
     out["sent"] = [got[0].get("cmd"), got[0].get("fields", {}).get("request_id"), got[0].get("fields", {}).get("action"), got[0].get("status"),
                    str(got[0].get("result"))[:160]]
     lv.fields.pop("pending", None)

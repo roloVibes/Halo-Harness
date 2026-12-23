@@ -105,7 +105,8 @@ def test_10_hover_and_11_checked(ctx: Ctx):
     ctx.check(f"it covers none of the box's controls, got {g.get('covers')}", g.get("covers") == 0)
     ctx.check(f"the ask's Attention row is read, got {g.get('row')!r}", "Attention row" in (g.get("row") or ""))
     s = g.get("sent") or []
-    ctx.check(f"the answer pressed in the drawer reaches the session and resolves its waiter, got {s}",
+    ctx.check(f"the answer pressed in the drawer reaches the session and resolves its waiter, got {s} (the ask cards "
+              f"{g.get('ask_cards')}; the answers posted {g.get('route')})",
               s[:4] == ["answer", "perm-r4b", "allow", 200] and "'resolved': True" in (s[4] if len(s) > 4 else ""))
     ctx.check(f"R55 + R34 (rewritten): two sessions: 4 · Live's picker lists both and switches which is drawn, the Map has none, got "
               f"{g.get('options')} {g.get('second')} {g.get('first_is_rig')} {g.get('map_picker')}",

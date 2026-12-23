@@ -12,6 +12,7 @@ session, the extra agent rows, the map `shop`, Studio's command route recorded).
     keys      J / K between the working boxes
     hover     a summary card on a lit box (by a pointer's move only, never over the box's controls)
     ask       a real pending ask with its Attention row: its answer pressed in the drawer reaches the session
+              (3.6.0.40 GG: pressed on the card that carries the ask's words; what the answer route got is kept)
     two       two sessions run on the map: the picker switches which is lit
     goal      Run a goal from the Map's bar opens the goal form in the drawer
     ended     the turn ends: with nothing running the Map is the plan, no Replay offer (3.6.0.3 B: the replay left)
@@ -63,6 +64,31 @@ def record_answers(rig, sent: list) -> None:
     rig.closers.append(lambda: setattr(sessions_api, "post_command", orig))
 
 
+def record_route(rig, seen: list) -> None:
+    """3.6.0.40 (GG): every POST live/attention/answer (an ask card's key sends it) that reaches the route, with what
+    the route answered: the body posted, the status, the error. A press whose answer never reached the session said
+    only that nothing came; this tells a POST the route refused (404 no row, 422 a key the row does not take) from
+    none that reached it (none sent, or one refused before the route by the guard or the owner proof). The route list
+    holds the handler itself (studio/live_panels_api.py ROUTES) and studio/live_api.py _routes reads that list on
+    every request, so its entry is swapped in place (a new module name would never be called), and put back on close."""
+    from halo_harness.studio import live_panels_api as P
+    i = next(n for n, route in enumerate(P.ROUTES) if route[1] == r"^live/attention/answer$")
+    original = P.ROUTES[i]
+    method, pattern, handler = original
+
+    def post_answer(req):
+        posted = dict(req.body) if isinstance(req.body, dict) else {}
+        try:
+            status, body = handler(req)
+        except Exception as e:  # the server answers 500: still a POST that reached the route
+            seen.append({"body": posted, "status": 500, "error": f"{type(e).__name__}: {e}"})
+            raise
+        seen.append({"body": posted, "status": status, "error": body.get("error") if isinstance(body, dict) else None})
+        return status, body
+    P.ROUTES[i] = (method, pattern, post_answer)
+    rig.closers.append(lambda: P.ROUTES.__setitem__(i, original))
+
+
 class TakeoverDriver(Driver):
     no_chrome = {"skip": "no Chrome found"}
     width, height = 1500, 900
@@ -85,6 +111,8 @@ class TakeoverDriver(Driver):
             second_session(rig, lv)
             sent = record_forward(rig)
             record_answers(rig, sent)
+            rig.routes = []
+            record_route(rig, rig.routes)
             yield tuple((fn, (c, rig, lv, sent)) for fn in (S.facts, M.goal, S.clocks, S.talk, S.depth, S.plan, M.keys, M.hover, M.ask,
                                                                M.two, M.ended))
 
