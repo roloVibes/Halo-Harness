@@ -948,11 +948,20 @@ class Job:
         self._drop_client()
         self.t1 = time.monotonic()
         r = self.result or {}
+        state = self.state
         if self._stop_asked.is_set() or r.get("capped") == "max_turns":
-            self.state = "stopped"
+            state = "stopped"
             self.why = self.why or f"the turn cap ({self.task['turns']} turns)"
-        elif self.state != "failed":
-            self.state = "done" if r and not r.get("is_error") else "failed"
+        elif state != "failed":
+            state = "done" if r and not r.get("is_error") else "failed"
+        # 3.6.0.40: Studio's row takes the end BEFORE halo_job can say it. What follows (the traffic read, the removal
+        # of the worker's folder and session) takes a while on a slow disk; with the state set first, halo_job said
+        # "done" while the worker's row in Studio still said "running" for that long.
+        try:
+            self.owner.row_ended(self, state)
+        except Exception:
+            pass
+        self.state = state
         self.settled = True
         if self.proc is not None:
             from halo_harness import children
@@ -1156,14 +1165,19 @@ class HandOuts:
         if self.notify is not None:
             self.notify(job)
 
+    def row_ended(self, job: Job, state: str) -> None:
+        """3.6.0.40: the worker's row takes its end (the state, the time, the last words, the final counts) the moment
+        the end is known, before the job's own state says it (Job._end), so halo_job and Studio's row agree."""
+        if self.tree is None:
+            return
+        r = job.result or {}
+        turns, t_in, t_out = job.counts()  # 3.6.0.32 C2: the numbers halo_job and halo_job_result give, the same
+        self.tree.update(job.aid, state=state, current="", ended=time.time(), last_text=job.text()[-2048:],
+                         turns=turns, tokens_in=t_in, tokens_out=t_out,
+                         **({"cost_usd": r["total_cost_usd"]} if isinstance(r.get("total_cost_usd"), (int, float)) else {}))
+
     def ended(self, job: Job) -> None:
-        self.save(job)
-        if self.tree is not None:
-            r = job.result or {}
-            turns, t_in, t_out = job.counts()  # 3.6.0.32 C2: the numbers halo_job and halo_job_result give, the same
-            self.tree.update(job.aid, state=job.state, current="", ended=time.time(), last_text=job.text()[-2048:],
-                             turns=turns, tokens_in=t_in, tokens_out=t_out,
-                             **({"cost_usd": r["total_cost_usd"]} if isinstance(r.get("total_cost_usd"), (int, float)) else {}))
+        self.save(job)  # the row took the end already (row_ended)
 
     def saw_call(self, agent: str, given: dict, ts: int) -> None:
         """The feed read a hook line of a hand-out call (who called it, its cut input, its stamp)."""

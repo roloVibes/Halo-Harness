@@ -3706,6 +3706,37 @@ def test_the_hand_out_notes_call_warms_no_pack_policy_and_another_caller_of_live
             mock.stop()
 
 
+@test
+def test_a_jobs_end_is_on_its_studio_row_before_halo_job_says_it(ctx: Ctx):
+    """3.6.0.40 (seen once on the hosted Windows runner, in test_mcp_serve's end-to-end test): halo_job said "done"
+    while the worker's row in Studio still said "running". The end path set the job's state first, then read the
+    traffic records and removed the worker's folder and session, and only then wrote the row: on a slow disk a client
+    saw both. Now the row takes the end first. The traffic read is held here, and what halo_job and the row say is
+    taken at that moment."""
+    with _Home() as home:
+        feed, _seen, _ = _feed()
+        project = home.path / "proj"
+        project.mkdir(exist_ok=True)
+        jobs = _hand_outs(home.path, project, tree=feed.tree)
+        at_read: dict = {}
+
+        def before(_jobs, job):
+            jobs._row(job)  # noqa: SLF001 (its row in Studio's tree, as start() adds it)
+
+            def held() -> list:
+                at_read.update(job=job.brief()["state"], row=(feed.tree.row(job.aid) or {}).get("state"))
+                return []
+            job.own_calls = held
+        job, _j = _ended(home.path, caller=lambda *a, **k: {"text": ""}, jobs=jobs, before=before)
+        ctx.check(f"while the end path reads the traffic records, Studio's row says the end halo_job says; got {at_read}",
+                  at_read == {"job": "done", "row": "done"})
+        row = feed.tree.row(job.aid) or {}
+        ctx.check(f"at the end: the job and its row done, the row's end time and last words set; got {job.state!r} "
+                  f"{row.get('state')!r} {row.get('ended')!r} {row.get('last_text')!r}",
+                  job.state == "done" and row.get("state") == "done" and bool(row.get("ended"))
+                  and row.get("last_text") == "hi")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)
