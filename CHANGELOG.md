@@ -47,7 +47,7 @@ it ended (`ended`, as a helper's row does). After going back a run is marked by 
   "(the sub-agent was stopped before it handed back a final text answer)".
 - **A second Ctrl+C at the very end of `halo workflows run` ends it with 1.** On Linux and macOS a second press that
   landed in the process's last instant, after Halo's closing procedure had run, ended the process by the signal
-  itself, which a shell reads as 130; a test caught it on a hosted macOS machine. It now ends with 1, as
+  itself, which a shell reads as 130; a test caught it on hosted Linux and macOS machines. It now ends with 1, as
   `docs/COMMANDS-workflows.md` says. Windows takes the key through its console handler and was not affected.
 - **A hand-out's row in Studio says its end when `halo_job` does.** At a job's end Halo set what `halo_job` says
   first and wrote the worker's row in Studio last, after the end's file work, so for that long a client could
@@ -83,6 +83,9 @@ it ended (`ended`, as a helper's row does). After going back a run is marked by 
 - A page opened in the middle of a run names the steps that have started; the next ones are named as they start.
   Rows written by 3.6.0.39 or an earlier version name no step, and a run's own row there keeps no end time.
 - A helper that ends without a final answer at the moment its run is stopped hands back the stopped words.
+- On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored for the rest of
+  the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
+  known).
 - The marks were checked with stand-ins (in node, and in headless Chrome on Linux), not in a real run.
 
 ## [3.6.0.39] - 2026-12-17
