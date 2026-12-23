@@ -30,6 +30,7 @@ from typing import Optional
 POLL_S = 0.25
 ALL = "*"
 _NO_TEXT = "(the sub-agent finished without producing a final text answer)"
+STOPPED_NO_TEXT = "(the sub-agent was stopped before it handed back a final text answer)"  # 3.6.0.40
 PARTIAL_CAP = 1500
 
 
@@ -226,6 +227,13 @@ def was_stopped(child) -> bool:
     return tree is not None and tree.controls.stop_record(aid) is not None
 
 
+def stopped_now(child) -> bool:
+    """3.6.0.40: stopped from Studio (its stop record) or by its run's abort (Ctrl+C, Esc, a cap's cut), the rule
+    agent/helper_retry.py reads for a contract's test."""
+    abort = getattr(child, "abort", None)
+    return was_stopped(child) or bool(abort is not None and abort.is_set())
+
+
 def handback(child, text: str) -> str:
     """What a stopped child's parent receives instead of its final text."""
     tree, aid = _ctx(child)
@@ -234,6 +242,6 @@ def handback(child, text: str) -> str:
         return text
     line = f"stopped {who(rec)}: {rec.get('reason') or 'no reason given'}"
     partial = (text or "").strip()
-    if partial and partial != _NO_TEXT:
+    if partial and partial not in (_NO_TEXT, STOPPED_NO_TEXT):
         line += "\n\nWhat it had written before it stopped:\n" + partial[-PARTIAL_CAP:]
     return line

@@ -709,10 +709,10 @@ def test_a_helper_past_its_time_limit_is_stopped_at_its_next_step_resumed_once_t
             steps(h, b)
         SCENARIOS["agent-slow"] = slow_model
         session = _make_session(fh, scenario="agent-slow", mock=mock)
-        # 3.6.0.39: the threads THIS run started, compared as objects (an ident is used again). A thread that was there
-        # before and ends meanwhile is no leftover: the agent registry's 1 s flush timers of the fan-out test two
-        # before end a few tens of ms before this test starts, and on the macOS runner they ended inside it; a set of
-        # idents that had to EQUAL the first one never could again, and the test waited out its 30 s.
+        # 3.6.0.40 (FF): the threads THIS run started, compared as objects (an ident is used again). A thread that
+        # was there before and ends meanwhile is no leftover: the agent registry's 1 s flush timers of the fan-out
+        # test two before end a few tens of ms before this test starts, and on the macOS runner they ended inside it;
+        # a set of idents that had to EQUAL the first one never could again, and the test waited out its 30 s.
         before = set(threading.enumerate())
 
         def left():
@@ -1270,6 +1270,42 @@ def test_a_contracts_limits_sent_as_a_string_of_digits_are_read_as_that_number(c
         c = of({"max_turns": bad})
         ctx.check(f"{bad!r} is left out with today's line, got {c!r}",
                   c.max_turns is None and c.left_out == ["max_turns (not a whole number)"])
+
+
+@test
+def test_a_helper_stopped_before_its_answer_says_it_was_stopped(ctx: Ctx):
+    """3.6.0.40: a helper whose run was stopped (its abort set: Ctrl+C on `halo workflows run`, Esc, a cap's cut) before
+    it wrote any text hands back that it was stopped. Red on 3.6.0.39: a step stopped with Ctrl+C while its agent's
+    first model call was still waiting handed back "(the sub-agent finished without producing a final text answer)",
+    printed under a step line that said "stopped by you". A helper that ended with no text and no stop keeps that
+    sentence; a stopped helper that wrote text hands back its text; a stop from Studio still hands back only its own
+    line (agent/agent_inbox.py handback), never the new sentence as what it "had written"."""
+    import threading
+    from types import SimpleNamespace
+    from halo_harness.agent.agent_registry import tree_for
+    from halo_harness.agent.subagent import _final_text_from_log
+    said = {"type": "assistant", "content": [{"type": "text", "text": "half a plan"}]}
+
+    def child(nodes, stopped, **extra):
+        ev = threading.Event()
+        if stopped:
+            ev.set()
+        return SimpleNamespace(log=SimpleNamespace(nodes=lambda: nodes), abort=ev, **extra)
+
+    finished = "(the sub-agent finished without producing a final text answer)"
+    stopped = "(the sub-agent was stopped before it handed back a final text answer)"
+    got = _final_text_from_log(child([], False))
+    ctx.check(f"no text and no stop: the sentence of a helper that finished, got {got!r}", got == finished)
+    got = _final_text_from_log(child([], True))
+    ctx.check(f"no text, its abort set: it says it was stopped, never finished, got {got!r}", got == stopped)
+    got = _final_text_from_log(child([said], True))
+    ctx.check(f"its abort set after it wrote text: that text, got {got!r}", got == "half a plan")
+    tree = tree_for(SimpleNamespace())
+    tree.add("a1", parent="main", name="reader", kind="subagent", state="running")
+    tree.controls.stop("a1", "enough for now", "Studio")
+    got = _final_text_from_log(child([], True, agent_id="a1", _agent_tree=tree))
+    ctx.check(f"stopped from Studio with no text: its own line alone, got {got!r}",
+              got == "stopped from Studio: enough for now")
 
 
 if __name__ == "__main__":

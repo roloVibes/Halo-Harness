@@ -67,7 +67,10 @@ from halo_harness.agent import agent_hooks as _agent_tree
 from halo_harness.agent import helper_retry as _helper_retry  # 3.6.0.37 P6: the failure rule and the time limit
 from halo_harness.agent import helper_contract as _helper_contract  # 3.6.0.37 P7: the optional contract fields
 from halo_harness.agent.bg_pickup import finished as _bg_finished  # 3.4.1.3: background work done while idle
-from halo_harness.agent.agent_inbox import handback as _inbox_handback, was_stopped as _inbox_stopped
+from halo_harness.agent.agent_inbox import (
+    STOPPED_NO_TEXT as _STOPPED_NO_TEXT, handback as _inbox_handback, stopped_now as _inbox_stopped_now,
+    was_stopped as _inbox_stopped,
+)
 
 log = logging.getLogger("bridge")
 from halo_harness.config.agents_md import AgentSpec, resolve_agent_model
@@ -1140,7 +1143,10 @@ def _final_text_from_log(child) -> str:
             text = "".join(parts).strip()
             if text:
                 return _inbox_handback(child, text)  # 3.0.5.0: "stopped by ..." for a child stopped from Studio
-    return _inbox_handback(child, "(the sub-agent finished without producing a final text answer)")
+    # 3.6.0.40: no text and its abort set (Ctrl+C, Esc, a cap's cut) or a stop from Studio: it says it was stopped,
+    # never that it finished (a step stopped before its agent wrote anything handed back "finished")
+    return _inbox_handback(child, _STOPPED_NO_TEXT if _inbox_stopped_now(child)
+                           else "(the sub-agent finished without producing a final text answer)")
 
 
 def _one_line_preview(text: str, *, limit: int = 140) -> str:
