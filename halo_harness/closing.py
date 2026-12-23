@@ -1848,6 +1848,22 @@ def _quiet_refusals() -> None:
     sys.unraisablehook = hook
 
 
+def _keys_at_the_end() -> None:
+    """3.6.0.40: an exit hook that runs after close() (install() registers it before close(), and atexit runs the last
+    one registered first). After the exit hooks the interpreter takes every signal handler off (the default action is
+    back) and only then takes its modules apart: a SIGINT in that stretch ends the process by the signal itself (its
+    caller reads -2, a shell 130), never with its own code. The keyboard guard of `halo workflows run`
+    (crew/key_stop.py), which keeps its handlers to this instant, asks for SIGINT to be ignored from here on (the
+    interpreter leaves an ignored signal ignored), so a stop pressed as the process ends leaves its exit code as it
+    was. Linux and macOS only: on Windows the console's own handler takes the key."""
+    if os.name == "nt" or not _STATE.get("keys_kept"):
+        return
+    try:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+    except (ValueError, OSError):  # not the main thread: hard_exit's way out, which ends with os._exit
+        pass
+
+
 def install(*, sweep_at_start: bool = True) -> None:
     """The real process's first call. Idempotent."""
     if _STATE["installed"]:
@@ -1864,6 +1880,7 @@ def install(*, sweep_at_start: bool = True) -> None:
     os.environ[MARKER] = my_ident()  # what THIS process starts carries its id: a nested halo marks its own, never its parent's
     pid, start = me()
     os.environ[WATCH] = f"{pid}:{start or ''}"  # what this process starts watches it
+    atexit.register(_keys_at_the_end)  # 3.6.0.40: registered BEFORE close, so it runs AFTER it (the last one first)
     atexit.register(close)
     _quiet_refusals()
     if os.name == "nt":
@@ -1880,4 +1897,4 @@ def install(*, sweep_at_start: bool = True) -> None:
 def reset_for_tests() -> None:
     # 3.6.0.23 J: "member" and the Job handles stay as they are: a process that joined a Job never leaves it
     _STATE.update(installed=False, closed=False, spawned=False, callbacks=[], owner_gone=False, hard_exit=None,
-                  deadline=None)
+                  deadline=None, keys_kept=False)

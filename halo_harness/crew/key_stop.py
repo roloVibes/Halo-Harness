@@ -16,8 +16,12 @@ Python a Ctrl+C only between bytecodes) does not hold the stop up; it answers th
 is raised behind it. The Python handlers serve Linux and macOS, and a signal raised inside the process (the tests).
 
 When the block ends, the real process (closing.py installed) keeps the handlers to its last instant: a stop pressed
-while it exits ends it with 1 within the bound, never a traceback out of the exit's own closing. Anywhere else (a test
-calling the command in its own process) everything is put back as it was.
+while it exits ends it with 1 within the bound, never a traceback out of the exit's own closing. Past that instant the
+interpreter takes every handler off and only then takes its modules apart, and a SIGINT there ended the process by the
+signal itself (its caller read -2, a shell 130). So the block also asks closing.py's last exit hook, which runs after
+the closing procedure, to ignore SIGINT from then on (3.6.0.40, Linux and macOS; the interpreter leaves an ignored
+signal ignored): a stop pressed then leaves the exit code as it was. Anywhere else (a test calling the command in its
+own process) everything is put back as it was.
 """
 
 from __future__ import annotations
@@ -103,6 +107,7 @@ class Guard:
         self._inside = False
         from halo_harness import closing
         if closing._STATE.get("installed"):  # the real process: kept to its last instant (see the docstring)
+            closing._STATE["keys_kept"] = True  # 3.6.0.40: and past it SIGINT is ignored (closing._keys_at_the_end)
             return False
         if self._console is not None:
             try:
