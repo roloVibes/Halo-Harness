@@ -23,7 +23,10 @@
 # Step 5 may run `uv tool update-shell`, which adds ~\.local\bin to your user PATH.
 # It asks first (auto-yes under -Yes), lets uv print what it changed, and is
 # skipped with -NoModifyPath or HALO_NO_MODIFY_PATH=1, or when ~\.local\bin is
-# already on your PATH. -DryRun prints it instead of running it.
+# already on your user PATH or the machine PATH (the PATH a new window starts
+# with). -DryRun prints it instead of running it. When the folder is on neither
+# and it is not run (the answer is not yes, or -NoModifyPath), the lines to add
+# it yourself are printed.
 #
 # Needs: git, Python 3.10+. Installs uv if it is missing.
 [CmdletBinding()]
@@ -103,6 +106,25 @@ function Confirm($prompt) {
     if ($DryRun) { Write-Host "DRY RUN: would ask: $prompt [y/N]"; return $false }
     $r = Read-Host "$prompt [y/N]"
     return $r -match '^[Yy]'
+}
+
+# 3.6.0.41: the PATH a NEW window starts with: the user PATH and the machine PATH as stored (only read here). Not
+# $env:PATH, which step 2 changes once it has installed uv (and a shell may carry a PATH of its own): read from it,
+# step 5 said "already on your PATH", asked nothing and printed no line, and a new window did not find halo.
+function StoredPaths {
+    @([Environment]::GetEnvironmentVariable("Path", "User"), [Environment]::GetEnvironmentVariable("Path", "Machine"))
+}
+
+# Whether $Dir is an entry of one of the ;-separated $Lists: case and a trailing \ do not count, and %NAME% in an
+# entry (a stored PATH is REG_EXPAND_SZ) is expanded for the comparison only.
+function PathListsHave([string]$Dir, [object[]]$Lists) {
+    $norm = { param($p) [Environment]::ExpandEnvironmentVariables("$p").Trim().Replace('/', '\').TrimEnd('\') }
+    $want = & $norm $Dir
+    foreach ($entry in @($Lists | ForEach-Object { "$_" -split ';' })) {
+        $e = & $norm $entry
+        if ($e -and [string]::Equals($e, $want, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
 }
 
 # 1. Python 3.10+ (detection only -- real either way, -DryRun still needs the
@@ -241,14 +263,16 @@ if ($NoClone) {
 
 # 5. PATH for the uv tools directory. `uv tool update-shell` changes the user
 #    PATH, so it is asked first (auto-yes under -Yes), uv's own output stays
-#    visible, and -DryRun prints it instead of running it.
+#    visible, and -DryRun prints it instead of running it. Whether it is
+#    already on your PATH is read from the PATH a new window starts with
+#    (StoredPaths), never from this process's own.
 $LocalBin = "$HOME\.local\bin"
-$OnPath = (($env:PATH -split ';') -contains $LocalBin)
+$OnPath = PathListsHave $LocalBin (StoredPaths)
 $PathEdited = $false
 if ($NoModifyPath -or $env:HALO_NO_MODIFY_PATH -eq "1") {
     Say "Not editing the user PATH (-NoModifyPath)"
 } elseif ($OnPath) {
-    Say "$LocalBin is already on your PATH; nothing to edit"
+    Say "$LocalBin is already on your user PATH or the machine PATH; nothing to edit"
 } elseif (Confirm "Add $LocalBin to your user PATH (uv tool update-shell edits it)?") {
     Run uv tool update-shell
     $PathEdited = $true
@@ -257,7 +281,9 @@ if ($NoModifyPath -or $env:HALO_NO_MODIFY_PATH -eq "1") {
 }
 $env:PATH = "$LocalBin;$env:PATH"
 if (-not $OnPath -and -not $PathEdited) {
-    Write-Host 'Add %USERPROFILE%\.local\bin to PATH (Settings > System > About > Advanced > Environment Variables), then open a new terminal.'
+    Write-Host "$LocalBin is not on your user PATH or the machine PATH: a new terminal starts without it."
+    Write-Host 'For one terminal:   $env:PATH = "$HOME\.local\bin;$env:PATH"'
+    Write-Host "For every new one:  uv tool update-shell   (after the line above; it adds the folder to your user PATH)"
 }
 
 # 6. Verify: halo first on PATH, no pre-2.0 tool left anywhere on PATH
