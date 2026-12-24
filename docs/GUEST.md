@@ -314,8 +314,8 @@ session" or the client's own name, "another program" when it gave none; the goal
 your `~/.claude` goes into it. In `read_only` the files it reads in the project folder go to the model too.
 
 **Stopping a job**: `halo_job_stop`, the worker's Stop in Studio (its row is Halo's own: its Stop works, its turns,
-tokens and cost show in Session; every other row of the Claude Code session stays watch only), a cancel of the call in Claude Code, `halo
-stop`, or the session's end. A stop asks the agent to end at its next step, then ends its process.
+tokens and cost show in Session; every other row of the Claude Code session stays watch only), a cancel of the call in
+Claude Code, `halo stop`, or the session's end. A stop asks the agent to end at its next step, then ends its process.
 
 **Caps**: 12 turns (up to 40), 10 minutes of wall clock (up to 60; the model's load and any wait at the server count
 in it), two jobs at once per session and one per host; a third is refused (no queue). A job that hits a cap answers
