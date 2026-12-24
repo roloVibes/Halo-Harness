@@ -169,7 +169,7 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
     3.6.0.34, 3.6.0.39 and 3.6.0.40)."
   - The evidence: `rc3633/SD`, and the same folder of `rc3634`, `rc3639` and `rc3640`: after the first run Studio
     listed its session as idle; after the second it listed two idle sessions, and the head said "1 other session
-    running". Read by elimination: no other session of Studio was running then.
+    running". Read by elimination: Studio listed no session but those two.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`docs/KNOWN-LIMITS.md:136-137`**
   - Was: the list without these four limits.
