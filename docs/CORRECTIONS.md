@@ -396,6 +396,71 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
   3.6.0.39 (`docs/STUDIO-workflows.md:112-113` at `v3.6.0.33`, `116-117` at `v3.6.0.39`). 3.6.0.40 changed that line,
   and its notes say so (`CHANGELOG.md:36-38`). That entry's "Now" also leaves out "on Auto the run's member in its
   group", which the page held. Its text stays as it was written.
+- **`docs/KNOWN-LIMITS.md:19`**
+  - Was: "a real installed copy on Windows after the fix that finds a hand-out's worker by its session;"
+  - Now: "a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real
+    on an installed 3.6.0.40 (Claude Code driven by a script), not on this release;"
+  - The evidence: `sitting_2026-12-23/H` and `H_attempt2`: the hand-outs ran on the installed 3.6.0.40 on Windows,
+    with Claude Code in print mode, driven by a script; Studio drew the worker's row while its job ran.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:108-110`**
+  - Was: "One real run on 3.6.0.33 and one on 3.6.0.34 recorded a 3; on 3.6.0.39 it is tested on stand-ins."
+  - Now: "One real run on 3.6.0.33, one on 3.6.0.34 and one on 3.6.0.40 recorded a 3 (on 3.6.0.40 the shipped
+    `review` workflow, without consent for commands, in a new folder); on 3.6.0.39 it is tested on stand-ins."
+  - The evidence: `rc3640x/X`: on 3.6.0.40, `halo workflows run review` in a new folder, without consent for
+    commands, ended "ran to its end · task: no check · verified: none · not a success · exit 3", and its exit code
+    was 3.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:205-208`**
+  - Was: "this was shown with a stand-in launcher, not with a real installed copy." and "**A hand-out's turns and
+    tokens, one meaning per number**, are tested on stand-ins; no real run on this release shows the final counts in
+    the result and in Studio's worker row."
+  - Now: "this was shown with a stand-in launcher, and in real runs on an installed 3.6.0.40 (Claude Code driven by
+    a script): the worker's row was drawn while its job ran, and it drew the job stopped after Studio's Stop." and
+    "**A hand-out's turns and tokens, one meaning per number**: in real runs on 3.6.0.40 `halo_job` and
+    `halo_job_result` gave the same final counts, and Studio drew none of them. Studio's lines for them (Session's
+    Timeline and Cost, new in 3.6.0.41) are tested on stand-ins; no real run on this release shows them."
+  - The evidence: `sitting_2026-12-23/H_attempt2`: the saved `halo_job` and `halo_job_result` of each hand-out gave
+    the same turns and tokens; the pictures of Studio's Session view while the worker ran showed its lane with no
+    numbers, and the worker's row after Studio's Stop showed it stopped.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:211-215`**
+  - Was: "**A stop from Studio**: in the one real run the job still said "running" at the last look, and its final
+    state was not recorded." and "It was run for real on one card and one host, on 3.6.0.30; that a later hand-out
+    then uses the measured window has not been shown."
+  - Now: "**A stop from Studio** was run for real on 3.6.0.40 (pressed by a script, on Windows): the worker's row
+    drew the job stopped, and `halo_job` then said `stopped`, by Studio's Stop. In an earlier real run the job still
+    said "running" at the last look." and "It was run for real on one card and one host, on 3.6.0.30 and on 3.6.0.40.
+    On 3.6.0.40, after Studio's Use in Halo made the sweep's pick the model's window, a later hand-out's first
+    request asked that window."
+  - The evidence: `sitting_2026-12-23/H_attempt2`: a hand-out started with `wait: false` was stopped by a script's
+    press of the worker's Stop in Studio; the saved `halo_job` read after the stop said `stopped`, stopped by
+    "Studio (its Stop)". `sitting_2026-12-23/S`: a window sweep of one local model on one card, on 3.6.0.40, ended
+    with exit 0 and a pick; in `H_attempt2` the hand-out's first request to that model asked the window picked.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:311-314`**
+  - Was: "in one real failed page open on 3.6.0.39 (on Windows: ...): its error line left the rest of the address
+    out, and a search of that run's saved output found no token. That shows no exposure in those places in that run,
+    nothing more."
+  - Now: "in one real failed page open on 3.6.0.39 and one on 3.6.0.40 (each on Windows: ...): each error line left
+    the rest of the address out, and a search of each run's saved output found no token. That shows no exposure in
+    those places in those runs, nothing more."
+  - The evidence: `rc3640/token_15`: on 3.6.0.40 the same open after Studio's stop was refused; the token's value was
+    found 0 times in the error's whole text and in the run's saved files, and once in `halo studio --no-open`'s own
+    output, where it is printed by design.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/GUEST.md:31-33`, `:205` and `:308-310`**
+  - Was: "draws each hand-out as a row under its main, with its model, step, turns and tokens; that row's Stop
+    works.", "the same in `halo_job`, `halo_job_result` and the worker's row in Studio" and "its row is Halo's own:
+    its Stop works, its cost and tokens show".
+  - Now: "draws each hand-out as a row under its main, with its model and step; that row's Stop works, and its turns
+    and tokens show in Session ("Where Studio shows them", below; tested on stand-ins).", "the same in `halo_job`,
+    `halo_job_result` and Studio's Session view, below" and "its row is Halo's own: its Stop works, its turns, tokens
+    and cost show in Session".
+  - The evidence: `sitting_2026-12-23/H` and `H_attempt2`: on 3.6.0.40 Studio drew no turns or tokens for a worker,
+    in the Timeline's lane or in the Cost panel, while it ran or after. 3.6.0.41 draws them; that is tested on
+    stand-ins.
+  - Corrected 2026-12-24, in 3.6.0.41.
 
 ### The released notes
 

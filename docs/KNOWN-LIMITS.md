@@ -19,7 +19,8 @@ for this release:
 - the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39
   and 3.6.0.40, and on Windows on 3.6.0.40 in a scratch home on an existing account, with Python and Git already on
   its PATH; never on macOS);
-- a real installed copy on Windows after the fix that finds a hand-out's worker by its session;
+- a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on an
+  installed 3.6.0.40 (Claude Code driven by a script), not on this release;
 - what 3.6.0.31's shorter request (each request sent once) saves: 3.6.0.32's figure is in no record kept with the
   evidence; later runs that kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: ten small asks on cloud
   models, each against 3.6.0.30's code) counted 25 to 32 per cent fewer prompt tokens where both sides did an ask
@@ -44,6 +45,10 @@ for this release:
   Agent panel's pill and the Activity panel's timeline of a real run (real runs from Studio on 3.6.0.40, driven by a
   script, drew the marks of a success and of a run that ran to its end without one, and the stopped ■ on the Feed
   in one of the two stopped runs);
+- of 3.6.0.41's changes: a hand-out worker's numbers in Session's Timeline and Cost (driven in a headless Chrome on
+  stand-ins); `best_window` in `halo_models` after a real sweep; a run's refresh of a stale OpenRouter list before
+  its auto picks, and Studio's start refreshing stale lists, against the real providers; the Windows installer's
+  PATH question in a real install (its dry run was run in a scratch home);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -124,7 +129,8 @@ yourself.
   check them. To see a workflow build from nothing, run it in a new, empty folder.
 - **The exit codes of `halo workflows run`: real runs on 3.6.0.39 recorded 0, 1 and 2** (ten runs, on Windows, on one
   cloud model, driven by a script: 0 once; 1 once, a run stopped with Ctrl+C; 2 eight times); 3 was not recorded
-  there. One real run on 3.6.0.33 and one on 3.6.0.34 recorded a 3; on 3.6.0.39 it is tested on stand-ins.
+  there. One real run on 3.6.0.33, one on 3.6.0.34 and one on 3.6.0.40 recorded a 3 (on 3.6.0.40 the shipped
+  `review` workflow, without consent for commands, in a new folder); on 3.6.0.39 it is tested on stand-ins.
 - **On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored** for the rest of
   the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
   known).
@@ -145,6 +151,11 @@ yourself.
   assessment, not independent evidence. A second model for the readers is not in this release.
 - **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
   ..."). Moved to another folder or machine, that line points nowhere.
+- **Before a run's auto picks only OpenRouter's list is fetched again** (3.6.0.41), and only for a run: Studio's
+  Run it, `halo workflows run`, the Workflow tool and a Map's box. Try it, a square's run and a helper whose model
+  is `auto` get no refresh before their picks; other providers' stale lists are refreshed at Studio's start, the
+  terminal UI's launch and `/model`. When the fetch and the index take more than 6 s, a run's first picks may come
+  from the old list: one line says so, without the reason.
 
 ## Studio
 
@@ -239,16 +250,25 @@ yourself.
   every call, with no timeout of Halo's own, and a resolver that changes its answer between the check and the call
   is a limit ([GUEST.md](GUEST.md)).
 - **On an installed Halo on Windows a hand-out's worker is found by its session**; this was shown with a stand-in
-  launcher, not with a real installed copy. Before this fix the worker's row stayed at "starting, 0 turns".
-- **A hand-out's turns and tokens, one meaning per number**, are tested on stand-ins; no real run on this release
-  shows the final counts in the result and in Studio (the worker's line in Session's Cost panel).
+  launcher, and in real runs on an installed 3.6.0.40 (Claude Code driven by a script): the worker's row was drawn
+  while its job ran, and it drew the job stopped after Studio's Stop. Before this fix the worker's row stayed at
+  "starting, 0 turns".
+- **A hand-out's turns and tokens, one meaning per number**: in real runs on 3.6.0.40 `halo_job` and
+  `halo_job_result` gave the same final counts, and Studio drew none of them. Studio's lines for them (Session's
+  Timeline and Cost, new in 3.6.0.41) are tested on stand-ins; no real run on this release shows them.
+- **Agents -> 4 · Live's boxes draw no numbers for a hand-out's worker**, and the Agent panel calls a worker's turns
+  "calls". Session's Timeline draws live agents only: after a worker ends, its numbers are in Session's Cost.
+- **`halo models` in the terminal does not show the window sweep's result**; `halo_models` does (`best_window`,
+  3.6.0.41). A sweep's safe window (the one used when the pick is tight) is not named there.
 - **A model a hand-out loaded stays loaded in Ollama after the job.** Unload it yourself when you need the card's
   memory back (`ollama stop <model>`).
-- **A stop from Studio**: in the one real run the job still said "running" at the last look, and its final state was
-  not recorded. After a stop, check that `halo ps` shows no hand-out worker.
+- **A stop from Studio** was run for real on 3.6.0.40 (pressed by a script, on Windows): the worker's row drew the
+  job stopped, and `halo_job` then said `stopped`, by Studio's Stop. In an earlier real run the job still said
+  "running" at the last look. After a stop, check that `halo ps` shows no hand-out worker.
 - **A window sweep can end at the largest window it measured** without finding the model's limit; its pick then says
-  "the largest measured". It was run for real on one card and one host, on 3.6.0.30; that a later hand-out then uses
-  the measured window has not been shown.
+  "the largest measured". It was run for real on one card and one host, on 3.6.0.30 and on 3.6.0.40. On 3.6.0.40,
+  after Studio's Use in Halo made the sweep's pick the model's window, a later hand-out's first request asked that
+  window.
 - **The Claude Code plugin, after uninstall**: Claude Code keeps a `declinedPlugins` entry and a cache folder of its
   own, and a `studio.json` file can stay behind. What these do to a later install is not known.
 - **The Claude Code plugin's scope**: in the one real run, enabling it printed `scope: project`, yet a second folder
@@ -308,6 +328,9 @@ yourself.
 - **The documented one-line installer has been run from nothing on Linux and once on Windows**: on Linux on the four
   releases above, on Windows on 3.6.0.40 (in a scratch home on an existing account, with Python and Git already on
   its PATH); never on macOS, and not on this release.
+- **Under `powershell -NonInteractive` the Windows installer's PATH question** prints Windows PowerShell's own
+  error before the answer counts as no (as the uninstaller's questions do); nothing is edited, and the lines to add
+  the folder yourself are printed (3.6.0.41).
 - **On Windows the installer can clear two settings of your PowerShell session.** When its install of Halo fails, it
   tries once more with the system's certificate store and afterwards removes `UV_SYSTEM_CERTS` and `UV_NATIVE_TLS`
   from the session, also when you had set them yourself. Set them again if you use them.
@@ -361,9 +384,9 @@ yourself.
 - **`halo studio --no-open` prints Studio's address with its launch token**, by design. A script that saves that
   output keeps a live token: keep such a file private, or end that Studio when you are done.
 - **Studio's launch token stays out of error lines** in tests with stand-ins, and in one real failed page open on
-  3.6.0.39 (on Windows: `halo studio --no-open`, then its stop, then a page open in Halo's own browser, which was
-  refused): its error line left the rest of the address out, and a search of that run's saved output found no token.
-  That shows no exposure in those places in that run, nothing more.
+  3.6.0.39 and one on 3.6.0.40 (each on Windows: `halo studio --no-open`, then its stop, then a page open in Halo's
+  own browser, which was refused): each error line left the rest of the address out, and a search of each run's
+  saved output found no token. That shows no exposure in those places in those runs, nothing more.
 - **`/rewind`, `/undo` and `/redo` put files back; only `/rewind turn N` takes the conversation back too**, for a
   turn of this run (not one from before a resume); Studio's "Rewind to here" on a prompt's row does it for any prompt
   of the log, in a terminal session or one Studio started.

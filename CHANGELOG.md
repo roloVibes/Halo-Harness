@@ -8,6 +8,90 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.41] - unreleased
+
+Four faults that real runs on 3.6.0.40 found are put right. Studio's Session view now shows a hand-out worker's
+turns and tokens, while it runs and after it ends. `halo_models` names the window sweep's result. A workflow run
+fetches a stale OpenRouter model list again before its auto picks, and Studio's start refreshes stale lists. And the
+Windows installer asks before it puts Halo's folder on your PATH, when a new window would not find `halo`.
+
+The pages said less than real runs had shown in many places, and more than the evidence in a few. Each place is
+corrected, with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md), and five lines of released notes have a
+dated correction line under them (Docs, below).
+
+Going back: `halo update --to v3.6.0.40` goes back from this version. This version writes no new file, key or record
+kind. Studio's start and a run's auto picks may rewrite the model lists and the index that a refresh and a pick
+always wrote.
+
+### Fixed
+
+- **Studio shows a hand-out worker's turns and tokens.** A hand-out's worker had a lane in Session's Timeline with
+  its name and bars only, and a Claude Code session's Cost said "Cost and tokens: not known" with no line for it:
+  nothing showed its numbers, while it ran or after, though `docs/GUEST.md` said its row shows them. Now its lane has
+  a line under its bars, such as "2 turns · 2,593 in · 136 out": the numbers `halo_job` gives, never rounded. That
+  session's Cost lists HAND-OUTS HALO RUNS, one line per worker with its state, its turns, its tokens in and out and
+  its cost, and the line stays after the worker ends, with its final numbers. Every other Halo agent's lane gets its
+  line too ("N calls · X in · Y out", the words its Cost line uses), so a lane is one line taller; none is drawn for a
+  Claude Code session's own agents, a Bash job or a workflow square, whose 0 is no count. Shown with stand-ins (a test
+  in headless Chrome on Linux), not in a real run.
+- **`halo_models` names the window sweep's result.** After `halo local bench --sweep` picked a window, `halo_models`
+  showed the trained and the verified window only (the verified one is a load's fit evidence), not the sweep's pick.
+  Each row now has `best_window`: the pick, when the sweep ran, its reason and its source ("the window sweep"), or
+  "not known" when no sweep is kept. When the sweep kept was measured on another build of the model or under another
+  server, the row says so and gives no number. `verified_window` is as it was. Shown with stand-ins (a fake Ollama),
+  not in a real run.
+- **A run's auto picks read a fresh OpenRouter list.** Only the terminal UI's launch, its `/model` and
+  `halo models --refresh` fetched a stale model list again; Studio and `halo workflows run` never did. In a real run
+  on 3.6.0.40, a workflow made in Studio failed at step 1: its coder (`auto`) was picked
+  `or:meta/muse-ember-1.1:free` from a list 12 days old, and OpenRouter answered HTTP 404. Now, before step 1 of a
+  run in which an agent leaves its model to a pick (`auto`, `measured` or no model of its own), a stale OpenRouter
+  list (older than `databricks.catalog_max_age_hours`, 24 hours by default) is fetched again, and the index the
+  picks read is rebuilt from it. The run waits for that at most 6 s; when it is not done in time, or the fetch fails,
+  one line says so and the run picks from the list as it was. This holds for Studio's Run it, `halo workflows run`,
+  the Workflow tool and a Map's box. Studio's start also refreshes every enabled provider's stale list in the
+  background, as the terminal UI's launch does. Shown with stand-ins (tests), not in a real run.
+- **The Windows installer asks before it puts Halo's folder on your PATH.** `install-halo.ps1` read whether
+  `~\.local\bin` was on the PATH from its own process, after it had put that folder there itself to install uv. So
+  it always said "already on your PATH; nothing to edit", asked nothing and printed no line, and a new window did not
+  find `halo`. It now reads the PATH a new window starts with (your user PATH and the machine PATH, only read), asks
+  first as `docs/INSTALL.md` says, and, when the folder is not added, prints the lines to add it:
+  `$env:PATH = "$HOME\.local\bin;$env:PATH"` for one terminal and `uv tool update-shell` for every new one. Shown with
+  the script's dry run in a scratch home on Windows PowerShell 5.1 (tests), not in a real install.
+
+### Docs
+
+- The pages now say what real runs showed. Some named as not run, or not known, what real runs had shown: Claude Code
+  handing work to a local model through the plugin, the documented installer from nothing on Linux and on Windows,
+  Linux sessions and hard ends, a hard end of the bridge while a hand-out's worker ran, the runs from Studio and
+  what they showed, a stop from Studio, a window sweep and the hand-out that then used its window, an exit code 3,
+  a failed page open that kept Studio's launch token out of its error line, and what 3.6.0.31's shorter request
+  saves. Some said more than the evidence: a key "never" in a log line (`docs/POOL.md`, `docs/CONFIG.md`), the pool
+  serving one model with no "built to" (`docs/ARCHITECTURE-modules-two.md`), and other MCP clients "tested on
+  stand-ins only" beside a run with a script as the client. [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has an entry
+  for each place.
+- Five lines of released notes have a dated correction line under them, here and in the packaged copy
+  `halo whatsnew` prints: 3.6.0.40's "The released notes are not changed", 3.6.0.35's "protects" for a path rule,
+  3.6.0.34's named agent beside an unnamed one, 3.6.0.33's "Nothing says `failed`", and 3.6.0.29's "two independent
+  readers". The lines themselves are unchanged.
+- `docs/KNOWN-LIMITS.md` names the limits 3.6.0.40's notes named, and the not-run list names what of 3.6.0.40's and
+  3.6.0.41's changes has not been run for real. `docs/GUEST.md` and `docs/STUDIO-sections.md` say where Studio shows
+  a hand-out worker's numbers; `docs/MODELS-catalog.md` says when a stale list is refreshed.
+
+### Known limits
+
+- Agents → 4 · Live's boxes still draw no numbers for a worker, and the Agent panel calls a worker's turns
+  "calls". The Timeline draws live agents only: after a worker ends, its numbers are in Session's Cost.
+- `halo models` in the terminal does not show the sweep's result; `halo_models` does. A sweep's safe window (the one
+  used when the pick is tight) is not named.
+- Before a run's auto picks only OpenRouter's list is refreshed. Other providers' stale lists are refreshed at
+  Studio's start, the terminal UI's launch and `/model`. Try it, a square's run and a plain Agent-tool helper whose
+  model is `auto` get no refresh before their picks. The line said when the list could not be refreshed does not give
+  the reason.
+- When the fetch and the rebuild of the index take more than 6 s, a run's first picks may still come from the old
+  list; the line says so.
+- Under `powershell -NonInteractive`, Windows PowerShell prints its own error for the installer's question before the
+  answer counts as no (as for the uninstaller's questions); nothing is edited and the lines are printed.
+
 ## [3.6.0.40] - 2026-12-23
 
 Studio marks a workflow run by how it ended. A run that ran to its end without a success, and a run you stopped,
