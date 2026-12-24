@@ -205,7 +205,7 @@ yourself.
 - **On an installed Halo on Windows a hand-out's worker is found by its session**; this was shown with a stand-in
   launcher, not with a real installed copy. Before this fix the worker's row stayed at "starting, 0 turns".
 - **A hand-out's turns and tokens, one meaning per number**, are tested on stand-ins; no real run on this release
-  shows the final counts in the result and in Studio's worker row.
+  shows the final counts in the result and in Studio (the worker's line in Session's Cost panel).
 - **A model a hand-out loaded stays loaded in Ollama after the job.** Unload it yourself when you need the card's
   memory back (`ollama stop <model>`).
 - **A stop from Studio**: in the one real run the job still said "running" at the last look, and its final state was

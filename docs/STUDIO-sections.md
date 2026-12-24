@@ -69,15 +69,14 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    **show all**, every tool result open; this browser keeps the choice). A
    hand-back shows its first 1800 characters, then **show all**. The Feed
    keeps 20000 characters of a text or a tool's result; past that the row
-   says where it is cut, and the session's transcript has it all. **Timeline** (off until you
-   turn it on; this browser keeps the choice) draws Activity's timeline
-   strip for this session under the head, one lane per live agent over 5,
-   15 or 60 minutes (a lane click shows only that agent). Follow is on from the start: scroll up (or
-   type a steer) and the view holds, **N new rows · follow** or a scroll back
-   to the newest row brings you back. Click a tag and the column shows only
-   that agent; the tag again, its chip's x (or `Esc`) shows everyone. A row's
-   **steer ▸** (or `s` on a row) opens the Steer box at the foot, with Pause
-   and Stop.
+   says where it is cut, and the session's transcript has it all. **Timeline** (off until you turn it on; this browser
+   keeps the choice) draws Activity's timeline strip for this session under the head, one lane per live agent over 5,
+   15 or 60 minutes (a lane click shows only that agent); a line under a lane's bars says its agent's own numbers,
+   exact (`3 calls · 12,000 in · 900 out`; a hand-out worker's `2 turns · 2,593 in · 136 out`; none for a Bash job or
+   a Claude Code session's own agents; 3.6.0.41, tested on stand-ins). Follow is on from the start: scroll up (or type
+   a steer) and the view holds, **N new rows · follow** or a scroll back to the newest row brings you back. Click a tag
+   and the column shows only that agent; the tag again, its chip's x (or `Esc`) shows everyone. A row's **steer ▸** (or
+   `s` on a row) opens the Steer box at the foot, with Pause and Stop.
    A full path in a row (its text, its inline code, a tool's target or
    result) is underlined: click it and the file manager opens the folder
    that holds it, the file selected where the system can; the file is
@@ -146,12 +145,10 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    along the edge toward it, waiting amber (three pulses, then steady), done green
    that fades over ten seconds, failed red that stays until you click the node. Entering selects the newest working agent; click
    another and its session becomes the chosen one (its card is marked).
-5. **Read the cost**: the spend ticks up beside its sparkline (the spend
-   since the page opened); the context bar fills with what the model holds
-   (amber past 80 %, red past 95 %); the figures add the tokens in and out,
-   the turns and the cost per turn, the time and the model; the stacked bar
-   is each agent's share of the spend, its rows its own tokens in / out, its
-   model calls and its own spend. The figures move with the terminal
+5. **Read the cost**: the spend ticks up beside its sparkline (the spend since the page opened); the context bar fills
+   with what the model holds (amber past 80 %, red past 95 %); the figures add the tokens in and out, the turns and the
+   cost per turn, the time and the model; the stacked bar is each agent's share of the spend, its rows its own tokens
+   in / out, its model calls and its own spend. The figures move with the terminal
    (3.1.8.0): the session's own `message_end` (the end of each model call:
    the running spend, the token totals, the context) and `status` (a turn's
    start and end: the phase, the model, the turn) frames are the ones the
@@ -166,6 +163,9 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    share: main's is the session total less its finished sub-agents', a
    finished sub-agent's sits on its own line once, and a running sub-agent's
    own spend shows on its line until it finishes and joins the total.
+   A watch-only session's Cost (Claude Code, an MCP client) says "not known" for the client's own agents and gives each
+   hand-out worker a line under that: its state, turns, tokens and cost as `halo_job` and `halo_job_result` give them,
+   kept after it ends (3.6.0.41, tested on stand-ins; [GUEST.md](GUEST.md)).
 6. **Open what you need**: Map, Cost, Agent (the inspector: its three streams, Steer,
    Pause, Stop, Follow, Pin), Activity (a lane per live agent over the full
    log), Attention (what waits on you, one key each) and Prompt (3.3.11.0 R1: type into the session) are buttons in the

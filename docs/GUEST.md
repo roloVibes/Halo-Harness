@@ -29,9 +29,10 @@ setting, no control of Studio.
 
 **What a client without the plugin gets, and does not get.** While hand-outs are on, Studio lists its session, named by the client's own name
 (the one it gives when it connects; "MCP client" when it gives none; "Claude Code" only when it says so), with
-**watch only** beside it, and draws each hand-out as a row under its main, with its model, step, turns and tokens; that
-row's Stop works. Studio does **not** show the client's own agents, their tools, its plan or its objective: only the
-Claude Code plugin's hooks give those. Halo does not know the cost or tokens of the client's own work.
+**watch only** beside it, and draws each hand-out as a row under its main, with its model and step; that row's Stop
+works, and its turns and tokens show in Session ("Where Studio shows them", below; tested on stand-ins). Studio does
+**not** show the client's own agents, their tools, its plan or its objective: only the Claude Code plugin's hooks give
+those. Halo does not know the cost or tokens of the client's own work.
 
 **`halo_capabilities`** is the description of this installation now, in a form a program reads (contract
 `halo-mcp/1`): whether hand-outs are on and how you turn them on, the execution policies (one in this release:
@@ -99,7 +100,8 @@ its next start (`halo update --check` says the same line as what would happen an
   list or its task events. On newer models Claude Code keeps no to-do list unless you turn its to-do tools on (its
   tools reference, https://code.claude.com/docs/en/tools-reference : `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`); without one
   the plan chip says "no plan yet", as for any session. Halo changes no setting of Claude Code's.
-- Cost and tokens read **not known**: Claude Code keeps its own count, and Halo does not read it.
+- Cost and tokens read **not known**: Claude Code keeps its own count, and Halo does not read it. A hand-out Halo runs
+  for the session is Halo's own: its numbers show (Hand-outs, "Where Studio shows them", below).
 - There is no Prompt box for it; Steer and Screenshot are off. Anything that would send into the session (a steer, a
   stop, an answer, a command) answers "watch only".
 
@@ -202,7 +204,7 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   calls, `steward_note`: the Steward's line (below).
 - `halo_job_stop`: stop a job.
 
-**The numbers** (one meaning each, the same in `halo_job`, `halo_job_result` and the worker's row in Studio):
+**The numbers** (one meaning each, the same in `halo_job`, `halo_job_result` and Studio's Session view, below):
 
 | Number | What it counts | When it is final |
 |---|---|---|
@@ -213,6 +215,12 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
 | `total_cost_usd`, `cost` | what the worker's calls cost: your own models are free (`cost` says "free (local)") | at the end |
 
 Not known: a job that ended hard (no end record) keeps its last reading for `turns` and `tokens`.
+
+**Where Studio shows them** (3.6.0.41, tested on stand-ins): in Session, the worker's lane in the Feed's timeline strip
+(**Timeline** on the Feed's head) says them on a line under its bars while it runs, exact
+(`2 turns · 2,593 in · 136 out`, never rounded to "2.6k"); the lane goes when the worker ends. The Cost panel keeps its
+"not known" sentence for the client's own agents and gives each worker a line under it: its state, `turns`, `tokens`
+in and out and `cost` as `halo_job` and `halo_job_result` give them, kept with the final numbers after the worker ends.
 
 **Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has no key (in its entry in
 `ollama.hosts` or in Halo's env file), or a key you marked (below), **and** whose address is local by the same test
@@ -305,8 +313,8 @@ the date, the git branch, status and recent commits), and the task (a user promp
 session" or the client's own name, "another program" when it gave none; the goal, the files' names, the checks). **No instruction file** (no CLAUDE.md, AGENTS.md or rules, yours or the project's), no memory and nothing of
 your `~/.claude` goes into it. In `read_only` the files it reads in the project folder go to the model too.
 
-**Stopping a job**: `halo_job_stop`, the worker's Stop in Studio (its row is Halo's own: its Stop works, its cost and
-tokens show; every other row of the Claude Code session stays watch only), a cancel of the call in Claude Code, `halo
+**Stopping a job**: `halo_job_stop`, the worker's Stop in Studio (its row is Halo's own: its Stop works, its turns,
+tokens and cost show in Session; every other row of the Claude Code session stays watch only), a cancel of the call in Claude Code, `halo
 stop`, or the session's end. A stop asks the agent to end at its next step, then ends its process.
 
 **Caps**: 12 turns (up to 40), 10 minutes of wall clock (up to 60; the model's load and any wait at the server count
@@ -373,7 +381,8 @@ Studio showing the session and its worker; nothing of this check has been run fo
 3. Start a new session there and ask it to call `halo_capabilities`: `hand_outs` says on, and your host `answers`.
 4. One hand-out: ask it, for example, to hand the summary of `README.md` to your local model in mode `read_only`.
    The answer comes back with its checks.
-5. See it in Studio: Session lists the session (named by the client) and the hand-out as a row under its main.
+5. See it in Studio: Session lists the session (named by the client) and the hand-out as a row under its main; with
+   **Timeline** on, its lane says its turns and tokens while it runs, and Cost keeps its line after it ends.
 6. Stop one: ask for a long hand-out with `wait: false`, then press Stop on its row in Studio (or ask the client to
    call `halo_job_stop`): its row says stopped, and `halo ps` shows no hand-out worker.
 7. Turn it off: `halo config set guest.hand_out off` and reconnect: `halo_capabilities` says off, a hand-out answers
