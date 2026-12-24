@@ -364,7 +364,8 @@ teams`, the `halo workflows` square verbs and the composing routes (their one li
 `GONE_VERBS`).
 
 Halo for another harness (`halo_harness/guest`, [GUEST.md](GUEST.md)). 3.6.0.32 C: one MCP server, client-independent by
-design (tested on stand-ins; not yet run with a real client):
+design (tested on stand-ins; run for real with Claude Code through the plugin on 3.6.0.30 and 3.6.0.40, and with a
+script as its client in other real runs, `halo mcp serve` among them on 3.6.0.38's code):
 `guest/server.py` the server (`halo mcp serve`, and the plugin's), its row and the sweep, `guest/tools.py` the six MCP
 tools, `guest/hand_out.py` a hand-out's model check, worker and packet, `guest/capabilities.py` `halo_capabilities`. The
 Claude-specific side, which builds on it: `guest/note.py` the hook, `guest/feed.py` the spool's lines as tree rows,

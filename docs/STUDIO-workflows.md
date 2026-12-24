@@ -118,12 +118,17 @@ says `failed` for a run that ran to its end, and since 3.6.0.40 none marks it so
 edge, a run stopped by you or at a cap the stopped ■, and only a run that failed the red ✕; only a success is drawn
 done (green). One place keeps the ✕: the Workflow tool's line in main's lane, because the tool's result is an error
 for main whenever a run is not a success. On Auto a group counts a run that ran to its end without a success as
-`not a success`, in the calm colour; a stopped run counts as `stopped`, and a run that failed as `failed`.
+`not a success`, in the calm colour; a stopped run counts as `stopped`, and a run that failed as `failed`. These
+marks are tested on stand-ins (in node, and in headless Chrome on Linux). Real runs from Studio on 3.6.0.40, driven
+by a script, drew ✓ and a green edge for a success, the faint □ on the Feed and the calm edge on the run's box for a
+run that ran to its end without one, and the stopped ■ on the Feed in one of two runs stopped from Studio; a failed
+run's ✕ has not been seen drawn in a real run ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#studio)).
 
 - **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
   end is never a success by itself. Studio's Stop on a running run's row asks first ("Stop bug-fix at its next
   step?"), then ends the run `stopped by you` before its next step or round; the call running then ends as it would
-  (3.6.0.40: before, the run went on to its end).
+  (3.6.0.40: before, the run went on to its end). Tested on stand-ins, and seen in two real runs on 3.6.0.40, where a
+  script pressed it in the page.
 - **the task**, per step and for the run: `met` (its check said yes), `not met` (its last answer was a no), `not
   known` (the check was never answered, its answer was neither a yes nor a no, the step never reached it, or its check
   could not run: see below), `no check` (the step has none; a skipped step too). The run: not met when any step is;
@@ -195,11 +200,12 @@ counts the commands that ran under it.
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
 rule refuses, a call an ask rule of yours names (asked, so refused), a command that writes where an ask rule of yours
-for changes points, a command reaching a path a Read or Edit rule denies (a path Halo can read in the command's own
-text), a command your own PreToolUse hook refuses or an enabled pack's policy refuses or asks about, a command sent
-to the background (its shell would outlive the run), plan mode, `--restricted`, a tool the agent does not have, or
-any other agent of the run, a helper, a later run or main. It never gives a wider mode: an agent that asks before
-changes is still asked before its Edit and Write calls, so those are refused.
+for changes points (a place Halo can read in the command's own text), a command reaching a path a Read or Edit rule
+denies (a path Halo can read in the command's own text), a command your own PreToolUse hook refuses or an enabled
+pack's policy refuses or asks about, a command sent to the background (its shell would outlive the run), plan mode,
+`--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later run or main. It never
+gives a wider mode: an agent that asks before changes is still asked before its Edit and Write calls, so those are
+refused.
 
 **Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
 refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Of the list

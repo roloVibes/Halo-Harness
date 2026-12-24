@@ -830,9 +830,11 @@ improve.model or:deepseek/deepseek-v4-flash`.
   something else connects to. (`halo proxy` is the one exception, see
   below, security posture unchanged from `claude-bridge`'s.)
 - Credentials come from the environment, the settings chain, or
-  `~/.databrickscfg`/`ucode-settings.json`; they're never written to the
-  repo, a command line, or committed config. `halo config get`-style
-  output and logs redact keys/tokens/auth headers.
+  `~/.databrickscfg`/`ucode-settings.json`; by design Halo does not write
+  them to the repo, a command line, or committed config, and
+  `halo config get`-style output and logs redact keys/tokens/auth headers
+  (tested on stand-ins). A tool's own output can still carry one into a
+  transcript (see `export --sanitize` below).
 - The permission engine is pure grammar (see Permissions above) -- no
   hidden allow-list, no "trusted command" special-casing beyond what a
   rule/mode explicitly says.

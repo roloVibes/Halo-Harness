@@ -10,6 +10,441 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.41 (2026-12-24)
+
+Every place is the file and line as of tag `v3.6.0.40`. Each of these said more or less than its evidence: some named
+as not run, or not known, what real runs had shown; some said "never" or "protects" where the evidence is tests with
+stand-ins or a rule's reach; some left out a limit that a release's own notes name. The real runs are named by their
+folders in the record: those made to validate 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40 (`rc3633` and so on), a
+sitting on 3.6.0.40 (`sitting_2026-12-23`) and the builder's own checks (`r3638`, `r3640`, `demo3_3632`). The runs
+made to validate 3.6.0.40 came after its tag; here they count as facts before this release.
+
+### The pages
+
+- **`docs/KNOWN-LIMITS.md:14-16`**
+  - Was: "Claude Code handing work to a local model through the plugin: it was run for real on 3.6.0.30 only, not on
+    3.6.0.32 or this release;" and "`halo mcp serve` with a real client, Claude Code or another;"
+  - Now: "Claude Code handing work to a local model through the plugin: run for real on 3.6.0.30 and on 3.6.0.40 (on
+    Windows, Claude Code driven by a script, not by a person), not on this release;" and "`halo mcp serve` with Claude
+    Code or another harness as its client (a script of the builder's was its client in a real run on 3.6.0.38's
+    code);"
+  - The evidence: `sitting_2026-12-23/H` and `H_attempt2`: on the installed 3.6.0.40, on Windows, Claude Code ran in
+    print mode, driven by a script, and handed read-only tasks through the plugin's tools to a real local model, with
+    Studio open on the session. `r3638`: on 3.6.0.38's code, `halo mcp serve` answered `halo_capabilities` and
+    `halo_models` with a script of the builder's as its client; its record says that this was not a run with Claude
+    Code.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:18`**
+  - Was: "the documented installer, from nothing, on any system;"
+  - Now: "the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34,
+    3.6.0.39 and 3.6.0.40, and on Windows on 3.6.0.40 in a scratch home on an existing account, with Python and Git
+    already on its PATH; never on macOS);"
+  - The evidence: `rc3633/install_linux_12a`, and the same folder of `rc3634`, `rc3639` and `rc3640`: on the Linux VM
+    the documented line (`curl -fsSL .../v3.6.0.NN/scripts/install-halo.sh | bash`) installed its release in an empty
+    home and exited 0, and a short `halo -p` session ran after it. `sitting_2026-12-23/W`: the documented Windows line
+    (`irm .../v3.6.0.40/scripts/install-halo.ps1 | iex`) installed 3.6.0.40 in a scratch home on an existing account,
+    with a copy of Python and Git put on its PATH beforehand and every question of the installer answered no. Of
+    3.6.0.40 the line was so at its tag; it did not say that the earlier releases had been installed so.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:20-21`**
+  - Was: "what 3.6.0.31's shorter request (each request sent once) saves: no record of the runs that measured it is
+    kept with the evidence;"
+  - Now: "what 3.6.0.31's shorter request (each request sent once) saves: 3.6.0.32's figure is in no record kept with
+    the evidence; later runs that kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: ten small asks on
+    cloud models, each against 3.6.0.30's code) counted 25 to 32 per cent fewer prompt tokens where both sides did an
+    ask with the same tools, and in each of them 7 to 13 of the 20 pairs did not;"
+  - The evidence: `rc3633/sent_once_10`, and the same folder of `rc3634`, `rc3639` and `rc3640`: each kept its rows
+    and its count, the candidate against 3.6.0.30's code on ten asks and two cloud models. Fewer prompt tokens: 25.0
+    to 32.2 per cent over all calls, 30.0 to 31.1 on the first call. Pairs in which the two sides did not do an ask
+    with the same tools: 13, 9, 8 and 7 of 20 (on 3.6.0.33 one model answered 404 on every ask; on 3.6.0.40 one
+    model's rows counted no tokens). The first words held of 3.6.0.32's figure only.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:22-27`**
+  - Was: "of 3.6.0.38's changes: Make Steward's press, the Steward's three groups and the Load button in a real
+    browser on real hosts (driven in a headless browser on stand-ins); the doctor's row for a proxy entry and a native
+    entry on one machine; a hand-out's Steward line for a cut prompt or a CPU spill, with the Steward's model on the
+    worker's own machine, or with Claude Code as the client (run for real once, by the builder: a hand-out whose reply
+    hit its budget, the Steward's model on a second machine, a script as the MCP client); `"hand_out": false` from
+    inside a worker; thinking off on gpt-oss and in a sub-agent's one-shot calls;"
+  - Now: "of 3.6.0.38's changes: Make Steward's press, the Steward's three groups and the Load button in a real
+    browser on real hosts (driven in a headless browser on stand-ins); a full-GPU twin made from the shown command;
+    the order of a proxy entry and a native entry that both take hand-outs, and the doctor's row for two such entries
+    on one machine; a hand-out's Steward line for a cut prompt or a CPU spill, for two hand-outs at once, with the
+    Steward's model on the worker's own machine, or with Claude Code as the client (run for real twice, by the
+    builder: two hand-outs whose reply hit its budget, the second on the corrected code, the Steward's model on a
+    second machine, a script as the MCP client); `"hand_out": false` from inside a worker; thinking off on gpt-oss and
+    in a sub-agent's one-shot calls;"
+  - The evidence: 3.6.0.38's notes name as not run for real a full-GPU twin made from the shown command, the order of
+    a proxy entry and a native entry that both take hand-outs, and a Steward line for two hand-outs at once
+    (`CHANGELOG.md:687-690`); the page left them out. `r3638`: two hand-outs whose reply hit its budget, the first on
+    the candidate's code, the second after the fix that the first one's wrong cause led to.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:28-32`**
+  - Was: "of 3.6.0.39's changes: the click on a real Mac; the click in a real terminal window (a driver wrote the
+    bytes a terminal sends) and by a person; Studio's page with the real Explorer on Windows, and in a browser other
+    than a headless Chrome; a Linux file manager other than XFCE's Thunar; a real network share, and a machine with
+    the automounter's `/net` map; `halo update --to` and the put-back on Windows, on macOS, with pipx or pip, and
+    through the installers (run for real on Linux with uv only);"
+  - Now: "of 3.6.0.39's changes: the click on a real Mac; the click in a real terminal window (a driver wrote the
+    bytes a terminal sends) and by a person; the status bar beside a real `statusLine` script; Studio's page with the
+    real Explorer on Windows, and in a browser other than a headless Chrome; a Linux file manager other than XFCE's
+    Thunar, and the click in a Linux desktop's own session (the runs used a virtual display with a session bus of
+    their own); a session bus address that starts a bus (`autolaunch:`); a real network share, and a machine with the
+    automounter's `/net` map; `halo update --to` and the put-back on Windows, on macOS, with pipx or pip, and through
+    the installers (run for real on Linux with uv only); the put-back through `/update` in a terminal session;"
+  - The evidence: 3.6.0.39's notes name these four as not run (`CHANGELOG.md:473`, `477-479` and `487-488`); the page
+    left them out.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:32-33`**
+  - Was: the list without an item for 3.6.0.40's changes.
+  - Now: added, nothing removed: "of 3.6.0.40's changes: Studio's Stop on a run's row pressed by a person (a script
+    pressed it in two real runs on 3.6.0.40, and each ended `stopped by you` during its step 3); a failed run's red ✕
+    drawn in a real run, and the Agent panel's pill and the Activity panel's timeline of a real run (real runs from
+    Studio on 3.6.0.40, driven by a script, drew the marks of a success and of a run that ran to its end without one,
+    and the stopped ■ on the Feed in one of the two stopped runs);"
+  - The evidence: 3.6.0.40's notes say that the marks were checked with stand-ins, not in a real run
+    (`CHANGELOG.md:93`), and the list had no item for that release. `rc3640/SS` and `rc3640/SS_attempt2`: a script
+    pressed the Feed's Stop for the run's own row, with real mouse events in Halo's own headless browser, and answered
+    its question yes; each run ended `stopped by you` during step 3. The pictures of each run's end: ✓ and a green
+    edge in `rc3640/SA`; the faint □ on the Feed and the calm edge on the run's box in `SB`, `SG`, `SE` and
+    `SE_attempt2`; the ■ on the Feed in `SS_attempt2` (in `SS` the Feed was not following at the end, and the ■ was
+    not drawn). No run failed, and no picture shows the Agent panel or the Activity panel.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:87-89`**
+  - Was: "A call that an ask rule names, a path a Read or Edit rule denies, a hook, a pack's policy, a command sent to
+    the background, restricted mode, plan mode, a tool the agent does not have, an agent's Write, a helper and main
+    are tested on stand-ins."
+  - Now: "A call that an ask rule names, a path a Read or Edit rule denies (for a command, only where Halo can read
+    the path in it), a hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the
+    agent does not have, an agent's Write, a helper and main are tested on stand-ins."
+  - The evidence: read in the code: a path rule decides a command only where Halo can read the path in the command's
+    text, as the limit at `docs/KNOWN-LIMITS.md:79-80` and Studio's workflows page say; this sentence named the rule
+    without it.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:102-103`**
+  - Was: "**A workflow has built working code from a folder with no code once**: one small project, on one cloud
+    model, on Windows. One run shows that it can, not how often it does."
+  - Now: "**A workflow has built working code from a folder with no code in six real runs** (one small project, on one
+    cloud model, on Windows; on 3.6.0.32, 3.6.0.33, 3.6.0.34 twice, 3.6.0.39 and 3.6.0.40): each time the project's
+    own tests, and from 3.6.0.33 on an acceptance check written before the run, passed when run afterwards. Three of
+    the six were a success by the run's own words; in the other three the checking agent's last answer was a no. A
+    seventh run, on 3.6.0.34, left tests that did not pass. Runs of one project show that it can, not how often it
+    does."
+  - The evidence: `demo3_3632`, `rc3633/plan_5e_4b`, `rc3634/plan_5e_4b`, `plan_5e_4b_attempt2` and
+    `plan_5e_4b_attempt3`, `rc3639/plan_5e_4b` and `rc3640/plan_5e_4b`: `halo workflows run plan-a-small-command-line`
+    with commands allowed for its coder and tester, in a folder that held only a README, on one cloud model, on
+    Windows. A success, exit 0, in `demo3_3632`, `rc3633` and `rc3640`; not met, exit 2, in `rc3634`, its third
+    attempt and `rc3639`. In these six the project's own tests, and from 3.6.0.33 on the acceptance check, exited 0
+    when run afterwards. In the second attempt on 3.6.0.34 (exit 2) the project's own tests exited 1.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:110-111`**
+  - Was: the list without these two limits.
+  - Now: added, nothing removed: "**On Linux and macOS, once `halo workflows run` has done its closing procedure,
+    Ctrl+C is ignored** for the rest of the process's exit, so its exit code stands; a stall in that last stretch
+    would not be ended by the key (none is known)." and "**A helper that ends without a final answer at the moment its
+    run is stopped hands back the stopped words** ("(the sub-agent was stopped before it handed back a final text
+    answer)")."
+  - The evidence: two limits of 3.6.0.40's notes (`CHANGELOG.md:89-92`) that the page did not have.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:129-131`**
+  - Was: "**No person has run a workflow from Studio for this release.** The real runs were driven through Studio's
+    own routes by a script. How the page shows a run's end has been seen in browser tests with a stand-in model, and
+    in a few real runs made on 3.6.0.33's code to try the tooling that collects the evidence; those runs are not
+    validation."
+  - Now: "**No person has run a workflow from Studio for this release.** The real runs from Studio were started
+    through its own routes by a script, on Windows, on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: each time five runs
+    with pictures of the page at each run's end (a success, three that ran to their end without one, one stopped; on
+    3.6.0.40 two of them were run again), and two more, one after the other, in one Studio. How the page shows a run's
+    end has also been seen in browser tests with a stand-in model."
+  - The evidence: `rc3633/SA`, `SB`, `SG`, `SS`, `SE` and `SD`, and the same folders of `rc3634`, `rc3639` and
+    `rc3640` (there also `SS_attempt2` and `SE_attempt2`): each run started through Studio's own routes by a script,
+    on Windows, with pictures of the page at its end; `SD` holds two runs, one after the other, in one Studio. The
+    sentence named a few runs on 3.6.0.33's code only.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:136`**
+  - Was: "**The head can say "1 other session running" after a run has ended.** What it counts then is not known."
+  - Now: "**The head can say "1 other session running" after a run has ended.** What it counts then is, by
+    elimination, an earlier run's Run it session that is still open and idle: after the second of two runs, Studio
+    listed the first run's session as idle and the head said "1 other session running" (real runs on 3.6.0.33,
+    3.6.0.34, 3.6.0.39 and 3.6.0.40)."
+  - The evidence: `rc3633/SD`, and the same folder of `rc3634`, `rc3639` and `rc3640`: after the first run Studio
+    listed its session as idle; after the second it listed two idle sessions, and the head said "1 other session
+    running". Read by elimination: no other session of Studio was running then.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:136-137`**
+  - Was: the list without these four limits.
+  - Now: added, nothing removed: "**A run that is not a success keeps two marks of a failed one.** The Workflow tool's
+    line in main's lane keeps its ✕ (the tool's result is an error for main then). The run's own row keeps the state
+    `failed` for every end that is not a success, so such a run is kept on view until you dismiss it and offers
+    Dismiss, as a failed agent does." and "**A stopped run has the colour of a fault in the Agent panel's pill and on
+    the Activity panel's timeline**: the colour a stopped helper has there." and "**A run whose row was written before
+    3.6.0.33 has no end words** and keeps the mark of its row." and "**A page opened in the middle of a run names the
+    steps that have started**; the next ones are named as they start. Rows written by 3.6.0.39 or an earlier version
+    name no step, and a run's own row there keeps no end time."
+  - The evidence: four limits of 3.6.0.40's notes (`CHANGELOG.md:80-88`) that the page did not have.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:200-201`**
+  - Was: "**`halo mcp serve` has not been run with a real client.** Every row of `halo_capabilities` says `tested`;
+    none says `validated`."
+  - Now: "**`halo mcp serve` has not been run with Claude Code or another harness as its client.** A script of the
+    builder's was its client in a real run on 3.6.0.38's code (`halo_capabilities` and `halo_models`, which listed the
+    real local models of two real machines). Every row of `halo_capabilities` says `tested`; none says `validated`."
+  - The evidence: `r3638`: on 3.6.0.38's code, the candidate's `halo mcp serve` with a script of the builder's as its
+    client: `halo_capabilities` named the hosts of two real machines with their models, and `halo_models` listed them.
+    A script is a real client of the server, though not another harness.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:253-254`**
+  - Was: the section without this limit.
+  - Now: added, nothing removed: "**The Load button's hover names `halo local warm`**, the command the button stands
+    for: the button on a Local -> Hosts card reads Load (it read Warm before 3.6.0.38), and the command keeps the word
+    warm."
+  - The evidence: a limit of 3.6.0.38's notes (`CHANGELOG.md:648`) that the page did not have; the hover's words read
+    in the host card's code.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:265-266`**
+  - Was: "**Linux: no real install or session was run for this release**; the whole suite runs there in CI." and
+    "**The documented one-line installer has not been run from nothing** on any system for this release."
+  - Now: "**Linux: the real runs were made on one Linux VM, none by a person**: the documented one-line installer from
+    nothing, a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40; on 3.6.0.40's
+    version commit, an install from git taken back to 3.6.0.39 and forward again with `halo update --to`; and the runs
+    of 3.6.0.39's changes named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The whole suite
+    runs there in CI." and "**The documented one-line installer has been run from nothing on Linux and once on
+    Windows**: on Linux on the four releases above, on Windows on 3.6.0.40 (in a scratch home on an existing account,
+    with Python and Git already on its PATH); never on macOS, and not on this release."
+  - The evidence: `r3640`: before 3.6.0.40's tag, on the Linux VM, its version commit was installed from git with uv
+    in a new home, taken back to 3.6.0.39 with `halo update --to v3.6.0.39` and forward again; so a real install of
+    that release had been run. `rc3633/install_linux_12a` and `hard_end_linux_13c`, and the same folders of `rc3634`,
+    `rc3639` and `rc3640`; `sitting_2026-12-23/W` (as for `docs/KNOWN-LIMITS.md:18`); the runs of 3.6.0.39's changes
+    on Linux are in its notes (`CHANGELOG.md:329` and `377-392`).
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:299-300`**
+  - Was: "**Closing was checked on Windows, on graceful ends only.** A hard kill of Halo, or of the bridge, in a real
+    run has not been checked, and "what Halo started" in that check is Halo's own list."
+  - Now: "**Closing was checked in real runs on Windows and Linux, not on macOS.** On Windows: graceful ends, and the
+    bridge ended hard while a hand-out's worker ran (3.6.0.40). On Linux: a `halo -p` session ended hard (`kill -9`)
+    while a command it ran was still running (3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40). After each of these hard
+    ends, `halo ps` and the system's list of processes showed, within seconds, nothing left of the process ended or of
+    what it had started. A hard end of Studio, or of a session on Windows, has not been checked."
+  - The evidence: `rc3633/hard_end_linux_13c`, and the same folder of `rc3634`, `rc3639` and `rc3640`: a `halo -p`
+    session that ran `sleep 300` was ended with `kill -9` of its own process; two seconds later none of its processes
+    was alive, `halo ps` said that no process of Halo was running for the home, and the system's own list showed none
+    (`rc3640` kept the whole lists). `sitting_2026-12-23/H` and `H_attempt2`: on Windows the bridge was ended with
+    `Stop-Process -Force` while a hand-out's worker ran; what Halo had recorded starting was gone at once, and
+    `halo ps` named nothing of that bridge (Claude Code then started a new one).
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:308-309`**
+  - Was: the section without this limit.
+  - Now: added, nothing removed: "**A relative path in a rule of your user settings is read against `~/.claude`** (the
+    folder of `~/.claude/settings.json`, or the one `CLAUDE_CONFIG_DIR` names), not against the project: a deny
+    `Read(.env)` there does not name a project's `.env`. Only a project's own settings files are read against the
+    project folder (3.6.0.35). Read in the code; a relative, a rooted (`//...`) or a home (`~/...`) path rule in your
+    user settings has not been run."
+  - The evidence: 3.6.0.35's notes say that rules in your own user settings are read against `~/.claude` and that this
+    was not looked at (`CHANGELOG.md:981-982`); the page did not say it. Read in the code: a rule of the user settings
+    is read against the folder of those settings.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/KNOWN-LIMITS.md:353-356`**
+  - Was: "Nothing but the permission mode stands between a model's own tools and `~/.halo/config.json`: a Write or
+    Edit of it, or `halo config set` through Bash, asks in default and acceptEdits, is refused in plan, and is allowed
+    in auto and bypassPermissions."
+  - Now: "Nothing but the permission mode and your own permission rules and hooks stands between a model's own tools
+    and `~/.halo/config.json`: where no rule or hook of yours decides it, a Write or Edit of it, or `halo config set`
+    through Bash, asks in default and acceptEdits, is refused in plan, and is allowed in auto and bypassPermissions."
+  - The evidence: read in the code: a deny or ask rule of yours, and your own PreToolUse hook, decide such a call
+    before the mode does; the sentence named the mode alone.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/GUEST.md:3`**
+  - Was: "Claude Code through the plugin was run for real on 3.6.0.30, other MCP clients are tested on stand-ins
+    only)"
+  - Now: "Claude Code through the plugin was run for real on 3.6.0.30 and 3.6.0.40, a script was the client in other
+    real runs, other MCP clients are tested on stand-ins only)"
+  - The evidence: as for `docs/KNOWN-LIMITS.md:14-16`: `sitting_2026-12-23/H` and `H_attempt2` (Claude Code through
+    the plugin on 3.6.0.40), and `r3638` (a script as the client, on 3.6.0.38's code). `docs/README.md:143` holds the
+    same words (the docs map's line for this page), and is corrected with it.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/GUEST.md:9`**
+  - Was: "Claude Code through the plugin was run for real on 3.6.0.30; other MCP clients are tested on stand-ins
+    only."
+  - Now: "Claude Code through the plugin was run for real on 3.6.0.30, and on 3.6.0.40 on Windows (Claude Code in
+    print mode, driven by a script, not by a person). A script of the builder's was the client in other real runs,
+    among them, on 3.6.0.38's code, `halo mcp serve` (`halo_capabilities` and `halo_models`) and two hand-outs to a
+    real local model, with the Steward's model on a second machine. Other MCP clients are tested on stand-ins only."
+  - The evidence: as for `docs/KNOWN-LIMITS.md:14-16`: `sitting_2026-12-23/H` and `H_attempt2` (Claude Code through
+    the plugin on 3.6.0.40), and `r3638` (a script as the client, on 3.6.0.38's code).
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/GUEST.md:16-17`**
+  - Was: "(what it is given and refused: "A sealed run", below; tested on stand-ins; not yet run with a real client)"
+  - Now: "(what it is given and refused: "A sealed run", below; tested on stand-ins, and run for real as said above)"
+  - The evidence: as for `docs/KNOWN-LIMITS.md:14-16`: `sitting_2026-12-23/H` and `H_attempt2` (Claude Code through
+    the plugin on 3.6.0.40), and `r3638` (a script as the client, on 3.6.0.38's code).
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/GUEST.md:21`**
+  - Was: "**`halo mcp serve`**, for MCP clients (tested on stand-ins; not yet run with a real client)"
+  - Now: "**`halo mcp serve`**, for MCP clients (tested on stand-ins; run for real only with a script as its client,
+    on 3.6.0.38's code)"
+  - The evidence: `r3638`.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/GUEST.md:367-368`**
+  - Was: "On 3.6.0.30 a real Claude Code session, through the plugin, handed a read-only task to a real local model,
+    with Studio showing the session and its worker; nothing of this check has been run for real on a later release."
+  - Now: "On 3.6.0.30 a real Claude Code session, through the plugin, handed a read-only task to a real local model,
+    with Studio showing the session and its worker. On 3.6.0.40 hand-outs were run for real the same way on Windows,
+    with Claude Code in print mode, driven by a script, not by a person. Nothing of this check has been run for real
+    on this release."
+  - The evidence: `sitting_2026-12-23/H` and `H_attempt2`: read-only hand-outs to a real local model on the installed
+    3.6.0.40, with Studio open on the session.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/COMMANDS-mcp.md:112-114`**
+  - Was: "for MCP clients (Claude Code through the plugin was run for real on 3.6.0.30; other clients are tested on
+    stand-ins only)"
+  - Now: "for MCP clients (Claude Code through the plugin was run for real on 3.6.0.30 and 3.6.0.40; a script was the
+    client in other real runs, `halo mcp serve` among them on 3.6.0.38's code; other clients are tested on stand-ins
+    only)"
+  - The evidence: as for `docs/KNOWN-LIMITS.md:14-16`: `sitting_2026-12-23/H` and `H_attempt2` (Claude Code through
+    the plugin on 3.6.0.40), and `r3638` (a script as the client, on 3.6.0.38's code).
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/CONFIG.md:381`**
+  - Was: "(Claude Code's plugin, `halo guest install`, or `halo mcp serve` for MCP clients, tested on stand-ins only)"
+  - Now: "(Claude Code's plugin, `halo guest install`, or `halo mcp serve` for MCP clients; Claude Code through the
+    plugin was run for real on 3.6.0.30 and 3.6.0.40, a script was the client in other real runs, other clients are
+    tested on stand-ins only)"
+  - The evidence: as for `docs/KNOWN-LIMITS.md:14-16`: `sitting_2026-12-23/H` and `H_attempt2` (Claude Code through
+    the plugin on 3.6.0.40), and `r3638` (a script as the client, on 3.6.0.38's code).
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/ARCHITECTURE-modules.md:366-367`**
+  - Was: "one MCP server, client-independent by design (tested on stand-ins; not yet run with a real client):"
+  - Now: "one MCP server, client-independent by design (tested on stand-ins; run for real with Claude Code through the
+    plugin on 3.6.0.30 and 3.6.0.40, and with a script as its client in other real runs, `halo mcp serve` among them
+    on 3.6.0.38's code):"
+  - The evidence: as for `docs/KNOWN-LIMITS.md:14-16`: `sitting_2026-12-23/H` and `H_attempt2` (Claude Code through
+    the plugin on 3.6.0.40), and `r3638` (a script as the client, on 3.6.0.38's code).
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/ARCHITECTURE-modules-two.md:119-120`**
+  - Was: "several paired hosts' GPU memory serving one model over llama.cpp RPC, known and told before anything runs."
+  - Now: "several paired hosts' GPU memory built to serve one model over llama.cpp RPC (tested on stand-ins), known
+    and told before anything runs."
+  - The evidence: no real run has served one model across a pool; the same claim on the other pages was corrected in
+    3.6.0.33 and 3.6.0.34 (their entries below), and this copy was left.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/POOL.md:141-142`**
+  - Was: "the generated key lives in the env file, never in config.json, a log line or `~/.halo/pool/run.json`"
+  - Now: "the generated key lives in the env file, not in config.json, and Halo does not write it to a log line or
+    `~/.halo/pool/run.json`: by design, tested on stand-ins"
+  - The evidence: tests with stand-ins only (the pool's launch tests: the key left out of a logged command line, and
+    written to the env file); no search of a real run. Where a secret does not go is said as the design and its tests,
+    not as "never".
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/CONFIG.md:514`**
+  - Was: "never in `config.json`, a log line or the transcript"
+  - Now: "not in `config.json`, and Halo does not write it to a log line or the transcript (by design; tested on
+    stand-ins)"
+  - The evidence: tests with stand-ins only; the page this row links to (`docs/PROVIDERS-copilot.md:68-69`) was
+    corrected to these words in 3.6.0.34, and this copy was left.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/HANDBOOK.md:830-833`**
+  - Was: "Credentials come from the environment, the settings chain, or `~/.databrickscfg`/`ucode-settings.json`;
+    they're never written to the repo, a command line, or committed config. `halo config get`-style output and logs
+    redact keys/tokens/auth headers."
+  - Now: "Credentials come from the environment, the settings chain, or `~/.databrickscfg`/`ucode-settings.json`; by
+    design Halo does not write them to the repo, a command line, or committed config, and `halo config get`-style
+    output and logs redact keys/tokens/auth headers (tested on stand-ins). A tool's own output can still carry one
+    into a transcript (see `export --sanitize` below)."
+  - The evidence: tests with stand-ins only; the same claim at `docs/HANDBOOK.md:255-258` and `docs/CONFIG.md:660-665`
+    was corrected in 3.6.0.34, and this copy was left.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/COMMANDS-main.md:135-138`**
+  - Was: "`--workflow-hold-before STEP` (3.6.0.37): Run it's "Wait for me before:", the step the run waits for you
+    before, on its own row in Studio ([a hold before one step](STUDIO-workflows.md#a-hold-before-one-step-36037)).
+    What these rules decide, and what they do not:
+    [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)."
+  - Now: "(one line says why). What these rules decide, and what they do not:
+    [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
+    `--workflow-hold-before STEP` (3.6.0.37): Run it's "Wait for me before:", the step the run waits for you before,
+    on its own row in Studio ([a hold before one step](STUDIO-workflows.md#a-hold-before-one-step-36037))."
+  - The evidence: the link is about the rules of command consent, the sentence before the hold. After the hold it read
+    as if a hold were one of those rules, and a hold is not a permission ask (`docs/STUDIO-workflows.md:245-246`). The
+    words are the same; the link now stands after the sentence it is for.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/STUDIO-workflows.md:116-121`**
+  - Was: the paragraph with no word on how its marks were checked.
+  - Now: added at its end: "These marks are tested on stand-ins (in node, and in headless Chrome on Linux). Real runs
+    from Studio on 3.6.0.40, driven by a script, drew ✓ and a green edge for a success, the faint □ on the Feed and
+    the calm edge on the run's box for a run that ran to its end without one, and the stopped ■ on the Feed in one of
+    two runs stopped from Studio; a failed run's ✕ has not been seen drawn in a real run
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#studio))."
+  - The evidence: 3.6.0.40's notes say that the marks were checked with stand-ins, not in a real run
+    (`CHANGELOG.md:93`); the page did not say how they were checked. The pictures of the runs named for
+    `docs/KNOWN-LIMITS.md:32-33`.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/STUDIO-workflows.md:123-126`**
+  - Was: the item with no word on how Studio's Stop was checked.
+  - Now: added at its end: "Tested on stand-ins, and seen in two real runs on 3.6.0.40, where a script pressed it in
+    the page."
+  - The evidence: `rc3640/SS` and `rc3640/SS_attempt2`, as for `docs/KNOWN-LIMITS.md:32-33`.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`docs/STUDIO-workflows.md:197-199`**
+  - Was: "a command that writes where an ask rule of yours for changes points, a command reaching a path a Read or
+    Edit rule denies (a path Halo can read in the command's own text),"
+  - Now: "a command that writes where an ask rule of yours for changes points (a place Halo can read in the command's
+    own text), a command reaching a path a Read or Edit rule denies (a path Halo can read in the command's own text),"
+  - The evidence: read in the code and its tests: an ask rule for changes decides a command's write only where Halo
+    can read the place in the command's text, as the path rule beside it does; the item said so of the path rule only.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- The entry `docs/STUDIO-workflows.md:109-110` of 3.6.0.33 below ends "Corrected in 3.6.0.33 (2026-11-29), with the
+  views themselves". One view was not: until 3.6.0.40 the pinned stream's line in Studio said the row's word `failed`
+  for a run that ran to its end, so "No view says `failed` for a run that ran to its end" was not so on 3.6.0.33 to
+  3.6.0.39 (`docs/STUDIO-workflows.md:112-113` at `v3.6.0.33`, `116-117` at `v3.6.0.39`). 3.6.0.40 changed that line,
+  and its notes say so (`CHANGELOG.md:36-38`). That entry's "Now" also leaves out "on Auto the run's member in its
+  group", which the page held. Its text stays as it was written.
+
+### The released notes
+
+Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md) and in the packaged copy Halo prints; the correction
+is added under its paragraph.
+
+- **`CHANGELOG.md:73-74`** (3.6.0.40)
+  - Was, and stays: "The released notes are not changed: each said what was so on its own release."
+  - Added: "Correction (2026-12-24, in 3.6.0.41): not each: 3.6.0.34's notes said that a named agent beside an unnamed
+    one is tested on stand-ins, when a real run on 3.6.0.33 had shown it, and 3.6.0.33's notes said that nothing says
+    `failed` for a run that ran to its end, when the pinned stream's line did. Each has a correction line now."
+  - The evidence: the entries of `CHANGELOG.md:1026-1029` and `CHANGELOG.md:1071-1075` below.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`CHANGELOG.md:975-982`** (3.6.0.35)
+  - Was, and stays: "**A path rule in a project's own settings file protects the project's files.**"
+  - Added: "Correction (2026-12-24, in 3.6.0.41): "protects" says more than a path rule does. Read against the project
+    folder, such a rule decides the calls it names on the project's files; for a command it holds only where Halo can
+    read the path in it (not inside `python -c "..."`). Rules are not a sandbox."
+  - The evidence: read in the code: a path rule decides the calls it names, and a command only where its path can be
+    read in the command's text (`docs/KNOWN-LIMITS.md:79-80`). No other line of the README, the notes or the docs says
+    that a rule protects.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`CHANGELOG.md:1026-1029`** (3.6.0.34)
+  - Was, and stays: "a named agent beside an unnamed one is tested on stand-ins."
+  - Added: "Correction (2026-12-24, in 3.6.0.41): a named agent beside an unnamed one had been run for real before
+    this release, on 3.6.0.33's code (on Windows, on one cloud model): the named agent's commands and Edits ran, and
+    every command of the unnamed one was refused."
+  - The evidence: `rc3633/N`: `halo workflows run bug-fix ... --allow-commands coder` on 3.6.0.33, on Windows, on one
+    cloud model, started before the tag of 3.6.0.34: all ten commands of the tester (not named) were refused, and the
+    coder's three commands and two Edits ran. The limits page was corrected in 3.6.0.40 and named only the runs on
+    3.6.0.39.
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`CHANGELOG.md:1071-1075`** (3.6.0.33)
+  - Was, and stays: "Nothing says `failed` for a run that ran to its end; before, the Feed and Live did."
+  - Added: "Correction (2026-12-24, in 3.6.0.41): one line did: the pinned stream's line in Studio said the row's word
+    `failed` for such a run. 3.6.0.40 made it say how the run ended."
+  - The evidence: 3.6.0.40's notes (`CHANGELOG.md:36-38`): "The words beside the mark were already right (3.6.0.33),
+    except on the pinned stream's line, which said the row's word `failed`; it says how the run ended now."
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`CHANGELOG.md:1422-1423`** (3.6.0.29)
+  - Was, and stays: "The plan's review by two independent readers before it reads "ready", roles and a model per role
+    proposed by a model, lines on a map, reading your project."
+  - Added: "Correction (2026-12-24, in 3.6.0.41): the two readers that came in 3.6.0.30 are two calls on the plan's
+    own model, each without the other's answer: a second assessment, not independent evidence."
+  - The evidence: the same words in 3.6.0.30's notes have this correction since 3.6.0.33 (`CHANGELOG.md:1340-1342`),
+    and `docs/PLANNER.md:204-205` says what the readers are; this line of 3.6.0.29, which `halo whatsnew 3.6.0.29`
+    prints, had none.
+  - Corrected 2026-12-24, in 3.6.0.41.
+
 ## Corrected in 3.6.0.40 (2026-12-17)
 
 Every place is the file and line as of tag `v3.6.0.39`. Each of these said less than the record of real runs: it named

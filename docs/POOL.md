@@ -139,7 +139,8 @@ whose first line shows the command (the key file's path; with the `--api-key` fa
 The running pool is the `huggingface.local_servers` entry named `pool` (`hf:local/<model>@pool`): `url` (this
 machine's LAN address), `max_ctx` (the fit's window: the window truth clamps every request to it -- a 64k ask gets
 32,768 and the reason "the pool's fit (max_ctx)"), `api_key_env` (`HALO_SECRET_POOL_API_KEY`: the generated key lives
-in the env file, never in config.json, a log line or `~/.halo/pool/run.json`), `log` and `runtime` (so the steward's
+in the env file, not in config.json, and Halo does not write it to a log line or `~/.halo/pool/run.json`: by design,
+tested on stand-ins), `log` and `runtime` (so the steward's
 server-log reader tails the controller's log), `members`, `model`, `cache`, `pool: true`. A pool call's ledger line
 names `pool` as its host. Stop: the process stopped, the entry removed, the claims released, the rpc-servers it
 started turned off, and each model it pivoted out comes back as a stated pivot ("pivot: pool -> qwen3.8:27b on pc:

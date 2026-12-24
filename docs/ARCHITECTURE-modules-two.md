@@ -116,10 +116,10 @@ host's `claim` / `release`, its invariants count them); `ollama_steward/chat.py`
 `studio/packs_bundles_api.py`, `studio/local_steward_chat_api.py`; `ui/src/routes/packs/manager/Bundles.tsx`,
 `bundlestore.ts`, `ui/src/routes/local/StewardPage.tsx`, `StewardChat.tsx`, `StewardModel.tsx`, `chatstore.ts`.
 
-**The pool** (`halo_harness/local_pool/`, Halo 3.3.8.0 R1, docs/POOL.md): several paired hosts' GPU memory serving
-one model over llama.cpp RPC, known and told before anything runs. `local_pool/members.py` (`<state>/pool/pool.json`:
-the members, their checks, who answers for a member's card), `local_pool/link.py` (the adapter that carries a host's
-address: wired or Wi-Fi and its speed, per OS behind a runner seam; on the host card's `link` through
+**The pool** (`halo_harness/local_pool/`, Halo 3.3.8.0 R1, docs/POOL.md): several paired hosts' GPU memory built to
+serve one model over llama.cpp RPC (tested on stand-ins), known and told before anything runs. `local_pool/members.py`
+(`<state>/pool/pool.json`: the members, their checks, who answers for a member's card), `local_pool/link.py` (the
+adapter that carries a host's address: wired or Wi-Fi and its speed, per OS behind a runner seam; on the host card's `link` through
 `host/routes_view.py` and in `peers/capabilities_host.py`), `local_pool/budget.py` (each member's free VRAM from its
 host card, the tensor split), `local_pool/catalog.py` (the pool's models, every estimate marked), `local_pool/fit.py`
 (single node / fits the pool / does not fit, every number said), `local_pool/recommend.py` (the ranking and the

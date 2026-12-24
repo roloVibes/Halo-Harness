@@ -222,8 +222,9 @@ _W_CORRECTED = (
      "success (tested on stand-ins)", "`docs/ARCHITECTURE-modules.md:227`"),
     ("docs/EXTENSION_API.md", "verified outcomes", "the coach reads the outcomes the agents report through",
      "`docs/EXTENSION_API.md:1276`"),
-    ("docs/KNOWN-LIMITS.md", "seen in browser tests with a stand-in model only", "a few real runs made on 3.6.0.33's "
-     "code to try the tooling that collects the evidence; those runs are not validation", "`docs/KNOWN-LIMITS.md:74-75`"),
+    # 3.6.0.41: KNOWN-LIMITS.md:129-131 now names the real runs from Studio on four releases; its old words stay gone
+    ("docs/KNOWN-LIMITS.md", "seen in browser tests with a stand-in model only", "each time five runs with pictures of "
+     "the page at each run's end", "`docs/KNOWN-LIMITS.md:74-75`"),
     # 3.6.0.40: KNOWN-LIMITS.md:82-85 now names the real run of this case on 3.6.0.39; its old words stay gone
     ("docs/KNOWN-LIMITS.md", "asks for a command was not exercised",
      "a named agent beside an unnamed one that asks for a command: every command of the unnamed one refused while "

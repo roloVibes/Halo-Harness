@@ -64,6 +64,9 @@ it ended (`ended`, as a helper's row does). After going back a run is marked by 
   run's saved output.
 - [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has the four entries. The released notes are not changed: each said
   what was so on its own release.
+  Correction (2026-12-24, in 3.6.0.41): not each: 3.6.0.34's notes said that a named agent beside an unnamed one is
+  tested on stand-ins, when a real run on 3.6.0.33 had shown it, and 3.6.0.33's notes said that nothing says
+  `failed` for a run that ran to its end, when the pinned stream's line did. Each has a correction line now.
 - `docs/STUDIO-workflows.md`, `docs/STUDIO-sections.md` and `docs/STUDIO-groups.md` say how a run's end is
   marked.
 
@@ -972,6 +975,9 @@ One fix, found by a validating run on 3.6.0.34. No new capability.
   Such a rule is now read against the project folder. It stood the other way since at least 2.0.0. A rule that
   names a command (`Bash(python:*)`) was not affected. Rules in your own user settings
   (`~/.claude/settings.json`) are read as before, against `~/.claude`: that was not looked at for this release.
+  Correction (2026-12-24, in 3.6.0.41): "protects" says more than a path rule does. Read against the project folder,
+  such a rule decides the calls it names on the project's files; for a command it holds only where Halo can read the
+  path in it (not inside `python -c "..."`). Rules are not a sandbox.
 
 ### Said on the limits page
 
@@ -1019,6 +1025,9 @@ more than was shown. No new capability, and no behaviour changed.
   a real run (the 401 and the 403 are the design, tested on stand-ins); a few real runs were made on 3.6.0.33's code
   to try the tooling that collects the evidence, and they are not validation; `--old-tools` is still there, with
   no release named for it to go; a named agent beside an unnamed one is tested on stand-ins.
+  Correction (2026-12-24, in 3.6.0.41): a named agent beside an unnamed one had been run for real before this
+  release, on 3.6.0.33's code (on Windows, on one cloud model): the named agent's commands and Edits ran, and every
+  command of the unnamed one was refused.
 - **No sentence says a secret cannot appear somewhere.** Eight pages (Studio's security and Setup pages, Databricks,
   the handbook, config, the secrets of an isolated lane, the bug report, Copilot) say what Halo does with the value,
   by design, and what was shown: tested on stand-ins.
@@ -1065,6 +1074,8 @@ two faults found by running Halo for real. No new capability.
   Workflow tool's result, Run it's notification, the Feed, Live (on Auto, the run's member in its group) and Try it;
   Cost's row says a success or not a success and shows the line on hover. Nothing says `failed` for a run that ran
   to its end; before, the Feed and Live did. Only a success is drawn green, as before.
+  Correction (2026-12-24, in 3.6.0.41): one line did: the pinned stream's line in Studio said the row's word
+  `failed` for such a run. 3.6.0.40 made it say how the run ended.
 - **The receipt names who answered each check, and on which model.** When every agent of a run ran on one model the
   receipt says so in one line: each check's answer is then an assessment by an agent on that model, not independent
   evidence. The model named is the one Halo started the agent on.
@@ -1413,6 +1424,8 @@ From a finished plan to a workflow: Plan a project now makes the workflow that b
 
 - The plan's review by two independent readers before it reads "ready", roles and a model per role proposed by
   a model, lines on a map, reading your project. What an ordinary session's model is sent does not change.
+  Correction (2026-12-24, in 3.6.0.41): the two readers that came in 3.6.0.30 are two calls on the plan's own model,
+  each without the other's answer: a second assessment, not independent evidence.
 
 ### Not verified in the making
 

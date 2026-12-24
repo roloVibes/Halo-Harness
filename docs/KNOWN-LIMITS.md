@@ -11,25 +11,39 @@ These are built and tested on stand-ins (a fake model, server, client or launche
 for this release:
 
 - anything on a real Mac (macOS is checked by CI only);
-- Claude Code handing work to a local model through the plugin: it was run for real on 3.6.0.30 only, not on
-  3.6.0.32 or this release;
-- `halo mcp serve` with a real client, Claude Code or another;
+- Claude Code handing work to a local model through the plugin: run for real on 3.6.0.30 and on 3.6.0.40 (on
+  Windows, Claude Code driven by a script, not by a person), not on this release;
+- `halo mcp serve` with Claude Code or another harness as its client (a script of the builder's was its client in a
+  real run on 3.6.0.38's code);
 - a host of yours that needs a key, marked for hand-outs;
-- the documented installer, from nothing, on any system;
+- the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39
+  and 3.6.0.40, and on Windows on 3.6.0.40 in a scratch home on an existing account, with Python and Git already on
+  its PATH; never on macOS);
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session;
-- what 3.6.0.31's shorter request (each request sent once) saves: no record of the runs that measured it is kept with
-  the evidence;
+- what 3.6.0.31's shorter request (each request sent once) saves: 3.6.0.32's figure is in no record kept with the
+  evidence; later runs that kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: ten small asks on cloud
+  models, each against 3.6.0.30's code) counted 25 to 32 per cent fewer prompt tokens where both sides did an ask
+  with the same tools, and in each of them 7 to 13 of the 20 pairs did not;
 - of 3.6.0.38's changes: Make Steward's press, the Steward's three groups and the Load button in a real browser on
-  real hosts (driven in a headless browser on stand-ins); the doctor's row for a proxy entry and a native entry on
-  one machine; a hand-out's Steward line for a cut prompt or a CPU spill, with the Steward's model on the worker's own
-  machine, or with Claude Code as the client (run for real once, by the builder: a hand-out whose reply hit its
-  budget, the Steward's model on a second machine, a script as the MCP client); `"hand_out": false` from inside a
-  worker; thinking off on gpt-oss and in a sub-agent's one-shot calls;
+  real hosts (driven in a headless browser on stand-ins); a full-GPU twin made from the shown command; the order of a
+  proxy entry and a native entry that both take hand-outs, and the doctor's row for two such entries on one machine;
+  a hand-out's Steward line for a cut prompt or a CPU spill, for two hand-outs at once, with the Steward's model on
+  the worker's own machine, or with Claude Code as the client (run for real twice, by the builder: two hand-outs
+  whose reply hit its budget, the second on the corrected code, the Steward's model on a second machine, a script as
+  the MCP client); `"hand_out": false` from inside a worker; thinking off on gpt-oss and in a sub-agent's one-shot
+  calls;
 - of 3.6.0.39's changes: the click on a real Mac; the click in a real terminal window (a driver wrote the bytes a
-  terminal sends) and by a person; Studio's page with the real Explorer on Windows, and in a browser other than a
-  headless Chrome; a Linux file manager other than XFCE's Thunar; a real network share, and a machine with the
+  terminal sends) and by a person; the status bar beside a real `statusLine` script; Studio's page with the real
+  Explorer on Windows, and in a browser other than a headless Chrome; a Linux file manager other than XFCE's Thunar,
+  and the click in a Linux desktop's own session (the runs used a virtual display with a session bus of their own);
+  a session bus address that starts a bus (`autolaunch:`); a real network share, and a machine with the
   automounter's `/net` map; `halo update --to` and the put-back on Windows, on macOS, with pipx or pip, and through
-  the installers (run for real on Linux with uv only);
+  the installers (run for real on Linux with uv only); the put-back through `/update` in a terminal session;
+- of 3.6.0.40's changes: Studio's Stop on a run's row pressed by a person (a script pressed it in two real runs on
+  3.6.0.40, and each ended `stopped by you` during its step 3); a failed run's red ✕ drawn in a real run, and the
+  Agent panel's pill and the Activity panel's timeline of a real run (real runs from Studio on 3.6.0.40, driven by a
+  script, drew the marks of a success and of a run that ran to its end without one, and the stopped ■ on the Feed
+  in one of the two stopped runs);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -84,9 +98,9 @@ yourself.
   on 3.6.0.32); a command a deny rule matches; a command that writes where an ask rule for changes points (its refusal
   names the mode's ask, not the rule); a named agent beside an unnamed one that asks for a command: every command of
   the unnamed one refused while the named one's ran; a later run in the same home without consent, after one with it:
-  every command refused. A call that an ask rule names, a path a Read or Edit rule denies, a hook, a pack's policy, a
-  command sent to the background, restricted mode, plan mode, a tool the agent does not have, an agent's Write, a
-  helper and main are tested on stand-ins.
+  every command refused. A call that an ask rule names, a path a Read or Edit rule denies (for a command, only where
+  Halo can read the path in it), a hook, a pack's policy, a command sent to the background, restricted mode, plan
+  mode, a tool the agent does not have, an agent's Write, a helper and main are tested on stand-ins.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for.
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
@@ -99,8 +113,11 @@ yourself.
   command proof that a test passed. Read the refused commands of a step before you trust its yes or its no.
 - **A step whose check cannot be met repeats up to its limit** (three rounds by default in a workflow made from a
   plan). A run without the consent its checks need takes longer before it ends.
-- **A workflow has built working code from a folder with no code once**: one small project, on one cloud model, on
-  Windows. One run shows that it can, not how often it does.
+- **A workflow has built working code from a folder with no code in six real runs** (one small project, on one cloud
+  model, on Windows; on 3.6.0.32, 3.6.0.33, 3.6.0.34 twice, 3.6.0.39 and 3.6.0.40): each time the project's own
+  tests, and from 3.6.0.33 on an acceptance check written before the run, passed when run afterwards. Three of the
+  six were a success by the run's own words; in the other three the checking agent's last answer was a no. A seventh
+  run, on 3.6.0.34, left tests that did not pass. Runs of one project show that it can, not how often it does.
 - **No person has used the planner at the page.** In the real runs its interview, its review and the rulings were
   driven by a script.
 - **A second run in the same folder starts from what the first left.** It finds the first run's files and may only
@@ -108,6 +125,11 @@ yourself.
 - **The exit codes of `halo workflows run`: real runs on 3.6.0.39 recorded 0, 1 and 2** (ten runs, on Windows, on one
   cloud model, driven by a script: 0 once; 1 once, a run stopped with Ctrl+C; 2 eight times); 3 was not recorded
   there. One real run on 3.6.0.33 and one on 3.6.0.34 recorded a 3; on 3.6.0.39 it is tested on stand-ins.
+- **On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored** for the rest of
+  the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
+  known).
+- **A helper that ends without a final answer at the moment its run is stopped hands back the stopped words**
+  ("(the sub-agent was stopped before it handed back a final text answer)").
 - **A run that waits for you before a step waits with no time limit** (3.6.0.37, `--hold-before`, Studio's "Wait for
   me before:"). It waits until Go on, Stop, or the end of its session (Studio closing ends a Run it session).
 - **In Git Bash's own window without winpty, Python sees no terminal**, so a run given `--hold-before` does not start
@@ -126,14 +148,27 @@ yourself.
 
 ## Studio
 
-- **No person has run a workflow from Studio for this release.** The real runs were driven through Studio's own
-  routes by a script. How the page shows a run's end has been seen in browser tests with a stand-in model, and in a
-  few real runs made on 3.6.0.33's code to try the tooling that collects the evidence; those runs are not validation.
+- **No person has run a workflow from Studio for this release.** The real runs from Studio were started through its
+  own routes by a script, on Windows, on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: each time five runs with
+  pictures of the page at each run's end (a success, three that ran to their end without one, one stopped; on
+  3.6.0.40 two of them were run again), and two more, one after the other, in one Studio. How the page shows a run's
+  end has also been seen in browser tests with a stand-in model.
 - **A Session view opened after a run ended shows an empty feed** ("Waiting for the agents"): the feed holds what
   arrives while the page is open. Keep the page open through a run, or read the run's receipt.
 - **In a run without consent the Feed shows `waits on you` for a moment at each refused command.** Nobody can answer
   it on the page; the command is refused.
-- **The head can say "1 other session running" after a run has ended.** What it counts then is not known.
+- **The head can say "1 other session running" after a run has ended.** What it counts then is, by elimination, an
+  earlier run's Run it session that is still open and idle: after the second of two runs, Studio listed the first
+  run's session as idle and the head said "1 other session running" (real runs on 3.6.0.33, 3.6.0.34, 3.6.0.39 and
+  3.6.0.40).
+- **A run that is not a success keeps two marks of a failed one.** The Workflow tool's line in main's lane keeps its
+  ✕ (the tool's result is an error for main then). The run's own row keeps the state `failed` for every end that is
+  not a success, so such a run is kept on view until you dismiss it and offers Dismiss, as a failed agent does.
+- **A stopped run has the colour of a fault in the Agent panel's pill and on the Activity panel's timeline**: the
+  colour a stopped helper has there.
+- **A run whose row was written before 3.6.0.33 has no end words** and keeps the mark of its row.
+- **A page opened in the middle of a run names the steps that have started**; the next ones are named as they
+  start. Rows written by 3.6.0.39 or an earlier version name no step, and a run's own row there keeps no end time.
 - **Attention can say two agents are both editing a file when the first one's session has ended**: an edit counts
   for 15 minutes across sessions.
 - **The fallback model an agent's More box saves is not used.** Agents -> 1 · Agents -> More -> FALLBACK MODEL is
@@ -197,8 +232,9 @@ yourself.
 
 ## Other tools using Halo (the MCP server, hand-outs)
 
-- **`halo mcp serve` has not been run with a real client.** Every row of `halo_capabilities` says `tested`; none
-  says `validated`.
+- **`halo mcp serve` has not been run with Claude Code or another harness as its client.** A script of the
+  builder's was its client in a real run on 3.6.0.38's code (`halo_capabilities` and `halo_models`, which listed the
+  real local models of two real machines). Every row of `halo_capabilities` says `tested`; none says `validated`.
 - **A host of yours with a key, marked for hand-outs, has not been run for real.** Its names are looked up in DNS on
   every call, with no timeout of Halo's own, and a resolver that changes its answer between the check and the call
   is a limit ([GUEST.md](GUEST.md)).
@@ -251,6 +287,8 @@ yourself.
 - **The Steward's reply rule**: its words for a cut reply ("the reply had no room") are the same whatever cut it; its
   count "at the window's end" uses the server's own counts, so a reply that Halo's own estimate squeezed is counted
   with the ones that reached their budget.
+- **The Load button's hover names `halo local warm`**, the command the button stands for: the button on a Local ->
+  Hosts card reads Load (it read Warm before 3.6.0.38), and the command keeps the word warm.
 
 ## Project instructions
 
@@ -262,8 +300,14 @@ yourself.
 
 - **macOS: nothing was run on a real Mac** for these releases; CI only. Three macOS CI failures seen once each have
   no known cause; their tests print more when they fail, which is not a fix.
-- **Linux: no real install or session was run for this release**; the whole suite runs there in CI.
-- **The documented one-line installer has not been run from nothing** on any system for this release.
+- **Linux: the real runs were made on one Linux VM, none by a person**: the documented one-line installer from
+  nothing, a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40; on 3.6.0.40's
+  version commit, an install from git taken back to 3.6.0.39 and forward again with `halo update --to`; and the runs
+  of 3.6.0.39's changes named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The whole suite
+  runs there in CI.
+- **The documented one-line installer has been run from nothing on Linux and once on Windows**: on Linux on the four
+  releases above, on Windows on 3.6.0.40 (in a scratch home on an existing account, with Python and Git already on
+  its PATH); never on macOS, and not on this release.
 - **On Windows the installer can clear two settings of your PowerShell session.** When its install of Halo fails, it
   tries once more with the system's certificate store and afterwards removes `UV_SYSTEM_CERTS` and `UV_NATIVE_TLS`
   from the session, also when you had set them yourself. Set them again if you use them.
@@ -296,9 +340,12 @@ yourself.
   branch. A branch whose name is 7 to 40 hex digits reads as a commit.
 - **On Windows `halo update` exits 0 once the updater has started**, also when the update then fails: the outcome
   is in the updater's window and in the next `halo update`'s "last update:" line (read in the code, not run).
-- **Closing was checked on Windows, on graceful ends only.** A hard kill of Halo, or of the bridge, in a real run has
-  not been checked, and "what Halo started" in that check is Halo's own list. After a crash, `halo ps` lists what
-  Halo recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.
+- **Closing was checked in real runs on Windows and Linux, not on macOS.** On Windows: graceful ends, and the bridge
+  ended hard while a hand-out's worker ran (3.6.0.40). On Linux: a `halo -p` session ended hard (`kill -9`) while a
+  command it ran was still running (3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40). After each of these hard ends,
+  `halo ps` and the system's list of processes showed, within seconds, nothing left of the process ended or of what
+  it had started. A hard end of Studio, or of a session on Windows, has not been checked. After a crash, `halo ps`
+  lists what Halo recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.
 
 ## The terminal
 
@@ -306,6 +353,11 @@ yourself.
   for a write plan mode would refuse; it is skipped in bypassPermissions; a run with no one to ask (`-p`, a
   workflow) is refused the call; a path ask rule matches at any depth (`Edit(src/**)` also matches `pkg/src/...`);
   a helper already running keeps the rules it started with. Studio's permission card has no such answer.
+- **A relative path in a rule of your user settings is read against `~/.claude`** (the folder of
+  `~/.claude/settings.json`, or the one `CLAUDE_CONFIG_DIR` names), not against the project: a deny `Read(.env)`
+  there does not name a project's `.env`. Only a project's own settings files are read against the project folder
+  (3.6.0.35). Read in the code; a relative, a rooted (`//...`) or a home (`~/...`) path rule in your user settings
+  has not been run.
 - **`halo studio --no-open` prints Studio's address with its launch token**, by design. A script that saves that
   output keeps a live token: keep such a file private, or end that Studio when you are done.
 - **Studio's launch token stays out of error lines** in tests with stand-ins, and in one real failed page open on
@@ -351,10 +403,11 @@ yourself.
 - **One folder**: `turn.ready_hooks_folder` holds one folder, not a list; a value that is not an absolute path
   matches no session, so both hooks stay off.
 - **A model can change these commands, as it can change a hook in a settings file today.** Nothing but the
-  permission mode stands between a model's own tools and `~/.halo/config.json`: a Write or Edit of it, or
-  `halo config set` through Bash, asks in default and acceptEdits, is refused in plan, and is allowed in auto and
-  bypassPermissions. A hook entry in `~/.claude/settings.json` is decided the same way, and one in the project's
-  `.claude/settings.json` is allowed in acceptEdits too. A changed command runs from the next session.
+  permission mode and your own permission rules and hooks stands between a model's own tools and
+  `~/.halo/config.json`: where no rule or hook of yours decides it, a Write or Edit of it, or `halo config set`
+  through Bash, asks in default and acceptEdits, is refused in plan, and is allowed in auto and bypassPermissions.
+  A hook entry in `~/.claude/settings.json` is decided the same way, and one in the project's `.claude/settings.json`
+  is allowed in acceptEdits too. A changed command runs from the next session.
 - **The command is yours; what it loads is the project's.** With one of the two on, files of the project that the
   command itself loads (a test run's `conftest.py` and test files, a formatter's own config file such as
   `prettier.config.js`) run when a model has edited them, with no Bash permission question.
