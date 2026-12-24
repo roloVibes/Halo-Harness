@@ -505,13 +505,14 @@ is added under its paragraph.
 - **`CHANGELOG.md:1235-1236`** (3.6.0.32)
   - Was, and stays: "**One meaning per number** in a hand-out's result and in Studio: turns are the model calls the
     cap counts; after a job's end turns and tokens are the final counts."
-  - Added: "Correction (2026-12-24, in 3.6.0.41): until 3.6.0.41 Studio showed a worker's turns only in its Agent
-    panel, as calls, and its tokens nowhere: in real runs on 3.6.0.40 Session's Timeline and Cost drew neither, while
-    `halo_job` and `halo_job_result` gave the same final counts."
+  - Added: "Correction (2026-12-24, in 3.6.0.41): until 3.6.0.41 Session's Timeline and a Claude Code session's
+    Cost drew neither a worker's turns nor its tokens (real runs on 3.6.0.40, where `halo_job` and `halo_job_result`
+    gave the same final counts), and the Agent panel calls its turns "calls"."
   - The evidence: `sitting_2026-12-23/H` and `H_attempt2`: the pictures of Session while the worker ran and after
     its end showed its Timeline lane without numbers and no line for it in Cost; the saved `halo_job` and
-    `halo_job_result` agreed. The Agent panel's head (`routes/fleet/Agent.tsx`) says an agent's turns as "N calls"
-    and no tokens.
+    `halo_job_result` agreed. Before 3.6.0.41 the lane had no numbers line and a Claude Code session's Cost drew no
+    line per agent (`routes/session/Cost.tsx`). The Agent panel's head (`routes/fleet/Agent.tsx`) says an agent's
+    turns as "N calls" and no tokens.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`CHANGELOG.md:1422-1423`** (3.6.0.29)
   - Was, and stays: "The plan's review by two independent readers before it reads "ready", roles and a model per role

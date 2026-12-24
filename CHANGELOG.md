@@ -26,8 +26,8 @@ always wrote.
 ### Fixed
 
 - **Studio shows a hand-out worker's turns and tokens.** A hand-out's worker had a lane in Session's Timeline with
-  its name and bars only, and a Claude Code session's Cost said "Cost and tokens: not known" with no line for it:
-  its tokens showed nowhere, and its turns only in the Agent panel (as calls), while it ran or after, though
+  its name and bars only, and a Claude Code session's Cost said "Cost and tokens: not known" with no line for it,
+  while it ran or after (the Agent panel's line names an agent's turns as calls, and no tokens), though
   `docs/GUEST.md` said its row shows them. Now its lane has a line under its bars, such as
   "2 turns · 2,593 in · 136 out": the numbers `halo_job` gives, never rounded. That session's Cost lists HAND-OUTS
   HALO RUNS, one line per worker with its state, its turns, its tokens in and out and its cost, and the line stays
@@ -1331,9 +1331,9 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   made yet.
 - **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
   a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
-  Correction (2026-12-24, in 3.6.0.41): until 3.6.0.41 Studio showed a worker's turns only in its Agent panel, as
-  calls, and its tokens nowhere: in real runs on 3.6.0.40 Session's Timeline and Cost drew neither, while
-  `halo_job` and `halo_job_result` gave the same final counts.
+  Correction (2026-12-24, in 3.6.0.41): until 3.6.0.41 Session's Timeline and a Claude Code session's Cost drew
+  neither a worker's turns nor its tokens (real runs on 3.6.0.40, where `halo_job` and `halo_job_result` gave the
+  same final counts), and the Agent panel calls its turns "calls".
 - **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was
   left out and the reason, and what would qualify.
 - The shipped `code` workflow no longer says it works "in its own copy": no run makes a copy.
