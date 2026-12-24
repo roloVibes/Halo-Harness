@@ -1101,6 +1101,39 @@ def test_consent_never_passes_a_packs_ask(ctx: Ctx):
 
 
 @test
+def test_consent_never_passes_a_packs_refusal(ctx: Ctx):
+    """3.6.0.41 (gate line M1 on v3.6.0.40, Part D's R4): the pages say consent never lifts "an enabled pack's policy
+    [that] refuses or asks about" a command, tested on stand-ins, and the test above holds only the ask. Here an armed
+    pack's policy REFUSES every command (its verdict stood in at the same seams), `--allow-commands coder`, in
+    `default` and in `acceptEdits`: the command does not run, the refusal is blocking, exit 3, and nothing ran under
+    consent. The pack's deny is returned before the engine's decision that consent answers (agent/policy_gate.py
+    `_decide`). A test for words the docs already said; not shown red on a wrong build."""
+    from types import SimpleNamespace
+    from halo_harness.agent import policy_gate as P
+    from tests.helpers.crew_rig import CrewRig
+    for mode in MODES:
+        pol = SimpleNamespace(pack="fence-pack", id="fence", after=False)
+        v = SimpleNamespace(action="deny", policy="fence", reason="every command is refused", pack="fence-pack",
+                            rule="r", source="pack:fence-pack", error=None, asked=True)
+        saved = (P._armed, P._asked, P._record, P._keep, P.warm)
+        P.warm = lambda cwd=None: 0
+        P._armed = lambda cwd: [pol]
+        P._asked = lambda pols, name, ti, **kw: [(pol, {}, v)] if name == "Bash" else []
+        P._record = lambda asked, at, **kw: (v, [])
+        P._keep = lambda item, at, rows: None
+        try:
+            with CrewRig() as rig:
+                mode_home(rig, mode)
+                rc, out, err, seen = run_plans(rig, PLAN_X, {"coder": [MAKE]}, "--allow-commands", "coder")
+        finally:
+            P._armed, P._asked, P._record, P._keep, P.warm = saved
+        ctx.check(f"{mode}, a pack's policy refuses: the command did not run, blocking, exit 3; got {rc}\n{out[:900]}\n"
+                  f"{err[-300:]}",
+                  not (rig.proj / "coder.txt").exists() and rc == 3 and "(1 under consent)" not in out
+                  and "  refused (blocking): round 1, coder, Bash: a rule refuses it" in out)
+
+
+@test
 def test_a_read_only_command_after_a_refused_one_recovers_nothing(ctx: Ctx):
     """R2-M3: a default home, no consent, a coder step with a check: its test command is refused (the mode asks, nobody
     can answer), then `git status` runs (read-only: it runs in every mode), then its check says yes. The refused thing
