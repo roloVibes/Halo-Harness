@@ -82,7 +82,12 @@ def test_off_nothing_of_it_runs_and_the_switch_applies_at_once(ctx: Ctx):
         try:
             ctrl = rig.controller(rig.session(rig.script("steward-off-idle", [text_step("ok")])))
             state = bridge_home()
-            srv = start_server(cwd=rig.cwd, state_dir=state)
+            from unittest import mock
+            from halo_harness.studio import catalog_env
+            # 3.6.0.41: Studio's start also refreshes stale catalogs (studio/catalog_env.py); with the seam lifted here
+            # it would ask any provider whose key the shell carries -- a network call, and no part of the steward's cost
+            with mock.patch.object(catalog_env, "refresh_in_background", lambda *a, **k: None):
+                srv = start_server(cwd=rig.cwd, state_dir=state)
             threading.Thread(target=srv.serve_forever, name="test-studio", daemon=True).start()
             ctx.check(f"a session and a Studio run, got {ctrl is not None} {srv.server_address[1]}", ctrl is not None)
             ctx.check(f"no steward thread, got {_steward_threads()}", _steward_threads() == [])
