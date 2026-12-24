@@ -309,7 +309,9 @@ workspace off the UI thread and reports what changed since last time;
 type (mlflow/cursor/anthropic/invocations) each endpoint resolves to, for
 scripting. The cache auto-refreshes off the UI thread, with a one-line diff
 notification, whenever it's older than `databricks.catalog_max_age_hours`
-(default 24) and `/model` is opened; an already-cached catalog also
+(default 24) and `/model` is opened (since 3.6.0.41 Studio's start runs the
+same refresh in the background, without a notification; tested on
+stand-ins); an already-cached catalog also
 refreshes silently (never a first-time discovery call) when a Databricks
 session starts. A refresh that fails (offline, or 403 from the IP access
 list) just keeps the existing cache and says so.

@@ -125,6 +125,28 @@ ctx/output/price columns as `dbu=$<rate>` only when actually known -- a
 reference price, never a real per-turn spend. Dollars are the figure; the
 DBU count is only ever the detail (`dbx_routing.format_dbu_detail`).
 
+## When a stale catalog is refreshed
+
+A catalog is stale when its file is missing or older than
+`databricks.catalog_max_age_hours` (default 24; 0 or less: always). Every
+enabled provider's stale catalog is fetched again in the background when
+the terminal UI starts, when `/model` opens and, since 3.6.0.41, when
+Studio starts: the same refresh and age rules for all three, nothing asked
+under offline mode, and Studio's start never waits for it. A refresh that
+fails keeps the previous cache.
+
+Since 3.6.0.41 a workflow run also checks before its first step (Studio's
+Run it, `halo workflows run`, the Workflow tool, a map's box) when one of
+its agents is set to `auto` or `measured` or names no model of its own, and
+OpenRouter is enabled with its key set: a stale OpenRouter list is fetched
+again, and the best-at index the picks read is rebuilt when it was built
+from an older list; the run waits at most 6 seconds for both. A fresh list
+is not fetched. When
+the fetch fails or does not finish in time, the run picks from the list as
+it was and one line says so (Studio's Run it shows it, `halo workflows run`
+prints it). Both 3.6.0.41 refreshes are tested on stand-ins; no real run of
+them is recorded for this release.
+
 ## The `/model` picker
 
 Opening `/model` with no argument triggers a background refresh of the

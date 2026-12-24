@@ -31,7 +31,10 @@ Two words are picked at spawn instead of naming a model:
 `auto` picks a model for each task from your catalog: what the task needs (an image, audio, video or a PDF in it; a
 plan or a review asks for reasoning; a long task asks for a long context), weighed against cost
 (the `mid` band), from the best-at index `halo models analyze` builds. No candidate (or none with
-credentials here) runs on the session's model, and the one-line reason says so.
+credentials here) runs on the session's model, and the one-line reason says so. Since 3.6.0.41 a workflow run with
+such picks fetches a stale OpenRouter list again before its first step and rebuilds the index from it, waiting at most
+6 seconds; when that fails, the run picks from the list as it was and one line says so (tested on stand-ins;
+[MODELS-catalog.md](MODELS-catalog.md)).
 
 ### Measured
 

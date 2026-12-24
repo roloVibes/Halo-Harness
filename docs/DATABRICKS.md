@@ -214,7 +214,8 @@ succeeded). The cache auto-refreshes (silently, for an already-cached
 catalog only -- never a first discovery, and always for an OLD-SHAPE cache
 regardless of age, see above) on session start, and opening `/model`
 refreshes it in the background whenever it's older than
-`databricks.catalog_max_age_hours` (default 24h). A refresh that fails
+`databricks.catalog_max_age_hours` (default 24h); since 3.6.0.41 Studio's
+start does the same (tested on stand-ins). A refresh that fails
 (offline, or 403 from the IP access list) just keeps the existing cache and
 says so -- an offline/stale-cache work box is never treated as "broken."
 
