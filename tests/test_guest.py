@@ -1689,6 +1689,14 @@ def test_halo_models_names_the_window_sweeps_result_of_this_build_and_server_onl
                       got["window"] == "no pick" and got["source"] == "the window sweep"
                       and len(got["why"]) <= H.SWEEP_WHY_CHARS and got["why"].startswith("8,192: it did not load (")
                       and got["why"].endswith("..."))
+            from halo_harness.providers.ollama_calibrate import load_fit_store, save_fit_store
+            store = load_fit_store(state)
+            for kept in store["sweeps"].values():
+                kept["at"] = 1e300  # out of the clock's range: time.localtime raises
+            save_fit_store(state, store)
+            got = rows()["ol:qwen3:30b@mine"]["best_window"]
+            ctx.check(f"a sweep time that cannot be read: its at says not known, the answer still comes: {got}",
+                      got["at"] == "not known" and got["window"] == "no pick")
         finally:
             mock.stop()
 
