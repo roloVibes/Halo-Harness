@@ -43,7 +43,8 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
     the documented line (`curl -fsSL .../v3.6.0.NN/scripts/install-halo.sh | bash`) installed its release in an empty
     home and exited 0, and a short `halo -p` session ran after it. `sitting_2026-12-23/W`: the documented Windows line
     (`irm .../v3.6.0.40/scripts/install-halo.ps1 | iex`) installed 3.6.0.40 in a scratch home on an existing account,
-    with a copy of Python and Git put on its PATH beforehand and every question of the installer answered no. Of
+    with a copy of Python and Git put on its PATH beforehand; the installer asked no question (3.6.0.41 puts that
+    right). Of
     3.6.0.40 the line was so at its tag; it did not say that the earlier releases had been installed so.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`docs/KNOWN-LIMITS.md:20-21`**
@@ -191,7 +192,8 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
     real local models of two real machines). Every row of `halo_capabilities` says `tested`; none says `validated`."
   - The evidence: `r3638`: on 3.6.0.38's code, the candidate's `halo mcp serve` with a script of the builder's as its
     client: `halo_capabilities` named the hosts of two real machines with their models, and `halo_models` listed them.
-    A script is a real client of the server, though not another harness.
+    Its record calls it not a real client's run: the client was the builder's own script, not Claude Code or
+    another harness.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`docs/KNOWN-LIMITS.md:253-254`**
   - Was: the section without this limit.
@@ -418,8 +420,8 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
   - Now: "this was shown with a stand-in launcher, and in real runs on an installed 3.6.0.40 (Claude Code driven by
     a script): the worker's row was drawn while its job ran, and it drew the job stopped after Studio's Stop." and
     "**A hand-out's turns and tokens, one meaning per number**: in real runs on 3.6.0.40 `halo_job` and
-    `halo_job_result` gave the same final counts, and Studio drew none of them. Studio's lines for them (Session's
-    Timeline and Cost, new in 3.6.0.41) are tested on stand-ins; no real run on this release shows them."
+    `halo_job_result` gave the same final counts, and Session's Timeline and Cost drew none of them. Studio's lines
+    for them there (new in 3.6.0.41) are tested on stand-ins; no real run on this release shows them."
   - The evidence: `sitting_2026-12-23/H_attempt2`: the saved `halo_job` and `halo_job_result` of each hand-out gave
     the same turns and tokens; the pictures of Studio's Session view while the worker ran showed its lane with no
     numbers, and the worker's row after Studio's Stop showed it stopped.
@@ -499,6 +501,17 @@ is added under its paragraph.
     `failed` for such a run. 3.6.0.40 made it say how the run ended."
   - The evidence: 3.6.0.40's notes (`CHANGELOG.md:36-38`): "The words beside the mark were already right (3.6.0.33),
     except on the pinned stream's line, which said the row's word `failed`; it says how the run ended now."
+  - Corrected 2026-12-24, in 3.6.0.41.
+- **`CHANGELOG.md:1235-1236`** (3.6.0.32)
+  - Was, and stays: "**One meaning per number** in a hand-out's result and in Studio: turns are the model calls the
+    cap counts; after a job's end turns and tokens are the final counts."
+  - Added: "Correction (2026-12-24, in 3.6.0.41): until 3.6.0.41 Studio showed a worker's turns only in its Agent
+    panel, as calls, and its tokens nowhere: in real runs on 3.6.0.40 Session's Timeline and Cost drew neither, while
+    `halo_job` and `halo_job_result` gave the same final counts."
+  - The evidence: `sitting_2026-12-23/H` and `H_attempt2`: the pictures of Session while the worker ran and after
+    its end showed its Timeline lane without numbers and no line for it in Cost; the saved `halo_job` and
+    `halo_job_result` agreed. The Agent panel's head (`routes/fleet/Agent.tsx`) says an agent's turns as "N calls"
+    and no tokens.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`CHANGELOG.md:1422-1423`** (3.6.0.29)
   - Was, and stays: "The plan's review by two independent readers before it reads "ready", roles and a model per role

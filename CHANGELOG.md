@@ -16,7 +16,7 @@ fetches a stale OpenRouter model list again before its auto picks, and Studio's 
 Windows installer asks before it puts Halo's folder on your PATH, when a new window would not find `halo`.
 
 The pages said less than real runs had shown in many places, and more than the evidence in a few. Each place is
-corrected, with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md), and five lines of released notes have a
+corrected, with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md), and six lines of released notes have a
 dated correction line under them (Docs, below).
 
 Going back: `halo update --to v3.6.0.40` goes back from this version. This version writes no new file, key or record
@@ -27,13 +27,14 @@ always wrote.
 
 - **Studio shows a hand-out worker's turns and tokens.** A hand-out's worker had a lane in Session's Timeline with
   its name and bars only, and a Claude Code session's Cost said "Cost and tokens: not known" with no line for it:
-  nothing showed its numbers, while it ran or after, though `docs/GUEST.md` said its row shows them. Now its lane has
-  a line under its bars, such as "2 turns · 2,593 in · 136 out": the numbers `halo_job` gives, never rounded. That
-  session's Cost lists HAND-OUTS HALO RUNS, one line per worker with its state, its turns, its tokens in and out and
-  its cost, and the line stays after the worker ends, with its final numbers. Every other Halo agent's lane gets its
-  line too ("N calls · X in · Y out", the words its Cost line uses), so a lane is one line taller; none is drawn for a
-  Claude Code session's own agents, a Bash job or a workflow square, whose 0 is no count. Shown with stand-ins (a test
-  in headless Chrome on Linux), not in a real run.
+  its tokens showed nowhere, and its turns only in the Agent panel (as calls), while it ran or after, though
+  `docs/GUEST.md` said its row shows them. Now its lane has a line under its bars, such as
+  "2 turns · 2,593 in · 136 out": the numbers `halo_job` gives, never rounded. That session's Cost lists HAND-OUTS
+  HALO RUNS, one line per worker with its state, its turns, its tokens in and out and its cost, and the line stays
+  after the worker ends, with its final numbers. Every other Halo agent's lane gets its line too
+  ("N calls · X in · Y out", the words its Cost line uses), so a lane is one line taller; none is drawn for a Claude
+  Code session's own agents, a Bash job or a workflow square, whose 0 is no count. Shown with stand-ins (a test in
+  headless Chrome on Linux), not in a real run.
 - **`halo_models` names the window sweep's result.** After `halo local bench --sweep` picked a window, `halo_models`
   showed the trained and the verified window only (the verified one is a load's fit evidence), not the sweep's pick.
   Each row now has `best_window`: the pick, when the sweep ran, its reason and its source ("the window sweep"), or
@@ -69,10 +70,11 @@ always wrote.
   serving one model with no "built to" (`docs/ARCHITECTURE-modules-two.md`), and other MCP clients "tested on
   stand-ins only" beside a run with a script as the client. [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has an entry
   for each place.
-- Five lines of released notes have a dated correction line under them, here and in the packaged copy
+- Six lines of released notes have a dated correction line under them, here and in the packaged copy
   `halo whatsnew` prints: 3.6.0.40's "The released notes are not changed", 3.6.0.35's "protects" for a path rule,
-  3.6.0.34's named agent beside an unnamed one, 3.6.0.33's "Nothing says `failed`", and 3.6.0.29's "two independent
-  readers". The lines themselves are unchanged.
+  3.6.0.34's named agent beside an unnamed one, 3.6.0.33's "Nothing says `failed`", 3.6.0.32's "One meaning per
+  number" in a hand-out's result "and in Studio", and 3.6.0.29's "two independent readers". The lines themselves are
+  unchanged.
 - `docs/KNOWN-LIMITS.md` names the limits 3.6.0.40's notes named, and the not-run list names what of 3.6.0.40's and
   3.6.0.41's changes has not been run for real. `docs/GUEST.md` and `docs/STUDIO-sections.md` say where Studio shows
   a hand-out worker's numbers; `docs/MODELS-catalog.md` says when a stale list is refreshed.
@@ -1329,6 +1331,9 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   made yet.
 - **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
   a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
+  Correction (2026-12-24, in 3.6.0.41): until 3.6.0.41 Studio showed a worker's turns only in its Agent panel, as
+  calls, and its tokens nowhere: in real runs on 3.6.0.40 Session's Timeline and Cost drew neither, while
+  `halo_job` and `halo_job_result` gave the same final counts.
 - **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was
   left out and the reason, and what would qualify.
 - The shipped `code` workflow no longer says it works "in its own copy": no run makes a copy.

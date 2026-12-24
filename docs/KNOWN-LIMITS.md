@@ -254,8 +254,8 @@ yourself.
   while its job ran, and it drew the job stopped after Studio's Stop. Before this fix the worker's row stayed at
   "starting, 0 turns".
 - **A hand-out's turns and tokens, one meaning per number**: in real runs on 3.6.0.40 `halo_job` and
-  `halo_job_result` gave the same final counts, and Studio drew none of them. Studio's lines for them (Session's
-  Timeline and Cost, new in 3.6.0.41) are tested on stand-ins; no real run on this release shows them.
+  `halo_job_result` gave the same final counts, and Session's Timeline and Cost drew none of them. Studio's lines
+  for them there (new in 3.6.0.41) are tested on stand-ins; no real run on this release shows them.
 - **Agents -> 4 · Live's boxes draw no numbers for a hand-out's worker**, and the Agent panel calls a worker's turns
   "calls". Session's Timeline draws live agents only: after a worker ends, its numbers are in Session's Cost.
 - **`halo models` in the terminal does not show the window sweep's result**; `halo_models` does (`best_window`,
