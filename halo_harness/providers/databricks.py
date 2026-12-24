@@ -652,6 +652,20 @@ def models_json_age_seconds(state_dir) -> Optional[float]:
         return None
 
 
+def openrouter_catalog_is_stale(state_dir, max_age_hours: Optional[float] = None) -> bool:
+    """models.json missing, or older than `max_age_hours` (default `databricks.catalog_max_age_hours`, 24; 0 or less:
+    always) -- the one rule `refresh_openrouter_catalog_if_stale` refreshes by; 3.6.0.41: a run's auto picks ask it
+    first (crew/run_catalog.py). A just-written file's age is clamped at 0 (on Windows its mtime can land a hair after
+    time.time())."""
+    if max_age_hours is None:
+        from halo_harness.theme import get_config_value
+        max_age_hours = get_config_value("databricks.catalog_max_age_hours", default=24)
+    age = models_json_age_seconds(state_dir)
+    if float(max_age_hours) <= 0 or age is None:
+        return True
+    return max(0.0, float(age)) >= float(max_age_hours) * 3600
+
+
 def refresh_openrouter_catalog_if_stale(state_dir, *, max_age_hours: Optional[float] = None,
                                          force: bool = False, env: Optional[dict] = None) -> Optional[bool]:
     """H15 part 2 addendum: the OpenRouter mirror of
@@ -675,14 +689,8 @@ def refresh_openrouter_catalog_if_stale(state_dir, *, max_age_hours: Optional[fl
     never share one another's backoff."""
     key = str(state_dir)
     try:
-        if max_age_hours is None:
-            from halo_harness.theme import get_config_value
-            max_age_hours = get_config_value("databricks.catalog_max_age_hours", default=24)
-        age = models_json_age_seconds(state_dir)
-        always = float(max_age_hours) <= 0
-        if age is not None:
-            age = max(0.0, float(age))
-        if not force and not always and age is not None and age < float(max_age_hours) * 3600:
+        stale = openrouter_catalog_is_stale(state_dir, max_age_hours)  # (always read: a bad knob is a failure, as before)
+        if not force and not stale:
             return None
         # M1: see refresh_dbx_catalog_if_stale's own comment -- None (never
         # recorded) must never read as "a failure just happened at t=0".

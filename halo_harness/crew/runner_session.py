@@ -200,7 +200,8 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     each agent a child. (Result, the receipt's text). `emit` hears the runner's events (R4: a map box's `map_step`);
     `crew` = (map control, the caller's box) tags each step's child (3.6.0.2 R13), None on no map. 3.6.0.32 R:
     `consent` (crew/run_consent.Consent, from `halo workflows run --allow-commands` or Studio's Run it only) ends with
-    this call; `first(line)` hears the one line of who has consent and whose asks will be refused, before step 1.
+    this call; `first(line)` hears the one line of who has consent and whose asks will be refused, before step 1
+    (3.6.0.41: and crew/run_catalog.py's one line when a stale OpenRouter list could not be refreshed in time).
     P11: `hold` the step a person is asked about first (0: none), `ask` how (SessionBackend's `ask`)."""
     from halo_harness.crew import run_truth, runner, store
     from halo_harness.workflows import receipts
@@ -219,6 +220,10 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
         said_first = consent_line(runtime, wf, resolve, consent)
         if said_first and first is not None:
             first(said_first)
+        # 3.6.0.41 (crew/run_catalog.py): before the run's auto picks, a stale OpenRouter list is fetched again and the
+        # index the picks read rebuilt from it (a bounded wait; when it cannot be done in time, one line says so)
+        from halo_harness.crew.run_catalog import before_picks
+        before_picks(session, wf, resolve, first)
         res = runner.run(wf, request, resolve=resolve, backend=backend, files=files, emit=emit, hold=hold)
     finally:
         if consent is not None:

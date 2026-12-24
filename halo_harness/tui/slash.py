@@ -232,7 +232,12 @@ def catalog_auto_refresh_worker(app) -> None:
     next staleness check inside that window returns `None` (skipped, not
     re-attempted), so this function is never asked to report the SAME
     failure twice in a row by its own callers (launch, then every `/model`
-    open) without a real retry happening in between."""
+    open) without a real retry happening in between.
+
+    Halo 3.6.0.41: the provider-by-provider loop itself is
+    `providers/catalog_refresh.refresh_stale_catalogs` (unchanged, moved
+    there), so Studio's start refreshes stale catalogs through the very
+    same function and age rules; this worker keeps the two notifications."""
     from halo_harness.config.paths import background_net_disabled
     if background_net_disabled():
         return  # 1.0.1 part 2 fixpass finding 10: test seam, never touch the network
@@ -245,76 +250,8 @@ def catalog_auto_refresh_worker(app) -> None:
     # to bare `os.environ`/the settings chain re-derivation, unchanged.
     settings = getattr(app.controller, "settings", None)
     env = settings.effective_env if settings is not None else None
-    from halo_harness.closing import leaving
-    from halo_harness.providers.enablement import is_enabled_with_env
-
-    def asks(name: str) -> bool:  # 3.6.0.17 Z2-3: a Halo on its way out asks no further provider
-        return not leaving() and is_enabled_with_env(name, env)
-    notes = []
-    failures = []
-    if asks("openrouter"):
-        from halo_harness.providers.databricks import load_models_json, refresh_openrouter_catalog_if_stale
-        result = refresh_openrouter_catalog_if_stale(state_dir, env=env)
-        if result:
-            notes.append(f"OpenRouter ({len(load_models_json(state_dir))} models)")
-        elif result is False:
-            failures.append("OpenRouter")
-    if asks("anthropic"):
-        from halo_harness.providers.anthropic_catalog import load_ant_models_json, refresh_anthropic_catalog_if_stale
-        result = refresh_anthropic_catalog_if_stale(state_dir, env=env)
-        if result:
-            notes.append(f"Anthropic ({len(load_ant_models_json(state_dir))} models)")
-        elif result is False:
-            failures.append("Anthropic")
-    if asks("databricks"):
-        from halo_harness.providers.databricks import format_dbx_diff, refresh_dbx_catalog_if_stale
-        result = refresh_dbx_catalog_if_stale(state_dir, env=env)
-        if result is not None:
-            ok, diff, _note = result
-            if ok:
-                summary = format_dbx_diff(diff)
-                if summary != "no changes":
-                    notes.append(f"Databricks ({summary})")
-            else:
-                failures.append("Databricks")
-    if asks("huggingface"):
-        # Halo 2.0.3 round 4: same shape as the OpenRouter branch above --
-        # `refresh_huggingface_catalog_if_stale` only ever fetches the
-        # router's catalog when HF_TOKEN resolves (an endpoint-only setup
-        # has nothing to refresh here, by design); still background-thread-
-        # only/staleness-gated, so an enabled-but-fresh-cache box costs
-        # nothing extra on every `/model` open.
-        from halo_harness.providers.huggingface_catalog import load_hf_models_json, refresh_huggingface_catalog_if_stale
-        result = refresh_huggingface_catalog_if_stale(state_dir, env=env)
-        if result:
-            notes.append(f"Hugging Face ({len(load_hf_models_json(state_dir))} models)")
-        elif result is False:
-            failures.append("Hugging Face")
-    if asks("openai"):
-        # Pass-B finding 16 (major): `refresh_openai_catalog_if_stale` had
-        # no caller at all -- a key from the shell/env file (never run
-        # through the init wizard's own OpenAI tab, the only other writer
-        # of `openai-models.json`) never got a picker group, and an
-        # init-written cache was never refreshed again despite docs/
-        # MODELS.md's "cached ... with the same TTL knob". Same shape as
-        # the Hugging Face branch just above.
-        from halo_harness.providers.openai_catalog import load_oai_models_json, refresh_openai_catalog_if_stale
-        result = refresh_openai_catalog_if_stale(state_dir, env=env)
-        if result:
-            notes.append(f"OpenAI ({len(load_oai_models_json(state_dir))} models)")
-        elif result is False:
-            failures.append("OpenAI")
-    if asks("experiential"):
-        # Halo 2.0.4 round 2: same hooks round 5i part 1 wired for OpenAI
-        # just above, for the Experiential Labs gateway.
-        from halo_harness.providers.experiential_catalog import (
-            load_xp_models_json, refresh_experiential_catalog_if_stale,
-        )
-        result = refresh_experiential_catalog_if_stale(state_dir, env=env)
-        if result:
-            notes.append(f"Experiential Labs ({len(load_xp_models_json(state_dir))} models)")
-        elif result is False:
-            failures.append("Experiential Labs")
+    from halo_harness.providers.catalog_refresh import refresh_stale_catalogs
+    notes, failures = refresh_stale_catalogs(state_dir, env)
     if notes:
         app.call_from_thread(app.notify, f"Catalog refreshed: {'; '.join(notes)}", title="/model")
     if failures:
