@@ -45,9 +45,9 @@ export function GuestCost({ ss, hid, none }: { ss: SessionRow; hid: string; none
     <div className="sco sco-guest" data-testid="session-cost-guest-detail" data-session={ss.session_id}>
       {none}
       <section className="sco-agents" data-testid="session-cost-workers">
-        <div className="rail-label mono sco-agents-head" title="Halo runs these for this session: their numbers are Halo's own">
+        {/* its parts name themselves ("2 turns · 2,593 in · ..."): no column legend */}
+        <div className="rail-label mono sco-agents-head" title="Halo runs these for this session: their turns, tokens and cost are Halo's own count">
           <span>HAND-OUTS HALO RUNS</span>
-          <span className="muted">turns · tokens in · out · cost</span>
         </div>
         {workers.map((a) => <WorkerLine key={a.agent_id} ss={ss} a={a} k={keyOf(hid, ss.session_id, a.agent_id)} />)}
       </section>
