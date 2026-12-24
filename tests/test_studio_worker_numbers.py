@@ -6,7 +6,7 @@ in headless Chrome over a guest bridge and its hand-out job, is tests/test_studi
 1. a worker's numbers are halo_job's, exact with en-US grouping ("2 turns · 2,593 in · 136 out", never tok()'s "2.6k"),
    "1 turn" alone; any other Halo agent's count is its model calls ("calls"); only what the row carries is said;
 2. nothing for a row whose numbers Halo does not count: an agent of a Claude Code session that is not a worker (its 0
-   is the row's start value), a Bash job, a row with no number;
+   is the row's start value), a Bash job, a workflow square's node, a row with no number;
 3. the Timeline draws them on a line under the lane's bars (the lane grows by that line, never over the bars); Cost
    gives each worker of a guest session its own line (its numbers, its cost words) under the "not known" sentence, read
    from the session's rows (an ended worker's too).
@@ -44,7 +44,7 @@ console.log(JSON.stringify({
   halo: [m.numsLine(m.numsOf(t, { kind: "subagent", turns: 3, tokens_in: 12000, tokens_out: 900 })), m.numsLine(m.numsOf(t, { turns: 1 })),
          m.numsLine(m.numsOf(t, { tokens_in: 5, tokens_out: 0 }))],
   none: [m.numsOf(g, { kind: null, turns: 0 }), m.numsOf(g, { kind: "subagent", turns: 0, tokens_in: 5 }), m.numsOf(t, { kind: "job", turns: 0 }),
-         m.numsOf(t, { kind: "subagent" }), m.numsOf(t, null), m.numsLine(null)],
+         m.numsOf(t, { kind: "square", turns: 0 }), m.numsOf(t, { kind: "subagent" }), m.numsOf(t, null), m.numsLine(null)],
 }));
 """
 
@@ -66,8 +66,8 @@ def test_a_workers_numbers_are_halo_jobs_exact_and_nothing_halo_does_not_count_i
               and got["big"] == "12 turns · 1,234,567 in · 45,678 out")
     ctx.check(f"any other Halo agent's count is its model calls (Cost's word), got {got['halo']}",
               got["halo"] == ["3 calls · 12,000 in · 900 out", "1 call", "5 in · 0 out"])
-    ctx.check(f"nothing for a Claude Code session's own agents, a Bash job, a row with no number; got {got['none']}",
-              got["none"] == [None, None, None, None, None, ""])
+    ctx.check(f"nothing for a Claude Code session's own agents, a Bash job, a square's node, a row with no number; got {got['none']}",
+              got["none"] == [None, None, None, None, None, None, ""])
 
 
 @test

@@ -4,7 +4,8 @@
 // its tokens in and out, one meaning each (its row takes them from the same counts: guest/hand_out.py Job.counts;
 // docs/GUEST.md "The numbers"). Every other agent's count is its model calls ("calls", as its Cost line says it). Only
 // what the row carries is said, and nothing for a row whose numbers Halo does not count: an agent of a Claude Code (or
-// another MCP client's) session that is not a worker, or a Bash job (their 0 is the row's start value, not a count).
+// another MCP client's) session that is not a worker, a Bash job or a workflow square's node (workflows/receipts.py
+// node: a run, not a model; their 0 is the row's start value, not a count).
 // Pure: node runs it in the tests (tests/test_studio_worker_numbers.py).
 import { isGuest } from "../session/promptWords";
 import { isWorker } from "./watchOnly";
@@ -15,13 +16,14 @@ type Sess = { kind?: string | null } | null | undefined;
 export type Nums = { turns: string; tin: string; tout: string };
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const UNCOUNTED = ["job", "square"]; // a Bash job's row, a workflow square's node: no model call of their own
 
 /** 2593 -> "2,593": the whole number grouped by threes (en-US), never cut to k or M. */
 export const exact = (v: number): string => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 /** The numbers the row carries ("2 turns", "2,593 in", "136 out"); null when it carries none or Halo does not count them. */
 export function numsOf(s: Sess, a: Row | null | undefined): Nums | null {
-  if (!a || (isGuest(s) && !isWorker(a)) || String(a.kind || "") === "job") return null;
+  if (!a || (isGuest(s) && !isWorker(a)) || UNCOUNTED.includes(String(a.kind || ""))) return null;
   const t = num(a.turns), i = num(a.tokens_in), o = num(a.tokens_out);
   if (t == null && i == null && o == null) return null;
   const unit = isWorker(a) ? "turn" : "call";

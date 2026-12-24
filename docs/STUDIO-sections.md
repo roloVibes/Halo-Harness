@@ -72,11 +72,11 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    says where it is cut, and the session's transcript has it all. **Timeline** (off until you turn it on; this browser
    keeps the choice) draws Activity's timeline strip for this session under the head, one lane per live agent over 5,
    15 or 60 minutes (a lane click shows only that agent); a line under a lane's bars says its agent's own numbers,
-   exact (`3 calls · 12,000 in · 900 out`; a hand-out worker's `2 turns · 2,593 in · 136 out`; none for a Bash job or
-   a Claude Code session's own agents; 3.6.0.41, tested on stand-ins). Follow is on from the start: scroll up (or type
-   a steer) and the view holds, **N new rows · follow** or a scroll back to the newest row brings you back. Click a tag
-   and the column shows only that agent; the tag again, its chip's x (or `Esc`) shows everyone. A row's **steer ▸** (or
-   `s` on a row) opens the Steer box at the foot, with Pause and Stop.
+   exact (`3 calls · 12,000 in · 900 out`; a hand-out worker's `2 turns · 2,593 in · 136 out`; none for a Bash job, a
+   workflow square or a Claude Code session's own agents; 3.6.0.41, tested on stand-ins). Follow is on from the start:
+   scroll up (or type a steer) and the view holds, **N new rows · follow** or a scroll back to the newest row brings
+   you back. Click a tag and the column shows only that agent; the tag again, its chip's x (or `Esc`) shows everyone. A
+   row's **steer ▸** (or `s` on a row) opens the Steer box at the foot, with Pause and Stop.
    A full path in a row (its text, its inline code, a tool's target or
    result) is underlined: click it and the file manager opens the folder
    that holds it, the file selected where the system can; the file is
