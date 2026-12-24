@@ -9,6 +9,11 @@ home and an in-process guest bridge fed hook lines (no Claude Code, no model). t
                                                  model, its cost, Pause off, Stop on: a press stops that job); the
                                                  Explore sub-agent's Stop stays off (watch only);
                                                  then the bridge ends: its row leaves the list
+    python -m tests.helpers.studio_guest numbers 3.6.0.41 (the gate on v3.6.0.40, 1c and 9b): the hand-out worker's
+                                                 turns and tokens on its lane in the Live column's Timeline and on its
+                                                 own line in Cost, at two readings while it runs; after its end its
+                                                 lane goes and its Cost line keeps its final numbers; beside halo_job's
+                                                 and halo_job_result's numbers of the same job
 
 The last stdout line is a JSON object of what it saw (exit 2: no Chrome). Nothing is started but the in-process
 Studio and bridge, both ended here."""
@@ -138,6 +143,79 @@ def worker(c, server, bridge) -> dict:
     return out
 
 
+LANE_OF = "document.querySelector('[data-testid=\"session-live-timeline\"] [data-testid=\"fleet-lane\"][data-key$=\"|{aid}\"]')"
+LINE_OF = "document.querySelector('[data-testid=\"session-cost-worker\"][data-key$=\"|{aid}\"]')"
+# where the lane's numbers sit: under its bars' band (the lane's top 28 px: the bars end 20 px down), inside its lane,
+# over no bar or tick, at 12 px or more
+LANE_GEOMETRY = """(() => { const lane = %s; const t = lane && lane.querySelector('[data-testid="fleet-lane-nums"]');
+  if (!t) return JSON.stringify(null);
+  const b = t.getBoundingClientRect(), hit = lane.querySelector('.ftl-hit').getBoundingClientRect();
+  const bars = [...lane.querySelectorAll('.ftl-seg, .ftl-tick')].map((s) => s.getBoundingClientRect()).filter((s) => s.width || s.height);
+  return JSON.stringify({size: parseFloat(getComputedStyle(t).fontSize), under: b.top >= hit.top + 20 - 0.5,
+    inside: b.top >= hit.top && b.bottom <= hit.bottom + 0.5 && b.left >= hit.left && b.right <= hit.right + 0.5,
+    over: bars.some((s) => s.bottom > b.top + 0.5 && s.top < b.bottom - 0.5 && s.right >= b.left && s.left <= b.right)}); })()"""
+
+
+def _said(brief: dict) -> str:
+    """halo_job's numbers (Job.brief) in the words Studio draws them: "2 turns · 2,593 in · 136 out"."""
+    n = brief["turns"]
+    return f"{n} turn{'' if n == 1 else 's'} · {brief['tokens']['in']:,} in · {brief['tokens']['out']:,} out"
+
+
+def _until(c, expr: str, want, timeout: float = 20):
+    """`expr`'s value once it equals `want`; else, after `timeout`, what it is then (the check names the difference)."""
+    try:
+        c.wait(f"({expr}) === {json.dumps(want)}", timeout)
+    except TimeoutError:
+        pass
+    return c.js(expr)
+
+
+def numbers(c, server, bridge) -> dict:
+    from halo_harness.studio.server import url_for
+    import time
+    jobs = bridge.handle.hand_outs
+    job = next(iter(jobs.jobs.values()))
+    lane, line = LANE_OF.format(aid=job.aid), LINE_OF.format(aid=job.aid)
+    lane_words = f"{lane}?.querySelector('[data-testid=\"fleet-lane-nums\"]')?.textContent ?? null"
+    line_words = f"{line}?.querySelector('[data-testid=\"session-cost-worker-nums\"]')?.textContent ?? null"
+    line_state = f"{line}?.querySelector('[data-testid=\"session-cost-worker-state\"]')?.textContent ?? null"
+    c.call("Emulation.setDeviceMetricsOverride", width=1500, height=900, deviceScaleFactor=1, mobile=False)
+    c.go(url_for(server, "session").replace("#t=", f"&tour=off&mode=session&session={bridge.act.session_id}&open=session-cost#t="))
+    toggle = f"{Q}('[data-testid=\"session-live-timeline-toggle\"]')"
+    c.wait(f"!!{toggle} && !!{Q}('[data-testid=\"session-cost-guest\"]')", 40)
+    if c.js(f"{toggle}.getAttribute('aria-pressed')") != "true":  # the head's Timeline: off until turned on
+        c.click_on(toggle)
+    c.wait(f"!!{lane}", 20)
+    out: dict = {"readings": []}
+    for turns, t_in, t_out in ((1, 1204, 37), (2, 2410, 118)):  # two readings of the worker's own socket while it runs
+        job.live.update(current="Read", turns=turns, tokens_in=t_in, tokens_out=t_out)
+        jobs.tick(job)
+        said = _said(job.brief())
+        out["readings"].append({"halo_job": said, "lane": _until(c, lane_words, said), "cost": _until(c, line_words, f"{said} · {job.packet()['cost']}"),
+                                "state": c.js(line_state), "geometry": json.loads(c.js(LANE_GEOMETRY % lane) or "null")})
+    # the guest's own agents (Claude Code's main and its sub-agent): lanes with no numbers (Halo does not count theirs)
+    out["guest_lanes"] = c.js(f"[...document.querySelectorAll('[data-testid=\"session-live-timeline\"] [data-testid=\"fleet-lane\"]')]"
+                              f".filter((l) => !l.dataset.key.endsWith('|{job.aid}')).map((l) => [l.dataset.key.split('|')[2], !!l.querySelector('[data-testid=\"fleet-lane-nums\"]')])")
+    # its end: the end record's final counts (its closing call's tokens included), the row first (HandOuts.row_ended)
+    job.result = {"model_calls": 2, "usage": {"input_tokens": 2593, "output_tokens": 136}, "total_cost_usd": 0.0, "result": "two functions"}
+    jobs.row_ended(job, "done")
+    job.state, job.settled = "done", True
+    final = {"halo_job": _said(job.brief()), "halo_job_result": _said(job.packet()), "cost_words": job.packet()["cost"]}
+    final["lane_gone"] = _until(c, f"!{lane}", True)
+    final["cost"] = _until(c, line_words, f"{final['halo_job']} · {final['cost_words']}")
+    final["state"] = _until(c, line_state, "done")
+    time.sleep(3)  # it stays
+    final["cost_later"] = c.js(line_words)
+    final["lines"] = c.js("document.querySelectorAll('[data-testid=\"session-cost-worker\"]').length")
+    final["not_known"] = c.js(f"{Q}('[data-testid=\"session-cost-guest\"]')?.textContent || ''")
+    # each part of the line whole: nothing cut (the line wraps between parts, the name wraps)
+    final["cut"] = c.js(f"[...{line}.querySelectorAll('.sco-worker-name, .sco-worker-nums, .sco-worker-nums > *')]"
+                        ".filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className || e.dataset.testid)")
+    out["final"] = final
+    return out
+
+
 def ends(c, server, bridge) -> dict:
     bridge.close()
     from tests.helpers.session_rig import wait_for
@@ -185,7 +263,10 @@ class GuestDriver(Driver):
             server = start_server(port=0, cwd=proj, state_dir=home / ".halo")
             threading.Thread(target=server.serve_forever, daemon=True, name="guest-studio").start()
             args = (c, server, bridge)
-            yield ((look, args), (worker, args), (ends, args))
+            if self.argv[:1] == ["numbers"]:  # 3.6.0.41: the worker's numbers in Session (tests/test_studio_session.py)
+                yield ((numbers, args),)
+            else:
+                yield ((look, args), (worker, args), (ends, args))
         finally:
             if bridge is not None:
                 bridge.close()

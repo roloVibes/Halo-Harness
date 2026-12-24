@@ -190,6 +190,41 @@ def test_a_claude_code_session_is_drawn_as_a_session_watch_only(ctx: Ctx):
     ctx.check("its end: the row and the spool gone", got.get("row_gone") == "gone" and got.get("spool_gone") is True)
 
 
+@test
+def test_a_hand_out_workers_numbers_show_in_session_while_it_runs_and_stay_after_its_end(ctx: Ctx):
+    """3.6.0.41 (the gate on v3.6.0.40, conditions 1c and 9b; tests/helpers/studio_guest.py `numbers`): while a hand-out
+    worker runs, its lane in the Live column's Timeline says its turns and tokens and its own line in Cost says them with
+    its cost words, both moving with each reading, word for word halo_job's (exact, en-US grouping); the numbers sit
+    under the lane's bars, never over them. After its end its lane is gone and its Cost line stays with the final
+    numbers, halo_job's and halo_job_result's; Claude Code's own agents draw no numbers and the "not known" sentence
+    stays."""
+    from tests.helpers.driver_got import got as driver_got
+    got = driver_got(ctx, "tests.helpers.studio_guest", why="a hand-out worker's numbers in Session need headless Chrome",
+                     cache=_RUNS, key="numbers", args=("numbers",), timeout=300)
+    runs = got.get("readings") or []
+    ctx.check(f"halo_job's numbers at the two readings: {[r.get('halo_job') for r in runs]}",
+              [r.get("halo_job") for r in runs] == ["1 turn · 1,204 in · 37 out", "2 turns · 2,410 in · 118 out"])
+    for r in runs:
+        ctx.check(f"while it runs, its lane says halo_job's numbers exactly: {r.get('lane')!r} vs {r.get('halo_job')!r}",
+                  bool(r.get("halo_job")) and r.get("lane") == r.get("halo_job"))
+        ctx.check(f"while it runs, its Cost line says them and its cost words: {r.get('cost')!r} ({r.get('state')!r})",
+                  r.get("cost") == f"{r.get('halo_job')} · free (local)" and r.get("state") == "running")
+        g = r.get("geometry") or {}
+        ctx.check(f"the lane's numbers sit under its bars, inside its lane, over no bar, at 12 px or more: {g}",
+                  g.get("under") is True and g.get("inside") is True and g.get("over") is False and g.get("size", 0) >= 12)
+    lanes = got.get("guest_lanes") or []
+    ctx.check(f"Claude Code's own agents' lanes draw no numbers: {lanes}", lanes and not any(has for _, has in lanes))
+    f = got.get("final") or {}
+    ctx.check(f"the final numbers, halo_job's and halo_job_result's alike: {f.get('halo_job')!r} {f.get('halo_job_result')!r}",
+              f.get("halo_job") == f.get("halo_job_result") == "2 turns · 2,593 in · 136 out" and f.get("cost_words") == "free (local)")
+    ctx.check(f"after its end its lane is gone: {f.get('lane_gone')}", f.get("lane_gone") is True)
+    ctx.check(f"its Cost line keeps the final numbers and says done: {f.get('cost')!r} {f.get('state')!r}, 3 s later {f.get('cost_later')!r}",
+              f.get("cost") == f.get("cost_later") == "2 turns · 2,593 in · 136 out · free (local)" and f.get("state") == "done")
+    ctx.check(f"one line, the worker's; the 'not known' sentence stays for Claude Code's own: {f.get('lines')} {f.get('not_known')!r}",
+              f.get("lines") == 1 and "not known" in str(f.get("not_known")) and "Claude Code keeps its own count" in str(f.get("not_known")))
+    ctx.check(f"nothing on the line is cut: {f.get('cut')}", f.get("cut") == [])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

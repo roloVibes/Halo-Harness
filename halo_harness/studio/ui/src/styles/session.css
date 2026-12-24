@@ -57,11 +57,21 @@
 .sco-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sco-row .mono { font-size: 12px; font-variant-numeric: tabular-nums; }
 .sco-row-usd, .sco-row-pct { text-align: right; }
-.sco-row[data-state="running"] .sco-row-state { color: var(--accent); }
+.sco-row[data-state="running"] .sco-row-state, .sco-worker[data-state="running"] .sco-row-state { color: var(--accent); }
 .sco-row[data-state="waiting"] .sco-row-state, .sco-row[data-state="paused"] .sco-row-state { color: var(--warn); }
-.sco-row[data-state="done"] .sco-row-state { color: var(--ok); }
-.sco-row[data-state="failed"] .sco-row-state { color: var(--bad); }
+.sco-row[data-state="done"] .sco-row-state, .sco-worker[data-state="done"] .sco-row-state { color: var(--ok); }
+.sco-row[data-state="failed"] .sco-row-state, .sco-worker[data-state="failed"] .sco-row-state { color: var(--bad); }
 @container (max-width: 360px) { .sco-row { grid-template-columns: 8px minmax(0, 1fr) auto 56px; } .sco-row-tok, .sco-row-calls, .sco-row-pct { display: none; } }
+/* 3.6.0.41: a guest's Cost: the "not known" sentence over one line per hand-out worker (CostWorkers.tsx); the name
+   and the numbers wrap rather than cut, each number whole */
+.sco-guest > .empty { height: auto; padding: 12px 8px 4px; }
+.sco-worker { display: grid; gap: 2px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.sco-worker-head { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.sco-worker-head .sco-row-state { font-size: 12px; }
+.sco-worker-name { overflow-wrap: anywhere; }
+.sco-worker-nums { padding-left: 16px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sco-worker-nums > * { white-space: nowrap; }
+.sco-worker-nums > b { color: var(--accent); font-weight: 600; }
 
 /* -- "Watch in Session" (Roles' Live tab header, Orchestra's run line) -------------------- */
 .watch-session { color: var(--accent); white-space: nowrap; }

@@ -20,6 +20,9 @@
 .ftl-lane:hover .ftl-hit, .ftl-lane[data-selected] .ftl-hit { fill: var(--accent-soft); }
 .ftl-name { font: 600 12px var(--sans); fill: var(--text); }
 .ftl-lane[data-selected] .ftl-name { fill: var(--accent); }
+/* 3.6.0.41: the lane's numbers, on their own line under its bars (Timeline.tsx NUMS) */
+.ftl-nums { font: 12px var(--mono); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.ftl-lane:hover .ftl-nums, .ftl-lane[data-selected] .ftl-nums { fill: var(--text); }
 .ftl-seg { fill: var(--faint); opacity: .85; }
 .ftl-seg[data-state="running"] { fill: var(--accent); filter: drop-shadow(0 0 3px var(--accent)); }
 .ftl-seg[data-state="waiting"], .ftl-seg[data-state="paused"] { fill: var(--warn); }

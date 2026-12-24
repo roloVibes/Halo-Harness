@@ -20,6 +20,7 @@
 // 3.6.0.11: the watched session ended while another runs: "The session you watched ended; <folder> is running." with
 // Change session, in place of "No session here yet" (ChangeSession.tsx useWatched).
 // 3.6.0.32 M: the Model row (CostModel.tsx): the model now and THE picker; resting on a row says what a switch changes.
+// 3.6.0.41: a guest session (watch only) keeps its "not known" sentence and adds a line per hand-out worker (CostWorkers.tsx).
 import { useEffect } from "react";
 import type { MotionState } from "../../lib/motion";
 import { Empty } from "../../lib/ui";
@@ -40,6 +41,7 @@ import { CompositionBar } from "./CostComposition"; // 3.3.5.0 R4: what the last
 import { LoadingTax } from "./LoadingTax"; // 3.3.7.0 R3 (G5): the loads and their seconds, beside the dollars
 import { shortModel } from "../../lib/modelName";
 import { CostModel } from "./CostModel";
+import { GuestCost } from "./CostWorkers"; // 3.6.0.41: a guest's hand-out workers, one line each
 
 /** 45s, 12m 03s, 2h 05m since a unix time in seconds. */
 function since(ts: number | null | undefined, now: number): string {
@@ -89,8 +91,9 @@ export function CostDetail() {
     return <Empty title={w.ended} testid="session-cost-ended"
                   action={<div className="sco-change"><ChangeSession rows={w.rows} pick={w.pick} testid="session-cost-change" /></div>} />;
   if (!ss) return <Empty title="No session here yet" body="Start one in a terminal (halo): what it spends, its tokens and its turns show here as it works." testid="session-cost-empty" />;
-  if (isGuest(ss)) // 3.6.0.25 G: the client keeps its own count; Halo does not read it (3.6.0.32 C: named by guestCost)
-    return <Empty title={`Cost and tokens: ${NOT_KNOWN}`} body={guestCost(ss).body} testid="session-cost-guest" />;
+  if (isGuest(ss)) // 3.6.0.25 G: the client keeps its own count; Halo does not read it (3.6.0.32 C: named by guestCost);
+    // 3.6.0.41: each hand-out worker Halo runs for it has its own line under that sentence, kept after it ends (CostWorkers.tsx)
+    return <GuestCost ss={ss} hid={hid} none={<Empty title={`Cost and tokens: ${NOT_KNOWN}`} body={guestCost(ss).body} testid="session-cost-guest" />} />;
   const usd = Number(ss.cost_usd) || 0;
   const own = ownCosts(ss);
   const partial = partialTitle(ss);
