@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.41] - unreleased
+## [3.6.0.41] - 2026-12-24
 
 Four faults that real runs on 3.6.0.40 found are put right. Studio's Session view now shows a hand-out worker's
 turns and tokens, while it runs and after it ends. `halo_models` names the window sweep's result. A workflow run
