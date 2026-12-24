@@ -339,9 +339,12 @@ def best_window(state_dir, host, name: str, digest, versions: Optional[dict] = N
     why = " ".join(str(rec.get("why") or "").split()) or "no pick yet: the sweep did not reach its end"
     if len(why) > SWEEP_WHY_CHARS:
         why = why[:SWEEP_WHY_CHARS - 3].rstrip() + "..."
-    return {"window": pick if isinstance(pick, int) and not isinstance(pick, bool) else "no pick",
-            "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
-            if isinstance(at, (int, float)) and not isinstance(at, bool) else "not known",
+    try:  # never time.localtime(None): that is now
+        when = (time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+                if isinstance(at, (int, float)) and not isinstance(at, bool) else "not known")
+    except (ValueError, OverflowError, OSError):
+        when = "not known"
+    return {"window": pick if isinstance(pick, int) and not isinstance(pick, bool) else "no pick", "at": when,
             "why": why, "source": SWEEP_SOURCE}
 
 
