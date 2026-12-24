@@ -1630,6 +1630,70 @@ def test_halo_models_says_what_is_loaded_and_a_hand_out_never_loads_over_another
 
 
 @test
+def test_halo_models_names_the_window_sweeps_result_of_this_build_and_server_only(ctx: Ctx):
+    """3.6.0.41 (the gate on 3.6.0.40, condition 3b): a row names the window sweep's result for its host and model,
+    `best_window` {window: the pick, at, why, source: "the window sweep"}, when the fit store keeps one under the
+    model list's digest and this server; "not known" when none is kept (no version read then); a sweep of another
+    build or another server says so and never gives its window; a sweep with no pick says so, its reason cut short.
+    verified_window stays the fit evidence's (a sweep record does not feed it)."""
+    import time
+    from halo_harness.guest import hand_out as H
+    from halo_harness.providers import local_sweep as S
+    from halo_harness.providers.ollama import reset_ollama_version_cache, resolve_ollama_host
+    from halo_harness.providers.ollama_hw import load_server
+    reset_ollama_version_cache()
+    with _Home() as home:
+        mock = _answering()
+        try:
+            state = home.path / ".halo"
+            _write_config(home.path, ollama={"hosts": [{"name": "mine", "url": mock.base_url, "default": True}]})
+            host = resolve_ollama_host("mine")
+
+            def rows() -> dict:
+                return {r["ref"]: r for r in H.models(state)["models"]}
+
+            def versions() -> int:
+                return sum(1 for r in mock.requests if r.get("path") == "/api/version")
+            got = rows()
+            ctx.check(f"no sweep kept: not known on each row, verified_window as before: {got}",
+                      sorted(got) == ["ol:gpt-oss:20b@mine", "ol:qwen3:30b@mine"]
+                      and all(r["best_window"] == "not known" and r["verified_window"] == "not known"
+                              for r in got.values()))
+            ctx.check(f"and the server's version was not read ({versions()} reads)", versions() == 0)
+            server = load_server(host, mock.version_response["version"])
+            why = "81,920: the next step left 234 MiB free on the card (under 300)"
+            rec = {"host_url": host.url, "host": "mine", "model": "qwen3:30b", "digest": "sha256:deadbeef1",
+                   "server": server, "trained": 40960, "start": 81920, "pick": 81920, "why": why, "done": True,
+                   "windows": [{"window": 81920, "state": S.ON, "free_mib": 454},
+                               {"window": 98304, "state": S.ON, "free_mib": 234}]}
+            S.save(state, rec)
+            got = rows()
+            want = {"window": 81920, "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(rec["at"])), "why": why,
+                    "source": "the window sweep"}
+            ctx.check(f"a sweep of this build and server: its pick, when and why, on its row: "
+                      f"{got['ol:qwen3:30b@mine']['best_window']}",
+                      got["ol:qwen3:30b@mine"]["best_window"] == want)
+            ctx.check(f"the other model's row: not known; verified_window unchanged: {got['ol:gpt-oss:20b@mine']}",
+                      got["ol:gpt-oss:20b@mine"]["best_window"] == "not known"
+                      and got["ol:qwen3:30b@mine"]["verified_window"] == "not known")
+            ctx.check(f"the server's version was read at most once ({versions()} reads)", versions() <= 1)
+            for change, said in (({"digest": "sha256:another"}, H.SWEEP_OTHER_BUILD),
+                                 ({"server": {**server, "version": "0.0.1-another"}}, H.SWEEP_OTHER_SERVER)):
+                S.save(state, {**rec, **change})
+                row = rows()["ol:qwen3:30b@mine"]
+                ctx.check(f"a sweep kept under {change}: it says so and gives no window: {row['best_window']!r}",
+                          row["best_window"] == said and "81920" not in json.dumps(row) and "81,920" not in json.dumps(row))
+            S.save(state, {**rec, "pick": None, "why": "8,192: it did not load (" + "the server said no " * 20 + ")"})
+            got = rows()["ol:qwen3:30b@mine"]["best_window"]
+            ctx.check(f"a sweep with no pick says so, its reason cut short: {got}",
+                      got["window"] == "no pick" and got["source"] == "the window sweep"
+                      and len(got["why"]) <= H.SWEEP_WHY_CHARS and got["why"].startswith("8,192: it did not load (")
+                      and got["why"].endswith("..."))
+        finally:
+            mock.stop()
+
+
+@test
 def test_a_model_loaded_too_small_beside_another_is_loaded_again_and_the_packet_says_so(ctx: Ctx):
     """3.6.0.27 W after the check (C1, C4): qwen3:30b loaded at 2,048 and gpt-oss:20b at 65,536; a task that 2,048
     does not hold starts (its model is loaded) and its calls carry the cap, so the server loads it again beside the

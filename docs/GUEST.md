@@ -184,7 +184,13 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   measured speed and cold load, tool calling, the tuner's guide line marked as the tuner's) and `loaded_now`: the window
   the server has it loaded at now (`{"window": N}`), `false` when it is not loaded, "not known" when the server's loaded
   list could not be read (one read per host per call); each host's block names everything loaded there (name and
-  window). Neither trained nor verified window is the one a hand-out asks (below). What is not known says so. Native
+  window). `best_window` (3.6.0.41; tested on stand-ins) is the window sweep's result for that model on that host,
+  `{"window": N, "at", "why", "source": "the window sweep"}`: the pick of Studio's "Find the best window" or
+  `halo local bench --sweep`, when and why (`"window": "no pick"` when it found none); "not known" when no sweep is
+  kept, and "not known" with the reason when the sweep kept is of another build of the model or another server, or
+  cannot be matched to this one (it is never shown as this build's). Neither trained, verified nor best window is the
+  one a hand-out asks (below) unless the profile's window was set from it (Studio's "Use in Halo" sets it to the sweep's
+  pick). What is not known says so. Native
   Ollama entries come before entries with `"dialect": "openai"` (in `hosts`, the rows, `left_out`, and so in what a cut
   of the list drops), each kind in its `ollama.hosts` order; `halo_capabilities` lists them in the same order. Your
   sessions' host order is not changed. `"steward": true` marks the row of your Steward's model and its host's block

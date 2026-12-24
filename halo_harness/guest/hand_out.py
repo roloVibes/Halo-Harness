@@ -9,6 +9,7 @@ plugin, its hooks or its session watch is imported here (the watch hands in its 
     on_host(ref, env) -> line         one read of the host's model list before a start ('' = it is there)
     loaded_on(host) -> [{model, window}] | None   3.6.0.27 W: one read of the server's loaded list (None: not known)
     models(state_dir, env) -> rows    what Halo KNOWS of each allowed model (never a guess), <= MAX_ROWS, <= MAX_BYTES
+    best_window(state_dir, host, name, digest) -> a row's best_window   3.6.0.41: the window sweep's result
     frame(goal, acceptance, files, mode) -> the worker's user prompt (the session's system prompt is never touched)
     HandOuts                          the bridge's jobs: start, state, result in parts, stop; its child rows in the tree
 
@@ -289,6 +290,61 @@ def _known(m: dict, key: str):
     return v if v is not None else "not known"
 
 
+# 3.6.0.41: a halo_models row's `best_window`, the window sweep's result (providers/local_sweep.py; its record in the
+# fit store under "sweeps"): never one of another build of the model or of another server
+SWEEP_SOURCE = "the window sweep"
+SWEEP_WHY_CHARS = 160
+SWEEP_OTHER_BUILD = ("not known: the window sweep kept for it was measured on another build of this model (another "
+                     "digest)")
+SWEEP_OTHER_SERVER = ("not known: the window sweep kept for it was measured under another server (another Ollama "
+                      "version or other fit settings)")
+SWEEP_UNTOLD = ("not known: a window sweep is kept for it, but whether it was measured on this build and this server "
+                "cannot be told (a digest or the server's version is not known)")
+
+
+def best_window(state_dir, host, name: str, digest, versions: Optional[dict] = None):
+    """The window sweep's result for `name` on `host`: {window (the sweep's pick, or "no pick"), at (its date and time),
+    why (the sweep's reason, cut short), source} when the sweep kept is of this build (`digest`, from the host's model
+    list) and of this server (its version, read at most once per host per halo_models call (`versions`) and only when
+    a sweep is kept, with the host's fit settings: local_sweep.load's rule); "not known" when none is kept; else the
+    line that says why it is not this build's (never its window)."""
+    from halo_harness.providers import local_sweep as S
+    try:
+        rec = S.load(state_dir, host.url, name, any_build=True)
+    except Exception:
+        rec = None
+    if not isinstance(rec, dict):
+        return "not known"
+    if not digest or not rec.get("digest"):
+        return SWEEP_UNTOLD
+    if rec["digest"] != digest:
+        return SWEEP_OTHER_BUILD
+    versions = {} if versions is None else versions
+    if host.url not in versions:
+        try:
+            from halo_harness.providers.ollama import cached_ollama_version
+            versions[host.url] = cached_ollama_version(host)
+        except Exception:
+            versions[host.url] = None
+    try:
+        from halo_harness.providers.ollama_hw import load_server
+        server = load_server(host, versions[host.url])
+    except Exception:
+        server = None
+    if server is None or not isinstance(rec.get("server"), dict):
+        return SWEEP_UNTOLD
+    if rec["server"] != server:
+        return SWEEP_OTHER_SERVER
+    pick, at = rec.get("pick"), rec.get("at")
+    why = " ".join(str(rec.get("why") or "").split()) or "no pick yet: the sweep did not reach its end"
+    if len(why) > SWEEP_WHY_CHARS:
+        why = why[:SWEEP_WHY_CHARS - 3].rstrip() + "..."
+    return {"window": pick if isinstance(pick, int) and not isinstance(pick, bool) else "no pick",
+            "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
+            if isinstance(at, (int, float)) and not isinstance(at, bool) else "not known",
+            "why": why, "source": SWEEP_SOURCE}
+
+
 def label(host) -> str:
     """A host as a line names it: its entry's name, never its address (an entry with no name is named by its url)."""
     name = str(getattr(host, "name", "") or "")
@@ -403,11 +459,12 @@ def models(state_dir, env=None) -> dict:
     with what Halo knows of it and whether the server has it loaded now (`loaded_now`); each host's block names
     everything loaded there. 3.6.0.32 C2 (ruling 3): every host left out, by its entry's name, with why; when none
     qualifies, QUALIFY_LINE. 3.6.0.38 C2 (P3): `steward: true` on the row of the Steward's model (steward_by_config)
-    and on its host's block, or its left-out entry; no other row, block or entry carries the key."""
+    and on its host's block, or its left-out entry; no other row, block or entry carries the key. 3.6.0.41: each row's
+    `best_window` (best_window), beside `verified_window` (the fit evidence of a load), which stays as it was."""
     from halo_harness.providers.measured import measured_for
     from halo_harness.providers.ollama import get_catalog, ollama_names_match
     from halo_harness.ollama_steward.tuner_notes import by_line, read as read_notes
-    rows, hosts, left = [], [], []
+    rows, hosts, left, versions = [], [], [], {}
     s_host, s_model = _steward_at(state_dir, env) or (None, None)
     for host, why in hosts_why(env):
         ref_tail = "" if getattr(host, "synthesized", False) else f"@{host.name}"
@@ -436,6 +493,7 @@ def models(state_dir, env=None) -> dict:
             row = {"ref": f"ol:{name}{ref_tail}", "host": host.name,
                    "trained_window": trained if trained else "not known",
                    "verified_window": window.get("verified") or "not known" if isinstance(window, dict) else window,
+                   "best_window": best_window(state_dir, host, name, entry.get("digest"), versions),
                    "tok_s": _known(m, "tok_s"), "cold_load_s": _known(m, "load_s"),
                    "tool_calling": _yes_no(True if "tools" in caps else False if caps else None),
                    "loaded_now": _loaded_now(name, loaded), "cost": COST}
