@@ -154,9 +154,9 @@ Before you trust "a success", run the tests yourself.
   (`rc3642/B_attempt2`).
 - **A TaskStop that names a shell or helper of its session is still refused where nobody can answer** (3.6.0.43),
   the agent's own shell included, running or ended. A run whose task was met then reads not a success (exit 3),
-  unless a later TaskStop ran to its end in that step: since 3.6.0.43 one that names nothing runs (and gets the tool's
-  own error), so it makes the refused one read recovered, though it stopped nothing. Neither has been seen in a real
-  run. A TaskStop that names nothing running is not asked about there:
+  unless a later TaskStop in that step was carried out (one the tool answered with its own error, as it answers one
+  that names nothing, does not count). In the real runs on 3.6.0.42's tag every refused TaskStop whose input the
+  records keep named nothing running. A TaskStop that names nothing running is not asked about there:
   [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
   answers the check ran to its end in the round that decided the step (an install, say), its yes reads `met`, even

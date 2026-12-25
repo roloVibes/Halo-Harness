@@ -172,7 +172,8 @@ the refused thing later happened in its step: a call of the same kind (a command
 ran to its end after it, by the same agent in the same round or in a later round of the step. Halo counts kinds, not
 commands: a refused test run followed by a different command reads as recovered, so whether the task was done rests on
 the checks' answers (the builder's, and the tester's own: each an assessment by the agent that gave it). A later round that ran nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
-`git status` after refused tests); that refusal, like any other, is **blocking**. A command that ran after a refused
+`git status` after refused tests), nor a TaskStop the tool answered with its own error (it stopped nothing); that
+refusal, like any other, is **blocking**. A command that ran after a refused
 change recovers nothing either: Halo cannot know that the command made that change, so the run lists the refused
 changes and is not counted a success (in a home that refuses changes, give the session a mode that lets them run:
 your own `permission_mode`). A command sent to the background only started, so it is not counted as one that ran.
@@ -183,9 +184,9 @@ that names nothing running (no id, or an id that is no shell or helper of the se
 not asked about where nobody could answer: it runs, stops nothing, and the agent gets the tool's own error (`Either
 task_id or shell_id is required`, or `Unknown shell_id/task_id 'done'. Known background shells: (none)`), so it is
 not a refused call and blocks nothing. One that names a shell or helper of the session, running or ended, is asked
-about as before, so where nobody can answer it is refused and listed, and it blocks unless a later TaskStop ran to its
-end in its step (one that named nothing counts: Halo counts kinds). A rule of yours for TaskStop decides it as
-before. In the real runs on 3.6.0.42's tag the receipts list 53 refused TaskStop calls in ten runs; each one whose
+about as before, so where nobody can answer it is refused and listed, and it blocks unless a later TaskStop in its
+step was carried out (one the tool answered with its own error, as it answers one that names nothing, does not
+count). A rule of yours for TaskStop decides it as before. In the real runs on 3.6.0.42's tag the receipts list 53 refused TaskStop calls in ten runs; each one whose
 input the records keep named nothing running, and in four runs whose task was met they alone made the run not a
 success. The new rule is tested on stand-ins, not yet in a real run; where it holds is in
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).

@@ -40,7 +40,9 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   that is no shell or helper of the session, runs: it stops nothing, the agent gets the tool's own error ("Unknown
   shell_id/task_id 'done'. Known background shells: (none)"), and no refusal is listed. A TaskStop that names a
   shell or helper of the session is decided as before, and so is every TaskStop under a rule of yours for it, a
-  `PermissionRequest` hook, a prompt tool, `plan` or `dontAsk`. Shown with stand-ins (tests), not in a real run.
+  `PermissionRequest` hook, a prompt tool, `plan` or `dontAsk`. A TaskStop the tool answers with its own error
+  stopped nothing, so it never makes an earlier refused TaskStop read recovered. Shown with stand-ins (tests), not in
+  a real run.
 - **A receipt names each check's answer an assessment when the run's agents ran on more than one model.** On
   3.6.0.42 the receipt said that each check's answer is an assessment only when every agent of the run ran on one
   model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, the agents of one run can run on
@@ -88,9 +90,10 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
 ### Known limits
 
 - A TaskStop that names a shell or helper of its session, the agent's own shell included, running or ended, is still
-  refused where nobody can answer, and a run whose task was met then reads not a success, unless a later TaskStop ran
-  in that step: one that names nothing now runs, so it makes the refused one read recovered, though it stopped
-  nothing. Neither has been seen in a real run.
+  refused where nobody can answer, and a run whose task was met then reads not a success, unless a later TaskStop in
+  that step was carried out (one the tool answered with its own error, as it answers one that names nothing, does
+  not count). In the real runs on 3.6.0.42's tag every refused TaskStop whose input the records keep named nothing
+  running.
 - A refused Read, Glob or Grep stays blocking unless a later call of the same tool ran in its step; reading the same
   file with a command does not count, so a run whose task was met can read not a success after a read outside its
   folder (`rc3642/B_attempt2`, exit 3). This version does not change that.
