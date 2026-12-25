@@ -37,9 +37,9 @@ kind.
   release's code before its tag (`pre3642/B`): both agents of the `bug-fix` workflow were picked a paid model, each
   with that reason, and every call was answered.
 - **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
-  name from the agent's file, and that path passed none of the file's `needs` on to the pick, so every step's agent
-  was picked as one with "no special needs", though `docs/AGENTS.md` says `auto` picks by what the agent needs. With
-  free models left out, a real run of this release's code without this change (`pre3642/B`) gave both agents of the
+  name from the agent's file, and that path passed none of the file's `needs` on to the pick, so a step's agent was
+  picked as if its file named none, though `docs/AGENTS.md` says `auto` picks by what the agent needs. With free
+  models left out, a real run of this release's code without this change (`pre3642/B`) gave both agents of the
   `bug-fix` workflow the cheapest model, `or:meta-llama/llama-3.1-8b-instruct`: the coder's one edit did not apply,
   the bug was not fixed, the check written before the run failed, and the run ended not a success (exit 2). Now the
   file's `needs` reach the pick, beside a card's, and the shipped `tester` says `needs: [tools]`, as the `coder`

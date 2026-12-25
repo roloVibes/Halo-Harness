@@ -58,8 +58,8 @@ for this release:
 - of 3.6.0.42's changes: an automatic pick on this release's tag (before the tag, two real runs of the shipped
   `bug-fix` workflow on its code, on Windows, in a terminal, driven by a script: `pre3642/B` with free OpenRouter
   models left out but an agent's `needs` not yet passed on, `pre3642nd/B` with both; see 3.6.0.42 in
-  [CHANGELOG.md](../CHANGELOG.md)); a `measured` pick that leaves a free OpenRouter model out; an agent's `needs`
-  when main names it in an Agent call, or a map's box starts it (tested on stand-ins);
+  [CHANGELOG.md](../CHANGELOG.md)); a `measured` pick that leaves a free OpenRouter model out, and an agent's
+  `needs` when main names it in an Agent call (both tested on stand-ins), or when a map's box starts it;
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
