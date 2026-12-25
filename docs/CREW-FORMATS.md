@@ -41,7 +41,7 @@ more: {max_usd: 1.0, max_turns: 30, reads: [SECURITY.md]}
 | `instructions` | what the agent is told; empty: "You are <name>. <does>" |
 | `model` | a catalog ref, or `auto` |
 | `uses` | read: Read, Glob, Grep · edit: Edit, Write, NotebookEdit · bash: Bash, PowerShell, BashOutput, TaskStop · web: WebFetch, WebSearch · fetch: WebFetch only (opens a page it is given, no search; 3.6.0.0 R5c) · `skill:<n>`: that skill · `mcp:<server>`: that server's tools |
-| `careful` | `ask-changes`: every edit and every command waits for your OK (the `default` mode) · `ask-commands`: edits go ahead, a command waits (`acceptEdits`) · `own`: nothing waits (`auto`; your deny and ask rules still hold) |
+| `careful` | `ask-changes`: every edit, and every command but a Bash command that only reads, waits for your OK (the `default` mode) · `ask-commands`: an edit in the working folder goes ahead (an Edit, Write or NotebookEdit there, and a Bash command made of `mkdir`, `touch`, `rm`, `rmdir`, `mv` and `cp`, with `cd`, `pushd` or `popd` among them or not, that Halo reads as staying in it), and all else that waits in `ask-changes` still waits (`acceptEdits`) · `own`: nothing waits (`auto`; your deny and ask rules still hold) |
 | `more` | `fallback` (a model), `effort`, `thinking`, `max_turns`, `max_minutes`, `max_usd`, `reads` (files it always reads), `worktree` (its own copy of the repo), `offline` (no web tools), `check` (`{ask, expect}`) |
 
 Hooks, schedules, triggers, isolation, secrets brokers, per-tool rules and `extends` are not in this format.

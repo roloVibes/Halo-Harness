@@ -838,8 +838,16 @@ improve.model or:deepseek/deepseek-v4-flash`.
 - The permission engine is pure grammar (see Permissions above) -- no
   hidden allow-list, no "trusted command" special-casing beyond what a
   rule/mode explicitly says.
-- `export --sanitize` exists specifically for handing a session log to
-  someone else without also handing them your API keys.
+- `export --sanitize` is for handing a session log to someone else. It
+  runs every line of the log through Halo's best-effort redactor (the
+  one `halo session export` uses too), which masks the secrets it can
+  recognise: among them the key shapes it knows, a value kept under a
+  name that looks like a secret, and the current value of each variable
+  of this process whose name looks like a secret. A key of another
+  shape, kept under a name that does not look like a key, can pass: read
+  the file before you share it. In the tests a planted fake key was
+  masked (tested on stand-ins; no real export was searched for this
+  release).
 
 ## Tests
 

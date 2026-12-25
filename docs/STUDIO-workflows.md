@@ -190,7 +190,10 @@ end (3.6.0.33).
 ## Commands without asking, for one run (3.6.0.32)
 
 An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so each command
-is refused. For one run you can let named agents of the workflow run commands without being asked: `halo workflows run
+it would be asked about is refused. A Bash command that only reads (`git status`, `ls`, `cat`) is not asked about:
+every mode allows it, so it runs without consent, and it can read files outside the run's folder. Your rules still
+hold for it (a deny or ask rule for the command, a Read rule for a path Halo can read in it). For one run you can let
+named agents of the workflow run commands without being asked: `halo workflows run
 <name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all
 off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a
 pack's run. Before the first step one line says who has it and whose asks will be refused (in a session whose own mode
@@ -232,8 +235,9 @@ The consent is not kept as a setting anywhere and gives nothing to a later run; 
 (its receipt names them, its step lines count the commands that ran under it).
 
 A home with no `permission_mode` runs its sessions in `default`, and there a run refuses its agents' changes and
-their commands (an agent never runs in a wider mode than its session); consent lifts only the named agents' commands,
-and your own `permission_mode` setting decides about their Edit and Write calls.
+every command they would be asked about (an agent never runs in a wider mode than its session; a Bash command that
+only reads still runs); consent lifts only the named agents' commands, and your own `permission_mode` setting decides
+about their Edit and Write calls.
 
 ## A hold before one step (3.6.0.37)
 

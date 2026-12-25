@@ -138,6 +138,99 @@ corrections were written; the release's own date is in the heading of its notes 
     `halo update --to v3.6.0.40` went back to `7218b4c` (exit 0), 3.6.0.40 read the home (`halo doctor --config`: 0
     findings), and `halo update --to rc/3.6.0.41` came forward to `fcd9ad2` (exit 0).
   - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/HANDBOOK.md:841-842`**
+  - Was: "`export --sanitize` exists specifically for handing a session log to someone else without also handing
+    them your API keys."
+  - Now: "`export --sanitize` is for handing a session log to someone else. It runs every line of the log through
+    Halo's best-effort redactor (the one `halo session export` uses too), which masks the secrets it can recognise:
+    among them the key shapes it knows, a value kept under a name that looks like a secret, and the current value of
+    each variable of this process whose name looks like a secret. A key of another shape, kept under a name that does
+    not look like a key, can pass: read the file before you share it. In the tests a planted fake key was masked
+    (tested on stand-ins; no real export was searched for this release)."
+  - The evidence: `halo_harness/export_cli.py:68-70` (`--sanitize` runs `privacy_redact.redact` on every node of the
+    log, one line each), `halo_harness/session_trace.py:39-42` (`halo session export` calls the same `redact`),
+    `halo_harness/redact.py:11-16` ("Best-effort redaction only"), `halo_harness/privacy_redact.py` (the shapes, the
+    names, the long random-looking tokens and the secret variables of the process);
+    `tests/test_export_stats_cli.py` plants a fake key and finds it gone. `docs/STUDIO-session.md` bounds the session
+    export's redactor the same way.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/ARCHITECTURE-permissions.md:13-16`**
+  - Was: "For a shell command (Bash, PowerShell) Halo reads the command's own text: whether it only reads (every mode
+    allows such a command), and the paths it can see there (...)"
+  - Now: "For a shell command (Bash, PowerShell) Halo reads the command's own text: for Bash, whether it only reads
+    (every mode allows such a command), and for both, the paths it can see there (...)" and, after that sentence:
+    "Halo has no read-only list for PowerShell: a PowerShell command that only reads is decided as every other
+    PowerShell call. After your deny and ask rules (as for every call, below), `auto` and `bypassPermissions` allow
+    it, `plan` refuses it (an allow rule of yours does not change that), an allow rule of yours allows it, and else it
+    is "Everything else" in the table below: asked in `default` and `acceptEdits`, refused in `dontAsk`."
+  - The evidence: `halo_harness/permissions.py:2143-2190` (`_categorize`: only Bash gets the read-only row; a
+    PowerShell call is "other"), `:2066-2122` (`_decide_powershell`, in that order; its comment at `:2112-2114`:
+    "there is no PowerShell read-only list, so it covers every call") and `:1318-1331` (the mode table);
+    `tests/test_tool_modes.py:54` pins PowerShell's answer in each mode.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/ARCHITECTURE-permissions.md:60`**
+  - Was: "| Read-only Bash/PowerShell | allow | allow | allow | allow |"
+  - Now: "| Read-only Bash (PowerShell has no read-only list: its calls are "Everything else") | allow | allow | allow
+    | allow |"
+  - The evidence: as for `docs/ARCHITECTURE-permissions.md:13-16`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/ARCHITECTURE-permissions.md:92-98`**
+  - Was: "**Plan mode lets every read through and refuses writes in plain words** (3.2.2.0 R4). Its write check runs
+    before `allow` rules (...): Edit/Write outside the plan file, a Bash or PowerShell command that is not read-only,
+    and any tool in "Everything else" ..."
+  - Now: "**Plan mode refuses writes in plain words** (3.2.2.0 R4). Its write check runs after your deny and ask rules
+    and before `allow` rules (...): Edit/Write outside the plan file, a Bash command that is not read-only, every
+    PowerShell command (with no read-only list for PowerShell, one that only reads is refused too), and any tool in
+    "Everything else" ..."
+  - The evidence: `halo_harness/permissions.py:2112-2116` (`plan` refuses every PowerShell call before allow rules),
+    so a PowerShell command that only reads is a read plan mode does not let through. The check comes after the deny
+    and ask rules for every tool: for PowerShell the ask rules at `:2088-2107`, the refusal at `:2115-2116`; for
+    Bash `:2024-2046`, then `:2058-2059` and `:2358-2359`; for the rest `:2481-2490`, then `:2497-2500`. As for
+    `docs/ARCHITECTURE-permissions.md:13-16`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/STUDIO-workflows.md:192-193`**
+  - Was: "An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so
+    each command is refused."
+  - Now: "An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so
+    each command it would be asked about is refused. A Bash command that only reads (`git status`, `ls`, `cat`) is
+    not asked about: every mode allows it, so it runs without consent, and it can read files outside the run's
+    folder. Your rules still hold for it (a deny or ask rule for the command, a Read rule for a path Halo can read in
+    it)."
+  - The evidence: `halo_harness/permissions.py:1323` (the read-only Bash row allows in every mode), `:2155-2161` (a
+    Bash command whose every part only reads gets that row, whatever folder it reads) and `:1998-2062`
+    (`_decide_bash`: your deny and ask rules, and the Read rules for the paths it names, come before the mode);
+    `halo_harness/crew/run_consent.py:70-79` (consent lifts only a mode's ask, so such a command needs none).
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/STUDIO-workflows.md:234-236`**
+  - Was: "there a run refuses its agents' changes and their commands (an agent never runs in a wider mode than its
+    session);"
+  - Now: "there a run refuses its agents' changes and every command they would be asked about (an agent never runs in
+    a wider mode than its session; a Bash command that only reads still runs);"
+  - The evidence: as for `docs/STUDIO-workflows.md:192-193`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/PLANNER.md:174-176`**
+  - Was: "a coder that asks before commands has every command refused in a run unless you tick it on Run it's form
+    for that run"
+  - Now: "a coder that asks before commands has each command it would be asked about refused in a run (a Bash
+    command that only reads still runs) unless you tick it on Run it's form for that run"
+  - The evidence: as for `docs/STUDIO-workflows.md:192-193`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/CREW-FORMATS.md:44`**
+  - Was: "`ask-changes`: every edit and every command waits for your OK (the `default` mode) · `ask-commands`: edits
+    go ahead, a command waits (`acceptEdits`)"
+  - Now: "`ask-changes`: every edit, and every command but a Bash command that only reads, waits for your OK (the
+    `default` mode) · `ask-commands`: an edit in the working folder goes ahead (an Edit, Write or NotebookEdit there,
+    and a Bash command made of `mkdir`, `touch`, `rm`, `rmdir`, `mv` and `cp`, with `cd`, `pushd` or `popd` among
+    them or not, that Halo reads as staying in it), and all else that waits in `ask-changes` still waits
+    (`acceptEdits`)"
+  - The evidence: `halo_harness/crew/spec.py:20` (the careful values are the modes `default`, `acceptEdits` and
+    `auto`); `halo_harness/permissions.py:1318-1331` (those two modes differ only in an edit in a working folder),
+    `:1243`, `:2159-2160` and `:2248-2297` (a Bash command made of those six, `cd`, `pushd` and `popd` passed over,
+    that stays in a working folder is such an edit; PowerShell has no such case); as for
+    `docs/STUDIO-workflows.md:192-193` (a Bash command that only reads). The words of `ask-commands` had said that
+    every edit goes ahead and every command waits: an edit outside the working folder waits, and those six commands
+    in it do not.
+  - Corrected 2026-12-25, in 3.6.0.43.
 
 ### The released notes
 

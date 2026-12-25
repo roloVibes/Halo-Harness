@@ -10,10 +10,14 @@ Part of [Architecture](ARCHITECTURE.md), which lists every part.
 deny), your hooks (`PreToolUse`) and an enabled pack's policy; for one workflow run, command consent
 (`--allow-commands`, or the ticks of Studio's Run it) answers in advance the ask a mode raises for a named agent's
 command, and nothing else ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
-For a shell command (Bash, PowerShell) Halo reads the command's own text: whether it only reads (every mode allows such
-a command), and the paths it can see there (a redirect, the operands of a reader or a writer such as `cat`, `cp`,
-`mv`, `tee`, `rm`, `Get-Content`, `Set-Content`), which it holds against your Read and Edit path rules
-(`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`).
+For a shell command (Bash, PowerShell) Halo reads the command's own text: for Bash, whether it only reads (every mode
+allows such a command), and for both, the paths it can see there (a redirect, the operands of a reader or a writer
+such as `cat`, `cp`, `mv`, `tee`, `rm`, `Get-Content`, `Set-Content`), which it holds against your Read and Edit path
+rules (`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`). Halo has no read-only list for PowerShell: a
+PowerShell command that only reads is decided as every other PowerShell call. After your deny and ask rules (as for
+every call, below), `auto` and `bypassPermissions` allow it, `plan` refuses it (an allow rule of yours does not change
+that), an allow rule of yours allows it, and else it is "Everything else" in the table below: asked in `default` and
+`acceptEdits`, refused in `dontAsk`.
 
 **What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
 your own rights: it can read and write wherever the operating system lets your user, start other programs and reach
@@ -57,7 +61,7 @@ reads either one to gate or auto-deny anything.
 |---|---|---|---|---|
 | Read inside a working dir | allow | allow | allow | allow |
 | Read outside a working dir | ask | ask | ask | deny |
-| Read-only Bash/PowerShell | allow | allow | allow | allow |
+| Read-only Bash (PowerShell has no read-only list: its calls are "Everything else") | allow | allow | allow | allow |
 | A read tool (`read_tool`, below) | allow | allow | allow | allow |
 | The web reads: WebFetch, WebSearch (`web_read`) | ask | ask | allow | deny |
 | Edit/Write inside a working dir | ask | allow | deny | deny |
@@ -89,13 +93,14 @@ row by mode. Plan mode additionally always allows
 Write/Edit on exactly the one active plan file, regardless of the table
 above.
 
-**Plan mode lets every read through and refuses writes in plain words**
-(3.2.2.0 R4). Its write check runs before `allow` rules (an allow rule for
-`Bash(npm:*)` does not let `npm install` run in plan mode): Edit/Write
-outside the plan file, a Bash or PowerShell command that is not read-only,
-and any tool in "Everything else" (an MCP tool without `readOnlyHint`
-included) are refused with one text that says what the call does and the
-way out:
+**Plan mode refuses writes in plain words** (3.2.2.0 R4). Its write check
+runs after your deny and ask rules and before `allow` rules (an allow rule
+for `Bash(npm:*)` does not let `npm install` run in plan mode): Edit/Write
+outside the plan file, a Bash command that is not read-only, every
+PowerShell command (with no read-only list for PowerShell, one that only
+reads is refused too), and any tool in "Everything else" (an MCP tool
+without `readOnlyHint` included) are refused with one text that says what
+the call does and the way out:
 
     plan mode: Write writes; research with the read tools and the web, then call
     ExitPlanMode with the plan (Shift+Tab or /plan off leaves plan mode)
