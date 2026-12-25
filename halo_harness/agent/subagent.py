@@ -618,7 +618,8 @@ def _build_child_session_inner(*, runtime: AgentRuntime, spec: AgentSpec, agent_
         parent_ref=parent.model_ref, parent_profile=parent.model_profile,
         parent_small_ref=parent.small_model_ref, state_dir=parent.state_dir, routes=runtime.routes,
         auto_pick=_auto_resolver(runtime=runtime, role_name=_effective_role_name, task_text=task_text,
-                                 holder=_auto, routes=runtime.routes, requested=model_override),
+                                 holder=_auto, routes=runtime.routes, requested=model_override,
+                                 agent_needs=getattr(spec, "needs", None)),
     )
     # 2.0.2 review finding 7 (major): a decision-only/judge endpoint
     # (`Controller.set_model` auto-routes one to `roles.judge` rather than

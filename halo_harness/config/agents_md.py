@@ -73,6 +73,9 @@ class AgentSpec:
     body: str = ""
     source: str = ""                      # "managed" | "cli-agents" | "project:<dir>" | "user" | "plugin:<name>" | "built-in"
     path: Optional[Path] = None
+    # 3.6.0.42: an agent/1 file's `needs`, in models_auto's words (crew/spec.py agent_spec): what an `auto` pick at its
+    # spawn weighs beside a lineup card's (models_auto_spawn.resolver). None for every other kind of agent.
+    needs: Optional[list] = None
 
     def skips_claude_md(self) -> bool:
         return bool(self.omit_claude_md) or self.name in ("Explore", "Plan")

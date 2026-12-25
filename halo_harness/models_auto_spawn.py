@@ -66,16 +66,20 @@ def member_measured(runtime, role_name: Optional[str], requested: Optional[str] 
 
 
 def resolver(*, runtime, role_name: Optional[str], task_text: str, holder: dict, routes=None,
-             requested: Optional[str] = None):
+             requested: Optional[str] = None, agent_needs=None):
     """The `auto_pick` callable for one spawn: returns the picked ref, or
     None when main's model runs it (the Pick says why either way). 3.1.8.0 R3:
-    a `measured` value routes by measured success (outcomes/routing.py)."""
+    a `measured` value routes by measured success (outcomes/routing.py).
+    3.6.0.42: `agent_needs`, the spawned agent file's own `needs` (crew/spec.py),
+    are weighed beside the card's: a workflow's step spawns its agent by name,
+    with no card, and its file's needs were left out before."""
     def _pick() -> Optional[str]:
         parent = getattr(runtime, "parent", None)
         main_ref = str(getattr(getattr(parent, "model_ref", None), "raw", "") or "")
         team_control = getattr(runtime, "team_control", None)
         try:
             needs, words = member_needs(team_control, role_name)
+            needs = list(dict.fromkeys([*needs, *(str(n) for n in agent_needs or [])]))
             measured = member_measured(runtime, role_name, requested)
             how = pick
             if measured:

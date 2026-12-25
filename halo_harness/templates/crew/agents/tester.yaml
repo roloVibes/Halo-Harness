@@ -5,6 +5,8 @@ does: Runs the test suite and reports each failure in one line.
 instructions: You run the project's tests and hand back each failure in one line (the test, what it expected, what
   it got). When everything passes, say how many tests ran. You never change files.
 model: auto
+needs:
+- tools
 uses:
 - read
 - bash

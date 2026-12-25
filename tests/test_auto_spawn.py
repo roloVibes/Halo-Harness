@@ -113,7 +113,8 @@ def _notes(transcript: str) -> list:
 def _mock():
     from tests.helpers.mock_openai import SCENARIOS, MockUpstream, _finish
     for name, said in (("auto-eyes", "EYES SAW IT"), ("auto-cheap", "CHEAP DONE"), ("auto-main", "MAIN RAN"),
-                       ("auto-override", "OVERRIDE RAN"), ("auto-tier", "TIER RAN"), ("plain-worker", "PLAIN RAN")):
+                       ("auto-override", "OVERRIDE RAN"), ("auto-tier", "TIER RAN"), ("plain-worker", "PLAIN RAN"),
+                       ("auto-tools", "TOOLS RAN")):
         SCENARIOS[name] = (lambda text: lambda h, b: _finish(h, _text(text)))(said)
     return MockUpstream().start()
 
@@ -169,6 +170,52 @@ def test_a_pick_that_does_not_resolve_runs_on_mains_model(ctx: Ctx):
         os.environ.update(saved)
         mock.stop()
 
+
+# 3.6.0.42: both rows state tool calls; the cheapest is the fast one, the other the better at code (what tools weighs).
+TOOL_ROWS = {
+    "or:mock/auto-cheap": {"kinds": ["bulk"], "scores": {"bulk": 0.95, "code": 0.3}, "facts": _facts(0.05, 0.2, ["text"])},
+    "or:mock/auto-tools": {"kinds": ["code"], "scores": {"code": 0.85, "bulk": 0.5}, "facts": _facts(0.06, 0.24, ["text"])},
+    "or:mock/auto-main": ROWS["or:mock/auto-main"],
+}
+
+
+@test
+def test_a_crew_agent_spawned_by_name_is_picked_for_its_files_needs(ctx: Ctx):
+    """3.6.0.42: a workflow's step spawns its agent by name from the agent file (crew/runner_session.py `_runtime_for`:
+    `crew.spec.agent_spec(raw)` under its name), with no card. Before, the file's `needs` never reached the pick, so
+    an agent that needs tools ran as one with no special needs (a real run of the shipped bug-fix workflow: both
+    agents on the cheapest model)."""
+    from halo_harness.crew.spec import agent_spec
+    mock = _mock()
+    try:
+        with _Env() as e:
+            _seed_index(e.state_dir, TOOL_ROWS)
+            session = _session(e, mock)
+            base = {"format": "agent/1", "does": "Does the task.", "instructions": "Do the task you are given.",
+                    "model": "auto", "uses": ["read", "bash"], "careful": "ask-commands"}
+            runtime = session.agent_runtime
+            runtime.agents = {**(runtime.agents or {}), "step-agent": agent_spec({**base, "name": "step-agent", "needs": ["tools"]}),
+                              "step-plain": agent_spec({**base, "name": "step-plain"})}
+            kept = getattr(runtime.agents["step-agent"], "needs", None)
+            ctx.check(f"the spec keeps the file's needs, got {kept!r}",
+                      kept == ["tools"] and getattr(runtime.agents["step-plain"], "needs", None) is None)
+            out = _dispatch(session, "t1", "Do the task.", description="the workflow's step", subagent_type="step-agent")
+            row = _child(session, "t1").get("row") or {}
+            ctx.check(f"its file's needs reach the pick: the better at code within 3x the cheapest, got {out[:80]!r} "
+                      f"{row.get('model')!r} {row.get('model_reason')!r}",
+                      "TOOLS RAN" in out and row.get("model") == "or:mock/auto-tools"
+                      and "tools" in str(row.get("model_reason")) and "no special needs" not in str(row.get("model_reason")))
+            out = _dispatch(session, "t2", "Do the task.", description="the workflow's step", subagent_type="step-plain")
+            row = _child(session, "t2").get("row") or {}
+            ctx.check(f"the same agent without needs still gets the cheap, fast one, got {out[:80]!r} {row.get('model_reason')!r}",
+                      "CHEAP DONE" in out and row.get("model") == "or:mock/auto-cheap"
+                      and str(row.get("model_reason")).startswith("no special needs"))
+        import yaml  # the shipped tester runs commands: it says so
+        shipped = Path(__file__).resolve().parent.parent / "halo_harness" / "templates" / "crew" / "agents" / "tester.yaml"
+        tester = yaml.safe_load(shipped.read_text(encoding="utf-8"))
+        ctx.check(f"the shipped tester says it needs tools, got {tester.get('needs')!r}", tester.get("needs") == ["tools"])
+    finally:
+        mock.stop()
 
 
 def _text(text: str):

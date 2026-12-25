@@ -53,11 +53,15 @@ def agent_spec(raw: dict, *, source: str = "crew"):
     more = raw.get("more") or {}
     tools, disallowed, skills = tools_of(raw)
     model = str(raw.get("model") or "") or None
+    from halo_harness.crew.compile import AUTO_NEEDS
+    # 3.6.0.42: the file's `needs` go with it, so an `auto` pick at its spawn weighs them (a workflow's step names no card)
+    needs = [AUTO_NEEDS.get(str(n), str(n)) for n in raw.get("needs") or []] if isinstance(raw.get("needs"), list) else []
     return AgentSpec(name=str(raw.get("name")), description=str(raw.get("does") or ""), tools=tools,
                      disallowed_tools=disallowed or None, model=model, permission_mode=MODES.get(raw.get("careful"), "default"),
                      max_turns=more.get("max_turns") if isinstance(more.get("max_turns"), int) else None,
                      skills=skills or None, effort=more.get("effort") if isinstance(more.get("effort"), str) else None,
-                     isolation="worktree" if more.get("worktree") else None, body=prompt_of(raw), source=source)
+                     isolation="worktree" if more.get("worktree") else None, body=prompt_of(raw), source=source,
+                     needs=needs or None)
 
 
 def agents_json(raw: dict) -> dict:
