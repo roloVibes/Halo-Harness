@@ -10,6 +10,66 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.43 (2026-12-25)
+
+Every place is the file and line as of tag `v3.6.0.42`. The dates in this section are the day its
+corrections were written; the release's own date is in the heading of its notes in
+[CHANGELOG.md](../CHANGELOG.md).
+
+### The pages
+
+- **`docs/GUEST.md:10-12`**
+  - Was: "A script of the builder's was the client in other real runs, among them, on 3.6.0.38's code,
+    `halo mcp serve` (`halo_capabilities` and `halo_models`) and two hand-outs to a real local model, with the
+    Steward's model on a second machine."
+  - Now: "A script of the builder's was the client in other real runs, among them, on 3.6.0.38's code before its
+    tag, `halo mcp serve` (`halo_capabilities` and `halo_models`) and two hand-outs to a real local model, with the
+    Steward's model on a second machine."
+  - The evidence: `r3638`: those runs used an install made from an export of the join head, first `7f8f5037`, for
+    the repeat `6de6c287`. Both are before the tag of 3.6.0.38 (`8a07ef35`), by 8 and 6 commits, and
+    `halo_harness/guest/server.py` changed after them (10 lines in, 8 out). A test holds it now: no page of `docs/`
+    but this list says "3.6.0.38's code" without "before its tag" (`tests/test_whatsnew.py`).
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/GUEST.md:24`**
+  - Was: "(tested on stand-ins; run for real only with a script as its client, on 3.6.0.38's code)"
+  - Now: "(tested on stand-ins; run for real only with a script as its client, on 3.6.0.38's code before its tag)"
+  - The evidence: as for `docs/GUEST.md:10-12`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/ARCHITECTURE-modules.md:366-368`**
+  - Was: "and with a script as its client in other real runs, `halo mcp serve` among them on 3.6.0.38's code):"
+  - Now: "and with a script as its client in other real runs, `halo mcp serve` among them on 3.6.0.38's code before
+    its tag):"
+  - The evidence: as for `docs/GUEST.md:10-12`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/COMMANDS-mcp.md:113-114`**
+  - Was: "a script was the client in other real runs, `halo mcp serve` among them on 3.6.0.38's code;"
+  - Now: "a script was the client in other real runs, `halo mcp serve` among them on 3.6.0.38's code before its tag;"
+  - The evidence: as for `docs/GUEST.md:10-12`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:16-17`**
+  - Was: "(a script of the builder's was its client in a real run on 3.6.0.38's code);"
+  - Now: "(a script of the builder's was its client in a real run on 3.6.0.38's code before its tag);"
+  - The evidence: as for `docs/GUEST.md:10-12`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:278-280`**
+  - Was: "A script of the builder's was its client in a real run on 3.6.0.38's code (`halo_capabilities` and
+    `halo_models`, which listed the real local models of two real machines)."
+  - Now: "A script of the builder's was its client in a real run on 3.6.0.38's code before its tag
+    (`halo_capabilities` and `halo_models`, which listed the real local models of two real machines)."
+  - The evidence: as for `docs/GUEST.md:10-12`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:355-359`**
+  - Was: "on 3.6.0.40's version commit, an install from git taken back to 3.6.0.39 and forward again with
+    `halo update --to`; and the runs of 3.6.0.39's changes named above"
+  - Now: "on 3.6.0.40's version commit, an install from git taken back to 3.6.0.39 and forward again with
+    `halo update --to`, and the same on 3.6.0.41's version commit (an install from git with uv, in a new home, taken
+    back to 3.6.0.40 and forward again); and the runs of 3.6.0.39's changes named above"
+  - The evidence: the Linux VM's `show_going_back.log` of 2026-12-24, made before the tag of 3.6.0.41: its version
+    commit `fcd9ad27`, on its rc branch, installed as a uv tool from git in a new home with update checks on;
+    `halo update --to v3.6.0.40` went back to `7218b4c` (exit 0), 3.6.0.40 read the home (`halo doctor --config`: 0
+    findings), and `halo update --to rc/3.6.0.41` came forward to `fcd9ad2` (exit 0).
+  - Corrected 2026-12-25, in 3.6.0.43.
+
 ## Corrected in 3.6.0.42 (2026-12-24)
 
 Every place is the file and line as of tag `v3.6.0.41`. Each of these said more or less than its evidence: some left

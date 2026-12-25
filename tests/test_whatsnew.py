@@ -616,6 +616,34 @@ def test_the_corrections_of_3_6_0_42_say_what_the_record_shows(ctx: Ctx):
     ctx.check("the four entries of 3.6.0.40 carry its date", rest.count("Corrected 2026-12-23, in 3.6.0.40.") == 4)
 
 
+_ON_38_BARE = re.compile(r"3\.6\.0\.38's code(?! before its tag)")
+
+
+@test
+def test_no_page_puts_the_runs_before_the_tag_of_3_6_0_38_on_its_code(ctx: Ctx):
+    """3.6.0.43 (gate line M1 on v3.6.0.42, NF42-A1): the real runs of `halo mcp serve` and of two hand-outs that six
+    places of docs/ put "on 3.6.0.38's code" ran from exports of 7f8f5037 and 6de6c287, 8 and 6 commits before the tag
+    of 3.6.0.38 (8a07ef35), and halo_harness/guest/server.py changed after them. A page of docs/ says
+    "on 3.6.0.38's code before its tag". CHANGELOG.md is not a page, and docs/CORRECTIONS.md quotes the earlier words
+    as they stood. The text is read with its line breaks as spaces, so a phrase over two lines counts. Red on v3.6.0.42:
+    the six places (GUEST.md twice, KNOWN-LIMITS.md twice, ARCHITECTURE-modules.md, COMMANDS-mcp.md)."""
+    pages = sorted(p for p in (REPO / "docs").rglob("*.md") if p.name != "CORRECTIONS.md")
+    ctx.check("docs/ has pages to read", len(pages) > 10)
+    bare = []
+    for page in pages:
+        flat = " ".join(page.read_text(encoding="utf-8").split())
+        bare += [f"{page.relative_to(REPO).as_posix()}: ...{flat[max(0, m.start() - 40):m.end() + 20]}..."
+                 for m in _ON_38_BARE.finditer(flat)]
+    ctx.check("no page of docs/ (but CORRECTIONS.md) says \"3.6.0.38's code\" without \"before its tag\":\n  "
+              + "\n  ".join(bare), not bare)
+    sample = "a run on 3.6.0.38's\n  code (x) and one on 3.6.0.38's code before its tag"
+    ctx.check("the check finds a phrase over two lines and lets the true one pass",
+              len(_ON_38_BARE.findall(" ".join(sample.split()))) == 1)
+    guest = " ".join((REPO / "docs" / "GUEST.md").read_text(encoding="utf-8").split())
+    ctx.check("GUEST.md still names those runs, on the code before the tag",
+              "among them, on 3.6.0.38's code before its tag, `halo mcp serve`" in guest)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

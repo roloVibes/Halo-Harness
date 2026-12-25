@@ -8,8 +8,8 @@ that speaks MCP) is the orchestrator and hands authorized, bounded work to Halo 
 shows that work. These are two words for how you work, not two apps and not a setting: the same Halo does both.
 Claude Code through the plugin was run for real on 3.6.0.30, and on 3.6.0.40 on Windows (Claude Code in print mode,
 driven by a script, not by a person). A script of the builder's was the client in other real runs, among them, on
-3.6.0.38's code, `halo mcp serve` (`halo_capabilities` and `halo_models`) and two hand-outs to a real local model, with
-the Steward's model on a second machine. Other MCP clients are tested on stand-ins only.
+3.6.0.38's code before its tag, `halo mcp serve` (`halo_capabilities` and `halo_models`) and two hand-outs to a real
+local model, with the Steward's model on a second machine. Other MCP clients are tested on stand-ins only.
 
 ## One server, two ways in
 
@@ -21,7 +21,7 @@ run", below; tested on stand-ins, and run for real as said above):
 
 - **Claude Code's plugin** (`halo guest install`, below). It starts the server for each Claude Code session and adds
   what only the plugin can: Studio shows that Claude Code session's own agents, their tools, its plan and objective.
-- **`halo mcp serve`**, for MCP clients (tested on stand-ins; run for real only with a script as its client, on 3.6.0.38's code): add it the way that client adds a stdio server (for Claude Code without
+- **`halo mcp serve`**, for MCP clients (tested on stand-ins; run for real only with a script as its client, on 3.6.0.38's code before its tag): add it the way that client adds a stdio server (for Claude Code without
   the plugin: `claude mcp add halo -- halo mcp serve`). No plugin, no hooks. With the plugin installed, do not also add
   `halo mcp serve` to the same Claude Code: you would get the tools twice.
 

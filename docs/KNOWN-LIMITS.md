@@ -14,7 +14,7 @@ for this release:
 - Claude Code handing work to a local model through the plugin: run for real on 3.6.0.30 and on 3.6.0.40 (on
   Windows, Claude Code driven by a script, not by a person), not on this release;
 - `halo mcp serve` with Claude Code or another harness as its client (a script of the builder's was its client in a
-  real run on 3.6.0.38's code);
+  real run on 3.6.0.38's code before its tag);
 - a host of yours that needs a key, marked for hand-outs;
 - the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39
   and 3.6.0.40, and on Windows on 3.6.0.40 in a scratch home on an existing account, with Python and Git already on
@@ -276,8 +276,9 @@ yourself.
 ## Other tools using Halo (the MCP server, hand-outs)
 
 - **`halo mcp serve` has not been run with Claude Code or another harness as its client.** A script of the
-  builder's was its client in a real run on 3.6.0.38's code (`halo_capabilities` and `halo_models`, which listed the
-  real local models of two real machines). Every row of `halo_capabilities` says `tested`; none says `validated`.
+  builder's was its client in a real run on 3.6.0.38's code before its tag (`halo_capabilities` and `halo_models`,
+  which listed the real local models of two real machines). Every row of `halo_capabilities` says `tested`; none
+  says `validated`.
 - **A host of yours with a key, marked for hand-outs, has not been run for real.** Its names are looked up in DNS on
   every call, with no timeout of Halo's own, and a resolver that changes its answer between the check and the call
   is a limit ([GUEST.md](GUEST.md)).
@@ -354,9 +355,10 @@ yourself.
   no known cause; their tests print more when they fail, which is not a fix.
 - **Linux: the real runs were made on one Linux VM, none by a person**: the documented one-line installer from
   nothing, a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40; on 3.6.0.40's
-  version commit, an install from git taken back to 3.6.0.39 and forward again with `halo update --to`; and the runs
-  of 3.6.0.39's changes named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The whole suite
-  runs there in CI.
+  version commit, an install from git taken back to 3.6.0.39 and forward again with `halo update --to`, and the same
+  on 3.6.0.41's version commit (an install from git with uv, in a new home, taken back to 3.6.0.40 and forward again);
+  and the runs of 3.6.0.39's changes named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The
+  whole suite runs there in CI.
 - **The documented one-line installer has been run from nothing on Linux and once on Windows**: on Linux on the four
   releases above, on Windows on 3.6.0.40 (in a scratch home on an existing account, with Python and Git already on
   its PATH); never on macOS, and not on this release.
