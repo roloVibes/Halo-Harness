@@ -595,8 +595,9 @@ def test_the_corrections_of_3_6_0_42_say_what_the_record_shows(ctx: Ctx):
         ctx.check(f"it has {sub!r}", sub in new)
     for place in _X_PLACES:
         ctx.check(f"{place} has its entry in the 3.6.0.42 section", f"**{place}**" in new)
+    # at least these entries: the release may add its own to the section
     ctx.check(f"each of its {len(_X_PLACES)} entries ends with its date and 3.6.0.42",
-              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.42\.", new)) == len(_X_PLACES))
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.42\.", new)) >= len(_X_PLACES))
     for was, now in (
             ("13, 9, 8 and 7 of 20", "14, 9, 8 and 7 of 20"),
             ("A success, exit 0, in `demo3_3632`", "in `demo3_3632` started through Studio's Run it route (HTTP 202)"),
