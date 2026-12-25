@@ -12,7 +12,10 @@
    picked;
 4. at spawn: a plain session's coder card under `roles.coder: measured`
    (3.6.0.0 R5c: a session reads no lineup) runs on the measured best, the
-   reason on its agent row; with nothing measured, on the auto pick.
+   reason on its agent row; with nothing measured, on the auto pick;
+5. 3.6.0.42: a free OpenRouter model is never the measured pick, even with
+   the best measured rate; the reason says when it would have won, and with
+   only free OpenRouter models measured, the auto pick runs, saying so.
 No real model call (a mocked upstream). Run: python -m tests.test_models_measured_routing
 """
 from __future__ import annotations
@@ -76,6 +79,33 @@ def test_nothing_measured_falls_back_to_the_auto_pick(ctx: Ctx):
     p = pick_measured(None, kind="plan", main_ref="or:mock/auto-main", rows={}, stats={})
     ctx.check(f"no index either: main's model, both said, got {p.line()!r}",
               p.fallback and p.reason.startswith("nothing measured for plan yet, so the auto pick: no model index yet"))
+
+
+@test
+def test_a_free_openrouter_model_is_never_the_measured_pick(ctx: Ctx):
+    from halo_harness.models_auto import pick
+    from halo_harness.outcomes.routing import pick_measured
+    free = "or:mock/auto-free:free"
+    left = "; free OpenRouter models are left out (OpenRouter limits how often they answer)"
+    rows = {**_rows(), free: {"kinds": ["code"], "scores": {"code": 0.95, "bulk": 1.0},
+                              "facts": {**_rows()["or:mock/auto-cheap"]["facts"], "price_in_per_m": 0.0,
+                                        "price_out_per_m": 0.0}}}
+    p = pick_measured(None, kind="code", needs=["tools"], main_ref="or:mock/auto-main", rows=rows,
+                      stats=_stats(code_eyes=(4, 5), code_cheap=(2, 5), **{"code_free:free": (5, 5)}))
+    ctx.check(f"the free one measured best (5/5): the best of the others runs it, the reason saying the free ones are "
+              f"left out, got {p.line()!r} {p.alternatives}",
+              p.ref == "or:mock/auto-eyes" and p.reason.endswith(f"(measured 4/5 code){left}")
+              and free not in p.alternatives)
+    p = pick_measured(None, kind="code", needs=["tools"], main_ref="or:mock/auto-main", rows=rows,
+                      stats=_stats(code_eyes=(4, 5), **{"code_free:free": (1, 5)}))
+    ctx.check(f"a free one that measured worse: nothing said of it, got {p.line()!r}",
+              p.ref == "or:mock/auto-eyes" and p.reason.endswith("(measured 4/5 code)"))
+    auto = pick(None, needs=["tools"], main_ref="or:mock/auto-main", rows=rows)
+    p = pick_measured(None, kind="code", needs=["tools"], main_ref="or:mock/auto-main", rows=rows,
+                      stats=_stats(**{"code_free:free": (5, 5)}))
+    ctx.check(f"only the free one measured: the auto pick runs it (never the free one), saying so, got {p.line()!r}",
+              p.ref == auto.ref != free and p.reason == ("only free OpenRouter models were measured for code here, and "
+                                                         f"they are left out, so the auto pick: {auto.reason}"))
 
 
 @test

@@ -37,7 +37,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
 
 test, TESTS = new_registry()
-GONE = "meta/muse-ember-1.1:free"  # the gate's pick: OpenRouter no longer lists it
+# a model OpenRouter no longer lists (the gate's was the `:free` variant `meta/muse-ember-1.1:free`; since 3.6.0.42 no
+# auto pick names a free OpenRouter model, so the stand-in is a paid one)
+GONE = "meta/muse-ember-1.0"
 NOW = "meta/muse-ember-1.1"        # what OpenRouter's list has today
 KEY = "sk-or-example"              # never sent anywhere: the refresh is a fake
 LINE = "auto picks:"
@@ -78,10 +80,11 @@ def _join_workers() -> None:
 
 
 def _rows(state_dir) -> list:
-    """The catalog listing's stand-in (models_best_at.catalog_rows): one free, tool-calling text row per id on disk."""
+    """The catalog listing's stand-in (models_best_at.catalog_rows): one paid, tool-calling text row per id on disk
+    (3.6.0.42: a free OpenRouter row is never an auto pick)."""
     from halo_harness.providers.databricks import load_models_json
     return [{"ref": f"or:{mid}", "provider": "openrouter", "context_tokens": 128000, "max_output_tokens": 8192,
-             "price_in_per_m": 0.0, "price_out_per_m": 0.0, "modalities_in": ["text"], "modalities_out": ["text"],
+             "price_in_per_m": 0.1, "price_out_per_m": 0.4, "modalities_in": ["text"], "modalities_out": ["text"],
              "tools": True, "reasoning": {"kind": "none"}, "local": False}
             for mid in sorted(load_models_json(state_dir))]
 

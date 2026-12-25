@@ -14,13 +14,18 @@ task needs:
 * the candidates: the index's rows that state every need (an unstated fact
   is not a yes), answer in text and do not state "no tool calls" (every
   agent works through its tools); a video need no model has falls back to
-  vision (the Media tool turns a video into frames);
+  vision (the Media tool turns a video into frames). 3.6.0.42: never a free
+  OpenRouter model (`is_free_openrouter`: a `:free` variant, or a price
+  stated as zero, as OpenRouter's free router `or:openrouter/free` has):
+  OpenRouter limits how often they answer, and the 3.6.0.41 gate's runs got
+  HTTP 429 on every call of one. A model a person names is never changed;
+  local models and other providers' free rows stay candidates;
 * the band (the lineup's `budget.band`): `low` the cheapest candidate, `mid`
-  the best one within `MID_WINDOW` x the cheapest paid one (free and local
-  ones always count), `high` the strongest. "Best" is the mean of the index's
-  scores for the kinds behind the needs (`NEED_KINDS`; reasoning takes the
-  better of code and research); with no needs it is cheap and fast (bulk and
-  measured speed);
+  the best one within `MID_WINDOW` x the cheapest paid one (local ones and
+  other providers' free ones always count), `high` the strongest. "Best" is
+  the mean of the index's scores for the kinds behind the needs (`NEED_KINDS`;
+  reasoning takes the better of code and research); with no needs it is
+  cheap and fast (bulk and measured speed);
 * a tie goes to the session's own model, then (band low) to a local one,
   then the cheaper, then model_rank's newer version, larger context, a provider
   with a key, then the ref's name (3.3.16.2); no candidate -> main's model;
@@ -30,6 +35,10 @@ task needs:
 The reason is one line naming the deciding need and the price ("an image in
 the task, the cheapest vision model ($0.30/$1.20 per 1M)"); `Pick.line()` is
 what Studio and the child's first note show. Deterministic given the index.
+3.6.0.42: it ends `FREE_OR_LEFT_OUT` when the band's rule over the candidates
+with the free OpenRouter rows would have chosen one of those; with no
+candidate because only free OpenRouter rows fit, it says that, not "no model
+in the catalog has ...", and main's model runs it.
 """
 
 from __future__ import annotations
@@ -59,6 +68,8 @@ _EXTS = {
 _EXT_RE = {need: re.compile(r"\.(?:" + "|".join(exts) + r")\b", re.IGNORECASE) for need, exts in _EXTS.items()}
 _WHAT = {"vision": "an image", "audio": "audio", "video": "a video", "pdf": "a PDF"}
 _MODALITIES = ("vision", "audio", "video", "pdf")
+FREE_OR_WHY = "OpenRouter limits how often they answer"  # 3.6.0.42: why a free OpenRouter model is never picked
+FREE_OR_LEFT_OUT = f"free OpenRouter models are left out ({FREE_OR_WHY})"
 
 
 @dataclass
@@ -178,7 +189,23 @@ class _Cand(NamedTuple):
     facts: dict
 
 
-def _candidates(entries: dict, needs: list, main_ref: str) -> list:
+def is_free_openrouter(ref, facts: dict) -> bool:
+    """3.6.0.42: an OpenRouter row (`or:`) that is free -- its ref ends `:free`, whatever its price facts say, or
+    its price is stated as zero (blended price 0, what `price_words` calls "free": OpenRouter's free router
+    `or:openrouter/free` has no suffix). A variable price (OpenRouter's -1) is no price, not free; a local row
+    never counts."""
+    ref, facts = str(ref or ""), facts if isinstance(facts, dict) else {}
+    if not ref.startswith("or:") or facts.get("local") is True:
+        return False
+    if ref.lower().endswith(":free"):
+        return True
+    from halo_harness.capabilities_strengths import blended_price
+    return blended_price({**facts, "ref": ref}) == 0.0
+
+
+def _candidates(entries: dict, needs: list, main_ref: str, left_out: Optional[list] = None) -> list:
+    """The rows that may run the task (the module docstring). 3.6.0.42: a free OpenRouter row is never one; each
+    that would have been one is appended to `left_out` when a list is given (the reason's words)."""
     from halo_harness.capabilities_strengths import blended_price
     out = []
     for ref in sorted(entries):
@@ -188,7 +215,11 @@ def _candidates(entries: dict, needs: list, main_ref: str) -> list:
         if f.get("tools") is False or (isinstance(mo, list) and "text" not in mo):
             continue
         if all(has(f, n) for n in needs):
-            out.append(_Cand(ref, strength(e, needs), blended_price({**f, "ref": ref}), f.get("local") is True, f))
+            cand = _Cand(ref, strength(e, needs), blended_price({**f, "ref": ref}), f.get("local") is True, f)
+            if not is_free_openrouter(ref, f):
+                out.append(cand)
+            elif left_out is not None:
+                left_out.append(cand)
     return out
 
 
@@ -256,27 +287,37 @@ def pick(state_dir, *, needs=(), task_text: str = "", attachments=(), band: str 
     entries = load_rows(state_dir) if rows is None else rows
     if not entries:
         return Pick(main_ref, "no model index yet (`halo models analyze` builds it); using main's", wanted, [], True)
-    cands, note = _candidates(entries, wanted, main_ref), ""
+    free_out: list = []  # 3.6.0.42: the free OpenRouter rows left out that would have been candidates
+    cands, note = _candidates(entries, wanted, main_ref, free_out), ""
     if not cands and "video" in wanted:
         relaxed = [n for n in wanted if n != "video"] + ([] if "vision" in wanted else ["vision"])
         relaxed = [n for n in NEEDS if n in relaxed]
-        cands = _candidates(entries, relaxed, main_ref)
+        relaxed_out: list = []
+        cands = _candidates(entries, relaxed, main_ref, relaxed_out)
         if cands:
-            wanted, note = relaxed, "no model takes video, so vision reads the Media tool's frames: "
+            took = ("only free OpenRouter models take video, and they are left out" if free_out
+                    else "no model takes video")
+            wanted, note, free_out = relaxed, f"{took}, so vision reads the Media tool's frames: ", relaxed_out
     from halo_harness.providers.placement import auto_gate  # 3.3.6.0 R1: no tool calling -> never an agent
     cands, gated = auto_gate(cands, state_dir)
     if not cands:
         has = "+".join(wanted) or ("tools" if gated else "")
-        return Pick(main_ref, ("; ".join(gated[:1] + [""]) if gated else "") + f"no model in the catalog has {has}; "
-                    "using main's", wanted, [], True)
+        none = (f"only free OpenRouter models {f'have {has}' if has else 'could run it'}, and they are left out "
+                f"({FREE_OR_WHY})") if free_out else f"no model in the catalog has {has}"
+        return Pick(main_ref, ("; ".join(gated[:1] + [""]) if gated else "") + f"{none}; using main's", wanted, [],
+                    True)
     from halo_harness.models_auto_local import note_for, state_for, weigh  # 3.3.7.0 R3: fit + warm state weigh in
     local_state = state_for(cands, main_ref, state_dir) if local_state is None else local_state
     cands, skipped = weigh(cands, local_state)
     gated = gated + skipped
+    left = ""  # 3.6.0.42: the band's rule with the free OpenRouter rows back in would have chosen one of them
+    if free_out and _choose(cands + free_out, wanted, band, main_ref)[0].ref in {c.ref for c in free_out}:
+        left = f"; {FREE_OR_LEFT_OUT}"
     from halo_harness.outcomes.learn import relearn  # 3.1.9.0 R3: what was measured weighs in
     (best, ordered, rule, tie), learned = relearn(state_dir, cands, wanted, band, main_ref,
                                                   _choose(cands, wanted, band, main_ref), kind=kind, role=role,
                                                   stats=stats, cfg=learn)
     deciding = next((why[n] for n in DECIDE_ORDER if n in why), "no special needs")
-    reason = f"{deciding}, {note}{rule} ({price_words(best.facts)}){tie}{learned}" + (f"; {gated[0]}" if gated else "")
+    reason = (f"{deciding}, {note}{rule} ({price_words(best.facts)}){tie}{learned}{left}"
+              + (f"; {gated[0]}" if gated else ""))
     return Pick(best.ref, reason, wanted, [c.ref for c in ordered[1:4]], local_note=note_for(best.ref, local_state))
