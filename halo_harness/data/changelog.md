@@ -1,5 +1,76 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.42] - 2026-12-25
+
+Automatic model picks no longer choose a free OpenRouter model, and the `needs` in an agent's file now count when a
+workflow's step starts it. In the real runs of the shipped `bug-fix` workflow on 3.6.0.41, its first agent ran on a
+free model that refused every call (HTTP 429), and no run got past its first step. In one real run of this release's
+code before its tag, the same workflow fixed its bug and the check written before the run passed (on Windows, in a
+terminal, driven by a script). The pages are corrected where a reading of 3.6.0.41 found them saying more or less
+than the record, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
+
+Going back: `halo update --to v3.6.0.41` goes back from this version. This version writes no new file, key or record
+kind.
+
+### Fixed
+
+- **Automatic picks leave free OpenRouter models out.** 3.6.0.41 builds the model index at a run's start, so an agent
+  whose model was left to a pick (`auto` or `measured`, in its file or in the model table) was picked from it, and
+  every price band let free models in. On the list OpenRouter served on 2026-12-24, four free models won every band
+  for an agent with no special needs. In three real runs of the `bug-fix` workflow on 3.6.0.41 (`halo workflows run`,
+  on Windows, driven by a script), the tester, the only agent that started, ran on `or:z-ai/glm-5.3:free`, and every
+  call to it was answered HTTP 429: two runs ended failed after about 25 minutes, and the script stopped the third at
+  its 25-minute limit. Now an `auto` or `measured` pick never chooses a free OpenRouter model from the catalog (a
+  `:free` variant, or OpenRouter's free router `or:openrouter/free`). When one would have been the pick, the reason
+  ends "; free OpenRouter models are left out (OpenRouter limits how often they answer)"; when only free OpenRouter
+  models fit, the reason says so and the agent runs on the session's model, whatever that is. A model you name
+  yourself (in an agent's file, a role, `--role`, a call) is never changed, so a free one still runs when you choose
+  it. Local models and other providers' rows count as before. Shown with stand-ins (tests), and in a real run of this
+  release's code before its tag and before its second fix (`pre3642/B`): both agents of the `bug-fix` workflow were
+  picked a paid model, each with that reason, and every call was answered.
+- **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
+  name from the agent's file, and that path passed none of the file's `needs` on to the pick, so a step's agent was
+  picked as if its file named none, though `docs/AGENTS.md` says `auto` picks by what the agent needs. With free
+  models left out, a real run of this release's code without this change (`pre3642/B`) gave both agents of the
+  `bug-fix` workflow the cheapest model, `or:meta-llama/llama-3.1-8b-instruct`: the coder's one edit did not apply,
+  the bug was not fixed, the check written before the run failed, and the run ended not a success (exit 2). Now the
+  file's `needs` reach the pick, beside a card's, and the shipped `tester` says `needs: [tools]`, as the `coder`
+  does. In a real run of this release's code before its tag (`pre3642nd/B`: the same workflow and task in a new
+  folder, on Windows, in a terminal, driven by a script), both agents ran on `or:deepseek/deepseek-v4.1-flash-1214`
+  (the reason: "the bio asks for tools, the best tools model within 3x the cheapest ($0.01/$0.12 per 1M); ..."), the
+  bug was fixed, the check written before the run passed, and the run ended a success (exit 0, 37 s). One run of one
+  task shows that it can, not how often it does.
+
+### Docs
+
+- The pages are set right where a reading of 3.6.0.41 found them saying more or less than the record. The limits page
+  counted as done a pair that was not, left out real runs the record holds and a mark one of them drew, and left out
+  what 3.6.0.34's and 3.6.0.41's own notes name as not run; one limit said of every stop what holds of the session's
+  own stop; one named what decides a call without an enabled pack's policy, and two limits had no link to what these
+  rules decide; the session export's page said the file carries no provider key, where the redactor it names is
+  best-effort; four figures said GB where the record has GiB. Some entries of the corrections list itself are set
+  right in place. [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has an entry for each place.
+- Three lines of released notes have a dated correction line under them: 3.6.0.41's "Each place is corrected" (not
+  each), its line that all six of its correction lines are in the packaged copy `halo whatsnew` prints (3.6.0.29's is
+  not, from 3.6.0.41 on), and 3.6.0.38's GB figures (they are GiB). The lines themselves are unchanged.
+- `docs/ROLES.md`, `docs/AGENTS.md`, `docs/OUTCOMES.md` and `docs/MODELS-catalog.md` say what 3.6.0.42 changes.
+  `docs/KNOWN-LIMITS.md` names what of it has not been run for real, what the 3.6.0.41 runs made after its tag
+  showed, and a command sent to the background that consent refused in a real run before this tag.
+
+### Known limits
+
+- An agent with no `needs` gets the cheap, fast pick: on OpenRouter's list of 2026-12-24,
+  `or:meta-llama/llama-3.1-8b-instruct`. Say what an agent needs (`needs: [tools]` for one that runs commands or
+  edits files), or name its model. A copy of the shipped `tester` you made before 3.6.0.42 keeps what it said.
+- Only OpenRouter's free models are left out; another provider's free rows are still candidates. On an OpenRouter
+  account with no credit, a pick that was a free model is a paid one now, which that account cannot pay for: name a
+  free model yourself, or add credit.
+- When only free OpenRouter models fit, the agent runs on the session's model, even when that is a free OpenRouter
+  model you chose for main.
+- A run whose calls are all refused still waits through Halo's backing off (about 25 minutes in the 3.6.0.41 runs)
+  before its step fails.
+- The reason still says "the bio asks for" of the `needs` in an agent's file: the words are older than 3.6.0.42.
+
 ## [3.6.0.41] - 2026-12-24
 
 Four faults that real runs on 3.6.0.40 found are put right. Studio's Session view now shows a hand-out worker's
@@ -1436,55 +1507,3 @@ Sent once: a session on a cloud model stops sending the same thing twice, about 
 
 - No real cloud model was called: that a model uses its tools the same way with the shorter text is unchecked
   (local models have run this way since the lean form shipped). macOS was run by CI only.
-
-## [3.6.0.30] - 2026-11-28
-
-Review before ready: two independent readers read a finished plan, and you accept or reject what they object to.
-  Correction (2026-11-29, in 3.6.0.33): the two readers are two calls on the plan's own model, each without the
-  other's answer: a second assessment, not independent evidence.
-
-### Added
-
-- **Review this plan** (Studio, Agents -> 2 · Workflows, on a finished plan). One press starts two readers, an
-  architect (does the plan hang together, is anything over-built, what is missing) and a critic (what will
-  break, which task has no real check, which assumption carries too much). Each reads the plan once and apart:
-  neither sees the other's answer. The row says what runs and what it costs before you press: two calls on
-  the plan's own model, "about $X", "free (local)" or "unknown" (never $0). Nothing starts by itself.
-- **One short list of objections** (at most eight; a point both raised is listed once). Each says who raised
-  it, what it is about, the problem, and the change proposed in plain words. **Accept** changes the plan (it
-  is drawn beside, and its files are written); **Reject** leaves it as it was. By clicks, or by keys while the
-  focus is in the list: `A` accept, `R` reject, Up / Down the objection. Each card also lists what accepting
-  would change (a task added, changed or taken out; a line added or taken out), said by Halo from the change
-  itself, so Accept is a yes to exactly what you see.
-- **Ready.** The plan reads "ready" when it was reviewed, every objection is ruled and the plan lacks nothing.
-  You may review again, at most three reviews a plan; what you rejected is not raised again in the same
-  words. Your goal and your decisions stay yours: a reader's change cannot rewrite them, and a question you
-  left unanswered stays open.
-  Correction (2026-11-29, in 3.6.0.33): in real runs the line said the plan lacks nothing with one and with two
-  questions still open; "lacks nothing" means no part of the plan is missing (its goal, who it is for, its tasks
-  with their files and checks, when it is done), not that no question is open.
-- A review has a Stop and ends with Studio like a round's call; a review that stopped offers Ask again (the
-  two calls once more) with its own words. The plan's cap holds: when the first reader's call takes the plan
-  to its cap, what that reader said is kept and a note says the second was not asked.
-- `docs/PLANNER.md` gained "Review before ready"; the real-use check's `plan` step goes on to a review, an
-  accepted and a rejected objection, and Studio killed during a review call.
-
-### Fixed
-
-- `plan.md` no longer tells you to edit `plan.yaml` (Halo never read it back). It says what is true: what you
-  change in the plan's files by hand stays until the plan next changes. A review's press and a Reject leave such
-  a file as you left it. When the plan changed after its workflow was made, the plan's row says so.
-- Studio now reads a refused request's body before it answers, for a wrong token and another origin too. On
-  Windows the refusal could arrive as a reset connection instead of its 401 / 403.
-
-### Not in this release
-
-- A second model for the readers, talking an objection through, versions of a plan, a setup proposed by a
-  model. Making a workflow from the plan stays as it is, reviewed or not (its row is not shown while a review
-  runs or has stopped). What an ordinary session's model is sent does not change.
-
-### Not verified in the making
-
-- No review on a real LOCAL model (the build machine's Ollama was not running). Two reviews on a real cloud
-  model were run by hand (two calls each): the two readers raised different, concrete objections, and none
-  was about the form of the plan. The page was driven in headless Chrome on Linux only.

@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.42] - unreleased
+## [3.6.0.42] - 2026-12-25
 
 Automatic model picks no longer choose a free OpenRouter model, and the `needs` in an agent's file now count when a
 workflow's step starts it. In the real runs of the shipped `bug-fix` workflow on 3.6.0.41, its first agent ran on a
