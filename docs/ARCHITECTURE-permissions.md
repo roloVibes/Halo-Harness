@@ -193,6 +193,34 @@ model requests at the provider choke point (`providers/http.py`), never a tool c
 the precise statement of what `auto` allows becomes: everything not matched by your own deny / ask rule, your own
 hook, or the verdict of a pack policy you armed.
 
+### A TaskStop that names nothing running (3.6.0.43)
+
+TaskStop stops a background shell or a helper by its id (`task_id`, or `shell_id`). It is in "Everything else" in the
+table above: asked in `default` and `acceptEdits`, refused in `plan` and `dontAsk`, and allowed in `auto` and
+`bypassPermissions` (step 3 of `decide()`'s order). Where that ask has nobody to answer it, `agent/policy_gate.py`
+(`_stops_nothing`, right after `decide()` and a run's command consent) allows a TaskStop that names nothing running.
+The call then runs and stops nothing, and the model gets the tool's own error: `Either task_id or shell_id is
+required`, or `Unknown shell_id/task_id 'done'. Known background shells: (none)` (the session's shells are named in
+place of `(none)` when it has some). All three must hold:
+
+- the decision is the mode table's own ask: no rule of yours matched the call, so a deny, ask or allow rule for
+  TaskStop decides it as before;
+- nobody could answer it: print mode refuses the mode's ask (`halo -p`, `halo workflows run` and `try`; a refusal is
+  asked of no `PermissionRequest` hook and no prompt tool), or the session is not interactive, gets no live card from
+  its parent (a helper of an interactive session, a background one included, can get one), and has no
+  `PermissionRequest` hook (for any tool) and no `--permission-prompt-tool` (one with `--permission-prompts none`
+  asks nobody). A workflow's step agent in Studio is such a session where your settings give it no
+  `PermissionRequest` hook;
+- it names nothing running: it has no id, an empty one or one that is not text, or the id is no job of the session's
+  job registry (finished or not) and no entry of the helpers' task map the session sees (any entry, the run's own
+  agents among them in a workflow run). A helper of an earlier process that only the session's folder still lists
+  counts as nothing running: the tool loads it and answers with its own error, stopping nothing.
+
+The allow's source is the mode, not consent. A pack's deny or ask and your PreToolUse hook still stand over it, as
+over any allowed call. Everything else is decided as before: a TaskStop that names a shell or helper of the
+session, running or ended, is asked about, so where nobody can answer it is refused. Tested on stand-ins
+(`tests/test_policy_gate.py`, `tests/test_crew_flow_run.py`); no real run of it is recorded.
+
 ## Hooks protocol
 
 `hooks.py` implements Claude Code's hook protocol verbatim -- matcher +

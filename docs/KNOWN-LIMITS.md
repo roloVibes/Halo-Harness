@@ -67,11 +67,19 @@ for this release:
 Agent call by the agent's name, and that call passes the agent file's `needs` on to the pick as main's call by name
 does (read in the code). No test starts a box and reads its pick, and no real run of one is recorded for this release.
 
-**Every check of a workflow is an agent's own word, on the run's own model.** No check is a command Halo runs and
-reads by its exit code. The builder answers its own check unless the step names another agent to answer it (in
-`test-first` and `bug-fix` the tester); the tester's check, where a workflow has one, is another agent's assessment
-on the same model, not independent evidence. Before you trust "a success", run the tests
-yourself.
+**Every check of a workflow is an agent's own word.** No check is a command Halo runs and reads by its exit code. The
+builder answers its own check unless the step names another agent to answer it (in `test-first` and `bug-fix` the
+tester); the tester's check, where a workflow has one, is another agent's assessment, not independent evidence. Since
+3.6.0.42 each step's agent that leaves its model to a pick is picked by the `needs` in its own file, so the agents of
+one run can run on different models: in a real run of a workflow made from a plan on 3.6.0.42's tag, its reviewer ran
+on another model than its coder and tester, which shared one (`rc3642/plan_5e_4b`). The shipped `coder` and `tester`
+both say `needs: [tools]`, and in every real run of `bug-fix` on 3.6.0.42's tag they ran on one model. The receipt
+names, per step, who answered its check and on which model (when Halo knows it). On 3.6.0.42 it named a check's
+answer an assessment only when every agent of the run ran on one model; since 3.6.0.43 one line also does so when they
+ran on more than one, naming each check answered yes or no, and a step's line says when the agent that answered its
+check checked its own work, or ran on the same model as another of the step's agents, whose work it checked (tested on
+stand-ins; see [STUDIO-workflows.md](STUDIO-workflows.md#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)).
+Before you trust "a success", run the tests yourself.
 
 ## Helpers (the Agent tool)
 
@@ -104,9 +112,11 @@ yourself.
   the cap.** The run ends either way and is not a success either way; only the reason it gives is the cap's, not
   "stopped by you". A stop on the run's own row (Studio's Stop for the run, or Studio closing) is not: such a run
   ends `stopped by you` (read in the code, not run).
-- **A step's agent cannot ask you anything during a run.** A command it would ask about is refused. The only way to
-  allow commands is command consent, given before the run (`--allow-commands`, or the ticks in Studio's Run it).
-  Studio has no permission prompts for a running workflow.
+- **A step's agent cannot ask you anything during a run.** Any call it would be asked about is refused: a command, a
+  change, a read outside its folder (Read, Glob, Grep), a web read, and a TaskStop that names a shell or helper of its
+  session (since 3.6.0.43 one that names nothing running is not asked about there: it runs, and the agent gets the
+  tool's own error). The only way to allow commands is command consent, given before the run (`--allow-commands`, or
+  the ticks in Studio's Run it). Studio has no permission prompts for a running workflow.
 - **Consent does not lift a refused change.** In a home at `default`, a step's Edit and Write calls are refused, and
   consent does not change that. An agent that then makes its change with commands leaves a run that lists the
   refused changes and is not a success, though the work may be done. For a workflow that edits files, run it in a
@@ -121,14 +131,33 @@ yourself.
   changes points (its refusal names the mode's ask, not the rule); a named agent beside an unnamed one that asks for a
   command: every command of the unnamed one refused while the named one's ran; a later run in the same home without
   consent, after one with it: every command refused. Each but the ask rule's case was seen on 3.6.0.33 and 3.6.0.34
-  too, and that one on 3.6.0.35. A call that an ask rule names, a path a Read or Edit rule denies (for a command,
-  only where Halo can read the path in it), a hook, a pack's policy, a command sent to the background, restricted
-  mode, plan mode, a tool the agent does not have, an agent's Write, a helper and main are tested on stand-ins. Of
-  these, a command sent to the background was also refused under consent in a real run of 3.6.0.42's code before its
-  tag, with an agent's `needs` not yet passed on (`pre3642/B`: three times; the agent sent the same command again in
-  the foreground, and it ran).
+  too, and that one on 3.6.0.35. All five were seen again on 3.6.0.42's tag (on Windows, on two cloud models:
+  `rc3642` C, D, E, K and N), where a Bash command that only reads ran without consent, as it does in every mode (in
+  C and N). A call that an ask rule names, a path a Read or Edit rule denies (for a command, only where Halo can read
+  the path in it), a hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the
+  agent does not have, an agent's Write, a helper and main are tested on stand-ins. Of these, a command sent to the
+  background was also refused under consent in a real run of 3.6.0.42's code before its tag, with an agent's `needs`
+  not yet passed on (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran).
+  An agent's Write was also refused under consent in a real run on 3.6.0.42's tag, beside its Edit (`rc3642/E`).
+  Consent never lifts a read outside the agent's folder (Read, Glob, Grep) either: a Read and a Grep were refused
+  under consent in `pre3642/B`, and a Grep on 3.6.0.42's tag (`rc3642/B_attempt2`). Nor did it lift a TaskStop: on
+  3.6.0.42's tag one was refused under consent in seven runs (`rc3642` E, SA, SE, SG, SS and plan_5e_4b, and the
+  gate's Part 4, `sitting_2026-12-25/A`), and each one whose input the record keeps named nothing running. Since
+  3.6.0.43 a TaskStop that names nothing running is not asked about where nobody can answer, with consent or without
+  (tested on stand-ins); one that names a shell or helper of the session is still refused, and consent does not lift
+  it.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for.
+- **A refused Read, Glob or Grep stays blocking unless a later call of the same tool ran to its end in its step.**
+  Reading the same file with a command does not count, and neither does another of the three, so a run whose task was
+  met can read not a success (exit 3) after a read outside its folder: seen on 3.6.0.42's tag, for one refused Grep
+  (`rc3642/B_attempt2`).
+- **A TaskStop that names a shell or helper of its session is still refused where nobody can answer** (3.6.0.43),
+  the agent's own shell included, running or ended. A run whose task was met then reads not a success (exit 3),
+  unless a later TaskStop ran to its end in that step: since 3.6.0.43 one that names nothing runs (and gets the tool's
+  own error), so it makes the refused one read recovered, though it stopped nothing. Neither has been seen in a real
+  run. A TaskStop that names nothing running is not asked about there:
+  [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
   answers the check ran to its end in the round that decided the step (an install, say), its yes reads `met`, even
   if its test command was then refused. The refusal is listed as blocking, and the run exits 3. In the other order
@@ -175,6 +204,14 @@ yourself.
   it says is still open before you make the workflow.
 - **A plan's two readers are two calls on the plan's own model**, each without the other's answer: a second
   assessment, not independent evidence. A second model for the readers is not in this release.
+- **Halo fills a plan's "Who it is for" from your answer in one case only** (3.6.0.43): your answer to the first
+  question of the first round whose words start with "Who" or "Whom" and hold "for" or "use" (or "uses", "used",
+  "using", "user", "users"), while the plan has none. It reads English words only. When the first round asks no such
+  question (one in a later round, or one worded "For whom ...?", does not count), when you leave that question
+  unanswered, or when your answer is a placeholder ("None", "n/a"), and no reply of the planner writes it either,
+  nothing else fills it (a reader's objection never changes it, and Halo does not read your edits of `plan.md`
+  back), so the plan cannot read ready. A question worded that way that asks something else ("Who pays for it?") is
+  taken as who it is for. Tested on stand-ins, not yet in a real run.
 - **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
   ..."). Moved to another folder or machine, that line points nowhere.
 - **An agent with no `needs` gets the cheap, fast pick** (3.6.0.42): with free OpenRouter models left out, `auto`

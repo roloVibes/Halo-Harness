@@ -8,6 +8,100 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.43] - unreleased
+
+A TaskStop that names nothing running is no longer refused where nobody could be asked, a run's receipt names each
+check's answer an assessment when its agents ran on more than one model too, and your answer to the planner's first
+who-question fills the plan's "Who it is for". Real runs on 3.6.0.42's tag (on Windows, in a terminal and in Studio,
+driven by a script) showed the need for each: refused TaskStop calls alone left four runs whose task was met not a
+success, the receipts of the two runs on two models named no answer an assessment, and in one real plan the answer
+to "Who is this tool for, ...?" never reached "Who it is for", so the plan never read ready. All three changes are
+shown with stand-ins (tests), not in a real run. The pages are corrected in 23 places, and seven places of released
+notes have a dated correction line under them, where a reading of 3.6.0.42's tag found them saying more or less than
+the record, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+
+Going back: `halo update --to v3.6.0.42` goes back from this version. This version writes no new file or record kind,
+but two new keys. An answer's line in a plan's record of the talk can hold `for_whom`, which 3.6.0.42 does not read:
+there a plan whose "Who it is for" came only from your answer reads it as missing again, and opening the plan writes
+its `plan.yaml` and `plan.md` without it (a file you changed by hand is left as it is). A step's record carries
+`work_by` (the agents whose work its check was asked about, each with its model), and so do the `map_step` rows a
+session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
+
+### Fixed
+
+- **A TaskStop that names nothing running is not refused where nobody could be asked.** TaskStop stops a background
+  shell or a helper by its id. On 3.6.0.42 a step agent's TaskStop in `default` or `acceptEdits` was the mode's ask,
+  which nobody can answer during a run, so it was refused and listed as blocking, even when it named nothing. The
+  receipts of the 21 real workflow runs on 3.6.0.42's tag list 53 refused TaskStop calls, in ten runs; each one whose
+  input the records keep named nothing running (no id, `done`, `None`, `1` and the like), and in four runs whose task
+  was met they alone made the run not a success. Now, where nobody could answer (print mode, as in
+  `halo workflows run`, or a session that is not interactive, gets no live card from its parent and has no
+  `PermissionRequest` hook and no prompt tool, as a step's agent in Studio), a TaskStop with no id, or with an id
+  that is no shell or helper of the session, runs: it stops nothing, the agent gets the tool's own error ("Unknown
+  shell_id/task_id 'done'. Known background shells: (none)"), and no refusal is listed. A TaskStop that names a
+  shell or helper of the session is decided as before, and so is every TaskStop under a rule of yours for it, a
+  `PermissionRequest` hook, a prompt tool, `plan` or `dontAsk`. Shown with stand-ins (tests), not in a real run.
+- **A receipt names each check's answer an assessment when the run's agents ran on more than one model.** On
+  3.6.0.42 the receipt said that each check's answer is an assessment only when every agent of the run ran on one
+  model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, a run can run on more: in the two
+  real runs of a workflow made from a plan on 3.6.0.42's tag (its coder and tester on one model, its reviewer on
+  another), no line of the receipt named an answer an assessment or said that a checker ran on the model of the
+  agent whose work it checked. Now such a receipt has one line, "the agents of this run ran on 2 models: each check's
+  answer is an assessment by the agent that gave it (step 1: coder on ...; ...)", naming each check answered yes or
+  no, and a step's line, after who answered its check on which model, says "coder checked its own work" when that
+  agent is one of the step's own, and "tester ran on the same model as coder, whose work it checked" when it ran on
+  the model of another of the step's agents (both, when both hold). The one-model line is unchanged. Shown with
+  stand-ins (tests), not in a real run.
+- **Your answer to the planner's first who-question fills the plan's "Who it is for".** On 3.6.0.42 only the
+  planner's own replies wrote "Who it is for", and an answer was a decision only. In a real plan on 3.6.0.42's tag
+  (`sitting_2026-12-25/A`, made in Studio's page by a script), round 1 asked "Who is this tool for, so I can
+  calibrate polish and error handling?", the answer "Just me, a small personal utility" never reached it, and the
+  plan never read ready ("Not ready: the plan still lacks 1 thing (Who it is for is missing.)."). Now, while the plan
+  has none, your answer to the first question of round 1 whose words start with "Who" or "Whom" and hold "for" or
+  "use" (or "uses", "used", "using", "user", "users") fills it: your pick, your own words, or, for You decide, the
+  recommended option (still listed under assumptions). A placeholder answer ("None", "n/a", "TBD") fills nothing.
+  The answer's line in the record of the talk keeps the words; a later reply of the planner may reword them, and the
+  plan's readers never change them. A record written by 3.6.0.42 is read as before (its answers fill no "Who it is
+  for"). Shown with stand-ins (tests, through Studio's routes), not in a real run.
+
+### Docs
+
+- The pages are corrected in 23 places where a reading of 3.6.0.42's tag found them saying more or less than the
+  record, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md); by the gate's ids: six places that put
+  real runs on 3.6.0.38's code, which ran on its code before its tag, and the Linux line, which left out the going
+  back shown on 3.6.0.41's version commit (NF42-A1, seven places); a map's box start counted among the items tested
+  on stand-ins (NF42-A2, NF-1); three limits that 3.6.0.42's own notes name (NL2 to NL4, one place) and two of
+  3.6.0.36's (V2, one place); a per cent for a request sent once (capability 10); the HANDBOOK's line on
+  `export --sanitize` (W1); three places that said a PowerShell command that only reads runs as such a Bash command
+  does (D42-M1); four that said every command of an agent that asks waits for you or is refused without consent
+  (D42-M2); the limit that a workflow's checks run on the run's own model (MISS-B1); the limit that named only
+  commands among the calls a step's agent cannot be asked about; the limit of what consent never lifts, which left
+  out the real runs on 3.6.0.42's tag; and a refused read outside the folder, which stays blocking unless a later call
+  of the same tool runs (a limit the page left out).
+- Seven places of released notes have a dated correction line under them, the lines themselves unchanged: 3.6.0.42's
+  four free models (one won every band; M4), 3.6.0.31's "about a quarter", twice (capability 10), and four lines of
+  3.6.0.30 that name the plan's readers (two calls on the plan's own model, a second assessment; 4c).
+- `docs/STUDIO-workflows.md`, `docs/ARCHITECTURE-permissions.md` (a new part: "A TaskStop that names nothing
+  running"), `docs/PLANNER.md` and `docs/KNOWN-LIMITS.md` say what 3.6.0.43 changes.
+
+### Known limits
+
+- A TaskStop that names a shell or helper of its session, the agent's own shell included, running or ended, is still
+  refused where nobody can answer, and a run whose task was met then reads not a success, unless a later TaskStop ran
+  in that step: one that names nothing now runs, so it makes the refused one read recovered, though it stopped
+  nothing. Neither has been seen in a real run.
+- A refused Read, Glob or Grep stays blocking unless a later call of the same tool ran in its step; reading the same
+  file with a command does not count, so a run whose task was met can read not a success after a read outside its
+  folder (`rc3642/B_attempt2`, exit 3). This version does not change that.
+- A run that refused TaskStop calls alone kept from reading a success can read one now, and a success is still the
+  agents' own word: in one real run on 3.6.0.42's tag (`rc3642/SG`, a task whose criterion cannot be met) the coder
+  made the tests pass by patching `unittest.TestCase.assertEqual`, the task read met, and only its five refused
+  TaskStop calls, each naming nothing running, made the run not a success. Under 3.6.0.43's rule the same calls would
+  leave no refusal, so the run would read a success (worked out from the record, not run).
+- Only round 1's first who-question fills "Who it is for", and only in English words; a question worded that way that
+  asks something else ("Who pays for it?") is taken as who it is for. A You decide answer that fills it is not marked
+  as assumed on the page's "For:" or in `plan.md` (it is still listed under assumptions).
+
 ## [3.6.0.42] - 2026-12-25
 
 Automatic model picks no longer choose a free OpenRouter model, and the `needs` in an agent's file now count when a

@@ -20,11 +20,16 @@ sent once, where no run that kept its rows had every pair done on both sides wit
 `export --sanitize` hands on a session log without your API keys, where its redactor is best-effort; three places
 said a PowerShell command that only reads runs as such a Bash command does (in every mode, said two; in plan mode,
 said the third), and four said that every command of an agent that asks waits for your OK, or is refused in a run
-without consent, where a Bash command that only reads runs. Seven places of released notes have a dated correction
-line under them. The record is named by its folders: `r3638` (the builder's own checks, before the tag of
-3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`, `rc3641` and `rc3642` (made to validate those releases), the Linux
-VM's log of the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick run
-again on 2026-12-25 by a script, with the code of tag `v3.6.0.42`, over the model index the `rc3641` runs kept (the
+without consent, where a Bash command that only reads runs. One limit said that a workflow's checks run on the run's
+own model, where since 3.6.0.42 the agents of one run can run on different models; one named only commands among the
+calls a step's agent cannot be asked about; the limit of what consent never lifts left out the real runs on
+3.6.0.42's tag; and the page left out that a refused read stays blocking unless a later call of the same tool runs.
+Seven places of released notes have a dated correction line under them. The record is named by its folders: `r3638`
+(the builder's own checks, before the tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`, `rc3641` and
+`rc3642` (made to validate those releases), `pre3642` (a real run of 3.6.0.42's code before its tag),
+`sitting_2026-12-25` (the gate's sitting on 3.6.0.42's tag; its folder `A` is Part 4), the Linux VM's log of the
+going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick run again on
+2026-12-25 by a script, with the code of tag `v3.6.0.42`, over the model index the `rc3641` runs kept (the
 script and its whole output are kept with the record). The dates in this section are the day its corrections were
 written; the release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
@@ -92,6 +97,91 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     itself. The real workflow runs on 3.6.0.42's code (`pre3642`, `pre3642nd` and `rc3642`) were started by
     `halo workflows run` and by Studio's Run it; the map of `rc3642`'s Studio runs has one box, a workflow's, and no
     agent's.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:66-70`**
+  - Was: "**Every check of a workflow is an agent's own word, on the run's own model.** ... the tester's check, where
+    a workflow has one, is another agent's assessment on the same model, not independent evidence. Before you trust
+    "a success", run the tests yourself."
+  - Now: "**Every check of a workflow is an agent's own word.** ... the tester's check, where a workflow has one, is
+    another agent's assessment, not independent evidence. Since 3.6.0.42 each step's agent that leaves its model to a
+    pick is picked by the `needs` in its own file, so the agents of one run can run on different models: in a real
+    run of a workflow made from a plan on 3.6.0.42's tag, its reviewer ran on another model than its coder and
+    tester, which shared one (`rc3642/plan_5e_4b`). The shipped `coder` and `tester` both say `needs: [tools]`, and
+    in every real run of `bug-fix` on 3.6.0.42's tag they ran on one model. The receipt names, per step, who answered
+    its check and on which model (when Halo knows it). On 3.6.0.42 it named a check's answer an assessment only when
+    every agent of the run ran on one model; since 3.6.0.43 one line also does so when they ran on more than one,
+    naming each check answered yes or no, and a step's line says when the agent that answered its check checked its
+    own work, or ran on the same model as another of the step's agents, whose work it checked (tested on stand-ins;
+    see [STUDIO-workflows.md](STUDIO-workflows.md#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)).
+    Before you trust "a success", run the tests yourself."
+  - The evidence: `rc3642/plan_5e_4b/10_models.json` (its coder and tester on `or:nvidia/nemotron-3.5-lightning`,
+    its reviewer on `or:qwen/qwen4-35b-a3b`), and the same three in the gate's Part 4 (`sitting_2026-12-25/A`); the
+    receipt record of each `bug-fix` run of `rc3642` (A, B, B_attempt2, C, D, E, G, N, S, S_attempt2, SA, SB, SD,
+    SE, SG and SS) names one model. `halo_harness/templates/crew/agents/coder.yaml` and `tester.yaml` say
+    `needs: [tools]`, `reviewer.yaml` `needs: [reasoning]`; at tag `v3.6.0.42`,
+    `halo_harness/crew/run_truth.py:274-280` writes its one line only when the run had one model. The words of
+    3.6.0.43: its `crew/run_truth.py` (`models_line`, `checked_work`) and `crew/runner.py` (the step line), tested in
+    `tests/test_step_runner.py`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:103-105`**
+  - Was: "**A step's agent cannot ask you anything during a run.** A command it would ask about is refused. The only
+    way to allow commands is command consent, ..."
+  - Now: "**A step's agent cannot ask you anything during a run.** Any call it would be asked about is refused: a
+    command, a change, a read outside its folder (Read, Glob, Grep), a web read, and a TaskStop that names a shell or
+    helper of its session (since 3.6.0.43 one that names nothing running is not asked about there: it runs, and the
+    agent gets the tool's own error). The only way to allow commands is command consent, ..."
+  - The evidence: the mode table at tag `v3.6.0.42` (`halo_harness/permissions.py:1318-1331`): a read outside a
+    working folder (`read_outside`), a web read (`web_read`) and every call in "Everything else" (`other`: TaskStop
+    among them, and an edit outside a working folder) are asked in `default` and `acceptEdits`, an edit in a working
+    folder in `default`; a step's ask has nobody to answer it in a run (print mode's refusal,
+    `permissions.py:2365-2369`; in a session with no card, `halo_harness/agent/loop.py:6863`). The receipts of the
+    real runs on the tag list refused Edit and Write (`rc3642/E`; a Write also in SD and plan_5e_4b), Read, Glob and
+    Grep (`rc3642` A, B_attempt2, C, N, SB and plan_5e_4b) and TaskStop (ten runs), each as "nobody could be asked".
+    The clause on TaskStop: 3.6.0.43's `halo_harness/agent/policy_gate.py` (`_stops_nothing`), tested in
+    `tests/test_policy_gate.py` and `tests/test_crew_flow_run.py`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:114-125`**
+  - Was: the bullet of what consent never lifts without the real runs on 3.6.0.42's tag: "... Each but the ask
+    rule's case was seen on 3.6.0.33 and 3.6.0.34 too, and that one on 3.6.0.35. A call that an ask rule names, ...
+    (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran)."
+  - Now: added, nothing removed: after "and that one on 3.6.0.35.": "All five were seen again on 3.6.0.42's tag (on
+    Windows, on two cloud models: `rc3642` C, D, E, K and N), where a Bash command that only reads ran without
+    consent, as it does in every mode (in C and N)."; and at its end: "An agent's Write was also refused under consent
+    in a real run on 3.6.0.42's tag, beside its Edit (`rc3642/E`). Consent never lifts a read outside the agent's
+    folder (Read, Glob, Grep) either: a Read and a Grep were refused under consent in `pre3642/B`, and a Grep on
+    3.6.0.42's tag (`rc3642/B_attempt2`). Nor did it lift a TaskStop: on 3.6.0.42's tag one was refused under consent
+    in seven runs (`rc3642` E, SA, SE, SG, SS and plan_5e_4b, and the gate's Part 4, `sitting_2026-12-25/A`), and
+    each one whose input the record keeps named nothing running. Since 3.6.0.43 a TaskStop that names nothing running
+    is not asked about where nobody can answer, with consent or without (tested on stand-ins); one that names a shell
+    or helper of the session is still refused, and consent does not lift it."
+  - The evidence: each run's receipt record and `07_commands_and_changes_asked.json` in `rc3642`. E: a home at
+    `default`, consent for both agents, the coder's Edit and Write refused ("nobody could be asked"). D: a deny rule,
+    the tester's four Bash commands and one PowerShell command refused ("a rule refuses it"). K: consent for the coder
+    and the ask rule `Edit(protected/**)`; `echo checked >> protected/ledger.txt` was refused with "mode
+    'acceptEdits' would ask for this Bash call". N: consent for the coder only, 44 Bash and 6 PowerShell commands of
+    the tester refused while the coder's ran. C: no consent, after B with consent in the same home, 27 Bash and
+    PowerShell commands refused. In C and N the tester's `ls -la` and other commands that only read ran. C, D, K and N
+    ran on `or:deepseek/deepseek-v4.1-flash-1214`, E on `or:nvidia/nemotron-3.5-lightning`. `pre3642/B` (consent for
+    both): its tester's Read and Grep refused as the mode's ask of a read outside the folder (`read_outside`);
+    `rc3642/B_attempt2` (consent for both): the tester's one Grep refused. The TaskStop calls: the receipts of those
+    seven runs, each with consent for the coder and the tester; in the session records of the six `rc3642` runs (in
+    the runs' own homes, which each run's `METHOD.txt` names) each TaskStop named no id, or an id such as `done`,
+    `None`, `1` or `undefined`: no shell was sent to the background in those sessions, and their helpers' task ids are
+    twelve hex digits. Part 4's files keep no TaskStop's input.
+    `halo_harness/crew/run_consent.py:70-79` (consent lifts a command's ask only). The sentence on 3.6.0.43: as for
+    `docs/KNOWN-LIMITS.md:103-105`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:126-127`**
+  - Was: the section on workflows and their runs without the limit that a refused read stays blocking unless a later
+    call of the same tool runs.
+  - Now: added after this line, nothing removed: "**A refused Read, Glob or Grep stays blocking unless a later call
+    of the same tool ran to its end in its step.** Reading the same file with a command does not count, and neither
+    does another of the three, so a run whose task was met can read not a success (exit 3) after a read outside its
+    folder: seen on 3.6.0.42's tag, for one refused Grep (`rc3642/B_attempt2`)."
+  - The evidence: `halo_harness/crew/run_truth.py` at tag `v3.6.0.42`: `kind_of` (`:54-55`) gives Read, Glob and
+    Grep each its own kind, the tool's name, where a command is the kind "command", and `settle` (`:142-145`) counts a
+    refused call recovered only when a call of its kind ran to its end after it in the step. `rc3642/B_attempt2`:
+    its task met, its one refused call a Grep left blocking, exit 3 (`SUMMARY.json`, `06_receipt_record.json`).
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/KNOWN-LIMITS.md:184-185`**
   - Was: the section on workflows and their runs without three limits that 3.6.0.42's own notes name.

@@ -153,7 +153,17 @@ when its task is met or not met; a run whose task is not known, or has no check,
 **One model is one assessment.** The receipt names, per step, the agent that answered its check and the model it ran
 on (when Halo knows it), and the run's record keeps the models its agents ran on. When every agent of a run ran on
 one model, the receipt says so in one line: each check's answer is then an assessment by an agent on that model, not
-independent evidence. A second agent on the same model is a separate assessment, not a second kind of proof.
+independent evidence. A second agent on the same model is a separate assessment, not a second kind of proof. That line
+reads `every agent of this run ran on <model>: each check's answer is an assessment by an agent on that model, not
+independent evidence`. When the agents of a run ran on more than one model (3.6.0.43) and at least one check was
+answered yes or no, one line says so and names each such check, who answered it and on which model (` on <model>` is
+left out where Halo does not know it): `the agents of this run ran on 2 models: each check's answer is an assessment
+by the agent that gave it (step 1: coder on <model>; step 3: tester on <model>)`. A step's line, after `its check
+answered by <agent> on <model>`, now also says, for a check answered yes or no, when that agent checked its own work
+(it is one of the step's own agents: the step's last agent answers its check unless the step names another) and when
+it ran on the same model as another of the step's agents, whose work it checked: `coder checked its own work`,
+`tester ran on the same model as coder, whose work it checked`, or `tester checked its own work and ran on the same
+model as coder, whose work it checked`. These words are tested on stand-ins; no real run has printed them yet.
 
 Beside them, facts read from each agent's own record, never from its words: the commands that ran to their end in the
 round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
@@ -167,6 +177,18 @@ change recovers nothing either: Halo cannot know that the command made that chan
 changes and is not counted a success (in a home that refuses changes, give the session a mode that lets them run:
 your own `permission_mode`). A command sent to the background only started, so it is not counted as one that ran.
 Recovered ones are listed and change nothing.
+
+**A TaskStop that names nothing running** (3.6.0.43). TaskStop stops a background shell or a helper by its id. One
+that names nothing running (no id, or an id that is no shell or helper of the session, such as `done` or `None`) is
+not asked about where nobody could answer: it runs, stops nothing, and the agent gets the tool's own error (`Either
+task_id or shell_id is required`, or `Unknown shell_id/task_id 'done'. Known background shells: (none)`), so it is
+not a refused call and blocks nothing. One that names a shell or helper of the session, running or ended, is asked
+about as before, so where nobody can answer it is refused and listed, and it blocks unless a later TaskStop ran to its
+end in its step (one that named nothing counts: Halo counts kinds). A rule of yours for TaskStop decides it as
+before. In the real runs on 3.6.0.42's tag the receipts list 53 refused TaskStop calls in ten runs; each one whose
+input the records keep named nothing running, and in four runs whose task was met they alone made the run not a
+success. The new rule is tested on stand-ins, not yet in a real run; where it holds is in
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 
 A run is **a success** only when it ran to its end, its task is met or it has no check, and no blocking refusal stands.
 Only a success is drawn done (green). `halo workflows run` exits with one of four codes (the same sentences as
@@ -192,8 +214,11 @@ end (3.6.0.33).
 An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so each command
 it would be asked about is refused. A Bash command that only reads (`git status`, `ls`, `cat`) is not asked about:
 every mode allows it, so it runs without consent, and it can read files outside the run's folder. Your rules still
-hold for it (a deny or ask rule for the command, a Read rule for a path Halo can read in it). For one run you can let
-named agents of the workflow run commands without being asked: `halo workflows run
+hold for it (a deny or ask rule for the command, a Read rule for a path Halo can read in it). Nor is a TaskStop that
+names nothing running asked about where nobody can answer (3.6.0.43): it runs without consent and stops nothing; one
+that names a shell or helper of the session is still asked about, so it is refused, and consent does not lift it, as
+it is no command ([what a run's receipt lists](#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)).
+For one run you can let named agents of the workflow run commands without being asked: `halo workflows run
 <name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all
 off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a
 pack's run. Before the first step one line says who has it and whose asks will be refused (in a session whose own mode

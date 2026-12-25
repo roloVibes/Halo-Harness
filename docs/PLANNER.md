@@ -122,6 +122,15 @@ check.`, `Nothing says when it is done.`); and where its two files are. "TBD", "
 as content; a todo app's own "todo" does. Lines in any script are told apart. The same answers give the same bytes.
 The model may take a line or a task out again (an open point your answer settled, a line it now says better), one
 line at a time; a question you left unanswered stays in the open list whatever the model sends.
+While the plan has no "Who it is for", your answer to the first round's who-question fills it (3.6.0.43): the first
+question of round 1 whose words start with "Who" or "Whom" and hold "for" or "use" (or "uses", "used", "using",
+"user", "users"), such as "Who is this tool for?" or "Who will use it?", not "Who will maintain it after launch?". Your
+pick fills it, or your own words (up to 400 characters there), or, when you chose You decide, the recommended option,
+which is still listed under assumptions (neither the plan's "For:" nor `plan.md` marks it so). A placeholder answer
+("None", "n/a", "TBD") fills nothing, and when you leave that question unanswered, no other answer is taken in its
+place. The answer's own line in the record of the talk keeps those words (`for_whom`); a later reply of the planner
+may reword them, and the plan's readers never change them. Tested on stand-ins (the tests' scripted planner, through
+Studio's routes), not yet in a real run.
 Opening a plan never rewrites a file you changed by hand; the next change of the plan (an answer, an accepted objection)
 writes both files again from the data. Halo does not read your edits back: the plan it keeps is the record of your answers.
 
