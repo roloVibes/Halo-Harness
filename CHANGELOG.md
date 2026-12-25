@@ -43,15 +43,15 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   `PermissionRequest` hook, a prompt tool, `plan` or `dontAsk`. Shown with stand-ins (tests), not in a real run.
 - **A receipt names each check's answer an assessment when the run's agents ran on more than one model.** On
   3.6.0.42 the receipt said that each check's answer is an assessment only when every agent of the run ran on one
-  model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, a run can run on more: in the two
-  real runs of a workflow made from a plan on 3.6.0.42's tag (its coder and tester on one model, its reviewer on
-  another), no line of the receipt named an answer an assessment or said that a checker ran on the model of the
-  agent whose work it checked. Now such a receipt has one line, "the agents of this run ran on 2 models: each check's
-  answer is an assessment by the agent that gave it (step 1: coder on ...; ...)", naming each check answered yes or
-  no, and a step's line, after who answered its check on which model, says "coder checked its own work" when that
-  agent is one of the step's own, and "tester ran on the same model as coder, whose work it checked" when it ran on
-  the model of another of the step's agents (both, when both hold). The one-model line is unchanged. Shown with
-  stand-ins (tests), not in a real run.
+  model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, the agents of one run can run on
+  different models: in the two real runs of a workflow made from a plan on 3.6.0.42's tag (its coder and tester on
+  one model, its reviewer on another), no line of the receipt named an answer an assessment or said that a checker
+  ran on the model of the agent whose work it checked. Now such a receipt has one line, "the agents of this run ran
+  on 2 models: each check's answer is an assessment by the agent that gave it (step 1: coder on ...; ...)", naming
+  each check answered yes or no, and a step's line, after who answered its check on which model, says "coder checked
+  its own work" when that agent is one of the step's own, and "tester ran on the same model as coder, whose work it
+  checked" when it ran on the model of another of the step's agents (both, when both hold). The one-model line is
+  unchanged. Shown with stand-ins (tests), not in a real run.
 - **Your answer to the planner's first who-question fills the plan's "Who it is for".** On 3.6.0.42 only the
   planner's own replies wrote "Who it is for", and an answer was a decision only. In a real plan on 3.6.0.42's tag
   (`sitting_2026-12-25/A`, made in Studio's page by a script), round 1 asked "Who is this tool for, so I can
