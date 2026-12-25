@@ -133,7 +133,8 @@ routing:
   ci: ops
 
 # What the auto pick weighs cost against: low = the cheapest model that has what the task needs; mid = the best of them
-# within 3x the cheapest paid one (free and local ones count); high = the strongest.
+# within 3x the cheapest paid one (local ones and other providers' free ones count); high = the strongest. Since
+# 3.6.0.42 no band picks a free OpenRouter model (a `:free` variant or OpenRouter's free router).
 budget:
   band: mid
 
