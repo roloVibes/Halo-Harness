@@ -64,6 +64,62 @@ corrections were written; the release's own date is in the heading of its notes 
     counts 0 prompt tokens. In no run was every pair done on both sides with the same tools. The released lines of
     3.6.0.31 that say "about a quarter" have a dated correction line (below).
   - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:58-62`**
+  - Was: "a `measured` pick that leaves a free OpenRouter model out, and an agent's `needs` when main names it in an
+    Agent call (both tested on stand-ins), or when a map's box starts it;"
+  - Now: "a `measured` pick that leaves a free OpenRouter model out, and an agent's `needs` when main names it in an
+    Agent call (both tested on stand-ins);", and added after the list, nothing else removed: "**An agent's `needs`
+    when a map's box starts it is built, not tested** (3.6.0.42). A box starts its agent with an Agent call by the
+    agent's name, and that call passes the agent file's `needs` on to the pick as main's call by name does (read in
+    the code). No test starts a box and reads its pick, and no real run of one is recorded for this release."
+  - The evidence: the list's heading says "These are built and tested on stand-ins". The code:
+    `halo_harness/crew/map_run.py:164-169` (a box starts its agent with an Agent call, `subagent_type` its name),
+    `halo_harness/agent/subagent.py:620-622` (the spawn passes the file's `needs` to the pick) and
+    `halo_harness/models_auto_spawn.py:82`. No test drives a box start and reads its pick: the map test of `needs`
+    (`tests/test_crew_compile.py`) has main name the agent, and `tests/test_auto_spawn.py` dispatches the Agent call
+    itself. The real workflow runs on 3.6.0.42's code (`pre3642`, `pre3642nd` and `rc3642`) were started by
+    `halo workflows run` and by Studio's Run it; the map of `rc3642`'s Studio runs has one box, a workflow's, and no
+    agent's.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:184-185`**
+  - Was: the section on workflows and their runs without three limits that 3.6.0.42's own notes name.
+  - Now: added, nothing removed: "**When only free OpenRouter models fit, the agent runs on the session's model**
+    (3.6.0.42), even when that is a free OpenRouter model you chose for main. The pick's reason says so: "only free
+    OpenRouter models could run it, and they are left out (OpenRouter limits how often they answer); using main's"
+    ("have tools", say, for a need in place of "could run it"). Tested on stand-ins.", "**A run whose calls to its
+    model are all refused still waits through Halo's backing off before its step fails**: about 25 minutes in the two
+    3.6.0.41 runs that ended by themselves, where every call was answered HTTP 429. 3.6.0.42 keeps free OpenRouter
+    models out of automatic picks, not out of a model you name yourself, and it does not change the backing off." and
+    "**An automatic pick's reason says "the bio asks for" a need named in the agent's file** ("the bio asks for
+    tools, the best tools model within 3x the cheapest ..."): the words are older than 3.6.0.42, from before 3.6.0.0,
+    when agents were bios. They mean the agent's own `needs`."
+  - The evidence: 3.6.0.42's notes name the three (`CHANGELOG.md:76-80`). The runs: `rc3641/A` and `B` ended
+    failed (exit 1) after 1475 s and 1462 s with no reply from a model and "HTTP 429" in their output, and the
+    script ended `C` at its limit of 1500 s (each run's `SUMMARY.json` and `04_output.txt`). The code:
+    `halo_harness/models_auto.py:303-308` (main's model, with that reason; `tests/test_models_auto.py` runs it with a
+    free model as main's) and `:137` (the words "the bio asks for", in Halo since 3.1.8.0). From `v3.6.0.41` to
+    `v3.6.0.42` the code changed in `halo_harness/__init__.py`, `agent/subagent.py`, `config/agents_md.py`,
+    `crew/spec.py`, `models_auto.py`, `models_auto_spawn.py`, `outcomes/routing.py` and two shipped templates; no
+    changed line retries or waits (the one that names HTTP 429 is in `models_auto.py`'s docstring), and
+    `halo_harness/agent/loop.py` and `halo_harness/providers/` did not change.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:206-207`**
+  - Was: the Studio section without the two limits that 3.6.0.36's notes name for its Studio changes.
+  - Now: added, nothing removed: "**The Feed's head has no Steer button** (since 3.6.0.36). The Steer box, with
+    Pause and Stop, opens from a row ("steer ▸", or `s` on a row), and of the head's presses only Screenshot opens
+    it. Screenshot also captures the screen of the machine the session's harness runs on and attaches it to your next
+    steer. Opened from the head, the box speaks to main unless an agent is pinned or chosen in it (read in the code,
+    not run)." and "**The session's words in the Feed's head get only the room the head's other parts leave on its
+    row**: they stay on one line and end in "…" where they do not fit, and the whole line is in their hover (read in
+    the code). 3.6.0.36's notes say that at the Feed's default width they have almost no room."
+  - The evidence: 3.6.0.36's notes (`CHANGELOG.md:1135-1137`). The code at tag `v3.6.0.42`, under
+    `halo_harness/studio/ui/src/`: `routes/session/LiveHead.tsx:38-53` (Screenshot opens the box, then captures; no
+    other press of the head opens it), `routes/session/steer.ts:109-120` (the box's target: the one chosen, else the
+    pinned agent, else main), `routes/session/LiveSteer.tsx:94-100` (Pause and Stop),
+    `routes/session/Live.tsx:113-115` and `routes/session/LiveRows.tsx:79` (a row's steer),
+    `routes/session/FeedSession.tsx` and `styles/session-live.css:19`, `:182-183` (one line, cut with "…", the whole
+    line in the hover). Read, not run.
+  - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/KNOWN-LIMITS.md:278-280`**
   - Was: "A script of the builder's was its client in a real run on 3.6.0.38's code (`halo_capabilities` and
     `halo_models`, which listed the real local models of two real machines)."

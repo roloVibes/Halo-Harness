@@ -59,9 +59,13 @@ for this release:
   `bug-fix` workflow on its code, on Windows, in a terminal, driven by a script: `pre3642/B` with free OpenRouter
   models left out but an agent's `needs` not yet passed on, `pre3642nd/B` with both; see 3.6.0.42 in
   [CHANGELOG.md](../CHANGELOG.md)); a `measured` pick that leaves a free OpenRouter model out, and an agent's
-  `needs` when main names it in an Agent call (both tested on stand-ins), or when a map's box starts it;
+  `needs` when main names it in an Agent call (both tested on stand-ins);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
+
+**An agent's `needs` when a map's box starts it is built, not tested** (3.6.0.42). A box starts its agent with an
+Agent call by the agent's name, and that call passes the agent file's `needs` on to the pick as main's call by name
+does (read in the code). No test starts a box and reads its pick, and no real run of one is recorded for this release.
 
 **Every check of a workflow is an agent's own word, on the run's own model.** No check is a command Halo runs and
 reads by its exit code. The builder answers its own check unless the step names another agent to answer it (in
@@ -182,6 +186,17 @@ yourself.
 - **Only OpenRouter's free models are left out of automatic picks** (3.6.0.42). Another provider's free rows are
   still candidates. On an OpenRouter account with no credit, a pick that was a free model before is a paid one now,
   which that account cannot pay for: name a free model yourself, or add credit.
+- **When only free OpenRouter models fit, the agent runs on the session's model** (3.6.0.42), even when that is a
+  free OpenRouter model you chose for main. The pick's reason says so: "only free OpenRouter models could run it, and
+  they are left out (OpenRouter limits how often they answer); using main's" ("have tools", say, for a need in place
+  of "could run it"). Tested on stand-ins.
+- **A run whose calls to its model are all refused still waits through Halo's backing off before its step fails**:
+  about 25 minutes in the two 3.6.0.41 runs that ended by themselves, where every call was answered HTTP 429. 3.6.0.42
+  keeps free OpenRouter models out of automatic picks, not out of a model you name yourself, and it does not change
+  the backing off.
+- **An automatic pick's reason says "the bio asks for" a need named in the agent's file** ("the bio asks for tools,
+  the best tools model within 3x the cheapest ..."): the words are older than 3.6.0.42, from before 3.6.0.0, when
+  agents were bios. They mean the agent's own `needs`.
 - **Before a run's auto picks only OpenRouter's list is fetched again** (3.6.0.41), and only for a run: Studio's
   Run it, `halo workflows run`, the Workflow tool and a Map's box. Try it, a square's run and a helper whose model
   is `auto` get no refresh before their picks; other providers' stale lists are refreshed at Studio's start, the
@@ -204,6 +219,13 @@ yourself.
   earlier run's Run it session that is still open and idle: after the second of two runs, Studio listed the first
   run's session as idle and the head said "1 other session running" (real runs on 3.6.0.33, 3.6.0.34, 3.6.0.39 and
   3.6.0.40).
+- **The Feed's head has no Steer button** (since 3.6.0.36). The Steer box, with Pause and Stop, opens from a row
+  ("steer ▸", or `s` on a row), and of the head's presses only Screenshot opens it. Screenshot also captures the
+  screen of the machine the session's harness runs on and attaches it to your next steer. Opened from the head, the
+  box speaks to main unless an agent is pinned or chosen in it (read in the code, not run).
+- **The session's words in the Feed's head get only the room the head's other parts leave on its row**: they stay on
+  one line and end in "…" where they do not fit, and the whole line is in their hover (read in the code). 3.6.0.36's
+  notes say that at the Feed's default width they have almost no room.
 - **A run that is not a success keeps two marks of a failed one.** The Workflow tool's line in main's lane keeps its
   ✕ (the tool's result is an error for main then). The run's own row keeps the state `failed` for every end that is
   not a success, so such a run is kept on view until you dismiss it and offers Dismiss, as a failed agent does.
