@@ -34,7 +34,10 @@ plan or a review asks for reasoning; a long task asks for a long context), weigh
 credentials here) runs on the session's model, and the one-line reason says so. Since 3.6.0.41 a workflow run with
 such picks fetches a stale OpenRouter list again before its first step and rebuilds the index from it, waiting at most
 6 seconds; when that fails, the run picks from the list as it was and one line says so (tested on stand-ins;
-[MODELS-catalog.md](MODELS-catalog.md)).
+[MODELS-catalog.md](MODELS-catalog.md)). Since 3.6.0.42 an `auto` or `measured` pick never chooses a free OpenRouter
+model (a `:free` variant, or OpenRouter's free router `or:openrouter/free`), and the one-line reason says when one
+would have been the pick; name one yourself (a role, an agent's `model:`, a call's `model`) to run on it (tested on
+stand-ins).
 
 ### Measured
 

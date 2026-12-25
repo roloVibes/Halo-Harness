@@ -174,7 +174,9 @@ pill and in the Inspector's Live tab.
 `budget.band` as for `auto`): the model is picked when the agent spawns.
 Among the candidates that carry the task's needs -- the ones the `auto` pick
 weighs -- those measured for the bio's kind here from 3 checked tasks are
-ranked by their rate; a tie goes by the band's own rule. With nothing
+ranked by their rate; a tie goes by the band's own rule. Since 3.6.0.42 a
+free OpenRouter model is never among them, however it measured, and the
+reason says when it would have won (tested on stand-ins). With nothing
 measured for that kind yet, the pick is the `auto` pick, its reason saying
 so. The Roles canvas shows the source word `measured`. The shipped `auto`
 lineup's bios stay `auto`. See [ROLES.md](ROLES.md#measured).

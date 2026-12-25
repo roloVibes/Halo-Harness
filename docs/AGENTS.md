@@ -18,7 +18,9 @@ workflows main may hand work to. Bios and lineups (3.5) are gone and their files
 
 The format (`agent/1`: `does`, `instructions`, `model`, `needs`, `uses`, `careful`, `more`) is in
 [CREW-FORMATS.md](CREW-FORMATS.md). `model: auto` picks a model for each task from your catalog by what the agent
-`needs` (images, audio, video, pdf, reasoning, long-text, tools); a model of your own pins it.
+`needs` (images, audio, video, pdf, reasoning, long-text, tools); a model of your own pins it. Since 3.6.0.42 `auto`
+never chooses a free OpenRouter model ([ROLES.md](ROLES.md#auto)); name one as `model:` to run on it (tested on
+stand-ins).
 
 ## Making and changing an agent
 
