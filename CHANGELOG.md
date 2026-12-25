@@ -34,8 +34,8 @@ kind.
   models fit, the reason says so and the agent runs on the session's model, whatever that is. A model you name
   yourself (in an agent's file, a role, `--role`, a call) is never changed, so a free one still runs when you choose
   it. Local models and other providers' rows count as before. Shown with stand-ins (tests), and in a real run of this
-  release's code before its tag (`pre3642/B`): both agents of the `bug-fix` workflow were picked a paid model, each
-  with that reason, and every call was answered.
+  release's code before its tag and before its second fix (`pre3642/B`): both agents of the `bug-fix` workflow were
+  picked a paid model, each with that reason, and every call was answered.
 - **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
   name from the agent's file, and that path passed none of the file's `needs` on to the pick, so a step's agent was
   picked as if its file named none, though `docs/AGENTS.md` says `auto` picks by what the agent needs. With free
