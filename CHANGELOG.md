@@ -36,10 +36,10 @@ kind.
   it. Local models and other providers' rows count as before. Shown with stand-ins (tests), and in a real run of this
   release's code before its tag and before its second fix (`pre3642/B`): both agents of the `bug-fix` workflow were
   picked a paid model, each with that reason, and every call was answered.
-  Correction (2026-12-25, in 3.6.0.43): one free model won every band, not four. A saved replay of the pick over
-  the model index the 3.6.0.41 runs kept gives `or:z-ai/glm-5.3:free` in the low, mid and high bands, each time
-  level on the band's own rule with the three other free rows and ahead of `or:~z-ai/glm-latest:free` by name; its
-  mid band's reason is the one the three runs recorded.
+  Correction (2026-12-25, in 3.6.0.43): one free model won every band, not four. The pick, run again by a saved
+  script over the model index the 3.6.0.41 runs kept, gives `or:z-ai/glm-5.3:free` in the low, mid and high bands,
+  each time level on the band's own rule with the three other free rows and ahead of `or:~z-ai/glm-latest:free` by
+  name; its mid band's reason is the one the three runs recorded.
 - **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
   name from the agent's file, and that path passed none of the file's `needs` on to the pick, so a step's agent was
   picked as if its file named none, though `docs/AGENTS.md` says `auto` picks by what the agent needs. With free

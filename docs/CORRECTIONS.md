@@ -21,12 +21,12 @@ sent once, where no run that kept its rows had every pair done on both sides wit
 said a PowerShell command that only reads runs as such a Bash command does (in every mode, said two; in plan mode,
 said the third), and four said that every command of an agent that asks waits for your OK, or is refused in a run
 without consent, where a Bash command that only reads runs. Seven places of released notes have a dated correction
-line under them. The record is named by its folders: `r3638` (the builder's own checks, before the
-tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`, `rc3641` and `rc3642` (made to validate those releases),
-the Linux VM's log of the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and
-`replay_free_models_3641` (a replay made on 2026-12-25 with the code of tag `v3.6.0.42`, over the model index the
-`rc3641` runs kept; its script and its whole output are kept). The dates in this section are the day its corrections
-were written; the release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
+line under them. The record is named by its folders: `r3638` (the builder's own checks, before the tag of
+3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`, `rc3641` and `rc3642` (made to validate those releases), the Linux
+VM's log of the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick run
+again on 2026-12-25 by a script, with the code of tag `v3.6.0.42`, over the model index the `rc3641` runs kept (the
+script and its whole output are kept with the record). The dates in this section are the day its corrections were
+written; the release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
@@ -252,18 +252,19 @@ the 12 newest; the correction is added under its paragraph.
 - **`CHANGELOG.md:27-28`** (3.6.0.42)
   - Was, and stays: "On the list OpenRouter served on 2026-12-24, four free models won every band for an agent with
     no special needs."
-  - Added: "Correction (2026-12-25, in 3.6.0.43): one free model won every band, not four. A saved replay of the
-    pick over the model index the 3.6.0.41 runs kept gives `or:z-ai/glm-5.3:free` in the low, mid and high bands,
-    each time level on the band's own rule with the three other free rows and ahead of `or:~z-ai/glm-latest:free`
-    by name; its mid band's reason is the one the three runs recorded."
-  - The evidence: `replay_free_models_3641`: the code of tag `v3.6.0.42`, read only, over the index kept in the
-    `rc3641` runs' scratch home (297 rows, all OpenRouter's), for an agent with no special needs. With the free rows
-    put back as 3.6.0.41 had them, 256 candidates, 4 of them free OpenRouter rows, and those four level at the top
-    of each band; with 3.6.0.42's own pick, `or:meta-llama/llama-3.1-8b-instruct` in each band. `rc3641/A`, `B` and
-    `C` record the tester on `or:z-ai/glm-5.3:free` with the reason "no special needs, the best cheap, fast model
-    within 3x the cheapest (free); same score as or:~z-ai/glm-latest:free: by name", the replay's words for the mid
-    band. The replay weighs no tool gate, no local model and nothing learned (the index holds no local row), and it
-    takes an OpenRouter key as present, as it was in the runs (their calls reached OpenRouter, answered HTTP 429).
+  - Added: "Correction (2026-12-25, in 3.6.0.43): one free model won every band, not four. The pick, run again by a
+    saved script over the model index the 3.6.0.41 runs kept, gives `or:z-ai/glm-5.3:free` in the low, mid and high
+    bands, each time level on the band's own rule with the three other free rows and ahead of
+    `or:~z-ai/glm-latest:free` by name; its mid band's reason is the one the three runs recorded."
+  - The evidence: the pick run again on 2026-12-25 (the script and its whole output are kept with the record): the
+    code of tag `v3.6.0.42`, read only, over the index kept in the `rc3641` runs' scratch home (297 rows, all
+    OpenRouter's), for an agent with no special needs. With the free rows put back as 3.6.0.41 had them, 256
+    candidates, 4 of them free OpenRouter rows, and those four level at the top of each band; with 3.6.0.42's own
+    pick, `or:meta-llama/llama-3.1-8b-instruct` in each band. `rc3641/A`, `B` and `C` record the tester on
+    `or:z-ai/glm-5.3:free` with the reason "no special needs, the best cheap, fast model within 3x the cheapest
+    (free); same score as or:~z-ai/glm-latest:free: by name", the words the script gives for the mid band. The
+    script weighs no tool gate, no local model and nothing learned (the index holds no local row), and it takes an
+    OpenRouter key as present, as it was in the runs (their calls reached OpenRouter, answered HTTP 429).
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`CHANGELOG.md:1490`** (3.6.0.31)
   - Was, and stays: "Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less
