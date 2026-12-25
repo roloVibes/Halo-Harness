@@ -606,6 +606,42 @@ def test_a_childs_record_marks_read_only_and_background_commands(ctx: Ctx):
 
 
 @test
+def test_a_taskstop_the_tool_answered_with_its_own_error_recovers_no_refused_stop(ctx: Ctx):
+    """3.6.0.43: a TaskStop that names nothing running runs in a run (agent/policy_gate.py) and gets the tool's own
+    error. It stopped nothing, so it never counts as a refused TaskStop happening: a refused stop of a real shell
+    stays blocking after it; a TaskStop the tool carried out still recovers one. Red before the mark: the error read
+    as a TaskStop that ran, and the refused stop read recovered."""
+    import json
+    import tempfile
+    from pathlib import Path
+    from halo_harness.crew import run_truth as T
+    calls = [("t1", "TaskStop", {"task_id": "b1"}), ("t2", "TaskStop", {}), ("t3", "TaskStop", {"task_id": "b2"})]
+    rows = [{"type": "assistant", "content": [{"type": "tool_use", "id": i, "name": n, "input": a} for i, n, a in calls]},
+            {"type": "tool_result", "tool_use_id": "t1", "tool": "TaskStop", "error_class": "denied_by_rule",
+             "denied_by": "mode", "content": "Permission requires interactive approval, unavailable in this session",
+             "is_error": True},
+            {"type": "tool_result", "tool_use_id": "t2", "tool": "TaskStop", "content": "Either task_id or shell_id is required",
+             "is_error": True, "ms": 1},
+            {"type": "tool_result", "tool_use_id": "t3", "tool": "TaskStop", "content": "Background shell b2 killed.",
+             "is_error": False, "ms": 1}]
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "child.jsonl"
+        p.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        got = T.facts_from_log(p)
+    want = [{"kind": "TaskStop", "tool": "TaskStop", "ran": False, "why": T.ASKED_NOBODY},
+            {"kind": "TaskStop", "tool": "TaskStop", "ran": True, "why": "", "ro": True},
+            {"kind": "TaskStop", "tool": "TaskStop", "ran": True, "why": ""}]
+    ctx.check(f"the tool's own error is marked, a stop it carried out is not; got {got}", got == want)
+    for name, facts, want_kind in (
+            ("a TaskStop answered with the tool's error after a refused one", [no("TaskStop"), ran("TaskStop", ro=True)],
+             "blocking"),
+            ("a TaskStop the tool carried out after a refused one", [no("TaskStop"), ran("TaskStop")], "recovered")):
+        res, _seen = _run(_check_wf(), Scripted(_answers(yes_at=1, facts=lambda n, c, f=facts: list(f) if not c else [])))
+        kinds = [(d["tool"], d["kind"]) for d in res.refused]
+        ctx.check(f"{name}: want [('TaskStop', {want_kind!r})], got {kinds} ({res.line})", kinds == [("TaskStop", want_kind)])
+
+
+@test
 def test_the_receipts_words_for_each_case(ctx: Ctx):
     """Ruling 4: the whole receipt (head, facts line, step lines) word for word for a success, a not met run with a
     recovered refusal and a blocking one (notes-R.md quotes these)."""

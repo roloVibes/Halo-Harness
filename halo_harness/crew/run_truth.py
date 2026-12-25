@@ -100,6 +100,10 @@ def facts_from_log(path) -> "list | None":
             fact = {"kind": kind_of(tool), "tool": tool, "ran": True, "why": ""}
             if tool == "Bash" and _reads_only(given.get("command")):
                 fact["ro"] = True  # runs in every mode: never the refused thing happening (settle)
+            if tool == "TaskStop" and row.get("is_error"):
+                # 3.6.0.43: a TaskStop the tool answered with its own error stopped nothing (one that names nothing
+                # running now runs in a run: agent/policy_gate.py), so it is never a refused stop happening (settle)
+                fact["ro"] = True
             out.append(fact)
     return out
 

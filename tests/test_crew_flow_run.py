@@ -1279,9 +1279,9 @@ def test_consent_never_lifts_a_command_that_writes_where_your_own_ask_rule_for_c
 
 @test
 def test_a_taskstop_that_names_nothing_running_is_not_refused_in_a_run(ctx: Ctx):
-    """3.6.0.43 (the gate on 3.6.0.42: in 21 real runs agents called TaskStop 53 times naming nothing -- no id, "done",
-    "None", "1" -- each the mode's ask, refused because nobody could be asked, and four runs whose task was met read
-    "not a success" for that alone). In `default` and in `acceptEdits`, with and without `--allow-commands coder`, the
+    """3.6.0.43 (the gate on 3.6.0.42: the receipts of its 21 real runs list 53 refused TaskStop calls, each the mode's
+    ask refused because nobody could be asked, each whose input the records keep naming nothing -- no id, "done",
+    "None", "1"; four runs whose task was met read "not a success" for that alone). In `default` and in `acceptEdits`, with and without `--allow-commands coder`, the
     coder calls TaskStop {"task_id": "done"}, then TaskStop {}: nothing of that name runs in the session, so each runs
     and gets the tool's own error (it stops nothing), no refusal is listed, and the run is a success, exit 0. Red on
     9e494e48: exit 3, "refused (blocking): round 1, coder, TaskStop: nobody could be asked"."""

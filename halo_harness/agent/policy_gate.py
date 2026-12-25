@@ -160,9 +160,9 @@ STOPS_NOTHING = "this TaskStop names nothing running, and nobody could be asked:
 
 
 def _stops_nothing(session, tool_input, d):
-    """3.6.0.43 (the gate on 3.6.0.42: in 21 real runs agents called TaskStop 53 times naming nothing -- no id, "done",
-    "None", "1" -- and each was the mode's ask, refused because nobody could be asked; four runs whose task was met read
-    "not a success" for that alone). Such a call stops nothing whatever the answer: allowed, it runs and the model
+    """3.6.0.43 (the gate on 3.6.0.42: the receipts of its 21 real runs list 53 refused TaskStop calls, each the mode's
+    ask refused because nobody could be asked, each whose input the records keep naming nothing -- no id, "done",
+    "None", "1"; four runs whose task was met read "not a success" for that alone). Such a call stops nothing whatever the answer: allowed, it runs and the model
     gets the tool's own error. `d` unchanged unless all three hold: the decision is the mode's own (no rule of the
     person's matched it), nobody could answer it, and the call names nothing running. Cannot tell: `d`."""
     try:

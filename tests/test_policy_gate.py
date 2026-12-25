@@ -244,7 +244,8 @@ def test_nothing_ever_armed_and_an_unreadable_catalog_changes_nothing(ctx: Ctx):
 
 
 # -- 3.6.0.43: a TaskStop that names nothing running is not refused where nobody could answer its mode's ask (the
-# gate on 3.6.0.42: 53 such calls in 21 real runs, each refused, four met runs "not a success" for that alone)
+# gate on 3.6.0.42: its 21 real runs list 53 refused TaskStop calls, each whose input the records keep naming nothing;
+# four met runs "not a success" for that alone)
 
 STOPS_NOTHING = "this TaskStop names nothing running, and nobody could be asked: the tool answers it with its own error"
 JOB, HELPER, FOREGROUND = "bash_0123456789", "0123456789ab", "ba9876543210"
