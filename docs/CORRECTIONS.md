@@ -51,6 +51,19 @@ corrections were written; the release's own date is in the heading of its notes 
   - Now: "(a script of the builder's was its client in a real run on 3.6.0.38's code before its tag);"
   - The evidence: as for `docs/GUEST.md:10-12`.
   - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/KNOWN-LIMITS.md:24-27`**
+  - Was: "what 3.6.0.31's shorter request (each request sent once) saves: 3.6.0.32's figure is in no record kept with
+    the evidence; later runs that kept their rows (...) counted 25 to 32 per cent fewer prompt tokens where both
+    sides did an ask with the same tools, and in each of them 7 to 14 of the 20 pairs did not;"
+  - Now: "what 3.6.0.31's shorter request (each request sent once) saves: no per cent is stated. 3.6.0.32's figure is
+    in no record kept with the evidence. Later runs kept their rows (...); a pair can be compared only where both
+    sides did an ask with the same tools, and in each of those runs 7 to 14 of the 20 pairs did not;"
+  - The evidence: `sent_once_10` in `rc3633`, `rc3634`, `rc3639` and `rc3640`: 14, 9, 8 and 7 of the 20 pairs were
+    not done on both sides with the same tools, so each per cent was counted over part of the asks only. In the same
+    folder of `rc3642` (on the tag of 3.6.0.42), 6 of the 20 pairs used different tools, and every row of one model
+    counts 0 prompt tokens. In no run was every pair done on both sides with the same tools. The released lines of
+    3.6.0.31 that say "about a quarter" have a dated correction line (below).
+  - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/KNOWN-LIMITS.md:278-280`**
   - Was: "A script of the builder's was its client in a real run on 3.6.0.38's code (`halo_capabilities` and
     `halo_models`, which listed the real local models of two real machines)."
@@ -68,6 +81,29 @@ corrections were written; the release's own date is in the heading of its notes 
     commit `fcd9ad27`, on its rc branch, installed as a uv tool from git in a new home with update checks on;
     `halo update --to v3.6.0.40` went back to `7218b4c` (exit 0), 3.6.0.40 read the home (`halo doctor --config`: 0
     findings), and `halo update --to rc/3.6.0.41` came forward to `fcd9ad2` (exit 0).
+  - Corrected 2026-12-25, in 3.6.0.43.
+
+### The released notes
+
+Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md), and in the packaged copy while its version is among
+the 12 newest; the correction is added under its paragraph.
+
+- **`CHANGELOG.md:1490`** (3.6.0.31)
+  - Was, and stays: "Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less
+    in each call of main."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): no per cent is stated for this. "About a quarter" is Halo's own
+    count in the checks' home (the first bullet below), not a record of real asks."
+  - The evidence: as for `docs/KNOWN-LIMITS.md:24-27`; 3.6.0.31's own notes: "No real cloud model was called".
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:1494-1501`** (3.6.0.31)
+  - Was, and stays: "**A cloud session's request is about a quarter smaller.** ... Measured on the checks' own home:
+    a first request on a 200k cloud model went from about 17,580 tokens to about 13,830 (...); a one-line ask from
+    about 53,000 bytes to about 38,200. ..."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): no per cent is stated for real use. "About a quarter" rests on the
+    figures above, Halo's own count (characters / 3.5) and bytes in the checks' home, with no real cloud model
+    called; what the real runs that kept their rows show is on `docs/KNOWN-LIMITS.md`."
+  - The evidence: `docs/MODELS-prompt-diet.md` gives the count (Halo's own tokens, characters / 3.5, in the budget
+    test's home); as for `docs/KNOWN-LIMITS.md:24-27`.
   - Corrected 2026-12-25, in 3.6.0.43.
 
 ## Corrected in 3.6.0.42 (2026-12-24)

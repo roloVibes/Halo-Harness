@@ -1488,6 +1488,8 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
 ## [3.6.0.31] - 2026-11-29
 
 Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less in each call of main.
+  Correction (2026-12-25, in 3.6.0.43): no per cent is stated for this. "About a quarter" is Halo's own count in the
+  checks' home (the first bullet below), not a record of real asks.
 
 ### Changed
 
@@ -1499,6 +1501,9 @@ Sent once: a session on a cloud model stops sending the same thing twice, about 
   4,200 to about 1,580); a one-line ask from about 53,000 bytes to about 38,200. Every later call main makes
   in the session is smaller by the same amount; a helper's own calls are as they were. Nothing was added to
   any request.
+  Correction (2026-12-25, in 3.6.0.43): no per cent is stated for real use. "About a quarter" rests on the figures
+  above, Halo's own count (characters / 3.5) and bytes in the checks' home, with no real cloud model called; what
+  the real runs that kept their rows show is on `docs/KNOWN-LIMITS.md`.
 - **A local model's own session is sent what it was**: local sessions already sent each thing once. (Started
   with `prompt.lean off`, it is sent what it was, less two stale phrases: 39 bytes.) A local model that works
   inside a cloud session (it only compacts that session's history, or the session is switched to it with

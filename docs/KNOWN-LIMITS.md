@@ -21,10 +21,10 @@ for this release:
   its PATH; never on macOS);
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on an
   installed 3.6.0.40 (Claude Code driven by a script), not on this release;
-- what 3.6.0.31's shorter request (each request sent once) saves: 3.6.0.32's figure is in no record kept with the
-  evidence; later runs that kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: ten small asks on cloud
-  models, each against 3.6.0.30's code) counted 25 to 32 per cent fewer prompt tokens where both sides did an ask
-  with the same tools, and in each of them 7 to 14 of the 20 pairs did not;
+- what 3.6.0.31's shorter request (each request sent once) saves: no per cent is stated. 3.6.0.32's figure is in no
+  record kept with the evidence. Later runs kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: ten small
+  asks on cloud models, each against 3.6.0.30's code); a pair can be compared only where both sides did an ask with
+  the same tools, and in each of those runs 7 to 14 of the 20 pairs did not;
 - of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the worktree (only the function that
   words it is tested), and a model given the Agent tool's words for a kept worktree ("own worktree"): whether a
   model reads them differently is not known;
