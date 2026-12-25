@@ -821,11 +821,98 @@ def test_the_record_names_who_answered_each_check_and_on_which_model(ctx: Ctx):
     ctx.check("the answer's word stays self-reported; no new kind", s["verification"] == "self-reported"
               and T.VERIFICATIONS == ("self-reported", "separate execution", "cross-model", "mechanical", "human", "none"))
     res, _seen = _run(_two(), Scripted(_by({}, True, {"implementer": "or:x/one", "tester": "or:x/two"})))
-    ctx.check(f"two models: no such line, both kept: {res.models} {T.models_line(res)!r}",
-              res.models == ["or:x/one", "or:x/two"] and T.models_line(res) == "")
+    ctx.check(f"two models, a check answered: one plain line names its answer an assessment by the agent that gave it, "
+              f"on its model; both kept: {res.models} {T.models_line(res)!r}",
+              res.models == ["or:x/one", "or:x/two"] and T.models_line(res) == TWO_MODELS + "(step 1: tester on or:x/two)")
     said = " ".join([T.head("w", res), T.facts_line(res), *receipt(res), T.models_line(res)]).lower()
     ctx.check(f"nothing printed calls the answer independent, verified by another or mechanical: {said[:300]}",
               not any(w in said for w in ("independent", "verified by", "mechanical")))
+
+
+TWO_MODELS = "the agents of this run ran on 2 models: each check's answer is an assessment by the agent that gave it "
+ONE_MODEL = ("every agent of this run ran on or:x/one: each check's answer is an assessment by an agent on that model, "
+             "not independent evidence")
+
+
+@test
+def test_each_answered_check_is_named_an_assessment_and_a_checker_of_its_own_or_its_models_work_is_said(ctx: Ctx):
+    """3.6.0.43 (the gate on 3.6.0.42: a receipt named a check's answer an assessment only when one model ran the
+    whole run): on more than one model, a check answered yes or no (also one whose check could not run: the answer was
+    given) is named in one plain line, an assessment by the agent that gave it on the model its step line names, each
+    such step in it (red on 9e494e48: no line); no check answered, no line (a guard). A step's line says, after who
+    answered its check on which model, that the agent checked its own work when it did the step's work itself, and that
+    it ran on the same model as the step's agents whose work it checked (red on 9e494e48: neither said); a checker on
+    another model and not of the step: neither (a guard); a check not answered yes or no (its call failed, or its reply
+    was neither): neither (a guard: there is no answer to say it of). The one-model line stays word for word (a guard).
+    Nothing printed calls an answer independent, verified by another or mechanical."""
+    from halo_harness.crew import run_truth as T
+    from halo_harness.crew.runner import Call, receipt
+    said: list = []
+
+    def run(wf, script):
+        res, _seen = _run(wf, Scripted(script))
+        said.extend([*receipt(res), T.models_line(res)])
+        return res, receipt(res)[0]
+    two = {"implementer": "or:x/one", "tester": "or:x/two"}
+    by_tester = _wf([{"name": "Make it", "agents": ["implementer"], "gets": "the task", "hands": "the diff",
+                      "repeat": {"until": "the tests pass", "max": 1, "by": "tester"}}])
+    three = _wf([{"name": "Make it", "agents": ["implementer", "my-reviewer", "tester"], "gets": "the task",
+                  "hands": "the diff", "repeat": {"until": "the tests pass", "max": 1}}])
+    # the step lines
+    for label, wf, models, words in (
+            ("a checker that is the builder", _check_wf(most=1), {"implementer": "or:x/one"},
+             " · its check answered by implementer on or:x/one · implementer checked its own work · task: met"),
+            ("a checker on the builder's model", by_tester, {"implementer": "or:x/one", "tester": "or:x/one"},
+             " · its check answered by tester on or:x/one · tester ran on the same model as implementer, whose work it "
+             "checked · task: met"),
+            ("a checker that did its part, on the model of the two others", three,
+             {"implementer": "or:x/one", "my-reviewer": "or:x/one", "tester": "or:x/one"},
+             " · its check answered by tester on or:x/one · tester checked its own work and ran on the same model as "
+             "implementer and my-reviewer, whose work it checked · task: met"),
+            ("a checker that did its part, the other on another model", _two(), two,
+             " · its check answered by tester on or:x/two · tester checked its own work · task: met")):
+        res, line = run(wf, _by({}, True, models))
+        ctx.check(f"{label}: its step line says so, got {line!r}", words in line)
+    res, line = run(by_tester, _by({}, True, two))
+    ctx.check(f"a checker on another model, not of the step: neither said (a guard), got {line!r}",
+              " · its check answered by tester on or:x/two · task: met" in line)
+    res, _line = run(by_tester, _by({}, True, {"implementer": "or:x/one", "tester": "or:x/one"}))
+    ctx.check(f"one model: its line word for word (a guard): {T.models_line(res)!r}", T.models_line(res) == ONE_MODEL)
+    # the run's line on two models
+    res, _line = run(_two(), _by({}, False, two))
+    ctx.check(f"a no is named too: {T.models_line(res)!r}", res.steps[0]["outcome"] == "not met"
+              and T.models_line(res) == TWO_MODELS + "(step 1: tester on or:x/two)")
+    res, line = run(_two(), _by({("tester", 1, True): [no("Bash")]}, True, two))
+    ctx.check(f"a yes whose check could not run is named (the answer was given), its step line too: "
+              f"{res.steps[0].get('unchecked')} {T.models_line(res)!r} {line!r}",
+              res.steps[0]["outcome"] == "not known" and res.steps[0].get("unchecked")
+              and T.models_line(res) == TWO_MODELS + "(step 1: tester on or:x/two)"
+              and " · its check answered by tester on or:x/two · tester checked its own work · task: not known" in line)
+    both = _wf([{"name": "Make it", "agents": ["implementer", "tester"], "gets": "the task", "hands": "the diff",
+                 "repeat": {"until": "the tests pass", "max": 1}},
+                {"name": "Read it", "agents": ["reader"], "gets": "the diff", "repeat": {"until": "it reads well", "max": 1}}])
+    res, _line = run(both, _by({}, True, {**two, "reader": "or:x/one"}))
+    ctx.check(f"each answered check named, in step order: {T.models_line(res)!r}",
+              T.models_line(res) == TWO_MODELS + "(step 1: tester on or:x/two; step 2: reader on or:x/one)")
+
+    def unanswered(reply):
+        def script(name, prompt, n):
+            if prompt.startswith("A check after"):
+                return (Call(ok=False, error="the model did not answer", model=two[name]) if reply is None
+                        else Call(text=reply, model=two[name]))
+            return Call(text=f"{name} did it", model=two[name])
+        return script
+    for label, wf, script in (("its check call failed", _two(), unanswered(None)),
+                              ("its answer is not a yes or a no", _two(), unanswered("maybe, it depends")),
+                              ("no check", _wf([{"name": "Make it", "agents": ["implementer", "tester"]}]), _by({}, True, two))):
+        res, line = run(wf, script)
+        ctx.check(f"two models, {label}: no check answered, no line, and its step line says nothing of whose work it "
+                  f"checked (a guard): {res.steps[0]['outcome']} {res.models} {T.models_line(res)!r} {line!r}",
+                  res.steps[0]["outcome"] in ("not known", "no check") and res.models == ["or:x/one", "or:x/two"]
+                  and T.models_line(res) == "" and "its own work" not in line and "same model" not in line)
+    text = " ".join(said).lower()
+    ctx.check(f"nothing printed calls an answer independent, verified by another or mechanical: {text[:300]}",
+              not any(w in text.replace(ONE_MODEL.lower(), "") for w in ("independent", "verified by", "mechanical")))
 
 
 @test

@@ -148,9 +148,12 @@ def settle(rec: dict, rounds: dict, verdict, has_check: bool) -> None:
     rec["consented"] = sum(int(getattr(c, "consented", 0) or 0) for _a, c in calls)
     rec["refused"] = refused
     rec.pop("unchecked", None)
+    rec.pop("work_by", None)
     if has_check and verdict is not None and calls:  # the check was asked: it is the last call of the deciding round
         asked, got = calls[-1]
         rec["checked_by"] = {"agent": asked, "model": str(getattr(got, "model", "") or "")}
+        # 3.6.0.43: whose work that check was asked about (the deciding round's step calls), each on its call's model
+        rec["work_by"] = [{"agent": a, "model": str(getattr(c, "model", "") or "")} for a, c in calls[:-1]]
         # R-M2 + R-S1: its blocking refused commands anywhere in the step, and none of its own commands (not read-only)
         # ran to its end in the deciding round
         n = sum(1 for d in refused if d["agent"] == asked and d["kind"] == "blocking" and kind_of(d["tool"]) == "command")
@@ -272,12 +275,53 @@ def last_line(res) -> str:
 
 
 def models_line(res) -> str:
-    """O4: one plain line when every agent of the run ran on one model; '' otherwise."""
+    """O4: one plain line when every agent of the run ran on one model. 3.6.0.43: when they ran on more than one, one
+    plain line naming each check answered yes or no as an assessment by the agent that gave it, on the model its step
+    line names (crew/runner.py receipt); '' when no check was answered, or no model is known."""
     models = [m for m in getattr(res, "models", None) or [] if m]
-    if len(models) != 1:
+    if len(models) == 1:
+        return (f"every agent of this run ran on {models[0]}: each check's answer is an assessment by an agent on that "
+                "model, not independent evidence")
+    named = []
+    for s in getattr(res, "steps", None) or []:
+        by = (s.get("checked_by") or {}) if isinstance(s, dict) else {}
+        if by.get("agent") and answered(s):
+            named.append(f"step {s.get('n')}: {by['agent']}" + (f" on {by['model']}" if by.get("model") else ""))
+    if len(models) < 2 or not named:
         return ""
-    return (f"every agent of this run ran on {models[0]}: each check's answer is an assessment by an agent on that "
-            "model, not independent evidence")
+    return (f"the agents of this run ran on {len(models)} models: each check's answer is an assessment by the agent "
+            f"that gave it ({'; '.join(named)})")
+
+
+def answered(s: dict) -> bool:
+    """A step's check was answered yes or no: its task met or not met, or a yes or no given whose check could not run
+    (`unchecked`: the task not known, the answer still the agent's)."""
+    return s.get("outcome") in ("met", "not met") or bool(s.get("unchecked"))
+
+
+def _listed(names: list) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def checked_work(s: dict) -> str:
+    """3.6.0.43: the step line's words after who answered its check on which model (crew/runner.py receipt), for a
+    check answered yes or no (`answered`): that agent checked its own work when it did the step's work itself, and it
+    ran on the same model as the step's agents whose work it checked. '' for neither, for a check not answered yes or no
+    (its call failed, or its reply was neither: there is no answer to say it of), or nothing known of the work."""
+    by = s.get("checked_by") or {}
+    agent, model = str(by.get("agent") or ""), str(by.get("model") or "")
+    if not agent or not answered(s):
+        return ""
+    work = [w for w in s.get("work_by") or [] if isinstance(w, dict)]
+    own = any(w.get("agent") == agent for w in work)
+    same = list(dict.fromkeys(str(w.get("agent")) for w in work
+                              if w.get("agent") and w.get("agent") != agent and model and w.get("model") == model))
+    if not (own or same):
+        return ""
+    if not same:
+        return f"{agent} checked its own work"
+    told = f"ran on the same model as {_listed(same)}, whose work it checked"
+    return f"{agent} checked its own work and {told}" if own else f"{agent} {told}"
 
 
 def _refused_words(rows: list) -> str:

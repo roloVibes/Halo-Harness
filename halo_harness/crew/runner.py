@@ -310,6 +310,7 @@ def receipt(res: Result) -> "list[str]":
             by = s.get("checked_by") or {}
             if by.get("model"):  # O4: who answered the check, on which model (an assessment, never more)
                 bits.append(f"its check answered by {by.get('agent')} on {by['model']}")
+                bits.append(truth.checked_work(s))  # 3.6.0.43: its own work, or work made on its model ('' neither)
             bits.extend(truth.step_bits(s))
             bits.append(f"${float(s.get('cost_usd') or 0):.4f}")
         out.append(" · ".join(b for b in bits if b))
