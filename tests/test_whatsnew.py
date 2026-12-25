@@ -442,8 +442,9 @@ def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx
     for gone in ("one case was seen in a real run", "No real run has recorded them yet",
                  "no real failed page open on this release has been checked"):
         ctx.check(f"docs/KNOWN-LIMITS.md no longer says {gone!r}", gone not in limits)
+    # 3.6.0.42: the launch token's limit names the failed page open of each of four releases, 3.6.0.39's among them
     for now in ("five cases were seen in real runs", "3 was not recorded there",
-                "in one real failed page open on 3.6.0.39"):
+                "in one real failed page open on each of 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40"):
         ctx.check(f"docs/KNOWN-LIMITS.md says {now!r}", now in limits)
     flows = norm((REPO / "docs" / "STUDIO-workflows.md").read_text(encoding="utf-8"))
     ctx.check("docs/STUDIO-workflows.md no longer says one item has been run for real",
@@ -484,6 +485,134 @@ def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx
     for place in ("`docs/KNOWN-LIMITS.md:82-85`", "`docs/KNOWN-LIMITS.md:104`", "`docs/KNOWN-LIMITS.md:305-306`",
                   "`docs/STUDIO-workflows.md:199-206`"):
         ctx.check(f"{place} has its entry in the 3.6.0.40 section", f"**{place}**" in entries)
+
+
+# 3.6.0.42 (gate line M1 on v3.6.0.41): the places corrected, as (file, words that stood in v3.6.0.41, words now).
+_LINK_3642 = "(ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)"
+_X_CORRECTED = (
+    ("docs/KNOWN-LIMITS.md", "7 to 13 of the 20 pairs did not", "7 to 14 of the 20 pairs did not"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the "
+     "worktree (only the function that words it is tested), and a model given the Agent tool's words for a kept "
+     "worktree (\"own worktree\"): whether a model reads them differently is not known;"),
+    ("docs/KNOWN-LIMITS.md", "a failed run's red ✕ drawn in a real run", "the stopped ■ on the Feed in one of the two "
+     "stopped runs, and the red ✕ on the Feed in one run that failed at its first step);"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "a hand-out worker's numbers in Session's Timeline and Cost, and the line of numbers "
+     "on every other Halo agent's lane there (\"N calls · X in · Y out\") (both driven in a headless Chrome on "
+     "stand-ins);"),
+    ("docs/KNOWN-LIMITS.md", "**A stop in the instant after a cost cap cut a call is reported as the cap.**",
+     "A stop on the run's own row (Studio's Stop for the run, or Studio closing) is not: such a run ends `stopped by "
+     "you` (read in the code, not run)."),
+    ("docs/KNOWN-LIMITS.md", "five cases were seen in real runs** on 3.6.0.39 (on Windows",
+     "five cases were seen in real runs** on 3.6.0.39 and again on 3.6.0.40 (on Windows"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "Each but the ask rule's case was seen on 3.6.0.33 and 3.6.0.34 too, and that one "
+     "on 3.6.0.35."),
+    ("docs/KNOWN-LIMITS.md", "real runs on 3.6.0.39 recorded 0, 1 and 2** (ten runs", "on 3.6.0.40 eleven runs, 0 "
+     "twice, 1 once (a run stopped with Ctrl+C), 2 eight times); 3 was not recorded there."),
+    ("docs/KNOWN-LIMITS.md", "The real runs from Studio were started through its own routes by a script",
+     "By a press of Run it in the page, in Halo's own headless browser: one run on 3.6.0.40, which failed at its "
+     "first step."),
+    ("docs/KNOWN-LIMITS.md", "12.1 GB where Ollama had it loaded in 7.2 GB", "12.1 GiB where Ollama had it loaded in "
+     "7.2 GiB at a window twice as large, and for one Qwen 4 model 30.9 GiB where Ollama had it loaded in 20.1 GiB."),
+    ("docs/KNOWN-LIMITS.md", "in one real failed page open on 3.6.0.39 and one on 3.6.0.40",
+     "in one real failed page open on each of 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40 (each on Windows"),
+    ("docs/KNOWN-LIMITS.md", "Nothing but the permission mode and your own permission rules and hooks stands",
+     "Nothing but the permission mode, your own permission rules and hooks, and an enabled pack's policy stands "
+     "between a model's own tools and `~/.halo/config.json`: where no rule, hook or pack's policy decides it,"),
+    ("docs/STUDIO-workflows.md", "a failed run's ✕ has not been seen drawn in a real run",
+     "in one more, which failed at its first step, the Feed drew the red ✕"),
+    ("docs/STUDIO-workflows.md", "(3.6.0.32, and again on 3.6.0.39), and on 3.6.0.39 (on Windows, on one cloud model) a "
+     "deny rule", "Each of the five was seen on 3.6.0.39 and again on 3.6.0.40 (on Windows, on one cloud model), and "
+     "each but the ask rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35)."),
+    ("docs/STUDIO-session.md", "The file carries no provider key", "The redactor is best-effort:"),
+    ("docs/STUDIO-session.md", "\x00", "A key of another shape, kept under a name that does not look like a key, can "
+     "pass: read the file before you share it. In the tests a planted fake key was masked (tested on stand-ins; no "
+     "real export was searched for this release)."),
+)
+_X_PLACES = tuple(f"`docs/KNOWN-LIMITS.md:{n}`" for n in (
+    "24-27", "27-28", "43-47", "48-49", "88-89", "101-108", "130-133", "162-166", "302-304", "379-383", "386-389",
+    "428-433")) + ("`docs/STUDIO-workflows.md:122-125`", "`docs/STUDIO-workflows.md:211-216`",
+                   "`docs/STUDIO-session.md:142-143`", "`CHANGELOG.md:18-20`", "`CHANGELOG.md:73-77`",
+                   "`CHANGELOG.md:733-735`") + tuple(f"`docs/CORRECTIONS.md:{n}`" for n in (
+    "59-61", "134-139", "255-256", "469-470", "522-524", "527`, `:555`, `:564`, `:577` and `:595", "672-674",
+    "996-1000", "1199-1201"))
+
+
+@test
+def test_the_corrections_of_3_6_0_42_say_what_the_record_shows(ctx: Ctx):
+    """3.6.0.42 (gate line M1 on v3.6.0.41): the pages said less than the record of real runs in places (the cases of
+    what consent never lifts and the exit codes on 3.6.0.40, the failed page opens on 3.6.0.33 and 3.6.0.34, the run
+    from Studio started in the page and the red ✕ its Feed drew), and more in others (7 to 13 pairs where the record
+    has 14; every stop "reported as the cap"; a session export that "carries no provider key"; GB for GiB). The
+    not-run list left out 3.6.0.34's two items and 3.6.0.41's line on every other agent's lane; a limit named what
+    decides a call without an enabled pack's policy, and two had no link to what these rules decide. Each place is
+    corrected, with its entry in docs/CORRECTIONS.md's 3.6.0.42 section (newest first); three released lines keep
+    their words with a dated correction under them, in CHANGELOG.md and in the packaged copy while their version is
+    among the 12 newest; the list's own wrong entries are set right in place, their earlier words kept in that
+    section. Red on v3.6.0.41: the old words stood, and there was no 3.6.0.42 section."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    for rel, was, now in _X_CORRECTED:
+        text = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was!r} no longer stands", was == "\x00" or norm(was) not in text)
+        ctx.check(f"{rel}: it says {now!r}", norm(now) in text)
+    limits = (REPO / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8")
+    for gone in ("12.1 GB", "7.2 GB", "30.9 GB", "20.1 GB"):
+        ctx.check(f"docs/KNOWN-LIMITS.md gives no figure in GB: {gone!r}", gone not in norm(limits))
+    for head in ("## The terminal", "## The ready-made hooks"):
+        at = limits.find(head)
+        sec = limits[at:limits.find("\n## ", at + 1)] if at >= 0 else ""
+        ctx.check(f"docs/KNOWN-LIMITS.md, {head!r}: links what these rules decide", _LINK_3642 in sec)
+
+    notes = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    s41 = notes[notes.find("## [3.6.0.41] - 2026-12-24"):notes.find("## [3.6.0.40] - 2026-12-23")]
+    s38 = notes[notes.find("## [3.6.0.38]"):notes.find("## [3.6.0.37]")]
+    fixed = r"\s+Correction \(\d{4}-\d{2}-\d{2}, in 3\.6\.0\.42\): "
+    for sec, line, corr_words in (
+            (s41, "dated correction line under them (Docs, below).", "not each place."),
+            (s41, "`halo whatsnew` prints: 3.6.0.40's", "not all six in the packaged copy."),
+            (s38, "20.1 GB. Such a row says \"does not fit the card\"", "those figures are GiB, not GB,")):
+        flat = norm(sec)
+        hit = re.search(fixed + re.escape(corr_words), sec)
+        ctx.check(f"CHANGELOG.md: {line!r} stays, released", norm(line) in flat)
+        ctx.check(f"CHANGELOG.md: a dated correction of 3.6.0.42 under it: {corr_words!r}",
+                  bool(hit) and sec.find(line) < hit.start())
+    for line in s41.splitlines() + s38.splitlines():
+        if "in 3.6.0.42)" in line:
+            ctx.check(f"a correction line is at most 118 characters: {line[:60]!r}", len(line) <= 118)
+    data = (REPO / "halo_harness" / "data" / "changelog.md").read_text(encoding="utf-8")
+    for version, corr_words in (("3.6.0.41", "not each place."), ("3.6.0.41", "not all six in the packaged copy."),
+                                ("3.6.0.38", "those figures are GiB, not GB,")):
+        if f"## [{version}]" in data:  # the copy keeps the 12 newest versions: an older one is not in it
+            ctx.check(f"the packaged copy has {version}'s correction {corr_words!r}", corr_words in data)
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.42 \(\d{4}-\d{2}-\d{2}\)", corr)
+    older = corr.find("## Corrected in 3.6.0.41 (2026-12-24)")
+    new = corr[head.start():older] if head and 0 <= head.start() < older else ""
+    rest = corr[older:] if older >= 0 else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.42 section, newest first", bool(new))
+    for sub in ("### The pages", "### The released notes", "### This list itself"):
+        ctx.check(f"it has {sub!r}", sub in new)
+    for place in _X_PLACES:
+        ctx.check(f"{place} has its entry in the 3.6.0.42 section", f"**{place}**" in new)
+    ctx.check(f"each of its {len(_X_PLACES)} entries ends with its date and 3.6.0.42",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.42\.", new)) == len(_X_PLACES))
+    for was, now in (
+            ("13, 9, 8 and 7 of 20", "14, 9, 8 and 7 of 20"),
+            ("A success, exit 0, in `demo3_3632`", "in `demo3_3632` started through Studio's Run it route (HTTP 202)"),
+            ("a deny or ask rule of yours, and your own PreToolUse hook, decide such a call before the mode does",
+             "your own PreToolUse hook answers after the engine"),
+            ("unchanged in [CHANGELOG.md](../CHANGELOG.md) and in the packaged copy Halo prints",
+             "and in the packaged copy while its version is among the 12 newest"),
+            ("which `halo whatsnew 3.6.0.29` prints", "this line of 3.6.0.29 had none."),
+            ("2026-12-17, in 3.6.0.40", "## Corrected in 3.6.0.40 (2026-12-23)"),
+            ("of a turn of this run the conversation too", "of a turn of this run (or Studio's \"Rewind to here\" on a "
+             "prompt's row) the conversation too"),
+            ("its \"Now\" in the page has none because bios are gone", "its \"Now\" left out the link that the page keeps"),
+            ("In 3.6 bios are gone; routing by measured success", "In 3.6 bios are gone ([AGENTS.md](AGENTS.md)); routing "
+             "by measured success")):
+        ctx.check(f"in the list below that section, {was!r} is set right in place", was not in rest and now in rest)
+    ctx.check("the four entries of 3.6.0.40 carry its date", rest.count("Corrected 2026-12-23, in 3.6.0.40.") == 4)
 
 
 if __name__ == "__main__":

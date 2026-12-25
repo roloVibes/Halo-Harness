@@ -10,6 +10,11 @@ Windows installer asks before it puts Halo's folder on your PATH, when a new win
 The pages said less than real runs had shown in many places, and more than the evidence in a few. Each place is
 corrected, with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md), and six lines of released notes have a
 dated correction line under them (Docs, below).
+  Correction (2026-12-24, in 3.6.0.42): not each place. Some still said less than the real runs had shown, among
+  them the limits page's line on the failed page opens that kept Studio's launch token out of their error lines (it
+  named those on 3.6.0.39 and 3.6.0.40, not the same check on 3.6.0.33 and 3.6.0.34), and some more than the
+  evidence, among them the line that a session export carries no provider key. 3.6.0.42 corrects them, each with its
+  entry in `docs/CORRECTIONS.md`.
 
 Going back: `halo update --to v3.6.0.40` goes back from this version. This version writes no new file, key or record
 kind. Studio's start and a run's auto picks may rewrite the model lists and the index that a refresh and a pick
@@ -67,6 +72,9 @@ always wrote.
   3.6.0.34's named agent beside an unnamed one, 3.6.0.33's "Nothing says `failed`", 3.6.0.32's "One meaning per
   number" in a hand-out's result "and in Studio", and 3.6.0.29's "two independent readers". The lines themselves are
   unchanged.
+  Correction (2026-12-24, in 3.6.0.42): not all six in the packaged copy. It holds the notes of the 12 newest
+  versions, and from 3.6.0.41 on 3.6.0.29's are not among them: that correction line is in CHANGELOG.md only. The
+  other five are in the packaged copy while their version is among the 12 newest.
 - `docs/KNOWN-LIMITS.md` names the limits 3.6.0.40's notes named, and the not-run list names what of 3.6.0.40's and
   3.6.0.41's changes has not been run for real. `docs/GUEST.md` and `docs/STUDIO-sections.md` say where Studio shows
   a hand-out worker's numbers; `docs/MODELS-catalog.md` says when a stale list is refreshed.
@@ -726,6 +734,8 @@ Hosts button reads Warm.
   had it loaded in 7.2 GB at a window twice as large, and for one Qwen 4 model 30.9 GB where Ollama had it loaded in
   20.1 GB. Such a row says "does not fit the card" (or "does not fit beside <model>") and shows a twin for a model
   that runs wholly on the GPU; a tag you named yourself (not Halo's `-halo` name) is not recognised as a twin.
+  Correction (2026-12-24, in 3.6.0.42): those figures are GiB, not GB, as the record of those runs gives them
+  (12.1 and 7.15 GiB; 30.93 and 20.14 GiB).
 - The Load button's hover names `halo local warm`.
 
 What was run for real, by the builder and not by a person using Halo: on two real machines with real local models,

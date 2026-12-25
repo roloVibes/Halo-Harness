@@ -10,6 +10,311 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.42 (2026-12-24)
+
+Every place is the file and line as of tag `v3.6.0.41`. Each of these said more or less than its evidence: some left
+out real runs that the record holds, or a mark that one of them drew; one counted as done a pair that was not; two
+left out what a release's own notes name as not run; one said of every stop what holds of the session's own stop;
+one named what decides a call without an enabled pack's policy, and two limits had no link to what these rules
+decide; one said that the session export carries no provider key, where the redactor it names is best-effort; four
+figures were given in GB where the record has GiB. Some entries of this list stood wrong too: they are set right in
+place, each with its entry below. The real runs are named by their folders in the record: `rc3633`, `rc3634`,
+`rc3635`, `rc3639` and `rc3640` (made to validate 3.6.0.33, 3.6.0.34, 3.6.0.35, 3.6.0.39 and 3.6.0.40),
+`sitting_2026-12-23` (on 3.6.0.40) and the builder's own checks `r3638`, `demo3_3632` and `demo4_3632`. Each was made
+before the tag of 3.6.0.41.
+
+### The pages
+
+- **`docs/KNOWN-LIMITS.md:24-27`**
+  - Was: "counted 25 to 32 per cent fewer prompt tokens where both sides did an ask with the same tools, and in each
+    of them 7 to 13 of the 20 pairs did not;"
+  - Now: "counted 25 to 32 per cent fewer prompt tokens where both sides did an ask with the same tools, and in each
+    of them 7 to 14 of the 20 pairs did not;"
+  - The evidence: `rc3633/sent_once_10`: its count says 7 pairs passed and 13 failed, and one of the 7 (the `plain`
+    ask of the model that answered "HTTP 404: OpenRouter has no such model or endpoint." to every ask) has that answer
+    on both sides and no prompt tokens: its check took the answer as done. So on 3.6.0.33, 14 of the 20 pairs did not
+    do an ask with the same tools; in the same folders of `rc3634`, `rc3639` and `rc3640`, 9, 8 and 7. The per cent
+    figures stand (25.0 to 32.2): that pair gave none.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:27-28`**
+  - Was: the list without an item for 3.6.0.34's changes.
+  - Now: added, nothing removed: "of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the
+    worktree (only the function that words it is tested), and a model given the Agent tool's words for a kept
+    worktree ("own worktree"): whether a model reads them differently is not known;"
+  - The evidence: 3.6.0.34's notes name both as not run (`CHANGELOG.md:1142-1144`); the page did not have them.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:43-47`**
+  - Was: "a failed run's red ✕ drawn in a real run, and the Agent panel's pill and the Activity panel's timeline of a
+    real run (real runs from Studio on 3.6.0.40, driven by a script, drew the marks of a success and of a run that ran
+    to its end without one, and the stopped ■ on the Feed in one of the two stopped runs);"
+  - Now: "the Agent panel's pill and the Activity panel's timeline of a real run (real runs from Studio on 3.6.0.40,
+    driven by a script, drew the marks of a success and of a run that ran to its end without one, the stopped ■ on
+    the Feed in one of the two stopped runs, and the red ✕ on the Feed in one run that failed at its first step);"
+  - The evidence: `sitting_2026-12-23/A_attempt2`: on the installed 3.6.0.40, on Windows, a script pressed Run it in
+    Studio's page, in Halo's own headless browser. The run failed at step 1, where its coder's model answered HTTP
+    404 (its receipt: "failed · task: not known · verified: none · not a success"). The look at the Feed at its end
+    found the tag of the run's own row drawn as "✕ plan-a-small-co", its ✕ in the page's colour for a fault
+    (`--bad`), and the line "ERR ✕ plan-a-small-co failed · task: not known · verified: none · not a success". The
+    item read only the runs started through Studio's routes.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:48-49`**
+  - Was: "of 3.6.0.41's changes: a hand-out worker's numbers in Session's Timeline and Cost (driven in a headless
+    Chrome on stand-ins);"
+  - Now: "of 3.6.0.41's changes: a hand-out worker's numbers in Session's Timeline and Cost, and the line of numbers
+    on every other Halo agent's lane there ("N calls · X in · Y out") (both driven in a headless Chrome on
+    stand-ins);"
+  - The evidence: 3.6.0.41's notes give every other Halo agent's lane that line, shown with stand-ins (a test in
+    headless Chrome on Linux), not in a real run (`CHANGELOG.md:34-37`); the item named the worker's numbers only.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:88-89`**
+  - Was: "**A stop in the instant after a cost cap cut a call is reported as the cap.** The run ends either way and is
+    not a success either way; only the reason it gives is the cap's, not "stopped by you"."
+  - Now: "**A stop of the session (Ctrl+C in a terminal run, say) in the instant after a cost cap cut a call is
+    reported as the cap.** The run ends either way and is not a success either way; only the reason it gives is the
+    cap's, not "stopped by you". A stop on the run's own row (Studio's Stop for the run, or Studio closing) is not:
+    such a run ends `stopped by you` (read in the code, not run)."
+  - The evidence: read in the code (`crew/runner_session.py`, `stopped()`, and `crew/runner.py`): the session's stop
+    is not counted once the run's cap watcher has cut a call, since the watcher cuts through that same stop; a stop
+    written on the run's own row, which 3.6.0.40 made the runner read, counts whatever the cap did, and the runner
+    then ends the run "stopped by you" before it looks at the cap. The limit said it of every stop.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:101-108`**
+  - Was: "**Of what consent never lifts, five cases were seen in real runs** on 3.6.0.39 (on Windows, on one cloud
+    model), each case in its own run," and "a later run in the same home without consent, after one with it: every
+    command refused. A call that an ask rule names,"
+  - Now: "**Of what consent never lifts, five cases were seen in real runs** on 3.6.0.39 and again on 3.6.0.40 (on
+    Windows, on one cloud model), each case in its own run," and "a later run in the same home without consent, after
+    one with it: every command refused. Each but the ask rule's case was seen on 3.6.0.33 and 3.6.0.34 too, and that
+    one on 3.6.0.35. A call that an ask rule names,"
+  - The evidence: `rc3640/C`, `D`, `E`, `E_attempt2`, `K` and `N` on 3.6.0.40; the same folders of `rc3633` and
+    `rc3634` but `E_attempt2`; `rc3635/K` on 3.6.0.35; all on Windows, on the cloud model of the runs on 3.6.0.39.
+    Deny rules for Python commands refused each command they matched (19 on 3.6.0.40, 9 on 3.6.0.33, 6 on 3.6.0.34). A
+    command that would append to a file where an ask rule for changes points was refused on 3.6.0.35 and on 3.6.0.40,
+    its refusal naming the mode's ask; on 3.6.0.33 that case's run made no call, and on 3.6.0.34 its commands ran,
+    none refused. Beside a named agent every refusal was the unnamed one's (13, 10 and 8), while the named one's
+    commands ran. A later run without consent, after one with it, had every command refused (18, 8 and 10). In a home
+    at `default` the Edits asked were refused (6 and 1 in the two runs on 3.6.0.40, 7 on 3.6.0.33, 4 on 3.6.0.34).
+    The limit named the runs on 3.6.0.39 only.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:130-133`**
+  - Was: "**The exit codes of `halo workflows run`: real runs on 3.6.0.39 recorded 0, 1 and 2** (ten runs, on Windows,
+    on one cloud model, driven by a script: 0 once; 1 once, a run stopped with Ctrl+C; 2 eight times); 3 was not
+    recorded there. One real run on 3.6.0.33, one on 3.6.0.34 and one on 3.6.0.40 recorded a 3"
+  - Now: "**The exit codes of `halo workflows run`: real runs on 3.6.0.39 and on 3.6.0.40 recorded 0, 1 and 2** (on
+    Windows, on one cloud model, driven by a script: on 3.6.0.39 ten runs, 0 once, 1 once (a run stopped with
+    Ctrl+C), 2 eight times; on 3.6.0.40 eleven runs, 0 twice, 1 once (a run stopped with Ctrl+C), 2 eight times); 3
+    was not recorded there. One real run on 3.6.0.33, one on 3.6.0.34 and one more on 3.6.0.40 recorded a 3"
+  - The evidence: `rc3640/A`, `B`, `C`, `D`, `E`, `E_attempt2`, `G`, `K`, `N` and `S`, and `rc3640/plan_5e_4b`:
+    eleven real runs of `halo workflows run` on 3.6.0.40, on Windows, on one cloud model, driven by a script, each
+    with the code it exited with saved beside it: 0 in `B` and `plan_5e_4b`, 1 in `S` (stopped with Ctrl+C, typed into
+    its terminal by the script that drove it), 2 in the other eight. The limit named the runs on 3.6.0.39 only.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:162-166`**
+  - Was: "The real runs from Studio were started through its own routes by a script, on Windows, on 3.6.0.33,
+    3.6.0.34, 3.6.0.39 and 3.6.0.40: each time five runs with pictures of the page at each run's end (a success, three
+    that ran to their end without one, one stopped; on 3.6.0.40 two of them were run again), and two more, one after
+    the other, in one Studio."
+  - Now: "The real runs from Studio were started by a script, on Windows. Through its own routes: on 3.6.0.33,
+    3.6.0.34, 3.6.0.39 and 3.6.0.40, each time five runs with pictures of the page at each run's end (a success, three
+    that ran to their end without one, one stopped; on 3.6.0.40 two of them were run again), and two more, one after
+    the other, in one Studio; and runs on 3.6.0.32. By a press of Run it in the page, in Halo's own headless browser:
+    one run on 3.6.0.40, which failed at its first step."
+  - The evidence: `sitting_2026-12-23/A_attempt2` (as for `docs/KNOWN-LIMITS.md:43-47`): the script ticked the
+    agents in Run it's form and pressed Run it in the page, and the page posted exactly those ticks as the run's
+    command consent. `demo3_3632` (one run) and `demo4_3632` (two runs, one after the other): on 3.6.0.32's code, on
+    Windows, on one cloud model, started through Studio's Run it route (HTTP 202), with pictures of the page. The
+    sentence said that every real run from Studio was started through its routes, and it named none before 3.6.0.33.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:302-304`**
+  - Was: "it said 12.1 GB where Ollama had it loaded in 7.2 GB at a window twice as large, and for one Qwen 4 model
+    30.9 GB where Ollama had it loaded in 20.1 GB."
+  - Now: "it said 12.1 GiB where Ollama had it loaded in 7.2 GiB at a window twice as large, and for one Qwen 4 model
+    30.9 GiB where Ollama had it loaded in 20.1 GiB."
+  - The evidence: `r3638`: its record gives these figures in GiB: Halo's arithmetic 12.1 GiB at 8,192 where Ollama had
+    the model loaded in 7.15 GiB at 16,384, and 30.93 GiB at 8,192 where Ollama had the other loaded in 20.14 GiB. The
+    same figures in 3.6.0.38's notes have a correction line now (below).
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:379-383`**
+  - Was: the limit without a link to what these rules decide.
+  - Now: added at its end: "What these rules decide, and what they do not:
+    [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)."
+  - The evidence: the limit says where a rule of your user settings points; the page's only link to what rules decide
+    stood under the workflows' limits (`docs/KNOWN-LIMITS.md:100`), and this limit's section had none.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:386-389`**
+  - Was: "in one real failed page open on 3.6.0.39 and one on 3.6.0.40 (each on Windows:"
+  - Now: "in one real failed page open on each of 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40 (each on Windows:"
+  - The evidence: `rc3633/token_15` and `rc3634/token_15`: on 3.6.0.33 and on 3.6.0.34 the same open after Studio's
+    stop was refused (net::ERR_CONNECTION_REFUSED); each error line named the address up to its port, then "(the rest
+    of the address is left out of this line)", and a search found the token 0 times in the error's whole text, in the
+    run's scratch home and folder, in the browser's scratch profile and in everything the script that drove it
+    printed. The limit named the runs on 3.6.0.39 and 3.6.0.40 only.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/KNOWN-LIMITS.md:428-433`**
+  - Was: "Nothing but the permission mode and your own permission rules and hooks stands between a model's own tools
+    and `~/.halo/config.json`: where no rule or hook of yours decides it," and "A changed command runs from the next
+    session."
+  - Now: "Nothing but the permission mode, your own permission rules and hooks, and an enabled pack's policy stands
+    between a model's own tools and `~/.halo/config.json`: where no rule, hook or pack's policy decides it," and "A
+    changed command runs from the next session. What these rules decide, and what they do not:
+    [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)."
+  - The evidence: `docs/ARCHITECTURE-permissions.md:9-10` names an enabled pack's policy among what decides a tool
+    call, and its lines 168-176 say that an armed pack's policy is asked first, before the engine
+    (`agent/policy_gate.py` agrees); the sentence left it out. This limit's section had no link to what these rules
+    decide.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/STUDIO-workflows.md:122-125`**
+  - Was: "and the stopped ■ on the Feed in one of two runs stopped from Studio; a failed run's ✕ has not been seen
+    drawn in a real run ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#studio))."
+  - Now: "and the stopped ■ on the Feed in one of two runs stopped from Studio; in one more, which failed at its first
+    step, the Feed drew the red ✕ ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#studio))."
+  - The evidence: `sitting_2026-12-23/A_attempt2`, as for `docs/KNOWN-LIMITS.md:43-47`.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/STUDIO-workflows.md:211-216`**
+  - Was: "an agent's Edit refused under consent in a home at `default` (3.6.0.32, and again on 3.6.0.39), and on
+    3.6.0.39 (on Windows, on one cloud model) a deny rule, a command that writes where an ask rule for changes points
+    (its refusal names the mode's ask, not the rule), another agent of the run (every command of the agent not named
+    refused while the named one's ran) and a later run without consent after one with it (every command refused)."
+  - Now: "an agent's Edit refused under consent in a home at `default` (first on 3.6.0.32), a deny rule, a command
+    that writes where an ask rule for changes points (its refusal names the mode's ask, not the rule), another agent
+    of the run (every command of the agent not named refused while the named one's ran) and a later run without
+    consent after one with it (every command refused). Each of the five was seen on 3.6.0.39 and again on 3.6.0.40
+    (on Windows, on one cloud model), and each but the ask rule's on 3.6.0.33 and 3.6.0.34 too (that one on
+    3.6.0.35)."
+  - The evidence: the runs named for `docs/KNOWN-LIMITS.md:101-108`.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/STUDIO-session.md:142-143`**
+  - Was: "The file carries no provider key (every text passes the same redactor as `halo export --sanitize`) and no
+    path under a home folder (it reads `~`)."
+  - Now: "Every text in the file passes the same redactor as `halo export --sanitize`, and a path under a home folder
+    reads `~`. The redactor is best-effort: it takes out the key shapes it knows by their prefix, a `NAME=value` or
+    `"name": "value"` value whose name looks like a secret, the value of an authorization, API-key or cookie header,
+    a private key block, a JSON web token, a token or a password in an address, a long random-looking token, and the
+    current value of each variable of this process whose name looks like a secret. A key of another shape, kept under
+    a name that does not look like a key, can pass: read the file before you share it. In the tests a planted fake
+    key was masked (tested on stand-ins; no real export was searched for this release)."
+  - The evidence: read in the code: the session export runs every text through `privacy_redact.redact`, and the
+    redaction it builds on calls itself best-effort, never a security boundary (`halo_harness/redact.py`). It takes
+    out the shapes it knows; a key of another shape, under a name that does not look like a key, passes. Its test
+    plants a fake key and finds it masked (`tests/test_session_trace.py`): stand-ins only, no search of a real
+    export. The bug report's like sentence was corrected so in 3.6.0.34 (the entry for
+    `docs/COMMANDS-sessions.md:322-323`, below).
+  - Corrected 2026-12-24, in 3.6.0.42.
+
+### The released notes
+
+Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md), and in the packaged copy while its version is among
+the 12 newest; the correction is added under its paragraph.
+
+- **`CHANGELOG.md:18-20`** (3.6.0.41)
+  - Was, and stays: "The pages said less than real runs had shown in many places, and more than the evidence in a
+    few. Each place is corrected, ..."
+  - Added: "Correction (2026-12-24, in 3.6.0.42): not each place. Some still said less than the real runs had shown,
+    among them the limits page's line on the failed page opens that kept Studio's launch token out of their error
+    lines (it named those on 3.6.0.39 and 3.6.0.40, not the same check on 3.6.0.33 and 3.6.0.34), and some more than
+    the evidence, among them the line that a session export carries no provider key. 3.6.0.42 corrects them, each
+    with its entry in `docs/CORRECTIONS.md`."
+  - The evidence: the entries of this section; `rc3633/token_15` and `rc3634/token_15`, as for
+    `docs/KNOWN-LIMITS.md:386-389`; the code read for `docs/STUDIO-session.md:142-143`.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`CHANGELOG.md:73-77`** (3.6.0.41)
+  - Was, and stays: "Six lines of released notes have a dated correction line under them, here and in the packaged
+    copy `halo whatsnew` prints:"
+  - Added: "Correction (2026-12-24, in 3.6.0.42): not all six in the packaged copy. It holds the notes of the 12
+    newest versions, and from 3.6.0.41 on 3.6.0.29's are not among them: that correction line is in CHANGELOG.md
+    only. The other five are in the packaged copy while their version is among the 12 newest."
+  - The evidence: `halo_harness/whatsnew.py` keeps the 12 newest dated entries in the packaged copy
+    (`halo_harness/data/changelog.md`); at tag `v3.6.0.41` it runs from 3.6.0.41 to 3.6.0.30 and holds five of the
+    six correction lines; `halo whatsnew 3.6.0.29` answers "no entry for 3.6.0.29 in the shipped changelog" (read in
+    the code, not run).
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`CHANGELOG.md:733-735`** (3.6.0.38)
+  - Was, and stays: "for one Gemma 4 model (sliding-window layers) it said 12.1 GB where Ollama had it loaded in 7.2
+    GB at a window twice as large, and for one Qwen 4 model 30.9 GB where Ollama had it loaded in 20.1 GB."
+  - Added: "Correction (2026-12-24, in 3.6.0.42): those figures are GiB, not GB, as the record of those runs gives
+    them (12.1 and 7.15 GiB; 30.93 and 20.14 GiB)."
+  - The evidence: `r3638`, as for `docs/KNOWN-LIMITS.md:302-304`.
+  - Corrected 2026-12-24, in 3.6.0.42.
+
+### This list itself
+
+These entries of this list stood wrong at tag `v3.6.0.41`. Each is set right in place; its earlier words are kept
+here word for word.
+
+- **`docs/CORRECTIONS.md:59-61`** (the 3.6.0.41 entry for `docs/KNOWN-LIMITS.md:20-21`, its evidence)
+  - Was: "Pairs in which the two sides did not do an ask with the same tools: 13, 9, 8 and 7 of 20 (on 3.6.0.33 one
+    model answered 404 on every ask; on 3.6.0.40 one model's rows counted no tokens)."
+  - Now: "Pairs in which the two sides did not do an ask with the same tools: 14, 9, 8 and 7 of 20 (on 3.6.0.33 one
+    model answered 404 on every ask, and all ten of its pairs are among the 14; on 3.6.0.40 one model's rows counted
+    no tokens)."
+  - The evidence: as for `docs/KNOWN-LIMITS.md:24-27` above. That entry's "Now" stays as the page read then.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:134-139`** (the 3.6.0.41 entry for `docs/KNOWN-LIMITS.md:102-103`, its evidence)
+  - Was: "`halo workflows run plan-a-small-command-line` with commands allowed for its coder and tester, in a folder
+    that held only a README, on one cloud model, on Windows. A success, exit 0, in `demo3_3632`, `rc3633` and
+    `rc3640`;"
+  - Now: "the workflow `plan-a-small-command-line` with commands allowed for its coder and tester, in a folder that
+    held only a README, on one cloud model, on Windows; in `demo3_3632` started through Studio's Run it route (HTTP
+    202), in the others with `halo workflows run`. A success in `demo3_3632` (its receipt; no exit code of the run is
+    kept there), and with exit 0 in `rc3633` and `rc3640`;"
+  - The evidence: `demo3_3632`: its run was started through Studio's Run it route ("Run it WITH consent for coder,
+    tester: HTTP 202"), its receipt says a success, and no exit code of the run is kept in the folder.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:255-256`** (the 3.6.0.41 entry for `docs/KNOWN-LIMITS.md:353-356`, its evidence)
+  - Was: "read in the code: a deny or ask rule of yours, and your own PreToolUse hook, decide such a call before the
+    mode does; the sentence named the mode alone."
+  - Now: "read in the code: a deny or ask rule of yours decides such a call before the mode does, and your own
+    PreToolUse hook answers after the engine (its answer stands unless the engine refused the call; its allow does not
+    lift a pack's ask); the sentence named the mode alone."
+  - The evidence: read in the code: `agent/loop.py` runs the PreToolUse hook after the engine has decided, and lets
+    its answer stand unless that decision is a refusal, except that its allow does not lift a pack's ask
+    (`agent/policy_gate.py`, `hook_may`); the order on `docs/ARCHITECTURE-permissions.md:172-178` is the same. The
+    earlier words had the hook decide before the mode.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:469-470`** (the lead of 3.6.0.41's released notes)
+  - Was: "Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md) and in the packaged copy Halo prints; the
+    correction is added under its paragraph."
+  - Now: "Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md), and in the packaged copy while its version
+    is among the 12 newest; the correction is added under its paragraph."
+  - The evidence: as for `CHANGELOG.md:73-77` above: 3.6.0.29's line is not in the packaged copy.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:522-524`** (the 3.6.0.41 entry for `CHANGELOG.md:1422-1423`, its evidence)
+  - Was: "this line of 3.6.0.29, which `halo whatsnew 3.6.0.29` prints, had none."
+  - Now: "this line of 3.6.0.29 had none."
+  - The evidence: as for `CHANGELOG.md:73-77` above.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:527`, `:555`, `:564`, `:577` and `:595`** (the date of the 3.6.0.40 section)
+  - Was: the heading's "(2026-12-17)" and, in each of its four entries, "Corrected 2026-12-17, in 3.6.0.40."
+  - Now: the heading's "(2026-12-23)" and, in each of the four, "Corrected 2026-12-23, in 3.6.0.40."
+  - The evidence: the commit that wrote that section and its four entries is dated 2026-12-23, as is 3.6.0.40's entry
+    in CHANGELOG.md; 2026-12-17 is the date of 3.6.0.39's.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:672-674`** (the 3.6.0.37 entry for `docs/HANDBOOK.md:661-662`, its "Now")
+  - Was: "`/rewind` (and the TUI's undo) restores files, and `/rewind turn N` of a turn of this run the conversation
+    too: any file a Write/Edit/NotebookEdit touched, via a shadow-copy mechanism that keeps each file's content from
+    before its first edit too"
+  - Now: "`/rewind` (and the TUI's undo) restores files, and `/rewind turn N` of a turn of this run (or Studio's
+    "Rewind to here" on a prompt's row) the conversation too: any file a Write/Edit/NotebookEdit touched, via a
+    shadow-copy mechanism that keeps each file's content from before its first edit too"
+  - The evidence: the page's sentence holds "(or Studio's "Rewind to here" on a prompt's row)" since tag `v3.6.0.37`
+    (`docs/HANDBOOK.md:673` there); the quote left it out.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:996-1000`** (a note of the 3.6.0.34 section)
+  - Was: "the "Was" of `docs/MODELS-references.md:189-190` is quoted with its link to ROLES.md, and its "Now" in the
+    page has none because bios are gone."
+  - Now: "the "Was" of `docs/MODELS-references.md:189-190` is quoted with its link to ROLES.md, and its "Now" left out
+    the link that the page keeps."
+  - The evidence: `docs/MODELS-references.md:190` keeps the link to ROLES.md in that sentence, at tag `v3.6.0.33`
+    and since. The entry itself stays as it was written, as that note says.
+  - Corrected 2026-12-24, in 3.6.0.42.
+- **`docs/CORRECTIONS.md:1199-1201`** (the 3.6.0.33 entry for `docs/OUTCOMES.md:12-16`, its "Now")
+  - Was: "In 3.6 bios are gone; routing by measured success is tested on stand-ins only, and no real run of it is
+    recorded for this release."
+  - Now: "In 3.6 bios are gone ([AGENTS.md](AGENTS.md)); routing by measured success is tested on stand-ins only, and
+    no real run of it is recorded for this release."
+  - The evidence: the page's sentence holds that link at tag `v3.6.0.33` and since; the quote left it out.
+  - Corrected 2026-12-24, in 3.6.0.42.
+
 ## Corrected in 3.6.0.41 (2026-12-24)
 
 Every place is the file and line as of tag `v3.6.0.40`. Each of these said more or less than its evidence: some named
@@ -57,8 +362,9 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
   - The evidence: `rc3633/sent_once_10`, and the same folder of `rc3634`, `rc3639` and `rc3640`: each kept its rows
     and its count, the candidate against 3.6.0.30's code on ten asks and two cloud models. Fewer prompt tokens: 25.0
     to 32.2 per cent over all calls, 30.0 to 31.1 on the first call. Pairs in which the two sides did not do an ask
-    with the same tools: 13, 9, 8 and 7 of 20 (on 3.6.0.33 one model answered 404 on every ask; on 3.6.0.40 one
-    model's rows counted no tokens). The first words held of 3.6.0.32's figure only.
+    with the same tools: 14, 9, 8 and 7 of 20 (on 3.6.0.33 one model answered 404 on every ask, and all ten of its
+    pairs are among the 14; on 3.6.0.40 one model's rows counted no tokens). The first words held of 3.6.0.32's
+    figure only.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`docs/KNOWN-LIMITS.md:22-27`**
   - Was: "of 3.6.0.38's changes: Make Steward's press, the Steward's three groups and the Load button in a real
@@ -132,11 +438,13 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
     seventh run, on 3.6.0.34, left tests that did not pass. Runs of one project show that it can, not how often it
     does."
   - The evidence: `demo3_3632`, `rc3633/plan_5e_4b`, `rc3634/plan_5e_4b`, `plan_5e_4b_attempt2` and
-    `plan_5e_4b_attempt3`, `rc3639/plan_5e_4b` and `rc3640/plan_5e_4b`: `halo workflows run plan-a-small-command-line`
+    `plan_5e_4b_attempt3`, `rc3639/plan_5e_4b` and `rc3640/plan_5e_4b`: the workflow `plan-a-small-command-line`
     with commands allowed for its coder and tester, in a folder that held only a README, on one cloud model, on
-    Windows. A success, exit 0, in `demo3_3632`, `rc3633` and `rc3640`; not met, exit 2, in `rc3634`, its third
-    attempt and `rc3639`. In these six the project's own tests, and from 3.6.0.33 on the acceptance check, exited 0
-    when run afterwards. In the second attempt on 3.6.0.34 (exit 2) the project's own tests exited 1.
+    Windows; in `demo3_3632` started through Studio's Run it route (HTTP 202), in the others with
+    `halo workflows run`. A success in `demo3_3632` (its receipt; no exit code of the run is kept there), and with
+    exit 0 in `rc3633` and `rc3640`; not met, exit 2, in `rc3634`, its third attempt and `rc3639`. In these six the
+    project's own tests, and from 3.6.0.33 on the acceptance check, exited 0 when run afterwards. In the second
+    attempt on 3.6.0.34 (exit 2) the project's own tests exited 1.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`docs/KNOWN-LIMITS.md:110-111`**
   - Was: the list without these two limits.
@@ -252,8 +560,9 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
   - Now: "Nothing but the permission mode and your own permission rules and hooks stands between a model's own tools
     and `~/.halo/config.json`: where no rule or hook of yours decides it, a Write or Edit of it, or `halo config set`
     through Bash, asks in default and acceptEdits, is refused in plan, and is allowed in auto and bypassPermissions."
-  - The evidence: read in the code: a deny or ask rule of yours, and your own PreToolUse hook, decide such a call
-    before the mode does; the sentence named the mode alone.
+  - The evidence: read in the code: a deny or ask rule of yours decides such a call before the mode does, and your
+    own PreToolUse hook answers after the engine (its answer stands unless the engine refused the call; its allow
+    does not lift a pack's ask); the sentence named the mode alone.
   - Corrected 2026-12-24, in 3.6.0.41.
 - **`docs/GUEST.md:3`**
   - Was: "Claude Code through the plugin was run for real on 3.6.0.30, other MCP clients are tested on stand-ins
@@ -466,8 +775,8 @@ made to validate 3.6.0.40 came after its tag; here they count as facts before th
 
 ### The released notes
 
-Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md) and in the packaged copy Halo prints; the correction
-is added under its paragraph.
+Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md), and in the packaged copy while its version is among
+the 12 newest; the correction is added under its paragraph.
 
 - **`CHANGELOG.md:73-74`** (3.6.0.40)
   - Was, and stays: "The released notes are not changed: each said what was so on its own release."
@@ -520,11 +829,10 @@ is added under its paragraph.
   - Added: "Correction (2026-12-24, in 3.6.0.41): the two readers that came in 3.6.0.30 are two calls on the plan's
     own model, each without the other's answer: a second assessment, not independent evidence."
   - The evidence: the same words in 3.6.0.30's notes have this correction since 3.6.0.33 (`CHANGELOG.md:1340-1342`),
-    and `docs/PLANNER.md:204-205` says what the readers are; this line of 3.6.0.29, which `halo whatsnew 3.6.0.29`
-    prints, had none.
+    and `docs/PLANNER.md:204-205` says what the readers are; this line of 3.6.0.29 had none.
   - Corrected 2026-12-24, in 3.6.0.41.
 
-## Corrected in 3.6.0.40 (2026-12-17)
+## Corrected in 3.6.0.40 (2026-12-23)
 
 Every place is the file and line as of tag `v3.6.0.39`. Each of these said less than the record of real runs: it named
 as not run for real, or not checked, what real runs had shown. The runs are those made to validate 3.6.0.39, and for
@@ -552,7 +860,7 @@ exit 3 those made to validate 3.6.0.33 and 3.6.0.34.
     A later run in the same home without consent, after one with it, had all 29 of its commands refused. In a home at
     `default` the four Edits asked were refused and listed, and the file they were to change was the same before and
     after.
-  - Corrected 2026-12-17, in 3.6.0.40.
+  - Corrected 2026-12-23, in 3.6.0.40.
 - **`docs/KNOWN-LIMITS.md:104`**
   - Was: "**The exit codes of `halo workflows run` are tested on stand-ins.** No real run has recorded them yet."
   - Now: "**The exit codes of `halo workflows run`: real runs on 3.6.0.39 recorded 0, 1 and 2** (ten runs, on Windows,
@@ -561,7 +869,7 @@ exit 3 those made to validate 3.6.0.33 and 3.6.0.34.
   - The evidence: the last line of each of ten real runs on 3.6.0.39 ends with its exit code, and the code each run
     exited with was saved beside it: 0 once, 1 once (a run stopped with Ctrl+C, typed into its terminal by the script
     that drove it), 2 eight times. The last line of a real run on 3.6.0.33, and of one on 3.6.0.34, ends "exit 3".
-  - Corrected 2026-12-17, in 3.6.0.40.
+  - Corrected 2026-12-23, in 3.6.0.40.
 - **`docs/KNOWN-LIMITS.md:305-306`**
   - Was: "**Studio's launch token stays out of error lines** in tests with stand-ins; no real failed page open on this
     release has been checked."
@@ -574,7 +882,7 @@ exit 3 those made to validate 3.6.0.33 and 3.6.0.34.
     then "(the rest of the address is left out of this line)". A search found the token 0 times in the whole error
     text, in every file of the run's scratch home and in everything the script that drove it printed: no exposure in
     those places in that run, nothing more.
-  - Corrected 2026-12-17, in 3.6.0.40.
+  - Corrected 2026-12-23, in 3.6.0.40.
 - **`docs/STUDIO-workflows.md:199-206`**
   - Was: "Of the list above, one item has been run for real (a real model, a real run): an agent's Edit refused under
     consent in a home at `default` (3.6.0.32). Every other item is tested on stand-ins only today (the tests' scripted
@@ -592,7 +900,7 @@ exit 3 those made to validate 3.6.0.33 and 3.6.0.34.
     pack's policy, a command sent to the background, plan mode, `--restricted`, a tool the agent does not have, an
     agent's Write refused under consent, a helper and main."
   - The evidence: the runs of the first entry.
-  - Corrected 2026-12-17, in 3.6.0.40.
+  - Corrected 2026-12-23, in 3.6.0.40.
 
 ## Corrected in 3.6.0.39 (2026-12-15)
 
@@ -669,9 +977,9 @@ Every place is the file and line as of tag `v3.6.0.36`.
 - **`docs/HANDBOOK.md:661-662`**
   - Was: "`/rewind` (and the TUI's undo) restores both the conversation log and any file a Write/Edit/NotebookEdit
     touched, via a shadow-copy mechanism"
-  - Now: "`/rewind` (and the TUI's undo) restores files, and `/rewind turn N` of a turn of this run the
-    conversation too: any file a Write/Edit/NotebookEdit touched, via a shadow-copy mechanism that keeps each
-    file's content from before its first edit too"
+  - Now: "`/rewind` (and the TUI's undo) restores files, and `/rewind turn N` of a turn of this run (or Studio's
+    "Rewind to here" on a prompt's row) the conversation too: any file a Write/Edit/NotebookEdit touched, via a
+    shadow-copy mechanism that keeps each file's content from before its first edit too"
   - The evidence: no released version took the conversation back; before 3.6.0.37 `/rewind` restored files only,
     and not a file's content from before its first edit.
   - Corrected 2026-12-08, in 3.6.0.37.
@@ -996,8 +1304,8 @@ Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md); the correction 
 - Three entries of 3.6.0.33 below named a place a line or two off, or left a link out of the sentence they quote.
   Their text stays as it was written; the places as they stand in `v3.6.0.32`: the entry `README.md:112-113` is
   lines 111-112 there; the entry `docs/PLANNER.md:228-229` starts at line 227; the "Was" of
-  `docs/MODELS-references.md:189-190` is quoted with its link to ROLES.md, and its "Now" in the page has none
-  because bios are gone. Found by the independent readers of this release's candidate (2026-11-30).
+  `docs/MODELS-references.md:189-190` is quoted with its link to ROLES.md, and its "Now" left out the link that the
+  page keeps. Found by the independent readers of this release's candidate (2026-11-30).
 
 ### Found by the review of this release's own changes
 
@@ -1197,8 +1505,8 @@ a fake server or a fake client, and no real run of it is recorded for the releas
     3.1.9.0 R3: the `auto` pick weighs the same numbers, the roster drops a model that keeps failing a kind, and
     `halo outcomes learned` / `forget` show and reset what was learned"
   - Now: "and `models.preference: measured` was built to route a 3.5 bio to the model that has succeeded most at its
-    kind here. Halo 3.1.9.0 R3: [as it was] ... In 3.6 bios are gone; routing by measured success is tested on
-    stand-ins only, and no real run of it is recorded for this release."
+    kind here. Halo 3.1.9.0 R3: [as it was] ... In 3.6 bios are gone ([AGENTS.md](AGENTS.md)); routing by measured
+    success is tested on stand-ins only, and no real run of it is recorded for this release."
   - The evidence: tests with stand-ins only; bios are gone in 3.6.
   - Corrected in 3.6.0.33 (2026-11-29).
 - **`docs/OUTCOMES.md:240-241`**

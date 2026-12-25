@@ -121,8 +121,8 @@ for main whenever a run is not a success. On Auto a group counts a run that ran 
 `not a success`, in the calm colour; a stopped run counts as `stopped`, and a run that failed as `failed`. These
 marks are tested on stand-ins (in node, and in headless Chrome on Linux). Real runs from Studio on 3.6.0.40, driven
 by a script, drew ✓ and a green edge for a success, the faint □ on the Feed and the calm edge on the run's box for a
-run that ran to its end without one, and the stopped ■ on the Feed in one of two runs stopped from Studio; a failed
-run's ✕ has not been seen drawn in a real run ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#studio)).
+run that ran to its end without one, and the stopped ■ on the Feed in one of two runs stopped from Studio; in one
+more, which failed at its first step, the Feed drew the red ✕ ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#studio)).
 
 - **how it ended**: `ran to its end` (every step ran), `failed`, `stopped at a cap`, `stopped by you`. Running to its
   end is never a success by itself. Studio's Stop on a running run's row asks first ("Stop bug-fix at its next
@@ -210,10 +210,11 @@ refused.
 **Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
 refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Of the list
 above, five items have been run for real (a real model, a real run), each in its own run, each refused call listed in
-the run's receipt: an agent's Edit refused under consent in a home at `default` (3.6.0.32, and again on 3.6.0.39), and
-on 3.6.0.39 (on Windows, on one cloud model) a deny rule, a command that writes where an ask rule for changes points
-(its refusal names the mode's ask, not the rule), another agent of the run (every command of the agent not named
-refused while the named one's ran) and a later run without consent after one with it (every command refused). Every
+the run's receipt: an agent's Edit refused under consent in a home at `default` (first on 3.6.0.32), a deny rule, a
+command that writes where an ask rule for changes points (its refusal names the mode's ask, not the rule), another
+agent of the run (every command of the agent not named refused while the named one's ran) and a later run without
+consent after one with it (every command refused). Each of the five was seen on 3.6.0.39 and again on 3.6.0.40 (on
+Windows, on one cloud model), and each but the ask rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35). Every
 other item is tested on stand-ins only today (the tests' scripted model in a scratch home): a call an ask rule of
 yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, a command sent to the
 background, plan mode, `--restricted`, a tool the agent does not have, an agent's Write refused under consent, a
