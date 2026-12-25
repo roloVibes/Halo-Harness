@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.43] - unreleased
+## [3.6.0.43] - 2026-12-25
 
 A TaskStop that names nothing running is no longer refused where nobody could be asked, a run's receipt names each
 check's answer an assessment when its agents ran on more than one model too, and your answer to the planner's first

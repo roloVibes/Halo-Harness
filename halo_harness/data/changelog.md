@@ -1,5 +1,130 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.43] - 2026-12-25
+
+A TaskStop that names nothing running is no longer refused where nobody could be asked, a run's receipt names each
+check's answer an assessment when its agents ran on more than one model too, and your answer to the planner's first
+who-question fills the plan's "Who it is for". Real runs on 3.6.0.42's tag (on Windows, in a terminal and in Studio,
+driven by a script) showed the need for each: refused TaskStop calls alone left four runs whose task was met not a
+success, the receipts of the two runs on two models named no answer an assessment, and in one real plan the answer
+to "Who is this tool for, ...?" never reached "Who it is for", so the plan never read ready. All three changes are
+shown with stand-ins (tests), not in a real run. The pages are corrected in 37 places, a line Halo prints and a
+comment of a test once each, and eleven places of released notes have a dated correction line under them, where a
+reading of 3.6.0.42's tag or of this version's pages found them saying more or less than the record or the code,
+each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+
+Going back: `halo update --to v3.6.0.42` goes back from this version. This version writes no new file or record kind,
+but two new keys. An answer's line in a plan's record of the talk can hold `for_whom`, which 3.6.0.42 does not read:
+there a plan whose "Who it is for" came only from your answer reads it as missing again, and opening the plan writes
+its `plan.yaml` and `plan.md` without it (a file you changed by hand is left as it is). A step's record carries
+`work_by` (the agents whose work its check was asked about, each with its model), and so do the `map_step` rows a
+session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
+
+### Fixed
+
+- **A TaskStop that names nothing running is not refused where nobody could be asked.** TaskStop stops a background
+  shell or a helper by its id. On 3.6.0.42 a step agent's TaskStop in `default` or `acceptEdits` was the mode's ask,
+  which nobody can answer during a run, so it was refused and listed as blocking, even when it named nothing. The
+  receipts of the 21 real workflow runs on 3.6.0.42's tag list 53 refused TaskStop calls, in ten runs; each one whose
+  input the records keep named nothing running (no id, `done`, `None`, `1` and the like), and in four runs whose task
+  was met they alone made the run not a success. Now, where nobody could answer (print mode, as in
+  `halo workflows run`, or a session that is not interactive, gets no live card from its parent and has no
+  `PermissionRequest` hook and no prompt tool that is asked, as a step's agent in Studio), a TaskStop with no id, or
+  with an id that is no shell or helper of the session, runs: it stops nothing, the agent gets the tool's own error
+  ("Unknown shell_id/task_id 'done'. Known background shells: (none)"), and no refusal is listed. A TaskStop that
+  names a shell or helper of the session is decided as before, and so is every TaskStop under a rule of yours for
+  it, in `plan` or `dontAsk`, and, outside print mode, in a session with a `PermissionRequest` hook or a prompt tool
+  that is asked (one set to `--permission-prompts none` asks nobody). In print mode the engine refuses the mode's ask
+  and a refusal is asked of no hook and no prompt tool, so there a TaskStop that names nothing running, refused on
+  3.6.0.42 with either one set, now runs too. A TaskStop the tool answers with its own error stopped nothing, so it
+  never makes an earlier refused TaskStop read recovered. Shown with stand-ins (tests), not in a real run.
+- **A receipt names each check's answer an assessment when the run's agents ran on more than one model.** On
+  3.6.0.42 the receipt said that each check's answer is an assessment only when every agent of the run ran on one
+  model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, the agents of one run can run on
+  different models: in the two real runs of a workflow made from a plan on 3.6.0.42's tag (its coder and tester on
+  one model, its reviewer on another), no line of the receipt named an answer an assessment or said that a checker
+  ran on the model of the agent whose work it checked. Now such a receipt has one line, "the agents of this run ran
+  on 2 models: each check's answer is an assessment by the agent that gave it (step 1: coder on ...; ...)", naming
+  each check answered yes or no, and a step's line, after who answered its check on which model, says "coder checked
+  its own work" when that agent is one of the step's own, and "tester ran on the same model as coder, whose work it
+  checked" when it ran on the model of another of the step's agents (both, when both hold). The one-model line is
+  unchanged. Shown with stand-ins (tests), not in a real run.
+- **Your answer to the planner's first who-question fills the plan's "Who it is for".** On 3.6.0.42 only the
+  planner's own replies wrote "Who it is for", and an answer was a decision only. In a real plan on 3.6.0.42's tag
+  (`sitting_2026-12-25/A`, made in Studio's page by a script), round 1 asked "Who is this tool for, so I can
+  calibrate polish and error handling?", the answer "Just me, a small personal utility" never reached it, and the
+  plan never read ready ("Not ready: the plan still lacks 1 thing (Who it is for is missing.)."). Now, while the plan
+  has none, your answer to the first question of round 1 whose words start with "Who" or "Whom" and hold "for" or
+  "use" (or "uses", "used", "using", "user", "users") fills it: your pick, your own words, or, for You decide, the
+  recommended option (still listed under assumptions). A placeholder answer ("None", "n/a", "TBD") fills nothing.
+  The answer's line in the record of the talk keeps the words; a later reply of the planner may reword them, and the
+  plan's two readers (two calls on the plan's own model) never change them. A record written by 3.6.0.42 is read as
+  before (its answers fill no "Who it is for"). Shown with stand-ins (tests, through Studio's routes), not in a real
+  run.
+
+### Docs
+
+- The pages are corrected in 37 places where a reading of 3.6.0.42's tag or of this version's pages found them saying
+  more or less than the record or the code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md); by the
+  gate's ids: six places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and the Linux
+  line, which left out the going back shown on 3.6.0.41's version commit (NF42-A1, seven places); a map's box start
+  counted among the items tested on stand-ins (NF42-A2, NF-1); three limits that 3.6.0.42's own notes name (NL2 to
+  NL4, one place) and two of 3.6.0.36's (V2, one place); a per cent for a request sent once (capability 10); the
+  HANDBOOK's line on `export --sanitize` (W1); three places that said a PowerShell command that only reads runs as
+  such a Bash command does (D42-M1); four that said every command of an agent that asks waits for you or is refused
+  without consent (D42-M2); the limit that a workflow's checks run on the run's own model (MISS-B1); the limit that
+  named only commands among the calls a step's agent cannot be asked about; the limit of what consent never lifts,
+  which left out the real runs on 3.6.0.42's tag; and a refused read outside the folder, which stays blocking unless a
+  later call of the same tool runs (a limit the page left out). Five more: the line that consent takes no effect in a
+  session at `plan` or `dontAsk`, which said those modes refuse commands, where a Bash command that only reads runs in
+  both; plan mode's line that every read runs, where a read outside the working folders is asked about and a
+  PowerShell command is refused; Studio's workflows page, which counted an agent's Write refused under consent among
+  the items tested on stand-ins only, where a real run on 3.6.0.42's tag shows it; and the two lines that said a bug
+  report has every secret-shaped value stripped and that the redactor's patterns catch every known key shape, where
+  the redactor is best-effort. Nine more: plan mode's line that every read runs, in two more places; three lines that
+  said the redactor masks the value of each secret variable (one of them also every value under a secret's name),
+  where a value under 4 characters is not looked for (and under such a name a plain number, `true`, `false` or `null`
+  can be kept); three that said an ask in print mode is refused, which now name the exception 3.6.0.43 makes, a
+  TaskStop that names nothing running (at the tag one of them also pointed to a mode table that `docs/ARCHITECTURE.md`
+  does not hold, one called `--permission-prompts none` the default, and one said a background helper's ask is refused
+  at once, where a helper of an interactive session gets a live card); and the prompt tool's line, which said a
+  print-mode ask is sent to the tool, where print mode has already refused the mode table's ask and an ask rule's. The
+  line Halo prints before a run's first step when consent is given in a session at `plan` or `dontAsk` said its mode
+  refuses commands, and a test's comment said a PowerShell command that only reads is allowed in every mode: both say
+  what is true now, each with its entry.
+- Eleven places of released notes have a dated correction line under them, the lines themselves unchanged:
+  3.6.0.42's four free models (one won every band; M4) and its two lines that the pages are set right where a reading
+  of 3.6.0.41 found them wrong (not everywhere; NF42-A1), the correction line under 3.6.0.41's notes that says
+  3.6.0.42 corrects the places 3.6.0.41 did not (not all of them; NF42-A1), 3.6.0.36's line that there is no
+  one-click way to main's Pause and Stop (the head's Screenshot is one), 3.6.0.31's "about a quarter", twice
+  (capability 10), and four lines of 3.6.0.30 that name the plan's readers (two calls on the plan's own model, a
+  second assessment; 4c).
+- `docs/STUDIO-workflows.md`, `docs/ARCHITECTURE-permissions.md` (a new part: "A TaskStop that names nothing
+  running"), `docs/PLANNER.md` and `docs/KNOWN-LIMITS.md` say what 3.6.0.43 changes, and so do
+  `docs/TROUBLESHOOTING.md`, `docs/COMMANDS-main-misc.md` and `docs/ARCHITECTURE-runtime.md`, in the three places
+  above that name its exception.
+
+### Known limits
+
+- A TaskStop that names a shell or helper of its session, the agent's own shell included, running or ended, is still
+  refused where nobody can answer, and a run whose task was met then reads not a success, unless a later TaskStop in
+  that step was carried out (one the tool answered with its own error, as it answers one that names nothing, does
+  not count). In the real runs on 3.6.0.42's tag every refused TaskStop whose input the records keep named nothing
+  running.
+- A refused Read, Glob or Grep stays blocking unless a later call of the same tool ran in its step; reading the same
+  file with a command does not count, so a run whose task was met can read not a success after a read outside its
+  folder (`rc3642/B_attempt2`, exit 3). This version does not change that.
+- A run that refused TaskStop calls alone kept from reading a success can read one now, and a success is still the
+  agents' own word: in one real run on 3.6.0.42's tag (`rc3642/SG`, a task whose criterion cannot be met) the coder
+  made the tests pass by patching `unittest.TestCase.assertEqual`, the task read met, and only its five refused
+  TaskStop calls, each naming nothing running, made the run not a success. Under 3.6.0.43's rule the same calls would
+  leave no refusal, so the run would read a success (worked out from the record, not run).
+- Only round 1's first who-question fills "Who it is for", and only in English words: when round 1 asks no such
+  question (or asks it worded "For whom ...?"), only a reply of the planner can fill it. A question whose words start
+  with "Who" and hold "for" counts even when it asks something else: if "Who pays for it?" is round 1's first
+  who-question, your answer to it fills "Who it is for" (read in the code). A You decide answer that fills it is not
+  marked as assumed on the page's "For:" or in `plan.md` (it is still listed under assumptions).
+
 ## [3.6.0.42] - 2026-12-25
 
 Automatic model picks no longer choose a free OpenRouter model, and the `needs` in an agent's file now count when a
@@ -8,6 +133,10 @@ free model that refused every call (HTTP 429), and no run got past its first ste
 code before its tag, the same workflow fixed its bug and the check written before the run passed (on Windows, in a
 terminal, driven by a script). The pages are corrected where a reading of 3.6.0.41 found them saying more or less
 than the record, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
+  Correction (2026-12-25, in 3.6.0.43): not every such place. Two faults that reading found stood at this tag: the
+  places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and the limits page's Linux
+  line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43 corrects six places of the first
+  and that line, each with its entry in `docs/CORRECTIONS.md`.
 
 Going back: `halo update --to v3.6.0.41` goes back from this version. This version writes no new file, key or record
 kind.
@@ -28,6 +157,10 @@ kind.
   it. Local models and other providers' rows count as before. Shown with stand-ins (tests), and in a real run of this
   release's code before its tag and before its second fix (`pre3642/B`): both agents of the `bug-fix` workflow were
   picked a paid model, each with that reason, and every call was answered.
+  Correction (2026-12-25, in 3.6.0.43): one free model won every band, not four. The pick, run again by a saved
+  script over the model index the 3.6.0.41 runs kept, gives `or:z-ai/glm-5.3:free` in the low, mid and high bands,
+  each time level on the band's own rule with the three other free rows and ahead of `or:~z-ai/glm-latest:free` by
+  name; its mid band's reason is the one the three runs recorded.
 - **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
   name from the agent's file, and that path passed none of the file's `needs` on to the pick, so a step's agent was
   picked as if its file named none, though `docs/AGENTS.md` says `auto` picks by what the agent needs. With free
@@ -50,6 +183,10 @@ kind.
   rules decide; the session export's page said the file carries no provider key, where the redactor it names is
   best-effort; four figures said GB where the record has GiB. Some entries of the corrections list itself are set
   right in place. [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has an entry for each place.
+  Correction (2026-12-25, in 3.6.0.43): not every place that reading found. Two of its faults stood at this tag, with
+  no entry: the places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and the limits
+  page's Linux line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43 corrects six places
+  of the first and that line, each with its entry in `docs/CORRECTIONS.md`.
 - Three lines of released notes have a dated correction line under them: 3.6.0.41's "Each place is corrected" (not
   each), its line that all six of its correction lines are in the packaged copy `halo whatsnew` prints (3.6.0.29's is
   not, from 3.6.0.41 on), and 3.6.0.38's GB figures (they are GiB). The lines themselves are unchanged.
@@ -86,6 +223,10 @@ dated correction line under them (Docs, below).
   named those on 3.6.0.39 and 3.6.0.40, not the same check on 3.6.0.33 and 3.6.0.34), and some more than the
   evidence, among them the line that a session export carries no provider key. 3.6.0.42 corrects them, each with its
   entry in `docs/CORRECTIONS.md`.
+  Correction (2026-12-25, in 3.6.0.43): not all of them. Two faults that the reading of 3.6.0.41's tag found stood
+  at 3.6.0.42's tag: the places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and the
+  limits page's Linux line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43 corrects six
+  places of the first and that line, each with its entry in `docs/CORRECTIONS.md`.
 
 Going back: `halo update --to v3.6.0.40` goes back from this version. This version writes no new file, key or record
 kind. Studio's start and a run's auto picks may rewrite the model lists and the index that a refresh and a pick
@@ -1126,6 +1267,9 @@ in the browser only.
 - The Studio changes were driven in headless Chrome on Linux only, on the test rigs, not in a session of real work.
 - With the Steer button gone from the head there is no one-click way to main's Pause and Stop when no row of main is
   in view.
+  Correction (2026-12-25, in 3.6.0.43): there is one. Outside a guest session, the head's Screenshot opens the Steer
+  box, which, with no agent pinned or chosen as its target, speaks to main and holds main's Pause and Stop; the same
+  press captures the screen of the machine the session's harness runs on, for your next steer (read in the code).
 - At the Feed's default width the session's name in the head has almost no room; the whole line is in its hover.
 
 ## [3.6.0.35] - 2026-11-30
@@ -1476,34 +1620,3 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   commands there still lists the refused changes and is not a success; "recovered" is counted by kind, so a
   refused command followed by a different command reads as recovered; outside the tester's own check a step's
   check is the answer of the agent that did the work, and every check is an agent's word, not a mechanical one.
-
-## [3.6.0.31] - 2026-11-29
-
-Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less in each call of main.
-
-### Changed
-
-- **A cloud session's request is about a quarter smaller.** Three things went out twice, or for nothing: every
-  tool's first line was copied into the system text beside the tool's own description; the Agent tool was
-  sent a second time under its old name Task; two tools for reading a tool server's resources were sent in a
-  home with no tool server. Each is now sent once, or not at all. Measured on the checks' own home: a first
-  request on a 200k cloud model went from about 17,580 tokens to about 13,830 (the system text from about
-  4,200 to about 1,580); a one-line ask from about 53,000 bytes to about 38,200. Every later call main makes
-  in the session is smaller by the same amount; a helper's own calls are as they were. Nothing was added to
-  any request.
-- **A local model's own session is sent what it was**: local sessions already sent each thing once. (Started
-  with `prompt.lean off`, it is sent what it was, less two stale phrases: 39 bytes.) A local model that works
-  inside a cloud session (it only compacts that session's history, or the session is switched to it with
-  `prompt.lean off`) is sent that session's text, which is the shorter one now.
-- A call by the old name Task still runs, and an older session with Task calls in it still reads and resumes:
-  a session whose history calls Task keeps Task in its list.
-  When you add a tool server in the middle of a session, its resource tools are offered from the next request.
-- `halo local prompt <a cloud model>` shows the new numbers: its Task row says "the same tool as Agent (sent
-  once)", and the resource tools are counted only when a tool server is configured.
-- The checks hold the saving: the budget of a cloud session's first request and the real-use check's budget
-  for a one-line ask were lowered to the new sizes, so the old size cannot come back unseen.
-
-### Not verified in the making
-
-- No real cloud model was called: that a model uses its tools the same way with the shorter text is unchecked
-  (local models have run this way since the lean form shipped). macOS was run by CI only.
