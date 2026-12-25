@@ -26,9 +26,9 @@ calls a step's agent cannot be asked about; the limit of what consent never lift
 3.6.0.42's tag; and the page left out that a refused read stays blocking unless a later call of the same tool runs.
 Seven places of released notes have a dated correction line under them. The record is named by its folders: `r3638`
 (the builder's own checks, before the tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`, `rc3641` and
-`rc3642` (made to validate those releases), `pre3642` (a real run of 3.6.0.42's code before its tag),
-`sitting_2026-12-25` (the gate's sitting on 3.6.0.42's tag; its folder `A` is Part 4), the Linux VM's log of the
-going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick run again on
+`rc3642` (made to validate those releases), `pre3642` and `pre3642nd` (real runs of 3.6.0.42's code before its
+tag), `sitting_2026-12-25` (the gate's sitting on 3.6.0.42's tag; its folder `A` is Part 4), the Linux VM's log of
+the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick run again on
 2026-12-25 by a script, with the code of tag `v3.6.0.42`, over the model index the `rc3641` runs kept (the
 script and its whole output are kept with the record). The dates in this section are the day its corrections were
 written; the release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
