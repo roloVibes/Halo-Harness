@@ -142,11 +142,12 @@ saves the chosen session as one Markdown file the browser downloads,
 Every text in the file passes the same redactor as `halo export --sanitize`,
 and a path under a home folder reads `~`. The redactor is best-effort: it
 takes out the key shapes it knows by their prefix, a `NAME=value` or
-`"name": "value"` value whose name looks like a secret, the value of an
-authorization, API-key or cookie header, a private key block, a JSON web
-token, a token or a password in an address, a long random-looking token,
-and the current value of each variable of this process whose name looks
-like a secret. A key of another shape, kept under a name that does not look
+`"name": "value"` value whose name looks like a secret (a plain number,
+`true`, `false` or `null` can be kept), the value of an authorization,
+API-key or cookie header, a private key block, a JSON web token, a token
+or a password in an address, a long random-looking token, and the current
+value (4 characters or more) of each variable of this process whose name
+looks like a secret. A key of another shape, kept under a name that does not look
 like a key, can pass: read the file before you share it. In the tests a
 planted fake key was masked (tested on stand-ins; no real export was
 searched for this release).

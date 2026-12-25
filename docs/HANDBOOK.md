@@ -430,9 +430,15 @@ What these rules decide, and what they do not:
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 **Plan mode** (Shift+Tab to it, `/plan on`, or `--permission-mode plan`)
-runs every read -- Read, Glob, Grep, read-only Bash, WebFetch, WebSearch,
-BashOutput, Skill, ToolSearch, knowledge_search, recall, and an MCP tool
-its server marks read-only -- and refuses writes with the way out named:
+lets reads through -- Read, Glob and Grep inside a working folder,
+read-only Bash, WebFetch, WebSearch, BashOutput, Skill, ToolSearch,
+knowledge_search, recall, and an MCP tool its server marks read-only --
+and asks about a Read, Glob or Grep outside the working folders, as
+`default` does (refused where nobody can answer, as in print mode). Your
+deny and ask rules come first. It refuses writes (an Edit or Write of
+its plan file excepted) and every PowerShell command (one that only
+reads too), an allow rule of yours lifts neither, and the refusal names
+the way out:
 `plan mode: Write writes; research with the read tools and the web, then
 call ExitPlanMode with the plan (Shift+Tab or /plan off leaves plan mode)`.
 The model is told the moment plan mode starts (the plan file's path and
@@ -795,13 +801,13 @@ improve.model or:deepseek/deepseek-v4-flash`.
   it on the clipboard too). Its redactor is the best-effort one `export
   --sanitize` uses, in a stricter form, and it masks the secrets it can
   recognise: among them the key shapes it knows, a value kept under a name
-  that looks like a secret (a plain number, `true`, `false` or `null` can
-  be kept), a long run of hex or base64, and the current value (4
-  characters or more) of each variable whose name looks like a secret, in
-  this process, in the settings' `env` block or in an MCP server's `env`,
-  and of an MCP server's credential headers. A key of another shape, kept
-  under a name that does not look like a key, can pass: read the report
-  before you share it. `halo
+  that looks like a secret (a plain number, `true`, `false` or `null` can be
+  kept, as can what a JSON list or object under such a name holds), a long
+  run of hex or base64, and the current value (4 characters or more) of each
+  variable whose name looks like a secret, in this process, in the settings'
+  `env` block or in an MCP server's `env`, and of an MCP server's credential
+  headers. A key of another shape, kept under a name that does not look like
+  a key, can pass: read the report before you share it. `halo
   timeline`/`/timeline` shows just the per-turn request/tool/hook/
   permission-wait/compaction timing on its own, live with `--debug`. See
   `docs/COMMANDS.md` for both commands' full flags.
@@ -851,12 +857,14 @@ improve.model or:deepseek/deepseek-v4-flash`.
   runs every line of the log through Halo's best-effort redactor (the
   one `halo session export` uses too), which masks the secrets it can
   recognise: among them the key shapes it knows, a value kept under a
-  name that looks like a secret, and the current value of each variable
-  of this process whose name looks like a secret. A key of another
-  shape, kept under a name that does not look like a key, can pass: read
-  the file before you share it. In the tests a planted fake key was
-  masked (tested on stand-ins; no real export was searched for this
-  release).
+  name that looks like a secret (a plain number, `true`, `false` or
+  `null` can be kept, as can what a JSON list or object under such a
+  name holds), and the current value (4 characters or more) of each
+  variable of this process whose name looks like a secret. A key of
+  another shape, kept under a name that does not look like a key, can
+  pass: read the file before you share it. In the tests a planted fake
+  key was masked (tested on stand-ins; no real export was searched for
+  this release).
 
 ## Tests
 

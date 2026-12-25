@@ -137,13 +137,22 @@ or the whole process quitting does. Either way the child shares the
 *parent's* `job_registry`, so the parent's own shutdown kills a Bash job a
 sub-agent started too.
 
-A foreground child of an **interactive** parent gets genuinely live,
-answerable permission cards (the same `_permission_waiters` dict, keyed
-`f"{agent_id}:{tool_id}"` so parallel children never collide, resolved by
-the exact same `Controller.answer_permission` path a top-level call uses); a
-background child, or any child in print mode, falls back to an immediate
-deny (recorded in `permission_denials`) since there is no live stream to
-show a card on. When a child finishes, its own newly-appended `usage` nodes
+A child of an **interactive** parent, a background one too, gets genuinely
+live, answerable permission cards (the same `_permission_waiters` dict,
+keyed `f"{agent_id}:{tool_id}"` so parallel children never collide,
+resolved by the exact same `Controller.answer_permission` path a top-level
+call uses; `_bg_run` forwards a background child's asks to the parent's
+live event queue), unless it is a foreground child its caller gives no
+live stream (a `context: fork` or `agent` Skill's, for one). Any other
+child, a child of a parent that is not interactive among them, gets an
+immediate deny where a card would be (recorded in `permission_denials`),
+since there is no live stream to show a card on; in print mode the
+child's engine has already made the mode table's ask and an ask rule's a
+deny. A TaskStop that names nothing running is not refused there: where
+nobody could answer its mode's ask, it is allowed and goes on as any
+allowed call (run, it stops nothing, and nothing is recorded;
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043)).
+When a child finishes, its own newly-appended `usage` nodes
 are summed and rolled into the parent as **one** ordinary `usage` node
 (`CostMeter.add_child_total`), and its `permission_denials` are merged into
 the parent's -- the parent's own log stays a complete, ordinary derivable

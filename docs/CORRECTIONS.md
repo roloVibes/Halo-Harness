@@ -25,19 +25,26 @@ own model, where since 3.6.0.42 the agents of one run can run on different model
 calls a step's agent cannot be asked about; the limit of what consent never lifts left out the real runs on
 3.6.0.42's tag; and the page left out that a refused read stays blocking unless a later call of the same tool runs.
 A page's line and the line Halo prints before a run's first step said that `plan` and `dontAsk` refuse commands,
-where a Bash command that only reads runs in both; plan mode's line said every read runs, where a read outside the
-working folders is asked about and a PowerShell command is refused, and a test's comment said a PowerShell command
-that only reads is allowed in every mode; Studio's workflows page counted an agent's Write refused under consent
-among the items tested on stand-ins only, where a real run on 3.6.0.42's tag shows it; and two lines said a bug
-report has every secret-shaped value stripped and the redactor's patterns catch every known key shape, where the
-redactor is best-effort. Ten places of released notes have a dated correction line under them. The record is named
-by its folders: `r3638` (the builder's own checks, before the tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`,
-`rc3640`, `rc3641` and `rc3642` (made to validate those releases), `pre3642` and `pre3642nd` (real runs of 3.6.0.42's code before its
-tag), `sitting_2026-12-25` (the gate's sitting on 3.6.0.42's tag; its folder `A` is Part 4), the Linux VM's log of
-the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick run again on
-2026-12-25 by a script, with the code of tag `v3.6.0.42`, over the model index the `rc3641` runs kept (the
-script and its whole output are kept with the record). The dates in this section are the day its corrections were
-written; the release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
+where a Bash command that only reads runs in both; plan mode's line said every read runs (in three places), where a
+read outside the working folders is asked about and a PowerShell command is refused, and a test's comment said a
+PowerShell command that only reads is allowed in every mode; Studio's workflows page counted an agent's Write refused
+under consent among the items tested on stand-ins only, where a real run on 3.6.0.42's tag shows it; two lines said a
+bug report has every secret-shaped value stripped and the redactor's patterns catch every known key shape, where the
+redactor is best-effort; and three said the redactor masks the value of each secret variable (one of them also every
+value under a secret's name), where a value under 4 characters is not looked for (and under such a name a plain
+number, `true`, `false` or `null` can be kept). Three places said that in print mode an ask is refused, where since
+3.6.0.43 a TaskStop that names nothing running runs; at the tag one of them pointed to a mode table that
+`docs/ARCHITECTURE.md` does not hold, one called `--permission-prompts none` the default, and one said a background
+helper's ask is refused at once, where a helper of an interactive session gets a live card. The prompt tool's line
+said a print-mode ask is sent to the tool, where print mode has already refused the mode table's ask and an ask
+rule's. Eleven places of released notes have a dated correction line under them. The record is named by its
+folders: `r3638` (the builder's own checks, before the tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`,
+`rc3641` and `rc3642` (made to validate those releases), `pre3642` and `pre3642nd` (real runs of 3.6.0.42's code
+before its tag), `sitting_2026-12-25` (the gate's sitting on 3.6.0.42's tag; its folder `A` is Part 4), the Linux
+VM's log of the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick
+run again on 2026-12-25 by a script, with the code of tag `v3.6.0.42`, over the model index the `rc3641` runs kept
+(the script and its whole output are kept with the record). The dates in this section are the day its corrections
+were written; the release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
@@ -173,9 +180,9 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     both): its tester's Read and Grep refused as the mode's ask of a read outside the folder (`read_outside`);
     `rc3642/B_attempt2` (consent for both): the tester's one Grep refused. The TaskStop calls: the receipts of those
     seven runs, each with consent for the coder and the tester; in the session records of the six `rc3642` runs (in
-    the runs' own homes, which each run's `METHOD.txt` names) each TaskStop named no id, or an id such as `done`,
-    `None`, `1` or `undefined`: no shell was sent to the background in those sessions, and their helpers' task ids are
-    twelve hex digits. Part 4's files keep no TaskStop's input.
+    the runs' own homes, which their records name) each TaskStop named no id, or the id `done`, `None`, `1` or
+    `already_done`: no shell was sent to the background in those sessions, and their helpers' task ids are twelve
+    hex digits. Part 4's files keep no TaskStop's input.
     `halo_harness/crew/run_consent.py:70-79` (consent lifts a command's ask only). The sentence on 3.6.0.43: as for
     `docs/KNOWN-LIMITS.md:103-105`.
   - Corrected 2026-12-25, in 3.6.0.43.
@@ -253,16 +260,20 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     them your API keys."
   - Now: "`export --sanitize` is for handing a session log to someone else. It runs every line of the log through
     Halo's best-effort redactor (the one `halo session export` uses too), which masks the secrets it can recognise:
-    among them the key shapes it knows, a value kept under a name that looks like a secret, and the current value of
-    each variable of this process whose name looks like a secret. A key of another shape, kept under a name that does
-    not look like a key, can pass: read the file before you share it. In the tests a planted fake key was masked
-    (tested on stand-ins; no real export was searched for this release)."
+    among them the key shapes it knows, a value kept under a name that looks like a secret (a plain number, `true`,
+    `false` or `null` can be kept, as can what a JSON list or object under such a name holds), and the current value
+    (4 characters or more) of each variable of this process whose name looks like a secret. A key of another shape,
+    kept under a name that does not look like a key, can pass: read the file before you share it. In the tests a
+    planted fake key was masked (tested on stand-ins; no real export was searched for this release)."
   - The evidence: `halo_harness/export_cli.py:68-70` (`--sanitize` runs `privacy_redact.redact` on every node of the
     log, one line each), `halo_harness/session_trace.py:39-42` (`halo session export` calls the same `redact`),
     `halo_harness/redact.py:11-16` ("Best-effort redaction only"), `halo_harness/privacy_redact.py` (the shapes, the
-    names, the long random-looking tokens and the secret variables of the process);
+    names, the long random-looking tokens and the secret variables of the process; `:49-57`: a value of 4
+    characters or more), `halo_harness/redact.py:124` and `:142-148` (a plain number, `true`, `false` or `null`
+    under such a name can be kept) and `:135-139` (a JSON object or list under such a name is left as it is);
     `tests/test_export_stats_cli.py` plants a fake key and finds it gone. `docs/STUDIO-session.md` bounds the session
-    export's redactor the same way.
+    export's redactor too. The first form of this entry's "Now" named a value under such a name and each such
+    variable's value without those bounds, as the page did.
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/HANDBOOK.md:790-795`**
   - Was: "`halo bugreport` (or `/bugreport` in a live session) writes one redacted diagnostic report -- version,
@@ -274,10 +285,11 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     recent session events/log lines -- to `~/.halo/bugreports/`, "one paste instead of screenshots" (`--copy` puts it
     on the clipboard too). Its redactor is the best-effort one `export --sanitize` uses, in a stricter form, and it
     masks the secrets it can recognise: among them the key shapes it knows, a value kept under a name that looks like
-    a secret (a plain number, `true`, `false` or `null` can be kept), a long run of hex or base64, and the current
-    value (4 characters or more) of each variable whose name looks like a secret, in this process, in the settings'
-    `env` block or in an MCP server's `env`, and of an MCP server's credential headers. A key of another shape, kept
-    under a name that does not look like a key, can pass: read the report before you share it."
+    a secret (a plain number, `true`, `false` or `null` can be kept, as can what a JSON list or object under such a
+    name holds), a long run of hex or base64, and the current value (4 characters or more) of each variable whose
+    name looks like a secret, in this process, in the settings' `env` block or in an MCP server's `env`, and of an
+    MCP server's credential headers. A key of another shape, kept under a name that does not look like a key, can
+    pass: read the report before you share it."
   - The evidence: `halo_harness/bugreport.py:449-450` (the whole report passes `redact_for_bugreport`) and `:42-110`
     (the values it is given: those of the variables of this process, of the settings' `env` block and of each MCP
     server's `env` whose name looks like a secret, and of the MCP servers' `authorization`, `x-api-key`, `api-key`,
@@ -285,7 +297,9 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     of `privacy_redact.redact`); `halo_harness/privacy_redact.py:49-57` (a value of 4 characters or more) and
     `:84-100` (the shapes, then the runs of 32 hex or 40 base64 characters or more, then the values);
     `halo_harness/redact.py:124` and `:142-148` (a plain number, `true`, `false` or `null` under such a name can be
-    kept). As for `docs/HANDBOOK.md:841-842`.
+    kept) and `:135-139` (a JSON object or list under such a name is left as it is). As for
+    `docs/HANDBOOK.md:841-842`; the first form of this entry's "Now" left out the JSON list or object, as the page
+    did.
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/PRIVACY.md:13-18`**
   - Was: "`halo_harness/redact.py`'s patterns catch every known key shape (`sk-ant-`, `sk-or-v1-`, `sk-proj-`,
@@ -305,6 +319,40 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     turn's timeline with no redaction (`halo_harness/bugreport_timeline_cli.py:74-93`,
     `halo_harness/commands/builtins.py:1371-1395`); the bug report's copy of the last turn's timeline passes its
     redactor. As for `docs/HANDBOOK.md:790-795`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/STUDIO-session.md:143-149`**
+  - Was: "The redactor is best-effort: it takes out the key shapes it knows by their prefix, a `NAME=value` or
+    `"name": "value"` value whose name looks like a secret, ... and the current value of each variable of this
+    process whose name looks like a secret."
+  - Now: "The redactor is best-effort: it takes out the key shapes it knows by their prefix, a `NAME=value` or
+    `"name": "value"` value whose name looks like a secret (a plain number, `true`, `false` or `null` can be kept),
+    ... and the current value (4 characters or more) of each variable of this process whose name looks like a
+    secret."
+  - The evidence: `halo_harness/redact.py:124` and `:142-148` (under such a name `true`, `false` and `null` are
+    always kept, and a plain number unless the name is a key's, a secret's, a password's or a PIN's, or one of the
+    names Halo lists), `halo_harness/privacy_redact.py:49-57` (`env_secret_values` keeps only the values of 4
+    characters or more) and `:113-119` (`redact` masks those values and runs `sanitize_text`). As for
+    `docs/HANDBOOK.md:841-842`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/COMMANDS-sessions.md:319-322`**
+  - Was: "Every line passes through the same redactor `halo export --sanitize` uses, plus a stronger pass (long
+    hex/base64 runs, `sk-`/`dapi`/`Bearer ` shapes, and the literal value of any secret env var this process can
+    see)"
+  - Now: "Every line passes through the same redactor `halo export --sanitize` uses, plus a stronger pass (long
+    hex/base64 runs, `sk-`/`dapi`/`Bearer ` shapes, and the literal value of any secret env var this process can
+    see, when it is 4 characters or more: a shorter one is not looked for)"
+  - The evidence: `halo_harness/redact.py:305-322` (`redact_for_bugreport`: `privacy_redact.redact` in its strict
+    form, given the values `halo_harness/bugreport.py:42-110` collects), `halo_harness/privacy_redact.py:49-57`
+    (`env_secret_values` keeps only the values of 4 characters or more, the ones it is given included) and `:78-81`
+    (each spelling of a value is looked for only at 4 characters or more). As for `docs/HANDBOOK.md:790-795`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/SLASH-COMMANDS-providers.md:203-206`**
+  - Was: "Every line passes through the same redactor `/export --sanitize`/`halo export --sanitize` use, plus a
+    stronger pass (long hex/base64 runs, and the literal value of any secret env var this process can see)."
+  - Now: "Every line passes through the same redactor `/export --sanitize`/`halo export --sanitize` use, plus a
+    stronger pass (long hex/base64 runs, and the literal value of any secret env var this process can see, when it
+    is 4 characters or more: a shorter one is not looked for)."
+  - The evidence: as for `docs/COMMANDS-sessions.md:319-322`.
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/ARCHITECTURE-permissions.md:13-16`**
   - Was: "For a shell command (Bash, PowerShell) Halo reads the command's own text: whether it only reads (every mode
@@ -351,6 +399,32 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     `:2454-2457` (plan's write check passes Read, Glob and Grep over) and `:2365-2369` (print mode refuses a mode's
     ask, naming it); `:2115-2116` (plan refuses every PowerShell call). As for
     `docs/ARCHITECTURE-permissions.md:92-98`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/HANDBOOK.md:432-435`**
+  - Was: "**Plan mode** (Shift+Tab to it, `/plan on`, or `--permission-mode plan`) runs every read -- Read, Glob,
+    Grep, read-only Bash, WebFetch, WebSearch, BashOutput, Skill, ToolSearch, knowledge_search, recall, and an MCP
+    tool its server marks read-only -- and refuses writes with the way out named:"
+  - Now: "**Plan mode** (Shift+Tab to it, `/plan on`, or `--permission-mode plan`) lets reads through -- Read, Glob
+    and Grep inside a working folder, read-only Bash, WebFetch, WebSearch, BashOutput, Skill, ToolSearch,
+    knowledge_search, recall, and an MCP tool its server marks read-only -- and asks about a Read, Glob or Grep
+    outside the working folders, as `default` does (refused where nobody can answer, as in print mode). Your deny
+    and ask rules come first. It refuses writes (an Edit or Write of its plan file excepted) and every PowerShell
+    command (one that only reads too), an allow rule of yours lifts neither, and the refusal names the way out:"
+  - The evidence: as for `docs/ARCHITECTURE-permissions.md:104-106`; an allow rule of yours lifts none of plan's
+    refusals (`halo_harness/permissions.py:2497-2500`, before allow rules, for Edit/Write and "Everything else";
+    `:2058-2059` on an allow rule's match and `:2358-2362` without one, for a Bash command that does not only read;
+    `:2115-2116`, before allow rules, for every PowerShell call); `:2175-2178` and `:1330` (an Edit or Write of the
+    plan file is allowed in plan).
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/SLASH-COMMANDS-session.md:297-299`**
+  - Was: "In plan mode every read runs (the web included) and a write is refused with the way out named -- see
+    [Permissions](ARCHITECTURE-permissions.md)."
+  - Now: "In plan mode (your deny and ask rules first) a Read, Glob or Grep inside a working folder, a read-only Bash
+    command, the read tools and the web run, a Read, Glob or Grep outside the working folders is asked about as in
+    `default` (refused where nobody can answer, as in print mode), and a write (an Edit or Write of the plan file
+    excepted), or any PowerShell command (one that only reads too), is refused with the way out named -- see
+    [Permissions](ARCHITECTURE-permissions.md)."
+  - The evidence: as for `docs/HANDBOOK.md:432-435`.
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/STUDIO-workflows.md:192-193`**
   - Was: "An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so
@@ -425,6 +499,86 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     every edit goes ahead and every command waits: an edit outside the working folder waits, and those six commands
     in it do not.
   - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/TROUBLESHOOTING.md:303-307`**
+  - Was: "`-p` has no interactive card -- an `ask`-category decision (per the mode table in `docs/ARCHITECTURE.md`) is
+    answered as a clean **deny**, naming what would have been asked and a suggested rule, surfaced both as a
+    tool_result the model sees and in the `json` result object's `permission_denials` array."
+  - Now: "`-p` has no interactive card -- an `ask`-category decision (per the mode table in
+    [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md)) is answered as a clean **deny**, naming what would
+    have been asked and a suggested rule, surfaced both as a tool_result the model sees and in the `json` result
+    object's `permission_denials` array. One exception since 3.6.0.43: the mode table's ask of a TaskStop that names
+    nothing running is answered as an allow, and the call goes on as any allowed call (a pack's policy and your own
+    hooks still apply): run, it stops nothing, the model gets the tool's own error, and nothing is listed
+    ([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043))."
+  - The evidence: at tag `v3.6.0.42` `docs/ARCHITECTURE.md` holds no mode table (it lists the architecture pages;
+    the table is in `docs/ARCHITECTURE-permissions.md`). In print mode `halo_harness/permissions.py:2365-2369` makes
+    the mode's ask a refusal, and `halo_harness/agent/loop.py:6725-6735` records a refusal for `permission_denials`.
+    The exception is 3.6.0.43's: `halo_harness/agent/policy_gate.py` (`_stops_nothing`; for `_nobody_answers` a
+    refusal is a decision nobody answers), tested in `tests/test_policy_gate.py`. It is the one in `halo -p`: the
+    only other lift of a print-mode refusal is a workflow run's command consent
+    (`halo_harness/crew/run_consent.py:70-79`), which only Studio's Run it and `halo workflows run` give
+    (`halo_harness/crew/flow_run.py:45`, `halo_harness/workflows_cli.py:107`).
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/COMMANDS-main-misc.md:169-173`**
+  - Was: "In print mode, an "ask" decision that would otherwise be auto-denied is instead sent to this tool
+    (`{tool_name, tool_input, reason}`); a `{"behavior": "allow"|"deny"}` reply (or bare `allow`/`deny` text) decides
+    it. No reply, an unreachable tool, or `--permission-prompts none` falls back to the ordinary auto-deny."
+  - Now: "In print mode the permission engine has already turned the mode table's ask, and an ask rule's, into a
+    refusal, and a refusal is never sent to this tool. The tool is asked about an ask of the run's own session (a
+    helper's ask is never sent to it) that comes from elsewhere, where the engine allows what is asked about: an
+    armed pack policy's ask (about the call, or about a pre-run command of an untrusted skill the call loads) or a
+    `PreToolUse` hook's `ask`, once no `PermissionRequest` hook has decided it. In a supervised job whose asks are
+    parked (`supervise.asks: park`, [SUPERVISE.md](SUPERVISE.md)) such an ask waits in Attention instead. The tool
+    gets `{tool_name, input, tool_input, tool_use_id, reason}` (`tool_input` is `input` again); a
+    `{"behavior": "allow"|"deny"}` reply (an allow's `updatedInput` is used, a deny's `message` is its reason) or
+    bare `allow`/`deny` text decides it. No reply, an unreachable tool, an error result, any other reply, a `TOOL`
+    not in that form, or `--permission-prompts none` falls back to the ordinary auto-deny."
+  - The evidence: `halo_harness/permissions.py:2133-2137` and `:2365-2369` (in print mode an ask rule's ask and the
+    mode table's are refusals); `halo_harness/agent/loop.py:6725-6735` (a refusal is refused at once, asking no hook
+    and no tool) and `:6736-6869` (an ask: the `PermissionRequest` hook first, then, in a session that is not
+    interactive and gets no live card, the tool); `halo_harness/agent/policy_gate.py:237-238` (`:174-175` at the
+    tag: a pack's ask stands only over a call the engine does not refuse); `halo_harness/tools/skill_gate.py:64-74`
+    and `:140-151` (a pack's ask about an untrusted skill's pre-run command makes the call an ask);
+    `halo_harness/agent/loop.py:6716-6720` (a `PreToolUse` hook's ask, never over a refusal) and `:1232` (the tool is
+    read from the session's own flags; `halo_harness/agent/subagent.py:799-801` and `:903-904`: a helper's flags
+    carry none); `halo_harness/supervise/asks.py:53-54` (a parked job's session waits as an interactive one does);
+    `halo_harness/agent/loop.py:7004-7055` (what the tool is sent, and which replies decide).
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/COMMANDS-main-misc.md:176-177`**
+  - Was: "`none` (the default either way) auto-denies every print-mode ask, as before. `host` consults
+    `--permission-prompt-tool` when one is given."
+  - Now: "`none` sends nothing to `--permission-prompt-tool`: an ask that would go to it is denied at once, as with
+    no tool given. `host`, and leaving the flag out, send it such an ask when a tool is given. Either way, in print
+    mode the ask of the mode table or of an ask rule is denied before any of this, with one exception since
+    3.6.0.43: the mode table's ask of a TaskStop that names nothing running is answered as an allow, and the call
+    goes on as any allowed call
+    ([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043))."
+  - The evidence: `halo_harness/cli.py:187` (`--permission-prompts` defaults to no value) and
+    `halo_harness/agent/loop.py:6823` (the tool is asked unless the flag says `none`): with a tool given and the
+    flag left out, the tool is asked, so `none` is not the default. The exception: as for
+    `docs/TROUBLESHOOTING.md:303-307`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/ARCHITECTURE-runtime.md:140-146`**
+  - Was: "A foreground child of an **interactive** parent gets genuinely live, answerable permission cards (...); a
+    background child, or any child in print mode, falls back to an immediate deny (recorded in `permission_denials`)
+    since there is no live stream to show a card on."
+  - Now: "A child of an **interactive** parent, a background one too, gets genuinely live, answerable permission
+    cards (...; `_bg_run` forwards a background child's asks to the parent's live event queue), unless it is a
+    foreground child its caller gives no live stream (a `context: fork` or `agent` Skill's, for one). Any other
+    child, a child of a parent that is not interactive among them, gets an immediate deny where a card would be
+    (recorded in `permission_denials`), since there is no live stream to show a card on; in print mode the child's
+    engine has already made the mode table's ask and an ask rule's a deny. A TaskStop that names nothing running is
+    not refused there: where nobody could answer its mode's ask, it is allowed and goes on as any allowed call (run,
+    it stops nothing, and nothing is recorded;
+    [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043))."
+  - The evidence: `halo_harness/agent/subagent.py:930` (a child of an interactive parent gets live asks, background
+    or not), `:2174-2193` (`_bg_run` forwards a background child's asks to the parent's `_event_sink`),
+    `:2040-2041` and `:1788-1789` (a foreground child its caller gives no live stream gets none;
+    `halo_harness/tools/skill.py:140` starts a `context: fork` or `agent` Skill's child so) and `:784` (a child's
+    engine is in print mode when its parent's is); `halo_harness/agent/loop.py:6815-6869` (with no card, the
+    immediate deny). The TaskStop: as for `docs/TROUBLESHOOTING.md:303-307`. The module's own docstring
+    (`subagent.py:38-43`) still says a background child keeps the immediate deny; the code is as above.
+  - Corrected 2026-12-25, in 3.6.0.43.
 
 ### A line Halo prints, and a test's comment
 
@@ -488,6 +642,17 @@ the 12 newest; the correction is added under its paragraph.
     the limits page's Linux line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43 corrects
     six places of the first and that line, each with its entry in `docs/CORRECTIONS.md`."
   - The evidence: as for `CHANGELOG.md:17-18`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:92-96`** (3.6.0.41)
+  - Was, and stays: "Correction (2026-12-24, in 3.6.0.42): not each place. Some still said less than the real runs had
+    shown, ... and some more than the evidence, among them the line that a session export carries no provider key.
+    3.6.0.42 corrects them, each with its entry in `docs/CORRECTIONS.md`."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): not all of them. Two faults that the reading of 3.6.0.41's tag
+    found stood at 3.6.0.42's tag: the places that put real runs on 3.6.0.38's code, which ran on its code before its
+    tag, and the limits page's Linux line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43
+    corrects six places of the first and that line, each with its entry in `docs/CORRECTIONS.md`."
+  - The evidence: as for `CHANGELOG.md:17-18`; the gate's NF42-A1 names this line with `CHANGELOG.md:17-18`, `:54`
+    and `:60`, and the first form of 3.6.0.43's notes added a correction under the paragraphs of those three only.
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`CHANGELOG.md:1135-1136`** (3.6.0.36)
   - Was, and stays: "With the Steer button gone from the head there is no one-click way to main's Pause and Stop when

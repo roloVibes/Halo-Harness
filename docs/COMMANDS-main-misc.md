@@ -166,15 +166,32 @@ process exits -- nothing survives to be `-c`/`-r`-resumed later.
 
 #### `--permission-prompt-tool TOOL`
 What: `TOOL` is an MCP tool's full catalog name (`mcp__<server>__<tool>`).
-In print mode, an "ask" decision that would otherwise be auto-denied is
-instead sent to this tool (`{tool_name, tool_input, reason}`); a
-`{"behavior": "allow"|"deny"}` reply (or bare `allow`/`deny` text) decides
-it. No reply, an unreachable tool, or `--permission-prompts none` falls
-back to the ordinary auto-deny.
+In print mode the permission engine has already turned the mode table's
+ask, and an ask rule's, into a refusal, and a refusal is never sent to
+this tool. The tool is asked about an ask of the run's own session (a
+helper's ask is never sent to it) that comes from elsewhere, where the
+engine allows what is asked about: an armed pack policy's ask (about the
+call, or about a pre-run command of an untrusted skill the call loads)
+or a `PreToolUse` hook's `ask`, once no `PermissionRequest` hook has
+decided it. In a supervised job whose asks are parked
+(`supervise.asks: park`, [SUPERVISE.md](SUPERVISE.md)) such an ask waits
+in Attention instead. The tool gets `{tool_name, input, tool_input,
+tool_use_id, reason}` (`tool_input` is `input` again); a
+`{"behavior": "allow"|"deny"}` reply (an allow's `updatedInput` is used,
+a deny's `message` is its reason) or bare `allow`/`deny` text decides it.
+No reply, an unreachable tool, an error result, any other reply, a
+`TOOL` not in that form, or `--permission-prompts none` falls back to the
+ordinary auto-deny.
 
 #### `--permission-prompts {host,none}`
-What: `none` (the default either way) auto-denies every print-mode ask, as
-before. `host` consults `--permission-prompt-tool` when one is given.
+What: `none` sends nothing to `--permission-prompt-tool`: an ask that
+would go to it is denied at once, as with no tool given. `host`, and
+leaving the flag out, send it such an ask when a tool is given. Either
+way, in print mode the ask of the mode table or of an ask rule is denied
+before any of this, with one exception since 3.6.0.43: the mode table's
+ask of a TaskStop that names nothing running is answered as an allow,
+and the call goes on as any allowed call
+([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043)).
 
 #### `--plugin-dir PATH`
 What: loads a plugin's agent definitions from `PATH` for this session only

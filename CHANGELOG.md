@@ -16,10 +16,10 @@ who-question fills the plan's "Who it is for". Real runs on 3.6.0.42's tag (on W
 driven by a script) showed the need for each: refused TaskStop calls alone left four runs whose task was met not a
 success, the receipts of the two runs on two models named no answer an assessment, and in one real plan the answer
 to "Who is this tool for, ...?" never reached "Who it is for", so the plan never read ready. All three changes are
-shown with stand-ins (tests), not in a real run. The pages are corrected in 28 places, a line Halo prints and a
-comment of a test once each, and ten places of released notes have a dated correction line under them, where a
-reading of 3.6.0.42's tag found them saying more or less than the record, each with an entry in
-[docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+shown with stand-ins (tests), not in a real run. The pages are corrected in 37 places, a line Halo prints and a
+comment of a test once each, and eleven places of released notes have a dated correction line under them, where a
+reading of 3.6.0.42's tag or of this version's pages found them saying more or less than the record or the code,
+each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
 
 Going back: `halo update --to v3.6.0.42` goes back from this version. This version writes no new file or record kind,
 but two new keys. An answer's line in a plan's record of the talk can hold `for_whom`, which 3.6.0.42 does not read:
@@ -37,13 +37,15 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   input the records keep named nothing running (no id, `done`, `None`, `1` and the like), and in four runs whose task
   was met they alone made the run not a success. Now, where nobody could answer (print mode, as in
   `halo workflows run`, or a session that is not interactive, gets no live card from its parent and has no
-  `PermissionRequest` hook and no prompt tool, as a step's agent in Studio), a TaskStop with no id, or with an id
-  that is no shell or helper of the session, runs: it stops nothing, the agent gets the tool's own error ("Unknown
-  shell_id/task_id 'done'. Known background shells: (none)"), and no refusal is listed. A TaskStop that names a
-  shell or helper of the session is decided as before, and so is every TaskStop under a rule of yours for it, a
-  `PermissionRequest` hook, a prompt tool, `plan` or `dontAsk`. A TaskStop the tool answers with its own error
-  stopped nothing, so it never makes an earlier refused TaskStop read recovered. Shown with stand-ins (tests), not in
-  a real run.
+  `PermissionRequest` hook and no prompt tool that is asked, as a step's agent in Studio), a TaskStop with no id, or
+  with an id that is no shell or helper of the session, runs: it stops nothing, the agent gets the tool's own error
+  ("Unknown shell_id/task_id 'done'. Known background shells: (none)"), and no refusal is listed. A TaskStop that
+  names a shell or helper of the session is decided as before, and so is every TaskStop under a rule of yours for
+  it, in `plan` or `dontAsk`, and, outside print mode, in a session with a `PermissionRequest` hook or a prompt tool
+  that is asked (one set to `--permission-prompts none` asks nobody). In print mode the engine refuses the mode's ask
+  and a refusal is asked of no hook and no prompt tool, so there a TaskStop that names nothing running, refused on
+  3.6.0.42 with either one set, now runs too. A TaskStop the tool answers with its own error stopped nothing, so it
+  never makes an earlier refused TaskStop read recovered. Shown with stand-ins (tests), not in a real run.
 - **A receipt names each check's answer an assessment when the run's agents ran on more than one model.** On
   3.6.0.42 the receipt said that each check's answer is an assessment only when every agent of the run ran on one
   model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, the agents of one run can run on
@@ -70,33 +72,45 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
 
 ### Docs
 
-- The pages are corrected in 28 places where a reading of 3.6.0.42's tag found them saying more or less than the
-  record, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md); by the gate's ids: six places that put
-  real runs on 3.6.0.38's code, which ran on its code before its tag, and the Linux line, which left out the going
-  back shown on 3.6.0.41's version commit (NF42-A1, seven places); a map's box start counted among the items tested
-  on stand-ins (NF42-A2, NF-1); three limits that 3.6.0.42's own notes name (NL2 to NL4, one place) and two of
-  3.6.0.36's (V2, one place); a per cent for a request sent once (capability 10); the HANDBOOK's line on
-  `export --sanitize` (W1); three places that said a PowerShell command that only reads runs as such a Bash command
-  does (D42-M1); four that said every command of an agent that asks waits for you or is refused without consent
-  (D42-M2); the limit that a workflow's checks run on the run's own model (MISS-B1); the limit that named only
-  commands among the calls a step's agent cannot be asked about; the limit of what consent never lifts, which left
-  out the real runs on 3.6.0.42's tag; and a refused read outside the folder, which stays blocking unless a later call
-  of the same tool runs (a limit the page left out). Five more: the line that consent takes no effect in a session at
-  `plan` or `dontAsk`, which said those modes refuse commands, where a Bash command that only reads runs in both;
-  plan mode's line that every read runs, where a read outside the working folders is asked about and a PowerShell
-  command is refused; Studio's workflows page, which counted an agent's Write refused under consent among the items
-  tested on stand-ins only, where a real run on 3.6.0.42's tag shows it; and the two lines that said a bug report has
-  every secret-shaped value stripped and that the redactor's patterns catch every known key shape, where the redactor
-  is best-effort. The line Halo prints before a run's first step when consent is given in a session at `plan` or
-  `dontAsk` said its mode refuses commands, and a test's comment said a PowerShell command that only reads is allowed
-  in every mode: both say what is true now, each with its entry.
-- Ten places of released notes have a dated correction line under them, the lines themselves unchanged: 3.6.0.42's
-  four free models (one won every band; M4) and its two lines that the pages are set right where a reading of
-  3.6.0.41 found them wrong (not everywhere; NF42-A1), 3.6.0.36's line that there is no one-click way to main's Pause
-  and Stop (the head's Screenshot is one), 3.6.0.31's "about a quarter", twice (capability 10), and four lines of
-  3.6.0.30 that name the plan's readers (two calls on the plan's own model, a second assessment; 4c).
+- The pages are corrected in 37 places where a reading of 3.6.0.42's tag or of this version's pages found them saying
+  more or less than the record or the code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md); by the
+  gate's ids: six places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and the Linux
+  line, which left out the going back shown on 3.6.0.41's version commit (NF42-A1, seven places); a map's box start
+  counted among the items tested on stand-ins (NF42-A2, NF-1); three limits that 3.6.0.42's own notes name (NL2 to
+  NL4, one place) and two of 3.6.0.36's (V2, one place); a per cent for a request sent once (capability 10); the
+  HANDBOOK's line on `export --sanitize` (W1); three places that said a PowerShell command that only reads runs as
+  such a Bash command does (D42-M1); four that said every command of an agent that asks waits for you or is refused
+  without consent (D42-M2); the limit that a workflow's checks run on the run's own model (MISS-B1); the limit that
+  named only commands among the calls a step's agent cannot be asked about; the limit of what consent never lifts,
+  which left out the real runs on 3.6.0.42's tag; and a refused read outside the folder, which stays blocking unless a
+  later call of the same tool runs (a limit the page left out). Five more: the line that consent takes no effect in a
+  session at `plan` or `dontAsk`, which said those modes refuse commands, where a Bash command that only reads runs in
+  both; plan mode's line that every read runs, where a read outside the working folders is asked about and a
+  PowerShell command is refused; Studio's workflows page, which counted an agent's Write refused under consent among
+  the items tested on stand-ins only, where a real run on 3.6.0.42's tag shows it; and the two lines that said a bug
+  report has every secret-shaped value stripped and that the redactor's patterns catch every known key shape, where
+  the redactor is best-effort. Nine more: plan mode's line that every read runs, in two more places; three lines that
+  said the redactor masks the value of each secret variable (one of them also every value under a secret's name),
+  where a value under 4 characters is not looked for (and under such a name a plain number, `true`, `false` or `null`
+  can be kept); three that said an ask in print mode is refused, which now name the exception 3.6.0.43 makes, a
+  TaskStop that names nothing running (at the tag one of them also pointed to a mode table that `docs/ARCHITECTURE.md`
+  does not hold, one called `--permission-prompts none` the default, and one said a background helper's ask is refused
+  at once, where a helper of an interactive session gets a live card); and the prompt tool's line, which said a
+  print-mode ask is sent to the tool, where print mode has already refused the mode table's ask and an ask rule's. The
+  line Halo prints before a run's first step when consent is given in a session at `plan` or `dontAsk` said its mode
+  refuses commands, and a test's comment said a PowerShell command that only reads is allowed in every mode: both say
+  what is true now, each with its entry.
+- Eleven places of released notes have a dated correction line under them, the lines themselves unchanged:
+  3.6.0.42's four free models (one won every band; M4) and its two lines that the pages are set right where a reading
+  of 3.6.0.41 found them wrong (not everywhere; NF42-A1), the correction line under 3.6.0.41's notes that says
+  3.6.0.42 corrects the places 3.6.0.41 did not (not all of them; NF42-A1), 3.6.0.36's line that there is no
+  one-click way to main's Pause and Stop (the head's Screenshot is one), 3.6.0.31's "about a quarter", twice
+  (capability 10), and four lines of 3.6.0.30 that name the plan's readers (two calls on the plan's own model, a
+  second assessment; 4c).
 - `docs/STUDIO-workflows.md`, `docs/ARCHITECTURE-permissions.md` (a new part: "A TaskStop that names nothing
-  running"), `docs/PLANNER.md` and `docs/KNOWN-LIMITS.md` say what 3.6.0.43 changes.
+  running"), `docs/PLANNER.md` and `docs/KNOWN-LIMITS.md` say what 3.6.0.43 changes, and so do
+  `docs/TROUBLESHOOTING.md`, `docs/COMMANDS-main-misc.md` and `docs/ARCHITECTURE-runtime.md`, in the three places
+  above that name its exception.
 
 ### Known limits
 
@@ -217,6 +231,10 @@ dated correction line under them (Docs, below).
   named those on 3.6.0.39 and 3.6.0.40, not the same check on 3.6.0.33 and 3.6.0.34), and some more than the
   evidence, among them the line that a session export carries no provider key. 3.6.0.42 corrects them, each with its
   entry in `docs/CORRECTIONS.md`.
+  Correction (2026-12-25, in 3.6.0.43): not all of them. Two faults that the reading of 3.6.0.41's tag found stood
+  at 3.6.0.42's tag: the places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and the
+  limits page's Linux line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43 corrects six
+  places of the first and that line, each with its entry in `docs/CORRECTIONS.md`.
 
 Going back: `halo update --to v3.6.0.40` goes back from this version. This version writes no new file, key or record
 kind. Studio's start and a run's auto picks may rewrite the model lists and the index that a refresh and a pick

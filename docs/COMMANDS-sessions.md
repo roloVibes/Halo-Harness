@@ -315,12 +315,12 @@ requested and effort SENT); permission mode; MCP servers with state;
 paths (paths only); catalog cache age per provider; this session's own
 learned permission rules; the last turn's timeline (see `halo timeline`
 below); the last N session events (types, durations, tool names, status
-codes and error messages -- prompt/output text only with
-`--include-content`); and the last 50 `bridge.log` lines. Every line passes
-through the same redactor `halo export --sanitize` uses, plus a stronger
-pass (long hex/base64 runs, `sk-`/`dapi`/`Bearer ` shapes, and the literal
-value of any secret env var this process can see) -- in the tests a planted fake key was found in the report from
-none of these sources (tested on stand-ins; no search was made in a real run for this release). `--copy` copies
+codes and error messages -- prompt/output text only with `--include-content`); and the last 50
+`bridge.log` lines. Every line passes through the same redactor `halo export --sanitize` uses, plus
+a stronger pass (long hex/base64 runs, `sk-`/`dapi`/`Bearer ` shapes, and the literal value of any
+secret env var this process can see, when it is 4 characters or more: a shorter one is not looked
+for) -- in the tests a planted fake key was found in the report from none of these sources (tested
+on stand-ins; no search was made in a real run for this release). `--copy` copies
 the report text to the clipboard with whatever exists (`clip` on Windows,
 `pbcopy` on macOS, `wl-copy`/`xclip` on Linux; otherwise just the path is
 printed).

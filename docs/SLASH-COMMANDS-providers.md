@@ -203,7 +203,8 @@ session's own learned permission rules, the last turn's timeline, the last
 N session events, and the last 50 `bridge.log` lines. Every line passes
 through the same redactor `/export --sanitize`/`halo export --sanitize`
 use, plus a stronger pass (long hex/base64 runs, and the literal value of
-any secret env var this process can see). `--copy` also copies the report
+any secret env var this process can see, when it is 4 characters or more:
+a shorter one is not looked for). `--copy` also copies the report
 text to the clipboard; `--include-content` includes prompt/output text, not
 just event shapes. `halo bugreport [--last N] [--session ID] [--out FILE]
 [--copy] [--include-content]` is the equivalent command when nothing is
