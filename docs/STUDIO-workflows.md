@@ -223,8 +223,9 @@ For one run you can let named agents of the workflow run commands without being 
 <name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all
 off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a
 pack's run. Before the first step one line says who has it and whose asks will be refused (in a session whose own mode
-is `plan` or `dontAsk` it says that consent takes no effect: those modes refuse commands without asking); each step line
-counts the commands that ran under it.
+is `plan` or `dontAsk` it says that consent takes no effect: consent answers only a mode's ask about a command, and
+neither mode asks about one; in both a Bash command that only reads runs, as in every mode, and each command that
+`default` would ask about is refused); each step line counts the commands that ran under it.
 
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
@@ -245,10 +246,11 @@ agent of the run (every command of the agent not named refused while the named o
 consent after one with it (every command refused). Each of the five was seen on 3.6.0.39 and again on 3.6.0.40 (on
 Windows, on one cloud model), and each but the ask rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35). A
 command sent to the background was refused under consent in one real run of 3.6.0.42's code before its tag, with an
-agent's `needs` not yet passed on (three times; sent again in the foreground, it ran). Every other item is tested on
-stand-ins only today (the tests' scripted model in a scratch home): a call an ask rule of yours names, a path a Read
-or Edit rule denies, your own PreToolUse hook, a pack's policy, plan mode, `--restricted`, a tool the agent does not
-have, an agent's Write refused under consent, a helper and main.
+agent's `needs` not yet passed on (three times; sent again in the foreground, it ran). Of the rest, an agent's Write
+refused under consent was seen in a real run on 3.6.0.42's tag, beside its Edit, in a home at `default`. Every other
+item is tested on stand-ins only today (the tests' scripted model in a scratch home): a call an ask rule of yours
+names, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, plan mode, `--restricted`, a tool
+the agent does not have, a helper and main.
 
 **A command can change files.** Consent for an agent's commands is consent for what those commands do: an agent that
 may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only

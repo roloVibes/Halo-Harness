@@ -986,7 +986,8 @@ def test_restricted_and_plan_mode_still_refuse_a_consented_command(ctx: Ctx):
 
 
 # -- after the second check of package R: consent never passes a layer on top of the engine, a read-only command
-# recovers nothing, a session whose mode refuses commands says so, a background command is not lifted
+# recovers nothing, a session whose mode never asks about a command says consent takes no effect, a background command
+# is not lifted
 
 HOOK = """import json, sys
 from pathlib import Path
@@ -1208,7 +1209,9 @@ def test_a_session_whose_mode_refuses_commands_says_consent_takes_no_effect(ctx:
                                            "--allow-commands", "coder")
             first = out.splitlines()[0] if out else ""
             ctx.check(f"{mode}: the line, got {first!r}",
-                      first == f"Consent for this run: none takes effect: your session's mode ({mode}) refuses commands.")
+                      first == f"Consent for this run: none takes effect: your session's mode ({mode}) never asks "
+                      "about a command, and consent answers only a mode's ask (a Bash command that only reads needs no "
+                      "consent in any mode).")
             ctx.check(f"{mode}: nothing made, both refused by the mode, exit 3; got {rc} {sorted(p.name for p in rig.proj.iterdir())}\n{out[:1200]}",
                       rc == 3 and not (rig.proj / "coder.txt").exists() and not (rig.proj / "tester.txt").exists()
                       and "  refused (blocking): round 1, coder, Bash: your session's mode refuses it" in out

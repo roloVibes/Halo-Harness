@@ -44,7 +44,8 @@ MODES = ("default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions
 # ? = ask, d = deny. In print mode (`-p`) an ask is a denial (no one to answer) -- EnterPlanMode excepted (it only
 # narrows). EnterPlanMode / ExitPlanMode are run by the loop itself (agent/loop.py: only a deny RULE gates them), the
 # engine's row below is what decide() would say. Inputs: a path inside the project, a Bash/PowerShell command that
-# writes (a read-only one is allowed in every mode).
+# writes (a Bash command that only reads is allowed in every mode; Halo has no read-only list for PowerShell, so a
+# PowerShell command that only reads gets the same row as one that writes).
 TABLE = {
     "Agent":            "aaaaaa",  # delegates
     "Task":             "aaaaaa",  # delegates (Agent's other name)

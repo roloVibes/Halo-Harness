@@ -10,12 +10,16 @@ for anything that shouldn't be there before it's shared or pushed.
 
 - Every provider key/token lives in an environment variable or in
   `~/.halo/config.json`'s own credential fields -- never in a committed
-  file. `halo_harness/redact.py`'s patterns catch every known key shape
-  (`sk-ant-`, `sk-or-v1-`, `sk-proj-`, `ghp_`, `dapi`, `AKIA`, `hf_`,
-  `xpl_`, a `Bearer` header, and a quoted `NAME=value`/`"NAME": "value"`
-  assignment for any `*_API_KEY`/`*TOKEN*`/`*SECRET*`-shaped name) when
-  redacting a session export, a bugreport, or a timeline -- see `halo
-  export --sanitize` and `halo bugreport` in `docs/COMMANDS.md`.
+  file. `halo_harness/redact.py`'s best-effort patterns catch the key
+  shapes they know (among them `sk-ant-`, `sk-or-v1-`, `sk-proj-`, `ghp_`,
+  `dapi`, `AKIA`, `hf_`, `xpl_`, a `Bearer` header, and a quoted
+  `NAME=value`/`"NAME": "value"` assignment for any
+  `*_API_KEY`/`*TOKEN*`/`*SECRET*`-shaped name, where a value that is only
+  a number, `true`, `false` or `null` can be kept) when redacting a session
+  export or a bugreport (the last turn's timeline in it included); a key
+  of another shape, kept under a name that does not look like a key, can
+  pass, so read the file before you share it -- see `halo export
+  --sanitize` and `halo bugreport` in `docs/COMMANDS.md`.
 - Session logs, the stats cache, MCP OAuth tokens, and every other piece
   of per-install state live under `~/.halo` -- never under the repo
   itself, and never read by anything this repo's own tests run (every

@@ -22,9 +22,9 @@ for this release:
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on an
   installed 3.6.0.40 (Claude Code driven by a script), not on this release;
 - what 3.6.0.31's shorter request (each request sent once) saves: no per cent is stated. 3.6.0.32's figure is in no
-  record kept with the evidence. Later runs kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40: ten small
-  asks on cloud models, each against 3.6.0.30's code); a pair can be compared only where both sides did an ask with
-  the same tools, and in each of those runs 7 to 14 of the 20 pairs did not;
+  record kept with the evidence. Later runs kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40 and 3.6.0.42's
+  tag: ten small asks on cloud models, each against 3.6.0.30's code); a pair can be compared only where both sides did
+  an ask with the same tools, and in each of those runs 6 to 14 of the 20 pairs did not;
 - of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the worktree (only the function that
   words it is tested), and a model given the Agent tool's words for a kept worktree ("own worktree"): whether a
   model reads them differently is not known;
@@ -210,7 +210,9 @@ Before you trust "a success", run the tests yourself.
   question (one in a later round, or one worded "For whom ...?", does not count), when you leave that question
   unanswered, or when your answer is a placeholder ("None", "n/a"), and no reply of the planner writes it either,
   nothing else fills it (a reader's objection never changes it, and Halo does not read your edits of `plan.md`
-  back), so the plan cannot read ready. Tested on stand-ins, not yet in a real run.
+  back), so the plan cannot read ready. A question worded that way that asks something else counts too (read in the
+  code): when "Who pays for it?" is that first question, your answer to it fills "Who it is for". Tested on stand-ins,
+  not yet in a real run.
 - **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
   ..."). Moved to another folder or machine, that line points nowhere.
 - **An agent with no `needs` gets the cheap, fast pick** (3.6.0.42): with free OpenRouter models left out, `auto`

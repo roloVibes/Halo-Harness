@@ -170,7 +170,9 @@ def line(consented, asks, session_mode: str = "") -> str:
     whose own mode refuses commands (plan, dontAsk), that consent takes no effect (R2-M4)."""
     consented, asks = list(consented or ()), list(asks or ())
     if consented and session_mode in REFUSING_MODES:
-        return f"Consent for this run: none takes effect: your session's mode ({session_mode}) refuses commands."
+        return (f"Consent for this run: none takes effect: your session's mode ({session_mode}) never asks about a "
+                "command, and consent answers only a mode's ask (a Bash command that only reads needs no consent in "
+                "any mode).")
     if not consented and not asks:
         return ""
     head = (f"Consent for this run: {_and(consented)} may run commands without asking." if consented

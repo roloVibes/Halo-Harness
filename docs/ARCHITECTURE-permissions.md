@@ -106,10 +106,13 @@ the call does and the way out:
     ExitPlanMode with the plan (Shift+Tab or /plan off leaves plan mode)
 
 (`plan mode: this Bash command writes; ...` for Bash, the tool's own name
-for the rest -- `plan_mode_refusal` in permissions.py). Every read runs:
-Read/Glob/Grep, read-only Bash, the read tools above, WebFetch and
-WebSearch. The model is told when plan mode starts and ends, however it
-was switched (agent/mode_notice.py): the same note EnterPlanMode gives,
+for the rest -- `plan_mode_refusal` in permissions.py). After your rules,
+plan mode lets these reads through: Read/Glob/Grep inside a working
+folder, read-only Bash, the read tools above, WebFetch and WebSearch; it
+asks about a Read, Glob or Grep outside the working folders, as `default`
+does (refused where nobody can answer, as in print mode), and refuses a
+PowerShell command even when it only reads. The model is told when plan
+mode starts and ends, however it was switched (agent/mode_notice.py): the same note EnterPlanMode gives,
 with the plan file's path, before the next model call after Shift+Tab,
 `/plan on`, config or `--permission-mode plan`; "Plan mode is off:
 implement the plan." after Shift+Tab, `/plan off` or the plan card's

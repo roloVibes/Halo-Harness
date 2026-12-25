@@ -464,8 +464,13 @@ def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx
     rest = para[para.find("Every other item is tested on stand-ins only today"):] if "Every other item" in para else ""
     ctx.check("Studio's workflows page names the rest as tested on stand-ins", all(
         item in rest for item in ("a call an ask rule of yours names", "your own PreToolUse hook", "a pack's policy",
-                                  "plan mode", "`--restricted`", "a tool the agent does not have",
-                                  "an agent's Write refused under consent", "a helper and main")))
+                                  "plan mode", "`--restricted`", "a tool the agent does not have", "a helper and main")))
+    # 3.6.0.43: an agent's Write refused under consent was seen in a real run on 3.6.0.42's tag; it is no longer among
+    # the items tested on stand-ins only
+    ran = para[:para.find("Every other item is tested on stand-ins only today")] if rest else ""
+    ctx.check("Studio's workflows page names the Write refused under consent among what real runs showed",
+              "an agent's Write refused under consent was seen in a real run on 3.6.0.42's tag" in ran
+              and "an agent's Write" not in rest)
     ctx.check("on both pages the ask rule's case says its refusal named the mode's ask, not the rule",
               all("its refusal names the mode's ask, not the rule" in p for p in (bullet, para)))
     sections = norm((REPO / "docs" / "STUDIO-sections.md").read_text(encoding="utf-8"))
@@ -490,7 +495,8 @@ def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx
 # 3.6.0.42 (gate line M1 on v3.6.0.41): the places corrected, as (file, words that stood in v3.6.0.41, words now).
 _LINK_3642 = "(ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)"
 _X_CORRECTED = (
-    ("docs/KNOWN-LIMITS.md", "7 to 13 of the 20 pairs did not", "7 to 14 of the 20 pairs did not"),
+    # 3.6.0.43: the line counts the run on 3.6.0.42's tag too (6 of its 20 pairs used different tools); 7 to 13 stays gone
+    ("docs/KNOWN-LIMITS.md", "7 to 13 of the 20 pairs did not", "6 to 14 of the 20 pairs did not"),
     ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the "
      "worktree (only the function that words it is tested), and a model given the Agent tool's words for a kept "
      "worktree (\"own worktree\"): whether a model reads them differently is not known;"),

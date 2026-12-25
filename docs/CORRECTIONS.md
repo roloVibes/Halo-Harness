@@ -24,9 +24,15 @@ without consent, where a Bash command that only reads runs. One limit said that 
 own model, where since 3.6.0.42 the agents of one run can run on different models; one named only commands among the
 calls a step's agent cannot be asked about; the limit of what consent never lifts left out the real runs on
 3.6.0.42's tag; and the page left out that a refused read stays blocking unless a later call of the same tool runs.
-Seven places of released notes have a dated correction line under them. The record is named by its folders: `r3638`
-(the builder's own checks, before the tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`, `rc3641` and
-`rc3642` (made to validate those releases), `pre3642` and `pre3642nd` (real runs of 3.6.0.42's code before its
+A page's line and the line Halo prints before a run's first step said that `plan` and `dontAsk` refuse commands,
+where a Bash command that only reads runs in both; plan mode's line said every read runs, where a read outside the
+working folders is asked about and a PowerShell command is refused, and a test's comment said a PowerShell command
+that only reads is allowed in every mode; Studio's workflows page counted an agent's Write refused under consent
+among the items tested on stand-ins only, where a real run on 3.6.0.42's tag shows it; and two lines said a bug
+report has every secret-shaped value stripped and the redactor's patterns catch every known key shape, where the
+redactor is best-effort. Ten places of released notes have a dated correction line under them. The record is named
+by its folders: `r3638` (the builder's own checks, before the tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`,
+`rc3640`, `rc3641` and `rc3642` (made to validate those releases), `pre3642` and `pre3642nd` (real runs of 3.6.0.42's code before its
 tag), `sitting_2026-12-25` (the gate's sitting on 3.6.0.42's tag; its folder `A` is Part 4), the Linux VM's log of
 the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and the pick run again on
 2026-12-25 by a script, with the code of tag `v3.6.0.42`, over the model index the `rc3641` runs kept (the
@@ -73,13 +79,15 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     the evidence; later runs that kept their rows (...) counted 25 to 32 per cent fewer prompt tokens where both
     sides did an ask with the same tools, and in each of them 7 to 14 of the 20 pairs did not;"
   - Now: "what 3.6.0.31's shorter request (each request sent once) saves: no per cent is stated. 3.6.0.32's figure is
-    in no record kept with the evidence. Later runs kept their rows (...); a pair can be compared only where both
-    sides did an ask with the same tools, and in each of those runs 7 to 14 of the 20 pairs did not;"
+    in no record kept with the evidence. Later runs kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40 and
+    3.6.0.42's tag: ...); a pair can be compared only where both sides did an ask with the same tools, and in each of
+    those runs 6 to 14 of the 20 pairs did not;"
   - The evidence: `sent_once_10` in `rc3633`, `rc3634`, `rc3639` and `rc3640`: 14, 9, 8 and 7 of the 20 pairs were
     not done on both sides with the same tools, so each per cent was counted over part of the asks only. In the same
-    folder of `rc3642` (on the tag of 3.6.0.42), 6 of the 20 pairs used different tools, and every row of one model
-    counts 0 prompt tokens. In no run was every pair done on both sides with the same tools. The released lines of
-    3.6.0.31 that say "about a quarter" have a dated correction line (below).
+    folder of `rc3642` (on the tag of 3.6.0.42, against 3.6.0.30's code, its rows kept), every ask was done on both
+    sides, 6 of the 20 pairs used different tools, and every row of one model counts 0 prompt tokens. In no run was
+    every pair done on both sides with the same tools. The released lines of 3.6.0.31 that say "about a quarter" have
+    a dated correction line (below).
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/KNOWN-LIMITS.md:58-62`**
   - Was: "a `measured` pick that leaves a free OpenRouter model out, and an agent's `needs` when main names it in an
@@ -256,6 +264,48 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     `tests/test_export_stats_cli.py` plants a fake key and finds it gone. `docs/STUDIO-session.md` bounds the session
     export's redactor the same way.
   - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/HANDBOOK.md:790-795`**
+  - Was: "`halo bugreport` (or `/bugreport` in a live session) writes one redacted diagnostic report -- version,
+    environment, provider/route/permission-mode state, MCP servers, catalog ages, the last turn's own timeline, and
+    recent session events/log lines, with every secret-shaped value stripped -- to `~/.halo/bugreports/`, "one paste
+    instead of screenshots" (`--copy` puts it on the clipboard too)."
+  - Now: "`halo bugreport` (or `/bugreport` in a live session) writes one redacted diagnostic report -- version,
+    environment, provider/route/permission-mode state, MCP servers, catalog ages, the last turn's own timeline, and
+    recent session events/log lines -- to `~/.halo/bugreports/`, "one paste instead of screenshots" (`--copy` puts it
+    on the clipboard too). Its redactor is the best-effort one `export --sanitize` uses, in a stricter form, and it
+    masks the secrets it can recognise: among them the key shapes it knows, a value kept under a name that looks like
+    a secret (a plain number, `true`, `false` or `null` can be kept), a long run of hex or base64, and the current
+    value (4 characters or more) of each variable whose name looks like a secret, in this process, in the settings'
+    `env` block or in an MCP server's `env`, and of an MCP server's credential headers. A key of another shape, kept
+    under a name that does not look like a key, can pass: read the report before you share it."
+  - The evidence: `halo_harness/bugreport.py:449-450` (the whole report passes `redact_for_bugreport`) and `:42-110`
+    (the values it is given: those of the variables of this process, of the settings' `env` block and of each MCP
+    server's `env` whose name looks like a secret, and of the MCP servers' `authorization`, `x-api-key`, `api-key`,
+    `cookie`, `private-token` and `proxy-authorization` headers); `halo_harness/redact.py:305-322` (the strict form
+    of `privacy_redact.redact`); `halo_harness/privacy_redact.py:49-57` (a value of 4 characters or more) and
+    `:84-100` (the shapes, then the runs of 32 hex or 40 base64 characters or more, then the values);
+    `halo_harness/redact.py:124` and `:142-148` (a plain number, `true`, `false` or `null` under such a name can be
+    kept). As for `docs/HANDBOOK.md:841-842`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/PRIVACY.md:13-18`**
+  - Was: "`halo_harness/redact.py`'s patterns catch every known key shape (`sk-ant-`, `sk-or-v1-`, `sk-proj-`,
+    `ghp_`, `dapi`, `AKIA`, `hf_`, `xpl_`, a `Bearer` header, and a quoted `NAME=value`/`"NAME": "value"` assignment
+    for any `*_API_KEY`/`*TOKEN*`/`*SECRET*`-shaped name) when redacting a session export, a bugreport, or a timeline
+    -- see `halo export --sanitize` and `halo bugreport` in `docs/COMMANDS.md`."
+  - Now: "`halo_harness/redact.py`'s best-effort patterns catch the key shapes they know (among them `sk-ant-`,
+    `sk-or-v1-`, `sk-proj-`, `ghp_`, `dapi`, `AKIA`, `hf_`, `xpl_`, a `Bearer` header, and a quoted
+    `NAME=value`/`"NAME": "value"` assignment for any `*_API_KEY`/`*TOKEN*`/`*SECRET*`-shaped name, where a value
+    that is only a number, `true`, `false` or `null` can be kept) when redacting a session export or a bugreport (the
+    last turn's timeline in it included); a key of another shape, kept under a name that does not look like a key,
+    can pass, so read the file before you share it -- see `halo export --sanitize` and `halo bugreport` in
+    `docs/COMMANDS.md`."
+  - The evidence: `halo_harness/redact.py:11-16` ("Best-effort redaction only"), `_TOKEN_PATTERNS` from `:168` (the
+    shapes by prefix), `:124` and `:142-148` (a value that is only a number, `true`, `false` or `null` is kept, but a
+    number under a name such as `*_API_KEY`, `*SECRET*` or a PIN is not). `halo timeline` and `/timeline` print a
+    turn's timeline with no redaction (`halo_harness/bugreport_timeline_cli.py:74-93`,
+    `halo_harness/commands/builtins.py:1371-1395`); the bug report's copy of the last turn's timeline passes its
+    redactor. As for `docs/HANDBOOK.md:790-795`.
+  - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/ARCHITECTURE-permissions.md:13-16`**
   - Was: "For a shell command (Bash, PowerShell) Halo reads the command's own text: whether it only reads (every mode
     allows such a command), and the paths it can see there (...)"
@@ -290,6 +340,18 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     Bash `:2024-2046`, then `:2058-2059` and `:2358-2359`; for the rest `:2481-2490`, then `:2497-2500`. As for
     `docs/ARCHITECTURE-permissions.md:13-16`.
   - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/ARCHITECTURE-permissions.md:104-106`**
+  - Was: "Every read runs: Read/Glob/Grep, read-only Bash, the read tools above, WebFetch and WebSearch."
+  - Now: "After your rules, plan mode lets these reads through: Read/Glob/Grep inside a working folder, read-only
+    Bash, the read tools above, WebFetch and WebSearch; it asks about a Read, Glob or Grep outside the working
+    folders, as `default` does (refused where nobody can answer, as in print mode), and refuses a PowerShell command
+    even when it only reads."
+  - The evidence: `halo_harness/permissions.py:1316-1331` (the mode table: in `plan` a read outside a working folder,
+    `read_outside`, is asked, as in `default`), `:2143-2154` (a Read, Glob or Grep is rated by where it reaches),
+    `:2454-2457` (plan's write check passes Read, Glob and Grep over) and `:2365-2369` (print mode refuses a mode's
+    ask, naming it); `:2115-2116` (plan refuses every PowerShell call). As for
+    `docs/ARCHITECTURE-permissions.md:92-98`.
+  - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/STUDIO-workflows.md:192-193`**
   - Was: "An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so
     each command is refused."
@@ -302,6 +364,36 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     Bash command whose every part only reads gets that row, whatever folder it reads) and `:1998-2062`
     (`_decide_bash`: your deny and ask rules, and the Read rules for the paths it names, come before the mode);
     `halo_harness/crew/run_consent.py:70-79` (consent lifts only a mode's ask, so such a command needs none).
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/STUDIO-workflows.md:196-198`**
+  - Was: "Before the first step one line says who has it and whose asks will be refused (in a session whose own mode
+    is `plan` or `dontAsk` it says that consent takes no effect: those modes refuse commands without asking); each
+    step line counts the commands that ran under it."
+  - Now: "Before the first step one line says who has it and whose asks will be refused (in a session whose own mode
+    is `plan` or `dontAsk` it says that consent takes no effect: consent answers only a mode's ask about a command,
+    and neither mode asks about one; in both a Bash command that only reads runs, as in every mode, and each command
+    that `default` would ask about is refused); each step line counts the commands that ran under it."
+  - The evidence: `halo_harness/permissions.py:1316-1331` (the mode table: in `plan` and `dontAsk` no row that a
+    command gets is an ask, and the read-only Bash row allows in both), `:2058-2059` and `:2115-2116` (`plan`
+    refuses a Bash command that does not only read, and every PowerShell call, before allow rules), `:2124-2137`
+    (`dontAsk` turns the ask of a rule of yours into a refusal; print mode does too, and in a session with no card
+    `halo_harness/agent/loop.py:6863` does); `halo_harness/perm_clamp.py:21-25` (a step's agent in such a session
+    runs at its mode); `halo_harness/crew/run_consent.py:70-79` (consent lifts only a mode's ask). As for
+    `docs/STUDIO-workflows.md:192-193`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`docs/STUDIO-workflows.md:219-222`**
+  - Was: "Every other item is tested on stand-ins only today (the tests' scripted model in a scratch home): a call an
+    ask rule of yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, plan mode,
+    `--restricted`, a tool the agent does not have, an agent's Write refused under consent, a helper and main."
+  - Now: "Of the rest, an agent's Write refused under consent was seen in a real run on 3.6.0.42's tag, beside its
+    Edit, in a home at `default`. Every other item is tested on stand-ins only today (the tests' scripted model in a
+    scratch home): a call an ask rule of yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a
+    pack's policy, plan mode, `--restricted`, a tool the agent does not have, a helper and main."
+  - The evidence: a real run on 3.6.0.42's tag, the one `docs/KNOWN-LIMITS.md` names for the same case:
+    `halo workflows run bug-fix ... --allow-commands coder,tester`, on Windows, on one cloud model, in a home at
+    `default`. Its receipt lists the coder's Edit and its Write refused in round 1 ("nobody could be asked"), and its
+    record of the calls gives each the mode's ask ("mode 'default' would ask for this Write call
+    (edit_write_in_workdir) -- no interactive prompt in print mode").
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`docs/STUDIO-workflows.md:234-236`**
   - Was: "there a run refuses its agents' changes and their commands (an agent never runs in a wider mode than its
@@ -334,11 +426,43 @@ written; the release's own date is in the heading of its notes in [CHANGELOG.md]
     in it do not.
   - Corrected 2026-12-25, in 3.6.0.43.
 
+### A line Halo prints, and a test's comment
+
+- **`halo_harness/crew/run_consent.py:173`** (printed before a run's first step when consent is given in a session at
+  `plan` or `dontAsk`)
+  - Was: "Consent for this run: none takes effect: your session's mode ({session_mode}) refuses commands."
+  - Now: "Consent for this run: none takes effect: your session's mode ({session_mode}) never asks about a command,
+    and consent answers only a mode's ask (a Bash command that only reads needs no consent in any mode)."
+  - The evidence: as for `docs/STUDIO-workflows.md:196-198`. `tests/test_crew_flow_run.py` holds the line, at `plan`
+    and at `dontAsk`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`tests/test_tool_modes.py:46-47`** (a comment over the table of each tool's answer by mode)
+  - Was: "Inputs: a path inside the project, a Bash/PowerShell command that writes (a read-only one is allowed in
+    every mode)."
+  - Now: "Inputs: a path inside the project, a Bash/PowerShell command that writes (a Bash command that only reads is
+    allowed in every mode; Halo has no read-only list for PowerShell, so a PowerShell command that only reads gets
+    the same row as one that writes)."
+  - The evidence: as for `docs/ARCHITECTURE-permissions.md:13-16`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+
 ### The released notes
 
 Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md), and in the packaged copy while its version is among
 the 12 newest; the correction is added under its paragraph.
 
+- **`CHANGELOG.md:17-18`** (3.6.0.42)
+  - Was, and stays: "The pages are corrected where a reading of 3.6.0.41 found them saying more or less than the
+    record, each with an entry in ..."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): not every such place. Two faults that reading found stood at this
+    tag: the places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and the limits
+    page's Linux line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43 corrects six places
+    of the first and that line, each with its entry in `docs/CORRECTIONS.md`."
+  - The evidence: the reading of 3.6.0.41's tag kept in `rc3641` found "3.6.0.38's code" in `docs/GUEST.md:24`,
+    `docs/KNOWN-LIMITS.md:16-17` and this list, and the Linux line (`docs/KNOWN-LIMITS.md:323-327` then); at tag
+    `v3.6.0.42` `docs/GUEST.md` is as at `v3.6.0.41`, `docs/KNOWN-LIMITS.md:16-17` reads as it did, its Linux line
+    (`:355-359`) is word for word the one of `v3.6.0.41`, and the 3.6.0.42 section of this list has an entry for
+    neither (the gate's NF42-A1). As for `docs/GUEST.md:10-12` and `docs/KNOWN-LIMITS.md:355-359` above.
+  - Corrected 2026-12-25, in 3.6.0.43.
 - **`CHANGELOG.md:27-28`** (3.6.0.42)
   - Was, and stays: "On the list OpenRouter served on 2026-12-24, four free models won every band for an agent with
     no special needs."
@@ -355,6 +479,27 @@ the 12 newest; the correction is added under its paragraph.
     (free); same score as or:~z-ai/glm-latest:free: by name", the words the script gives for the mid band. The
     script weighs no tool gate, no local model and nothing learned (the index holds no local row), and it takes an
     OpenRouter key as present, as it was in the runs (their calls reached OpenRouter, answered HTTP 429).
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:54-60`** (3.6.0.42)
+  - Was, and stays: "The pages are set right where a reading of 3.6.0.41 found them saying more or less than the
+    record. ... has an entry for each place."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): not every place that reading found. Two of its faults stood at this
+    tag, with no entry: the places that put real runs on 3.6.0.38's code, which ran on its code before its tag, and
+    the limits page's Linux line, which left out the going back shown on 3.6.0.41's version commit. 3.6.0.43 corrects
+    six places of the first and that line, each with its entry in `docs/CORRECTIONS.md`."
+  - The evidence: as for `CHANGELOG.md:17-18`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:1135-1136`** (3.6.0.36)
+  - Was, and stays: "With the Steer button gone from the head there is no one-click way to main's Pause and Stop when
+    no row of main is in view."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): there is one. Outside a guest session, the head's Screenshot opens
+    the Steer box, which, with no agent pinned or chosen as its target, speaks to main and holds main's Pause and
+    Stop; the same press captures the screen of the machine the session's harness runs on, for your next steer (read
+    in the code)."
+  - The evidence: as for `docs/KNOWN-LIMITS.md:206-207` above, and
+    `halo_harness/studio/ui/src/routes/session/LiveHead.tsx:43` (Screenshot cannot be pressed in a guest session).
+    The press, the box's target, its Pause and Stop and its opening are the same lines at tag `v3.6.0.36`. Read, not
+    run.
   - Corrected 2026-12-25, in 3.6.0.43.
 - **`CHANGELOG.md:1490`** (3.6.0.31)
   - Was, and stays: "Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less

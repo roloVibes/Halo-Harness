@@ -790,9 +790,18 @@ improve.model or:deepseek/deepseek-v4-flash`.
 - **Reporting a problem**: `halo bugreport` (or `/bugreport` in a live
   session) writes one redacted diagnostic report -- version, environment,
   provider/route/permission-mode state, MCP servers, catalog ages, the last
-  turn's own timeline, and recent session events/log lines, with every
-  secret-shaped value stripped -- to `~/.halo/bugreports/`, "one paste
-  instead of screenshots" (`--copy` puts it on the clipboard too). `halo
+  turn's own timeline, and recent session events/log lines -- to
+  `~/.halo/bugreports/`, "one paste instead of screenshots" (`--copy` puts
+  it on the clipboard too). Its redactor is the best-effort one `export
+  --sanitize` uses, in a stricter form, and it masks the secrets it can
+  recognise: among them the key shapes it knows, a value kept under a name
+  that looks like a secret (a plain number, `true`, `false` or `null` can
+  be kept), a long run of hex or base64, and the current value (4
+  characters or more) of each variable whose name looks like a secret, in
+  this process, in the settings' `env` block or in an MCP server's `env`,
+  and of an MCP server's credential headers. A key of another shape, kept
+  under a name that does not look like a key, can pass: read the report
+  before you share it. `halo
   timeline`/`/timeline` shows just the per-turn request/tool/hook/
   permission-wait/compaction timing on its own, live with `--debug`. See
   `docs/COMMANDS.md` for both commands' full flags.
