@@ -8,6 +8,77 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.42] - unreleased
+
+Automatic model picks no longer choose a free OpenRouter model, and the `needs` in an agent's file now count when a
+workflow's step starts it. In the real runs of the shipped `bug-fix` workflow on 3.6.0.41, its first agent ran on a
+free model that refused every call (HTTP 429), and no run got past its first step. In one real run of this release's
+code before its tag, the same workflow fixed its bug and the check written before the run passed (on Windows, in a
+terminal, driven by a script). The pages are corrected where a reading of 3.6.0.41 found them saying more or less
+than the record, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
+
+Going back: `halo update --to v3.6.0.41` goes back from this version. This version writes no new file, key or record
+kind.
+
+### Fixed
+
+- **Automatic picks leave free OpenRouter models out.** 3.6.0.41 builds the model index at a run's start, so an agent
+  whose model was left to a pick (`auto` or `measured`, in its file or in the model table) was picked from it, and
+  every price band let free models in. On the list OpenRouter served on 2026-12-24, four free models won every band
+  for an agent with no special needs. In three real runs of the `bug-fix` workflow on 3.6.0.41 (`halo workflows run`,
+  on Windows, driven by a script), the tester, the only agent that started, ran on `or:z-ai/glm-5.3:free`, and every
+  call to it was answered HTTP 429: two runs ended failed after about 25 minutes, and the script stopped the third at
+  its 25-minute limit. Now an `auto` or `measured` pick never chooses a free OpenRouter model from the catalog (a
+  `:free` variant, or OpenRouter's free router `or:openrouter/free`). When one would have been the pick, the reason
+  ends "; free OpenRouter models are left out (OpenRouter limits how often they answer)"; when only free OpenRouter
+  models fit, the reason says so and the agent runs on the session's model, whatever that is. A model you name
+  yourself (in an agent's file, a role, `--role`, a call) is never changed, so a free one still runs when you choose
+  it. Local models and other providers' rows count as before. Shown with stand-ins (tests), and in a real run of this
+  release's code before its tag (`pre3642/B`): both agents of the `bug-fix` workflow were picked a paid model, each
+  with that reason, and every call was answered.
+- **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
+  name from the agent's file, and that path passed none of the file's `needs` on to the pick, so every step's agent
+  was picked as one with "no special needs", though `docs/AGENTS.md` says `auto` picks by what the agent needs. With
+  free models left out, a real run of this release's code without this change (`pre3642/B`) gave both agents of the
+  `bug-fix` workflow the cheapest model, `or:meta-llama/llama-3.1-8b-instruct`: the coder's one edit did not apply,
+  the bug was not fixed, the check written before the run failed, and the run ended not a success (exit 2). Now the
+  file's `needs` reach the pick, beside a card's, and the shipped `tester` says `needs: [tools]`, as the `coder`
+  does. In a real run of this release's code before its tag (`pre3642nd/B`: the same workflow and task in a new
+  folder, on Windows, in a terminal, driven by a script), both agents ran on `or:deepseek/deepseek-v4.1-flash-1214`
+  (the reason: "the bio asks for tools, the best tools model within 3x the cheapest ($0.01/$0.12 per 1M); ..."), the
+  bug was fixed, the check written before the run passed, and the run ended a success (exit 0, 37 s). One run of one
+  task shows that it can, not how often it does.
+
+### Docs
+
+- The pages are set right where a reading of 3.6.0.41 found them saying more or less than the record. The limits page
+  counted as done a pair that was not, left out real runs the record holds and a mark one of them drew, and left out
+  what 3.6.0.34's and 3.6.0.41's own notes name as not run; one limit said of every stop what holds of the session's
+  own stop; one named what decides a call without an enabled pack's policy, and two limits had no link to what these
+  rules decide; the session export's page said the file carries no provider key, where the redactor it names is
+  best-effort; four figures said GB where the record has GiB. Some entries of the corrections list itself are set
+  right in place. [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has an entry for each place.
+- Three lines of released notes have a dated correction line under them: 3.6.0.41's "Each place is corrected" (not
+  each), its line that all six of its correction lines are in the packaged copy `halo whatsnew` prints (3.6.0.29's is
+  not, from 3.6.0.41 on), and 3.6.0.38's GB figures (they are GiB). The lines themselves are unchanged.
+- `docs/ROLES.md`, `docs/AGENTS.md`, `docs/OUTCOMES.md` and `docs/MODELS-catalog.md` say what 3.6.0.42 changes.
+  `docs/KNOWN-LIMITS.md` names what of it has not been run for real, what the 3.6.0.41 runs made after its tag
+  showed, and a command sent to the background that consent refused in a real run before this tag.
+
+### Known limits
+
+- An agent with no `needs` gets the cheap, fast pick: on OpenRouter's list of 2026-12-24,
+  `or:meta-llama/llama-3.1-8b-instruct`. Say what an agent needs (`needs: [tools]` for one that runs commands or
+  edits files), or name its model. A copy of the shipped `tester` you made before 3.6.0.42 keeps what it said.
+- Only OpenRouter's free models are left out; another provider's free rows are still candidates. On an OpenRouter
+  account with no credit, a pick that was a free model is a paid one now, which that account cannot pay for: name a
+  free model yourself, or add credit.
+- When only free OpenRouter models fit, the agent runs on the session's model, even when that is a free OpenRouter
+  model you chose for main.
+- A run whose calls are all refused still waits through Halo's backing off (about 25 minutes in the 3.6.0.41 runs)
+  before its step fails.
+- The reason still says "the bio asks for" of the `needs` in an agent's file: the words are older than 3.6.0.42.
+
 ## [3.6.0.41] - 2026-12-24
 
 Four faults that real runs on 3.6.0.40 found are put right. Studio's Session view now shows a hand-out worker's

@@ -21,7 +21,8 @@ figures were given in GB where the record has GiB. Some entries of this list sto
 place, each with its entry below. The real runs are named by their folders in the record: `rc3633`, `rc3634`,
 `rc3635`, `rc3639` and `rc3640` (made to validate 3.6.0.33, 3.6.0.34, 3.6.0.35, 3.6.0.39 and 3.6.0.40),
 `sitting_2026-12-23` (on 3.6.0.40) and the builder's own checks `r3638`, `demo3_3632` and `demo4_3632`. Each was made
-before the tag of 3.6.0.41.
+before the tag of 3.6.0.41. The dates in this section are the day its corrections were written; the release's own
+date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 

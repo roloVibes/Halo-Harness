@@ -50,9 +50,16 @@ for this release:
   the Feed in one run that failed at its first step);
 - of 3.6.0.41's changes: a hand-out worker's numbers in Session's Timeline and Cost, and the line of numbers on
   every other Halo agent's lane there ("N calls · X in · Y out") (both driven in a headless Chrome on stand-ins);
-  `best_window` in `halo_models` after a real sweep; a run's refresh of a stale OpenRouter list before its auto
-  picks, and Studio's start refreshing stale lists, against the real providers; the Windows installer's PATH
-  question in a real install (its dry run was run in a scratch home);
+  `best_window` in `halo_models` after a real sweep; a run's refresh, before its auto picks, of an OpenRouter list
+  older than its age limit (with no list on disk, a run fetched it before its picks in a real run on 3.6.0.41,
+  `rc3641/A`, and in each of two real runs of 3.6.0.42's code before its tag), and Studio's start refreshing stale
+  lists, against the real providers; the Windows installer's PATH question in a real install (its dry run was run in
+  a scratch home);
+- of 3.6.0.42's changes: an automatic pick on this release's tag (before the tag, two real runs of the shipped
+  `bug-fix` workflow on its code, on Windows, in a terminal, driven by a script: `pre3642/B` with free OpenRouter
+  models left out but an agent's `needs` not yet passed on, `pre3642nd/B` with both; see 3.6.0.42 in
+  [CHANGELOG.md](../CHANGELOG.md)); a `measured` pick that leaves a free OpenRouter model out; an agent's `needs`
+  when main names it in an Agent call, or a map's box starts it (tested on stand-ins);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -112,7 +119,9 @@ yourself.
   consent, after one with it: every command refused. Each but the ask rule's case was seen on 3.6.0.33 and 3.6.0.34
   too, and that one on 3.6.0.35. A call that an ask rule names, a path a Read or Edit rule denies (for a command,
   only where Halo can read the path in it), a hook, a pack's policy, a command sent to the background, restricted
-  mode, plan mode, a tool the agent does not have, an agent's Write, a helper and main are tested on stand-ins.
+  mode, plan mode, a tool the agent does not have, an agent's Write, a helper and main are tested on stand-ins. Of
+  these, a command sent to the background was also refused under consent in a real run of 3.6.0.42's code before its
+  tag (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran).
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for.
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
@@ -138,7 +147,11 @@ yourself.
   on one cloud model, driven by a script: on 3.6.0.39 ten runs, 0 once, 1 once (a run stopped with Ctrl+C), 2 eight
   times; on 3.6.0.40 eleven runs, 0 twice, 1 once (a run stopped with Ctrl+C), 2 eight times); 3 was not recorded
   there. One real run on 3.6.0.33, one on 3.6.0.34 and one more on 3.6.0.40 recorded a 3 (on 3.6.0.40 the shipped
-  `review` workflow, without consent for commands, in a new folder); on 3.6.0.39 it is tested on stand-ins.
+  `review` workflow, without consent for commands, in a new folder); on 3.6.0.39 it is tested on stand-ins. On
+  3.6.0.41 two real runs recorded 1: every call to their model was refused (HTTP 429), and each ended by itself,
+  failed, after about 25 minutes (a third such run was ended by the script that drove it, at its 25-minute limit).
+  Before 3.6.0.42's tag, two real runs of its code recorded 2 and 0 (`pre3642/B`, `pre3642nd/B`; see 3.6.0.42 in
+  [CHANGELOG.md](../CHANGELOG.md)).
 - **On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored** for the rest of
   the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
   known).
@@ -159,6 +172,15 @@ yourself.
   assessment, not independent evidence. A second model for the readers is not in this release.
 - **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
   ..."). Moved to another folder or machine, that line points nowhere.
+- **An agent with no `needs` gets the cheap, fast pick** (3.6.0.42): with free OpenRouter models left out, `auto`
+  in the `mid` band gives it the best cheap, fast paid model within 3x the cheapest; on OpenRouter's list of
+  2026-12-24 that was a small 8B model, `or:meta-llama/llama-3.1-8b-instruct`, on which a real run of the shipped
+  `bug-fix` workflow did not fix its bug (`pre3642/B`). Say what an agent needs (`needs: [tools]` for one that runs
+  commands or edits files), or name its model. The shipped `tester` says `needs: [tools]` from 3.6.0.42; a copy of
+  it you made before keeps what it said.
+- **Only OpenRouter's free models are left out of automatic picks** (3.6.0.42). Another provider's free rows are
+  still candidates. On an OpenRouter account with no credit, a pick that was a free model before is a paid one now,
+  which that account cannot pay for: name a free model yourself, or add credit.
 - **Before a run's auto picks only OpenRouter's list is fetched again** (3.6.0.41), and only for a run: Studio's
   Run it, `halo workflows run`, the Workflow tool and a Map's box. Try it, a square's run and a helper whose model
   is `auto` get no refresh before their picks; other providers' stale lists are refreshed at Studio's start, the
