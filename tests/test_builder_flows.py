@@ -573,13 +573,18 @@ def test_planner_system_text_is_halos_own_and_in_budget(ctx: Ctx):
 
 # ---- 3.6.0.28 P1 after the independent check (briefs' check-findings.json C1 to C16) ----------------------------------
 
+def _round_one_record(questions=None, patch=None) -> list:
+    """A standard plan's record up to its round 1 (its questions q1..q3; `patch` that round's change of the plan)."""
+    qs = questions or [{"id": f"q{i}", "text": t, "why": "w", "options": ["a", "b"]}
+                       for i, t in enumerate(("Who uses it?", "When is it done?", "Where does it run?"), 1)]
+    return [{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5},
+            {"e": "round", "n": 1, "topic": "goal", "questions": qs, "patch": patch or {}}]
+
+
 def _round_one(questions=None) -> dict:
     """A standard plan answering round 1 (its questions q1..q3), from its record alone."""
     from halo_harness.crew import planner
-    qs = questions or [{"id": f"q{i}", "text": t, "why": "w", "options": ["a", "b"]}
-                       for i, t in enumerate(("Who uses it?", "When is it done?", "Where does it run?"), 1)]
-    return planner.replay([{"e": "start", "name": "p", "goal": "a price list", "depth": "standard", "rounds_max": 5},
-                           {"e": "round", "n": 1, "topic": "goal", "questions": qs, "patch": {}}])
+    return planner.replay(_round_one_record(questions))
 
 
 @test
@@ -2181,6 +2186,202 @@ def test_planner_review_system_texts_are_halos_own_pinned_and_in_budget(ctx: Ctx
         ctx.check(f"{name}: {n:,} bytes (at most 1,500), sha256 {got}", 0 < n <= 1500 and got == sha and n == size)
         ctx.check(f"{name} says it has not read the project and never sees the other's answer",
                   "You have NOT read the project" in text and "neither of you sees the other's answer" in text)
+
+
+# ---- 3.6.0.43 H4: his answer to round 1's who-question fills "Who it is for" (crew/planner.py _who_words) ------------
+# The owner's sitting on 3.6.0.42: the planner model wrote no for_whom in any of its six replies, though round 1 asked
+# who the tool is for and he answered; nothing carried his answer there and no ruling may (plan_review.CHANGE_KEYS), so
+# the plan could never read ready.
+
+def _who(entry) -> object:
+    return (entry or {}).get("for_whom")
+
+
+@test
+def test_planner_his_answer_to_round_ones_who_question_fills_who_it_is_for(ctx: Ctx):
+    """T1: his pick, his own words, or You decide (its recommended option) for round 1's who-question is copied onto
+    the answer's own line, the line otherwise as before; the replayed plan holds those words and lacks no "Who it is
+    for". A later reply may still reword it. Red on 9e494e48: no line carried it."""
+    from halo_harness.crew import planner, planner_words as W
+    rest = [{"id": "q2", "pick": 0}, {"id": "q3", "pick": 1}]
+    got = []
+    for how, want in (({"pick": 0}, "a"), ({"pick": 1}, "b"), ({"words": "  Only the   night shift "}, "Only the night shift"),
+                      ({"decide": True}, "a")):
+        entry, error = planner.answer(_round_one(), {"round": 1, "answers": [{"id": "q1", **how}] + rest})
+        plan = planner.replay(_round_one_record() + [entry])["plan"] if entry else {}
+        line = {"e": "answer", "n": 1, "answers": [{"id": "q1", **({"words": want} if "words" in how else how)}] + rest,
+                "enough": False}
+        got.append((how, _who(entry), plan.get("for_whom"), error == "" and _who(entry) == want
+                    and plan.get("for_whom") == want and W.PROBLEM_FOR not in plan.get("problems", [W.PROBLEM_FOR])
+                    and {k: v for k, v in (entry or {}).items() if k != "for_whom"} == line))
+    ctx.check(f"each answer to 'Who uses it?' is on its own line and in the plan, which lacks no Who it is for: {got}",
+              all(x[-1] for x in got))
+    entry = planner.answer(_round_one(), {"round": 1, "answers": [{"id": "q1", "decide": True}] + rest})[0]
+    st = planner.replay(_round_one_record() + [entry])
+    ctx.check(f"You decide: the recommended option fills it and is still kept as an assumption: {st['plan']['assumptions']}",
+              st["plan"]["for_whom"] == "a" and st["plan"]["assumptions"] == [{"question": "Who uses it?", "took": "a", "why": "w"}])
+    nxt = {"e": "round", "n": 2, "topic": "scope", "questions": _asked(4, "Is there a search?", "What is left out?"),
+           "patch": {"for_whom": "The shop's staff, the day and the night shift"}}
+    st = planner.replay(_round_one_record() + [entry, nxt])
+    ctx.check(f"the next call is sent it, and a later reply may reword it: {st['plan']['for_whom']!r}",
+              '"for_whom": "a"' in planner.record(planner.replay(_round_one_record() + [entry]))
+              and st["plan"]["for_whom"] == "The shop's staff, the day and the night shift")
+
+
+@test
+def test_planner_no_answer_is_copied_into_who_it_is_for_in_any_other_case(ctx: Ctx):
+    """T2 (guards): nothing is copied when round 1's reply already wrote for_whom (the model's words stay), when he left
+    the who-question unanswered (Enough: it stays open and the plan lacks it), when round 1 asks no who-question, when
+    the who-question is round 2's, or when his answer is a placeholder ('None' picked, 'n/a' or 'TBD' typed)."""
+    from halo_harness.crew import planner, planner_words as W
+
+    def run(rec, body):
+        entry, _error = planner.answer(planner.replay(rec), body)
+        return entry, (planner.replay(rec + [entry])["plan"] if entry else {})
+    picks = [{"id": f"q{i}", "pick": 0} for i in (1, 2, 3)]
+    entry, plan = run(_round_one_record(patch={"for_whom": "The shop's staff"}), {"round": 1, "answers": picks})
+    ctx.check(f"round 1's reply wrote it: no copy, the model's words stay: {entry} {plan.get('for_whom')!r}",
+              entry is not None and "for_whom" not in entry and plan["for_whom"] == "The shop's staff")
+    entry, plan = run(_round_one_record(), {"round": 1, "answers": picks[1:], "enough": True})
+    ctx.check(f"Enough with the who-question unanswered: no copy, it stays open, the plan lacks it: {entry} {plan.get('open')}",
+              entry is not None and "for_whom" not in entry and plan["for_whom"] == "" and plan["open"] == ["Who uses it?"]
+              and W.PROBLEM_FOR in plan["problems"])
+    first = _asked(1, "When is it done?", "Where does it run?", "How many items does it hold?")
+    entry, plan = run(_round_one_record(first), {"round": 1, "answers": picks})
+    ctx.check(f"round 1 asks no who-question: no copy: {entry}",
+              entry is not None and "for_whom" not in entry and plan["for_whom"] == "" and W.PROBLEM_FOR in plan["problems"])
+    rec = _round_one_record(first) + [entry, {"e": "round", "n": 2, "topic": "scope", "patch": {},
+                                              "questions": _asked(4, "Who uses it?", "Is there a search?", "What is left out?")}]
+    entry, plan = run(rec, {"round": 2, "answers": [{"id": f"q{i}", "pick": 0} for i in (4, 5, 6)]})
+    ctx.check(f"the who-question asked in round 2: no copy: {entry}",
+              entry is not None and "for_whom" not in entry and plan["for_whom"] == "" and W.PROBLEM_FOR in plan["problems"])
+    held = [{"id": "q1", "text": "Who uses it?", "why": "w", "options": ["None", "The shop's staff"]}] + \
+        _round_one_record()[1]["questions"][1:]
+    got = []
+    for how in ({"pick": 0}, {"words": "n/a"}, {"words": "TBD"}):
+        entry, plan = run(_round_one_record(held), {"round": 1, "answers": [{"id": "q1", **how}] + picks[1:]})
+        got.append((how, entry is not None and "for_whom" not in entry and plan["for_whom"] == ""
+                    and W.PROBLEM_FOR in plan["problems"]))
+    ctx.check(f"a placeholder answer ('None' picked, 'n/a' or 'TBD' typed): no copy: {got}", all(ok for _h, ok in got))
+
+
+@test
+def test_planner_an_answer_line_written_by_3_6_0_42_replays_as_before(ctx: Ctx):
+    """T3 (a guard): an answer line without for_whom (every line 3.6.0.42 wrote) replays exactly as it did: round 1's
+    who-question answered, the plan has no Who it is for and says so, so a plan kept from before never changes."""
+    from halo_harness.crew import planner, planner_words as W
+    line = {"e": "answer", "n": 1, "answers": [{"id": f"q{i}", "pick": 0} for i in (1, 2, 3)], "enough": False, "at": 3.0}
+    st = planner.replay(_round_one_record() + [line])
+    ctx.check(f"the old line: no Who it is for, the line that says so, his pick a decision only: {st['plan']['for_whom']!r} "
+              f"{st['plan']['problems']}", st["plan"]["for_whom"] == "" and W.PROBLEM_FOR in st["plan"]["problems"]
+              and [d["chosen"] for d in st["plan"]["decisions"]] == ["a", "a", "a"])
+
+
+@test
+def test_planner_a_model_that_never_writes_who_it_is_for_gives_a_plan_that_can_read_ready(ctx: Ctx):
+    """T4, the owner's sitting through Studio's routes: a stand-in that leaves for_whom out of every reply (planner_fake
+    "no-for-whom"). Start, every round answered, the plan's last write, Review, every objection accepted: "Who it is for"
+    holds his pick (the page's For:, plan.yaml, plan.md) and the review reads ready. Red on 9e494e48: "Not ready: the
+    plan still lacks 1 thing (Who it is for is missing.)."."""
+    import yaml
+    from halo_harness.crew import plan_store, planner_words as W
+    from tests.helpers.planner_fake import Fake
+    from tests.helpers.trust_dir import trust
+    with CrewRig() as rig:
+        rig.studio()
+        trust(rig.proj)
+        _plan_rig(rig, Fake(shape="no-for-whom"))
+        st, v = _start(rig)
+        name, who = v["name"], v["round"]["questions"][0]
+        for _ in range(6):
+            if v.get("state") != "answering":
+                break
+            rig.api("POST", f"planner/plan/{name}/answer", {"round": v["round"]["n"], "answers": _answers(v, "pick", "pick", "pick")})
+            v = _settled(rig, name)
+        rec = plan_store.read(plan_store.journal(plan_store.where(rig.proj, rig.state), name))
+        wrote = [e["e"] for e in rec if "for_whom" in (e.get("patch") or {})]
+        ctx.check(f"five rounds answered and the plan's last write; no reply wrote for_whom: {v['state']} {v['round_n']} {wrote}",
+                  st == 200 and v["state"] == "done" and v["round_n"] == 5 and wrote == []
+                  and who["text"] == "Who uses the price list first?" and who["options"][0] == "Who A (recommended)")
+        v = _reviewed(rig, name)[1]
+        for o in v["review"]["objections"]:
+            v = rig.api("POST", f"planner/plan/{name}/rule", {"id": o["id"], "accept": True})[1]
+        d = rig.proj / ".halo" / "plans" / name
+        md, yml = ((d / f).read_text(encoding="utf-8") if (d / f).is_file() else "" for f in ("plan.md", "plan.yaml"))
+        ctx.check(f"every objection accepted: Who it is for holds his pick, in the plan and its files, and it reads ready: "
+                  f"{v['plan']['for_whom']!r} {v['review']['line']!r}",
+                  v["plan"]["for_whom"] == "Who A (recommended)" and v["review"]["ready"] is True
+                  and v["review"]["line"] == W.READY and len(v["review"]["objections"]) == 3
+                  and "## Who it is for\n\nWho A (recommended)\n" in md and (yaml.safe_load(yml) or {}).get("for_whom") == "Who A (recommended)")
+        rec = plan_store.read(plan_store.journal(plan_store.where(rig.proj, rig.state), name))
+        lines = [(e["n"], e.get("for_whom")) for e in rec if e["e"] == "answer"]
+        ctx.check(f"round 1's answer line carries his pick, the others nothing: {lines}",
+                  lines == [(1, "Who A (recommended)"), (2, None), (3, None), (4, None), (5, None)])
+
+
+@test
+def test_planner_the_who_question_through_studio_quick_you_decide_left_open_and_another_who(ctx: Ctx):
+    """T4 (a)-(d), through Studio's routes, no reply writing for_whom: (b) Quick, its one round asking "Who uses the
+    price list first?": his pick fills it; (c) You decide: its recommended option fills it and is still kept as an
+    assumption; (a) round 1's first who-question left unanswered (Enough) and a second answered: nothing is copied and
+    the first stays open; (d) a first question "Who will maintain it after launch?" is not who it is for: not copied
+    (a "Who is it for?" after it is)."""
+    from halo_harness.crew import planner_words as W
+    from tests.helpers.planner_fake import Fake
+
+    class Asks(Fake):  # round 1 asks these questions (each with two options, the first recommended)
+        def __init__(self, first):
+            super().__init__(shape="no-for-whom")
+            self.first = first
+
+        def __call__(self, model, system, user, **how):
+            got = super().__call__(model, system, user, **how)
+            if "NOW: round 1 of " not in user:
+                return got
+            obj = json.loads(got["text"])
+            obj["questions"] = [{"q": q, "why": "w", "options": list(opts)} for q, opts in self.first]
+            return {**got, "text": json.dumps(obj)}
+
+    def plan(rig, goal, pick):
+        st, v = _start(rig, goal=goal, depth="quick")
+        qs = v["round"]["questions"]
+        answers = [{"id": q["id"], **k} for q, k in zip(qs, pick) if k is not None]
+        rig.api("POST", f"planner/plan/{v['name']}/answer", {"round": 1, "answers": answers, "enough": len(answers) < len(qs)})
+        return qs, _settled(rig, v["name"])
+    p0 = {"pick": 0}
+    when = ("When is it done?", ("In a week (recommended)", "In a month"))
+    where = ("Where does it run?", ("On my laptop (recommended)", "On a server"))
+    maintain = ("Who will maintain it after launch?", ("My colleague (recommended)", "Nobody"))
+    for_who = ("Who is it for?", ("My team (recommended)", "Just me"))
+    with CrewRig() as rig:
+        rig.studio()
+        _plan_rig(rig, Fake(shape="no-for-whom"))
+        qs, v = plan(rig, "a quick price list", [p0, p0, p0])
+        ctx.check(f"(b) Quick: his pick for its who-question fills it, nothing lacking: {qs[0]['text']!r} "
+                  f"{v['plan']['for_whom']!r} {v['plan']['problems']}",
+                  v["state"] == "done" and v["rounds_max"] == 1 and qs[0]["text"] == "Who uses the price list first?"
+                  and v["plan"]["for_whom"] == qs[0]["options"][0] and v["plan"]["problems"] == [])
+        qs, v = plan(rig, "a decided price list", [{"decide": True}, p0, p0])
+        ctx.check(f"(c) You decide: the recommended option fills it and is still an assumption: {v['plan']['for_whom']!r} "
+                  f"{v['plan']['assumptions']}", v["plan"]["for_whom"] == qs[0]["options"][0] == "Who A (recommended)"
+                  and v["plan"]["assumptions"] == [{"question": qs[0]["text"], "took": qs[0]["options"][0], "why": qs[0]["why"]}])
+        _plan_rig(rig, Asks([for_who, ("Who will use it day to day?", ("The night shift (recommended)", "Everyone")), when]))
+        qs, v = plan(rig, "a price list left open", [None, p0, p0])
+        ctx.check(f"(a) the first who-question left open, a second answered: nothing copied, the first stays open: "
+                  f"{v['plan']['for_whom']!r} {v['plan']['open']} {[x['chosen'] for x in v['plan']['decisions']]}",
+                  v["state"] == "done" and v["plan"]["for_whom"] == "" and v["plan"]["open"] == ["Who is it for?"]
+                  and W.PROBLEM_FOR in v["plan"]["problems"]
+                  and [x["chosen"] for x in v["plan"]["decisions"]] == ["The night shift (recommended)", "In a week (recommended)"])
+        _plan_rig(rig, Asks([maintain, when, where]))
+        qs, v = plan(rig, "a maintained price list", [p0, p0, p0])
+        ctx.check(f"(d) a first question 'Who will maintain it after launch?': not copied, a decision only: "
+                  f"{v['plan']['for_whom']!r} {v['plan']['decisions'][:1]}",
+                  v["state"] == "done" and v["plan"]["for_whom"] == "" and W.PROBLEM_FOR in v["plan"]["problems"]
+                  and v["plan"]["decisions"][0]["chosen"] == "My colleague (recommended)")
+        _plan_rig(rig, Asks([maintain, for_who, when]))
+        qs, v = plan(rig, "a maintained price list for a team", [p0, {"pick": 1}, p0])
+        ctx.check(f"(d) a 'Who is it for?' after it is the who-question: {v['plan']['for_whom']!r}",
+                  v["state"] == "done" and v["plan"]["for_whom"] == "Just me")
 
 
 if __name__ == "__main__":

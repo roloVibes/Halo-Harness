@@ -11,7 +11,9 @@ A plan is asked in ROUNDS by topic (DEPTHS: quick one round, standard five, deep
 local model's window holds fewer). 3 to 5 questions a round, each with 2 to 4 options, the recommended one first and
 one line on why the answer matters. An answer is a pick, his own words, or "you decide" (an ASSUMPTION with the
 recommended option); "enough" ends the interview at any round: what was not answered is listed as open. A question
-asked before is never asked again, whatever the model repeats (crew/planner_reply.questions).
+asked before is never asked again, whatever the model repeats (crew/planner_reply.questions). 3.6.0.43: while the
+plan has no "Who it is for", his answer to round 1's who-question (_who_question) fills it; the answer's own line keeps
+it (`for_whom`), a later reply may reword it, a reader never (crew/plan_review.CHANGE_KEYS).
 """
 
 from __future__ import annotations
@@ -122,10 +124,40 @@ def _answered(st: dict, e: dict) -> None:
             chosen = q["options"][a["pick"]] if "pick" in a else a.get("words") or ""
             st["plan"] = plan_doc.decide(st["plan"], q, chosen)
             st["talk"].append((q["text"], chosen))
+    if e.get("for_whom") and not st["plan"].get("for_whom"):  # 3.6.0.43: answer() copied it; a line without it: as before
+        st["plan"] = plan_doc.apply(st["plan"], {"for_whom": e["for_whom"]})
     last = e.get("enough") or rnd["n"] >= st["rounds_max"]
     st.update(given=given, state="asking", notes=[])
     st["turn"] = {"kind": "finish"} if last else {"kind": "round", "n": rnd["n"] + 1}
     st["line"] = _asking_line(st)
+
+
+_USE = ("use", "uses", "used", "using", "user", "users")
+
+
+def _who_question(rnd: dict):
+    """3.6.0.43: the round's question that asks who the plan is for: the first whose words start with "Who" or "Whom"
+    and hold the word "for" or a form of "use" ("Who is this tool for?", "Who will use it?"; not "Who will maintain
+    it after launch?"); None when the round asks none."""
+    for q in rnd["questions"]:
+        words = planner_reply.key(q["text"]).split()
+        if words and words[0] in ("who", "whom") and ("for" in words or any(w in _USE for w in words)):
+            return q
+    return None
+
+
+def _who_words(st: dict, rnd: dict, out: list) -> str:
+    """3.6.0.43: his answer to round 1's who-question while the plan has no Who it is for: his pick, his own words, or
+    You decide's recommended option (still kept as an assumption); '' in a later round, when that question is left
+    unanswered (Enough: no later question is taken in its place), or when the answer is a placeholder ("None")."""
+    if rnd["n"] != 1 or (st["plan"] or {}).get("for_whom"):
+        return ""
+    q = _who_question(rnd)
+    a = {x["id"]: x for x in out}.get(q["id"]) if q else None
+    if a is None:
+        return ""
+    w = q["options"][a["pick"]] if "pick" in a else q["options"][0] if a.get("decide") else a.get("words", "")
+    return "" if plan_doc.is_placeholder(w) else w
 
 
 def record(st: dict) -> str:
@@ -203,4 +235,6 @@ def answer(st: dict, body: dict) -> "tuple[object, str]":
     missing = [i for i in qs if not any(x["id"] == i for x in out)]
     if missing and not enough:
         return None, W.E_MISSING.format(ids=", ".join(missing))
-    return {"e": "answer", "n": rnd["n"], "answers": out, "enough": enough}, ""
+    entry = {"e": "answer", "n": rnd["n"], "answers": out, "enough": enough}
+    who = _who_words(st, rnd, out)  # 3.6.0.43: carried into "Who it is for" on this line (_answered)
+    return ({**entry, "for_whom": who} if who else entry), ""

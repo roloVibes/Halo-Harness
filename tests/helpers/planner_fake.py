@@ -8,7 +8,8 @@ for "NOW: finish" no question and the plan's last changes (every task with its f
 
 `Fake()` is a builder.CALLER: `shape` turns each reply the way real models send them -- "cut" (cut off in the middle
 of its second question), "fenced" (a ```json block), "wrapped" (words before and after), "repeated" (the object
-twice), "same" (round 1's questions again, whatever is asked), "junk" (no JSON); `shapes` a shape for one reader of a
+twice), "same" (round 1's questions again, whatever is asked), "junk" (no JSON), "no-for-whom" (3.6.0.43: no reply
+writes for_whom, as one real model left it out of every reply of a plan); `shapes` a shape for one reader of a
 review alone ({"critic": "junk"}); a reader of a review (3.6.0.30 P3) is answered by its system text (`answer`, the
 architect's and the critic's objections, overlapping in one point); `hold` (an Event) holds every call
 until it is set; `calls` keeps (system, user, how) of each call; each call costs CALL_USD (`local=True`: 0, local).
@@ -39,7 +40,7 @@ def _topic(user: str) -> str:
     return ["goal", "scope", "constraints", "interfaces", "risks", "risks", "risks", "risks"][min(n, 8) - 1]
 
 
-def reply(user: str, *, same: bool = False) -> dict:
+def reply(user: str, *, same: bool = False, for_whom: bool = True) -> dict:
     if "NOW: finish" in user:
         return {"questions": [], "plan": {"done_when": ["The price list loads in the shop's page and the tests pass."],
                                           "tasks": [{"title": "Read the price feed", "files": ["shop/feed.py"],
@@ -53,6 +54,8 @@ def reply(user: str, *, same: bool = False) -> dict:
     plan = {"for_whom": "The shop's staff", "principles": ["Prices are read, never typed twice"],
             "tasks": [{"title": "Read the price feed", "files": ["shop/feed.py"], "check": "TBD"}],
             "risks": [f"A {topic} risk named in round {topic}"]}
+    if not for_whom:  # 3.6.0.43: Fake(shape="no-for-whom")
+        plan.pop("for_whom")
     return {"questions": qs, "plan": plan}
 
 
@@ -81,12 +84,12 @@ def reader(system: str) -> str:
     return "architect" if "You are the architect" in s else "critic" if "You are the critic" in s else ""
 
 
-def answer(system: str, user: str, *, same: bool = False) -> dict:
+def answer(system: str, user: str, *, same: bool = False, for_whom: bool = True) -> dict:
     """What a model following `system` sends to `user`: a reader's objections, or the interview's reply."""
     who = reader(system)
     if who:
         return {"objections": [dict(o) for o in (ARCHITECT_SAYS if who == "architect" else CRITIC_SAYS)]}
-    return reply(user, same=same)
+    return reply(user, same=same, for_whom=for_whom)
 
 
 def shaped(obj: dict, shape: str) -> str:
@@ -120,8 +123,8 @@ class Fake:
         self.entered.set()
         if self.hold is not None:
             self.hold.wait(60)
-        obj = answer(system, user, same=self.shape == "same")
+        obj = answer(system, user, same=self.shape == "same", for_whom=self.shape != "no-for-whom")
         shape = (self.shapes.get(reader(system)) if self.shapes else None) or self.shape
-        text = shaped(obj, shape if shape != "same" else "")
+        text = shaped(obj, shape if shape not in ("same", "no-for-whom") else "")
         return {"text": text, "input_tokens": len(system + user) // 4, "output_tokens": len(text) // 4,
                 "cost_usd": None if self.local else CALL_USD, "local": self.local}
