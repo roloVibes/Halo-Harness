@@ -12,9 +12,21 @@ are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
 ## Corrected in 3.6.0.43 (2026-12-25)
 
-Every place is the file and line as of tag `v3.6.0.42`. The dates in this section are the day its
-corrections were written; the release's own date is in the heading of its notes in
-[CHANGELOG.md](../CHANGELOG.md).
+Every place is the file and line as of tag `v3.6.0.42`. Among them: six places put real runs "on 3.6.0.38's code"
+that ran on its code before its tag; the Linux line left out the going back shown on 3.6.0.41's version commit; the
+not-run list counted a map's box start among the items tested on stand-ins, and no test starts a box; the limits page
+left out three limits that 3.6.0.42's own notes name and two of 3.6.0.36's; one limit gave a per cent for a request
+sent once, where no run that kept its rows had every pair done on both sides with the same tools; the HANDBOOK said
+`export --sanitize` hands on a session log without your API keys, where its redactor is best-effort; three places
+said a PowerShell command that only reads runs as such a Bash command does (in every mode, said two; in plan mode,
+said the third), and four said that every command of an agent that asks waits for your OK, or is refused in a run
+without consent, where a Bash command that only reads runs. Seven places of released notes have a dated correction
+line under them. The record is named by its folders: `r3638` (the builder's own checks, before the
+tag of 3.6.0.38), `rc3633`, `rc3634`, `rc3639`, `rc3640`, `rc3641` and `rc3642` (made to validate those releases),
+the Linux VM's log of the going back on 3.6.0.41's version commit (`show_going_back.log`, made before its tag), and
+`replay_free_models_3641` (a replay made on 2026-12-25 with the code of tag `v3.6.0.42`, over the model index the
+`rc3641` runs kept; its script and its whole output are kept). The dates in this section are the day its corrections
+were written; the release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
@@ -237,6 +249,22 @@ corrections were written; the release's own date is in the heading of its notes 
 Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md), and in the packaged copy while its version is among
 the 12 newest; the correction is added under its paragraph.
 
+- **`CHANGELOG.md:27-28`** (3.6.0.42)
+  - Was, and stays: "On the list OpenRouter served on 2026-12-24, four free models won every band for an agent with
+    no special needs."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): one free model won every band, not four. A saved replay of the
+    pick over the model index the 3.6.0.41 runs kept gives `or:z-ai/glm-5.3:free` in the low, mid and high bands,
+    each time level on the band's own rule with the three other free rows and ahead of `or:~z-ai/glm-latest:free`
+    by name; its mid band's reason is the one the three runs recorded."
+  - The evidence: `replay_free_models_3641`: the code of tag `v3.6.0.42`, read only, over the index kept in the
+    `rc3641` runs' scratch home (297 rows, all OpenRouter's), for an agent with no special needs. With the free rows
+    put back as 3.6.0.41 had them, 256 candidates, 4 of them free OpenRouter rows, and those four level at the top
+    of each band; with 3.6.0.42's own pick, `or:meta-llama/llama-3.1-8b-instruct` in each band. `rc3641/A`, `B` and
+    `C` record the tester on `or:z-ai/glm-5.3:free` with the reason "no special needs, the best cheap, fast model
+    within 3x the cheapest (free); same score as or:~z-ai/glm-latest:free: by name", the replay's words for the mid
+    band. The replay weighs no tool gate, no local model and nothing learned (the index holds no local row), and it
+    takes an OpenRouter key as present, as it was in the runs (their calls reached OpenRouter, answered HTTP 429).
+  - Corrected 2026-12-25, in 3.6.0.43.
 - **`CHANGELOG.md:1490`** (3.6.0.31)
   - Was, and stays: "Sent once: a session on a cloud model stops sending the same thing twice, about a quarter less
     in each call of main."
@@ -253,6 +281,36 @@ the 12 newest; the correction is added under its paragraph.
     called; what the real runs that kept their rows show is on `docs/KNOWN-LIMITS.md`."
   - The evidence: `docs/MODELS-prompt-diet.md` gives the count (Halo's own tokens, characters / 3.5, in the budget
     test's home); as for `docs/KNOWN-LIMITS.md:24-27`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:1538-1541`** (3.6.0.30)
+  - Was, and stays: "Your goal and your decisions stay yours: a reader's change cannot rewrite them, and a question
+    you left unanswered stays open."
+  - Added, under the correction of 3.6.0.33 already there: "Correction (2026-12-25, in 3.6.0.43): the readers are
+    two calls on the plan's own model, each without the other's answer: a second assessment, not independent
+    evidence."
+  - The evidence: `halo_harness/crew/plan_review.py:166-178`: one call for each reader, both on the plan's own
+    model, each sent the same record and neither the other's reply. The line named a reader without saying so.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:1545-1547`** (3.6.0.30)
+  - Was, and stays: "The plan's cap holds: when the first reader's call takes the plan to its cap, what that reader
+    said is kept and a note says the second was not asked."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): the readers are two calls on the plan's own model, each without the
+    other's answer: a second assessment, not independent evidence."
+  - The evidence: as for `CHANGELOG.md:1538-1541`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:1561-1563`** (3.6.0.30)
+  - Was, and stays: "A second model for the readers, talking an objection through, versions of a plan, a setup
+    proposed by a model."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): the readers of this release are two calls on the plan's own model,
+    each without the other's answer: a second assessment, not independent evidence."
+  - The evidence: as for `CHANGELOG.md:1538-1541`.
+  - Corrected 2026-12-25, in 3.6.0.43.
+- **`CHANGELOG.md:1567-1569`** (3.6.0.30)
+  - Was, and stays: "Two reviews on a real cloud model were run by hand (two calls each): the two readers raised
+    different, concrete objections, and none was about the form of the plan."
+  - Added: "Correction (2026-12-25, in 3.6.0.43): the two readers are two calls on the plan's own model, each without
+    the other's answer: their different objections are a second assessment, not independent evidence."
+  - The evidence: as for `CHANGELOG.md:1538-1541`.
   - Corrected 2026-12-25, in 3.6.0.43.
 
 ## Corrected in 3.6.0.42 (2026-12-24)

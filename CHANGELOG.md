@@ -36,6 +36,10 @@ kind.
   it. Local models and other providers' rows count as before. Shown with stand-ins (tests), and in a real run of this
   release's code before its tag and before its second fix (`pre3642/B`): both agents of the `bug-fix` workflow were
   picked a paid model, each with that reason, and every call was answered.
+  Correction (2026-12-25, in 3.6.0.43): one free model won every band, not four. A saved replay of the pick over
+  the model index the 3.6.0.41 runs kept gives `or:z-ai/glm-5.3:free` in the low, mid and high bands, each time
+  level on the band's own rule with the three other free rows and ahead of `or:~z-ai/glm-latest:free` by name; its
+  mid band's reason is the one the three runs recorded.
 - **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
   name from the agent's file, and that path passed none of the file's `needs` on to the pick, so a step's agent was
   picked as if its file named none, though `docs/AGENTS.md` says `auto` picks by what the agent needs. With free
@@ -1547,9 +1551,13 @@ Review before ready: two independent readers read a finished plan, and you accep
   Correction (2026-11-29, in 3.6.0.33): in real runs the line said the plan lacks nothing with one and with two
   questions still open; "lacks nothing" means no part of the plan is missing (its goal, who it is for, its tasks
   with their files and checks, when it is done), not that no question is open.
+  Correction (2026-12-25, in 3.6.0.43): the readers are two calls on the plan's own model, each without the
+  other's answer: a second assessment, not independent evidence.
 - A review has a Stop and ends with Studio like a round's call; a review that stopped offers Ask again (the
   two calls once more) with its own words. The plan's cap holds: when the first reader's call takes the plan
   to its cap, what that reader said is kept and a note says the second was not asked.
+  Correction (2026-12-25, in 3.6.0.43): the readers are two calls on the plan's own model, each without the
+  other's answer: a second assessment, not independent evidence.
 - `docs/PLANNER.md` gained "Review before ready"; the real-use check's `plan` step goes on to a review, an
   accepted and a rejected objection, and Studio killed during a review call.
 
@@ -1566,12 +1574,16 @@ Review before ready: two independent readers read a finished plan, and you accep
 - A second model for the readers, talking an objection through, versions of a plan, a setup proposed by a
   model. Making a workflow from the plan stays as it is, reviewed or not (its row is not shown while a review
   runs or has stopped). What an ordinary session's model is sent does not change.
+  Correction (2026-12-25, in 3.6.0.43): the readers of this release are two calls on the plan's own model, each
+  without the other's answer: a second assessment, not independent evidence.
 
 ### Not verified in the making
 
 - No review on a real LOCAL model (the build machine's Ollama was not running). Two reviews on a real cloud
   model were run by hand (two calls each): the two readers raised different, concrete objections, and none
   was about the form of the plan. The page was driven in headless Chrome on Linux only.
+  Correction (2026-12-25, in 3.6.0.43): the two readers are two calls on the plan's own model, each without the
+  other's answer: their different objections are a second assessment, not independent evidence.
 
 ## [3.6.0.29] - 2026-11-28
 
