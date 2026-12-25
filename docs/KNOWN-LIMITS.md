@@ -52,9 +52,9 @@ for this release:
   every other Halo agent's lane there ("N calls · X in · Y out") (both driven in a headless Chrome on stand-ins);
   `best_window` in `halo_models` after a real sweep; a run's refresh, before its auto picks, of an OpenRouter list
   older than its age limit (with no list on disk, a run fetched it before its picks in a real run on 3.6.0.41,
-  `rc3641/A`, and in each of two real runs of 3.6.0.42's code before its tag), and Studio's start refreshing stale
-  lists, against the real providers; the Windows installer's PATH question in a real install (its dry run was run in
-  a scratch home);
+  `rc3641/A`, and in each of the two real runs of 3.6.0.42's code before its tag, named below), and Studio's start
+  refreshing stale lists, against the real providers; the Windows installer's PATH question in a real install (its
+  dry run was run in a scratch home);
 - of 3.6.0.42's changes: an automatic pick on this release's tag (before the tag, two real runs of the shipped
   `bug-fix` workflow on its code, on Windows, in a terminal, driven by a script: `pre3642/B` with free OpenRouter
   models left out but an agent's `needs` not yet passed on, `pre3642nd/B` with both; see 3.6.0.42 in
@@ -121,7 +121,8 @@ yourself.
   only where Halo can read the path in it), a hook, a pack's policy, a command sent to the background, restricted
   mode, plan mode, a tool the agent does not have, an agent's Write, a helper and main are tested on stand-ins. Of
   these, a command sent to the background was also refused under consent in a real run of 3.6.0.42's code before its
-  tag (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran).
+  tag, with an agent's `needs` not yet passed on (`pre3642/B`: three times; the agent sent the same command again in
+  the foreground, and it ran).
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for.
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that
@@ -150,8 +151,8 @@ yourself.
   `review` workflow, without consent for commands, in a new folder); on 3.6.0.39 it is tested on stand-ins. On
   3.6.0.41 two real runs recorded 1: every call to their model was refused (HTTP 429), and each ended by itself,
   failed, after about 25 minutes (a third such run was ended by the script that drove it, at its 25-minute limit).
-  Before 3.6.0.42's tag, two real runs of its code recorded 2 and 0 (`pre3642/B`, `pre3642nd/B`; see 3.6.0.42 in
-  [CHANGELOG.md](../CHANGELOG.md)).
+  Before 3.6.0.42's tag, a real run of its code with an agent's `needs` not yet passed on recorded 2 (`pre3642/B`),
+  and one with both of its changes recorded 0 (`pre3642nd/B`; see 3.6.0.42 in [CHANGELOG.md](../CHANGELOG.md)).
 - **On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored** for the rest of
   the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
   known).

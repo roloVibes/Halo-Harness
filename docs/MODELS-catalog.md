@@ -147,9 +147,10 @@ it was and one line says so (Studio's Run it shows it, `halo workflows run`
 prints it). Both 3.6.0.41 refreshes are tested on stand-ins. A run's fetch
 of a list missing from disk ran for real: on 3.6.0.41 (`rc3641/A`, a terminal
 run on Windows: the list was fetched before step 1, and the run's picks came
-from it) and in two real runs of 3.6.0.42's code before its tag. A run's
-refresh of a list older than its age limit, and Studio's start refreshing
-stale lists, are not recorded in a real run.
+from it) and in two real runs of 3.6.0.42's code before its tag (one with an
+agent's `needs` not yet passed on). A run's refresh of a list older than its
+age limit, and Studio's start refreshing stale lists, are not recorded in a
+real run.
 
 ## The `/model` picker
 

@@ -215,11 +215,11 @@ command that writes where an ask rule for changes points (its refusal names the 
 agent of the run (every command of the agent not named refused while the named one's ran) and a later run without
 consent after one with it (every command refused). Each of the five was seen on 3.6.0.39 and again on 3.6.0.40 (on
 Windows, on one cloud model), and each but the ask rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35). A
-command sent to the background was refused under consent in one real run of 3.6.0.42's code before its tag (three
-times; sent again in the foreground, it ran). Every other item is tested on stand-ins only today (the tests' scripted
-model in a scratch home): a call an ask rule of yours names, a path a Read or Edit rule denies, your own PreToolUse
-hook, a pack's policy, plan mode, `--restricted`, a tool the agent does not have, an agent's Write refused under
-consent, a helper and main.
+command sent to the background was refused under consent in one real run of 3.6.0.42's code before its tag, with an
+agent's `needs` not yet passed on (three times; sent again in the foreground, it ran). Every other item is tested on
+stand-ins only today (the tests' scripted model in a scratch home): a call an ask rule of yours names, a path a Read
+or Edit rule denies, your own PreToolUse hook, a pack's policy, plan mode, `--restricted`, a tool the agent does not
+have, an agent's Write refused under consent, a helper and main.
 
 **A command can change files.** Consent for an agent's commands is consent for what those commands do: an agent that
 may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only
