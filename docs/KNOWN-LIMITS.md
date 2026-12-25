@@ -210,8 +210,7 @@ Before you trust "a success", run the tests yourself.
   question (one in a later round, or one worded "For whom ...?", does not count), when you leave that question
   unanswered, or when your answer is a placeholder ("None", "n/a"), and no reply of the planner writes it either,
   nothing else fills it (a reader's objection never changes it, and Halo does not read your edits of `plan.md`
-  back), so the plan cannot read ready. A question worded that way that asks something else ("Who pays for it?") is
-  taken as who it is for. Tested on stand-ins, not yet in a real run.
+  back), so the plan cannot read ready. Tested on stand-ins, not yet in a real run.
 - **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
   ..."). Moved to another folder or machine, that line points nowhere.
 - **An agent with no `needs` gets the cheap, fast pick** (3.6.0.42): with free OpenRouter models left out, `auto`

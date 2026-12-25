@@ -61,8 +61,9 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   "use" (or "uses", "used", "using", "user", "users") fills it: your pick, your own words, or, for You decide, the
   recommended option (still listed under assumptions). A placeholder answer ("None", "n/a", "TBD") fills nothing.
   The answer's line in the record of the talk keeps the words; a later reply of the planner may reword them, and the
-  plan's readers never change them. A record written by 3.6.0.42 is read as before (its answers fill no "Who it is
-  for"). Shown with stand-ins (tests, through Studio's routes), not in a real run.
+  plan's two readers (two calls on the plan's own model) never change them. A record written by 3.6.0.42 is read as
+  before (its answers fill no "Who it is for"). Shown with stand-ins (tests, through Studio's routes), not in a real
+  run.
 
 ### Docs
 
@@ -98,9 +99,9 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   made the tests pass by patching `unittest.TestCase.assertEqual`, the task read met, and only its five refused
   TaskStop calls, each naming nothing running, made the run not a success. Under 3.6.0.43's rule the same calls would
   leave no refusal, so the run would read a success (worked out from the record, not run).
-- Only round 1's first who-question fills "Who it is for", and only in English words; a question worded that way that
-  asks something else ("Who pays for it?") is taken as who it is for. A You decide answer that fills it is not marked
-  as assumed on the page's "For:" or in `plan.md` (it is still listed under assumptions).
+- Only round 1's first who-question fills "Who it is for", and only in English words: when round 1 asks no such
+  question (or asks it worded "For whom ...?"), only a reply of the planner can fill it. A You decide answer that
+  fills it is not marked as assumed on the page's "For:" or in `plan.md` (it is still listed under assumptions).
 
 ## [3.6.0.42] - 2026-12-25
 
