@@ -145,12 +145,75 @@ def decide(session, item: dict, name, tool_input, tool):
 def _engine(session, engine, name, tool_input, tool):
     """The engine's decision; under a workflow run's command consent (3.6.0.32 R, crew/run_consent.py) its mode's ask
     answered by that consent HERE, before a pack's verdict and the person's PreToolUse hook act on it: their deny or ask
-    stands over a consented command as over any allowed call."""
+    stands over a consented command as over any allowed call. 3.6.0.43: a TaskStop that names nothing running, where
+    nobody could answer its mode's ask, is allowed here (`_stops_nothing`), and the same stands over it."""
     d = engine.decide(name, tool_input, tool=tool)
     if getattr(session, "_run_consent", None) is not None:
         from halo_harness.crew.run_consent import lift
         d = lift(session, name, tool_input, tool, d)
+    if name == "TaskStop":
+        d = _stops_nothing(session, tool_input, d)
     return d
+
+
+STOPS_NOTHING = "this TaskStop names nothing running, and nobody could be asked: the tool answers it with its own error"
+
+
+def _stops_nothing(session, tool_input, d):
+    """3.6.0.43 (the gate on 3.6.0.42: in 21 real runs agents called TaskStop 53 times naming nothing -- no id, "done",
+    "None", "1" -- and each was the mode's ask, refused because nobody could be asked; four runs whose task was met read
+    "not a success" for that alone). Such a call stops nothing whatever the answer: allowed, it runs and the model
+    gets the tool's own error. `d` unchanged unless all three hold: the decision is the mode's own (no rule of the
+    person's matched it), nobody could answer it, and the call names nothing running. Cannot tell: `d`."""
+    try:
+        if not (getattr(d, "mode_ask", False) and getattr(d, "matched_rule", None) is None):
+            return d
+        if not (_nobody_answers(session, d) and _names_nothing_running(session, tool_input)):
+            return d
+    except Exception:
+        log.debug("TaskStop: could not tell whether it names something running", exc_info=True)
+        return d
+    from halo_harness.permissions import Decision
+    return Decision("allow", STOPS_NOTHING, source="mode")
+
+
+def _nobody_answers(session, d) -> bool:
+    """Nobody could answer this decision, as agent/loop.py `_resolve_tool_call` would ask: print mode's refusal of its
+    mode's ask (the engine's deny, asked of no one: neither a PermissionRequest hook nor a prompt tool is consulted on a
+    deny), or an ask the loop would refuse at once -- the session is not interactive, has no live asks (a sub-agent of
+    an interactive session asks there), has no PermissionRequest hook (it is asked first) and no prompt tool to ask."""
+    if d.action == "deny":
+        return True
+    if d.action != "ask":
+        return False
+    if getattr(session, "interactive", False) or getattr(session, "_subagent_live_asks", False):
+        return False
+    hooks = getattr(session, "hook_runner", None)
+    if hooks is not None and hooks.has_hooks("PermissionRequest"):
+        return False
+    if getattr(session, "permission_prompt_tool", None) and getattr(session, "permission_prompts", None) != "none":
+        return False
+    return True
+
+
+def _names_nothing_running(session, tool_input) -> bool:
+    """The id TaskStop reads (tools/task_stop.py: `task_id`, else `shell_id`) is missing, not a string or empty, or it
+    names no job of the session's registry (any job, finished or not) and no entry of its helpers' task map (any
+    entry). The tool reads the task map after loading it from the session's folder (`_hydrate_tasks_from_disk`, once
+    per runtime); this reads it as it stands, without loading it: loading writes the task map and its flag, which a
+    permission decision must not do, and an entry only loading adds is a helper of an earlier process (its
+    `abort_event` is None), which the tool answers with its own error and does not stop."""
+    ti = tool_input if isinstance(tool_input, dict) else {}
+    job_id = ti.get("task_id") or ti.get("shell_id")
+    if not job_id or not isinstance(job_id, str):
+        return True
+    registry = getattr(session, "job_registry", None)
+    if registry is not None and job_id in (getattr(registry, "jobs", None) or {}):
+        return False
+    runtime = getattr(session, "agent_runtime", None)
+    if runtime is not None and job_id in (getattr(runtime, "tasks", None) or {}):
+        return False
+    return True
 
 
 def _decide(session, item: dict, name, tool_input, tool):

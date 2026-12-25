@@ -1277,6 +1277,32 @@ def test_consent_never_lifts_a_command_that_writes_where_your_own_ask_rule_for_c
         shutil.rmtree(cwd, ignore_errors=True)
 
 
+@test
+def test_a_taskstop_that_names_nothing_running_is_not_refused_in_a_run(ctx: Ctx):
+    """3.6.0.43 (the gate on 3.6.0.42: in 21 real runs agents called TaskStop 53 times naming nothing -- no id, "done",
+    "None", "1" -- each the mode's ask, refused because nobody could be asked, and four runs whose task was met read
+    "not a success" for that alone). In `default` and in `acceptEdits`, with and without `--allow-commands coder`, the
+    coder calls TaskStop {"task_id": "done"}, then TaskStop {}: nothing of that name runs in the session, so each runs
+    and gets the tool's own error (it stops nothing), no refusal is listed, and the run is a success, exit 0. Red on
+    9e494e48: exit 3, "refused (blocking): round 1, coder, TaskStop: nobody could be asked"."""
+    from tests.helpers.crew_rig import CrewRig
+    stops = [("TaskStop", {"task_id": "done"}), ("TaskStop", {})]
+    for mode in MODES:
+        for argv in ((), ("--allow-commands", "coder")):
+            with CrewRig() as rig:
+                mode_home(rig, mode)
+                rc, out, err, seen = run_plans(rig, PLAN_X, {"coder": stops}, *argv)
+            back = [s[3][:200] for s in seen if s[2] == "tool"]
+            label = f"{mode}, {' '.join(argv) or 'no consent'}"
+            ctx.check(f"{label}: each TaskStop ran and got the tool's own error: {back}",
+                      len(back) == 2 and "Unknown shell_id/task_id 'done'" in back[0]
+                      and "Either task_id or shell_id is required" in back[1] and not any("Permission" in b for b in back))
+            ctx.check(f"{label}: no refused call, a success, exit 0; got {rc}\n{out[:1200]}\n{err[-300:]}",
+                      rc == 0 and "ran to its end · task: no check · verified: none · a success" in out
+                      and "  refused (" not in out and " · refused: " not in out
+                      and out.rstrip().splitlines()[-1] == "ran to its end · task: no check · verified: none · a success · exit 0")
+
+
 # --- 3.6.0.33 P1 (F7): a stop from the keyboard while `halo workflows run` / `try` runs. The person's Ctrl+C is raised
 # inside the run's own call path: the stand-in provider raises SIGINT in this process while it answers a step's model
 # call (signal.raise_signal: what the terminal's key does to the process, Windows and POSIX alike). On 3.6.0.32 it came
