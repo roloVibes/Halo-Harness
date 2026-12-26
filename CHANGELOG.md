@@ -13,19 +13,23 @@ version.
 A deny or ask rule on a program's name fires on that program named with an ending or by its path, a run from Studio
 says and keeps the line that names each check's answer an assessment, the Feed places the lines it writes from the
 list of agents, a run's end words among them, at their own time, a run that did not do its task calls no refused call
-recovered, and a run's end words carry no count. Real runs on 3.6.0.43's tag (on Windows, in a terminal and in Studio,
-driven by a script) showed the need for each: with deny rules on `python` and consent for commands, a tester's refused
-`python -m unittest` then ran as `& '<the full path>\python.exe' -m unittest`; the record and the page of a run
-started by a press of Run it held no assessment line; that run's helpers landed in the Feed under its end line; a run
-whose two checks could not run listed two refused Globs as recovered; and two runs that ended alike said `30 commands
-refused` and `19 commands refused` in their end words. All five changes are shown with stand-ins (tests, one of them
-in headless Chrome on Linux), and real runs of this release's code before its tag (`pre3644`, `pre3644b`: on Windows,
-on cloud models, driven by a script) showed each of the five, as each fix says below, but for two parts of the second:
-Run it's notification was not looked at in a real run, and the line in the head of the Feed of Agents → 4 · Live was
-seen in one. None is yet run on this release's tag. The pages are corrected or added to in 66 places (fourteen of them
-say what this version changes), twelve places of released notes have a dated correction line under them, and one entry
-of the corrections list has one, where a reading of 3.6.0.43's tag found them saying more or less than the record or
-the code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+recovered, a run's end words carry no count, and a TaskStop that names a background shell of its session is no longer
+refused where nobody can be asked. Real runs on 3.6.0.43's tag (on Windows, in a terminal and in Studio, driven by a
+script) showed the need for each: with deny rules on `python` and consent for commands, a tester's refused `python -m
+unittest` then ran as `& '<the full path>\python.exe' -m unittest`; the record and the page of a run started by a
+press of Run it held no assessment line; that run's helpers landed in the Feed under its end line; a run whose two
+checks could not run listed two refused Globs as recovered; two runs that ended alike said `30 commands refused` and
+`19 commands refused` in their end words; and a coder's two TaskStop calls that named its own background shells were
+refused and listed as blocking. All six changes are shown with stand-ins (tests, one of them in headless Chrome on
+Linux), and real runs of this release's code before its tag (`pre3644`, `pre3644b`, `pre3644c`: on Windows, on cloud
+models, driven by a script) showed each of the first five, as each fix says below, but for one part of the second: Run
+it's notification was not looked at in a real run (the line in the head of the Feed of Agents → 4 · Live, which no
+test holds, was seen in two of them). The sixth is shown with stand-ins only: the last of those runs was made before
+it, and the one such call in it was refused. None is yet run on this release's tag. The pages are corrected or added
+to in 71 places (nineteen of them say what this version changes), twelve places of released notes have a dated
+correction line under them, and one entry of the corrections list has one, where a reading of 3.6.0.43's tag found
+them saying more or less than the record or the code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md)
+(Docs, below).
 
 Going back: `halo update --to v3.6.0.43` goes back from this version. This version writes no new file or record kind,
 but three new keys: the row a session's log keeps of a workflow run it made holds `assessment` (the line that names
@@ -62,11 +66,12 @@ check could not run)`, so a script of yours that reads the old words in a run's 
   unless **Full output** is on), the head of the Feed of Agents → 4 · Live says it under its first line while that
   Feed shows the run alone, and the record keeps the line (`assessment`) and the receipt's lines (`receipt`). Shown
   with stand-ins (a test of a session's run for the record, the run's node and the notification; headless Chrome on
-  Linux for the Feed's two lines; no test holds the head's line), and in five real runs from Studio on this release's
-  code before its tag (`pre3644`, `pre3644b`: `SA` twice and `SB`, started through the route Run it calls;
-  `sitting_2026-12-26/A` twice, started by a press of Run it in Studio's page): in each the record held the line and
-  the receipt's lines, and the Feed's last two rows were the run's end line and that line (shortened in the last two).
-  The head's line was seen in one of them; Run it's notification was not looked at in a real run.
+  Linux for the Feed's two lines; no test holds the head's line), and in six real runs from Studio on this release's
+  code before its tag (`pre3644`, `pre3644b`, `pre3644c`: `SA` twice and `SB`, started through the route Run it calls;
+  `sitting_2026-12-26/A` three times, started by a press of Run it in Studio's page): in each the record held the line
+  and the receipt's lines, and the Feed's last two rows were the run's end line and that line (shortened in two of the
+  last three, whole in the third, where it was 157 characters long). The head's line was seen in two of them; Run it's
+  notification was not looked at in a real run.
 - **The Feed places a line it writes from the list of agents at that line's own time.** A line that Studio's page
   writes from the list of agents (an agent started, an agent ended, a workflow run's end words) was stamped with the
   moment it was written. So after a run whose helpers started, and which ended, while another section showed, each
@@ -76,14 +81,14 @@ check could not run)`, so a script of yours that reads the old words in a run's 
   run's own end. A line that comes later than that end (main's next words, say) still stands below it. Two such lines
   can carry one and the same time (under Python 3.12 Windows' clock can give two readings taken back to back one
   number): then a helper's `SPAWN` row still stands above that helper's own lines, and the run's end lines stay last
-  among the lines of that time. Before that rule was added (the two real runs named here were made before it too),
-  this entry's test failed on Windows in CI, each `SPAWN` row one row under its helper's first line. Shown with a
-  stand-in in headless Chrome on Linux, and in two real runs of this release's code before its tag, each started by a
-  press of Run it in Studio's page (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`): the run's
-  helpers started and the run ended while Agents → 4 · Live showed, and back on Session the Feed's last two rows were
-  the run's end line and the assessment line. In the first no `SPAWN` row was among the Feed's last twelve; in the
-  second one was, the last check's tester, written last of all the page's rows and standing at its own moment, above
-  the run's end line.
+  among the lines of that time. Before that rule was added, this entry's test failed on Windows in CI, each `SPAWN`
+  row one row under its helper's first line. Shown with a stand-in in headless Chrome on Linux, and in three real runs
+  of this release's code before its tag, each started by a press of Run it in Studio's page (`sitting_2026-12-26/A` of
+  `pre3644`, `pre3644b` and `pre3644c`; the first two were made before the rule for lines of one time, the third with
+  it): the run's helpers started and the run ended while Agents → 4 · Live showed, and back on Session the Feed's last
+  two rows were the run's end line and the assessment line. In the first no `SPAWN` row was among the Feed's last
+  twelve; in the second and in the third one was, the last check's tester, written last of all the page's rows and
+  standing at its own moment, above the run's end line.
 - **A run that did not do its task calls no refused call recovered.** When a run ends with its task not met or not
   known, every refused call of the run is listed as blocking, in the run's counts and under each step; "recovered" is
   said only in a run whose task is met or that has no check. A real run of `bug-fix` on 3.6.0.43's tag whose two
@@ -101,13 +106,28 @@ check could not run)`, so a script of yours that reads the old words in a run's 
   line and on each step's own line, which still reads `none (its check could not run: N commands refused)`. Shown with
   stand-ins (tests), and in the same two runs (`pre3644/A`, `pre3644/SB`): both ended `ran to its end · task: not
   known · verified: none (a check could not run) · not a success`, word for word alike, with 42 and 39 refused calls.
+- **A TaskStop that names a background shell of its session is not refused where nobody can be asked.** When a command
+  reaches its time limit, Halo moves it to the background and tells the agent to use `TaskStop to stop it`. Where
+  nobody could answer the mode's ask (a workflow's step, print mode) that TaskStop was refused and listed as blocking,
+  and a blocking refusal keeps a run whose task is met from being a success. A coder's two such calls were refused in
+  a real run on 3.6.0.43's tag (from a terminal, with consent), and one more in a real run of this release's code made
+  before this change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent), where the coder then ended
+  two processes by their ids with a command. Now such a TaskStop runs and stops the shell, in the places where one
+  that names nothing running is not asked about (3.6.0.43): the decision is the mode's own ask, nobody could answer
+  it, and the id names a background shell of the session, running or ended. A rule of yours for TaskStop, a
+  `PermissionRequest` hook outside print mode, a pack's policy, `plan` and `dontAsk` decide as before, and a TaskStop
+  that names a helper is still asked about. Shown with stand-ins only (tests: the decision, a session's loop that
+  stops a real shell, and a run whose command is moved to the background at its time limit and stopped by its
+  TaskStop), not in a real run.
 
 ### Docs
 
-- The pages are corrected or added to in 66 places, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
-  Fourteen say what this version changes: twelve with what stood before as a real run on 3.6.0.43's tag showed it, and
-  two added on the limits page (this version's item in its list of what is not run for real, and one limit of the
-  Feed's assessment line). The others are places where a reading of 3.6.0.43's tag found the pages saying more or less
+- The pages are corrected or added to in 71 places, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
+  Nineteen say what this version changes: sixteen with what stood before as a real run on 3.6.0.43's tag showed it
+  (four of them for a TaskStop that names a background shell), and three added on the limits page (this version's item
+  in its list of what is not run for real, one limit of the Feed's assessment line, and one of a line the Feed writes
+  with no moment of its own). The others are places where a reading of 3.6.0.43's tag found the pages saying more or
+  less
   than the record or the code: the limits page left out one limit that 3.6.0.43's own notes name (a You decide answer
   fills "Who it is for" without a mark) and items of the not-run lists of 3.6.0.33, 3.6.0.36 and 3.6.0.37; many of its
   lines named real runs up to 3.6.0.40 only, where runs on 3.6.0.42's tag and on 3.6.0.43's tag are on record (the
@@ -142,15 +162,19 @@ check could not run)`, so a script of yours that reads the old words in a run's 
   tool that starts it (`./run_tests.sh`, `pytest`, `uv run python`, `conda run python`, `make test`), from Bash
   another shell's string (`cmd /c python ...`), and from PowerShell `bash -c` or `wsl`. So a command that runs, with
   consent or in a mode that lets commands run, can still do what the refused command was for, by another route.
-- None of the five changes is yet seen in a real run on this release's tag: each is tested on stand-ins, but for the
+- None of the six changes is yet seen in a real run on this release's tag: each is tested on stand-ins, but for the
   line in the head of the Feed of Agents → 4 · Live, which no test holds. The real runs named under Fixed ran this
-  release's code before its tag (`pre3644`, `pre3644b`: on Windows, on cloud models, driven by a script).
+  release's code before its tag (`pre3644`, `pre3644b`, `pre3644c`: on Windows, on cloud models, driven by a script);
+  none of them shows the sixth change, a TaskStop that stops a background shell.
 - The Feed shortens the assessment line to 260 characters unless **Full output** is on, and on Auto a click on the
   run's member in its group does not set the Feed of Agents → 4 · Live to the run (a click on the run's name in one of
   that Feed's rows does), so the head's whole line takes that click.
 - In a run whose task is met, "recovered" is still counted by kind: a refused command followed by a different command
   that ran reads as recovered, even when the second did not do what the first was for. A real run on 3.6.0.43's tag
-  was a success (exit 0) with 8 refused commands, all listed as recovered.
+  was a success (exit 0) with 8 refused commands, all listed as recovered, and so was a real run of this release's
+  code before its tag, with 5 (`pre3644b/D`, from a terminal).
+- A TaskStop that names a helper of its session is still refused where nobody can be asked, and a blocking refusal
+  keeps a run whose task is met from being a success.
 - A line the Feed writes from the list of agents with no moment of its own is stamped as it is written and goes last,
   as before.
 - The fit meter's level (`fits`, `tight`, `spill`, `no`) is arithmetic, not a measurement, and it does not read a
@@ -170,11 +194,12 @@ comment of a test once each, and eleven places of released notes have a dated co
 reading of 3.6.0.42's tag or of this version's pages found them saying more or less than the record or the code,
 each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
   Correction (2026-12-25, in 3.6.0.44): each of the three was since seen in real runs on 3.6.0.43's tag (on Windows,
-  driven by a script). In one run from a terminal five TaskStop calls that named nothing running ran, each answered
-  with the tool's own error, and none was listed as refused. Receipts printed in a terminal named each check's answer
-  an assessment, with the agents on one model and, in one run, on 2 models, and a step's line said "coder checked its
-  own work" or "tester ran on the same model as coder, whose work it checked". In five real plans your answer to round
-  1's first who-question filled "Who it is for": your own words in two, a pick in Studio's page in three.
+  driven by a script). In one run from a terminal five TaskStop calls that named nothing running ran, and in one from
+  Studio's Run it the Feed's last rows show two, each answered with the tool's own error, and none was listed as
+  refused. Receipts printed in a terminal named each check's answer an assessment, with the agents on one model and,
+  in one run, on 2 models, and a step's line said "coder checked its own work" or "tester ran on the same model as
+  coder, whose work it checked". In five real plans your answer to round 1's first who-question filled "Who it is
+  for": your own words in two, a pick in Studio's page in three.
   Correction (2026-12-25, in 3.6.0.44): not every place that reading found. Two that it found as wording points stood
   at this tag: `docs/ROLES.md` named a `:free` variant and the free router as the free OpenRouter models left out,
   where every OpenRouter row whose price is stated as zero is left out, and the limits page called the pick for an
@@ -206,10 +231,12 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   and a refusal is asked of no hook and no prompt tool, so there a TaskStop that names nothing running, refused on
   3.6.0.42 with either one set, now runs too. A TaskStop the tool answers with its own error stopped nothing, so it
   never makes an earlier refused TaskStop read recovered. Shown with stand-ins (tests), not in a real run.
-  Correction (2026-12-25, in 3.6.0.44): seen since in one real run on 3.6.0.43's tag (`halo workflows run`, on
-  Windows, driven by a script): five TaskStop calls of its coder and tester that named nothing running (`None`,
-  `done`, `T1`) ran, each answered with the tool's own error, none was listed as refused, and the run read a success
-  (exit 0).
+  Correction (2026-12-25, in 3.6.0.44): seen since in two real runs on 3.6.0.43's tag (on Windows, driven by a script,
+  with consent for its coder and tester): from a terminal (`halo workflows run`) five TaskStop calls of its coder and
+  tester that named nothing running (`None`, `done`, `T1`) ran, each answered with the tool's own error, none was
+  listed as refused, and the run read a success (exit 0); from a press of Run it in Studio's page the Feed's last rows
+  show two TaskStop calls of its coder that named nothing running (`complete`, `final`), each answered with the tool's
+  own error, and its receipt lists no refused call.
 - **A receipt names each check's answer an assessment when the run's agents ran on more than one model.** On
   3.6.0.42 the receipt said that each check's answer is an assessment only when every agent of the run ran on one
   model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, the agents of one run can run on

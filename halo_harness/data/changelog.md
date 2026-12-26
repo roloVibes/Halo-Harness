@@ -12,6 +12,18 @@ shown with stand-ins (tests), not in a real run. The pages are corrected in 37 p
 comment of a test once each, and eleven places of released notes have a dated correction line under them, where a
 reading of 3.6.0.42's tag or of this version's pages found them saying more or less than the record or the code,
 each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+  Correction (2026-12-25, in 3.6.0.44): each of the three was since seen in real runs on 3.6.0.43's tag (on Windows,
+  driven by a script). In one run from a terminal five TaskStop calls that named nothing running ran, and in one from
+  Studio's Run it the Feed's last rows show two, each answered with the tool's own error, and none was listed as
+  refused. Receipts printed in a terminal named each check's answer an assessment, with the agents on one model and,
+  in one run, on 2 models, and a step's line said "coder checked its own work" or "tester ran on the same model as
+  coder, whose work it checked". In five real plans your answer to round 1's first who-question filled "Who it is
+  for": your own words in two, a pick in Studio's page in three.
+  Correction (2026-12-25, in 3.6.0.44): not every place that reading found. Two that it found as wording points stood
+  at this tag: `docs/ROLES.md` named a `:free` variant and the free router as the free OpenRouter models left out,
+  where every OpenRouter row whose price is stated as zero is left out, and the limits page called the pick for an
+  agent with no `needs` a paid model, where a local model or another provider's free row can be it. 3.6.0.44 corrects
+  both, each with its entry in `docs/CORRECTIONS.md`.
 
 Going back: `halo update --to v3.6.0.42` goes back from this version. This version writes no new file or record kind,
 but two new keys. An answer's line in a plan's record of the talk can hold `for_whom`, which 3.6.0.42 does not read:
@@ -38,6 +50,12 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   and a refusal is asked of no hook and no prompt tool, so there a TaskStop that names nothing running, refused on
   3.6.0.42 with either one set, now runs too. A TaskStop the tool answers with its own error stopped nothing, so it
   never makes an earlier refused TaskStop read recovered. Shown with stand-ins (tests), not in a real run.
+  Correction (2026-12-25, in 3.6.0.44): seen since in two real runs on 3.6.0.43's tag (on Windows, driven by a script,
+  with consent for its coder and tester): from a terminal (`halo workflows run`) five TaskStop calls of its coder and
+  tester that named nothing running (`None`, `done`, `T1`) ran, each answered with the tool's own error, none was
+  listed as refused, and the run read a success (exit 0); from a press of Run it in Studio's page the Feed's last rows
+  show two TaskStop calls of its coder that named nothing running (`complete`, `final`), each answered with the tool's
+  own error, and its receipt lists no refused call.
 - **A receipt names each check's answer an assessment when the run's agents ran on more than one model.** On
   3.6.0.42 the receipt said that each check's answer is an assessment only when every agent of the run ran on one
   model, and since 3.6.0.42 picks each step's agent by the `needs` in its file, the agents of one run can run on
@@ -49,6 +67,11 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   its own work" when that agent is one of the step's own, and "tester ran on the same model as coder, whose work it
   checked" when it ran on the model of another of the step's agents (both, when both hold). The one-model line is
   unchanged. Shown with stand-ins (tests), not in a real run.
+  Correction (2026-12-25, in 3.6.0.44): seen since in real runs on 3.6.0.43's tag (`halo workflows run`, on Windows,
+  driven by a script): in one run of a workflow made from a plan, whose agents ran on 2 models, the receipt printed
+  "the agents of this run ran on 2 models: each check's answer is an assessment by the agent that gave it (step 1:
+  coder on ...; ...)", and in that run and in others a step's line said "coder checked its own work" or "tester ran on
+  the same model as coder, whose work it checked". The form with both is not yet seen in a real run.
 - **Your answer to the planner's first who-question fills the plan's "Who it is for".** On 3.6.0.42 only the
   planner's own replies wrote "Who it is for", and an answer was a decision only. In a real plan on 3.6.0.42's tag
   (`sitting_2026-12-25/A`, made in Studio's page by a script), round 1 asked "Who is this tool for, so I can
@@ -61,6 +84,10 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   plan's two readers (two calls on the plan's own model) never change them. A record written by 3.6.0.42 is read as
   before (its answers fill no "Who it is for"). Shown with stand-ins (tests, through Studio's routes), not in a real
   run.
+  Correction (2026-12-25, in 3.6.0.44): seen since in five real plans on 3.6.0.43's tag (on Windows, driven by a
+  script): round 1's first who-question was answered with your own words in two (the planner called through Studio's
+  routes) and with a pick in three (in Studio's page), and each answer filled "Who it is for". A You decide answer
+  that fills it is not yet seen in a real run.
 
 ### Docs
 
@@ -92,6 +119,11 @@ session's log keeps of a workflow run on its map; nothing in 3.6.0.42 reads it.
   line Halo prints before a run's first step when consent is given in a session at `plan` or `dontAsk` said its mode
   refuses commands, and a test's comment said a PowerShell command that only reads is allowed in every mode: both say
   what is true now, each with its entry.
+  Correction (2026-12-25, in 3.6.0.44): not every place that reading found. Two that it found as wording points stood
+  at this tag: `docs/ROLES.md` named a `:free` variant and the free router as the free OpenRouter models left out,
+  where every OpenRouter row whose price is stated as zero is left out, and the limits page called the pick for an
+  agent with no `needs` a paid model, where a local model or another provider's free row can be it. 3.6.0.44 corrects
+  both, each with its entry in `docs/CORRECTIONS.md`.
 - Eleven places of released notes have a dated correction line under them, the lines themselves unchanged:
   3.6.0.42's four free models (one won every band; M4) and its two lines that the pages are set right where a reading
   of 3.6.0.41 found them wrong (not everywhere; NF42-A1), the correction line under 3.6.0.41's notes that says
@@ -161,6 +193,13 @@ kind.
   script over the model index the 3.6.0.41 runs kept, gives `or:z-ai/glm-5.3:free` in the low, mid and high bands,
   each time level on the band's own rule with the three other free rows and ahead of `or:~z-ai/glm-latest:free` by
   name; its mid band's reason is the one the three runs recorded.
+  Correction (2026-12-25, in 3.6.0.44): three more points of this entry. The free OpenRouter models left out are a
+  `:free` variant or any OpenRouter row whose price is stated as zero, as `or:openrouter/free`'s is. The reason does
+  not always end with "free OpenRouter models are left out ...": when the pick also left a model out for another cause
+  (a local model found with no tool calling, say), that model's line follows those words after "; " (read in the
+  code); in `pre3642/B` every reason did end with them. And a fourth real run of `bug-fix` on 3.6.0.41 is on record
+  beside the three: its saved output holds only its consent line, the first line it printed; no end or receipt is
+  kept.
 - **The `needs` in an agent's file count when a workflow's step starts it.** A workflow's step starts its agent by
   name from the agent's file, and that path passed none of the file's `needs` on to the pick, so a step's agent was
   picked as if its file named none, though `docs/AGENTS.md` says `auto` picks by what the agent needs. With free
@@ -173,6 +212,8 @@ kind.
   (the reason: "the bio asks for tools, the best tools model within 3x the cheapest ($0.01/$0.12 per 1M); ..."), the
   bug was fixed, the check written before the run passed, and the run ended a success (exit 0, 37 s). One run of one
   task shows that it can, not how often it does.
+  Correction (2026-12-25, in 3.6.0.44): the coder made two Edit calls in `pre3642/B`, not one, and neither applied:
+  the Edit tool answered the first "File has not been read yet" and the second "Could not find oldString".
 
 ### Docs
 
@@ -214,6 +255,9 @@ Four faults that real runs on 3.6.0.40 found are put right. Studio's Session vie
 turns and tokens, while it runs and after it ends. `halo_models` names the window sweep's result. A workflow run
 fetches a stale OpenRouter model list again before its auto picks, and Studio's start refreshes stale lists. And the
 Windows installer asks before it puts Halo's folder on your PATH, when a new window would not find `halo`.
+  Correction (2026-12-25, in 3.6.0.44): at this tag each of the four was shown with stand-ins, not in a real run, as
+  its own line below says: a test in headless Chrome on Linux, a fake Ollama, tests, and the installer's dry run in a
+  scratch home.
 
 The pages said less than real runs had shown in many places, and more than the evidence in a few. Each place is
 corrected, with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md), and six lines of released notes have a
@@ -287,6 +331,8 @@ always wrote.
   Correction (2026-12-24, in 3.6.0.42): not all six in the packaged copy. It holds the notes of the 12 newest
   versions, and from 3.6.0.41 on 3.6.0.29's are not among them: that correction line is in CHANGELOG.md only. The
   other five are in the packaged copy while their version is among the 12 newest.
+  Correction (2026-12-25, in 3.6.0.44): "two independent readers" is quoted here as 3.6.0.29's words; the readers are
+  two calls on the plan's own model, each without the other's answer: a second assessment, not independent evidence.
 - `docs/KNOWN-LIMITS.md` names the limits 3.6.0.40's notes named, and the not-run list names what of 3.6.0.40's and
   3.6.0.41's changes has not been run for real. `docs/GUEST.md` and `docs/STUDIO-sections.md` say where Studio shows
   a hand-out worker's numbers; `docs/MODELS-catalog.md` says when a stale list is refreshed.
@@ -373,6 +419,9 @@ it ended (`ended`, as a helper's row does). After going back a run is marked by 
   Correction (2026-12-24, in 3.6.0.41): not each: 3.6.0.34's notes said that a named agent beside an unnamed one is
   tested on stand-ins, when a real run on 3.6.0.33 had shown it, and 3.6.0.33's notes said that nothing says
   `failed` for a run that ran to its end, when the pinned stream's line did. Each has a correction line now.
+  Correction (2026-12-25, in 3.6.0.44): not these two only. 3.6.0.41 added a correction line under three more released
+  notes that did not say what was so on their own release: 3.6.0.35's "protects" for a path rule, 3.6.0.32's "One
+  meaning per number" in a hand-out's result "and in Studio", and 3.6.0.29's "two independent readers".
 - `docs/STUDIO-workflows.md`, `docs/STUDIO-sections.md` and `docs/STUDIO-groups.md` say how a run's end is
   marked.
 
@@ -1602,6 +1651,8 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   command records hold no results. The run on the released code was made after the tag: without consent 13
   commands were refused and the run was not a success; with consent 8 commands ran, among them the tests ("Ran 4
   tests ... OK"); the second run found the first run's files and built nothing new.
+  Correction (2026-12-25, in 3.6.0.44): the plan's two reviewers are its two readers: two calls on the plan's own
+  model, each without the other's answer: a second assessment, not independent evidence.
 - On the release before this one: the window sweep on a real graphics card, and a real Claude Code session
   handing a read-only task to a local model with Studio showing the session and its worker.
   Correction (2026-11-29, in 3.6.0.33): those runs were made on 3.6.0.30, two releases before this one; nothing
@@ -1620,3 +1671,7 @@ door into Halo; a model you pick is the model you get. Nearly all of it comes fr
   commands there still lists the refused changes and is not a success; "recovered" is counted by kind, so a
   refused command followed by a different command reads as recovered; outside the tester's own check a step's
   check is the answer of the agent that did the work, and every check is an agent's word, not a mechanical one.
+  Correction (2026-12-25, in 3.6.0.44): those refusals stand where nobody can answer. In a run from Studio's Run it a
+  `PermissionRequest` hook in your own settings is asked first, and an allow or a deny from it decides the call, so
+  consent is not the only answer there (read in the code, not run); `halo workflows run` refuses the call before any
+  hook.

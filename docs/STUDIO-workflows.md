@@ -183,19 +183,15 @@ has printed the third form yet.
 it, or by the Workflow tool) now carries the line that names each check's answer an assessment where Studio shows the
 run's end: in the Feed it is the line under the run's end line (shortened to 260 characters unless **Full output** is
 on), and the head of the Feed of Agents → 4 · Live says it whole under its first line while that Feed shows the run
-alone (a click on the run's name in one of its rows; on Auto not a click on the run's member). Run it's notification at
-the run's end is the whole receipt (its first line and each line `halo workflows run` prints under it, down to what the
-workflow handed back), and the run's record keeps the line (`assessment`) and the receipt's lines (`receipt`). When no
-such line is due (no model is known, or the agents ran on more than one model and no check was answered yes or no),
-none is drawn. Before, Run it's notification was the receipt's first line only, the page drew the run's end words
-without that line, and the record did not hold it: so it was in a real run from Studio on 3.6.0.43's tag, started by a
-press of Run it. Tested on stand-ins: the record, the run's node and the notification in a test of a session's run, the
-Feed's two lines in headless Chrome on Linux; no test holds the head's line. Five real runs of 3.6.0.44's code before
-its tag (`pre3644`, `pre3644b`: `SA` twice and `SB` through the route Run it calls, `sitting_2026-12-26/A` twice by a
-press of Run it in Studio's page) kept the line and the receipt's lines in the run's record and showed the run's end
-line and that line, shortened in the last two, as the Feed's last two rows. The head's line was seen in one
-(`pre3644b/sitting_2026-12-26/A`, after a click on the run's name in a row of that Feed); Run it's notification was not
-looked at. On the tag itself it is not yet run.
+alone (a click on the run's name in one of its rows; on Auto not a click on the run's member). Run it's notification
+at the run's end is the whole receipt (its first line and each line `halo workflows run` prints under it, down to what
+the workflow handed back), and the run's record keeps the line (`assessment`) and the receipt's lines (`receipt`).
+When no such line is due (no model is known, or the agents ran on more than one model and no check was answered yes or
+no), none is drawn. Tested on stand-ins: the record, the run's node and the notification in a test of a session's run,
+the Feed's two lines in headless Chrome on Linux; no test holds the head's line. Six real runs of 3.6.0.44's code
+before its tag kept the line and the receipt's lines in the run's record and showed the run's end line and that line
+as the Feed's last two rows; two of them showed the head's line, and Run it's notification was not looked at
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#not-run-for-real-for-this-release)). On the tag itself it is not yet run.
 
 Beside them, facts read from each agent's own record, never from its words: the commands that ran to their end in the
 round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
@@ -228,15 +224,18 @@ blocking, 0 recovered)` and `refused: 39 (39 blocking, 0 recovered)`. On the tag
 **A TaskStop that names nothing running** (3.6.0.43). TaskStop stops a background shell or a helper by its id. One
 that names nothing running (no id, or an id that is no shell or helper of the session, such as `done` or `None`) is
 not asked about where nobody could answer: it runs, stops nothing, and the agent gets the tool's own error (`Either
-task_id or shell_id is required`, or `Unknown shell_id/task_id 'done'. Known background shells: (none)`), so it is
-not a refused call and blocks nothing. One that names a shell or helper of the session, running or ended, is asked
-about as before, so where nobody can answer it is refused and listed, and it blocks unless a later TaskStop in its
-step was carried out (one the tool answered with its own error, as it answers one that names nothing, does not
-count). A rule of yours for TaskStop decides it as before. In the real runs on 3.6.0.42's tag the receipts list 53 refused TaskStop calls in ten runs; each one whose
-input the records keep named nothing running, and in four runs whose task was met they alone made the run not a
-success. The new rule is tested on stand-ins, and in one real run on 3.6.0.43's tag (`halo workflows run`, on
-Windows, driven by a script) five TaskStop calls of its coder and tester that named nothing running (`None`, `done`,
-`T1`) ran, each answered with the tool's own error, and none was listed as refused; where it holds is in
+task_id or shell_id is required`, or `Unknown shell_id/task_id 'done'. Known background shells: (none)`), so it is not
+a refused call and blocks nothing. One that names a helper of the session, running or ended, is asked about as before,
+so where nobody can answer it is refused and listed, and it blocks unless a later TaskStop in its step was carried out
+(one the tool answered with its own error, as it answers one that names nothing, does not count). So was one that
+names a background shell of the session until 3.6.0.44: since then it is not asked about where one that names nothing
+running is not, and it runs: a shell still running is stopped (tested on stand-ins; on the tag itself not yet run:
+[ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-a-background-shell-36044)). A rule of
+yours for TaskStop decides it as before. In the real runs on 3.6.0.42's tag the receipts list 53 refused TaskStop
+calls in ten runs; each one whose input the records keep named nothing running, and in four runs whose task was met
+they alone made the run not a success. The rule for one that names nothing running is tested on stand-ins, and in two
+real runs on 3.6.0.43's tag (one from a terminal, one from a press of Run it in Studio's page) such calls ran, each
+answered with the tool's own error, and none was listed as refused; the calls, and where the rule holds, are in
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 
 A run is **a success** only when it ran to its end, its task is met or it has no check, and no blocking refusal stands.
@@ -265,20 +264,21 @@ about is refused where nobody can answer: where no `PermissionRequest` hook in y
 from Studio's Run it such a hook is asked first, and an allow or a deny from it decides the call (read in the code,
 not run); `halo workflows run` refuses the call before any hook. A Bash command that only reads (`git status`, `ls`,
 `cat`) is not asked about: every mode allows it, so it runs without consent, and it can read files outside the run's
-folder. A command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name
-is not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag such reads of an agent
-without consent were refused. Your rules still hold for a command that only reads (a deny or ask rule for the
-command, a Read rule for a path Halo can read in it). Nor is a TaskStop that names nothing running asked about where
-nobody can answer (3.6.0.43): it runs without consent and stops nothing; one that names a shell or helper of the
-session is still asked about, so where nobody can answer it is refused, and consent does not lift it, as it is no
-command ([what a run's receipt lists](#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)).
-For one run you can let named agents of the workflow run commands without being asked: `halo workflows run
-<name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all
-off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a
-pack's run. Before the first step one line says who has it and whose asks will be refused (in a session whose own mode
-is `plan` or `dontAsk` it says that consent takes no effect: consent answers only a mode's ask about a command, and
-neither mode asks about one; in both a Bash command that only reads runs, as in every mode, and each command that
-`default` would ask about is refused); each step line counts the commands that ran under it.
+folder. A command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is
+not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag such reads of an agent without
+consent were refused. Your rules still hold for a command that only reads (a deny or ask rule for the command, a Read
+rule for a path Halo can read in it). Nor is a TaskStop that names nothing running (3.6.0.43) or a background shell of
+the session (3.6.0.44) asked about in `halo workflows run`, or in a run from Studio's Run it whose settings hold no
+`PermissionRequest` hook for any tool: it runs without consent. One that names a helper of the session is still asked
+about, so where nobody can answer it is refused, and consent does not lift it
+([what a run's receipt lists](#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)). For one run you
+can let named agents of the workflow run commands without being asked: `halo workflows run <name> "<request>"
+--allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all off). It is off by
+default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a pack's run. Before the
+first step one line says who has it and whose asks will be refused (in a session whose own mode is `plan` or `dontAsk`
+it says that consent takes no effect: consent answers only a mode's ask about a command, and neither mode asks about
+one; in both a Bash command that only reads runs, as in every mode, and each command that `default` would ask about is
+refused); each step line counts the commands that ran under it.
 
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny

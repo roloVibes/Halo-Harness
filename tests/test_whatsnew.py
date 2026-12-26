@@ -653,7 +653,7 @@ def test_no_page_puts_the_runs_before_the_tag_of_3_6_0_38_on_its_code(ctx: Ctx):
 
 # 3.6.0.44 (gate line M1 on v3.6.0.43): every place of its section of the corrections list, as (file, lines at the tag).
 _Y_PLACES = (
-    ("docs/ARCHITECTURE-permissions.md", ("13-16", "26", "224-225")),
+    ("docs/ARCHITECTURE-permissions.md", ("13-16", "26", "223-224", "224-225", "225")),
     ("docs/ARCHITECTURE-runtime.md", ("151-154",)),
     ("docs/COMMANDS-local.md", ("241",)),
     ("docs/COMMANDS-workflows.md", ("31-32",)),
@@ -661,15 +661,15 @@ _Y_PLACES = (
     ("docs/GUEST.md", ("310-312", "371-373")),
     ("docs/HANDBOOK.md", ("81-84", "84-87", "425")),
     ("docs/KNOWN-LIMITS.md", ("14-15", "19-21", "22-23", "25-27", "28", "30", "51-52", "53", "56-57", "62", "72-76",
-     "79-81", "115-119", "120-121", "127", "134-136", "142-143", "145-148", "149-150", "151-154", "163-167", "171-175",
-     "187-188", "213-215", "218-220", "247-250", "255", "256-259", "345-347", "349-351", "358-359", "362-364", "399",
-     "416-420", "422-424", "460-462", "469-472", "481-484")),
+     "79-81", "115-119", "120-121", "127", "134-136", "142-143", "145-148", "149-150", "151-154", "155-160", "163-167",
+     "171-175", "187-188", "213-215", "218-220", "247-250", "253", "255", "256-259", "345-347", "349-351", "358-359",
+     "362-364", "399", "416-420", "422-424", "460-462", "469-472", "481-484")),
     ("docs/MODELS-cards.md", ("76",)),
     ("docs/PLANNER.md", ("132-133", "183-186")),
     ("docs/ROLES.md", ("37-39",)),
     ("docs/STUDIO-sections.md", ("54",)),
-    ("docs/STUDIO-workflows.md", ("115-116", "141-144", "166", "181", "191-192", "215-221", "231-238", "240-241",
-     "246-247", "265-268")),
+    ("docs/STUDIO-workflows.md", ("115-116", "141-144", "166", "180", "186-189", "191-192", "215-221", "231-238",
+     "240-241", "246-247", "265-268")),
     ("CHANGELOG.md", ("18-22", "48", "59", "70-71", "75-76", "157-162", "175-177", "221-224", "290-294", "381-383",
      "1605-1606", "1626-1627")),
     ("docs/CORRECTIONS.md", ("571-573",)),
@@ -706,6 +706,18 @@ _Y_CORRECTED = (
      "column (3.6.0.44"),
     ("docs/COMMANDS-local.md", "\x00", "Without `--again`, a model that already has a finished sweep for this digest "
      "and server is not loaded"),
+    # the sixth change (a TaskStop that names a background shell of its session), and one limit of the notes' own
+    ("docs/KNOWN-LIMITS.md", "**A TaskStop that names a shell or helper of its session is still refused where nobody "
+     "can answer**", "**A TaskStop that names a helper of its session is still refused where nobody can answer**"),
+    ("docs/KNOWN-LIMITS.md", "a run from a terminal asks no hook", "in print mode (`halo workflows run`, or the "
+     "Workflow tool in `halo -p`) no hook is asked"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "**A line the Feed writes from the list of agents with no moment of its own is "
+     "stamped as it is written and goes last**"),
+    ("docs/STUDIO-workflows.md", "One that names a shell or helper of the session, running or ended, is asked about as "
+     "before", "So was one that names a background shell of the session until 3.6.0.44: since then it is not asked "
+     "about where one that names nothing running is not"),
+    ("docs/ARCHITECTURE-permissions.md", "Everything else is decided as before: a TaskStop that names a shell or helper",
+     "### A TaskStop that names a background shell (3.6.0.44)"),
 )
 
 
@@ -715,8 +727,9 @@ def test_the_corrections_of_3_6_0_44_have_their_entries(ctx: Ctx):
     in places (real runs on 3.6.0.42's tag and on 3.6.0.43's tag that the limits page did not name; 3.6.0.43's three
     changes called tested on stand-ins only), more in others ("once on Windows"; a worker's environment with "no
     secret at all"; a call "refused" where a `PermissionRequest` hook is asked first), and without one limit of
-    3.6.0.43's own notes; and five code changes of 3.6.0.44 change what the pages say of a run's end words, of the
-    Feed, of "recovered" and of a rule on a program's name. Each place has its entry in docs/CORRECTIONS.md's
+    3.6.0.43's own notes; and six code changes of 3.6.0.44 change what the pages say of a run's end words, of the
+    Feed, of "recovered", of a rule on a program's name and of a TaskStop that names a background shell. Each place has
+    its entry in docs/CORRECTIONS.md's
     3.6.0.44 section (newest first); thirteen dated correction lines stand under twelve places of released notes,
     whose own lines a diff against the tag shows unchanged. Red on v3.6.0.43: no 3.6.0.44 section, and the old words
     stood."""

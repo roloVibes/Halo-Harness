@@ -75,16 +75,19 @@ for this release:
   models left out but an agent's `needs` not yet passed on, `pre3642nd/B` with both; see 3.6.0.42 in
   [CHANGELOG.md](../CHANGELOG.md)); a `measured` pick that leaves a free OpenRouter model out, and an agent's
   `needs` when main names it in an Agent call (both tested on stand-ins);
-- of 3.6.0.44's changes: each of the five on this release's tag (before the tag, real runs of its code, kept as
-  `pre3644` and `pre3644b`, on Windows, on cloud models, driven by a script, showed a deny rule on a program's name
-  refusing that program named by its full path in both shells, in `pre3644/D`; a run's end words without a count, and
-  no refused call called recovered, in two runs whose checks could not run, `pre3644/A` from a terminal and
-  `pre3644/SB` from Studio; and the receipt's assessment line in the session's record of the run, and under the run's
-  end line as the Feed's last two rows, in five runs from Studio, three started through the route Run it calls and two
-  by a press of Run it in Studio's page, where the run's helpers started and the run ended while Agents → 4 · Live
-  showed; see 3.6.0.44 in [CHANGELOG.md](../CHANGELOG.md)); Run it's notification at the run's end in a real run
-  (tested on stand-ins); the assessment line in the head of the Feed of Agents → 4 · Live on this release's tag (not
-  tested; seen in one real run before the tag, `pre3644b/sitting_2026-12-26/A`);
+- of 3.6.0.44's changes: each of the six on this release's tag (before the tag, real runs of its code, kept as
+  `pre3644`, `pre3644b` and `pre3644c`, on Windows, on cloud models, driven by a script, showed a deny rule on a
+  program's name refusing that program named by its full path in both shells, in `pre3644/D`; a run's end words without
+  a count, and no refused call called recovered, in two runs whose checks could not run, `pre3644/A` from a terminal
+  and `pre3644/SB` from Studio; and the receipt's assessment line in the session's record of the run, and under the
+  run's end line as the Feed's last two rows, in six runs from Studio, three started through the route Run it calls and
+  three by a press of Run it in Studio's page; in those three the run's helpers started and the run ended while Agents
+  → 4 · Live showed; see 3.6.0.44 in [CHANGELOG.md](../CHANGELOG.md)); a TaskStop that stops a background shell of its
+  session where nobody could be asked, in any real run (tested on stand-ins; the last of those runs,
+  `pre3644c/sitting_2026-12-26/A`, was made before that change, and the one such call in it was refused); Run it's
+  notification at the run's end in a real run (tested on stand-ins); the assessment line in the head of the Feed of
+  Agents → 4 · Live on this release's tag (not tested; seen in two real runs before the tag,
+  `pre3644b/sitting_2026-12-26/A` and `pre3644c/sitting_2026-12-26/A`);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -97,16 +100,18 @@ builder answers its own check unless the step names another agent to answer it (
 tester); the tester's check, where a workflow has one, is another agent's assessment, not independent evidence. Since
 3.6.0.42 each step's agent that leaves its model to a pick is picked by the `needs` in its own file, so the agents of
 one run can run on different models: in two real runs of a workflow made from a plan on 3.6.0.42's tag
-(`rc3642/plan_5e_4b`, and the gate's Part 4, `sitting_2026-12-25/A`) and in four on 3.6.0.43's tag, its reviewer ran
-on another model than its coder and tester, which shared one. The shipped `coder` and `tester` both say
-`needs: [tools]`, and in every real run of `bug-fix` on both tags they ran on one model. The receipt
-names, per step, who answered its check and on which model (when Halo knows it). On 3.6.0.42 it named a check's
-answer an assessment only when every agent of the run ran on one model; since 3.6.0.43 one line also does so when they
-ran on more than one, naming each check answered yes or no, and a step's line says when the agent that answered its
-check checked its own work, or ran on the same model as another of the step's agents, whose work it checked (tested on
-stand-ins; from a terminal, real runs on 3.6.0.43's tag printed all of these words but a step's form with both;
-see [STUDIO-workflows.md](STUDIO-workflows.md#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)).
-Before you trust "a success", run the tests yourself.
+(`rc3642/plan_5e_4b`, and the gate's Part 4, `sitting_2026-12-25/A`), in four on 3.6.0.43's tag and in two of
+3.6.0.44's code before its tag (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`), its reviewer ran on
+another model than its coder and tester, which shared one; in a third run of that code
+(`pre3644c/sitting_2026-12-26/A`) all three ran on one model. The shipped `coder` and `tester` both say `needs:
+[tools]`, and in every real run of `bug-fix` on both tags they ran on one model. The receipt names, per step, who
+answered its check and on which model (when Halo knows it). On 3.6.0.42 it named a check's answer an assessment only
+when every agent of the run ran on one model; since 3.6.0.43 one line also does so when they ran on more than one,
+naming each check answered yes or no, and a step's line says when the agent that answered its check checked its own
+work, or ran on the same model as another of the step's agents, whose work it checked (tested on stand-ins; from a
+terminal, real runs on 3.6.0.43's tag printed all of these words but a step's form with both; see
+[STUDIO-workflows.md](STUDIO-workflows.md#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)). Before
+you trust "a success", run the tests yourself.
 
 ## Helpers (the Agent tool)
 
@@ -140,12 +145,16 @@ Before you trust "a success", run the tests yourself.
   "stopped by you". A stop on the run's own row (Studio's Stop for the run, or Studio closing) is not: such a run
   ends `stopped by you` (read in the code, not run).
 - **A step's agent cannot ask you anything during a run.** Any call it would be asked about is refused: a command, a
-  change, a read outside its folder (Read, Glob, Grep), a web read, and a TaskStop that names a shell or helper of its
-  session (since 3.6.0.43 one that names nothing running is not asked about there: it runs, and the agent gets the
-  tool's own error). In Studio a `PermissionRequest` hook of your settings is asked first, and its answer, when it
-  gives one, decides the call (read in the code, not run); a run from a terminal asks no hook. Apart from such a hook,
-  the only way to allow commands is command consent, given before the run (`--allow-commands`, or the ticks in
-  Studio's Run it). Studio has no permission prompts for a running workflow.
+  change, a read outside its folder (Read, Glob, Grep), a web read, and a TaskStop that names a helper of its session.
+  A TaskStop that names nothing running (since 3.6.0.43) or a background shell of its session (since 3.6.0.44) is not
+  asked about in print mode (`halo workflows run`), nor outside it where your settings hold no `PermissionRequest` hook
+  for any tool: it runs, and the agent gets the tool's own answer; outside print mode with such a hook it is refused
+  unless that hook allows it, and a rule of yours for TaskStop decides it as before. Outside print mode (a run from
+  Studio's Run it, or one the Workflow tool starts in an interactive `halo` session) a `PermissionRequest` hook of your
+  settings is asked first, and its answer, when it gives one, decides the call (read in the code, not run); in print
+  mode (`halo workflows run`, or the Workflow tool in `halo -p`) no hook is asked. Apart from such a hook, the only way
+  to allow commands is command consent, given before the run (`--allow-commands`, or the ticks in Studio's Run it).
+  Studio has no permission prompts for a running workflow.
 - **Consent does not lift a refused change.** In a home at `default`, where nobody can answer, a step's Edit and Write
   calls are refused, and consent does not change that. An agent that then makes its change with commands leaves a run
   that lists the refused changes and is not a success, though the work may be done. For a workflow that edits files,
@@ -196,35 +205,51 @@ Before you trust "a success", run the tests yourself.
   an agent's Write, a helper and main are tested on stand-ins. Of these, a command sent to the background was also
   refused under consent in a real run of 3.6.0.42's code before its tag, with an agent's `needs` not yet passed on
   (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran). An agent's Write was
-  also refused under consent in a real run on 3.6.0.42's tag, beside its Edit (`rc3642/E`).
-  Consent never lifts a read outside the agent's folder (Read, Glob, Grep) either: a Read and a Grep were refused
-  under consent in `pre3642/B`, a Grep and a Glob on 3.6.0.42's tag (`rc3642/B_attempt2`, `rc3642/plan_5e_4b`), and a
-  Read and a Grep in a real run on 3.6.0.43's tag. Nor did it lift a TaskStop: on
-  3.6.0.42's tag one was refused under consent in seven runs (`rc3642` E, SA, SE, SG, SS and plan_5e_4b, and the
-  gate's Part 4, `sitting_2026-12-25/A`), and each one whose input the record keeps named nothing running. Since
-  3.6.0.43 a TaskStop that names nothing running is not asked about where nobody can answer, with consent or without
-  (tested on stand-ins; seen with consent in one real run on 3.6.0.43's tag, where five such calls ran and none was
-  listed as refused); one that names a shell or helper of the session is still refused, and consent does not lift it.
+  also refused under consent in a real run on 3.6.0.42's tag, beside its Edit (`rc3642/E`). Consent never lifts a read
+  outside the agent's folder (Read, Glob, Grep) either: a Read and a Grep were refused under consent in `pre3642/B`, a
+  Grep and a Glob on 3.6.0.42's tag (`rc3642/B_attempt2`, `rc3642/plan_5e_4b`), and a Read and a Grep in a real run on
+  3.6.0.43's tag; and three Globs were refused under consent where nobody could be asked (where they aimed is not
+  kept), two in another run on 3.6.0.43's tag (the gate's third Part 4, `sitting_2026-12-25/A_attempt3`) and one in a
+  real run of 3.6.0.44's code before its tag (`pre3644/sitting_2026-12-26/A`). Nor did it lift a TaskStop: on
+  3.6.0.42's tag one was refused under consent in seven runs (`rc3642` E, SA, SE, SG, SS and plan_5e_4b, and the gate's
+  Part 4, `sitting_2026-12-25/A`), and each one whose input the record keeps named nothing running. Since 3.6.0.43 a
+  TaskStop that names nothing running is not asked about in print mode (`halo workflows run`), nor outside it where
+  your settings hold no `PermissionRequest` hook for any tool, with consent or without (tested on stand-ins; seen with
+  consent in two real runs on 3.6.0.43's tag, from a terminal, where five such calls ran, and from Studio's Run it,
+  where the Feed's last rows show two; none was listed as refused). One that named a background shell of the session
+  was still refused there, and consent did not lift it: in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a
+  terminal, with consent) two TaskStop calls of the coder, each naming a shell of its own that a time limit had moved
+  to the background, were refused and listed as blocking, and so was one in a real run of 3.6.0.44's code made before
+  this change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent). Since 3.6.0.44 such a TaskStop is
+  not asked about in those same places: it runs and stops the shell (tested on stand-ins; on the tag itself not yet
+  run). One that names a helper of the session is still refused, and consent does not lift it.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for. Since 3.6.0.44 that is said only in a run whose task is met
   or that has no check: a run whose task is not met or not known lists every refused call as blocking (tested on
   stand-ins; in two real runs of 3.6.0.44's code before its tag, without consent, 42 of 42 and 39 of 39 refused calls
   were listed as blocking, `pre3644/A` from a terminal and `pre3644/SB` from Studio; on the tag itself not yet run). So
   in a run whose task is met, a refused command that the rule of kinds calls recovered does not keep the run from being
-  a success: a real run on 3.6.0.43's tag was a success (exit 0) with 8 refused commands, all listed as recovered.
+  a success: a real run on 3.6.0.43's tag was a success (exit 0) with 8 refused commands, all listed as recovered, and
+  so was a real run of 3.6.0.44's code before its tag, with 5 (`pre3644b/D`, from a terminal).
 - **A refused Read, Glob or Grep stays blocking unless a later call of the same tool ran to its end in its step.**
   Reading the same file with a command does not count, and neither does another of the three, so a run whose task was
   met can read not a success (exit 3) after a read outside its folder: seen on 3.6.0.42's tag, for one refused Grep
-  (`rc3642/B_attempt2`). In a run whose task is not met or not known it is listed as blocking whatever ran later
-  (3.6.0.44, tested on stand-ins; in two real runs of 3.6.0.44's code before its tag whose checks could not run, a
-  refused Glob and two refused Reads were among the calls listed as blocking, `pre3644/A` and `pre3644/SB`): on
+  (`rc3642/B_attempt2`), and from Studio (no exit code there) for one refused Glob, where it aimed not kept, in a run
+  on 3.6.0.43's tag (the gate's third Part 4) and in a real run of 3.6.0.44's code before its tag
+  (`pre3644/sitting_2026-12-26/A`). In a run whose task is not met or not known it is listed as blocking whatever ran
+  later (3.6.0.44, tested on stand-ins; in two real runs of 3.6.0.44's code before its tag whose checks could not run,
+  a refused Glob and two refused Reads were among the calls listed as blocking, `pre3644/A` and `pre3644/SB`): on
   3.6.0.43's tag two refused Globs of such a run read recovered, after a later Glob of the same agent.
-- **A TaskStop that names a shell or helper of its session is still refused where nobody can answer** (3.6.0.43),
-  the agent's own shell included, running or ended. A run whose task was met then reads not a success (exit 3),
-  unless a later TaskStop in that step was carried out (one the tool answered with its own error, as it answers one
-  that names nothing, does not count). In the real runs on 3.6.0.42's tag every refused TaskStop whose input the
-  records keep named nothing running. A TaskStop that names nothing running is not asked about there:
-  [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
+- **A TaskStop that names a helper of its session is still refused where nobody can answer**, running or ended. A run
+  whose task was met then reads not a success (exit 3), unless a later TaskStop in that step was carried out (one the
+  tool answered with its own error, as it answers one that names nothing, does not count). One that names a background
+  shell of its session (a command started in the background, or one Halo moved there at its time limit) was refused in
+  the same way until 3.6.0.44: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`), and once in a real run of
+  3.6.0.44's code made before this change (`pre3644c/sitting_2026-12-26/A`), where the agent then ended two processes
+  by their ids with a command that its consent let run. Since 3.6.0.44 it is not asked about there: it runs and stops
+  the shell (tested on stand-ins; on the tag itself not yet run). In the real runs on 3.6.0.42's tag every refused
+  TaskStop whose input the records keep named nothing running. Neither is a TaskStop that names nothing running asked
+  about there: [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that answers
   the check ran to its end in the round that decided the step (an install, say), its yes reads `met`, even if its test
   command was then refused. The refusal is listed as blocking, and the run exits 3. In the other order (the test
@@ -237,31 +262,33 @@ Before you trust "a success", run the tests yourself.
   step before you trust its yes or its no.
 - **A step whose check cannot be met repeats up to its limit** (three rounds by default in a workflow made from a
   plan). A run without the consent its checks need takes longer before it ends.
-- **A workflow has built working code from a folder with no code in eleven real runs** (one small project, on
+- **A workflow has built working code from a folder with no code in fourteen real runs** (one small project, on
   Windows): six on one cloud model (on 3.6.0.32, 3.6.0.33, 3.6.0.34 twice, 3.6.0.39 and 3.6.0.40), one on 3.6.0.42's
-  tag and four on 3.6.0.43's tag (on one or two cloud models, driven by a script). Each time the project's own tests,
-  and from 3.6.0.33 on an acceptance check written before the run, passed when run afterwards. Of the six, three were
-  a success by the run's own words; in the other three the checking agent's last answer was a no. Of the five, one
-  was a success by the run's own words. One more run, on 3.6.0.34, left tests that did not pass. Of two more runs from
-  such a folder, one on 3.6.0.42's tag wrote no unit test and its acceptance check did not hold, yet the run read its
-  task met (not a success, exit 3); in the other, on 3.6.0.43's tag, which read a success, the check and the tests
-  were not run afterwards. Runs of one project show that it can, not how often it does.
+  tag, four on 3.6.0.43's tag and three of 3.6.0.44's code before its tag (`sitting_2026-12-26/A` of `pre3644`,
+  `pre3644b` and `pre3644c`) (on one or two cloud models, driven by a script). Each time the project's own tests, and
+  from 3.6.0.33 on an acceptance check written before the run, passed when run afterwards. Of the six, three were a
+  success by the run's own words; in the other three the checking agent's last answer was a no. Of the eight, two were
+  a success by the run's own words. One more run, on 3.6.0.34, left tests that did not pass. Of two more runs from such
+  a folder, one on 3.6.0.42's tag wrote no unit test and its acceptance check did not hold, yet the run read its task
+  met (not a success, exit 3); in the other, on 3.6.0.43's tag, which read a success, the check and the tests were not
+  run afterwards. Runs of one project show that it can, not how often it does.
 - **No person has used the planner at the page.** In the real runs its interview, its review and the rulings were
   driven by a script.
 - **A second run in the same folder starts from what the first left.** It finds the first run's files and may only
   check them. To see a workflow build from nothing, run it in a new, empty folder.
-- **The exit codes of `halo workflows run`: real runs on 3.6.0.39 and on 3.6.0.40 recorded 0, 1 and 2** (on Windows,
-  on one cloud model, driven by a script: on 3.6.0.39 ten runs, 0 once, 1 once (a run stopped with Ctrl+C), 2 eight
-  times; on 3.6.0.40 eleven runs, 0 twice, 1 once (a run stopped with Ctrl+C), 2 eight times); 3 was not recorded
-  there. One real run on 3.6.0.33, one on 3.6.0.34 and one more on 3.6.0.40 recorded a 3 (on 3.6.0.40 the shipped
-  `review` workflow, without consent for commands, in a new folder); on 3.6.0.39 it is tested on stand-ins. On
-  3.6.0.41 two real runs recorded 1: every call to their model was refused (HTTP 429), and each ended by itself,
-  failed, after about 25 minutes (a third such run was ended by the script that drove it, at its 25-minute limit).
-  Before 3.6.0.42's tag, a real run of its code with an agent's `needs` not yet passed on recorded 2 (`pre3642/B`),
-  and one with both of its changes recorded 0 (`pre3642nd/B`; see 3.6.0.42 in [CHANGELOG.md](../CHANGELOG.md)).
-  On 3.6.0.42's tag thirteen real runs recorded all four (on Windows, on cloud models, driven by a script): 0 twice,
-  1 once (a run stopped with Ctrl+C), 2 six times and 3 four times; on 3.6.0.43's tag thirteen more recorded 0 four
-  times, 1 once (a run stopped with Ctrl+C), 2 six times and 3 twice.
+- **The exit codes of `halo workflows run`: real runs on 3.6.0.39 and on 3.6.0.40 recorded 0, 1 and 2** (on Windows, on
+  one cloud model, driven by a script: on 3.6.0.39 ten runs, 0 once, 1 once (a run stopped with Ctrl+C), 2 eight times;
+  on 3.6.0.40 eleven runs, 0 twice, 1 once (a run stopped with Ctrl+C), 2 eight times); 3 was not recorded there. One
+  real run on 3.6.0.33, one on 3.6.0.34 and one more on 3.6.0.40 recorded a 3 (on 3.6.0.40 the shipped `review`
+  workflow, without consent for commands, in a new folder); on 3.6.0.39 it is tested on stand-ins. On 3.6.0.41 two real
+  runs recorded 1: every call to their model was refused (HTTP 429), and each ended by itself, failed, after about 25
+  minutes (a third such run was ended by the script that drove it, at its 25-minute limit). Before 3.6.0.42's tag, a
+  real run of its code with an agent's `needs` not yet passed on recorded 2 (`pre3642/B`), and one with both of its
+  changes recorded 0 (`pre3642nd/B`; see 3.6.0.42 in [CHANGELOG.md](../CHANGELOG.md)). On 3.6.0.42's tag thirteen real
+  runs recorded all four (on Windows, on cloud models, driven by a script): 0 twice, 1 once (a run stopped with
+  Ctrl+C), 2 six times and 3 four times; on 3.6.0.43's tag thirteen more recorded 0 four times, 1 once (a run stopped
+  with Ctrl+C), 2 six times and 3 twice. Before 3.6.0.44's tag three real runs of its code recorded 2 (`pre3644/A`), 3
+  (`pre3644/D`) and 0 (`pre3644b/D`) (on Windows, on one cloud model, driven by a script).
 - **On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored** for the rest of
   the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
   known).
@@ -325,23 +352,30 @@ Before you trust "a success", run the tests yourself.
 - **No person has run a workflow from Studio for this release.** The real runs from Studio were started by a script, on
   Windows. Through its own routes: on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40, each time five runs with pictures of
   the page at each run's end (a success, three that ran to their end without one, one stopped; on 3.6.0.40 two of them
-  were run again), and two more, one after the other, in one Studio; runs on 3.6.0.32; and seven runs on 3.6.0.42's tag
-  and eight on 3.6.0.43's tag. By a press of Run it in the page, in Halo's own headless browser: one run on 3.6.0.40,
-  which failed at its first step. Four more were made that way, one on an installed 3.6.0.42 and three on an installed
-  3.6.0.43, each at its tag, and each of the four ran to its end (one of them a success by its own words). How the page
-  shows a run's end has also been seen in browser tests with a stand-in model.
+  were run again), and two more, one after the other, in one Studio; runs on 3.6.0.32; and seven runs on 3.6.0.42's
+  tag, eight on 3.6.0.43's tag and three of 3.6.0.44's code before its tag (`pre3644` SA and SB, `pre3644b` SA). By a
+  press of Run it in the page, in Halo's own headless browser: one run on 3.6.0.40, which failed at its first step.
+  Seven more were made that way, one on an installed 3.6.0.42 and three on an installed 3.6.0.43, each at its tag, and
+  three of 3.6.0.44's code before its tag (`sitting_2026-12-26/A` of `pre3644`, `pre3644b` and `pre3644c`), and each of
+  the seven ran to its end (two of them a success by its own words). How the page shows a run's end has also been seen
+  in browser tests with a stand-in model.
 - **A Session view opened after a run ended shows an empty feed** ("Waiting for the agents"): the feed holds what
   arrives while the page is open. Keep the page open through a run, or read the run's receipt.
+- **A line the Feed writes from the list of agents with no moment of its own is stamped as it is written and goes
+  last**, as before 3.6.0.44: only an agent's start and a run's or an agent's end, failure or stop carry a moment of
+  their own; a line without one (`waits on you`, `paused`, an end whose row has no end time) stands where it was
+  written.
 - **In a run without consent the Feed shows `waits on you` for a moment at each refused command.** Nobody can answer
   it on the page; the command is refused.
 - **The line that names each check's answer an assessment is cut in the Feed, and on Auto a click on the run's member
-  does not bring it up** (3.6.0.44). The Feed shortens that row to 260 characters unless **Full output** is on; in the
-  two real runs of 3.6.0.44's code before its tag that were started by a press of Run it
-  (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`) it was drawn cut at 260 characters in both (the
-  line was 410 and 564 characters long). The head of the Feed of Agents → 4 · Live says the line whole while that Feed
-  shows the run alone. On Auto a click on the run's member in its group opens the member's card and does not set that
-  Feed to the run; a click on the run's name in one of the Feed's rows does. The head's line is not tested, and was
-  seen in one real run before the tag (the second of the two above, after a click on the run's name).
+  does not bring it up** (3.6.0.44). The Feed shortens that row to 260 characters unless **Full output** is on; of the
+  three real runs of 3.6.0.44's code before its tag that were started by a press of Run it (`sitting_2026-12-26/A` of
+  `pre3644`, `pre3644b` and `pre3644c`), it was drawn cut at 260 characters in the first two (the line was 410 and 564
+  characters long: the agents ran on two models) and whole in the third (157 characters: every agent ran on one model).
+  The head of the Feed of Agents → 4 · Live says the line whole while that Feed shows the run alone. On Auto a click on
+  the run's member in its group opens the member's card and does not set that Feed to the run; a click on the run's
+  name in one of the Feed's rows does. The head's line is not tested, and was seen in two real runs before the tag (the
+  second and the third of the three above, each after a click on the run's name).
 - **The head can say "1 other session running" after a run has ended.** What it counts then is an earlier run's Run
   it session that is still open and idle: after the second of two runs, Studio listed the first run's session as idle
   and the head said "1 other session running" (real runs on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40 and 3.6.0.42's

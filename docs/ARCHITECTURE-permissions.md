@@ -226,12 +226,37 @@ place of `(none)` when it has some). All three must hold:
   counts as nothing running: the tool loads it and answers with its own error, stopping nothing.
 
 The allow's source is the mode, not consent. A pack's deny or ask and your PreToolUse hook still stand over it, as
-over any allowed call. Everything else is decided as before: a TaskStop that names a shell or helper of the
-session, running or ended, is asked about, so where nobody can answer it is refused. Tested on stand-ins
-(`tests/test_policy_gate.py`, `tests/test_crew_flow_run.py`), and seen in one real run on 3.6.0.43's tag
-(`halo workflows run`, on Windows, driven by a script): five TaskStop calls of its coder and tester that named
-nothing running (`None`, `done`, `T1`) ran, each answered with the tool's own error, and the receipt lists no
-refusal of them.
+over any allowed call. On 3.6.0.43 everything else was decided as before: a TaskStop that named a shell or helper of
+the session, running or ended, was asked about, so where nobody could answer it was refused. Since 3.6.0.44 one that
+names a background shell of the session is allowed there too (the next section); one that names a helper is still asked
+about. Tested on stand-ins (`tests/test_policy_gate.py`, `tests/test_crew_flow_run.py`), and seen in two real runs on
+3.6.0.43's tag (on Windows, driven by a script, with consent): from a terminal (`halo workflows run`) five TaskStop
+calls of its coder and tester that named nothing running (`None`, `done`, `T1`) ran, each answered with the tool's own
+error, and the receipt lists no refusal of them; from a press of Run it in Studio's page the Feed's last rows show two
+of its coder (`complete`, `final`) answered the same way, and the receipt lists no refusal.
+
+### A TaskStop that names a background shell (3.6.0.44)
+
+A background shell is a job of the session's job registry (`agent/jobs.py`): a command that a Bash call started with
+`run_in_background`, or one that Halo moved to the background when it reached its time limit or when you sent a message
+while it ran. The tool's result then tells the model to use `TaskStop to stop it`. A helper shares its session's
+registry, and so do the step agents of a workflow run. Where the mode's ask for a TaskStop has nobody to answer it,
+`agent/policy_gate.py` (`_stops_a_shell`, right after `_stops_nothing`) allows one that names such a job, and the tool
+stops the shell (`Stopped background job <id>.`; one that has ended it answers `Background job <id> already ...` and
+stops nothing). All three must hold: the decision is the mode table's own ask (a deny, ask or allow rule of yours for
+TaskStop decides it as before); nobody could answer it, as in the section above; and the id (`task_id`, else
+`shell_id`) names a job of that registry, running or ended. A helper's task id is decided as before: asked about, so
+refused where nobody can answer. The allow's source is the mode, not consent, and a pack's deny or ask and your
+PreToolUse hook still stand over it.
+
+Why: the command that the shell runs was itself let run by a rule of yours, the mode or the run's consent, and stopping
+it ends only what that command started. Before, such a call was refused where nobody could answer and listed as
+blocking: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a terminal, with consent), and once in a
+real run of 3.6.0.44's code made before this change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with
+consent), where the agent then ended two processes by their ids with a PowerShell command. Tested on stand-ins
+(`tests/test_policy_gate.py`: the decision, and a session's loop that stops a real shell;
+`tests/test_crew_flow_run.py`: a run whose command is moved to the background at its time limit and stopped by its
+TaskStop). On the tag itself it is not yet run.
 
 ## Hooks protocol
 
