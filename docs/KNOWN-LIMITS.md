@@ -81,8 +81,9 @@ for this release:
   a count, and no refused call called recovered, in two runs whose checks could not run, `pre3644/A` from a terminal
   and `pre3644/SB` from Studio; and the receipt's assessment line in the session's record of the run, and under the
   run's end line as the Feed's last two rows, in six runs from Studio, three started through the route Run it calls and
-  three by a press of Run it in Studio's page; in those three the run's helpers started and the run ended while Agents
-  → 4 · Live showed; see 3.6.0.44 in [CHANGELOG.md](../CHANGELOG.md)); a TaskStop that stops a background shell of its
+  three by a press of Run it in Studio's page; in those three the run ended while Agents → 4 · Live showed, and every
+  helper of the run started while it showed but the first (in the third run, the first two), which started before that
+  view was opened; see 3.6.0.44 in [CHANGELOG.md](../CHANGELOG.md)); a TaskStop that stops a background shell of its
   session where nobody could be asked, in any real run (tested on stand-ins; the last of those runs,
   `pre3644c/sitting_2026-12-26/A`, was made before that change, and the one such call in it was refused); Run it's
   notification at the run's end in a real run (tested on stand-ins); the assessment line in the head of the Feed of
@@ -148,13 +149,14 @@ you trust "a success", run the tests yourself.
   change, a read outside its folder (Read, Glob, Grep), a web read, and a TaskStop that names a helper of its session.
   A TaskStop that names nothing running (since 3.6.0.43) or a background shell of its session (since 3.6.0.44) is not
   asked about in print mode (`halo workflows run`), nor outside it where your settings hold no `PermissionRequest` hook
-  for any tool: it runs, and the agent gets the tool's own answer; outside print mode with such a hook it is refused
-  unless that hook allows it, and a rule of yours for TaskStop decides it as before. Outside print mode (a run from
-  Studio's Run it, or one the Workflow tool starts in an interactive `halo` session) a `PermissionRequest` hook of your
-  settings is asked first, and its answer, when it gives one, decides the call (read in the code, not run); in print
-  mode (`halo workflows run`, or the Workflow tool in `halo -p`) no hook is asked. Apart from such a hook, the only way
-  to allow commands is command consent, given before the run (`--allow-commands`, or the ticks in Studio's Run it).
-  Studio has no permission prompts for a running workflow.
+  for any tool: where its mode would ask (`default`, `acceptEdits`) it runs, and the agent gets the tool's own answer
+  (`plan` and `dontAsk` refuse it); outside print mode with such a hook it is refused unless that hook allows it, and a
+  rule of yours for TaskStop decides it as before. Outside print mode (a run from Studio's Run it, or one the Workflow
+  tool starts in an interactive `halo` session) a `PermissionRequest` hook of your settings is asked first, and its
+  answer, when it gives one, decides the call (read in the code, not run); in print mode (`halo workflows run`, or the
+  Workflow tool in `halo -p`) no hook is asked. Apart from such a hook, the only way to allow commands is command
+  consent, given before the run (`--allow-commands`, or the ticks in Studio's Run it). Studio has no permission prompts
+  for a running workflow.
 - **Consent does not lift a refused change.** In a home at `default`, where nobody can answer, a step's Edit and Write
   calls are refused, and consent does not change that. An agent that then makes its change with commands leaves a run
   that lists the refused changes and is not a success, though the work may be done. For a workflow that edits files,
@@ -214,15 +216,16 @@ you trust "a success", run the tests yourself.
   3.6.0.42's tag one was refused under consent in seven runs (`rc3642` E, SA, SE, SG, SS and plan_5e_4b, and the gate's
   Part 4, `sitting_2026-12-25/A`), and each one whose input the record keeps named nothing running. Since 3.6.0.43 a
   TaskStop that names nothing running is not asked about in print mode (`halo workflows run`), nor outside it where
-  your settings hold no `PermissionRequest` hook for any tool, with consent or without (tested on stand-ins; seen with
-  consent in two real runs on 3.6.0.43's tag, from a terminal, where five such calls ran, and from Studio's Run it,
-  where the Feed's last rows show two; none was listed as refused). One that named a background shell of the session
-  was still refused there, and consent did not lift it: in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a
-  terminal, with consent) two TaskStop calls of the coder, each naming a shell of its own that a time limit had moved
-  to the background, were refused and listed as blocking, and so was one in a real run of 3.6.0.44's code made before
-  this change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent). Since 3.6.0.44 such a TaskStop is
-  not asked about in those same places: it runs and stops the shell (tested on stand-ins; on the tag itself not yet
-  run). One that names a helper of the session is still refused, and consent does not lift it.
+  your settings hold no `PermissionRequest` hook for any tool, with consent or without: where its mode would ask it
+  runs, and `plan` and `dontAsk` refuse it as before (tested on stand-ins; seen with consent in two real runs on
+  3.6.0.43's tag, from a terminal, where five such calls ran, and from Studio's Run it, where the Feed's last rows show
+  two; none was listed as refused). One that named a background shell of the session was still refused there, and
+  consent did not lift it: in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a terminal, with consent) two
+  TaskStop calls of the coder, each naming a shell of its own that a time limit had moved to the background, were
+  refused and listed as blocking, and so was one in a real run of 3.6.0.44's code made before this change
+  (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent). Since 3.6.0.44 such a TaskStop is not asked
+  about in those same places: it runs, and stops the shell if it still runs (tested on stand-ins; on the tag itself not
+  yet run). One that names a helper of the session is still refused, and consent does not lift it.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for. Since 3.6.0.44 that is said only in a run whose task is met
   or that has no check: a run whose task is not met or not known lists every refused call as blocking (tested on
@@ -242,14 +245,19 @@ you trust "a success", run the tests yourself.
   3.6.0.43's tag two refused Globs of such a run read recovered, after a later Glob of the same agent.
 - **A TaskStop that names a helper of its session is still refused where nobody can answer**, running or ended. A run
   whose task was met then reads not a success (exit 3), unless a later TaskStop in that step was carried out (one the
-  tool answered with its own error, as it answers one that names nothing, does not count). One that names a background
-  shell of its session (a command started in the background, or one Halo moved there at its time limit) was refused in
-  the same way until 3.6.0.44: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`), and once in a real run of
-  3.6.0.44's code made before this change (`pre3644c/sitting_2026-12-26/A`), where the agent then ended two processes
-  by their ids with a command that its consent let run. Since 3.6.0.44 it is not asked about there: it runs and stops
-  the shell (tested on stand-ins; on the tag itself not yet run). In the real runs on 3.6.0.42's tag every refused
-  TaskStop whose input the records keep named nothing running. Neither is a TaskStop that names nothing running asked
-  about there: [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
+  tool answered with its own error, as it answers one that names nothing, does not count; one that names a background
+  shell counts since 3.6.0.44, also when that shell had ended and the tool, answering `Background job <id> already
+  ...`, stopped nothing: read in the code, not tested). One that names a background shell of its session (a Bash
+  command started in the background, or one Halo moved there at its time limit) was refused in the same way until
+  3.6.0.44: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`), and once in a real run of 3.6.0.44's code made
+  before this change (`pre3644c/sitting_2026-12-26/A`), where the agent then ended two processes by their ids with a
+  command that its consent let run. Since 3.6.0.44 it is not asked about there: it runs, and stops the shell if it
+  still runs (tested on stand-ins; on the tag itself not yet run). The shell may be one that another agent of the
+  session started, as a helper and a workflow's step agents share their session's shells
+  ([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-a-background-shell-36044)). In the
+  real runs on 3.6.0.42's tag every refused TaskStop whose input the records keep named nothing running. Neither is a
+  TaskStop that names nothing running asked about there:
+  [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that answers
   the check ran to its end in the round that decided the step (an install, say), its yes reads `met`, even if its test
   command was then refused. The refusal is listed as blocking, and the run exits 3. In the other order (the test

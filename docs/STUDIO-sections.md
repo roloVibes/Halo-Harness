@@ -59,11 +59,12 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    moment Session was shown again, under the run's end line: seen in a real run from Studio on 3.6.0.43's tag. The new
    order is tested in headless Chrome on Linux with a stand-in. In three real runs of 3.6.0.44's code before its tag,
    each started by a press of Run it in Studio's page (`sitting_2026-12-26/A` of `pre3644`, `pre3644b` and `pre3644c`:
-   on Windows, on cloud models, driven by a script), the run's helpers started and the run ended while Agents → 4 ·
-   Live showed; back on Session the Feed's last two rows were the run's end line and, under it, the line that names
-   each check's answer an assessment. In the first none of the Feed's last twelve rows was a `SPAWN` row; in the second
-   and in the third one was, the row of the last check's tester, which the page wrote last of all its rows and which
-   stood at its own moment, above the run's end line. On the tag itself it is not yet run.
+   on Windows, on cloud models, driven by a script), the run ended while Agents → 4 · Live showed, and every helper of
+   the run started while it showed but the first (in the third run, the first two), which started before that view was
+   opened; back on Session the Feed's last two rows were the run's end line and, under it, the line that names each
+   check's answer an assessment. In the first none of the Feed's last twelve rows was a `SPAWN` row; in the second and
+   in the third one was, the row of the last check's tester, which the page wrote last of all its rows and which stood
+   at its own moment, above the run's end line. On the tag itself it is not yet run.
  Each line leads with the
    live log's columns (3.1.7.0): the time, the kind (`TOOL`, `TEXT`, `THINK`, `OUT`, `ASK`, `SPAWN`, `STATE`, `YOU`,
    `ERR`) and the agent's tag: its own colour, its name and its state glyph (cyan works, amber waits, green done, red

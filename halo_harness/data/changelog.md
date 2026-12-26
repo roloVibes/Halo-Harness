@@ -421,7 +421,8 @@ it ended (`ended`, as a helper's row does). After going back a run is marked by 
   `failed` for a run that ran to its end, when the pinned stream's line did. Each has a correction line now.
   Correction (2026-12-25, in 3.6.0.44): not these two only. 3.6.0.41 added a correction line under three more released
   notes that did not say what was so on their own release: 3.6.0.35's "protects" for a path rule, 3.6.0.32's "One
-  meaning per number" in a hand-out's result "and in Studio", and 3.6.0.29's "two independent readers".
+  meaning per number" in a hand-out's result "and in Studio", and 3.6.0.29's "two independent readers" (the readers
+  are two calls on the plan's own model, a second assessment, not independent evidence).
 - `docs/STUDIO-workflows.md`, `docs/STUDIO-sections.md` and `docs/STUDIO-groups.md` say how a run's end is
   marked.
 

@@ -245,15 +245,17 @@ registry, and so do the step agents of a workflow run. Where the mode's ask for 
 stops the shell (`Stopped background job <id>.`; one that has ended it answers `Background job <id> already ...` and
 stops nothing). All three must hold: the decision is the mode table's own ask (a deny, ask or allow rule of yours for
 TaskStop decides it as before); nobody could answer it, as in the section above; and the id (`task_id`, else
-`shell_id`) names a job of that registry, running or ended. A helper's task id is decided as before: asked about, so
-refused where nobody can answer. The allow's source is the mode, not consent, and a pack's deny or ask and your
-PreToolUse hook still stand over it.
+`shell_id`) names a job of that registry, running or ended. That job may be one another agent of the session started: a
+helper or a step agent that nobody can answer for stops a shell of the session's own agent, or of another step's agent,
+as it stops one of its own (read in the code; the tests stop a shell the calling agent itself started). A helper's task
+id is decided as before: asked about, so refused where nobody can answer. The allow's source is the mode, not consent,
+and a pack's deny or ask and your PreToolUse hook still stand over it.
 
-Why: the command that the shell runs was itself let run by a rule of yours, the mode or the run's consent, and stopping
-it ends only what that command started. Before, such a call was refused where nobody could answer and listed as
-blocking: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a terminal, with consent), and once in a
-real run of 3.6.0.44's code made before this change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with
-consent), where the agent then ended two processes by their ids with a PowerShell command. Tested on stand-ins
+Why: the command that the shell runs was itself let run, by a rule of yours, your own answer, the mode or the run's
+consent, and stopping it ends only what that command started. Before, such a call was refused where nobody could answer
+and listed as blocking: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a terminal, with consent), and
+once in a real run of 3.6.0.44's code made before this change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it,
+with consent), where the agent then ended two processes by their ids with a PowerShell command. Tested on stand-ins
 (`tests/test_policy_gate.py`: the decision, and a session's loop that stops a real shell;
 `tests/test_crew_flow_run.py`: a run whose command is moved to the background at its time limit and stopped by its
 TaskStop). On the tag itself it is not yet run.

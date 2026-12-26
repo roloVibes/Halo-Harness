@@ -261,16 +261,16 @@ end (3.6.0.33).
 
 An agent whose careful setting asks before commands cannot ask you during a run, so each command it would be asked
 about is refused where nobody can answer: where no `PermissionRequest` hook in your own settings answers it. In a run
-from Studio's Run it such a hook is asked first, and an allow or a deny from it decides the call (read in the code,
-not run); `halo workflows run` refuses the call before any hook. A Bash command that only reads (`git status`, `ls`,
-`cat`) is not asked about: every mode allows it, so it runs without consent, and it can read files outside the run's
-folder. A command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is
-not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag such reads of an agent without
-consent were refused. Your rules still hold for a command that only reads (a deny or ask rule for the command, a Read
-rule for a path Halo can read in it). Nor is a TaskStop that names nothing running (3.6.0.43) or a background shell of
-the session (3.6.0.44) asked about in `halo workflows run`, or in a run from Studio's Run it whose settings hold no
-`PermissionRequest` hook for any tool: it runs without consent. One that names a helper of the session is still asked
-about, so where nobody can answer it is refused, and consent does not lift it
+from Studio's Run it such a hook is asked first, and an allow or a deny from it decides the call (read in the code, not
+run); `halo workflows run` refuses the call before any hook. A Bash command that only reads (`git status`, `ls`, `cat`)
+is not asked about: every mode allows it, so it runs without consent, and it can read files outside the run's folder. A
+command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is not read as
+one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag such reads of an agent without consent were
+refused. Your rules still hold for a command that only reads (a deny or ask rule for the command, a Read rule for a
+path Halo can read in it). Nor is a TaskStop that names nothing running (3.6.0.43) or a background shell of the session
+(3.6.0.44) asked about in `halo workflows run`, or in a run from Studio's Run it whose settings hold no
+`PermissionRequest` hook for any tool: where its mode would ask, it runs without consent. One that names a helper of
+the session is still asked about, so where nobody can answer it is refused, and consent does not lift it
 ([what a run's receipt lists](#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)). For one run you
 can let named agents of the workflow run commands without being asked: `halo workflows run <name> "<request>"
 --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all off). It is off by
