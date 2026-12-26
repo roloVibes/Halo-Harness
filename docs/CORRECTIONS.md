@@ -43,7 +43,11 @@ Part 4). Seven entries are dated 2026-12-26: on the limits page this version's i
 real, one limit of the Feed's assessment line and one of a line the Feed writes with no moment of its own, and the four
 entries for a TaskStop that names a background shell. The sentences that name the runs of `pre3644`, `pre3644b` and
 `pre3644c` were written that day too, and so were the corrections that two readings of this version's pages, a review
-of its sixth change and two checks of the corrections made after them, all made before its tag, asked for. The other
+of its sixth change and two checks of the corrections made after them, all made before its tag, asked for. One more
+correction of that day was asked for by none of them: the limits page said that no sweep ran on an installed 3.6.0.43,
+where one was made on 2026-12-25 (the entry for `docs/KNOWN-LIMITS.md:362-364`, and the evidence of the entry for
+`docs/KNOWN-LIMITS.md:53`). A check of that correction, made the same day before the tag, asked for one more: the page
+quoted the swept model's kept sweep as it stood before that sweep (the entry for `docs/KNOWN-LIMITS.md:399`). The other
 dates in this section are the day its corrections were written; the release's own date is in the heading of its notes
 in [CHANGELOG.md](../CHANGELOG.md).
 
@@ -347,8 +351,10 @@ in [CHANGELOG.md](../CHANGELOG.md).
     `halo_models` gave it for a model swept for real on 3.6.0.40: that sweep's pick, with its source and time);"
   - The evidence: the gate's hand-out sitting on 3.6.0.43's tag: `halo_models`' row for the swept model carried
     `best_window` with the window 81,920, the source "the window sweep" and the sweep's time (2026-12-23 21:11, on an
-    installed 3.6.0.40). The page's own list of real sweeps names 3.6.0.30 and 3.6.0.40: none was made on a later
-    release.
+    installed 3.6.0.40). The page's own list of real sweeps names 3.6.0.30, 3.6.0.40 and one made on an installed
+    3.6.0.43 after that sitting (the entry for `docs/KNOWN-LIMITS.md:362-364`): `halo_models` was not read after that
+    one. Written again 2026-12-26, before the tag: this evidence had said that no real sweep was made on a release
+    later than 3.6.0.40, which the sweep of 2026-12-25 on an installed 3.6.0.43 made untrue.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:56-57`**
   - Was: "the Windows installer's PATH question in a real install (its dry run was run in a scratch home);"
@@ -838,24 +844,44 @@ in [CHANGELOG.md](../CHANGELOG.md).
 - **`docs/KNOWN-LIMITS.md:362-364`**
   - Was: "It was run for real on one card and one host, on 3.6.0.30 and on 3.6.0.40. On 3.6.0.40, after Studio's Use in
     Halo made the sweep's pick the model's window, a later hand-out's first request asked that window."
-  - Now: added after it, nothing removed: "On an installed 3.6.0.42 and 3.6.0.43 no sweep ran, and the same held for
-    that 3.6.0.40 sweep's pick: after Use in Halo, pressed in the page, a hand-out's first request asked its window."
+  - Now: "It was run for real on one card and one host, on 3.6.0.30, on 3.6.0.40 and on an installed 3.6.0.43. On
+    3.6.0.40, after Studio's Use in Halo made the sweep's pick the model's window, a later hand-out's first request
+    asked that window. On an installed 3.6.0.42, where no sweep ran, and on an installed 3.6.0.43, before the sweep
+    made there, the same held for that 3.6.0.40 sweep's pick: after Use in Halo, pressed in the page, a hand-out's
+    first request asked its window. The sweep on an installed 3.6.0.43 (with `--again`, typed by a script, on the model
+    swept on 3.6.0.40; no Use in Halo and no hand-out followed it) measured two windows and picked the smaller, 98,304,
+    where the sweep on 3.6.0.40 had picked 81,920 (at 98,304 it found 307 MiB of the card free, and 234 MiB on
+    3.6.0.40), and it left the model loaded at the window it was loaded at before."
   - The evidence: The sitting on 3.6.0.42's tag (`sitting_2026-12-25/H`) and a real run of the same part on an
     installed 3.6.0.43 at its tag: Use in Halo pressed in the page changed the model's window from 98,304 to the
     sweep's pick, 81,920, and the worker's first request sent 81,920 (Halo's traffic record), as did
-    `halo_job_result`'s window. The pick came from the sweep of 2026-12-23, made on 3.6.0.40; no sweep ran on either
-    tag.
+    `halo_job_result`'s window. The pick came from the sweep of 2026-12-23, made on 3.6.0.40; no sweep ran in either of
+    those two runs. Corrected again 2026-12-26, before the tag, by a record that no reading before the tag had been
+    given: one sweep was made on an installed 3.6.0.43 at its tag on 2026-12-25, after that release's hand-out sitting
+    (`halo local bench --host local --sweep <model> --again --yes`, typed by a script in a rehearsal of the gate's
+    sweep part, exit 0). Its own lines name two windows wholly on the card (98,304 with 307 MiB free, 114,688 with 175
+    MiB free), the pick 98,304 ("the next step left 175 MiB free on the card (under 300)") and `left local as it found
+    it: <model> back at 98,304, as it was`; `ollama ps` listed the model at 98,304 before and after it. The model is
+    the one swept on 2026-12-23 on an installed 3.6.0.40 (the same name and id in `ollama ps`), whose kept sweep named
+    81,920 with 454 MiB free and 98,304 with 234 MiB free. No Use in Halo and no hand-out had followed it when this was
+    written (2026-12-26, before the tag): Halo's own record of changes held no change made after it, and its traffic
+    record held one call on that host after it, a `halo -p` session of that day. The sentence had said that no sweep
+    ran on an installed 3.6.0.43, which held for that release's hand-out sitting and not for the release.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:399`**
   - Was: the section "Local models and the Steward" without this limit.
   - Now: added after this line, nothing removed: "**The fit meter's level is that arithmetic's answer, not a
     measurement**, and it does not read a window sweep. On an installed 3.6.0.43 `halo local models` said `spill` for
-    one Qwen 4 model at 98,304 and at 81,920, where the model's kept sweep says both windows were wholly on the card
-    (234 and 454 MiB free) and Ollama listed it, loaded at 98,304, as `100% GPU`."
+    one Qwen 4 model at 98,304 and at 81,920, where the model's kept sweep then (made on 3.6.0.40) said both windows
+    were wholly on the card (234 and 454 MiB free) and Ollama listed it, loaded at 98,304, as `100% GPU`."
   - The evidence: on an installed 3.6.0.43 at its tag, `halo local models --host local` printed `fit spill` for one
     Qwen 4 model at window 98,304 and, after Studio's Use in Halo, at 81,920; `halo local bench --sweep` printed that
     model's kept sweep ("81,920: on the card, 454 MiB free", "98,304: on the card, 234 MiB free"), and `ollama ps`
-    listed it at 98304 as `100% GPU`. Read in the code: `halo_harness/providers/fit_meter.py` reads no sweep.
+    listed it at 98304 as `100% GPU`. Read in the code: `halo_harness/providers/fit_meter.py` reads no sweep. Written
+    again 2026-12-26, after a check of the correction for `docs/KNOWN-LIMITS.md:362-364` before the tag: the sentence
+    had said that the kept sweep "says" so, and the sweep made on an installed 3.6.0.43 on 2026-12-25 replaced that
+    kept sweep (it holds 98,304 with 307 MiB free and 114,688 with 175 MiB free since). The sentence now says what the
+    kept sweep said then.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:416-420`**
   - Was: "Linux: the real runs were made on one Linux VM, none by a person: the documented one-line installer from

@@ -495,10 +495,14 @@ you trust "a success", run the tests yourself.
   In an earlier real run the job still said "running" at the last look. After a stop, check that `halo ps` shows no
   hand-out worker.
 - **A window sweep can end at the largest window it measured** without finding the model's limit; its pick then says
-  "the largest measured". It was run for real on one card and one host, on 3.6.0.30 and on 3.6.0.40. On 3.6.0.40,
-  after Studio's Use in Halo made the sweep's pick the model's window, a later hand-out's first request asked that
-  window. On an installed 3.6.0.42 and 3.6.0.43 no sweep ran, and the same held for that 3.6.0.40 sweep's pick: after
-  Use in Halo, pressed in the page, a hand-out's first request asked its window.
+  "the largest measured". It was run for real on one card and one host, on 3.6.0.30, on 3.6.0.40 and on an installed
+  3.6.0.43. On 3.6.0.40, after Studio's Use in Halo made the sweep's pick the model's window, a later hand-out's
+  first request asked that window. On an installed 3.6.0.42, where no sweep ran, and on an installed 3.6.0.43,
+  before the sweep made there, the same held for that 3.6.0.40 sweep's pick: after Use in Halo, pressed in the page,
+  a hand-out's first request asked its window. The sweep on an installed 3.6.0.43 (with `--again`, typed by a
+  script, on the model swept on 3.6.0.40; no Use in Halo and no hand-out followed it) measured two windows and
+  picked the smaller, 98,304, where the sweep on 3.6.0.40 had picked 81,920 (at 98,304 it found 307 MiB of the card
+  free, and 234 MiB on 3.6.0.40), and it left the model loaded at the window it was loaded at before.
 - **The Claude Code plugin, after uninstall**: Claude Code keeps a `declinedPlugins` entry and a cache folder of its
   own, and a `studio.json` file can stay behind. What these do to a later install is not known.
 - **The Claude Code plugin's scope**: in the one real run, enabling it printed `scope: project`, yet a second folder
@@ -536,8 +540,8 @@ you trust "a success", run the tests yourself.
   recognised as a twin.
 - **The fit meter's level is that arithmetic's answer, not a measurement**, and it does not read a window sweep. On
   an installed 3.6.0.43 `halo local models` said `spill` for one Qwen 4 model at 98,304 and at 81,920, where the
-  model's kept sweep says both windows were wholly on the card (234 and 454 MiB free) and Ollama listed it, loaded
-  at 98,304, as `100% GPU`.
+  model's kept sweep then (made on 3.6.0.40) said both windows were wholly on the card (234 and 454 MiB free) and
+  Ollama listed it, loaded at 98,304, as `100% GPU`.
 - **The Steward's reply rule**: its words for a cut reply ("the reply had no room") are the same whatever cut it; its
   count "at the window's end" uses the server's own counts, so a reply that Halo's own estimate squeezed is counted
   with the ones that reached their budget.
