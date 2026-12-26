@@ -769,7 +769,7 @@ def _basename_forms(segment: str) -> list:
     The first form is the earlier one: the path's last part as written. 3.6.0.44 adds beside it the same without
     `.exe` (`.cmd`, `.bat`, `.com`), because a program is the same program with that ending, and on Windows each of
     the two with the program's name in lower case, because a file name is the same name there in any case (the
-    arguments stay as written). A real run on 3.6.0.43's tag ran `'C:\...\python.exe' -m unittest` past a deny rule
+    arguments stay as written). A real run on 3.6.0.43's tag ran `'C:\\...\\python.exe' -m unittest` past a deny rule
     on `python`: the candidate was `python.exe -m unittest`, and a prefix rule needs the name followed by a space.
     The earlier form is never replaced: a rule that names the program with its ending (`Bash(python.exe:*)`) or with
     a capital letter (`Bash(Rscript:*)`) meets it as before."""
