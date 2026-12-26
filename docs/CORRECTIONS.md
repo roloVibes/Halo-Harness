@@ -43,9 +43,9 @@ Part 4). Seven entries are dated 2026-12-26: on the limits page this version's i
 real, one limit of the Feed's assessment line and one of a line the Feed writes with no moment of its own, and the four
 entries for a TaskStop that names a background shell. The sentences that name the runs of `pre3644`, `pre3644b` and
 `pre3644c` were written that day too, and so were the corrections that two readings of this version's pages, a review
-of its sixth change and a check of the corrections made after them, all made before its tag, asked for; an entry that
-holds one says so in its evidence. The other dates in this section are the day its corrections were written; the
-release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
+of its sixth change and two checks of the corrections made after them, all made before its tag, asked for. The other
+dates in this section are the day its corrections were written; the release's own date is in the heading of its notes
+in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
@@ -1381,8 +1381,8 @@ the 12 newest; the correction is added under its paragraph.
   - The evidence: The correction lines dated "2026-12-24, in 3.6.0.41" in CHANGELOG.md: under 3.6.0.35's "protects"
     (line 1297 at tag v3.6.0.43), under 3.6.0.32's hand-out result "and in Studio" (line 1559) and under 3.6.0.29's
     "two independent readers" (line 1762), beside the two this line names (1347, 1396); 3.6.0.41's own Docs bullet
-    names all six (CHANGELOG.md:290-294). Written again 2026-12-26, before the tag: the line now says what those
-    readers are.
+    names all six (CHANGELOG.md:290-294). Written again 2026-12-26, after a second reading before the tag: the line now
+    says what those readers are.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`CHANGELOG.md:1605-1606`** (3.6.0.32)
   - Was, and stays: "- A plan, its two reviewers, the workflow made from it and its run, through Studio's own routes on
