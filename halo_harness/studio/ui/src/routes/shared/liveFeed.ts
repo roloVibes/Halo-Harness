@@ -20,6 +20,7 @@ import { fleet, findAgent, keyOf, localId } from "../fleet/store";
 import type { AgentKey, Entry } from "../fleet/types";
 import { lineOf, packOf } from "../packs/events";
 import { ASK_EVENTS, askOfFrame, askOfRow, withAsk, type AskLine, type RowAsk } from "./liveAsk";
+import { placeByTime } from "./livePlace";
 import type { LiveKind, LiveLine } from "./liveTypes";
 import { picOf } from "../session/browserPic";
 
@@ -76,8 +77,7 @@ export function addLine(l: NewLine, at = false, byTime = at): void {
     const line: LiveLine = { t0: at ? l.ts * 1000 : Date.now(), ...l, n: ++seq, ...(after ? { after } : {}) };
     const open = l.kind === "tool" && !l.ended && !at ? { ...s.open, [l.key]: { tool: l.tool || "?", id: l.id || "", t0: line.t0 } } : s.open;
     if (!byTime) return { lines: [...s.lines, line].slice(-MAX_LINES), open };
-    let i = s.lines.length;
-    while (i > 0 && s.lines[i - 1].ts > line.ts) i--;
+    const i = placeByTime(s.lines, line); // 3.6.0.44: lines of one and the same time too (livePlace.ts)
     const lines = [...s.lines.slice(0, i), line, ...s.lines.slice(i)];
     return { lines: lines.slice(-MAX_LINES), open };
   });

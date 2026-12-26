@@ -79,9 +79,10 @@ function onTree(): void {
     } else if (was && squareEnd(r.a)) { // 3.6.0.33 O2: a workflow run's lane ends with the run's end words
       // 3.6.0.40: its STATE line is marked as the run ended (markState), never its row's `failed`; the `failed` the
       // branches below say stays the row's own (any other agent that failed)
-      say({ key: r.key, kind: r.a.square?.life === "failed" ? "error" : "state", text: squareEnd(r.a).slice(0, 300), state: markState(r.a) }, ended, now);
+      // 3.6.0.44: both are the run's end lines (`runEnd`): they stay last among the lines of their time (liveFeed.ts placeByTime)
+      say({ key: r.key, kind: r.a.square?.life === "failed" ? "error" : "state", text: squareEnd(r.a).slice(0, 300), state: markState(r.a), runEnd: true }, ended, now);
       // 3.6.0.44: under it, the receipt's line that names a check's answer an assessment, when one is due
-      if (endAssessment(r.a)) say({ key: r.key, kind: "state", text: endAssessment(r.a), state: markState(r.a) }, ended, now);
+      if (endAssessment(r.a)) say({ key: r.key, kind: "state", text: endAssessment(r.a), state: markState(r.a), runEnd: true }, ended, now);
     } else if (st === "done" && was) {
       const said = live.get().lines.slice(-60).some((l) => l.key === r.key && l.kind === "output");
       if (!said && !talkedBack(r.key)) say({ key: r.key, kind: "output", text: String(r.a.last_text || "done"), state: "done" }, ended, now);

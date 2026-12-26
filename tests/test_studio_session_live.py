@@ -620,7 +620,12 @@ def test_a_run_that_ended_while_another_section_showed_ends_the_feed_with_its_en
     first row and carries the helper's own start time. On 3.6.0.43 every helper that had started away landed as a SPAWN
     row stamped with the moment Session was shown again, AFTER the run's end line: in a real run on that tag the Feed
     ended with eleven spawn rows of one time and the run's end words were out of view; and no surface of a run from
-    Run it said the assessment line."""
+    Run it said the assessment line.
+    Two lines of one and the same time (a clock that ticks coarsely: Windows' under Python 3.12, where this test's
+    first form failed with each SPAWN row under its helper's first line): the first helper's first line carries that
+    helper's own start time to the last digit, and its SPAWN row still stands before it; a helper that was seen
+    running before Session was left ends away at the run's own end time, and its line still stands before the run's
+    end words."""
     r, got = _driver("runaway")
     _ran(ctx, r, got)
     rows, keys = got.get("rows") or [], got.get("keys") or {}
@@ -630,6 +635,11 @@ def test_a_run_that_ended_while_another_section_showed_ends_the_feed_with_its_en
               and rows[-1][:2] == [run, "state"] and rows[-1][3] == got.get("assessment"))
     at = {(r_[0], r_[1]): i for i, r_ in enumerate(rows)}  # the last row of each (key, kind)
     end_i = next((i for i, r_ in enumerate(rows) if r_[0] == run and r_[1] == "state"), -1)
+    seen_i = next((i for i, r_ in enumerate(rows) if r_[0] == keys.get(got.get("seen")) and r_[1] == "output"
+                   and got.get("seen_said") in r_[3]), -1)
+    ctx.check(f"the helper that ended at the run's own end time says its last words BEFORE the run's end words (one "
+              f"time, the run's end lines stay last), got its row {seen_i}, the end line {end_i} in {rows}",
+              0 <= seen_i < end_i)
     times = []
     for name in ("away-coder", "away-reviewer", "away-tester"):
         k = keys.get(name)

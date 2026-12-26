@@ -225,6 +225,7 @@ AWAY_END = "ran to its end · task: met · verified: self-reported · not a succ
 AWAY_SAID = ("the agents of this run ran on 2 models: each check's answer is an assessment by the agent that gave it "
              "(step 1: coder on model-a; step 2: tester on model-b)")
 AWAY_HELPERS = ("away-coder", "away-reviewer", "away-tester")
+AWAY_SEEN, AWAY_SEEN_SAID = "seen-planner", "the plan is written."
 # the Feed's rows, in the order drawn: [key, kind, the time column's words, the row's own words] (Session's Live
 # column alone: the page draws the same lines in a second place too)
 FEED_ROWS = (f"[...({COL}?.querySelectorAll('[data-testid=\"session-live-line\"]') || [])].map((l) => [l.dataset.key, l.dataset.kind, "
@@ -243,7 +244,11 @@ def runaway(c, rig) -> dict:
     helper's key; `starts`, `ended`, `back`: each helper's own start, the run's own end and the moment Session was
     shown again (unix seconds). On 3.6.0.43 each helper landed as a SPAWN row
     stamped with that moment, after the run's end line: a real run's Feed ended with eleven spawn rows and its end
-    words were out of view. The run's node carries the receipt's assessment line too (`square.assessment`)."""
+    words were out of view. The run's node carries the receipt's assessment line too (`square.assessment`).
+    Two lines of ONE time, as a clock that ticks coarsely gives them (Windows' under Python 3.12: on such a machine
+    the first form of this test failed, each SPAWN row under its helper's first line): the first helper's first line
+    carries that helper's own start time, and AWAY_SEEN, a helper that started while Session showed, ends away at
+    the run's own end time."""
     from tests.helpers.studio_live_rig import Live
     lv = Live(rig)
     c.go(rig.url("session"))
@@ -252,17 +257,22 @@ def runaway(c, rig) -> dict:
     lv.spawn("sqaw4y0", "run-away", "run-away", "", "square run-away")
     run = lv.key("run-away")
     c.wait(f"{LINES}.some((l) => l.dataset.key === {json.dumps(run)} && l.dataset.kind === 'spawn')", 15)
+    lv.spawn("hlpsaw4y", AWAY_SEEN, "planner", "model-a", "step 0", parent="run-away")  # seen running before Session is left
+    seen = lv.key(AWAY_SEEN)
+    c.wait(f"{LINES}.some((l) => l.dataset.key === {json.dumps(seen)} && l.dataset.kind === 'spawn')", 15)
     _section(c, "agents")
     starts: dict = {}
     for i, name in enumerate(AWAY_HELPERS):  # each starts and says a line, a second apart: three times to tell apart
         time.sleep(1.1)
         lv.spawn(f"hlp{i}aw4y", name, name.split("-")[1], "model-a", f"step {i + 1}", parent="run-away")
         starts[name] = lv.rows[f"hlp{i}aw4y"]["since"]
-        lv.say(name, f"{name} works on step {i + 1}.")
+        # the first helper's line at its own start time, to the last digit (one tick of a coarse clock)
+        lv.frame(name, "text_chunk", {"text": f"{name} works on step {i + 1}."}, ts=starts[name] if i == 0 else None)
     time.sleep(1.1)
     for name in AWAY_HELPERS:
         lv.state(name, state="done", current="", last_text="done", ended=time.time())
     ended = time.time()
+    lv.state(AWAY_SEEN, state="done", current="", last_text=AWAY_SEEN_SAID, ended=ended)  # at the run's own end time
     lv.state("run-away", state="failed", kind="square", current="", last_text=AWAY_END, ended=ended,
              square={"name": "run-away", "engine": "steps", "end": AWAY_END, "life": "done", "success": False,
                      "assessment": AWAY_SAID})
@@ -275,8 +285,9 @@ def runaway(c, rig) -> dict:
         pass  # the reading says what it showed
     time.sleep(0.6)
     rows = c.js(FEED_ROWS) or []
-    return {"rows": rows[-30:], "keys": {"run": run, **{n: lv.key(n) for n in AWAY_HELPERS}},
-            "starts": starts, "ended": ended, "back": back, "end": AWAY_END, "assessment": AWAY_SAID}
+    return {"rows": rows[-30:], "keys": {"run": run, AWAY_SEEN: seen, **{n: lv.key(n) for n in AWAY_HELPERS}},
+            "starts": starts, "ended": ended, "back": back, "end": AWAY_END, "assessment": AWAY_SAID,
+            "seen": AWAY_SEEN, "seen_said": AWAY_SEEN_SAID}
 
 
 class LiveDriver(Driver):

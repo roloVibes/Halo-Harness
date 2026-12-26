@@ -73,7 +73,11 @@ check could not run)`, so a script of yours that reads the old words in a run's 
   helper landed in the Feed as a `SPAWN` row under the run's end line, stamped with the moment Session was shown
   again: seen in the same real run. Now such a line carries the moment the list gives for it and stands at that moment
   in the column, so each `SPAWN` row stands where its helper started and the run's end words stand under them, at the
-  run's own end. A line that comes later than that end (main's next words, say) still stands below it. Shown with a
+  run's own end. A line that comes later than that end (main's next words, say) still stands below it. Two such lines
+  can carry one and the same time (under Python 3.12 Windows' clock can give two readings taken back to back one
+  number): then a helper's `SPAWN` row still stands above that helper's own lines, and the run's end lines stay last
+  among the lines of that time. Before that rule was added (the two real runs named here were made before it too),
+  this entry's test failed on Windows in CI, each `SPAWN` row one row under its helper's first line. Shown with a
   stand-in in headless Chrome on Linux, and in two real runs of this release's code before its tag, each started by a
   press of Run it in Studio's page (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`): the run's
   helpers started and the run ended while Agents → 4 · Live showed, and back on Session the Feed's last two rows were
