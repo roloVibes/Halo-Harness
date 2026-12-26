@@ -300,12 +300,6 @@ def _ps_program_name_forms(command: str) -> list:
     return out
 
 
-def _ps_program_name_form(command: str) -> str:
-    """The form of _ps_program_name_forms without the program's ending (`python -m x`), '' when there is none."""
-    forms = _ps_program_name_forms(command)
-    return forms[-1] if forms else ""
-
-
 # =============================================================================
 # 2. Path-rule glob translation.
 # =============================================================================
@@ -798,12 +792,6 @@ def _basename_forms(segment: str) -> list:
         if form not in out:
             out.append(form)
     return out
-
-
-def _basename_first(segment: str) -> str:
-    """The first of _basename_forms, '' when there is none."""
-    forms = _basename_forms(segment)
-    return forms[0] if forms else ""
 
 
 def _is_opaque_reexec(command: str) -> bool:
