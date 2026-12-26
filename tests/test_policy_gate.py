@@ -248,7 +248,9 @@ def test_nothing_ever_armed_and_an_unreadable_catalog_changes_nothing(ctx: Ctx):
 # four met runs "not a success" for that alone)
 
 STOPS_NOTHING = "this TaskStop names nothing running, and nobody could be asked: the tool answers it with its own error"
-JOB, HELPER, FOREGROUND = "bash_0123456789", "0123456789ab", "ba9876543210"
+STOPS_A_SHELL = ("this TaskStop names a background shell of this session, and nobody could be asked: it ends what a "
+                 "command the session was let run started")
+JOB, ENDED, HELPER, FOREGROUND = "bash_0123456789", "bash_fedcba9876", "0123456789ab", "ba9876543210"
 
 
 def _no_one_to_ask(**kw):
@@ -261,6 +263,24 @@ def _no_one_to_ask(**kw):
                         permission_prompts=None, job_registry=JobRegistry(parent=None), agent_runtime=AgentRuntime(parent=None))
     for k, v in kw.items():
         setattr(s, k, v)
+    return s
+
+
+def _with_work(tmp: Path, **kw):
+    """`_no_one_to_ask` whose registry holds a running shell (JOB) and one that has ended (ENDED), and whose task map
+    holds a background helper (HELPER) and a foreground one (FOREGROUND)."""
+    import threading
+    import time
+    from halo_harness.agent.jobs import JobRecord
+    s = _no_one_to_ask(**kw)
+    s.job_registry.jobs[JOB] = JobRecord(job_id=JOB, command="sleep 30", description="a shell", cwd=str(tmp),
+                                         started_at=time.time())
+    s.job_registry.jobs[ENDED] = JobRecord(job_id=ENDED, command="echo over", description="an ended shell", cwd=str(tmp),
+                                           started_at=time.time(), status="completed", exit_code=0)
+    s.agent_runtime.tasks[HELPER] = {"child_session_id": "c1", "spec_name": "general-purpose", "cwd": str(tmp),
+                                     "abort_event": threading.Event(), "running_in_process": True}
+    s.agent_runtime.tasks[FOREGROUND] = {"child_session_id": "c2", "spec_name": "general-purpose", "cwd": str(tmp),
+                                         "abort_event": None, "running_in_process": True}
     return s
 
 
@@ -312,18 +332,53 @@ def test_a_taskstop_that_names_nothing_running_is_allowed_where_nobody_could_ans
 
 
 @test
-def test_a_taskstop_that_may_stop_something_or_can_be_answered_is_decided_as_before(ctx: Ctx):
-    """Guards (each passes on 9e494e48 too): in `default` and `acceptEdits`, in print mode and not, `_engine` gives
-    the engine's own decision, unchanged, for a TaskStop naming a job of the session's registry (by task_id, by shell_id,
-    and as the tool reads it: an empty task_id, then the shell_id), a background helper's task id, a foreground
-    helper's task id; and, not in print mode, in an interactive session (the card), a sub-agent with live asks, a
-    session with a PermissionRequest hook (the hook is still asked), a session with a prompt tool. A deny rule
-    TaskStop, an ask rule TaskStop, plan mode and dontAsk decide it as before."""
+def test_a_taskstop_that_names_a_shell_of_the_session_is_allowed_where_nobody_could_answer(ctx: Ctx):
+    """3.6.0.44 (two real runs: on 3.6.0.43's tag a coder's two TaskStop calls, and before 3.6.0.44's tag one more,
+    each naming a background shell Halo had moved a command of that coder to at its time limit, each refused because
+    nobody could be asked). `_engine` with a real PermissionEngine in `default` and `acceptEdits`, in print mode and
+    in a session that is not print mode with nobody to ask (the places of the test above): a TaskStop naming a job of
+    the session's registry -- by task_id, by shell_id, as the tool reads it (an empty task_id, then the shell_id), and
+    one that has ended -- is allowed, plainly, as any allowed call (the tool stops the shell, or answers that it
+    already ended, agent/jobs.py `kill`). Red on 7f5ec81e: print mode's refusal, and elsewhere the mode's ask."""
     import tempfile
-    import threading
-    import time
     from halo_harness.agent import policy_gate as G
-    from halo_harness.agent.jobs import JobRecord
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.tools.task_stop import TaskStopTool
+    tmp = Path(tempfile.mkdtemp(prefix="halo-taskstop-shell-"))
+    hook = _asks_hook(tmp)
+    places = (("print mode", True, {}),
+              ("print mode, with a PermissionRequest hook and a prompt tool (neither asked of a print-mode refusal)",
+               True, {"hook_runner": hook, "permission_prompt_tool": "mcp__x__ask", "permission_prompts": "host"}),
+              ("no one to ask", False, {}),
+              ("no one to ask, the prompt tool set to none", False,
+               {"permission_prompt_tool": "mcp__x__ask", "permission_prompts": "none"}))
+    names = (("a running shell by task_id", {"task_id": JOB}), ("a running shell by shell_id", {"shell_id": JOB}),
+             ("an empty task_id, then the shell's shell_id", {"task_id": "", "shell_id": JOB}),
+             ("a shell that has ended", {"task_id": ENDED}))
+    ctx.check("the gate's own words for it", G.STOPS_A_SHELL == STOPS_A_SHELL and G.STOPS_NOTHING == STOPS_NOTHING)
+    for mode in ("default", "acceptEdits"):
+        for where, pm, kw in places:
+            engine = PermissionEngine(mode=mode, cwd=tmp, print_mode=pm)
+            for what, ti in names:
+                before = engine.decide("TaskStop", dict(ti), tool=TaskStopTool())
+                d = G._engine(_with_work(tmp, **kw), engine, "TaskStop", dict(ti), TaskStopTool())
+                ctx.check(f"{mode}, {where}, {what}: the mode's ask ({before.action}) -> allowed with the plain reason, "
+                          f"got {d.action} {d.reason!r}",
+                          before.mode_ask and before.action != "allow" and d.action == "allow"
+                          and d.reason == STOPS_A_SHELL and d.source == "mode" and not d.mode_ask
+                          and d.matched_rule is None and d.permission_denial is None)
+
+
+@test
+def test_a_taskstop_that_names_a_helper_or_can_be_answered_is_decided_as_before(ctx: Ctx):
+    """Guards (each passes on 9e494e48 and on 7f5ec81e too): in `default` and `acceptEdits`, in print mode and not,
+    `_engine` gives the engine's own decision, unchanged, for a TaskStop naming a background helper's task id or a
+    foreground helper's task id; and, not in print mode, for one that names nothing and for one that names a shell
+    of the session, in an interactive session (the card), a sub-agent with live asks, a session with a
+    PermissionRequest hook (the hook is still asked), a session with a prompt tool. A deny rule TaskStop, an ask rule
+    TaskStop, plan mode and dontAsk decide it as before, whatever it names."""
+    import tempfile
+    from halo_harness.agent import policy_gate as G
     from halo_harness.permissions import PermissionEngine, parse_rule
     from halo_harness.tools.task_stop import TaskStopTool
     tmp = Path(tempfile.mkdtemp(prefix="halo-taskstop-guard-"))
@@ -332,18 +387,8 @@ def test_a_taskstop_that_may_stop_something_or_can_be_answered_is_decided_as_bef
         return (a.action, a.reason, a.source, a.mode_ask, getattr(a.matched_rule, "raw", None)) == \
                (b.action, b.reason, b.source, b.mode_ask, getattr(b.matched_rule, "raw", None))
 
-    def session_with_work():
-        s = _no_one_to_ask()
-        s.job_registry.jobs[JOB] = JobRecord(job_id=JOB, command="sleep 30", description="a shell", cwd=str(tmp),
-                                             started_at=time.time())
-        s.agent_runtime.tasks[HELPER] = {"child_session_id": "c1", "spec_name": "general-purpose", "cwd": str(tmp),
-                                         "abort_event": threading.Event(), "running_in_process": True}
-        s.agent_runtime.tasks[FOREGROUND] = {"child_session_id": "c2", "spec_name": "general-purpose", "cwd": str(tmp),
-                                             "abort_event": None, "running_in_process": True}
-        return s
-    names = (("a job of the registry by task_id", {"task_id": JOB}), ("by shell_id", {"shell_id": JOB}),
-             ("an empty task_id, then the job's shell_id", {"task_id": "", "shell_id": JOB}),
-             ("a background helper's task id", {"task_id": HELPER}), ("a foreground helper's task id", {"task_id": FOREGROUND}))
+    helpers = (("a background helper's task id", {"task_id": HELPER}), ("a foreground helper's task id", {"task_id": FOREGROUND}))
+    anything = ({}, {"task_id": "done"}, {"task_id": JOB}, {"shell_id": JOB}, {"task_id": ENDED})
     answerable = (("an interactive session (its card)", {"interactive": True}),
                   ("a sub-agent with live asks", {"_subagent_live_asks": True}),
                   ("a PermissionRequest hook (it is still asked)", {"hook_runner": _asks_hook(tmp)}),
@@ -353,32 +398,34 @@ def test_a_taskstop_that_may_stop_something_or_can_be_answered_is_decided_as_bef
         for pm in (True, False):
             engine = PermissionEngine(mode=mode, cwd=tmp, print_mode=pm)
             where = f"{mode}, {'print mode' if pm else 'not print mode'}"
-            for what, ti in names:
+            for what, ti in helpers:
                 want = engine.decide("TaskStop", dict(ti), tool=TaskStopTool())
-                got = G._engine(session_with_work(), engine, "TaskStop", dict(ti), TaskStopTool())
+                got = G._engine(_with_work(tmp), engine, "TaskStop", dict(ti), TaskStopTool())
                 ctx.check(f"{where}, {what}: decided as before ({want.action}), got {got.action} {got.reason!r}",
                           same(got, want) and got.action != "allow")
             if not pm:
                 for what, kw in answerable:
-                    want = engine.decide("TaskStop", {}, tool=TaskStopTool())
-                    got = G._engine(_no_one_to_ask(**kw), engine, "TaskStop", {}, TaskStopTool())
-                    ctx.check(f"{where}, {what}: the mode's ask stands, got {got.action} {got.reason!r}",
-                              same(got, want) and got.action == "ask" and got.mode_ask)
+                    for ti in anything:
+                        want = engine.decide("TaskStop", dict(ti), tool=TaskStopTool())
+                        got = G._engine(_with_work(tmp, **kw), engine, "TaskStop", dict(ti), TaskStopTool())
+                        ctx.check(f"{where}, {what}, TaskStop {ti}: the mode's ask stands, got {got.action} {got.reason!r}",
+                                  same(got, want) and got.action == "ask" and got.mode_ask)
             for what, kind in (("a deny rule TaskStop", "deny_rules"), ("an ask rule TaskStop", "ask_rules")):
                 ruled = PermissionEngine(mode=mode, cwd=tmp, print_mode=pm,
                                          **{kind: [parse_rule("TaskStop", source="userSettings", base_dir=tmp)]})
-                for ti in ({}, {"task_id": "done"}):
+                for ti in anything:
                     want = ruled.decide("TaskStop", dict(ti), tool=TaskStopTool())
-                    got = G._engine(_no_one_to_ask(), ruled, "TaskStop", dict(ti), TaskStopTool())
+                    got = G._engine(_with_work(tmp), ruled, "TaskStop", dict(ti), TaskStopTool())
                     ctx.check(f"{where}, {what}, TaskStop {ti}: decided as before ({want.action}), got {got.action}",
                               same(got, want) and got.matched_rule is not None and got.action != "allow")
     for mode in ("plan", "dontAsk"):
         for pm in (True, False):
             engine = PermissionEngine(mode=mode, cwd=tmp, print_mode=pm)
-            want = engine.decide("TaskStop", {}, tool=TaskStopTool())
-            got = G._engine(_no_one_to_ask(), engine, "TaskStop", {}, TaskStopTool())
-            ctx.check(f"{mode}, {'print mode' if pm else 'not print mode'}: its own deny stands, got {got.action} "
-                      f"{got.reason[:60]!r}", same(got, want) and got.action == "deny" and not got.mode_ask)
+            for ti in anything:
+                want = engine.decide("TaskStop", dict(ti), tool=TaskStopTool())
+                got = G._engine(_with_work(tmp), engine, "TaskStop", dict(ti), TaskStopTool())
+                ctx.check(f"{mode}, {'print mode' if pm else 'not print mode'}, TaskStop {ti}: its own deny stands, got "
+                          f"{got.action} {got.reason[:60]!r}", same(got, want) and got.action == "deny" and not got.mode_ask)
 
 
 @test
@@ -406,6 +453,58 @@ def test_in_a_session_with_no_one_to_ask_the_taskstop_gets_the_tools_error_and_a
                           f"{back[-300:]!r} {s.permission_denials}",
                           "Either task_id or shell_id is required" in back and "interactive approval" not in back
                           and not s.permission_denials)
+
+
+@test
+def test_in_a_session_with_no_one_to_ask_a_taskstop_stops_a_shell_of_the_session_and_a_hook_is_still_asked(ctx: Ctx):
+    """3.6.0.44, the loop on the mock upstream: a session that is not print mode and not interactive (as a step agent
+    in Studio), at `default`, whose registry holds a real background shell (`sleep 30`); the model calls TaskStop with
+    that shell's id: (a) no hook -- it runs, the tool answers "Stopped background job ...", the shell's record reads
+    killed, its process ends and no denial is recorded (red on 7f5ec81e: "Permission requires interactive approval,
+    unavailable in this session", the shell still running); (b) with the person's PermissionRequest hook on TaskStop
+    that answers no -- the hook is asked (it fired) and its no refuses the call, the shell still running (a guard)."""
+    import os as _os
+    import time
+    from halo_harness.config.paths import git_bash
+    from tests.helpers.mock_openai import SCENARIOS
+    from tests.helpers.turn_session import Calls
+
+    def ended(proc, within: float = 20.0) -> bool:
+        deadline = time.monotonic() + within
+        while proc.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return proc.poll() is not None
+
+    with fenced_home(install=False) as h:
+        for label, hooked in (("no hook", False), ("a PermissionRequest hook", True)):
+            fired = h.home / f"pr-shell-hook-fired-{int(hooked)}.txt"
+            runner = _asks_hook(h.home, fired) if hooked else None
+            with Upstream(f"pg-taskstop-shell-{int(hooked)}", [text_step("ok")]) as up:
+                s = session_in(h, up, hook_runner=runner)
+                record, err = s.job_registry.start_background("sleep 30", description="a shell of the session", cwd=h.repo,
+                                                              env=dict(_os.environ), shell_path=str(git_bash()))
+                ctx.check(f"{label}: the shell started ({err})", record is not None and record.status == "running")
+                if record is None:
+                    continue
+                try:
+                    SCENARIOS[up.scenario] = Calls([tool_step("TaskStop", {"task_id": record.job_id}), text_step("ok")])
+                    list(s.turn("stop it"))
+                    reqs = up.requests
+                    back = request_text(reqs[1]) if len(reqs) > 1 else ""
+                    if hooked:
+                        ctx.check(f"{label}: the hook was asked and its no refused the call, the shell still running; got "
+                                  f"{back[-300:]!r} {record.status}",
+                                  fired.is_file() and "Permission denied: the person hook answers no" in back
+                                  and "Stopped background job" not in back and record.status == "running"
+                                  and record.proc.poll() is None)
+                    else:
+                        ctx.check(f"{label}: the TaskStop ran and the tool stopped the shell, no denial; got "
+                                  f"{back[-300:]!r} {record.status} {s.permission_denials}",
+                                  f"Stopped background job {record.job_id}." in back and "interactive approval" not in back
+                                  and record.status == "killed" and not s.permission_denials)
+                        ctx.check(f"{label}: the shell's process ended", ended(record.proc))
+                finally:
+                    s.job_registry.kill_all()
 
 
 if __name__ == "__main__":

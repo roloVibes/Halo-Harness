@@ -1307,6 +1307,81 @@ def test_a_taskstop_that_names_nothing_running_is_not_refused_in_a_run(ctx: Ctx)
                       and out.rstrip().splitlines()[-1] == "ran to its end · task: no check · verified: none · a success · exit 0")
 
 
+BEATS = "while true; do echo x >> beat.txt; sleep 0.2; done"
+
+
+def _stopper(seen: list, sizes: list, beat: Path):
+    """The coder's calls: Bash `BEATS` with a 2 s time limit (it never ends: at the limit Halo moves it to the
+    background, and its result names the shell), then TaskStop with the id that result names, then its reply. When the
+    TaskStop's result arrives, `beat`'s size is read twice, a second apart, into `sizes`."""
+    import re
+    import time
+    from tests.helpers.mock_openai import _finish
+    from tests.helpers.session_rig import text_step, tool_step
+
+    def size() -> int:
+        return beat.stat().st_size if beat.is_file() else -1
+
+    def respond(h, body):
+        msgs = (body or {}).get("messages") or []
+        tools = [_said(m) for m in msgs if m.get("role") == "tool"]
+        seen.append(("", "", msgs[-1].get("role") if msgs else "", _said(msgs[-1]) if msgs else ""))
+        if not tools:
+            _finish(h, tool_step(("Bash", {"command": BEATS, "description": "beats", "timeout": 2000}, f"call_q{len(seen)}")))
+        elif len(tools) == 1:
+            named = re.search(r"shell_id (bash_[0-9a-f]+)", tools[0])
+            _finish(h, tool_step(("TaskStop", {"task_id": named.group(1) if named else "no shell named"}, f"call_q{len(seen)}")))
+        else:
+            if not sizes:
+                first = size()
+                time.sleep(1.0)
+                sizes.append((first, size()))
+            _finish(h, text_step("done: I made the change.\nHanded on: what it changed."))
+    return respond
+
+
+@test
+def test_a_taskstop_of_a_shell_of_the_run_is_not_refused_and_stops_it(ctx: Ctx):
+    """3.6.0.44 (two real runs: on 3.6.0.43's tag a coder's two TaskStop calls, and before 3.6.0.44's tag one more,
+    each naming a background shell Halo had moved a command of that coder to at its time limit with the words
+    "TaskStop to stop it", each refused because nobody could be asked; the run of 3.6.0.43's tag listed them as
+    blocking). In `default` and in `acceptEdits`, with `--allow-commands coder` and, without consent, under your own
+    allow rule `Bash` (in your own settings: an allow rule of a folder that is not trusted is dropped): the coder's
+    command never ends, hits its 2 s limit and is moved to the background; its TaskStop
+    with the shell's id runs, the tool stops the shell (the file the command adds to has stopped growing a second
+    later, while the run still runs), no refusal is listed, and the run is a success, exit 0. Red on 7f5ec81e: exit 3,
+    "refused (blocking): round 1, coder, TaskStop: nobody could be asked", the file still growing."""
+    from halo_harness.workflows_cli import cmd_workflows
+    from tests.helpers.crew_rig import CrewRig
+    from tests.helpers.mock_openai import SCENARIOS
+    from tests.test_crew_own_copy import _cli
+    for mode in MODES:
+        for label, argv, allow in ((f"{mode}, --allow-commands coder", ("--allow-commands", "coder"), None),
+                                   (f"{mode}, no consent, your allow rule Bash", (), ["Bash"])):
+            with CrewRig() as rig:
+                mode_home(rig, mode)
+                if allow:
+                    (rig.root / ".claude").mkdir(exist_ok=True)
+                    (rig.root / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": allow}}),
+                                                                        encoding="utf-8")
+                put(rig, "workflow", PLAN_X)
+                seen, sizes = [], []
+                SCENARIOS["crew-try"] = _stopper(seen, sizes, rig.proj / "beat.txt")
+                rc, out, err = _cli(cmd_workflows, ["run", PLAN_X["name"], "Build the plan.", *argv], rig.proj)
+            back = [s[3][:400] for s in seen if s[2] == "tool"]
+            ctx.check(f"{label}: the command was moved to the background at its limit, and the TaskStop stopped that "
+                      f"shell: {back}",
+                      len(back) == 2 and "was moved to the background as shell_id bash_" in back[0]
+                      and "TaskStop to stop it" in back[0] and back[1].startswith("Stopped background job bash_")
+                      and not any("Permission" in b for b in back))
+            ctx.check(f"{label}: the file the command adds to stopped growing with the stop, while the run still ran; "
+                      f"its size then and a second later: {sizes}", len(sizes) == 1 and sizes[0][0] == sizes[0][1])
+            ctx.check(f"{label}: no refused call, a success, exit 0; got {rc}\n{out[:1200]}\n{err[-300:]}",
+                      rc == 0 and "ran to its end · task: no check · verified: none · a success" in out
+                      and "  refused (" not in out and " · refused: " not in out
+                      and out.rstrip().splitlines()[-1] == "ran to its end · task: no check · verified: none · a success · exit 0")
+
+
 # --- 3.6.0.33 P1 (F7): a stop from the keyboard while `halo workflows run` / `try` runs. The person's Ctrl+C is raised
 # inside the run's own call path: the stand-in provider raises SIGINT in this process while it answers a step's model
 # call (signal.raise_signal: what the terminal's key does to the process, Windows and POSIX alike). On 3.6.0.32 it came

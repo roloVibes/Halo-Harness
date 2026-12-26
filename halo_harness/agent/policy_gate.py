@@ -146,13 +146,14 @@ def _engine(session, engine, name, tool_input, tool):
     """The engine's decision; under a workflow run's command consent (3.6.0.32 R, crew/run_consent.py) its mode's ask
     answered by that consent HERE, before a pack's verdict and the person's PreToolUse hook act on it: their deny or ask
     stands over a consented command as over any allowed call. 3.6.0.43: a TaskStop that names nothing running, where
-    nobody could answer its mode's ask, is allowed here (`_stops_nothing`), and the same stands over it."""
+    nobody could answer its mode's ask, is allowed here (`_stops_nothing`), and the same stands over it. 3.6.0.44: so
+    is one that names a background shell of the session (`_stops_a_shell`)."""
     d = engine.decide(name, tool_input, tool=tool)
     if getattr(session, "_run_consent", None) is not None:
         from halo_harness.crew.run_consent import lift
         d = lift(session, name, tool_input, tool, d)
     if name == "TaskStop":
-        d = _stops_nothing(session, tool_input, d)
+        d = _stops_a_shell(session, tool_input, _stops_nothing(session, tool_input, d))
     return d
 
 
@@ -214,6 +215,42 @@ def _names_nothing_running(session, tool_input) -> bool:
     if runtime is not None and job_id in (getattr(runtime, "tasks", None) or {}):
         return False
     return True
+
+
+STOPS_A_SHELL = ("this TaskStop names a background shell of this session, and nobody could be asked: it ends what a "
+                 "command the session was let run started")
+
+
+def _stops_a_shell(session, tool_input, d):
+    """3.6.0.44 (three refused calls in two real runs: on 3.6.0.43's tag a coder's two TaskStop calls, and in a run of
+    this release's code before its tag one more, each naming a background shell that Halo had moved a command of that
+    coder to at its time limit with the words "TaskStop to stop it", each the mode's ask refused because nobody could
+    be asked; after the third the coder listed the machine's Python processes and ended two by their ids). Such a call
+    ends only what a command of this session started, and that command ran because a rule, the mode or the run's
+    consent let it: allowed, the tool stops the shell. `d` unchanged unless all three hold: the decision is the mode's
+    own (no rule of the person's matched it), nobody could answer it, and the id names a job of the session's registry
+    (running or ended; an ended one the tool answers "already ..."). A helper's task id is decided as before. Cannot
+    tell: `d`."""
+    try:
+        if not (getattr(d, "mode_ask", False) and getattr(d, "matched_rule", None) is None):
+            return d
+        if not (_nobody_answers(session, d) and _names_a_shell(session, tool_input)):
+            return d
+    except Exception:
+        log.debug("TaskStop: could not tell whether it names a shell of the session", exc_info=True)
+        return d
+    from halo_harness.permissions import Decision
+    return Decision("allow", STOPS_A_SHELL, source="mode")
+
+
+def _names_a_shell(session, tool_input) -> bool:
+    """The id TaskStop reads (`task_id`, else `shell_id`) names a job of the session's registry: a shell a Bash call of
+    this session started in the background or was moved to (agent/jobs.py; a step's agent shares its run's registry)."""
+    ti = tool_input if isinstance(tool_input, dict) else {}
+    job_id = ti.get("task_id") or ti.get("shell_id")
+    registry = getattr(session, "job_registry", None)
+    return (bool(job_id) and isinstance(job_id, str) and registry is not None
+            and job_id in (getattr(registry, "jobs", None) or {}))
 
 
 def _decide(session, item: dict, name, tool_input, tool):
