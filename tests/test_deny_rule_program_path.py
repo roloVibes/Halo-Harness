@@ -1,6 +1,6 @@
 """tests.test_deny_rule_program_path -- a deny or ask rule on a program's name also fires on that program named by its
 path, with `.exe` after its name, or after PowerShell's call operator (Halo 3.6.0.44; permissions.py
-`_basename_first`, `_ps_program_name_form`).
+`_basename_forms`, `_ps_program_name_forms`).
 
 The fault this pins was seen in a real run on 3.6.0.43's tag (case D of the stable gate): the folder's rules denied
 `python`, `python3` and `py` in Bash and in PowerShell, the agent's `python -m unittest` was refused, and the same
@@ -15,7 +15,10 @@ name followed by a space, and a PowerShell line that began with `&` and a path g
 3. on Windows the name fires in any case (a Windows file name is the same name in any case);
 4. the engine itself refuses the run's own two commands under the run's own rules, in a mode that allows commands;
 5. what such a rule does not see (a variable, another name, a script or a tool that starts the program, another
-   shell's string) is allowed, as the limits page says; what it saw before 3.6.0.44 is still denied.
+   shell's string) is allowed, as the limits page says; what it saw before 3.6.0.44 is still denied;
+6. a rule that names the program with its ending (`Bash(python.exe:*)`) or with a capital letter (`Bash(Rscript:*)`)
+   still fires on that program named by its path, as it did at v3.6.0.43: the new forms stand beside the earlier one
+   (an independent review of this change found the first version had replaced it).
 Run: python -m tests.test_deny_rule_program_path
 """
 
@@ -65,8 +68,10 @@ def test_bash_the_program_by_its_path(ctx: Ctx):
         ctx.check(f"Bash, denied: {cmd}", _bash(cmd) is not None)
     for cmd in ["C:/Users/someone/anaconda3/pythonw.exe x.py", "./python_notes.txt", "ls -la", "echo python"]:
         ctx.check(f"Bash, another program is left alone: {cmd}", _bash(cmd) is None)
-    ctx.check("the name form drops the folder and .exe", P._basename_first("/opt/py/python.exe -m x") == "python -m x")
-    ctx.check("the plain name gives no second form", P._basename_first("python -m x") == "")
+    forms = P._basename_forms("/opt/py/python.exe -m x")
+    ctx.check(f"the name forms: the folder dropped, and that again without .exe, got {forms}",
+              forms[:2] == ["python.exe -m x", "python -m x"])
+    ctx.check("the plain name gives no second form", P._basename_forms("python -m x") == [])
 
 
 @test
@@ -84,9 +89,10 @@ def test_powershell_the_program_by_its_path(ctx: Ctx):
     for cmd in ["& 'C:\\Users\\someone\\anaconda3\\pythonw.exe' x.py",
                 "Get-Command py,python,python3 -ErrorAction SilentlyContinue", "Get-ChildItem"]:
         ctx.check(f"PowerShell, another program is left alone: {cmd}", _ps(cmd) is None)
-    ctx.check("the name form drops the call operator, the quotes, the folder and .exe",
-              P._ps_program_name_form("& 'C:\\Tools\\python.exe' -m x") == "python -m x")
-    ctx.check("the plain name gives no second form", P._ps_program_name_form("python -m x") == "")
+    forms = P._ps_program_name_forms("& 'C:\\Tools\\python.exe' -m x")
+    ctx.check(f"the name forms drop the call operator, the quotes and the folder, then .exe, got {forms}",
+              forms == ["python.exe -m x", "python -m x"])
+    ctx.check("the plain name gives no second form", P._ps_program_name_forms("python -m x") == [])
 
 
 @test
@@ -151,6 +157,43 @@ def test_what_a_rule_on_a_name_does_not_see_is_what_the_limits_page_says(ctx: Ct
               "work.**" in work
               and "It does not fire where the name is not in the command as Halo reads it" in work
               and work.find("A deny or ask rule on a program's name refuses") < work.find("**Of what consent never lifts"))
+
+
+@test
+def test_a_rule_written_with_the_ending_or_a_capital_still_fires(ctx: Ctx):
+    """The new name forms are added beside the earlier one, never in its place. Each Bash line below was denied at
+    v3.6.0.43; the first version of this change lost them (the form with the ending, and on Windows the form as
+    written, were replaced), which an independent review found before the release."""
+    def bash(rule: str, command: str):
+        return P.bash_deny_or_ask_matches(command, [P.parse_rule(rule, source="user")])
+
+    def ps(rule: str, command: str):
+        return P.powershell_deny_or_ask_matches(command, [P.parse_rule(rule, source="user")])
+    held = [("Bash(python.exe:*)", "C:/x/python.exe -m x"),
+            ("Bash(python.exe:*)", "python.exe -m x"),
+            ("Bash(python.exe -m:*)", "C:/x/python.exe -m x"),
+            ("Bash(python.exe)", "C:/x/python.exe"),
+            ("Bash(npm.cmd:*)", "C:/n/npm.cmd install"),
+            ("Bash(git.exe push:*)", "'C:/Program Files/Git/cmd/git.exe' push"),
+            ("Bash(python.exe:*)", "sudo /usr/bin/python.exe -m x"),
+            ("Bash(Rscript:*)", "/usr/bin/Rscript x.R"),
+            ("Bash(Rscript:*)", "env /usr/bin/Rscript x.R"),
+            ("Bash(Rscript:*)", "sudo /usr/bin/Rscript x.R"),
+            ("Bash(MSBuild:*)", "C:/x/MSBuild /t:x"),
+            ("Bash(MSBuild:*)", "/opt/x/MSBuild /t:x"),
+            ("Bash(MSBuild:*)", "MSBuild /t:x")]
+    for rule, cmd in held:
+        ctx.check(f"{rule} still fires on: {cmd}", bash(rule, cmd) is not None)
+    # the same for PowerShell, where a path after the call operator got no name form at all before 3.6.0.44
+    for rule, cmd in [("PowerShell(python.exe:*)", "& 'C:\\Tools\\python.exe' -m unittest"),
+                      ("PowerShell(python.exe:*)", "C:\\Tools\\python.exe -m unittest"),
+                      ("PowerShell(npm.cmd:*)", "& \"C:\\Program Files\\nodejs\\npm.cmd\" install")]:
+        ctx.check(f"{rule} fires on: {cmd}", ps(rule, cmd) is not None)
+    # and nothing fires that names another program
+    for rule, cmd in [("Bash(python.exe:*)", "C:/x/pythonw.exe -m x"), ("Bash(Rscript:*)", "/usr/bin/Rscript2 x.R"),
+                      ("Bash(python.exe:*)", "echo python.exe"), ("PowerShell(python.exe:*)", "& 'C:\\T\\pythonw.exe' x")]:
+        target = ps if rule.startswith("PowerShell") else bash
+        ctx.check(f"{rule} leaves alone: {cmd}", target(rule, cmd) is None)
 
 
 if __name__ == "__main__":

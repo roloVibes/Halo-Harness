@@ -267,8 +267,7 @@ def powershell_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"
     candidates = ps_candidates(command)
     for cand in candidates:
         forms = [cand, canonicalize_powershell(cand)]
-        named = _ps_program_name_form(cand)  # 3.6.0.44: the program named by its path is the same program
-        if named:
+        for named in _ps_program_name_forms(cand):  # 3.6.0.44: the program named by its path is the same program
             forms += [named, canonicalize_powershell(named)]
         for rule in rules:
             if rule.kind not in ("exact", "prefix", "glob"):
@@ -281,22 +280,30 @@ def powershell_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"
 _PS_FIRST_WORD_RE = re.compile(r'^("[^"]*"|\'[^\']*\'|\S+)(.*)$', re.DOTALL)
 
 
-def _ps_program_name_form(command: str) -> str:
+def _ps_program_name_forms(command: str) -> list:
     """3.6.0.44: the command with its first word reduced to the program's own name: no call operator before it, no
-    quotes, no folder, no `.exe`/`.cmd`/`.bat`/`.com` (`& 'C:\\Tools\\python.exe' -m x` -> `python -m x`), so a deny
-    or ask rule on a program's name also fires on that program named by its path. A real run on 3.6.0.43's tag ran
-    `& '<home>\\anaconda3\\python.exe' -m unittest` past a deny rule on `python`. '' when nothing changes. It only
-    ever adds a candidate."""
+    quotes, no folder (`& 'C:\\Tools\\python.exe' -m x` -> `python.exe -m x`), and that form again without
+    `.exe`/`.cmd`/`.bat`/`.com` (`python -m x`), so a deny or ask rule on a program's name, written with the ending or
+    without it, also fires on that program named by its path. A real run on 3.6.0.43's tag ran
+    `& '<home>\\anaconda3\\python.exe' -m unittest` past a deny rule on `python`. [] when nothing changes. These only
+    ever add candidates."""
     seg = command.strip().lstrip("&.{(").strip()
     m = _PS_FIRST_WORD_RE.match(seg)
     if not m:
-        return ""
+        return []
     first, rest = m.group(1), m.group(2)
     name = first.strip("\"'").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
-    name = _EXE_EXT_RE.sub("", name)
-    if not name or name == first:
-        return ""
-    return name + rest
+    out: list = []
+    for n in (name, _EXE_EXT_RE.sub("", name)):
+        if n and n != first and n + rest not in out:
+            out.append(n + rest)
+    return out
+
+
+def _ps_program_name_form(command: str) -> str:
+    """The form of _ps_program_name_forms without the program's ending (`python -m x`), '' when there is none."""
+    forms = _ps_program_name_forms(command)
+    return forms[-1] if forms else ""
 
 
 # =============================================================================
@@ -759,28 +766,44 @@ def _extract_group_bodies(command: str) -> list:
     return _scan.span_bodies(command)[1]
 
 
-def _basename_first(segment: str) -> str:
-    """finding 2: `> "/bin/rm -rf /"` style candidate with the command's
+def _basename_forms(segment: str) -> list:
+    """finding 2: `> "/bin/rm -rf /"` style candidates with the command's
     PATH reduced to its basename, so a deny rule `Bash(rm:*)` also fires
     on `/bin/rm`, `./scripts/rm`, `/usr/bin/env rm`... The full-path
-    segment remains a candidate too; this only ever adds another one."""
+    segment remains a candidate too; these only ever add candidates.
+
+    The first form is the earlier one: the path's last part as written. 3.6.0.44 adds beside it the same without
+    `.exe` (`.cmd`, `.bat`, `.com`), because a program is the same program with that ending, and on Windows each of
+    the two with the program's name in lower case, because a file name is the same name there in any case (the
+    arguments stay as written). A real run on 3.6.0.43's tag ran `'C:\...\python.exe' -m unittest` past a deny rule
+    on `python`: the candidate was `python.exe -m unittest`, and a prefix rule needs the name followed by a space.
+    The earlier form is never replaced: a rule that names the program with its ending (`Bash(python.exe:*)`) or with
+    a capital letter (`Bash(Rscript:*)`) meets it as before."""
     try:
         tokens = _tokenize_loose(segment.strip())
     except Exception:
-        return ""
+        return []
     if not tokens:
-        return ""
+        return []
     first = tokens[0].replace("\\", "/").rstrip("/")
     base = first.rsplit("/", 1)[-1] if "/" in first else tokens[0]
-    # 3.6.0.44: a program is the same program with `.exe` (`.cmd`, `.bat`, `.com`) after its name, and on Windows in
-    # any case. A real run on 3.6.0.43's tag ran `'C:\...\python.exe' -m unittest` past a deny rule on `python`: the
-    # candidate was `python.exe -m unittest`, and a prefix rule needs the name followed by a space.
-    base = _EXE_EXT_RE.sub("", base)
+    names = [base, _EXE_EXT_RE.sub("", base)]
     if os.name == "nt":
-        base = base.lower()
-    if not base or base == tokens[0]:
-        return ""
-    return " ".join([base] + tokens[1:])
+        names += [n.lower() for n in list(names)]
+    out: list = []
+    for name in names:
+        if not name or name == tokens[0]:
+            continue
+        form = " ".join([name] + tokens[1:])
+        if form not in out:
+            out.append(form)
+    return out
+
+
+def _basename_first(segment: str) -> str:
+    """The first of _basename_forms, '' when there is none."""
+    forms = _basename_forms(segment)
+    return forms[0] if forms else ""
 
 
 def _is_opaque_reexec(command: str) -> bool:
@@ -1022,8 +1045,7 @@ def bash_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"]:
     for seg in split_bash_segments(command, opener_scan=True):
         candidates.append(_collapse_ws(seg))
         candidates.append(strip_wrappers_and_env_for_deny(seg))
-        b = _basename_first(seg)
-        if b:
+        for b in _basename_forms(seg):
             candidates.append(_collapse_ws(b))
         candidates.extend(_extra_deny_candidates(seg))
         subs, groups = _scan.span_bodies(seg)
@@ -1033,8 +1055,7 @@ def bash_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"]:
         stripped = strip_wrappers_and_env_for_deny(body)
         if stripped and stripped != body:
             candidates.append(_collapse_ws(stripped))
-        b = _basename_first(body)
-        if b:
+        for b in _basename_forms(body):
             candidates.append(_collapse_ws(b))
         # finding 2 (follow-up): a body is a whole mini-command --
         # `$(true; rm x)`'s body "true; rm x" needs its own segment split
@@ -1062,8 +1083,7 @@ def _extra_deny_candidates(seg: str, _depth: int = 0) -> list:
     (`flock f -c 'rm x'`, `find . -exec rm {} ;`). Only ever adds."""
     stripped = strip_wrappers_and_env_for_deny(seg)
     forms = [_collapse_ws(seg), _collapse_ws(stripped)]
-    base = _basename_first(stripped)
-    if base:
+    for base in _basename_forms(stripped):
         forms.append(_collapse_ws(base))
     for form in list(forms):
         no_opts = _ps.strip_tool_global_options(form)
