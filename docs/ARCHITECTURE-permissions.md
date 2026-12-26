@@ -247,9 +247,9 @@ stops nothing). All three must hold: the decision is the mode table's own ask (a
 TaskStop decides it as before); nobody could answer it, as in the section above; and the id (`task_id`, else
 `shell_id`) names a job of that registry, running or ended. That job may be one another agent of the session started: a
 helper or a step agent that nobody can answer for stops a shell of the session's own agent, or of another step's agent,
-as it stops one of its own (read in the code; the tests stop a shell the calling agent itself started). A helper's task
-id is decided as before: asked about, so refused where nobody can answer. The allow's source is the mode, not consent,
-and a pack's deny or ask and your PreToolUse hook still stand over it.
+as it stops one of its own (read in the code; the tests stop a shell of the calling agent's own session, none that
+another agent started). A helper's task id is decided as before: asked about, so refused where nobody can answer. The
+allow's source is the mode, not consent, and a pack's deny or ask and your PreToolUse hook still stand over it.
 
 Why: the command that the shell runs was itself let run, by a rule of yours, your own answer, the mode or the run's
 consent, and stopping it ends only what that command started. Before, such a call was refused where nobody could answer

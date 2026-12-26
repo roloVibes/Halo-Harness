@@ -42,10 +42,10 @@ the entries call real runs on 3.6.0.43's tag (its Part 4 was made three times), 
 Part 4). Seven entries are dated 2026-12-26: on the limits page this version's item in the list of what is not run for
 real, one limit of the Feed's assessment line and one of a line the Feed writes with no moment of its own, and the four
 entries for a TaskStop that names a background shell. The sentences that name the runs of `pre3644`, `pre3644b` and
-`pre3644c` were written that day too, and so were the corrections that two readings of this version's pages and a
-review of its sixth change, all made before its tag, asked for; an entry that holds one says so in its evidence. The
-other dates in this section are the day its corrections were written; the release's own date is in the heading of its
-notes in [CHANGELOG.md](../CHANGELOG.md).
+`pre3644c` were written that day too, and so were the corrections that two readings of this version's pages, a review
+of its sixth change and a check of the corrections made after them, all made before its tag, asked for; an entry that
+holds one says so in its evidence. The other dates in this section are the day its corrections were written; the
+release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
@@ -120,24 +120,26 @@ notes in [CHANGELOG.md](../CHANGELOG.md).
     allow rule of yours for TaskStop decides it as before); nobody could answer it, as in the section above; and the id
     (`task_id`, else `shell_id`) names a job of that registry, running or ended. That job may be one another agent of
     the session started: a helper or a step agent that nobody can answer for stops a shell of the session's own agent,
-    or of another step's agent, as it stops one of its own (read in the code; the tests stop a shell the calling agent
-    itself started). A helper's task id is decided as before: asked about, so refused where nobody can answer. The
-    allow's source is the mode, not consent, and a pack's deny or ask and your PreToolUse hook still stand over it.
-    Why: the command that the shell runs was itself let run, by a rule of yours, your own answer, the mode or the run's
-    consent, and stopping it ends only what that command started. Before, such a call was refused where nobody could
-    answer and listed as blocking: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a terminal, with
-    consent), and once in a real run of 3.6.0.44's code made before this change (`pre3644c/sitting_2026-12-26/A`, from
-    Studio's Run it, with consent), where the agent then ended two processes by their ids with a PowerShell command.
-    Tested on stand-ins (`tests/test_policy_gate.py`: the decision, and a session's loop that stops a real shell;
-    `tests/test_crew_flow_run.py`: a run whose command is moved to the background at its time limit and stopped by its
-    TaskStop). On the tag itself it is not yet run."
+    or of another step's agent, as it stops one of its own (read in the code; the tests stop a shell of the calling
+    agent's own session, none that another agent started). A helper's task id is decided as before: asked about, so
+    refused where nobody can answer. The allow's source is the mode, not consent, and a pack's deny or ask and your
+    PreToolUse hook still stand over it. Why: the command that the shell runs was itself let run, by a rule of yours,
+    your own answer, the mode or the run's consent, and stopping it ends only what that command started. Before, such a
+    call was refused where nobody could answer and listed as blocking: twice in a real run on 3.6.0.43's tag
+    (`rc3643/plan_5e_4b`, from a terminal, with consent), and once in a real run of 3.6.0.44's code made before this
+    change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent), where the agent then ended two
+    processes by their ids with a PowerShell command. Tested on stand-ins (`tests/test_policy_gate.py`: the decision,
+    and a session's loop that stops a real shell; `tests/test_crew_flow_run.py`: a run whose command is moved to the
+    background at its time limit and stopped by its TaskStop). On the tag itself it is not yet run."
   - The evidence: as for `docs/ARCHITECTURE-permissions.md:223-224`. Read in the code: `halo_harness/agent/jobs.py` (a
     job is started by `start_background` or taken over by `adopt_from_timeout`; `kill` answers `Stopped background job
     <id>.`, and `Background job <id> already <status>.` for one that has ended), `halo_harness/tools/bash.py` (the
     notes that end `TaskStop to stop it`) and `halo_harness/agent/subagent.py` (a helper is given its parent's
     registry). Written again 2026-12-26, after a review of this change before the tag: the section now says in so many
     words that the id may name a shell another agent of the session started, and its reason names your own answer among
-    what let the shell's command run.
+    what let the shell's command run. What the tests stop was written in that pass too and corrected the same day,
+    after a check of it: `tests/test_policy_gate.py` starts its shell from the test's own code, in the session's
+    registry, and in `tests/test_crew_flow_run.py` the coder stops the shell of its own command.
   - Corrected 2026-12-26, in 3.6.0.44.
 - **`docs/ARCHITECTURE-runtime.md:151-154`**
   - Was: "A TaskStop that names nothing running is not refused there: where nobody could answer its mode's ask, it is
@@ -562,8 +564,8 @@ notes in [CHANGELOG.md](../CHANGELOG.md).
     `_nobody_answers`). The sentence also says what 3.6.0.44 changes for a TaskStop that names a background shell (the
     entry for `docs/ARCHITECTURE-permissions.md:223-224`). Corrected again 2026-12-26, after a second reading before
     the tag: the sentence now names the mode's part (`plan` and `dontAsk` refuse a TaskStop; `default` and
-    `acceptEdits` would ask: `halo_harness/permissions.py`, the mode table's row `other`), and that a shell is stopped
-    if it still runs.)
+    `acceptEdits` would ask: `halo_harness/permissions.py`, the mode table's row `other`), and it says that a shell is
+    stopped if it still runs.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:149-150`**
   - Was: "**"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as
@@ -624,13 +626,14 @@ notes in [CHANGELOG.md](../CHANGELOG.md).
     real runs on 3.6.0.42's tag every refused TaskStop whose input the records keep named nothing running. Neither is a
     TaskStop that names nothing running asked about there:
     [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043)."
-  - The evidence: as for `docs/ARCHITECTURE-permissions.md:223-224`. Written again 2026-12-26, after a review of this
-    change before the tag: the bullet now says that a later TaskStop that names a background shell counts as carried
-    out also when that shell had ended (read in the code: `halo_harness/agent/jobs.py`, `kill`, answers `Background job
-    <id> already <status>.` without an error, and `halo_harness/crew/run_truth.py` leaves out only a TaskStop the tool
-    answered with an error; no test holds it), that the shell may be one another agent of the session started, that it
-    is stopped if it still runs, and that a background shell is a Bash command's (`halo_harness/tools/powershell.py`
-    ends its own command at its time limit).
+  - The evidence: as for `docs/ARCHITECTURE-permissions.md:223-224`. Written again 2026-12-26, after a second reading
+    and a review of this change before the tag. For the review the bullet now says that a later TaskStop that names a
+    background shell counts as carried out also when that shell had ended (read in the code:
+    `halo_harness/agent/jobs.py`, `kill`, answers `Background job <id> already <status>.` without an error, and
+    `halo_harness/crew/run_truth.py` leaves out only a TaskStop the tool answered with an error; no test holds it), and
+    that the shell may be one another agent of the session started. For the reading it now says that the shell is
+    stopped if it still runs, and that a background shell is a Bash command's (`halo_harness/tools/powershell.py` ends
+    its own command at its time limit).
   - Corrected 2026-12-26, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:163-167`**
   - Was: "In the other order (the test command refused first, another command of that agent run afterwards) the refusal

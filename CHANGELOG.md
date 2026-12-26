@@ -117,11 +117,12 @@ check could not run)`, so a script of yours that reads the old words in a run's 
   their ids with a command. Now such a TaskStop runs, and stops the shell if it still runs, in the places where one
   that names nothing running is not asked about (3.6.0.43): the decision is the mode's own ask, nobody could answer
   it, and the id names a background shell of the session, running or ended (a helper and a workflow's step agents
-  share their session's shells, so it may be one that another agent of the session started: read in the code, the
-  tests stop the agent's own). A rule of yours for TaskStop, a `PermissionRequest` hook outside print mode, a pack's
-  policy, `plan` and `dontAsk` decide as before, and a TaskStop that names a helper is still asked about. Shown with
-  stand-ins only (tests: the decision, a session's loop that stops a real shell, and a run whose command is moved to
-  the background at its time limit and stopped by its TaskStop), not in a real run.
+  share their session's shells, so it may be one that another agent of the session started: read in the code; the
+  tests stop a shell of the calling agent's own session, none that another agent started). A rule of yours for
+  TaskStop, a `PermissionRequest` hook outside print mode, a pack's policy, `plan` and `dontAsk` decide as before, and
+  a TaskStop that names a helper is still asked about. Shown with stand-ins only (tests: the decision, a session's
+  loop that stops a real shell, and a run whose command is moved to the background at its time limit and stopped by
+  its TaskStop), not in a real run.
 
 ### Docs
 
