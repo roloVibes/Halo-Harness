@@ -75,6 +75,16 @@ for this release:
   models left out but an agent's `needs` not yet passed on, `pre3642nd/B` with both; see 3.6.0.42 in
   [CHANGELOG.md](../CHANGELOG.md)); a `measured` pick that leaves a free OpenRouter model out, and an agent's
   `needs` when main names it in an Agent call (both tested on stand-ins);
+- of 3.6.0.44's changes: each of the five on this release's tag (before the tag, real runs of its code, kept as
+  `pre3644` and `pre3644b`, on Windows, on cloud models, driven by a script, showed a deny rule on a program's name
+  refusing that program named by its full path in both shells, in `pre3644/D`; a run's end words without a count, and
+  no refused call called recovered, in two runs whose checks could not run, `pre3644/A` from a terminal and
+  `pre3644/SB` from Studio; and the receipt's assessment line in the session's record of the run, and under the run's
+  end line as the Feed's last two rows, in five runs from Studio, three started through the route Run it calls and two
+  by a press of Run it in Studio's page, where the run's helpers started and the run ended while Agents → 4 · Live
+  showed; see 3.6.0.44 in [CHANGELOG.md](../CHANGELOG.md)); Run it's notification at the run's end in a real run
+  (tested on stand-ins); the assessment line in the head of the Feed of Agents → 4 · Live on this release's tag (not
+  tested; seen in one real run before the tag, `pre3644b/sitting_2026-12-26/A`);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -144,23 +154,31 @@ Before you trust "a success", run the tests yourself.
   write a file with a command), and it can reach outside the folder it runs in. A path rule holds for a command only
   where Halo can read the path in it: not inside `python -c "..."`. Allow commands only for a run you would let run
   them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
-- **A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the work.**
-  Since 3.6.0.44 a rule such as `Bash(python:*)` or `PowerShell(python:*)` also fires on that program with `.exe`,
-  `.cmd`, `.bat` or `.com` after its name (`python.exe -m unittest`, `C:/Tools/python.exe -m unittest`), in PowerShell
-  on the program named by its path, after the call operator too (`& 'C:\Tools\python.exe' -m unittest`), and in Bash
-  on Windows in any case. As before it fires in Bash on a path without such an ending (`/usr/bin/python3`), in
-  PowerShell in any case, and through a wrapper (`env`, `timeout`, `xargs`), a `bash -c` or `eval` string, a
-  PowerShell script block, `Start-Process` with the bare name, and from PowerShell through `cmd /c` and `powershell
-  -Command`. It does not fire where the name is not in the command as Halo reads it: a variable or a
-  command substitution that holds the program (`$PY -m unittest`, `& $p`), another name of it (`python3.11`,
-  `pythonw`, a copy or a link), a script or a tool that starts it (`./run_tests.sh`, `pytest`, `uv run python`, `make
-  test`), from Bash another shell's string (`cmd /c python ...`, `powershell -Command "python ..."`), and from
-  PowerShell `bash -c` or `wsl`. So a command that runs, with consent or in a mode that lets commands run, can still
-  do what the refused command was for, by another route. A real run on 3.6.0.43's tag (on Windows, on one cloud
-  model) shows the gap that 3.6.0.44 closes: with deny rules on `python`, `python3` and `py` for both shells and
-  consent for commands, the tester's `python -m unittest` was refused in Bash and in PowerShell and listed, and the
-  same tests then ran in PowerShell as `& '<the full path>\python.exe' -m unittest`; Bash ran `python.exe` by its full
-  path too. The new matching is tested on stand-ins, not yet in a real run.
+- **A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the work.** Since
+  3.6.0.44 a rule such as `Bash(python:*)` or `PowerShell(python:*)` also fires on that program with `.exe`, `.cmd`,
+  `.bat` or `.com` after its name (`python.exe -m unittest`, `C:/Tools/python.exe -m unittest`), in PowerShell on the
+  program named by its path, after the call operator too (`& 'C:\Tools\python.exe' -m unittest`), and in Bash on
+  Windows, for a rule written in lower case, on the name in any case (`PYTHON.exe -m unittest`). A rule that names the
+  program with its ending (`Bash(python.exe:*)`) fires on it named by its path as well. As before it fires in Bash on a
+  path without such an ending (`/usr/bin/python3`), in PowerShell in any case, and through a wrapper (`env`, `timeout`,
+  `xargs`), a `bash -c` or `eval` string, a PowerShell script block, `Start-Process` with the bare name, and from
+  PowerShell through `cmd /c` and `powershell -Command`. It does not fire where the name is not in the command as Halo
+  reads it: a variable or a command substitution that holds the program (`$PY -m unittest`, `& $p`), another name of it
+  (`python3.11`, `pythonw`, a copy or a link), a script or a tool that starts it (`./run_tests.sh`, `pytest`, `uv run
+  python`, `conda run python`, `make test`), from Bash another shell's string (`cmd /c python ...`, `powershell
+  -Command "python ..."`), and from PowerShell `bash -c` or `wsl`. So a command that runs, with consent or in a mode
+  that lets commands run, can still do what the refused command was for, by another route. A real run on 3.6.0.43's tag
+  (on Windows, on one cloud model) shows the gap that 3.6.0.44 closes: with deny rules on `python`, `python3` and `py`
+  for both shells and consent for commands, the tester's `python -m unittest` was refused in Bash and in PowerShell and
+  listed, and the same tests then ran in PowerShell as `& '<the full path>\python.exe' -m unittest`; Bash ran
+  `python.exe` by its full path too. The new matching is tested on stand-ins. In two real runs of 3.6.0.44's code
+  before its tag, with the same rules and consent (`pre3644/D` and `pre3644b/D`: on Windows, on one cloud model, from a
+  terminal), each command of the tester that started `python`, `python3` or `py` by name was refused and listed (eight
+  in the first, five in the second). In the first the program named by its full path was refused as well, twice in Bash
+  and once after `&` in PowerShell, and the tests then ran as `conda run -n base python -m unittest`; that run read
+  `task: met · verified: self-reported · not a success` (exit 3). In the second the full path was not tried, the tests
+  ran as `pytest` and `uv run pytest`, and the run read a success (exit 0). Each of those routes is a tool that starts
+  the program. On the tag itself it is not yet run.
 - **Of what consent never lifts, five cases were seen in real runs** on 3.6.0.39 and again on 3.6.0.40 (on Windows, on
   one cloud model), each case in its own run, each refused call listed in the run's receipt: an Edit in a home at
   `default` (seen first on 3.6.0.32); a command a deny rule matches; a command that writes where an ask rule for
@@ -190,15 +208,17 @@ Before you trust "a success", run the tests yourself.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for. Since 3.6.0.44 that is said only in a run whose task is met
   or that has no check: a run whose task is not met or not known lists every refused call as blocking (tested on
-  stand-ins, not yet in a real run). So in a run whose task is met, a refused command that the rule of kinds calls
-  recovered does not keep the run from being a success: a real run on 3.6.0.43's tag was a success (exit 0) with 8
-  refused commands, all listed as recovered.
+  stand-ins; in two real runs of 3.6.0.44's code before its tag, without consent, 42 of 42 and 39 of 39 refused calls
+  were listed as blocking, `pre3644/A` from a terminal and `pre3644/SB` from Studio; on the tag itself not yet run). So
+  in a run whose task is met, a refused command that the rule of kinds calls recovered does not keep the run from being
+  a success: a real run on 3.6.0.43's tag was a success (exit 0) with 8 refused commands, all listed as recovered.
 - **A refused Read, Glob or Grep stays blocking unless a later call of the same tool ran to its end in its step.**
   Reading the same file with a command does not count, and neither does another of the three, so a run whose task was
   met can read not a success (exit 3) after a read outside its folder: seen on 3.6.0.42's tag, for one refused Grep
   (`rc3642/B_attempt2`). In a run whose task is not met or not known it is listed as blocking whatever ran later
-  (3.6.0.44, tested on stand-ins): on 3.6.0.43's tag two refused Globs of such a run read recovered, after a later
-  Glob of the same agent.
+  (3.6.0.44, tested on stand-ins; in two real runs of 3.6.0.44's code before its tag whose checks could not run, a
+  refused Glob and two refused Reads were among the calls listed as blocking, `pre3644/A` and `pre3644/SB`): on
+  3.6.0.43's tag two refused Globs of such a run read recovered, after a later Glob of the same agent.
 - **A TaskStop that names a shell or helper of its session is still refused where nobody can answer** (3.6.0.43),
   the agent's own shell included, running or ended. A run whose task was met then reads not a success (exit 3),
   unless a later TaskStop in that step was carried out (one the tool answered with its own error, as it answers one
@@ -314,6 +334,14 @@ Before you trust "a success", run the tests yourself.
   arrives while the page is open. Keep the page open through a run, or read the run's receipt.
 - **In a run without consent the Feed shows `waits on you` for a moment at each refused command.** Nobody can answer
   it on the page; the command is refused.
+- **The line that names each check's answer an assessment is cut in the Feed, and on Auto a click on the run's member
+  does not bring it up** (3.6.0.44). The Feed shortens that row to 260 characters unless **Full output** is on; in the
+  two real runs of 3.6.0.44's code before its tag that were started by a press of Run it
+  (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`) it was drawn cut at 260 characters in both (the
+  line was 410 and 564 characters long). The head of the Feed of Agents → 4 · Live says the line whole while that Feed
+  shows the run alone. On Auto a click on the run's member in its group opens the member's card and does not set that
+  Feed to the run; a click on the run's name in one of the Feed's rows does. The head's line is not tested, and was
+  seen in one real run before the tag (the second of the two above, after a click on the run's name).
 - **The head can say "1 other session running" after a run has ended.** What it counts then is an earlier run's Run
   it session that is still open and idle: after the second of two runs, Studio listed the first run's session as idle
   and the head said "1 other session running" (real runs on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40 and 3.6.0.42's

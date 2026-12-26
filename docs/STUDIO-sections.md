@@ -54,9 +54,17 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    started, an agent ended, a workflow run's end words) carries the moment that list gives for it and stands at that
    moment in the column (3.6.0.44; with no such moment it is stamped as it is written and goes last). So after a run
    whose helpers started, and which ended, while another section showed, each `SPAWN` row stands where its helper
-   started and the run's end words are the Feed's last rows. Before, each such helper landed as a `SPAWN` row stamped
-   with the moment Session was shown again, under the run's end line: seen in a real run from Studio on 3.6.0.43's tag.
-   The new order is tested in headless Chrome on Linux with a stand-in, not yet in a real run. Each line leads with the
+   started and the run's end words stand under them, at the run's own end (a line that comes later than that end,
+   main's next words say, still stands below it). Before, each such helper landed as a `SPAWN` row stamped with the
+   moment Session was shown again, under the run's end line: seen in a real run from Studio on 3.6.0.43's tag. The new
+   order is tested in headless Chrome on Linux with a stand-in. In two real runs of 3.6.0.44's code before its tag,
+   each started by a press of Run it in Studio's page (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`:
+   on Windows, on cloud models, driven by a script), the run's helpers started and the run ended while Agents → 4 ·
+   Live showed; back on Session the Feed's last two rows were the run's end line and, under it, the line that names
+   each check's answer an assessment. In the first none of the Feed's last twelve rows was a `SPAWN` row; in the second
+   one was, the row of the last check's tester, which the page wrote last of all its rows and which stood at its own
+   moment, above the run's end line. On the tag itself it is not yet run.
+ Each line leads with the
    live log's columns (3.1.7.0): the time, the kind (`TOOL`, `TEXT`, `THINK`, `OUT`, `ASK`, `SPAWN`, `STATE`, `YOU`,
    `ERR`) and the agent's tag: its own colour, its name and its state glyph (cyan works, amber waits, green done, red
    failed; a faint ■ stopped and, for a workflow run that ran to its end without a success, a faint □). In a narrow

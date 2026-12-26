@@ -132,10 +132,13 @@ def test_what_a_rule_on_a_name_does_not_see_is_what_the_limits_page_says(ctx: Ct
                  "python3.11 -m unittest", "pythonw x.py",  # another name of it
                  "cp /usr/bin/python ./p && ./p -m unittest",  # a copy under another name
                  "./run_tests.sh", "pytest -q", "uv run python -m unittest", "make test",  # a script or a tool starts it
+                 # the route a real run of 3.6.0.44's code took before its tag, once the full path was refused too
+                 "conda run -n base python -m unittest -v test_app",
                  "cmd /c python -m unittest", "powershell -Command \"python -m unittest\""],  # another shell's string
         "PowerShell": ["$p = 'C:\\Tools\\python.exe'; & $p -m unittest",  # a variable holds the program
                        "python3.11 -m unittest", "pythonw x.py",
                        ".\\run_tests.ps1", "pytest -q", "uv run python -m unittest",
+                       "conda run -n base python -m unittest -v test_app",
                        "bash -c 'python -m unittest'", "wsl python3 -m unittest"],
     }
     for tool, cmds in not_seen.items():

@@ -428,8 +428,8 @@ Glob. Since 3.6.0.44 a rule on a program's name also fires on that program
 with `.exe`, `.cmd`, `.bat` or `.com` after its name (`python.exe x.py`,
 `C:/Tools/python.exe x.py`), in PowerShell on the program named by its path,
 after the call operator too (`& 'C:\Tools\python.exe' x.py`), and in Bash on
-Windows in any case; in Bash a path without such an ending already fired
-(`/usr/bin/python3 x.py`). It does not fire where the name is not in
+Windows, for a rule written in lower case, on the name in any case; in Bash a
+path without such an ending already fired (`/usr/bin/python3 x.py`). It does not fire where the name is not in
 the command as Halo reads it (a variable that holds the program, another name
 of it, a script or a tool that starts it):
 [KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs). An allow rule

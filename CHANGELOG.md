@@ -11,18 +11,21 @@ version.
 ## [3.6.0.44] - unreleased
 
 A deny or ask rule on a program's name fires on that program named with an ending or by its path, a run from Studio
-says and keeps the line that names each check's answer an assessment, the Feed keeps a run's end words as its last
-rows, a run that did not do its task calls no refused call recovered, and a run's end words carry no count. Real runs
-on 3.6.0.43's tag (on Windows, in a terminal and in Studio, driven by a script) showed the need for each: with deny
-rules on `python` and consent for commands, a tester's refused `python -m unittest` then ran as `& '<the full
-path>\python.exe' -m unittest`; the record and the page of a run started by a press of Run it held no assessment line;
-that run's helpers landed in the Feed under its end line; a run whose two checks could not run listed two refused
-Globs as recovered; and two runs that ended alike said `30 commands refused` and `19 commands refused` in their end
-words. All five changes are shown with stand-ins (tests, some of them in headless Chrome on Linux), not in a real run.
-The pages are corrected or added to in 64 places (twelve of them say what this version changes), twelve places of
-released notes have a dated correction line under them, and one entry of the corrections list has one, where a reading
-of 3.6.0.43's tag found them saying more or less than the record or the code, each with an entry in
-[docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+says and keeps the line that names each check's answer an assessment, the Feed places the lines it writes from the
+list of agents, a run's end words among them, at their own time, a run that did not do its task calls no refused call
+recovered, and a run's end words carry no count. Real runs on 3.6.0.43's tag (on Windows, in a terminal and in Studio,
+driven by a script) showed the need for each: with deny rules on `python` and consent for commands, a tester's refused
+`python -m unittest` then ran as `& '<the full path>\python.exe' -m unittest`; the record and the page of a run
+started by a press of Run it held no assessment line; that run's helpers landed in the Feed under its end line; a run
+whose two checks could not run listed two refused Globs as recovered; and two runs that ended alike said `30 commands
+refused` and `19 commands refused` in their end words. All five changes are shown with stand-ins (tests, one of them
+in headless Chrome on Linux), and real runs of this release's code before its tag (`pre3644`, `pre3644b`: on Windows,
+on cloud models, driven by a script) showed each of the five, as each fix says below, but for two parts of the second:
+Run it's notification was not looked at in a real run, and the line in the head of the Feed of Agents → 4 · Live was
+seen in one. None is yet run on this release's tag. The pages are corrected or added to in 66 places (fourteen of them
+say what this version changes), twelve places of released notes have a dated correction line under them, and one entry
+of the corrections list has one, where a reading of 3.6.0.43's tag found them saying more or less than the record or
+the code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
 
 Going back: `halo update --to v3.6.0.43` goes back from this version. This version writes no new file or record kind,
 but three new keys: the row a session's log keeps of a workflow run it made holds `assessment` (the line that names
@@ -36,28 +39,47 @@ check could not run)`, so a script of yours that reads the old words in a run's 
 - **A deny or ask rule on a program's name fires on that program named with an ending or by its path.** A rule such as
   `Bash(python:*)` or `PowerShell(python:*)` is held against the program a command starts. On 3.6.0.43 it missed that
   program with `.exe`, `.cmd`, `.bat` or `.com` after its name, in PowerShell when the program was named by its path
-  (after the call operator `&` too), and in Bash on Windows in another case. In a real run on 3.6.0.43's tag (on
-  Windows, on one cloud model, with consent for the coder's and the tester's commands and deny rules on `python`,
-  `python3` and `py` for both shells) the tester's `python -m unittest` was refused in Bash and in PowerShell and
-  listed, the same tests then ran in PowerShell as `& '<the full path>\python.exe' -m unittest`, and the run read a
-  success. Now the rule fires on each of those forms. What a rule on a name still does not see (a variable that holds
-  the program, another name of it, a script or a tool that starts it) is under Known limits. Shown with stand-ins
-  (tests that ask the engine about each form and run none), not in a real run.
+  (after the call operator `&` too), and in Bash on Windows in another case than the rule's. In a real run on
+  3.6.0.43's tag (on Windows, on one cloud model, with consent for the coder's and the tester's commands and deny
+  rules on `python`, `python3` and `py` for both shells) the tester's `python -m unittest` was refused in Bash and in
+  PowerShell and listed, the same tests then ran in PowerShell as `& '<the full path>\python.exe' -m unittest`, and
+  the run read a success. Now the rule fires on each of those forms (in Bash on Windows on the name in any case when
+  the rule is written in lower case), and a rule that names the program with its ending fires on it named by its path
+  as before. What a rule on a name still does not see (a variable that holds the program, another name of it, a script
+  or a tool that starts it) is under Known limits. Shown with stand-ins (tests that ask the engine about each form and
+  run none), and in two real runs of this release's code before its tag, with the same rules and consent (`pre3644/D`,
+  `pre3644b/D`): each command of the tester that started `python`, `python3` or `py` by name was refused and listed;
+  in the first the program named by its full path was refused as well, in Bash and after `&` in PowerShell, and the
+  tests then ran as `conda run -n base python -m unittest` (not a success, exit 3); in the second the tests ran as
+  `pytest` and `uv run pytest` (a success, exit 0). Each route is a tool that starts the program (Known limits,
+  below).
 - **A run from Studio says and keeps the line that names each check's answer an assessment.** A run a session makes on
   the step runner (from Run it, or by the Workflow tool) showed and kept the receipt's first line only: Run it's
   notification at the run's end was that line, the Feed and the run's box drew the run's end words without the line
   that names each check's answer an assessment, and the session's record of the run did not hold it. So it was in a
   real run on 3.6.0.43's tag, started by a press of Run it in Studio's page. Now Run it's notification at the run's
-  end is the whole receipt, the Feed draws the assessment line under the run's end line, the drawer that a click on
-  the run's box opens says it under its first line, and the record keeps the line (`assessment`) and the receipt's
-  lines (`receipt`). Shown with stand-ins (tests, in node and in headless Chrome on Linux), not in a real run.
-- **The Feed keeps a run's end words as its last rows.** A line that Studio's page writes from the list of agents (an
-  agent started, an agent ended, a workflow run's end words) was stamped with the moment it was written. So after a
-  run whose helpers started, and which ended, while another section showed, each helper landed in the Feed as a
-  `SPAWN` row under the run's end line, stamped with the moment Session was shown again: seen in the same real run.
-  Now such a line carries the moment the list gives for it and stands at that moment in the column, so each `SPAWN`
-  row stands where its helper started and the run's end words are the Feed's last rows. Shown with a stand-in in
-  headless Chrome on Linux, not in a real run.
+  end is the whole receipt, the Feed draws the assessment line under the run's end line (shortened to 260 characters
+  unless **Full output** is on), the head of the Feed of Agents → 4 · Live says it under its first line while that
+  Feed shows the run alone, and the record keeps the line (`assessment`) and the receipt's lines (`receipt`). Shown
+  with stand-ins (a test of a session's run for the record, the run's node and the notification; headless Chrome on
+  Linux for the Feed's two lines; no test holds the head's line), and in five real runs from Studio on this release's
+  code before its tag (`pre3644`, `pre3644b`: `SA` twice and `SB`, started through the route Run it calls;
+  `sitting_2026-12-26/A` twice, started by a press of Run it in Studio's page): in each the record held the line and
+  the receipt's lines, and the Feed's last two rows were the run's end line and that line (shortened in the last two).
+  The head's line was seen in one of them; Run it's notification was not looked at in a real run.
+- **The Feed places a line it writes from the list of agents at that line's own time.** A line that Studio's page
+  writes from the list of agents (an agent started, an agent ended, a workflow run's end words) was stamped with the
+  moment it was written. So after a run whose helpers started, and which ended, while another section showed, each
+  helper landed in the Feed as a `SPAWN` row under the run's end line, stamped with the moment Session was shown
+  again: seen in the same real run. Now such a line carries the moment the list gives for it and stands at that moment
+  in the column, so each `SPAWN` row stands where its helper started and the run's end words stand under them, at the
+  run's own end. A line that comes later than that end (main's next words, say) still stands below it. Shown with a
+  stand-in in headless Chrome on Linux, and in two real runs of this release's code before its tag, each started by a
+  press of Run it in Studio's page (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`): the run's
+  helpers started and the run ended while Agents → 4 · Live showed, and back on Session the Feed's last two rows were
+  the run's end line and the assessment line. In the first no `SPAWN` row was among the Feed's last twelve; in the
+  second one was, the last check's tester, written last of all the page's rows and standing at its own moment, above
+  the run's end line.
 - **A run that did not do its task calls no refused call recovered.** When a run ends with its task not met or not
   known, every refused call of the run is listed as blocking, in the run's counts and under each step; "recovered" is
   said only in a run whose task is met or that has no check. A real run of `bug-fix` on 3.6.0.43's tag whose two
@@ -65,34 +87,37 @@ check could not run)`, so a script of yours that reads the old words in a run's 
   because a later Glob of that agent ran in the step. The listing changes no step's outcome, not the run's, not
   whether it is a success and not its exit code. A step whose check could not run then counts every refused command of
   the agent that answered it, and a step's frame that changed is sent again before the run's end. Shown with stand-ins
-  (tests), not in a real run.
+  (tests), and in two real runs of this release's code before its tag, without consent: `refused: 42 (42 blocking, 0
+  recovered)` from a terminal (`pre3644/A`) and `refused: 39 (39 blocking, 0 recovered)` from Studio (`pre3644/SB`).
 - **A run's end words carry no count.** How a run's task is known read `none (its check could not run: N commands
   refused)`, or `none (K checks could not run: N commands refused)` for K such steps, so two runs that ended alike
   read differently: two real runs of `bug-fix` on 3.6.0.43's tag, each with its task not known, said `30 commands
   refused` (from a terminal) and `19 commands refused` (from Studio). Now the run's words name a class, `verified:
   none (a check could not run)`, the same words for one such step or several. The counts stay on the receipt's second
   line and on each step's own line, which still reads `none (its check could not run: N commands refused)`. Shown with
-  stand-ins (tests), not in a real run.
+  stand-ins (tests), and in the same two runs (`pre3644/A`, `pre3644/SB`): both ended `ran to its end · task: not
+  known · verified: none (a check could not run) · not a success`, word for word alike, with 42 and 39 refused calls.
 
 ### Docs
 
-- The pages are corrected or added to in 64 places, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
-  Twelve say what this version changes, each with what stood before as a real run on 3.6.0.43's tag showed it. The
-  others are places where a reading of 3.6.0.43's tag found the pages saying more or less than the record or the code:
-  the limits page left out one limit that 3.6.0.43's own notes name (a You decide answer fills "Who it is for" without
-  a mark) and items of the not-run lists of 3.6.0.33, 3.6.0.36 and 3.6.0.37; many of its lines named real runs up to
-  3.6.0.40 only, where runs on 3.6.0.42's tag and on 3.6.0.43's tag are on record (the installer, the hard ends,
-  Studio's launch token, the exit codes, the runs from Studio, a hand-out's parts, a request sent once), and one said
-  the documented installer had run "once on Windows", which was not so at the tag; the places that said 3.6.0.43's
-  three changes were tested on stand-ins only, where real runs on its tag show them; the places that said a call a
-  step's agent would be asked about is refused in a run, where in a run from Studio a `PermissionRequest` hook of
-  yours is asked first (read in the code, not run); two places that now say a Bash command that only reads is asked
-  about when it carries a redirect; `halo ps`, which lists a hand-out's worker under the kind `guest-worker`; a
-  worker's environment, said to carry "no secret at all", where the filter looks at names; `export --sanitize` in
-  `docs/CONFIG.md`, said to scrub a key, where the redactor is best-effort; the free OpenRouter models a pick leaves
-  out, which are any OpenRouter row priced zero, and the pick for an agent with no `needs`, which is not always a paid
-  model; the HANDBOOK's sentence on auto mode, which named your rules only; the fit meter's level, which is arithmetic
-  and reads no sweep; and what a sweep without `--again` prints for a model that has one.
+- The pages are corrected or added to in 66 places, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
+  Fourteen say what this version changes: twelve with what stood before as a real run on 3.6.0.43's tag showed it, and
+  two added on the limits page (this version's item in its list of what is not run for real, and one limit of the
+  Feed's assessment line). The others are places where a reading of 3.6.0.43's tag found the pages saying more or less
+  than the record or the code: the limits page left out one limit that 3.6.0.43's own notes name (a You decide answer
+  fills "Who it is for" without a mark) and items of the not-run lists of 3.6.0.33, 3.6.0.36 and 3.6.0.37; many of its
+  lines named real runs up to 3.6.0.40 only, where runs on 3.6.0.42's tag and on 3.6.0.43's tag are on record (the
+  installer, the hard ends, Studio's launch token, the exit codes, the runs from Studio, a hand-out's parts, a request
+  sent once), and one said the documented installer had run "once on Windows", which was not so at the tag; the places
+  that said 3.6.0.43's three changes were tested on stand-ins only, where real runs on its tag show them; the places
+  that said a call a step's agent would be asked about is refused in a run, where in a run from Studio a
+  `PermissionRequest` hook of yours is asked first (read in the code, not run); two places that now say a Bash command
+  that only reads is asked about when it carries a redirect; `halo ps`, which lists a hand-out's worker under the kind
+  `guest-worker`; a worker's environment, said to carry "no secret at all", where the filter looks at names; `export
+  --sanitize` in `docs/CONFIG.md`, said to scrub a key, where the redactor is best-effort; the free OpenRouter models
+  a pick leaves out, which are any OpenRouter row priced zero, and the pick for an agent with no `needs`, which is not
+  always a paid model; the HANDBOOK's sentence on auto mode, which named your rules only; the fit meter's level, which
+  is arithmetic and reads no sweep; and what a sweep without `--again` prints for a model that has one.
 - Twelve places of released notes have a dated correction line under them, the lines themselves unchanged: 3.6.0.43's
   lead paragraph, its three Fixed entries (each seen since in real runs on its tag) and its Docs entry (not every
   place that reading found); 3.6.0.42's entry on the free OpenRouter models (three more points) and the one after it
@@ -110,10 +135,15 @@ check could not run)`, so a script of yours that reads the old words in a run's 
 - A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the work. It does
   not fire where the name is not in the command as Halo reads it: a variable or a command substitution that holds the
   program (`$PY -m unittest`, `& $p`), another name of it (`python3.11`, `pythonw`, a copy or a link), a script or a
-  tool that starts it (`./run_tests.sh`, `pytest`, `uv run python`, `make test`), from Bash another shell's string
-  (`cmd /c python ...`), and from PowerShell `bash -c` or `wsl`. So a command that runs, with consent or in a mode
-  that lets commands run, can still do what the refused command was for, by another route.
-- None of the five changes is yet seen in a real run: each is tested on stand-ins.
+  tool that starts it (`./run_tests.sh`, `pytest`, `uv run python`, `conda run python`, `make test`), from Bash
+  another shell's string (`cmd /c python ...`), and from PowerShell `bash -c` or `wsl`. So a command that runs, with
+  consent or in a mode that lets commands run, can still do what the refused command was for, by another route.
+- None of the five changes is yet seen in a real run on this release's tag: each is tested on stand-ins, but for the
+  line in the head of the Feed of Agents → 4 · Live, which no test holds. The real runs named under Fixed ran this
+  release's code before its tag (`pre3644`, `pre3644b`: on Windows, on cloud models, driven by a script).
+- The Feed shortens the assessment line to 260 characters unless **Full output** is on, and on Auto a click on the
+  run's member in its group does not set the Feed of Agents → 4 · Live to the run (a click on the run's name in one of
+  that Feed's rows does), so the head's whole line takes that click.
 - In a run whose task is met, "recovered" is still counted by kind: a refused command followed by a different command
   that ran reads as recovered, even when the second did not do what the first was for. A real run on 3.6.0.43's tag
   was a success (exit 0) with 8 refused commands, all listed as recovered.

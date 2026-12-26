@@ -12,7 +12,7 @@ are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
 ## Corrected in 3.6.0.44 (2026-12-25)
 
-Every place is the file and line as of tag `v3.6.0.43`. The section has 64 entries for the pages, twelve for released
+Every place is the file and line as of tag `v3.6.0.43`. The section has 66 entries for the pages, twelve for released
 notes and one for this list.
 
 Among the pages: the places that say what 3.6.0.44's own five changes change, each with what stood before as real runs
@@ -35,10 +35,13 @@ what a sweep without `--again` prints for a model that has one.
 
 The record is named by its folders: `rc3642` (made to validate 3.6.0.42, on its tag), `pre3642` and `pre3642nd` (real
 runs of 3.6.0.42's code before its tag), `sitting_2026-12-25` (the gate's sitting on 3.6.0.42's tag; its folder `A` is
-Part 4, `H` the hand-out and `W` the Windows install), and `rc3643`, the runs made to validate 3.6.0.43 on its tag,
-which the entries call real runs on 3.6.0.43's tag (its Part 4 was made three times). The dates in this section are the
-day its corrections were written; the release's own date is in the heading of its notes in
-[CHANGELOG.md](../CHANGELOG.md).
+Part 4, `H` the hand-out and `W` the Windows install), `rc3643`, the runs made to validate 3.6.0.43 on its tag, which
+the entries call real runs on 3.6.0.43's tag (its Part 4 was made three times), and `pre3644` and `pre3644b` (real runs
+of 3.6.0.44's code before its tag; `sitting_2026-12-26/A` in each is a rehearsal of the sitting's Part 4). Two entries
+of the limits page are dated 2026-12-26: this version's item in the list of what is not run for real, and one limit of
+the Feed's assessment line; the sentences that name the runs of `pre3644` and `pre3644b` were written that day too. The
+other dates in this section are the day its corrections were written; the release's own date is in the heading of its
+notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
@@ -95,14 +98,18 @@ day its corrections were written; the release's own date is in the heading of it
   - Now: added at the line's end, nothing removed: "Without `--again`, a model that already has a finished sweep for
     this digest and server is not loaded: the cost line is printed first all the same (and the question, without
     `--yes`), then `swept already ...`, the kept sweep's windows and its pick, and the command exits 0 (seen in a real
-    run on an installed 3.6.0.43)."
+    run on an installed 3.6.0.43). A kept sweep that already holds as many windows as the cap (six, or the `--loads N`
+    given) says `the N loads of this sweep were used: ...` in place of `swept already ...`, finished or not, and loads
+    nothing either (read in the code, not run)."
   - The evidence: on an installed 3.6.0.43 at its tag, `halo local bench --host local --sweep <model> --yes` printed
     its cost line ("~11 min on local, at most 6 loads ..."), then "swept already for this digest and server: ...
     (--again sweeps it again)", the kept sweep's two windows and its pick, and exited 0; nothing was loaded. Read in
     the code: `halo_harness/local_bench_cli.py` (`_sweep` prints the cost line and asks before it starts the sweep) and
-    `halo_harness/providers/local_sweep_run.py` (a finished sweep without `--again` is handed back as it is).
+    `halo_harness/providers/local_sweep_run.py` (a finished sweep without `--again` is handed back as it is; before
+    that case it looks at the cap: a kept sweep with as many windows as the cap is handed back with "the N loads of
+    this sweep were used: ...", which no real run has printed).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/COMMANDS-workflows.md:32`**
+- **`docs/COMMANDS-workflows.md:31-32`**
   - Was: "its last line says them again with its exit code (`ran to its end · task: not known · verified: none (its
     check could not run: 4 commands refused) · not a success · exit 2`)."
   - Now: "its last line says them again with its exit code (`ran to its end · task: not known · verified: none (a check
@@ -110,7 +117,7 @@ day its corrections were written; the release's own date is in the heading of it
     is on the receipt's second line and on each step's own line)."
   - The evidence: as for `docs/STUDIO-workflows.md:115-116`.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/CONFIG.md:703-704`**
+- **`docs/CONFIG.md:702-704`**
   - Was: "A tool's own output can still carry one into a transcript (a Bash `env` dump, a Read of a settings file):
     `halo export --sanitize`/`/export --sanitize` scrub that from what they export."
   - Now: "A tool's own output can still carry one into a transcript (a Bash `env` dump, a Read of a settings file):
@@ -148,7 +155,7 @@ day its corrections were written; the release's own date is in the heading of it
     only the Claude Code session and the worker's row was drawn under its main. `halo_harness/children.py` holds the
     label 'hand-out worker', which the table does not print.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/HANDBOOK.md:83-84`**
+- **`docs/HANDBOOK.md:81-84`**
   - Was: "(writes an ask rule to `.claude/settings.local.json`: Halo asks for it every time, also in auto and
     acceptEdits; bypassPermissions skips it; a run with no one to ask, `-p` or a workflow, is refused it)"
   - Now: "(writes an ask rule to `.claude/settings.local.json`: Halo asks for it every time, also in auto and
@@ -158,7 +165,7 @@ day its corrections were written; the release's own date is in the heading of it
     `halo workflows run`) and an ask otherwise; `halo_harness/agent/loop.py` (the ask path, about lines 6736-6769) asks
     a `PermissionRequest` hook first. Read in the code, not run.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/HANDBOOK.md:85-87`**
+- **`docs/HANDBOOK.md:84-87`**
   - Was: "`Shift+Tab` cycles into `auto` mode any time you'd rather not be asked at all -- auto mode allows everything
     except a rule *you* wrote yourself, never a built-in judgment call."
   - Now: "`Shift+Tab` cycles into `auto` mode any time you'd rather not be asked at all -- auto mode allows everything
@@ -175,10 +182,10 @@ day its corrections were written; the release's own date is in the heading of it
   - Now: added before "An allow rule matches exactly as before", nothing removed: "Since 3.6.0.44 a rule on a program's
     name also fires on that program with `.exe`, `.cmd`, `.bat` or `.com` after its name (`python.exe x.py`,
     `C:/Tools/python.exe x.py`), in PowerShell on the program named by its path, after the call operator too (`&
-    'C:\Tools\python.exe' x.py`), and in Bash on Windows in any case; in Bash a path without such an ending already
-    fired (`/usr/bin/python3 x.py`). It does not fire where the name is not in the command as Halo reads it (a variable
-    that holds the program, another name of it, a script or a tool that starts it):
-    [KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs)."
+    'C:\Tools\python.exe' x.py`), and in Bash on Windows, for a rule written in lower case, on the name in any case; in
+    Bash a path without such an ending already fired (`/usr/bin/python3 x.py`). It does not fire where the name is not
+    in the command as Halo reads it (a variable that holds the program, another name of it, a script or a tool that
+    starts it): [KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs)."
   - The evidence: as for `docs/KNOWN-LIMITS.md:127`.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:14-15`**
@@ -216,7 +223,7 @@ day its corrections were written; the release's own date is in the heading of it
     started from the installed tool's Python and a worker from it, and the worker's row in Studio read "running" while
     its job ran and drew it stopped after Studio's Stop.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:24-27`**
+- **`docs/KNOWN-LIMITS.md:25-27`**
   - Was: "Later runs kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40 and 3.6.0.42's tag: ten small asks on
     cloud models, each against 3.6.0.30's code); a pair can be compared only where both sides did an ask with the same
     tools, and in each of those runs 6 to 14 of the 20 pairs did not;"
@@ -291,7 +298,28 @@ day its corrections were written; the release's own date is in the heading of it
     after as before (by SHA-256). Two real runs of the same part on 3.6.0.43's tag showed the same. No run answered
     yes.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:73-76`**
+- **`docs/KNOWN-LIMITS.md:62`**
+  - Was: the list "Not run for real for this release" had no item for 3.6.0.44.
+  - Now: added after this line, nothing removed: "of 3.6.0.44's changes: each of the five on this release's tag (before
+    the tag, real runs of its code, kept as `pre3644` and `pre3644b`, on Windows, on cloud models, driven by a script,
+    showed a deny rule on a program's name refusing that program named by its full path in both shells, in `pre3644/D`;
+    a run's end words without a count, and no refused call called recovered, in two runs whose checks could not run,
+    `pre3644/A` from a terminal and `pre3644/SB` from Studio; and the receipt's assessment line in the session's record
+    of the run, and under the run's end line as the Feed's last two rows, in five runs from Studio, three started
+    through the route Run it calls and two by a press of Run it in Studio's page, where the run's helpers started and
+    the run ended while Agents → 4 · Live showed; see 3.6.0.44 in [CHANGELOG.md](../CHANGELOG.md)); Run it's
+    notification at the run's end in a real run (tested on stand-ins); the assessment line in the head of the Feed of
+    Agents → 4 · Live on this release's tag (not tested; seen in one real run before the tag,
+    `pre3644b/sitting_2026-12-26/A`);"
+  - The evidence: no run on 3.6.0.44's tag exists when its pages are written. The real runs of its code before the tag
+    are kept as `pre3644` and `pre3644b` (on Windows, driven by a script): `A` (a terminal, no consent), `D` twice (a
+    terminal, deny rules, consent), `SA` twice and `SB` (Studio, started through the route Run it calls), each on one
+    cloud model, and `sitting_2026-12-26/A` twice (a rehearsal of the sitting's Studio part: a plan, its workflow, a
+    press of Run it), each on two cloud models. What each showed is in the entries for `docs/KNOWN-LIMITS.md:127` (the
+    deny rule), `docs/STUDIO-workflows.md:115-116` and `:181` (the run's words and the listing),
+    `docs/STUDIO-workflows.md:166` (the assessment line) and `docs/STUDIO-sections.md:54` (the Feed's order).
+  - Corrected 2026-12-26, in 3.6.0.44.
+- **`docs/KNOWN-LIMITS.md:72-76`**
   - Was: "Since 3.6.0.42 each step's agent that leaves its model to a pick is picked by the `needs` in its own file, so
     the agents of one run can run on different models: in a real run of a workflow made from a plan on 3.6.0.42's tag,
     its reviewer ran on another model than its coder and tester, which shared one (`rc3642/plan_5e_4b`). The shipped
@@ -309,7 +337,7 @@ day its corrections were written; the release's own date is in the heading of it
     Part 4. Other runs of a workflow made from a plan on that tag ran every agent on one model. Every `bug-fix` receipt
     of both tags names one model for coder and tester.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:80-81`**
+- **`docs/KNOWN-LIMITS.md:79-81`**
   - Was: "... and a step's line says when the agent that answered its check checked its own work, or ran on the same
     model as another of the step's agents, whose work it checked (tested on stand-ins; see STUDIO-workflows.md)."
   - Now: "... and a step's line says when the agent that answered its check checked its own work, or ran on the same
@@ -333,7 +361,7 @@ day its corrections were written; the release's own date is in the heading of it
     nothing running": print mode (`halo workflows run`) asks no `PermissionRequest` hook, and a Studio step agent is a
     session nobody can answer only where your settings give it no such hook. No real run with such a hook is recorded.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:120-123`**
+- **`docs/KNOWN-LIMITS.md:120-121`**
   - Was: "**Consent does not lift a refused change.** In a home at `default`, a step's Edit and Write calls are
     refused, and consent does not change that."
   - Now: "**Consent does not lift a refused change.** In a home at `default`, where nobody can answer, a step's Edit
@@ -349,20 +377,28 @@ day its corrections were written; the release's own date is in the heading of it
     which Halo can read that name, not the work.** Since 3.6.0.44 a rule such as `Bash(python:*)` or
     `PowerShell(python:*)` also fires on that program with `.exe`, `.cmd`, `.bat` or `.com` after its name (`python.exe
     -m unittest`, `C:/Tools/python.exe -m unittest`), in PowerShell on the program named by its path, after the call
-    operator too (`& 'C:\Tools\python.exe' -m unittest`), and in Bash on Windows in any case. As before it fires in
-    Bash on a path without such an ending (`/usr/bin/python3`), in PowerShell in any case, and through a wrapper
-    (`env`, `timeout`, `xargs`), a `bash -c` or `eval` string, a PowerShell script block, `Start-Process` with the bare
-    name, and from PowerShell through `cmd /c` and `powershell -Command`. It does not fire where the name is not in the
-    command as Halo reads it: a variable or a command substitution that holds the program (`$PY -m unittest`, `& $p`),
-    another name of it (`python3.11`, `pythonw`, a copy or a link), a script or a tool that starts it
-    (`./run_tests.sh`, `pytest`, `uv run python`, `make test`), from Bash another shell's string (`cmd /c python ...`,
-    `powershell -Command "python ..."`), and from PowerShell `bash -c` or `wsl`. So a command that runs, with consent
-    or in a mode that lets commands run, can still do what the refused command was for, by another route. A real run on
-    3.6.0.43's tag (on Windows, on one cloud model) shows the gap that 3.6.0.44 closes: with deny rules on `python`,
-    `python3` and `py` for both shells and consent for commands, the tester's `python -m unittest` was refused in Bash
-    and in PowerShell and listed, and the same tests then ran in PowerShell as `& '<the full path>\python.exe' -m
-    unittest`; Bash ran `python.exe` by its full path too. The new matching is tested on stand-ins, not yet in a real
-    run."
+    operator too (`& 'C:\Tools\python.exe' -m unittest`), and in Bash on Windows, for a rule written in lower case, on
+    the name in any case (`PYTHON.exe -m unittest`). A rule that names the program with its ending
+    (`Bash(python.exe:*)`) fires on it named by its path as well. As before it fires in Bash on a path without such an
+    ending (`/usr/bin/python3`), in PowerShell in any case, and through a wrapper (`env`, `timeout`, `xargs`), a `bash
+    -c` or `eval` string, a PowerShell script block, `Start-Process` with the bare name, and from PowerShell through
+    `cmd /c` and `powershell -Command`. It does not fire where the name is not in the command as Halo reads it: a
+    variable or a command substitution that holds the program (`$PY -m unittest`, `& $p`), another name of it
+    (`python3.11`, `pythonw`, a copy or a link), a script or a tool that starts it (`./run_tests.sh`, `pytest`, `uv run
+    python`, `conda run python`, `make test`), from Bash another shell's string (`cmd /c python ...`, `powershell
+    -Command "python ..."`), and from PowerShell `bash -c` or `wsl`. So a command that runs, with consent or in a mode
+    that lets commands run, can still do what the refused command was for, by another route. A real run on 3.6.0.43's
+    tag (on Windows, on one cloud model) shows the gap that 3.6.0.44 closes: with deny rules on `python`, `python3` and
+    `py` for both shells and consent for commands, the tester's `python -m unittest` was refused in Bash and in
+    PowerShell and listed, and the same tests then ran in PowerShell as `& '<the full path>\python.exe' -m unittest`;
+    Bash ran `python.exe` by its full path too. The new matching is tested on stand-ins. In two real runs of 3.6.0.44's
+    code before its tag, with the same rules and consent (`pre3644/D` and `pre3644b/D`: on Windows, on one cloud model,
+    from a terminal), each command of the tester that started `python`, `python3` or `py` by name was refused and
+    listed (eight in the first, five in the second). In the first the program named by its full path was refused as
+    well, twice in Bash and once after `&` in PowerShell, and the tests then ran as `conda run -n base python -m
+    unittest`; that run read `task: met · verified: self-reported · not a success` (exit 3). In the second the full
+    path was not tried, the tests ran as `pytest` and `uv run pytest`, and the run read a success (exit 0). Each of
+    those routes is a tool that starts the program. On the tag itself it is not yet run."
   - The evidence: a real run on 3.6.0.43's tag (on Windows, one cloud model, consent for the coder's and the tester's
     commands) with the deny rules `Bash(python:*)`, `Bash(python3:*)`, `Bash(py:*)` and the same three for PowerShell:
     the tester's `python -m unittest -v test_app` was refused in Bash and in PowerShell and listed, the same tests then
@@ -370,7 +406,15 @@ day its corrections were written; the release's own date is in the heading of it
     No page said that a rule on a program's name missed that program named by its path. 3.6.0.44 closes that gap
     (`halo_harness/permissions.py`); what the rule sees and does not see is held by
     `tests/test_deny_rule_program_path.py`, which asks the engine about each form this limit names and runs none of
-    them.
+    them. In two real runs of 3.6.0.44's code before its tag, with the same rules and consent (`pre3644/D` and
+    `pre3644b/D`: on Windows, on one cloud model, from a terminal), each command of the tester that started `python`,
+    `python3` or `py` by name was refused and listed (eight in the first, five in the second). In the first the program
+    named by its full path was refused as well, twice in Bash and once after `&` in PowerShell, and the tests then ran
+    as `conda run -n base python -m unittest`; that run read `task: met · verified: self-reported · not a success`
+    (exit 3). In the second the full path was not tried, the tests ran as `pytest` and `uv run pytest`, and the run
+    read a success (exit 0). Each of those routes is a tool that starts the program. In the first, twelve calls were
+    refused in all (one of them a `command -v python` line) and its receipt said `refused: 12 (2 blocking, 10
+    recovered)`; the second's said `refused: 5 (0 blocking, 5 recovered)`.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:134-136`**
   - Was: "All five were seen again on 3.6.0.42's tag (on Windows, on two cloud models: `rc3642` C, D, E, K and N),
@@ -414,9 +458,11 @@ day its corrections were written; the release's own date is in the heading of it
   - Now: "**"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as
     recovered, even when the second did not do what the first was for. Since 3.6.0.44 that is said only in a run whose
     task is met or that has no check: a run whose task is not met or not known lists every refused call as blocking
-    (tested on stand-ins, not yet in a real run). So in a run whose task is met, a refused command that the rule of
-    kinds calls recovered does not keep the run from being a success: a real run on 3.6.0.43's tag was a success (exit
-    0) with 8 refused commands, all listed as recovered."
+    (tested on stand-ins; in two real runs of 3.6.0.44's code before its tag, without consent, 42 of 42 and 39 of 39
+    refused calls were listed as blocking, `pre3644/A` from a terminal and `pre3644/SB` from Studio; on the tag itself
+    not yet run). So in a run whose task is met, a refused command that the rule of kinds calls recovered does not keep
+    the run from being a success: a real run on 3.6.0.43's tag was a success (exit 0) with 8 refused commands, all
+    listed as recovered."
   - The evidence: as for `docs/STUDIO-workflows.md:181`; and the real run on 3.6.0.43's tag with deny rules on `python`
     (see `docs/KNOWN-LIMITS.md:127`): its receipt said `commands that ran: 16 · refused: 8 (0 blocking, 8 recovered)`,
     and it read a success, exit 0.
@@ -430,11 +476,12 @@ day its corrections were written; the release's own date is in the heading of it
     step.** Reading the same file with a command does not count, and neither does another of the three, so a run whose
     task was met can read not a success (exit 3) after a read outside its folder: seen on 3.6.0.42's tag, for one
     refused Grep (`rc3642/B_attempt2`). In a run whose task is not met or not known it is listed as blocking whatever
-    ran later (3.6.0.44, tested on stand-ins): on 3.6.0.43's tag two refused Globs of such a run read recovered, after
-    a later Glob of the same agent."
+    ran later (3.6.0.44, tested on stand-ins; in two real runs of 3.6.0.44's code before its tag whose checks could not
+    run, a refused Glob and two refused Reads were among the calls listed as blocking, `pre3644/A` and `pre3644/SB`):
+    on 3.6.0.43's tag two refused Globs of such a run read recovered, after a later Glob of the same agent."
   - The evidence: as for `docs/STUDIO-workflows.md:181`.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:161-168`**
+- **`docs/KNOWN-LIMITS.md:163-167`**
   - Was: "In the other order (the test command refused first, another command of that agent run afterwards) the refusal
     reads as recovered (the limit above), so its yes reads `met` and the run a success (exit 0), and its no reads `not
     met`: seen with a no in one real run on 3.6.0.34 (a deny rule refused the tests, the agent listed the folder and
@@ -514,7 +561,7 @@ day its corrections were written; the release's own date is in the heading of it
     `halo_harness/models_auto.py` `is_free_openrouter` (only `or:` rows are left out as free); the mid band's reason
     reads "the best cheap, fast model within 3x the cheapest", with no "paid".
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:246-251`**
+- **`docs/KNOWN-LIMITS.md:247-250`**
   - Was: "Through its own routes: on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40, each time five runs with pictures of
     the page at each run's end (a success, three that ran to their end without one, one stopped; on 3.6.0.40 two of
     them were run again), and two more, one after the other, in one Studio; and runs on 3.6.0.32. By a press of Run it
@@ -534,6 +581,27 @@ day its corrections were written; the release's own date is in the heading of it
     3.6.0.43, whose receipts read "ran to its end" with "task: not known ... not a success", "task: met ... a success"
     and "task: met ... not a success".
   - Corrected 2026-12-25, in 3.6.0.44.
+- **`docs/KNOWN-LIMITS.md:255`**
+  - Was: the section "Studio" without this limit.
+  - Now: added after this line, nothing removed: "**The line that names each check's answer an assessment is cut in the
+    Feed, and on Auto a click on the run's member does not bring it up** (3.6.0.44). The Feed shortens that row to 260
+    characters unless **Full output** is on; in the two real runs of 3.6.0.44's code before its tag that were started
+    by a press of Run it (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`) it was drawn cut at 260
+    characters in both (the line was 410 and 564 characters long). The head of the Feed of Agents → 4 · Live says the
+    line whole while that Feed shows the run alone. On Auto a click on the run's member in its group opens the member's
+    card and does not set that Feed to the run; a click on the run's name in one of the Feed's rows does. The head's
+    line is not tested, and was seen in one real run before the tag (the second of the two above, after a click on the
+    run's name)."
+  - The evidence: read in the code of Studio's page (`halo_harness/studio/ui/src/routes/`): `session/LiveRows.tsx`
+    shortens a `STATE` row's words to 260 characters unless Full output is on; `crew/map/BoxHead.tsx` says the line in
+    the head; `crew/map/Feed.tsx` draws that head while the Feed shows a box or one agent, and sets the Feed to an
+    agent at a click on its name in a row; `agents/LiveDraw.tsx` does not set the Feed at a click inside one of Auto's
+    groups. In the first of the two real runs started by a press of Run it before the tag
+    (`pre3644/sitting_2026-12-26/A`) a press on the run's member in its group drew no head of the run, and the Feed
+    drew the line, 410 characters long, cut at 260. In the second (`pre3644b/sitting_2026-12-26/A`) the same press drew
+    none either; after a press on the run's name in a row of that Feed its head said the line whole, word for word the
+    record's, and the Feed drew it cut (564 characters).
+  - Corrected 2026-12-26, in 3.6.0.44.
 - **`docs/KNOWN-LIMITS.md:256-259`**
   - Was: "What it counts then is, by elimination, an earlier run's Run it session that is still open and idle: after
     the second of two runs, Studio listed the first run's session as idle and the head said "1 other session running"
@@ -548,7 +616,7 @@ day its corrections were written; the release's own date is in the heading of it
     opened a list of two sessions, the one shown (run 2) and run 1's, both listed idle by Studio. The list names the
     session, so "by elimination" is no longer needed.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:345-348`**
+- **`docs/KNOWN-LIMITS.md:345-347`**
   - Was: "On an installed Halo on Windows a hand-out's worker is found by its session; this was shown with a stand-in
     launcher, and in real runs on an installed 3.6.0.40 (Claude Code driven by a script): the worker's row was drawn
     while its job ran, and it drew the job stopped after Studio's Stop."
@@ -575,7 +643,7 @@ day its corrections were written; the release's own date is in the heading of it
     agreement, the same Timeline line in 3 of 3 pictures, and after the job ended Session -> Cost's worker line drew "2
     turns · 2,593 in · 144 out", exactly `halo_job_result`'s numbers.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:358-360`**
+- **`docs/KNOWN-LIMITS.md:358-359`**
   - Was: "A stop from Studio was run for real on 3.6.0.40 (pressed by a script, on Windows): the worker's row drew the
     job stopped, and `halo_job` then said `stopped`, by Studio's Stop."
   - Now: "A stop from Studio was run for real on 3.6.0.40 and on an installed 3.6.0.42 and 3.6.0.43 (pressed by a
@@ -586,7 +654,7 @@ day its corrections were written; the release's own date is in the heading of it
     the same part on an installed 3.6.0.43 at its tag showed the same: the press, the row drawn stopped, and `halo_job`
     "stopped", stopped_by "Studio (its Stop)".
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:361-364`**
+- **`docs/KNOWN-LIMITS.md:362-364`**
   - Was: "It was run for real on one card and one host, on 3.6.0.30 and on 3.6.0.40. On 3.6.0.40, after Studio's Use in
     Halo made the sweep's pick the model's window, a later hand-out's first request asked that window."
   - Now: added after it, nothing removed: "On an installed 3.6.0.42 and 3.6.0.43 no sweep ran, and the same held for
@@ -608,7 +676,7 @@ day its corrections were written; the release's own date is in the heading of it
     model's kept sweep ("81,920: on the card, 454 MiB free", "98,304: on the card, 234 MiB free"), and `ollama ps`
     listed it at 98304 as `100% GPU`. Read in the code: `halo_harness/providers/fit_meter.py` reads no sweep.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:416-421`**
+- **`docs/KNOWN-LIMITS.md:416-420`**
   - Was: "Linux: the real runs were made on one Linux VM, none by a person: the documented one-line installer from
     nothing, a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40; on 3.6.0.40's
     version commit, an install from git taken back to 3.6.0.39 and forward again with `halo update --to`, and the same
@@ -656,7 +724,7 @@ day its corrections were written; the release's own date is in the heading of it
     while the worker's row read running, and every recorded process of it was gone at the next reading (`halo ps`
     listed none of the bridge's).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:470-472`**
+- **`docs/KNOWN-LIMITS.md:469-472`**
   - Was: "It asks in plan mode for a write plan mode would refuse; it is skipped in bypassPermissions; a run with no
     one to ask (`-p`, a workflow) is refused the call; a path ask rule matches at any depth (`Edit(src/**)` also
     matches `pkg/src/...`); a helper already running keeps the rules it started with."
@@ -667,7 +735,7 @@ day its corrections were written; the release's own date is in the heading of it
   - The evidence: `halo_harness/permissions.py`, `_resolve_ask` (a refusal only in print mode);
     `halo_harness/agent/loop.py`, the ask path (about lines 6736-6769). Read in the code, not run.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/KNOWN-LIMITS.md:481-485`**
+- **`docs/KNOWN-LIMITS.md:481-484`**
   - Was: "Studio's launch token stays out of error lines in tests with stand-ins, and in one real failed page open on
     each of 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40 (each on Windows: `halo studio --no-open`, then its stop, then a
     page open in Halo's own browser, which was refused): each error line left the rest of the address out, and a search
@@ -700,7 +768,7 @@ day its corrections were written; the release's own date is in the heading of it
     named with what they are: two calls, one after the other, on the plan's own model
     (`halo_harness/crew/plan_review.py`), a second assessment, not independent evidence.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/PLANNER.md:184-185`**
+- **`docs/PLANNER.md:183-186`**
   - Was: "... a coder that asks before commands has each command it would be asked about refused in a run (a Bash
     command that only reads still runs) unless you tick it on Run it's form for that run (...)."
   - Now: "... a coder that asks before commands has each command it would be asked about refused in a run where nobody
@@ -709,7 +777,7 @@ day its corrections were written; the release's own date is in the heading of it
     asked before the refusal in a Studio run. Read in the code, not run. The linked section says when nobody can
     answer.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/ROLES.md:38-43`**
+- **`docs/ROLES.md:37-39`**
   - Was: "Since 3.6.0.42 an `auto` or `measured` pick never chooses a free OpenRouter model from the catalog (a `:free`
     variant, or OpenRouter's free router `or:openrouter/free`), and the one-line reason says when one would have been
     the pick; ..."
@@ -727,14 +795,27 @@ day its corrections were written; the release's own date is in the heading of it
     an agent ended, a workflow run's end words) carries the moment that list gives for it and stands at that moment in
     the column (3.6.0.44; with no such moment it is stamped as it is written and goes last). So after a run whose
     helpers started, and which ended, while another section showed, each `SPAWN` row stands where its helper started
-    and the run's end words are the Feed's last rows. Before, each such helper landed as a `SPAWN` row stamped with the
-    moment Session was shown again, under the run's end line: seen in a real run from Studio on 3.6.0.43's tag. The new
-    order is tested in headless Chrome on Linux with a stand-in, not yet in a real run."
+    and the run's end words stand under them, at the run's own end (a line that comes later than that end, main's next
+    words say, still stands below it). Before, each such helper landed as a `SPAWN` row stamped with the moment Session
+    was shown again, under the run's end line: seen in a real run from Studio on 3.6.0.43's tag. The new order is
+    tested in headless Chrome on Linux with a stand-in. In two real runs of 3.6.0.44's code before its tag, each
+    started by a press of Run it in Studio's page (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`: on
+    Windows, on cloud models, driven by a script), the run's helpers started and the run ended while Agents → 4 · Live
+    showed; back on Session the Feed's last two rows were the run's end line and, under it, the line that names each
+    check's answer an assessment. In the first none of the Feed's last twelve rows was a `SPAWN` row; in the second one
+    was, the row of the last check's tester, which the page wrote last of all its rows and which stood at its own
+    moment, above the run's end line. On the tag itself it is not yet run."
   - The evidence: the gate's Part 4 on 3.6.0.43's tag, a real run started by a press of Run it: while Agents showed,
     the run's helpers started (20:20:53 to 20:25:49) and the run ended; when Session was shown again the Feed's last
     rows were `SPAWN` rows for those helpers, each stamped 20:26:12, under the run's end line. 3.6.0.44:
-    `halo_harness/studio/ui/src/liveTree.ts` gives such a line the row's own time and places it by that time (a test in
-    headless Chrome on Linux).
+    `halo_harness/studio/ui/src/routes/shared/liveTree.ts` gives such a line the row's own time and `liveFeed.ts`
+    beside it places it by that time (`tests/test_studio_session_live.py`, in headless Chrome on Linux). In two real
+    runs of 3.6.0.44's code before its tag, each started by a press of Run it in Studio's page
+    (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`: on Windows, on cloud models, driven by a script),
+    the run's helpers started and the run ended while Agents → 4 · Live showed; back on Session the Feed's last two
+    rows were the run's end line and, under it, the line that names each check's answer an assessment. In the first
+    none of the Feed's last twelve rows was a `SPAWN` row; in the second one was, the row of the last check's tester,
+    which the page wrote last of all its rows and which stood at its own moment, above the run's end line.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/STUDIO-workflows.md:115-116`**
   - Was: "and the last line of the workflow's own lane in the Feed): `ran to its end · task: not known · verified: none
@@ -746,10 +827,14 @@ day its corrections were written; the release's own date is in the heading of it
     names each check's answer an assessment stands under it (see below)."
   - The evidence: 3.6.0.44 changes the run's own words: how it is known is a class with no count
     (`halo_harness/crew/run_truth.py`; `tests/test_step_runner.py`), and a run a session makes carries the receipt's
-    assessment line, which the Feed draws under the run's end line (`tests/test_run_flow_ui.py`, and a test in headless
-    Chrome on Linux). The counts were what made two runs that ended alike read differently: two real runs of `bug-fix`
-    on 3.6.0.43's tag, each with its task not known, said `2 checks could not run: 30 commands refused` (from a
-    terminal) and `2 checks could not run: 19 commands refused` (from Studio).
+    assessment line, which the Feed draws under the run's end line (`tests/test_crew_flow_api.py`, and
+    `tests/test_studio_session_live.py` in headless Chrome on Linux). The counts were what made two runs that ended
+    alike read differently: two real runs of `bug-fix` on 3.6.0.43's tag, each with its task not known, said `2 checks
+    could not run: 30 commands refused` (from a terminal) and `2 checks could not run: 19 commands refused` (from
+    Studio). Real runs of 3.6.0.44's code before its tag are kept as `pre3644` and `pre3644b` (on Windows, driven by a
+    script): `pre3644/A` (from a terminal) and `pre3644/SB` (from Studio), both without consent and on one cloud model,
+    ended with the same words, `ran to its end · task: not known · verified: none (a check could not run) · not a
+    success`, with 42 and 39 refused calls.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/STUDIO-workflows.md:141-144`**
   - Was: "both hold: the agent that answered the check has a refused command that stays blocking anywhere in the step
@@ -765,7 +850,9 @@ day its corrections were written; the release's own date is in the heading of it
     carried the counts: `none (its check could not run: N commands refused)`, or `none (K checks could not run: N
     commands refused)` for K such steps, so two runs that ended alike read differently there: two real runs of one
     workflow on 3.6.0.43's tag, each with its task not known, said `30 commands refused` and `19 commands refused`).
-    The run's new words are tested on stand-ins, not yet in a real run."
+    The run's new words are tested on stand-ins; two real runs of `bug-fix` on 3.6.0.44's code before its tag, without
+    consent, both read `task: not known · verified: none (a check could not run)`, with 42 and 39 refused calls
+    (`pre3644/A` from a terminal, `pre3644/SB` from Studio). On the tag itself they are not yet run."
   - The evidence: as for `docs/STUDIO-workflows.md:115-116`. "That stays blocking" named the listing, which since
     3.6.0.44 calls every refusal of such a run blocking; what decides the step is still the rule of kinds
     (`run_truth.settle`), so the sentence now names that rule. The step's own line keeps its count (`step_known`); the
@@ -789,21 +876,36 @@ day its corrections were written; the release's own date is in the heading of it
     receipt's assessment line.
   - Now: added after this line, nothing removed: "**In Studio that line stands with the run's end words** (3.6.0.44). A
     run a session makes on the step runner (from Run it, or by the Workflow tool) now carries the line that names each
-    check's answer an assessment where Studio shows the run's end: in the Feed it is the line under the run's end line,
-    and the drawer that a click on the run's box opens says it under its first line. Run it's notification at the run's
-    end is the whole receipt (its first line and each line `halo workflows run` prints under it, down to what the
-    workflow handed back), and the run's record keeps the line (`assessment`) and the receipt's lines (`receipt`). When
-    no such line is due (no model is known, or the agents ran on more than one model and no check was answered yes or
-    no), none is drawn. Before, Run it's notification was the receipt's first line only, the page drew the run's end
-    words without that line, and the record did not hold it: so it was in a real run from Studio on 3.6.0.43's tag,
-    started by a press of Run it. Tested on stand-ins (in node, and in headless Chrome on Linux); not yet in a real
-    run."
+    check's answer an assessment where Studio shows the run's end: in the Feed it is the line under the run's end line
+    (shortened to 260 characters unless **Full output** is on), and the head of the Feed of Agents → 4 · Live says it
+    whole under its first line while that Feed shows the run alone (a click on the run's name in one of its rows; on
+    Auto not a click on the run's member). Run it's notification at the run's end is the whole receipt (its first line
+    and each line `halo workflows run` prints under it, down to what the workflow handed back), and the run's record
+    keeps the line (`assessment`) and the receipt's lines (`receipt`). When no such line is due (no model is known, or
+    the agents ran on more than one model and no check was answered yes or no), none is drawn. Before, Run it's
+    notification was the receipt's first line only, the page drew the run's end words without that line, and the record
+    did not hold it: so it was in a real run from Studio on 3.6.0.43's tag, started by a press of Run it. Tested on
+    stand-ins: the record, the run's node and the notification in a test of a session's run, the Feed's two lines in
+    headless Chrome on Linux; no test holds the head's line. Five real runs of 3.6.0.44's code before its tag
+    (`pre3644`, `pre3644b`: `SA` twice and `SB` through the route Run it calls, `sitting_2026-12-26/A` twice by a press
+    of Run it in Studio's page) kept the line and the receipt's lines in the run's record and showed the run's end line
+    and that line, shortened in the last two, as the Feed's last two rows. The head's line was seen in one
+    (`pre3644b/sitting_2026-12-26/A`, after a click on the run's name in a row of that Feed); Run it's notification was
+    not looked at. On the tag itself it is not yet run."
   - The evidence: the gate's Part 4 on 3.6.0.43's tag, a real run started by a press of Run it: the receipt row the
     session kept held no assessment line under any key, and the page drew the run's end words without it, though the
     same receipt printed in a terminal carries the line. 3.6.0.44: `halo_harness/crew/runner_session.py` (the record's
-    `assessment` and `receipt`), `halo_harness/crew/map_events.py` (`square.assessment`),
-    `halo_harness/crew/flow_run.py` (Run it's end notification is the whole receipt); `tests/test_crew_flow_run.py`,
-    `tests/test_run_flow_ui.py`.
+    `assessment` and `receipt`, and the run's node, `square.assessment`), `halo_harness/crew/flow_run.py` (Run it's end
+    notification is the whole receipt), and in Studio's page `routes/shared/liveTree.ts` (the Feed's line) and
+    `routes/crew/map/BoxHead.tsx` (the head's line); `tests/test_crew_flow_api.py` holds the record, the node and the
+    notification, `tests/test_studio_session_live.py` the Feed's two lines in headless Chrome on Linux, and no test
+    holds the head's line. In five real runs from Studio on 3.6.0.44's code before its tag (`pre3644` and `pre3644b`,
+    on Windows, driven by a script: `SA` twice and `SB`, each on one cloud model and started through the route Run it
+    calls, and `sitting_2026-12-26/A` twice, each on two cloud models and started by a press of Run it in Studio's
+    page) the session's record of the run held the line and the receipt's lines, and the Feed's last two rows were the
+    run's end line and that line, cut at 260 characters in both runs started by a press (the line was 410 and 564
+    characters long). The head's line was read in one of them (`pre3644b/sitting_2026-12-26/A`), word for word the
+    record's line.
   - Corrected 2026-12-25, in 3.6.0.44.
 - **`docs/STUDIO-workflows.md:181`**
   - Was: the rule of kinds ended at this line ("Recovered ones are listed and change nothing."), and it spoke in every
@@ -818,17 +920,20 @@ day its corrections were written; the release's own date is in the heading of it
     whose check could not run then counts every refused command of the agent that answered it. While a run still runs,
     the frame of a step that has ended holds its refusals as the rule of kinds gave them; at the run's end such a
     step's frame is sent again with the list as it stands (the Try it record keeps the later one). Before 3.6.0.44 the
-    rule of kinds also spoke in these runs: a real run on 3.6.0.43's tag whose two checks could not run listed 45
-    refused commands as blocking and two refused Globs of its tester as recovered, because a later Glob of that agent
-    ran in the step. The new listing is tested on stand-ins, not yet in a real run."
+    rule of kinds also spoke in these runs: a real run on 3.6.0.43's tag whose two checks could not run read `refused:
+    47 (45 blocking, 2 recovered)`: two refused Globs of its tester, because a later Glob of that agent ran in the
+    step. The new listing is tested on stand-ins; `pre3644/A` and `pre3644/SB`, named above, read `refused: 42 (42
+    blocking, 0 recovered)` and `refused: 39 (39 blocking, 0 recovered)`. On the tag itself it is not yet run."
   - The evidence: a real run of `bug-fix` from a terminal on 3.6.0.43's tag, without consent, whose two checks could
     not run (exit 2): its receipt said `commands that ran: 7 · refused: 47 (45 blocking, 2 recovered)`; the two were
     Globs of its tester, called recovered because a later Glob of that agent ran in the step. 3.6.0.44:
     `halo_harness/crew/run_truth.py` (`_none_recovered`) and `halo_harness/crew/runner.py` (a changed step's frame is
     sent again before the end frame); `tests/test_step_runner.py` holds the listing, a met run that keeps "recovered",
-    the recount and the frames.
+    the recount and the frames. In two real runs of 3.6.0.44's code before its tag, without consent, the receipt read
+    `refused: 42 (42 blocking, 0 recovered)` (`pre3644/A`, from a terminal) and `refused: 39 (39 blocking, 0
+    recovered)` (`pre3644/SB`, from Studio).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/STUDIO-workflows.md:189-192`**
+- **`docs/STUDIO-workflows.md:191-192`**
   - Was: "The new rule is tested on stand-ins, not yet in a real run; where it holds is in
     ARCHITECTURE-permissions.md."
   - Now: "The new rule is tested on stand-ins, and in one real run on 3.6.0.43's tag (`halo workflows run`, on Windows,
@@ -868,7 +973,7 @@ day its corrections were written; the release's own date is in the heading of it
     Studio runs of the `bug-fix` workflow, a tester's reads ending `cat test_app.py 2>/dev/null` were refused as the
     mode's ask while the coder's same reads without the redirect ran.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/STUDIO-workflows.md:232-238`**
+- **`docs/STUDIO-workflows.md:231-238`**
   - Was: "What it never allows: a call a deny rule refuses, a call an ask rule of yours names (asked, so refused), ...
     It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write calls, so
     those are refused."
@@ -880,7 +985,7 @@ day its corrections were written; the release's own date is in the heading of it
     path, about lines 6736-6769) asks a `PermissionRequest` hook before it refuses; read in the code, not run. 'Where
     nobody can answer' is defined in the paragraph above.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`docs/STUDIO-workflows.md:241-242`**
+- **`docs/STUDIO-workflows.md:240-241`**
   - Was: "A command under consent can itself change files, so a refused Edit does not mean the file stayed as it was: a
     command of the same run may have made that change."
   - Now: added after it, nothing removed: "Nor does a refused command mean its work was not done: a deny or ask rule on
@@ -893,7 +998,10 @@ day its corrections were written; the release's own date is in the heading of it
     the ask rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35)."
   - Now: added after it, nothing removed: "All five were seen again on 3.6.0.42's tag (on two cloud models) and on
     3.6.0.43's tag (on one), where under the deny rule on `python` a consented command then ran the same tests by the
-    program's full path (the limit above)."
+    program's full path (the limit above). In two real runs of 3.6.0.44's code before its tag (`pre3644/D`,
+    `pre3644b/D`) the tests ran as `conda run -n base python -m unittest` (the first, where the full path was refused
+    as well in both shells) and as `pytest` and `uv run pytest` (the second): each a tool that starts the program,
+    which a rule on its name does not see."
   - The evidence: real runs on 3.6.0.42's tag (`rc3642` C, D, E, K and N, on Windows, on two cloud models) and the
     record of the gate's runs on 3.6.0.43's tag (the same five cases, on one cloud model); for the deny rule's run, the
     entry for `docs/KNOWN-LIMITS.md:127`.
@@ -944,7 +1052,7 @@ the 12 newest; the correction is added under its paragraph.
     answer's line in the record of the talk holds `for_whom`. For the second paragraph: `halo_harness/models_auto.py`
     `is_free_openrouter`; `halo_harness/capabilities_strengths.py` `blended_price` (a local row is priced 0).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:47-48`** (3.6.0.43)
+- **`CHANGELOG.md:48`** (3.6.0.43)
   - Was, and stays: "Shown with stand-ins (tests), not in a real run."
   - Added: "Correction (2026-12-25, in 3.6.0.44): seen since in one real run on 3.6.0.43's tag (`halo workflows run`,
     on Windows, driven by a script): five TaskStop calls of its coder and tester that named nothing running (`None`,
@@ -957,7 +1065,7 @@ the 12 newest; the correction is added under its paragraph.
     0. The code: `halo_harness/agent/policy_gate.py` `_stops_nothing` (consent lifts only commands:
     `halo_harness/crew/run_consent.py`).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:49-59`** (3.6.0.43)
+- **`CHANGELOG.md:59`** (3.6.0.43)
   - Was, and stays: "Shown with stand-ins (tests), not in a real run."
   - Added: "Correction (2026-12-25, in 3.6.0.44): seen since in real runs on 3.6.0.43's tag (`halo workflows run`, on
     Windows, driven by a script): in one run of a workflow made from a plan, whose agents ran on 2 models, the receipt
@@ -970,7 +1078,7 @@ the 12 newest; the correction is added under its paragraph.
     the same model as coder, whose work it checked". No receipt printed the form with both. The code:
     `halo_harness/crew/run_truth.py` (`models_line`, `checked_work`).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:60-71`** (3.6.0.43)
+- **`CHANGELOG.md:70-71`** (3.6.0.43)
   - Was, and stays: "Shown with stand-ins (tests, through Studio's routes), not in a real run."
   - Added: "Correction (2026-12-25, in 3.6.0.44): seen since in five real plans on 3.6.0.43's tag (on Windows, driven
     by a script): round 1's first who-question was answered with your own words in two (the planner called through
@@ -980,7 +1088,7 @@ the 12 newest; the correction is added under its paragraph.
     made through Studio's routes by a script (the answer typed in your own words) and three from the gate's Part 4,
     where the answer was a pick pressed in Studio's page. No You decide answer is on record.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:75-102`** (3.6.0.43)
+- **`CHANGELOG.md:75-76`** (3.6.0.43)
   - Was, and stays: "The pages are corrected in 37 places where a reading of 3.6.0.42's tag or of this version's pages
     found them saying more or less than the record or the code, each with an entry in docs/CORRECTIONS.md; ..."
   - Added: "Correction (2026-12-25, in 3.6.0.44): not every place that reading found. Two that it found as wording
@@ -993,7 +1101,7 @@ the 12 newest; the correction is added under its paragraph.
     `docs/KNOWN-LIMITS.md:219` ("paid": `halo_harness/capabilities_strengths.py` `blended_price` prices a local row 0,
     and only OpenRouter's free rows are left out). Both stood unchanged at tag `v3.6.0.43`.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:154-171`** (3.6.0.42)
+- **`CHANGELOG.md:157-162`** (3.6.0.42)
   - Was, and stays: "In three real runs of the `bug-fix` workflow on 3.6.0.41 (...) ... Now an `auto` or `measured`
     pick never chooses a free OpenRouter model from the catalog (a `:free` variant, or OpenRouter's free router
     `or:openrouter/free`). When one would have been the pick, the reason ends "; free OpenRouter models are left out
@@ -1012,7 +1120,7 @@ the 12 newest; the correction is added under its paragraph.
     with the free-model words. A fourth `bug-fix` run on 3.6.0.41, from a terminal, is kept with the record of that
     release: its saved output is one line, the consent line, and no end, receipt or exit code is kept for it.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:172-183`** (3.6.0.42)
+- **`CHANGELOG.md:175-177`** (3.6.0.42)
   - Was, and stays: "... gave both agents of the `bug-fix` workflow the cheapest model,
     `or:meta-llama/llama-3.1-8b-instruct`: the coder's one edit did not apply, the bug was not fixed, ..."
   - Added: "Correction (2026-12-25, in 3.6.0.44): the coder made two Edit calls in `pre3642/B`, not one, and neither
@@ -1032,7 +1140,7 @@ the 12 newest; the correction is added under its paragraph.
     run", "Shown with the script's dry run in a scratch home on Windows PowerShell 5.1 (tests), not in a real install"
     (CHANGELOG.md:253-277 at tag v3.6.0.43).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:290-297`** (3.6.0.41)
+- **`CHANGELOG.md:290-294`** (3.6.0.41)
   - Was, and stays: "- Six lines of released notes have a dated correction line under them, here and in the packaged
     copy `halo whatsnew` prints: ..., and 3.6.0.29's "two independent readers". The lines themselves are unchanged."
   - Added: "Correction (2026-12-25, in 3.6.0.44): "two independent readers" is quoted here as 3.6.0.29's words; the
@@ -1041,7 +1149,7 @@ the 12 newest; the correction is added under its paragraph.
   - The evidence: `halo_harness/crew/plan_review.py`; the correction lines under `CHANGELOG.md:1670` (3.6.0.33) and
     `:1760` (3.6.0.41) say the same.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:379-383`** (3.6.0.40)
+- **`CHANGELOG.md:381-383`** (3.6.0.40)
   - Was, and stays: "Correction (2026-12-24, in 3.6.0.41): not each: 3.6.0.34's notes said that a named agent beside an
     unnamed one is tested on stand-ins, when a real run on 3.6.0.33 had shown it, and 3.6.0.33's notes said that
     nothing says `failed` for a run that ran to its end, when the pinned stream's line did. Each has a correction line
@@ -1054,7 +1162,7 @@ the 12 newest; the correction is added under its paragraph.
     "two independent readers" (line 1762), beside the two this line names (1347, 1396); 3.6.0.41's own Docs bullet
     names all six (CHANGELOG.md:290-294).
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:1605-1612`** (3.6.0.32)
+- **`CHANGELOG.md:1605-1606`** (3.6.0.32)
   - Was, and stays: "- A plan, its two reviewers, the workflow made from it and its run, through Studio's own routes on
     a real cloud model, this release's code: ..."
   - Added: "Correction (2026-12-25, in 3.6.0.44): the plan's two reviewers are its two readers: two calls on the plan's
@@ -1062,7 +1170,7 @@ the 12 newest; the correction is added under its paragraph.
   - The evidence: `halo_harness/crew/plan_review.py` (the review before ready: two calls, one after the other, on the
     plan's own model); the same words stand under 3.6.0.30's lines that name the readers.
   - Corrected 2026-12-25, in 3.6.0.44.
-- **`CHANGELOG.md:1626-1630`** (3.6.0.32)
+- **`CHANGELOG.md:1626-1627`** (3.6.0.32)
   - Was, and stays: "- Known limits: a step's agent cannot ask you during a run (only consent, before it); in a home
     that refuses changes a step's Edit and Write calls are refused, consent does not lift that, ..."
   - Added: "Correction (2026-12-25, in 3.6.0.44): those refusals stand where nobody can answer. In a run from Studio's
@@ -1080,7 +1188,7 @@ the 12 newest; the correction is added under its paragraph.
 One entry of this list quotes, as its "Now", a page sentence that stood wrong at tag `v3.6.0.43` and is corrected
 above. The entry's words stay as the page read then; a dated line is added under it.
 
-- **`docs/CORRECTIONS.md:561-581`** (the 3.6.0.43 entry for `docs/ARCHITECTURE-runtime.md:140-146`, its "Now")
+- **`docs/CORRECTIONS.md:571-573`** (the 3.6.0.43 entry for `docs/ARCHITECTURE-runtime.md:140-146`, its "Now")
   - Was: "it is allowed and goes on as any allowed call (run, it stops nothing, and nothing is recorded;
     [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043))."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2026-12-25, in 3.6.0.44:
