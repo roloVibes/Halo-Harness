@@ -15,13 +15,19 @@
 // agent nobody had opened (its stream starts with it: the session's main agent
 // from the Live column's Steer box) lands as a YOU line at once too. 3.3.0.0 R6: it lands under its target row,
 // named for its target ("↳ steer to coder: ...", liveFeed.ts addSteer).
+// 3.6.0.44: a line the tree says carries the row's OWN time when the row has one (a spawn its `since`, an end its
+// `ended`) and is placed by it (liveFeed.ts addLine `byTime`). A real run on 3.6.0.43's tag ended while another
+// section showed: back on Session, each helper that had started away landed as a SPAWN line stamped with that moment,
+// after the run's end line, so the Feed's last rows were eleven spawns and the run's end words were out of view. Now
+// each lands where it happened and the run's end line stays last. A run's node that ended also says, under its end
+// line, the receipt's line that names a check's answer an assessment (`square.assessment`), when one is due.
 import { studio } from "../../lib/store";
 import { allAgents, findAgent, fleet, isLive, localId } from "../fleet/store";
 import { loadTail } from "../fleet/streams";
 import type { AgentKey, Entry } from "../fleet/types";
 import { onEvent } from "../../lib/events";
 import { addLine, addSteer, fromEntry, live, startLive, talkedBack } from "./liveFeed";
-import { endWords as squareEnd, holdWords, markState } from "../crew/live/nowWords";
+import { endAssessment, endWords as squareEnd, holdWords, markState } from "../crew/live/nowWords";
 import { onTalk } from "./liveTalk";
 import { onThink } from "./liveThink";
 
@@ -38,6 +44,18 @@ const nameOf = (a: { name?: string | null; role?: string | null; agent_id: strin
 let seenTree: unknown = null;
 let seenStreams: unknown = null;
 
+/** 3.6.0.44: a row's own time (unix seconds: its `since`, its `ended`) when it has one, else null. */
+const ownTime = (t: unknown): number | null => {
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+type TreeLine = Parameters<typeof addLine>[0];
+/** One line the tree says: at the row's own time and placed by it (marked `own`), else stamped now and put last. */
+function say(l: Omit<TreeLine, "ts">, own: number | null, now: number): void {
+  if (own === null) addLine({ ...l, ts: now });
+  else addLine({ ...l, ts: own, own: true }, false, true);
+}
+
 function onTree(): void {
   const s = fleet.get();
   if (!s.loaded || studio.get().section !== "session") return;
@@ -51,23 +69,25 @@ function onTree(): void {
     const was = states.get(r.key);
     states.set(r.key, st);
     if (!primed || was === st) continue;
+    const ended = ownTime((r.a as { ended?: unknown }).ended);
     if (was === undefined && r.a.parent) {
       const parent = (r.s.agents || []).find((x) => x.agent_id === r.a.parent);
       const who = parent ? nameOf(parent) + " spawned" : "spawned";
       // 3.1.9.0 R2: an `auto` member's line says what it runs on and why ("main spawned coder on <model>: <reason>")
       const why = r.a.model_reason ? ` ${r.a.role || nameOf(r.a)} on ${r.a.model || "main's model"}: ${r.a.model_reason}` : parent ? " it" : "";
-      addLine({ key: r.key, kind: "spawn", ts: now, text: `${who}${why}${r.a.task ? (r.a.model_reason ? " · " : ": ") + r.a.task : ""}` });
+      say({ key: r.key, kind: "spawn", text: `${who}${why}${r.a.task ? (r.a.model_reason ? " · " : ": ") + r.a.task : ""}` }, ownTime(r.a.since), now);
     } else if (was && squareEnd(r.a)) { // 3.6.0.33 O2: a workflow run's lane ends with the run's end words
       // 3.6.0.40: its STATE line is marked as the run ended (markState), never its row's `failed`; the `failed` the
       // branches below say stays the row's own (any other agent that failed)
-      addLine({ key: r.key, kind: r.a.square?.life === "failed" ? "error" : "state", ts: now,
-                text: squareEnd(r.a).slice(0, 300), state: markState(r.a) });
+      say({ key: r.key, kind: r.a.square?.life === "failed" ? "error" : "state", text: squareEnd(r.a).slice(0, 300), state: markState(r.a) }, ended, now);
+      // 3.6.0.44: under it, the receipt's line that names a check's answer an assessment, when one is due
+      if (endAssessment(r.a)) say({ key: r.key, kind: "state", text: endAssessment(r.a), state: markState(r.a) }, ended, now);
     } else if (st === "done" && was) {
       const said = live.get().lines.slice(-60).some((l) => l.key === r.key && l.kind === "output");
-      if (!said && !talkedBack(r.key)) addLine({ key: r.key, kind: "output", ts: now, text: String(r.a.last_text || "done"), state: "done" });
+      if (!said && !talkedBack(r.key)) say({ key: r.key, kind: "output", text: String(r.a.last_text || "done"), state: "done" }, ended, now);
     } else if ((st === "failed" || st === "waiting" || st === "paused" || st === "stopped") && was && !(st === "waiting" && askedNow(r.key))) {
       const text = st === "waiting" ? "waits on you" : st === "paused" ? holdWords(r.a) || "paused: holds at its next step" : st === "stopped" ? "stopped" : `failed${r.a.last_text ? ": " + r.a.last_text : ""}`;
-      addLine({ key: r.key, kind: st === "failed" ? "error" : "state", ts: now, text: text.slice(0, 300), state: st });
+      say({ key: r.key, kind: st === "failed" ? "error" : "state", text: text.slice(0, 300), state: st }, st === "failed" || st === "stopped" ? ended : null, now);
     }
   }
   primed = true;
@@ -122,7 +142,10 @@ function backlog(s: ReturnType<typeof fleet.get>, here: string): void {
       continue;
     }
     seeded.add(r.key);
-    const first = live.get().lines.find((l) => l.key === r.key)?.ts ?? Infinity;
+    // 3.6.0.44: a line the tree placed by the row's own time (`own`) counts by when it LANDED here, as it always did
+    // (its time was that moment): the backlog still fills what the agent did before this page first heard of it
+    const mine = live.get().lines.filter((l) => l.key === r.key);
+    const first = mine.length ? Math.min(...mine.map((l) => (l.own ? l.t0 / 1000 : l.ts))) : Infinity;
     for (const e of st.entries.filter((x) => !x.you && (Number(x.ts) || 0) < first).slice(-BACKLOG)) fromEntry(r.key, e, true);
   }
 }

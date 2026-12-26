@@ -33,6 +33,8 @@ mid-work) plus three extra agents and scripted feed frames
 14. (3.6.0.39, X8) an unquoted full path with a space grows over its whole length after a rest; a click shows it whole.
 15. (3.6.0.40) a workflow run's node is marked by how its run ended: □ (calm) ran to its end without a success, ■
     stopped, ✓ a success, ✕ (red) only a failed run.
+16. (3.6.0.44) a run that ended while another section showed: back on Session the Feed's last rows are its end words
+    and its receipt's assessment line; each helper's SPAWN row stands at the helper's own start time.
 Run: python -m tests.test_studio_session_live
 """
 from __future__ import annotations
@@ -608,6 +610,38 @@ def test_a_runs_node_is_marked_by_how_its_run_ended(ctx: Ctx):
     for name, w in want.items():
         ctx.check(f"{name}: [its tag's state, glyph, glyph colour, its STATE line's state] is {w}, got {m.get(name)} "
                   f"(all: {m})", m.get(name) == w)
+
+
+@test
+def test_a_run_that_ended_while_another_section_showed_ends_the_feed_with_its_end_words(ctx: Ctx):
+    """3.6.0.44: a workflow run's helpers start, and the run ends, while Agents shows; back on Session
+    (tests/helpers/studio_session_live.py runaway) the Feed's last rows are the run's end words and, under them, the
+    receipt's line that names a check's answer an assessment; each helper's SPAWN row stands before that helper's own
+    first row and carries the helper's own start time. On 3.6.0.43 every helper that had started away landed as a SPAWN
+    row stamped with the moment Session was shown again, AFTER the run's end line: in a real run on that tag the Feed
+    ended with eleven spawn rows of one time and the run's end words were out of view; and no surface of a run from
+    Run it said the assessment line."""
+    r, got = _driver("runaway")
+    _ran(ctx, r, got)
+    rows, keys = got.get("rows") or [], got.get("keys") or {}
+    run = keys.get("run")
+    ctx.check(f"the Feed's last two rows are the run's end words, then its assessment line, got {rows[-2:]}",
+              len(rows) >= 2 and rows[-2][:2] == [run, "state"] and rows[-2][3] == got.get("end")
+              and rows[-1][:2] == [run, "state"] and rows[-1][3] == got.get("assessment"))
+    at = {(r_[0], r_[1]): i for i, r_ in enumerate(rows)}  # the last row of each (key, kind)
+    end_i = next((i for i, r_ in enumerate(rows) if r_[0] == run and r_[1] == "state"), -1)
+    times = []
+    for name in ("away-coder", "away-reviewer", "away-tester"):
+        k = keys.get(name)
+        sp, tx = at.get((k, "spawn"), -1), at.get((k, "text"), -1)
+        ctx.check(f"{name}: its SPAWN row stands before its own first row and before the run's end line, "
+                  f"got spawn {sp}, text {tx}, end {end_i} in {rows}", 0 <= sp < tx < end_i)
+        times.append(rows[sp][2] if sp >= 0 else None)
+    ctx.check(f"each SPAWN row carries its helper's own start time (three starts a second apart: three times), "
+              f"got {times}", None not in times and len(set(times)) == 3)
+    ctx.check(f"no SPAWN row carries the run's end line's time or a later one (they started before it ended), got "
+              f"{times} and the end line's {rows[end_i][2] if end_i >= 0 else None}",
+              end_i >= 0 and all(t and t < rows[end_i][2] for t in times))
 
 
 if __name__ == "__main__":

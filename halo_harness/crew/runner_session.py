@@ -234,12 +234,17 @@ def run_workflow(runtime, wf: dict, request: str, *, cwd, tool_id: str = "", fil
     # run that ran to its end. 3.6.0.40: its MARK is not the row state either: Studio marks the node by square.life and
     # square.success (nowWords.ts markState)
     said_end = run_truth.words(res)
+    # 3.6.0.44: the receipt's line that names a check's answer an assessment (run_truth.models_line) also rides the
+    # node (`square.assessment`: the Feed draws it under the run's end line, the box's drawer under its head) and the
+    # record. A run from Studio's Run it showed and kept the receipt's first line only: that line was nowhere.
+    assessed = run_truth.models_line(res)
     receipts.node(session, name, "steps", state="done" if res.success else "failed", cost_usd=res.cost_usd, key=key,
-                  does=does, end={"end": said_end, "life": res.state, "success": res.success})
+                  does=does, end={"end": said_end, "life": res.state, "success": res.success,
+                                  **({"assessment": assessed} if assessed else {})})
     head = run_truth.head(name, res)
-    body = "\n".join([run_truth.facts_line(res), *([run_truth.models_line(res)] if run_truth.models_line(res) else []),
-                      *runner.receipt(res)])
-    _log_receipt(session, name, res, head)
+    below = [run_truth.facts_line(res), *([assessed] if assessed else []), *runner.receipt(res)]
+    body = "\n".join(below)
+    _log_receipt(session, name, res, head, assessed, [head, *below])
     return res, head + ("\n" + body if body else "") + "\n\n" + (res.text or "(the workflow handed back nothing)")
 
 
@@ -257,7 +262,7 @@ def consent_line(runtime, wf: dict, resolve, consent) -> str:
         return ""
 
 
-def _log_receipt(session, name: str, res, head: str) -> None:
+def _log_receipt(session, name: str, res, head: str, assessed: str = "", lines=()) -> None:
     log = getattr(session, "log", None)
     if log is None or not hasattr(log, "_append"):
         return
@@ -265,6 +270,9 @@ def _log_receipt(session, name: str, res, head: str) -> None:
         from halo_harness.crew import run_truth
         log._append({"type": "receipt", "kind": "workflow", "square": name, "engine": "steps", "status": res.state,
                      "cost_usd": res.cost_usd, "why": res.line, "line": head,
+                     # 3.6.0.44: the line that names a check's answer an assessment ('' when none is due) and the
+                     # receipt's own lines, whole, as the terminal prints them (the record kept the first line only)
+                     "assessment": str(assessed or ""), "receipt": [str(x) for x in lines],
                      # R: the lifecycle (status), the task's outcome, how it is known, success, and the facts
                      "outcome": res.outcome, "verification": res.verification, "success": res.success,
                      "commands": res.commands, "refused": res.refused, "consent": res.consent,

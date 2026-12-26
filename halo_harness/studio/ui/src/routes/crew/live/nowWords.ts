@@ -9,11 +9,16 @@ import { toolWords } from "../map/truthToolWords";
 
 const ENDED = ["done", "failed", "stopped"];
 /** The fields of a row the end words read (an AgentRow, an overlay's or a group's row). */
-type Ended = { state?: string | null; square?: { end?: string; life?: string; success?: boolean; hold?: string } | null };
+type Ended = { state?: string | null; square?: { end?: string; life?: string; success?: boolean; hold?: string; assessment?: string } | null };
 
 /** A workflow run's end words once its node ended ("" for any other row): the words every surface of its end shows. */
 export const endWords = (a: Ended): string =>
   ENDED.includes(String(a.state || "")) ? String(a.square?.end || "") : "";
+
+/** 3.6.0.44: the receipt's line that names a check's answer an assessment, once the run's node ended ("" for any
+ *  other row, and for a run with no such line due): the Feed draws it under the run's end line (liveTree.ts) and the
+ *  box's drawer under its head (map/BoxHead.tsx). A run from Run it showed the receipt's first line only. */
+export const endAssessment = (a: Ended): string => (endWords(a) ? String(a.square?.assessment || "") : "");
 
 /** 3.6.0.33 S5: how the run ended, the first of its end words ("ran to its end"), for a slot of a word or two (the Agent
  *  panel's pill and its glance's kicker), else "". */

@@ -18,6 +18,9 @@ runs it as a subprocess with a scrubbed environment:
                                                        ends (ran to its end without a success, stopped, a success,
                                                        failed): its lane's last line, its tag's state, glyph and
                                                        glyph colour, its STATE line's state
+    python -m tests.helpers.studio_session_live runaway
+                                                       3.6.0.44: a run's helpers start and the run ends while
+                                                       another section shows; back on Session, the Feed's rows
 
 The last stdout line is a JSON object of what it saw (exit 2: no Chrome).
 No model is called."""
@@ -218,6 +221,64 @@ def runmark(c, rig) -> dict:
     return {"marks": marks, "probe": probe}
 
 
+AWAY_END = "ran to its end · task: met · verified: self-reported · not a success"
+AWAY_SAID = ("the agents of this run ran on 2 models: each check's answer is an assessment by the agent that gave it "
+             "(step 1: coder on model-a; step 2: tester on model-b)")
+AWAY_HELPERS = ("away-coder", "away-reviewer", "away-tester")
+# the Feed's rows, in the order drawn: [key, kind, the time column's words, the row's own words] (Session's Live
+# column alone: the page draws the same lines in a second place too)
+FEED_ROWS = (f"[...({COL}?.querySelectorAll('[data-testid=\"session-live-line\"]') || [])].map((l) => [l.dataset.key, l.dataset.kind, "
+             "l.querySelector('[data-testid=\"session-live-time\"]')?.textContent || '', "
+             "(l.querySelector('.slv-state, .slv-note, .slv-text') || l).textContent || ''])")
+
+
+def _section(c, name: str) -> None:
+    c.click_on(f"document.querySelector('[data-testid=\"section-tab\"][data-tab-id=\"{name}\"]')")
+    c.wait(f"document.querySelector('.section-view:not([hidden])')?.dataset.section === '{name}'", 20)
+
+
+def runaway(c, rig) -> dict:
+    """3.6.0.44: a workflow run's helpers start, and the run ends, while ANOTHER section shows; back on Session the
+    Feed is read. `rows`: its last rows in the order drawn ([key, kind, time, words]); `keys`: the run's and each
+    helper's key; `starts`, `ended`, `back`: each helper's own start, the run's own end and the moment Session was
+    shown again (unix seconds). On 3.6.0.43 each helper landed as a SPAWN row
+    stamped with that moment, after the run's end line: a real run's Feed ended with eleven spawn rows and its end
+    words were out of view. The run's node carries the receipt's assessment line too (`square.assessment`)."""
+    from tests.helpers.studio_live_rig import Live
+    lv = Live(rig)
+    c.go(rig.url("session"))
+    c.wait(f"!!{COL} && {DRAWN}", 40)
+    time.sleep(0.8)
+    lv.spawn("sqaw4y0", "run-away", "run-away", "", "square run-away")
+    run = lv.key("run-away")
+    c.wait(f"{LINES}.some((l) => l.dataset.key === {json.dumps(run)} && l.dataset.kind === 'spawn')", 15)
+    _section(c, "agents")
+    starts: dict = {}
+    for i, name in enumerate(AWAY_HELPERS):  # each starts and says a line, a second apart: three times to tell apart
+        time.sleep(1.1)
+        lv.spawn(f"hlp{i}aw4y", name, name.split("-")[1], "model-a", f"step {i + 1}", parent="run-away")
+        starts[name] = lv.rows[f"hlp{i}aw4y"]["since"]
+        lv.say(name, f"{name} works on step {i + 1}.")
+    time.sleep(1.1)
+    for name in AWAY_HELPERS:
+        lv.state(name, state="done", current="", last_text="done", ended=time.time())
+    ended = time.time()
+    lv.state("run-away", state="failed", kind="square", current="", last_text=AWAY_END, ended=ended,
+             square={"name": "run-away", "engine": "steps", "end": AWAY_END, "life": "done", "success": False,
+                     "assessment": AWAY_SAID})
+    time.sleep(2.2)  # the moment Session shows again is a different second from every start and from the end
+    back = time.time()
+    _section(c, "session")
+    try:
+        c.wait(f"{LINES}.some((l) => l.dataset.key === {json.dumps(run)} && l.dataset.kind === 'state')", 15)
+    except TimeoutError:
+        pass  # the reading says what it showed
+    time.sleep(0.6)
+    rows = c.js(FEED_ROWS) or []
+    return {"rows": rows[-30:], "keys": {"run": run, **{n: lv.key(n) for n in AWAY_HELPERS}},
+            "starts": starts, "ended": ended, "back": back, "end": AWAY_END, "assessment": AWAY_SAID}
+
+
 class LiveDriver(Driver):
     no_chrome = {"skip": "no Chrome found"}
 
@@ -235,6 +296,9 @@ class LiveDriver(Driver):
                 return
             if self.argv[:1] == ["runmark"]:  # 3.6.0.40: a run's node marked by how its run ended
                 yield ((runmark, (c, rig)),)
+                return
+            if self.argv[:1] == ["runaway"]:  # 3.6.0.44: a run that ended while another section showed
+                yield ((runaway, (c, rig)),)
                 return
             yield ((live, (c, rig)),)
 

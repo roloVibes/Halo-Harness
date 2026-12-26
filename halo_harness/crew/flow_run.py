@@ -6,7 +6,7 @@ there, between turns, through the Workflow tool's own code: `flow_door.run` on t
 (tools/workflow.py `_for_run`: Live draws "workflow <name>"), the same receipt in the session's record
 (crew/runner_session.py). Main gets no turn and no prompt grows.
 
-    pump(session, data, out)    data = {name, task, allow?, hold?}; the receipt's first line (or why it did not run) as a notification
+    pump(session, data, out)    data = {name, task, allow?, hold?}; the receipt (or why it did not run) as a notification
 """
 
 from __future__ import annotations
@@ -49,13 +49,21 @@ def pump(session, data: dict, out) -> None:
             out(events.notification(f"no workflow named {name} that a session runs (yours, this project's or an "
                                     "enabled pack's)", level="error"))
         else:
-            out(events.notification(got[0].splitlines()[0] if got[0] else name, level="error" if got[1] else "info"))
+            out(events.notification(receipt_of(got[0]) or name, level="error" if got[1] else "info"))
     except BaseException as e:  # never let the worker thread die silently
         log.exception("run_workflow %s failed", name)
         out(events.notification(f"workflow {name} stopped: {type(e).__name__}: {e}", level="error"))
     finally:
         session._end_busy_period()  # noqa: SLF001
         out(session.status_event())
+
+
+def receipt_of(text: str) -> str:
+    """3.6.0.44: the receipt in a run's text (crew/runner_session.py run_workflow: the receipt's lines, a blank line,
+    what the workflow handed back): every line of it, so Run it's notification says what `halo workflows run` prints
+    above the handed-back text, the line that names a check's answer an assessment too. It sent the first line only.
+    A run that did not start has one line, why."""
+    return str(text or "").split("\n\n", 1)[0].strip("\n")
 
 
 def _hold(data: dict) -> dict:

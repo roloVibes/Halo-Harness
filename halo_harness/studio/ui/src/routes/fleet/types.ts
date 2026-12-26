@@ -32,6 +32,8 @@ export type AgentRow = {
   square?: { name: string; engine: string; does?: string;
              /** 3.6.0.33 O2: a step runner's run that ended: its end words (crew/run_truth.py end_words), lifecycle, success */
              end?: string; life?: string; success?: boolean;
+             /** 3.6.0.44: the receipt's line that names a check's answer an assessment (crew/run_truth.py models_line); none: no such line is due */
+             assessment?: string;
              /** 3.6.0.37 P11: a run held before a step: "waiting for you before step N (name)" (crew/runner_hold.py) */
              hold?: string } | null;
   /** 3.3.16.3: the parent's step that started it (agent_hooks.spawn_of): Live boxes the agents of one step. 3.6.0.5 B3 B6:

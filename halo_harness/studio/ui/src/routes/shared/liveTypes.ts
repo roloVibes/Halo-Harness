@@ -20,6 +20,8 @@ export type LiveLine = {
   ts: number;
   /** When it arrived here (ms): a running tool's clock. */
   t0: number;
+  /** 3.6.0.44: a line the agent tree says whose `ts` is the row's own time (its start, its end), placed by it (liveTree.ts). */
+  own?: boolean;
   text: string;
   tool?: string;
   target?: string;

@@ -617,6 +617,74 @@ def test_every_surface_of_a_runs_end_says_the_same_words(ctx: Ctx):
 
 
 @test
+def test_a_run_from_run_it_says_and_keeps_the_receipts_assessment_line(ctx: Ctx):
+    """3.6.0.44: the receipt's line that names a check's answer an assessment (crew/run_truth.py models_line) reaches
+    every place a run from Studio's Run it leaves its receipt: the session's receipt record (`assessment`, and the
+    receipt's own lines whole in `receipt`), the run's node (`square.assessment`: the Feed draws it under the run's
+    end line, the box's drawer under its head) and Run it's notification (the whole receipt). (a) one model: the
+    one-model line; (b) two models, the check answered: the line that names the step's answer, its agent and its
+    model; (c) no model known: no line anywhere, and no empty one on the node. Red on 3.6.0.43's tag: the record kept
+    the first line only and had no `assessment`, the node had none, the notification was the first line; a real run
+    of two models from Run it named no answer an assessment anywhere."""
+    from types import SimpleNamespace
+    from halo_harness.crew import flow_run
+    from halo_harness.tools import workflow as W
+    from tests.helpers.workflow_fakes import FakeRuntime, child_row
+    one = ("every agent of this run ran on or:x/one: each check's answer is an assessment by an agent on that model, "
+           "not independent evidence")
+    two = ("the agents of this run ran on 2 models: each check's answer is an assessment by the agent that gave it "
+           "(step 2: checker on or:x/two)")
+    for case, models, want in (("a", {"maker": "or:x/one", "checker": "or:x/one"}, one),
+                               ("b", {"maker": "or:x/one", "checker": "or:x/two"}, two),
+                               ("c", {"maker": "", "checker": ""}, "")):
+        with CrewRig() as rig:
+            _save(rig, "agent", _agent("maker", "auto"))
+            _save(rig, "agent", _agent("checker", "auto"))
+            _save(rig, "workflow", _wf())
+            rt = FakeRuntime(rig.proj)
+            n = [0]
+
+            def spawn(*, runtime, tool_id, tool_input, tool_name, on_child=None, models=models, n=n, rt=rt):
+                n[0] += 1
+                child = child_row(rt, f"a{n[0]}", cost_usd=0.002, model=models.get(str(tool_input.get("subagent_type")), ""))
+                if on_child:
+                    on_child(child)
+                return [], SimpleNamespace(content="yes: it holds" if tool_input["prompt"].startswith("A check") else "done it",
+                                           is_error=False)
+            rt.parent.abort = SimpleNamespace(clear=lambda: None, is_set=lambda: False)
+            sess = SimpleNamespace(agent_runtime=rt, abort=rt.parent.abort, cwd=rig.proj, _busy=SimpleNamespace(set=lambda: None),
+                                   status_event=lambda: {"type": "status"}, _end_busy_period=lambda: None)
+            said: list = []
+            old = W.SPAWN
+            W.SPAWN = spawn
+            try:
+                flow_run.pump(sess, {"name": "ship", "task": "fix the basket"}, said.append)
+            finally:
+                W.SPAWN = old
+            note = str([(getattr(e, "data", e) or {}) for e in said if getattr(e, "kind", None) == "notification"
+                        or (isinstance(e, dict) and e.get("type") == "notification")][-1].get("text"))
+            rec = rt.parent.log.receipts()[-1]
+            sq = [row for _k, _aid, row in rt.frames if row.get("kind") == "square"][-1].get("square") or {}
+            lines = rec.get("receipt")
+            ctx.check(f"({case}) the record's assessment line is {want!r}, got {rec.get('assessment')!r} "
+                      f"(models {rec.get('models')})", rec.get("assessment") == want)
+            ctx.check(f"({case}) the record keeps the receipt's own lines whole: the first line first, the facts line, "
+                      f"the assessment line when one is due, a line per step, got {lines}",
+                      isinstance(lines, list) and len(lines) >= 4 and lines[0] == rec.get("line")
+                      and lines[1].startswith("commands that ran: ") and (want in lines) is bool(want)
+                      and sum(1 for ln in lines if ln.startswith("step ")) == 2)
+            ctx.check(f"({case}) the run's node carries the line for the Feed and the box's drawer, and no empty one, "
+                      f"got {sq}", (sq.get("assessment") == want) if want else ("assessment" not in sq))
+            ctx.check(f"({case}) Run it's notification is the receipt, every line of it, got {note!r}",
+                      isinstance(lines, list) and note == "\n".join(lines))
+            ctx.check(f"({case}) the words every surface of the run's end shows are the node's still, got {sq.get('end')!r}",
+                      sq.get("end") == rec.get("words") and str(rec.get("words")) in lines[0])
+    ctx.check("receipt_of: the receipt's lines of a run's text, never the handed-back text; one line stays one line",
+              flow_run.receipt_of("head · x\nfacts\nstep 1\n\nthe hand-back\n\nits second paragraph") == "head · x\nfacts\nstep 1"
+              and flow_run.receipt_of("why it did not run") == "why it did not run" and flow_run.receipt_of("") == "")
+
+
+@test
 def test_stop_ends_a_workflow_run(ctx: Ctx):
     import threading
     from tests.helpers.mock_openai import SCENARIOS, _finish

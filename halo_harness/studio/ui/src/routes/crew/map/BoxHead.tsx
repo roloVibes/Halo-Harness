@@ -14,7 +14,7 @@ import { agentCost, watchWhy } from "../../fleet/watchOnly";
 import { ackFailed } from "../live/glow";
 import type { LiveAgent } from "../models/types";
 import { dismiss, useDismissed } from "../live/now";
-import { dismissTitle, headState } from "../live/nowWords";
+import { dismissTitle, endAssessment, headState } from "../live/nowWords";
 import { secsWords } from "../live/waits";
 import { useMap } from "./mapStore";
 import { STATE_WORDS } from "./LitBits";
@@ -49,6 +49,8 @@ export function BoxHead({ L, a, box }: { L: Lit; a: RecordAgent; box: string }) 
   return (
     <section className="mpf-head" data-testid="map-feed-head" data-agent={a.id} data-box={box} data-state={a.state}>
       <span className="mpf-fact" data-testid="map-fact-who"><b>{a.name}</b> · {state}{box && box !== a.name ? ` · the box ${box}` : ""}</span>
+      {/* 3.6.0.44: a run's box that ended says the receipt's line that names a check's answer an assessment */}
+      {endAssessment(r) && <span className="mpf-fact" data-testid="map-fact-assessment">{endAssessment(r)}</span>}
       <span className="mpf-fact mono" data-testid="map-fact-model">runs on {a.model || "the session's model"}</span>
       {a.reason && <span className="mpf-fact" data-testid="map-fact-why">why this model: {a.reason}</span>}
       {uses && <span className="mpf-fact" data-testid="map-fact-uses">may use: {uses}</span>}

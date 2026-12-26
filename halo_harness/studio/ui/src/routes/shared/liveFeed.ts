@@ -68,13 +68,14 @@ const fullOf = (t: string | undefined) => (String(t || "").length > FULL_MAX
 
 type NewLine = Omit<LiveLine, "n" | "t0"> & { t0?: number };
 
-/** Add one line; `at` keeps the list in time order (a backlog entry), else it goes last. */
-export function addLine(l: NewLine, at = false): void {
+/** Add one line; `at` keeps the list in time order (a backlog entry), else it goes last. 3.6.0.44 `byTime`: a line that is news
+ *  now and carries its own time (liveTree.ts: an agent's start, a run's end) is placed by that time too, never after the run's end line. */
+export function addLine(l: NewLine, at = false, byTime = at): void {
   const after = !at && ANSWERS.includes(l.kind) && steered.delete(l.key);
   live.update((s) => {
     const line: LiveLine = { t0: at ? l.ts * 1000 : Date.now(), ...l, n: ++seq, ...(after ? { after } : {}) };
     const open = l.kind === "tool" && !l.ended && !at ? { ...s.open, [l.key]: { tool: l.tool || "?", id: l.id || "", t0: line.t0 } } : s.open;
-    if (!at) return { lines: [...s.lines, line].slice(-MAX_LINES), open };
+    if (!byTime) return { lines: [...s.lines, line].slice(-MAX_LINES), open };
     let i = s.lines.length;
     while (i > 0 && s.lines[i - 1].ts > line.ts) i--;
     const lines = [...s.lines.slice(0, i), line, ...s.lines.slice(i)];
