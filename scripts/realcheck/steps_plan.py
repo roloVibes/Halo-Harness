@@ -260,15 +260,24 @@ def _truth_runs(ctx, h, wf: str, name: str, first, sid: str, ev: dict, bad: list
     row = _receipt(h, sid)
     refused = row.get("refused") or []
     words = str(row.get("words") or "")
-    ev["truth"] = [row.get(k) for k in ("status", "outcome", "verification", "success", "consent")] + [len(refused), words]
+    # 3.6.0.44: the count of refused commands is on the STEP's own line of the receipt (the record keeps the receipt's
+    # lines whole: `receipt`), no longer in the run's end words
+    step_lines = [str(x) for x in row.get("receipt") or [] if "its check could not run" in str(x)]
+    ev["truth"] = [row.get(k) for k in ("status", "outcome", "verification", "success", "consent")] + [
+        len(refused), words, [x[-90:] for x in step_lines]]
     # 3.6.0.33: the fake coder says yes to its check with its only command refused and none run: its check could not
-    # run, so the task is NOT KNOWN (before: `met, self-reported`), and the words say why
+    # run, so the task is NOT KNOWN (before: `met, self-reported`), and the words say why. 3.6.0.44: the run's end
+    # words are classes and carry no count (`verified: none (a check could not run)`: two runs that ended the same way
+    # read the same); the step's own line still says how many commands were refused (`its check could not run: N
+    # command(s) refused`)
     if (row.get("status"), row.get("outcome"), row.get("verification"), row.get("success"), row.get("consent")) != (
             "done", "not known", "none", False, []) or not refused or any(d.get("kind") != "blocking" for d in refused
                                                                          if d.get("tool") == "Bash") \
-            or "could not run" not in words or "commands refused" not in words or "failed" in words:
-        bad.append(f"(6) the run without consent is not recorded as ran to its end, task not known (its check could not "
-                   f"run), not a success, with its Bash refusals blocking: {ev['truth']} {str(row.get('line'))[:200]!r}")
+            or "(a check could not run)" not in words or "refused" in words or "failed" in words \
+            or not any("refused" in x for x in step_lines):
+        bad.append(f"(6) the run without consent is not recorded as ran to its end, task not known (a check could not "
+                   f"run, no count in the run's words; the count on its step's line), not a success, with its Bash "
+                   f"refusals blocking: {ev['truth']} {str(row.get('line'))[:200]!r}")
     made = h.proj / "rc-setuprun.txt"
     if made.exists():
         bad.append("(6) a refused command ran: rc-setuprun.txt was made")
