@@ -1152,11 +1152,12 @@ def test_a_read_only_command_after_a_refused_one_recovers_nothing(ctx: Ctx):
         # 3.6.0.33 O1 (rewritten to the truth: it read "task: met", exit 3): the coder answered its own check with its
         # tests refused, so its check could not run: not known, exit 2; the refusal stays blocking
         ctx.check(f"the refused tests stay blocking, git status ran, not known, exit 2; got {rc}\n{out[:1200]}\n{err[-300:]}",
-                  rc == 2 and "task: not known · verified: none (its check could not run: 1 command refused) · not a success" in out
+                  rc == 2 and "task: not known · verified: none (a check could not run) · not a success" in out
+                  and "task: not known, none (its check could not run: 1 command refused)" in out
                   and "commands that ran: 1 · refused: 1 (1 blocking, 0 recovered)" in out
                   and "  refused (blocking): round 1, coder, Bash: nobody could be asked" in out
-                  and out.rstrip().splitlines()[-1] == "ran to its end · task: not known · verified: none (its check could "
-                                                       "not run: 1 command refused) · not a success · exit 2")
+                  and out.rstrip().splitlines()[-1] == "ran to its end · task: not known · verified: none (a check could "
+                                                       "not run) · not a success · exit 2")
 
 
 @test
@@ -1186,8 +1187,8 @@ def test_a_testers_answer_with_its_tests_refused_leaves_the_task_not_known(ctx: 
             rc, out, err = _cli(cmd_workflows, ["run", wf["name"], "Build the plan."], rig.proj)
             last = out.rstrip().splitlines()[-1] if out.strip() else ""
             ctx.check(f"{said}: not known, its check could not run (4 commands), exit 2; got {rc} {last!r}\n{out[:1500]}\n{err[-300:]}",
-                      rc == 2 and last == "ran to its end · task: not known · verified: none (its check could not run: 4 "
-                                         "commands refused) · not a success · exit 2"
+                      rc == 2 and last == "ran to its end · task: not known · verified: none (a check could not run) · "
+                                         "not a success · exit 2"
                       and f"tester {said} to the check" in out
                       and "task: not known, none (its check could not run: 4 commands refused)" in out
                       and "refused: 4 (4 blocking, 0 recovered)" in out)

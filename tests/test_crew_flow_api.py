@@ -554,7 +554,7 @@ def test_every_surface_of_a_runs_end_says_the_same_words(ctx: Ctx):
     from tests.helpers.workflow_fakes import FakeRuntime, child_row, run_tool
     want = {"a": "ran to its end · task: met · verified: self-reported · a success",
             # the checker's step call and its check call each had one command refused: two, both in the deciding round
-            "b": "ran to its end · task: not known · verified: none (its check could not run: 2 commands refused) · not a success",
+            "b": "ran to its end · task: not known · verified: none (a check could not run) · not a success",
             "c": "failed · task: not known · verified: none · not a success"}
     for case, words in want.items():
         with CrewRig() as rig:

@@ -660,8 +660,8 @@ def test_the_receipts_words_for_each_case(ctx: Ctx):
     # command refused in that round, so its check could not run; the no is still shown as it was given
     res, _seen = _run(_check_wf(most=1), Scripted(_answers(facts=lambda n, c: [no("Bash", "a rule refuses it")] if not c else [])))
     got = [T.head("ship-a-fix", res), T.facts_line(res), *receipt(res)]
-    want = ["crew workflow ship-a-fix · ran on the step runner · ran to its end · task: not known · verified: none (its "
-            "check could not run: 1 command refused) · not a success · $0.0200 -- ship-a-fix: 1 step(s) ran to their end",
+    want = ["crew workflow ship-a-fix · ran on the step runner · ran to its end · task: not known · verified: none (a "
+            "check could not run) · not a success · $0.0200 -- ship-a-fix: 1 step(s) ran to their end",
             "commands that ran: 0 · refused: 1 (1 blocking, 0 recovered)",
             'step 1 Make it: ran to its end · implementer · 1 round(s), implementer said no to the check ("the tests '
             'pass") · task: not known, none (its check could not run: 1 command refused) · commands that ran: 0 · '
@@ -764,8 +764,10 @@ def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx)
                   ("said yes" in s["stop"]) if yes is not False else ("said no" in s["stop"]))
         if why:
             ctx.check(f"{name}: the run's words say its check could not run, never as if checked: {T.words(res)!r}",
-                      T.words(res) == f"ran to its end · task: not known · verified: none (its check could not run: "
-                                      f"{why['refused']} command{'s' if why['refused'] != 1 else ''} refused) · not a success")
+                      T.words(res) == "ran to its end · task: not known · verified: none (a check could not run) · "
+                                      "not a success"
+                      and f"task: not known, none (its check could not run: {why['refused']} "
+                          f"command{'s' if why['refused'] != 1 else ''} refused)" in " · ".join(T.step_bits(s)))
     # the review's probe p2, cases A and B, on hand-made facts (the shapes child_facts returns), word for word
     RAN, REF = ran("Bash"), no("Bash")
     for label, rounds, want in (
@@ -775,8 +777,7 @@ def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx)
             ("B refused in round 1 (blocking), round 2 yes with no command",
              {1: [("tester", Call(ok=True, facts=[REF])), ("tester", Call(ok=True, text="No"))],
               2: [("tester", Call(ok=True, facts=[])), ("tester", Call(ok=True, text="Yes"))]},
-             ("ran to its end · task: not known · verified: none (its check could not run: 1 command refused) · "
-              "not a success", 2))):
+             ("ran to its end · task: not known · verified: none (a check could not run) · not a success", 2))):
         rec = {"n": 1, "name": "s1", "state": "done"}
         T.settle(rec, rounds, "met", True)
         r = Result(state="done")
@@ -791,8 +792,100 @@ def test_a_check_whose_commands_were_refused_leaves_the_task_not_known(ctx: Ctx)
               "agent ran in the deciding round though its test command was refused, listed as blocking, exit 3",
               "**A yes can read `met` when the check's own test command was refused.**" in work
               and "The refusal is listed as blocking, and the run exits 3." in work)
-    ctx.check("two checks that could not run are counted together",
-              T.known_words("none", [{"refused": 1}, {"refused": 3}]) == "none (2 checks could not run: 4 commands refused)")
+    # 3.6.0.44: the run's how-it-is-known part is a class with no count in it (two real runs of one scenario on
+    # 3.6.0.43's tag differed only in "30 commands refused" against "19"); a step's own line keeps its count
+    ctx.check(f"the run's words are a class: one check or two, 1 command or 30, the same words; got "
+              f"{T.known_words('none', [{'refused': 1}])!r} {T.known_words('none', [{'refused': 3}, {'refused': 27}])!r}",
+              T.known_words("none", [{"refused": 1}]) == "none (a check could not run)"
+              and T.known_words("none", [{"refused": 3}, {"refused": 27}]) == "none (a check could not run)"
+              and T.known_words("none", []) == "none" and T.known_words("self-reported", []) == "self-reported")
+    ctx.check(f"a step's own words keep how many commands of its answering agent were refused, got "
+              f"{T.step_known('none', {'refused': 1})!r} {T.step_known('none', {'refused': 27})!r}",
+              T.step_known("none", {"refused": 1}) == "none (its check could not run: 1 command refused)"
+              and T.step_known("none", {"refused": 27}) == "none (its check could not run: 27 commands refused)")
+
+
+@test
+def test_nothing_is_called_recovered_in_a_run_that_did_not_do_its_task(ctx: Ctx):
+    """3.6.0.44 (crew/run_truth.py finish, _none_recovered): in a run whose task is not met or not known every refused
+    call is listed blocking; "recovered" is said only in a run whose task is met or that has no check. Each step's
+    outcome is decided first, by the rule by kind; the listing changes no outcome, no success and no exit code. A real
+    run on 3.6.0.43's tag whose two checks could not run listed 45 refused commands blocking and two refused Globs of
+    its tester "recovered", because another Glob ran later in the step. Red on that tag: case (a) read
+    "refused: 3 (1 blocking, 2 recovered)"."""
+    from halo_harness.crew import run_truth as T
+    from halo_harness.crew.runner import Call, Result, receipt
+    RAN, REF, GLOB_NO, GLOB_RAN = ran("Bash"), no("Bash"), no("Glob"), ran("Glob")
+
+    def made(steps: list) -> "tuple":
+        """Each step = (rounds, verdict): settled by itself, then the run finished; (the run, what finish returned)."""
+        r = Result(state="done", line="w: ran")
+        for n, (rounds, verdict) in enumerate(steps, 1):
+            rec = {"n": n, "name": f"s{n}", "state": "done", "rounds": len(rounds), "cost_usd": 0.0, "agents": [{"name": "tester"}]}
+            T.settle(rec, rounds, verdict, True)
+            r.steps.append(rec)
+        return r, T.finish(r, [])
+
+    # (a) the run's own shape: the tester's command refused (its check could not run), two of its Globs refused and
+    # a later Glob of it ran in the step (by kind: recovered)
+    a_rounds = {1: [("tester", Call(ok=True, facts=[REF, GLOB_NO, GLOB_NO, GLOB_RAN])), ("tester", Call(ok=True, text="No"))]}
+    r, changed = made([(a_rounds, "not met")])
+    ctx.check(f"(a) not known, exit 2, every refusal listed blocking, got {T.words(r)!r} {T.exit_code(r)} {T.facts_line(r)!r}",
+              T.words(r) == "ran to its end · task: not known · verified: none (a check could not run) · not a success"
+              and T.exit_code(r) == 2 and T.facts_line(r) == "commands that ran: 0 · refused: 3 (3 blocking, 0 recovered)"
+              and [d["kind"] for d in r.refused] == ["blocking"] * 3)
+    ctx.check(f"(a) the step's own line says the same list, and counts the refused commands of the agent that answered "
+              f"(1: a Glob is not a command), got {receipt(r)}",
+              any("its check could not run: 1 command refused" in ln and "refused: 3 (3 blocking, 0 recovered)" in ln for ln in receipt(r))
+              and not any("recovered)" in ln and "0 recovered)" not in ln for ln in receipt(r))
+              and not any(ln.startswith("  refused (recovered)") for ln in receipt(r)))
+    ctx.check(f"(a) finish hands back the step it changed, for its frame to be sent again, got {[s.get('n') for s in changed]}",
+              [s.get("n") for s in changed] == [1])
+
+    # (b) a run whose task is met keeps the rule by kind: a refused Glob after which a Glob ran is recovered, a success
+    b_rounds = {1: [("tester", Call(ok=True, facts=[GLOB_NO, GLOB_RAN, RAN])), ("tester", Call(ok=True, text="Yes"))]}
+    r, changed = made([(b_rounds, "met")])
+    ctx.check(f"(b) met and a success, the refusal still recovered, nothing changed at the end, got {T.words(r)!r} "
+              f"{T.facts_line(r)!r} {changed}",
+              T.words(r) == "ran to its end · task: met · verified: self-reported · a success" and T.exit_code(r) == 0
+              and T.facts_line(r) == "commands that ran: 1 · refused: 1 (0 blocking, 1 recovered)" and changed == [])
+
+    # (c) a run that is not met because of ANOTHER step: the first step stays met, its recovered Glob is listed blocking
+    c2 = {1: [("tester", Call(ok=True, facts=[RAN])), ("tester", Call(ok=True, text="No"))]}
+    r, changed = made([(b_rounds, "met"), (c2, "not met")])
+    ctx.check(f"(c) not met, exit 2; step 1 still met; its refusal listed blocking; got {T.words(r)!r} {T.exit_code(r)} "
+              f"{[s['outcome'] for s in r.steps]} {r.refused}",
+              T.words(r) == "ran to its end · task: not met · verified: self-reported · not a success" and T.exit_code(r) == 2
+              and [s["outcome"] for s in r.steps] == ["met", "not met"] and [d["kind"] for d in r.refused] == ["blocking"]
+              and [s.get("n") for s in changed] == [1])
+
+    # (d) the count beside a check that could not run follows the list: round 1 a command refused, then one ran (by
+    # kind: recovered); round 2 a command refused and nothing ran, the answer a no
+    d_rounds = {1: [("tester", Call(ok=True, facts=[REF, RAN])), ("tester", Call(ok=True, text="No"))],
+                2: [("tester", Call(ok=True, facts=[REF])), ("tester", Call(ok=True, text="No"))]}
+    rec = {"n": 1, "name": "s1", "state": "done"}
+    T.settle(rec, d_rounds, "not met", True)
+    before = (dict(rec.get("unchecked") or {}), [d["kind"] for d in rec["refused"]])
+    r = Result(state="done")
+    r.steps = [rec]
+    T.finish(r, [])
+    ctx.check(f"(d) decided by kind first (1 blocking of 2, its check could not run), then listed: 2 blocking and the "
+              f"step's count 2; got before {before}, after {rec.get('unchecked')} {[d['kind'] for d in rec['refused']]}",
+              before == ({"agent": "tester", "answer": "no", "refused": 1}, ["recovered", "blocking"])
+              and rec["unchecked"] == {"agent": "tester", "answer": "no", "refused": 2}
+              and [d["kind"] for d in rec["refused"]] == ["blocking", "blocking"]
+              and "its check could not run: 2 commands refused" in " · ".join(T.step_bits(rec)))
+
+    # (e) the runner sends the changed step's frame again before the end frame (the Try it record takes it by its n)
+    def facts(n, check):
+        return [] if check else [GLOB_NO, GLOB_RAN, REF]
+    res, seen = _run(_check_wf(most=1), Scripted(_answers(facts=facts)))
+    steps1 = [d for k, d in seen if k == "step" and d.get("n") == 1 and d.get("refused")]
+    kinds = [[x["kind"] for x in d["refused"]] for d in steps1]
+    ctx.check(f"(e) a real run of the runner: the step's frame said recovered when it ended, and says blocking again "
+              f"before the end frame, got {kinds} then {[k for k, _d in seen][-2:]}; the run's own list {res.refused}",
+              len(kinds) == 2 and kinds[0] == ["recovered", "blocking"] and kinds[1] == ["blocking", "blocking"]
+              and [k for k, _d in seen][-2:] == ["step", "end"] and all(d["kind"] == "blocking" for d in res.refused))
 
 
 @test
@@ -807,8 +900,7 @@ def test_the_three_parts_in_one_set_of_words_and_the_exit_codes_written_once(ctx
     from halo_harness.crew import run_truth as T
     from halo_harness import workflows_cli
     want = {"a": ("ran to its end · task: met · verified: self-reported · a success", 0),
-            "b": ("ran to its end · task: not known · verified: none (its check could not run: 4 commands refused) · "
-                  "not a success", 2),
+            "b": ("ran to its end · task: not known · verified: none (a check could not run) · not a success", 2),
             "c": ("failed · task: not known · verified: none · not a success", 1)}
     runs = {"a": Scripted(_answers(yes_at=1)),
             "b": Scripted(_answers(yes_at=1, facts=lambda n, c: [no("Bash")] * 4 if not c else [])),
@@ -990,9 +1082,10 @@ def test_a_checks_answer_is_a_no_only_when_it_says_no(ctx: Ctx):
 @test
 def test_the_runs_how_it_is_known_follows_its_outcome(ctx: Ctx):
     """3.6.0.33 R-S2 (the review's case C, its probe p2): the run's "how that is known" follows the run's outcome: `none`
-    when it is not known or has no check, `self-reported` only when it is met or not met; "(its check could not run: N
-    commands refused)" stays beside `none` when that is why. The receipt's head and the last line say it. Red on
-    9c42af84: case C read "verified: self-reported (its check could not run: 1 command refused)"."""
+    when it is not known or has no check, `self-reported` only when it is met or not met; "(a check could not run)"
+    (3.6.0.44: no count; before, "its check could not run: N commands refused") stays beside `none` when that is why.
+    The receipt's head and the last line say it. Red on 9c42af84: case C read "verified: self-reported (its check
+    could not run: 1 command refused)"."""
     from halo_harness.crew import run_truth as T
     from halo_harness.crew.runner import Call, Result
     RAN, REF = ran("Bash"), no("Bash")
@@ -1004,7 +1097,7 @@ def test_the_runs_how_it_is_known_follows_its_outcome(ctx: Ctx):
     r = Result(state="done", line="w: 2 step(s) ran to their end")
     r.steps = recs
     T.finish(r, [])
-    want = "ran to its end · task: not known · verified: none (its check could not run: 1 command refused) · not a success"
+    want = "ran to its end · task: not known · verified: none (a check could not run) · not a success"
     shown = {"words": T.words(r), "head": T.head("w", r), "last line": T.last_line(r)}
     ctx.check(f"C step 1 unchecked + step 2 met: verification none, got {r.verification!r}; {shown}",
               r.outcome == "not known" and r.verification == "none" and T.last_line(r) == f"{want} · exit 2"

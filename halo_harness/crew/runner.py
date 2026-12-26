@@ -289,7 +289,8 @@ def _close(res: Result, state: str, line: str, started: float, say, text: str, s
     for s in res.steps:
         if s["state"] == "running":
             s["state"] = "stopped" if state != "done" else "done"
-    truth.finish(res, steps)
+    for s in truth.finish(res, steps):  # 3.6.0.44: a step whose refused calls the run's end lists blocking says so
+        say("step", dict(s))            # again, before the end frame (the Try it record and the Map take it by its n)
     say("end", {"state": state, "line": line, "cost_usd": res.cost_usd, "seconds": round(time.time() - started, 1),
                 "text": T.short(text, 2000), **_truth(res)})
     return res

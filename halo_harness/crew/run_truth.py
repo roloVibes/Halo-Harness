@@ -15,13 +15,21 @@ agent of the step in a later round (its check included); else `blocking`. A late
 recovers nothing, and neither does a read-only command (one the engine runs in every mode: `git status` after refused
 tests is not the tests). A command sent to the background only started: it is not one that ran to its end.
 
+NOTHING IS CALLED RECOVERED IN A RUN THAT DID NOT DO ITS TASK (3.6.0.44, `finish`): in a run whose task is not met or
+not known, every refused call is listed `blocking`. "Recovered" says a refusal did not stand in the way; with the task
+not shown done Halo cannot say that. Each step's outcome is decided first, by the rule above; the listing follows the
+run's outcome and changes no outcome, no success and no exit code (such a run is not a success and exits 2 either
+way). A real run on 3.6.0.43's tag whose checks could not run listed 45 refused commands blocking and two refused
+Globs recovered, because another Glob ran later in the step.
+
 A CHECK THAT COULD NOT RUN (3.6.0.33 O1, the owner: "When required verification cannot run, the task outcome is unknown
 unless other sufficient evidence establishes it. A permission denial alone does not prove the implementation failed."):
 a step whose check was answered yes or no leaves the task `not known` (how it is known: `none`) when BOTH hold (3.6.0.33
 R-M2 with R-S1, replacing O1's rule of the deciding round only): (a) the agent that answered the check has at least one
 refused command that is `blocking` anywhere in the step (any round), and (b) no command of that agent that is not
 read-only ran to its end in the round that decided the step. Its record keeps why (`unchecked`: that agent, its answer,
-how many of its blocking refused commands the step has). A yes given so is not `met`, a no given so is not `not met`.
+how many of its refused commands the step has: in a run with such a step every refusal is listed blocking, `finish`).
+A yes given so is not `met`, a no given so is not `not met`.
 The "other sufficient evidence" (criterion R6) is a command of that agent that ran to its end in the deciding round:
 then the answer stands (`met` or `not met`) and the refusal stays listed as blocking (a met run then exits 3). A refused
 change never does this (a change is not a check). Halo counts kinds, not commands: any command of that agent that ran
@@ -176,20 +184,40 @@ def run_outcome(outcomes: list) -> str:
     return "met" if "met" in outcomes else "no check"
 
 
-def finish(res, steps: list) -> None:
-    """The run's three things from its steps (a step never reached that has a check is `not known`), and success."""
+def finish(res, steps: list) -> list:
+    """The run's three things from its steps (a step never reached that has a check is `not known`), and success.
+    3.6.0.44: in a run whose task is not met or not known no refusal is called recovered (`_none_recovered`); returns
+    the steps whose record that changed, for their frames to be sent again (crew/runner.py _close)."""
     for s in res.steps:
         if "outcome" not in s:  # skipped, or a step the run never settled: no check of it was asked
             s.update(outcome="no check", verification="none", commands=0, consented=0, refused=[])
     outs = [s["outcome"] for s in res.steps] + ["not known" for st in steps[len(res.steps):]
                                                  if isinstance(st, dict) and isinstance(st.get("repeat"), dict)]
     res.outcome = run_outcome(outs)
+    changed = [s for s in res.steps if _none_recovered(s)] if res.outcome in ("not met", "not known") else []
     # R-S2: how the run's outcome is known follows that outcome: none when it is not known or has no check
     res.verification = "self-reported" if res.outcome in ("met", "not met") else "none"
     res.refused = [{"n": s["n"], **d} for s in res.steps for d in s["refused"]]
     res.commands = sum(int(s["commands"]) for s in res.steps)
     res.success = (res.state == "done" and res.outcome in ("met", "no check")
                    and not any(d["kind"] == "blocking" for d in res.refused))
+    return changed
+
+
+def _none_recovered(s: dict) -> bool:
+    """3.6.0.44, a step of a run whose task is not met or not known: each of its refused calls is listed blocking, and
+    a check that could not run counts every refused command of the agent that answered it (they are all blocking
+    now). The step's outcome stays as `settle` decided it. True when the step's record changed."""
+    rows = [d for d in s.get("refused") or [] if isinstance(d, dict)]
+    changed = any(d.get("kind") != "blocking" for d in rows)
+    if changed:  # new rows, never the old ones changed in place: a frame already sent holds those (crew/runner.py)
+        s["refused"] = rows = [{**d, "kind": "blocking"} for d in rows]
+    un = s.get("unchecked")
+    if isinstance(un, dict):
+        n = sum(1 for d in rows if d.get("agent") == un.get("agent") and kind_of(str(d.get("tool") or "")) == "command")
+        if n and n != un.get("refused"):
+            s["unchecked"], changed = {**un, "refused": n}, True
+    return changed
 
 
 def stopped_words(recs, wf_steps) -> str:
@@ -246,14 +274,25 @@ def _n(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
+COULD_NOT_RUN = "a check could not run"
+
+
 def known_words(verification: str, unchecked) -> str:
-    """How the outcome is known, in words that never read as if something was checked when nothing could be (O1)."""
+    """How the RUN's outcome is known, in words that never read as if something was checked when nothing could be
+    (O1). 3.6.0.44: a class, with no count in it: `none (a check could not run)`, however many checks could not run
+    and however many commands were refused. The three parts of a run's end are classes; two runs that ended the same
+    way now read the same. Before, the words carried both counts (`2 checks could not run: 30 commands refused`), so
+    two real runs of one scenario that differed only in how many commands their agents tried read differently. The
+    counts stay where facts are: each such step's own line (`step_known`) and the receipt's facts line."""
     rows = [u for u in unchecked or [] if isinstance(u, dict)]
-    if not rows:
-        return str(verification or "none")
-    cmds = _n(sum(int(u.get("refused") or 0) for u in rows), "command refused", "commands refused")
-    why = "its check could not run" if len(rows) == 1 else f"{len(rows)} checks could not run"
-    return f"{verification or 'none'} ({why}: {cmds})"
+    return f"{verification or 'none'} ({COULD_NOT_RUN})" if rows else str(verification or "none")
+
+
+def step_known(verification: str, unchecked: dict) -> str:
+    """A STEP's own words when its check could not run: how many commands of the agent that answered it were refused
+    (the words a step's line always had; Studio's step rows say the same, ui flows/runTruth.ts)."""
+    cmds = _n(int((unchecked or {}).get("refused") or 0), "command refused", "commands refused")
+    return f"{verification or 'none'} (its check could not run: {cmds})"
 
 
 def end_words(state: str, outcome: str, verification: str, success: bool, unchecked=()) -> str:
@@ -346,7 +385,7 @@ def step_bits(s: dict) -> "list[str]":
     out = s.get("outcome") or "no check"
     task = f"task: {out}" + (f", {s.get('verification')}" if out in ("met", "not met") else "")
     if s.get("unchecked"):  # O1: the step's own words say its check could not run
-        task += f", {known_words(s.get('verification'), [s['unchecked']])}"
+        task += f", {step_known(s.get('verification'), s['unchecked'])}"
     ran = f"commands that ran: {int(s.get('commands') or 0)}"
     if s.get("consented"):
         ran += f" ({int(s['consented'])} under consent)"
