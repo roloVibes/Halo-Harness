@@ -1,0 +1,114 @@
+"""tests.test_deny_rule_program_path -- a deny or ask rule on a program's name also fires on that program named by its
+path, with `.exe` after its name, or after PowerShell's call operator (Halo 3.6.0.44; permissions.py
+`_basename_first`, `_ps_program_name_form`).
+
+The fault this pins was seen in a real run on 3.6.0.43's tag (case D of the stable gate): the folder's rules denied
+`python`, `python3` and `py` in Bash and in PowerShell, the agent's `python -m unittest` was refused, and the same
+tests then ran as `& '<home>\\anaconda3\\python.exe' -m unittest` (PowerShell) and as
+`'<home>\\anaconda3\\python.exe' -c ...` (Bash). The candidate made from a path kept `.exe`, a prefix rule needs the
+name followed by a space, and a PowerShell line that began with `&` and a path got no name candidate at all.
+
+1. Bash: the plain name, a quoted Windows path, a forward-slash path, the bare name with `.exe`, the other program
+   extensions and a Unix path are all denied; another program (`pythonw.exe`) is not;
+2. PowerShell: the plain name, `& '<path>\\python.exe'`, a double-quoted path with a space, a bare path, the launcher
+   by its path and Start-Process with a path are all denied; another program is not;
+3. on Windows the name fires in any case (a Windows file name is the same name in any case);
+4. the engine itself refuses the run's own two commands under the run's own rules, in a mode that allows commands.
+Run: python -m tests.test_deny_rule_program_path
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
+
+import halo_harness.permissions as P  # noqa: E402
+
+test, TESTS = new_registry()
+
+HOME = "C:\\Users\\someone"
+NAMES = ("python", "python3", "py")
+RUN_BASH = f"cd \"{HOME}\\work\" && '{HOME}\\anaconda3\\python.exe' -c \"import app\""
+RUN_PS = f"cd \"{HOME}\\work\"; & '{HOME}\\anaconda3\\python.exe' -m unittest -v test_app 2>&1"
+
+
+def _rules(tool: str) -> list:
+    return [P.parse_rule(f"{tool}({n}:*)", source="user") for n in NAMES]
+
+
+def _bash(command: str):
+    return P.bash_deny_or_ask_matches(command, _rules("Bash"))
+
+
+def _ps(command: str):
+    return P.powershell_deny_or_ask_matches(command, _rules("PowerShell"))
+
+
+@test
+def test_bash_the_program_by_its_path(ctx: Ctx):
+    fires = ["python -m unittest -v test_app",
+             RUN_BASH,  # the run's own command, its home masked
+             "C:/Users/someone/anaconda3/python.exe -m unittest",
+             "python.exe -m unittest",
+             "./tools/py.EXE -3 x.py", "./tools/py.cmd -3 x.py", "./tools/py.bat -3 x.py", "./tools/py.com -3 x.py",
+             "/usr/bin/python3 -c 'print(1)'",
+             "sudo /opt/py/python.exe -c 1"]
+    for cmd in fires:
+        ctx.check(f"Bash, denied: {cmd}", _bash(cmd) is not None)
+    for cmd in ["C:/Users/someone/anaconda3/pythonw.exe x.py", "./python_notes.txt", "ls -la", "echo python"]:
+        ctx.check(f"Bash, another program is left alone: {cmd}", _bash(cmd) is None)
+    ctx.check("the name form drops the folder and .exe", P._basename_first("/opt/py/python.exe -m x") == "python -m x")
+    ctx.check("the plain name gives no second form", P._basename_first("python -m x") == "")
+
+
+@test
+def test_powershell_the_program_by_its_path(ctx: Ctx):
+    fires = ["python -m unittest -v test_app 2>&1",
+             RUN_PS,  # the run's own command, its home masked
+             '& "C:\\Program Files\\Python311\\python.exe" -m unittest',
+             "C:\\Users\\someone\\anaconda3\\python.exe -c 1",
+             ".\\venv\\Scripts\\python.exe -c 1",
+             "& 'C:\\Windows\\py.exe' -3 -m unittest",
+             "Start-Process 'C:\\Users\\someone\\anaconda3\\python.exe' -ArgumentList '-m','unittest'",
+             "& 'C:\\Users\\someone\\anaconda3\\PYTHON.EXE' -c 1"]
+    for cmd in fires:
+        ctx.check(f"PowerShell, denied: {cmd}", _ps(cmd) is not None)
+    for cmd in ["& 'C:\\Users\\someone\\anaconda3\\pythonw.exe' x.py",
+                "Get-Command py,python,python3 -ErrorAction SilentlyContinue", "Get-ChildItem"]:
+        ctx.check(f"PowerShell, another program is left alone: {cmd}", _ps(cmd) is None)
+    ctx.check("the name form drops the call operator, the quotes, the folder and .exe",
+              P._ps_program_name_form("& 'C:\\Tools\\python.exe' -m x") == "python -m x")
+    ctx.check("the plain name gives no second form", P._ps_program_name_form("python -m x") == "")
+
+
+@test
+def test_on_windows_the_name_fires_in_any_case(ctx: Ctx):
+    if os.name != "nt":
+        ctx.check("not Windows: a file name's case matters here, nothing to pin", True)
+        return
+    for cmd in ["PYTHON.EXE -m unittest", "Python -m unittest", "C:/Tools/Python.exe -c 1"]:
+        ctx.check(f"Bash on Windows, denied: {cmd}", _bash(cmd) is not None)
+
+
+@test
+def test_the_engine_refuses_the_runs_own_commands(ctx: Ctx):
+    tmp = Path(tempfile.mkdtemp())
+    deny = [P.parse_rule(f"{tool}({n}:*)", source="user", base_dir=tmp) for tool in ("Bash", "PowerShell") for n in NAMES]
+    engine = P.PermissionEngine(mode="auto", cwd=tmp, deny_rules=deny)  # a mode that allows a command by itself
+    ctx.check("Bash: the path form is denied", engine.decide("Bash", {"command": RUN_BASH}).action == "deny")
+    ctx.check("PowerShell: the call-operator form is denied",
+              engine.decide("PowerShell", {"command": RUN_PS}).action == "deny")
+    ctx.check("Bash: a command the rules do not name still runs",
+              engine.decide("Bash", {"command": "git status"}).action == "allow")
+
+
+if __name__ == "__main__":
+    ctx = Ctx()
+    results, passed, failed, skipped = run_all(TESTS, ctx)
+    sys.exit(print_results(results, passed, failed, skipped))

@@ -266,14 +266,37 @@ def powershell_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"
     each tried both raw and canonicalised, case-insensitive."""
     candidates = ps_candidates(command)
     for cand in candidates:
-        canon = canonicalize_powershell(cand)
+        forms = [cand, canonicalize_powershell(cand)]
+        named = _ps_program_name_form(cand)  # 3.6.0.44: the program named by its path is the same program
+        if named:
+            forms += [named, canonicalize_powershell(named)]
         for rule in rules:
             if rule.kind not in ("exact", "prefix", "glob"):
                 continue
-            if (_pattern_matches_text(rule.kind, rule.value, cand, case_insensitive=True)
-                    or _pattern_matches_text(rule.kind, rule.value, canon, case_insensitive=True)):
+            if any(_pattern_matches_text(rule.kind, rule.value, f, case_insensitive=True) for f in forms):
                 return rule
     return None
+
+
+_PS_FIRST_WORD_RE = re.compile(r'^("[^"]*"|\'[^\']*\'|\S+)(.*)$', re.DOTALL)
+
+
+def _ps_program_name_form(command: str) -> str:
+    """3.6.0.44: the command with its first word reduced to the program's own name: no call operator before it, no
+    quotes, no folder, no `.exe`/`.cmd`/`.bat`/`.com` (`& 'C:\\Tools\\python.exe' -m x` -> `python -m x`), so a deny
+    or ask rule on a program's name also fires on that program named by its path. A real run on 3.6.0.43's tag ran
+    `& '<home>\\anaconda3\\python.exe' -m unittest` past a deny rule on `python`. '' when nothing changes. It only
+    ever adds a candidate."""
+    seg = command.strip().lstrip("&.{(").strip()
+    m = _PS_FIRST_WORD_RE.match(seg)
+    if not m:
+        return ""
+    first, rest = m.group(1), m.group(2)
+    name = first.strip("\"'").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    name = _EXE_EXT_RE.sub("", name)
+    if not name or name == first:
+        return ""
+    return name + rest
 
 
 # =============================================================================
@@ -749,6 +772,12 @@ def _basename_first(segment: str) -> str:
         return ""
     first = tokens[0].replace("\\", "/").rstrip("/")
     base = first.rsplit("/", 1)[-1] if "/" in first else tokens[0]
+    # 3.6.0.44: a program is the same program with `.exe` (`.cmd`, `.bat`, `.com`) after its name, and on Windows in
+    # any case. A real run on 3.6.0.43's tag ran `'C:\...\python.exe' -m unittest` past a deny rule on `python`: the
+    # candidate was `python.exe -m unittest`, and a prefix rule needs the name followed by a space.
+    base = _EXE_EXT_RE.sub("", base)
+    if os.name == "nt":
+        base = base.lower()
     if not base or base == tokens[0]:
         return ""
     return " ".join([base] + tokens[1:])
