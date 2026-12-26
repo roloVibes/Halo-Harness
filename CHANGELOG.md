@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.44] - unreleased
+## [3.6.0.44] - 2026-12-26
 
 A deny or ask rule on a program's name fires on that program named with an ending or by its path, a run from Studio
 says and keeps the line that names each check's answer an assessment, the Feed places the lines it writes from the

@@ -1,5 +1,183 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.44] - 2026-12-26
+
+A deny or ask rule on a program's name fires on that program named with an ending or by its path, a run from Studio
+says and keeps the line that names each check's answer an assessment, the Feed places the lines it writes from the
+list of agents, a run's end words among them, at their own time, a run that did not do its task calls no refused call
+recovered, a run's end words carry no count, and a TaskStop that names a background shell of its session is no longer
+refused where the mode's ask has nobody to answer it. Real runs on 3.6.0.43's tag (on Windows, in a terminal and in
+Studio, driven by a script) showed the need for each: with deny rules on `python` and consent for commands, a tester's
+refused `python -m unittest` then ran as `& '<the full path>\python.exe' -m unittest`; the record and the page of a
+run started by a press of Run it held no assessment line; helpers of that run that started while Agents → 4 · Live
+showed landed in the Feed under its end line; a run whose two checks could not run listed two refused Globs as
+recovered; two runs that ended alike said `30 commands refused` and `19 commands refused` in their end words; and a
+coder's two TaskStop calls that named its own background shells were refused and listed as blocking. All six changes
+are shown with stand-ins (tests, one of them in headless Chrome on Linux), and real runs of this release's code before
+its tag (`pre3644`, `pre3644b`, `pre3644c`: on Windows, on cloud models, driven by a script) showed each of the first
+five, as each fix says below, but for one part of the second: Run it's notification was not looked at in a real run
+(the line in the head of the Feed of Agents → 4 · Live, which no test holds, was seen in two of them). The sixth is
+shown with stand-ins only: the last of those runs was made before it, and the one such call in it was refused. None is
+yet run on this release's tag. The pages are corrected or added to in 71 places (nineteen of them for what this
+version changes), twelve places of released notes have a dated correction line under them, and one entry of the
+corrections list has one, where a reading of 3.6.0.43's tag found them saying more or less than the record or the
+code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+
+Going back: `halo update --to v3.6.0.43` goes back from this version. This version writes no new file or record kind,
+but three new keys: the row a session's log keeps of a workflow run it made holds `assessment` (the line that names
+each check's answer an assessment, empty when none is due) and `receipt` (the receipt's lines), and the run's box on
+the map can hold `assessment` in its `square`; nothing in 3.6.0.43 reads them. A run's end words changed: where
+3.6.0.43 wrote `verified: none (its check could not run: N commands refused)`, this version writes `verified: none (a
+check could not run)`, so a script of yours that reads the old words in a run's first line must read the new ones.
+
+### Fixed
+
+- **A deny or ask rule on a program's name fires on that program named with an ending or by its path.** A rule such as
+  `Bash(python:*)` or `PowerShell(python:*)` is held against the program a command starts. On 3.6.0.43 it missed that
+  program with `.exe`, `.cmd`, `.bat` or `.com` after its name, in PowerShell when the program was named by its path
+  (after the call operator `&` too), and in Bash on Windows in another case than the rule's. In a real run on
+  3.6.0.43's tag (on Windows, on one cloud model, with consent for the coder's and the tester's commands and deny
+  rules on `python`, `python3` and `py` for both shells) the tester's `python -m unittest` was refused in Bash and in
+  PowerShell and listed, the same tests then ran in PowerShell as `& '<the full path>\python.exe' -m unittest`, and
+  the run read a success. Now the rule fires on each of those forms (in Bash on Windows on the name in any case when
+  the rule is written in lower case), and a rule that names the program with its ending fires on it named by its path
+  as before. What a rule on a name still does not see (a variable that holds the program, another name of it, a script
+  or a tool that starts it) is under Known limits. Shown with stand-ins (tests that ask the engine about each form and
+  run none), and in two real runs of this release's code before its tag, with the same rules and consent (`pre3644/D`,
+  `pre3644b/D`): each command of the tester that started `python`, `python3` or `py` by name was refused and listed;
+  in the first the program named by its full path was refused as well, in Bash and after `&` in PowerShell, and the
+  tests then ran as `conda run -n base python -m unittest` (not a success, exit 3); in the second the tests ran as
+  `pytest` and `uv run pytest` (a success, exit 0). Each route is a tool that starts the program (Known limits,
+  below).
+- **A run from Studio says and keeps the line that names each check's answer an assessment.** A run a session makes on
+  the step runner (from Run it, or by the Workflow tool) showed and kept the receipt's first line only: Run it's
+  notification at the run's end was that line, the Feed and the run's box drew the run's end words without the line
+  that names each check's answer an assessment, and the session's record of the run did not hold it. So it was in a
+  real run on 3.6.0.43's tag, started by a press of Run it in Studio's page. Now Run it's notification at the run's
+  end is the whole receipt, the Feed draws the assessment line under the run's end line (shortened to 260 characters
+  unless **Full output** is on), the head of the Feed of Agents → 4 · Live says it under its first line while that
+  Feed shows the run alone, and the record keeps the line (`assessment`) and the receipt's lines (`receipt`). Shown
+  with stand-ins (a test of a session's run for the record, the run's node and the notification; headless Chrome on
+  Linux for the Feed's two lines; no test holds the head's line), and in six real runs from Studio on this release's
+  code before its tag (`pre3644`, `pre3644b`, `pre3644c`: `SA` twice and `SB`, started through the route Run it calls;
+  `sitting_2026-12-26/A` three times, started by a press of Run it in Studio's page): in each the record held the line
+  and the receipt's lines, and the Feed's last two rows were the run's end line and that line (shortened in two of the
+  last three, whole in the third, where it was 157 characters long). The head's line was seen in two of them; Run it's
+  notification was not looked at in a real run.
+- **The Feed places a line it writes from the list of agents at that line's own time.** A line that Studio's page
+  writes from the list of agents (an agent started, an agent ended, a workflow run's end words) was stamped with the
+  moment it was written. So after a run whose helpers started, and which ended, while another section showed, each
+  helper landed in the Feed as a `SPAWN` row under the run's end line, stamped with the moment Session was shown
+  again: seen in the same real run. Now such a line carries the moment the list gives for it and stands at that moment
+  in the column, so each `SPAWN` row stands where its helper started and the run's end words stand under them, at the
+  run's own end. A line that comes later than that end (main's next words, say) still stands below it. Two such lines
+  can carry one and the same time (under Python 3.12 Windows' clock can give two readings taken back to back one
+  number): then a helper's `SPAWN` row still stands above that helper's own lines, and the run's end lines stay last
+  among the lines of that time. Before that rule was added, this entry's test failed on Windows in CI, each `SPAWN`
+  row one row under its helper's first line. Shown with a stand-in in headless Chrome on Linux, and in three real runs
+  of this release's code before its tag, each started by a press of Run it in Studio's page (`sitting_2026-12-26/A` of
+  `pre3644`, `pre3644b` and `pre3644c`; the first two were made before the rule for lines of one time, the third with
+  it): the run ended while Agents → 4 · Live showed, and every helper of the run started while it showed but the first
+  (in the third run, the first two), which started before that view was opened; back on Session the Feed's last two
+  rows were the run's end line and the assessment line. In the first no `SPAWN` row was among the Feed's last twelve;
+  in the second and in the third one was, the last check's tester, written last of all the page's rows and standing at
+  its own moment, above the run's end line.
+- **A run that did not do its task calls no refused call recovered.** When a run ends with its task not met or not
+  known, every refused call of the run is listed as blocking, in the run's counts and under each step; "recovered" is
+  said only in a run whose task is met or that has no check. A real run of `bug-fix` on 3.6.0.43's tag whose two
+  checks could not run said `refused: 47 (45 blocking, 2 recovered)`: two refused Globs of its tester read recovered,
+  because a later Glob of that agent ran in the step. The listing changes no step's outcome, not the run's, not
+  whether it is a success and not its exit code. A step whose check could not run then counts every refused command of
+  the agent that answered it, and a step's frame that changed is sent again before the run's end. Shown with stand-ins
+  (tests), and in two real runs of this release's code before its tag, without consent: `refused: 42 (42 blocking, 0
+  recovered)` from a terminal (`pre3644/A`) and `refused: 39 (39 blocking, 0 recovered)` from Studio (`pre3644/SB`).
+- **A run's end words carry no count.** How a run's task is known read `none (its check could not run: N commands
+  refused)`, or `none (K checks could not run: N commands refused)` for K such steps, so two runs that ended alike
+  read differently: two real runs of `bug-fix` on 3.6.0.43's tag, each with its task not known, said `30 commands
+  refused` (from a terminal) and `19 commands refused` (from Studio). Now the run's words name a class, `verified:
+  none (a check could not run)`, the same words for one such step or several. The counts stay on the receipt's second
+  line and on each step's own line, which still reads `none (its check could not run: N commands refused)`. Shown with
+  stand-ins (tests), and in the same two runs (`pre3644/A`, `pre3644/SB`): both ended `ran to its end · task: not
+  known · verified: none (a check could not run) · not a success`, word for word alike, with 42 and 39 refused calls.
+- **A TaskStop that names a background shell of its session is not refused where the mode's ask has nobody to answer
+  it.** When a Bash command reaches its time limit, Halo moves it to the background and tells the agent to use
+  `TaskStop to stop it` (a PowerShell command is ended at its limit). Where nobody could answer the mode's ask (a
+  workflow's step, print mode) that TaskStop was refused and listed as blocking, and a blocking refusal keeps a run
+  whose task is met from being a success. A coder's two such calls were refused in a real run on 3.6.0.43's tag (from
+  a terminal, with consent), and one more in a real run of this release's code made before this change
+  (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent), where the coder then ended two processes by
+  their ids with a command. Now such a TaskStop runs, and stops the shell if it still runs, in the places where one
+  that names nothing running is not asked about (3.6.0.43): the decision is the mode's own ask, nobody could answer
+  it, and the id names a background shell of the session, running or ended (a helper and a workflow's step agents
+  share their session's shells, so it may be one that another agent of the session started: read in the code; the
+  tests stop a shell of the calling agent's own session, none that another agent started). A rule of yours for
+  TaskStop, a `PermissionRequest` hook outside print mode, a pack's policy, `plan` and `dontAsk` decide as before, and
+  a TaskStop that names a helper is still asked about. Shown with stand-ins only (tests: the decision, a session's
+  loop that stops a real shell, and a run whose command is moved to the background at its time limit and stopped by
+  its TaskStop), not in a real run.
+
+### Docs
+
+- The pages are corrected or added to in 71 places, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
+  Nineteen are there for what this version changes: sixteen with what stood before as a real run on 3.6.0.43's tag
+  showed it (four of them for a TaskStop that names a background shell), and three added on the limits page (this
+  version's item in its list of what is not run for real, one limit of the Feed's assessment line, and one of a line
+  the Feed writes with no moment of its own). The others are places where a reading of 3.6.0.43's tag found the pages
+  saying more or less than the record or the code (three of them now also say what this version changes for a TaskStop
+  that names a background shell): the limits page left out one limit that 3.6.0.43's own notes name (a You decide
+  answer fills "Who it is for" without a mark) and items of the not-run lists of 3.6.0.33, 3.6.0.36 and 3.6.0.37; many
+  of its lines named real runs up to 3.6.0.40 only, where runs on 3.6.0.42's tag and on 3.6.0.43's tag are on record
+  (the installer, the hard ends, Studio's launch token, the exit codes, the runs from Studio, a hand-out's parts, a
+  request sent once), and one said the documented installer had run "once on Windows", which was not so at the tag;
+  the places that said 3.6.0.43's three changes were tested on stand-ins only, where real runs on its tag show them;
+  the places that said a call a step's agent would be asked about is refused in a run, where in a run from Studio a
+  `PermissionRequest` hook of yours is asked first (read in the code, not run); two places that now say a Bash command
+  that only reads is asked about when it carries a redirect; `halo ps`, which lists a hand-out's worker under the kind
+  `guest-worker`; a worker's environment, said to carry "no secret at all", where the filter looks at names; `export
+  --sanitize` in `docs/CONFIG.md`, said to scrub a key, where the redactor is best-effort; the free OpenRouter models
+  a pick leaves out, which are any OpenRouter row priced zero, and the pick for an agent with no `needs`, which is not
+  always a paid model; the HANDBOOK's sentence on auto mode, which named your rules only; the fit meter's level, which
+  is arithmetic and reads no sweep; and what a sweep without `--again` prints for a model that has one.
+- Twelve places of released notes have a dated correction line under them, the lines themselves unchanged: 3.6.0.43's
+  lead paragraph, its three Fixed entries (each seen since in real runs on its tag) and its Docs entry (not every
+  place that reading found); 3.6.0.42's entry on the free OpenRouter models (three more points) and the one after it
+  (the coder made two Edit calls, not one); 3.6.0.41's lead paragraph (each of its four fixes was shown with stand-ins
+  at its tag) and its line that quotes "two independent readers" (the readers are two calls on the plan's own model);
+  the correction line of 3.6.0.41 under 3.6.0.40's notes (three more notes got a correction line then); and two lines
+  of 3.6.0.32 (the plan's two reviewers are its two readers, two calls on the plan's own model, and a step's refusals
+  stand where nobody can answer).
+- One entry of the corrections list, of 3.6.0.43, has a dated line under it: the page sentence it quotes as its "Now"
+  is corrected again in this version.
+- `docs/STUDIO-workflows.md`, `docs/COMMANDS-workflows.md`, `docs/STUDIO-sections.md`, `docs/HANDBOOK.md`,
+  `docs/ARCHITECTURE-permissions.md` and `docs/KNOWN-LIMITS.md` say what 3.6.0.44 changes.
+
+### Known limits
+
+- A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the work. It does
+  not fire where the name is not in the command as Halo reads it: a variable or a command substitution that holds the
+  program (`$PY -m unittest`, `& $p`), another name of it (`python3.11`, `pythonw`, a copy or a link), a script or a
+  tool that starts it (`./run_tests.sh`, `pytest`, `uv run python`, `conda run python`, `make test`), from Bash
+  another shell's string (`cmd /c python ...`), and from PowerShell `bash -c` or `wsl`. So a command that runs, with
+  consent or in a mode that lets commands run, can still do what the refused command was for, by another route.
+- None of the six changes is yet seen in a real run on this release's tag: each is tested on stand-ins, but for the
+  line in the head of the Feed of Agents → 4 · Live, which no test holds. The real runs named under Fixed ran this
+  release's code before its tag (`pre3644`, `pre3644b`, `pre3644c`: on Windows, on cloud models, driven by a script);
+  none of them shows the sixth change, a TaskStop that stops a background shell.
+- The Feed shortens the assessment line to 260 characters unless **Full output** is on, and on Auto a click on the
+  run's member in its group does not set the Feed of Agents → 4 · Live to the run (a click on the run's name in one of
+  that Feed's rows does), so the head's whole line takes that click.
+- In a run whose task is met, "recovered" is still counted by kind: a refused command followed by a different command
+  that ran reads as recovered, even when the second did not do what the first was for. A real run on 3.6.0.43's tag
+  was a success (exit 0) with 8 refused commands, all listed as recovered, and so was a real run of this release's
+  code before its tag, with 5 (`pre3644b/D`, from a terminal).
+- A TaskStop that names a helper of its session is still refused where nobody can be asked, and a blocking refusal
+  keeps a run whose task is met from being a success.
+- A line the Feed writes from the list of agents with no moment of its own is stamped as it is written and goes last,
+  as before.
+- The fit meter's level (`fits`, `tight`, `spill`, `no`) is arithmetic, not a measurement, and it does not read a
+  window sweep: on an installed 3.6.0.43, `halo local models` said `spill` for a model that its kept sweep and Ollama
+  both showed wholly on the card. This version does not change that.
+
 ## [3.6.0.43] - 2026-12-25
 
 A TaskStop that names nothing running is no longer refused where nobody could be asked, a run's receipt names each
@@ -1533,146 +1711,3 @@ two faults found by running Halo for real. No new capability.
   Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a run, before its
   session exists, is tested only at its guard.
 - Nothing was run on a real Mac; the macOS tests ran on hosted machines only.
-
-## [3.6.0.32] - 2026-11-29
-
-A workflow run says what really happened and may run commands when you allow it for that run; other tools get one
-door into Halo; a model you pick is the model you get. Nearly all of it comes from running Halo for real.
-
-### Added
-
-- **Three more workflows ship with Halo**: Test first (the coder writes the failing test, then makes it pass; the
-  tester runs the tests), Bug fix (the tester reproduces the bug, the coder fixes it, the tester runs the
-  reproduction and the tests again) and Idea check (the researcher looks at what exists and what it would take; the
-  reviewer answers go, needs clarification or stop). They are in `halo workflows list` and in Studio's Workflows
-  tab; Copy makes one yours. The format did not change.
-- **Command consent for one run, off by default.** A step's agent cannot ask you during a run, so a command it
-  would ask about was refused. Now you can name the agents of a workflow that may run commands without asking, for
-  that one run: `halo workflows run NAME REQUEST --allow-commands coder,tester`, or the ticks in Studio's Run it.
-  It answers only the ask that a permission mode makes for a command of a named agent. A deny rule, an ask rule
-  of yours, a command that writes where an ask rule of yours for changes points, your own hook, a pack's policy,
-  restricted mode, plan mode and a tool the agent does not have refuse as before; no agent gets a wider mode; a
-  model cannot grant it; it is not kept anywhere as a setting and ends with the run. Know what you allow: a
-  command can change files, so an agent that may not edit can still write one with a command; a path rule holds
-  for a command only where Halo can read the path in it; and a command can reach outside the folder it runs in.
-  Studio offers a tick for each agent whose commands the run would ask about. In a session at plan or don't-ask
-  mode consent has no effect, and the line before the run says so.
-- **`halo_capabilities`**, for a tool that uses Halo through `halo mcp serve`: what this installation can do
-  right now, in a form a program reads (a versioned contract, the one execution policy `local`, the modes, the
-  restrictions, the limits, the hosts that answer). Every row of its table says `tested`; a row says `validated`
-  only against a recorded real run, and none does yet.
-- **A host of yours with a key can take hand-outs when you mark it** (`"hand_out": true` on its entry in
-  `ollama.hosts`). Halo itself checks, each time a job starts, that every address its name resolves to is this
-  machine or your own network; a mark does not make a public address local. The key is not put in a worker's
-  environment, its command line, a file it may read, a prompt, a result or a log. Keep it in Halo's env file: a
-  key that is only in your shell's environment leaves the host out, with that reason.
-- **Session's Cost drawer has a Model row**: the model now, its kind, window and price, and beside it the one model
-  picker. Resting on a row shows what a switch would change before you pick; a pick switches at once and says so.
-  A preview asks no model server; where Halo does not hold a fact it says "not known yet".
-
-### Changed
-
-- **A run says three things apart**: how its execution ended ("ran to its end", stopped, capped, failed), whether
-  the task was done (met, not met, not known, no check), and how that is known (today: the agent's own word).
-  Every call an agent was refused is recorded from its own record, not from its words, and is recovered (a call
-  of the same kind later ran to its end in that step) or blocking. A run is a success only when it ran to its end,
-  its task is met or it has no check, and no blocking refusal stands. `halo workflows run` exits 0 for a success,
-  1 when the run did not run to its end, 2 when the task is not met or not known, 3 when the task is met by the
-  agents' own word but a blocking refusal stands. A command that ran after a refused change recovers nothing:
-  Halo cannot know the command made that change.
-- **The tester's run counts.** In Test first, Bug fix and the workflow Halo makes from a plan, the tester's last
-  step now has a check of its own, asked once: the run's outcome is the answer of an agent that did not build, as
-  well as the builder's.
-  Correction (2026-11-29, in 3.6.0.33): that agent runs on the same model as the builder and answers by its own
-  word: a second assessment, not independent evidence.
-- **`halo mcp serve` is the server the Claude Code plugin starts**: one server, the same tools, for any MCP
-  client, with or without the plugin. The old raw tools (a shell, file writes, with no question from Halo) are
-  off; `halo mcp serve --old-tools` still gives them FOR THIS RELEASE ONLY, says so on every start, and goes with
-  the next. With hand-outs off a client is offered `halo_capabilities` alone, and the server opens no socket.
-  A client is named by its own name in Studio, never "Claude Code" unless it says so.
-  Correction (2026-11-29, in 3.6.0.33): no real client was run on 3.6.0.32; Claude Code through the plugin was
-  run for real on 3.6.0.30; "any MCP client" is the design, not a shown fact (other clients are tested on
-  stand-ins).
-  Correction (2026-11-30, in 3.6.0.34): `halo mcp serve --old-tools` is still there in 3.6.0.33 and in 3.6.0.34,
-  deprecated as before; it did not go with the next release. When it goes is the project owner's decision, not
-  made yet.
-- **One meaning per number** in a hand-out's result and in Studio: turns are the model calls the cap counts; after
-  a job's end turns and tokens are the final counts. `docs/GUEST.md` has the table.
-  Correction (2026-12-24, in 3.6.0.41): until 3.6.0.41 Session's Timeline and a Claude Code session's Cost drew
-  neither a worker's turns nor its tokens (real runs on 3.6.0.40, where `halo_job` and `halo_job_result` gave the
-  same final counts), and the Agent panel calls its turns "calls".
-- **An empty model list says why**: `halo_models`, `halo guest status` and `halo doctor` name each host that was
-  left out and the reason, and what would qualify.
-- The shipped `code` workflow no longer says it works "in its own copy": no run makes a copy.
-- The plugin's enable, disable and uninstall lines end in `--scope user`, in the docs and in what
-  `halo guest install` prints: without it Claude Code takes the scope from the folder you are in.
-- A hand-out's worker is told who handed it the task by that client's own name, and a read-only worker is no
-  longer told to leave plan mode (it has nobody to show a plan to).
-
-### Fixed
-
-- **A workflow's step runs as the agent the workflow names.** In a session with a lineup, the lineup routed a
-  step's agent by the words of its request: a workflow made from a plan is named `plan-...`, so its coder was run
-  as the planner and built nothing. Found by a real run. A step's agent is never routed.
-- **A model picked in Session's Prompt panel switches** in a session Studio started and in a one-shot run; before,
-  the answer read as if it had and nothing changed. While a turn is running the line says that turn finishes on
-  the old model.
-- **A hand-out's worker is found on an installed Halo on Windows.** The bridge looked for it by the process it
-  had started, which there is a launcher: the worker's row stayed at "starting, 0 turns" and a stop took about
-  ten seconds. It is found by the session Halo gave it.
-- A hand-out sent right after `halo_job` said "done" was now and then refused as "a hand-out runs now".
-- Where no ripgrep is installed, a search limited to `**/*.py` found nothing in the searched folder's own files.
-- The line "The page did not open" echoed the whole address, with any token in it; it shows where the address
-  points and leaves the rest out.
-- A hand-out's worker could read Halo's own secret files when its project was the home folder; inside a worker
-  they are refused and every value in them is hidden.
-- A map that names a workflow that is gone says so; a plan's setup that cannot read the shipped `review` says so.
-- `python -m halo_harness.mcp.serve` was a second way to the raw tools; it serves nothing now.
-- A check's answer that began with words like "No failures" was read as a no. A first word "no" counts only when it
-  stands alone; an answer that is neither a yes nor a no leaves the task "not known", and the line shows it.
-
-### Checked by running it for real
-
-- 3.6.0.31's shorter request was checked after its release on three real cloud models: the same outcome on every
-  one of ten one-line asks, the same kinds of tools, and 22 to 26 percent fewer prompt tokens for an ask. Its own
-  notes say no real cloud model was called: that was true when they were written.
-  Correction (2026-11-29, in 3.6.0.33): the record of that check was not kept with this release's evidence, and the
-  per cent figure is not in the record that exists.
-- `halo workflows run bug-fix` on a real cloud model, this release's code, three ways. In a home that lets
-  changes run, with consent: the coder fixed the bug, the tester ran the reproduction and the tests and said yes;
-  a success, exit 0. The same home without consent: every command refused, the tester said no; exit 2. A home at
-  default with consent: the agent made its change with commands, its refused Edit calls stand; exit 3.
-  Correction (2026-11-29, in 3.6.0.33): the three runs were made, but no saved file records an exit code: "exit 0",
-  "exit 2" and "exit 3" here were not recorded from those runs.
-- A plan, its two reviewers, the workflow made from it and its run, through Studio's own routes on a real cloud
-  model, this release's code: without consent the run said "task: not met, not a success" (seven refused
-  commands; the coder had said yes to its own checks, the tester said no); with consent it said "a success", and
-  the agents' own records hold the test runs ("Ran 4 tests ... OK").
-  Correction (2026-11-29, in 3.6.0.33): that run was a trial on the candidate before its last fixes, and its saved
-  command records hold no results. The run on the released code was made after the tag: without consent 13
-  commands were refused and the run was not a success; with consent 8 commands ran, among them the tests ("Ran 4
-  tests ... OK"); the second run found the first run's files and built nothing new.
-  Correction (2026-12-25, in 3.6.0.44): the plan's two reviewers are its two readers: two calls on the plan's own
-  model, each without the other's answer: a second assessment, not independent evidence.
-- On the release before this one: the window sweep on a real graphics card, and a real Claude Code session
-  handing a read-only task to a local model with Studio showing the session and its worker.
-  Correction (2026-11-29, in 3.6.0.33): those runs were made on 3.6.0.30, two releases before this one; nothing
-  about hand-outs or the sweep was run on 3.6.0.32.
-
-### Not verified in the making
-
-- The runs above were driven through Studio's routes, not by a person at the page: how the page shows a run's
-  end on this release has been seen in the browser tests only, with a stand-in model.
-- `halo mcp serve` with a real Claude Code or another real client; a real host with a key; a real installed copy on
-  Windows after the worker fix (it was shown with a stand-in launcher).
-- Nothing on macOS but CI. Three macOS CI failures seen once each have no known cause; their tests now print more
-  when they fail, which is not a fix.
-- Known limits: a step's agent cannot ask you during a run (only consent, before it); in a home that refuses
-  changes a step's Edit and Write calls are refused, consent does not lift that, and a run that made its change by
-  commands there still lists the refused changes and is not a success; "recovered" is counted by kind, so a
-  refused command followed by a different command reads as recovered; outside the tester's own check a step's
-  check is the answer of the agent that did the work, and every check is an agent's word, not a mechanical one.
-  Correction (2026-12-25, in 3.6.0.44): those refusals stand where nobody can answer. In a run from Studio's Run it a
-  `PermissionRequest` hook in your own settings is asked first, and an allow or a deny from it decides the call, so
-  consent is not the only answer there (read in the code, not run); `halo workflows run` refuses the call before any
-  hook.
