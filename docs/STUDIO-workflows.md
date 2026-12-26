@@ -112,8 +112,11 @@ cost is the run's, not the builder's). The builder's daily cap covers its calls 
 
 Every run says three things apart, in the same words wherever its end is shown (the receipt's first line, the last
 line `halo workflows run` prints, the Workflow tool's result, Run it's notification, Live's row, the Try it record,
-the Map's box, on Auto the run's member in its group, and the last line of the workflow's own lane in the Feed): `ran
-to its end · task: not known · verified: none (its check could not run: 4 commands refused) · not a success`. No view
+the Map's box, on Auto the run's member in its group, and the run's end line in the workflow's own lane in the Feed):
+`ran to its end · task: not known · verified: none (a check could not run) · not a success`. The words name classes
+and hold no count (3.6.0.44): the counts are on the line under them (`commands that ran: 0 · refused: 4 (4 blocking, 0
+recovered)`) and on each step's own line. In the Feed the run's end line is the last line of the workflow's lane, or
+the last but one when the line that names each check's answer an assessment stands under it (see below). No view
 says `failed` for a run that ran to its end, and since 3.6.0.40 none marks it so: such a run gets a faint □ and a calm
 edge, a run stopped by you or at a cap the stopped ■, and only a run that failed the red ✕; only a success is drawn
 done (green). One place keeps the ✕: the Workflow tool's line in main's lane, because the tool's result is an error
@@ -138,10 +141,16 @@ more, which failed at its first step, the Feed drew the red ✕ ([KNOWN-LIMITS.m
   `human`; no run makes them yet.
 
 **A check that could not run** (3.6.0.33). A step whose check was answered yes or no leaves its task `not known` when
-both hold: the agent that answered the check has a refused command that stays blocking anywhere in the step (in any
-round), and no command of that agent ran to its end in the round that decided the step (one that only reads does not
-count). Its answer then rests on nothing it could run: how that is known reads `none (its check could not run: N
-commands refused)`, N being that agent's blocking refused commands in the step, whatever the answer was. A yes given
+both hold: the agent that answered the check has a refused command anywhere in the step (in any round) that no later
+command of it recovered (by the rule of kinds, below), and no command of that agent ran to its end in the round that
+decided the step (one that only reads does not count). Its answer then rests on nothing it could run, whatever the
+answer was. The step's own line then reads `task: not known, none (its check could not run: N commands refused)`, N
+being that agent's refused commands in the step, and the run's words read `verified: none (a check could not run)`,
+the same words for one such step or several and for any N (3.6.0.44; before, the run's words carried the counts:
+`none (its check could not run: N commands refused)`, or `none (K checks could not run: N commands refused)` for K
+such steps, so two runs that ended alike read differently there: two real runs of one workflow on 3.6.0.43's tag,
+each with its task not known, said `30 commands refused` and `19 commands refused`). The run's new words are tested
+on stand-ins, not yet in a real run. A yes given
 that way is not `met`, and a no given that way is not `not met`: a refusal alone does not show that the work failed.
 The answer is still shown as it was given (`tester said no to the check`). When a command of that agent did run to its
 end in the deciding round (its tests ran, then another command was refused), its answer stands (`met` or `not met`)
@@ -163,7 +172,21 @@ answered by <agent> on <model>`, now also says, for a check answered yes or no, 
 (it is one of the step's own agents: the step's last agent answers its check unless the step names another) and when
 it ran on the same model as another of the step's agents, whose work it checked: `coder checked its own work`,
 `tester ran on the same model as coder, whose work it checked`, or `tester checked its own work and ran on the same
-model as coder, whose work it checked`. These words are tested on stand-ins; no real run has printed them yet.
+model as coder, whose work it checked`. These words are tested on stand-ins. In real runs on 3.6.0.43's tag, from a
+terminal (`halo workflows run`, on Windows, driven by a script), the receipt printed the one-model line, the line for
+agents on 2 models (one run, of a workflow made from a plan) and the first two forms of a step's words; no real run
+has printed the third form yet.
+
+**In Studio that line stands with the run's end words** (3.6.0.44). A run a session makes on the step runner (from
+Run it, or by the Workflow tool) now carries the line that names each check's answer an assessment where Studio shows
+the run's end: in the Feed it is the line under the run's end line, and the drawer that a click on the run's box opens
+says it under its first line. Run it's notification at the run's end is the whole receipt (its first line and each
+line `halo workflows run` prints under it, down to what the workflow handed back), and the run's record keeps the line
+(`assessment`) and the receipt's lines (`receipt`). When no such line is due (no model is known, or the agents ran on
+more than one model and no check was answered yes or no), none is drawn. Before, Run it's notification was the
+receipt's first line only, the page drew the run's end words without that line, and the record did not hold it: so
+it was in a real run from Studio on 3.6.0.43's tag, started by a press of Run it. Tested on stand-ins (in node, and
+in headless Chrome on Linux); not yet in a real run.
 
 Beside them, facts read from each agent's own record, never from its words: the commands that ran to their end in the
 round that decided each step (its last round), and every refused call (step, round, agent, tool, and why: nobody could
@@ -179,6 +202,19 @@ changes and is not counted a success (in a home that refuses changes, give the s
 your own `permission_mode`). A command sent to the background only started, so it is not counted as one that ran.
 Recovered ones are listed and change nothing.
 
+**Nothing is called recovered in a run that did not do its task** (3.6.0.44). When a run ends with its task `not met`
+or `not known`, every refused call of the run is listed as blocking, in the run's counts and under each step (`refused:
+47 (47 blocking, 0 recovered)`): nothing shows that a later call made good a refused one when the task was not done.
+"Recovered" is said only in a run whose task is met or that has no check, where one refusal that stays blocking is what
+makes the run not a success. Each step's outcome is decided first, by the rule of kinds above, and this listing changes
+no step's outcome, not the run's, not whether it is a success and not its exit code (2 when it ran to its end, 1 when
+it did not, either way). A step whose check could not run then counts every refused command of the agent that answered
+it. While a run still runs, the frame of a step that has ended holds its refusals as the rule of kinds gave them; at
+the run's end such a step's frame is sent again with the list as it stands (the Try it record keeps the later one).
+Before 3.6.0.44 the rule of kinds also spoke in these runs: a real run on 3.6.0.43's tag whose two checks could not run
+listed 45 refused commands as blocking and two refused Globs of its tester as recovered, because a later Glob of that
+agent ran in the step. The new listing is tested on stand-ins, not yet in a real run.
+
 **A TaskStop that names nothing running** (3.6.0.43). TaskStop stops a background shell or a helper by its id. One
 that names nothing running (no id, or an id that is no shell or helper of the session, such as `done` or `None`) is
 not asked about where nobody could answer: it runs, stops nothing, and the agent gets the tool's own error (`Either
@@ -188,7 +224,9 @@ about as before, so where nobody can answer it is refused and listed, and it blo
 step was carried out (one the tool answered with its own error, as it answers one that names nothing, does not
 count). A rule of yours for TaskStop decides it as before. In the real runs on 3.6.0.42's tag the receipts list 53 refused TaskStop calls in ten runs; each one whose
 input the records keep named nothing running, and in four runs whose task was met they alone made the run not a
-success. The new rule is tested on stand-ins, not yet in a real run; where it holds is in
+success. The new rule is tested on stand-ins, and in one real run on 3.6.0.43's tag (`halo workflows run`, on
+Windows, driven by a script) five TaskStop calls of its coder and tester that named nothing running (`None`, `done`,
+`T1`) ran, each answered with the tool's own error, and none was listed as refused; where it holds is in
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 
 A run is **a success** only when it ran to its end, its task is met or it has no check, and no blocking refusal stands.
@@ -212,13 +250,18 @@ end (3.6.0.33).
 
 ## Commands without asking, for one run (3.6.0.32)
 
-An agent whose careful setting asks before commands cannot be asked during a run: nobody can answer, so each command
-it would be asked about is refused. A Bash command that only reads (`git status`, `ls`, `cat`) is not asked about:
-every mode allows it, so it runs without consent, and it can read files outside the run's folder. Your rules still
-hold for it (a deny or ask rule for the command, a Read rule for a path Halo can read in it). Nor is a TaskStop that
-names nothing running asked about where nobody can answer (3.6.0.43): it runs without consent and stops nothing; one
-that names a shell or helper of the session is still asked about, so it is refused, and consent does not lift it, as
-it is no command ([what a run's receipt lists](#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)).
+An agent whose careful setting asks before commands cannot ask you during a run, so each command it would be asked
+about is refused where nobody can answer: where no `PermissionRequest` hook in your own settings answers it. In a run
+from Studio's Run it such a hook is asked first, and an allow or a deny from it decides the call (read in the code,
+not run); `halo workflows run` refuses the call before any hook. A Bash command that only reads (`git status`, `ls`,
+`cat`) is not asked about: every mode allows it, so it runs without consent, and it can read files outside the run's
+folder. A command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name
+is not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag such reads of an agent
+without consent were refused. Your rules still hold for a command that only reads (a deny or ask rule for the
+command, a Read rule for a path Halo can read in it). Nor is a TaskStop that names nothing running asked about where
+nobody can answer (3.6.0.43): it runs without consent and stops nothing; one that names a shell or helper of the
+session is still asked about, so where nobody can answer it is refused, and consent does not lift it, as it is no
+command ([what a run's receipt lists](#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)).
 For one run you can let named agents of the workflow run commands without being asked: `halo workflows run
 <name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per agent that asks, all
 off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a map, Try it or a
@@ -229,28 +272,32 @@ neither mode asks about one; in both a Bash command that only reads runs, as in 
 
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
-rule refuses, a call an ask rule of yours names (asked, so refused), a command that writes where an ask rule of yours
-for changes points (a place Halo can read in the command's own text), a command reaching a path a Read or Edit rule
-denies (a path Halo can read in the command's own text), a command your own PreToolUse hook refuses or an enabled
-pack's policy refuses or asks about, a command sent to the background (its shell would outlive the run), plan mode,
-`--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later run or main. It never
-gives a wider mode: an agent that asks before changes is still asked before its Edit and Write calls, so those are
-refused.
+rule refuses, a call an ask rule of yours names (asked, so refused where nobody can answer), a command that writes
+where an ask rule of yours for changes points (a place Halo can read in the command's own text), a command reaching a
+path a Read or Edit rule denies (a path Halo can read in the command's own text), a command your own PreToolUse hook
+refuses or an enabled pack's policy refuses or asks about, a command sent to the background (its shell would outlive
+the run), plan mode, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later
+run or main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write
+calls, so where nobody can answer those are refused.
 
 **Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
-refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Of the list
-above, five items have been run for real (a real model, a real run), each in its own run, each refused call listed in
-the run's receipt: an agent's Edit refused under consent in a home at `default` (first on 3.6.0.32), a deny rule, a
-command that writes where an ask rule for changes points (its refusal names the mode's ask, not the rule), another
-agent of the run (every command of the agent not named refused while the named one's ran) and a later run without
-consent after one with it (every command refused). Each of the five was seen on 3.6.0.39 and again on 3.6.0.40 (on
-Windows, on one cloud model), and each but the ask rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35). A
-command sent to the background was refused under consent in one real run of 3.6.0.42's code before its tag, with an
-agent's `needs` not yet passed on (three times; sent again in the foreground, it ran). Of the rest, an agent's Write
-refused under consent was seen in a real run on 3.6.0.42's tag, beside its Edit, in a home at `default`. Every other
-item is tested on stand-ins only today (the tests' scripted model in a scratch home): a call an ask rule of yours
-names, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, plan mode, `--restricted`, a tool
-the agent does not have, a helper and main.
+refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Nor does a
+refused command mean its work was not done: a deny or ask rule on a program's name refuses the commands in which Halo
+can read that name, and a command that runs can do the same work by a route the rule does not see
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs)). Of the list above, five items have been run for real (a
+real model, a real run), each in its own run, each refused call listed in the run's receipt: an agent's Edit refused
+under consent in a home at `default` (first on 3.6.0.32), a deny rule, a command that writes where an ask rule for
+changes points (its refusal names the mode's ask, not the rule), another agent of the run (every command of the agent
+not named refused while the named one's ran) and a later run without consent after one with it (every command refused).
+Each of the five was seen on 3.6.0.39 and again on 3.6.0.40 (on Windows, on one cloud model), and each but the ask
+rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35). All five were seen again on 3.6.0.42's tag (on two cloud
+models) and on 3.6.0.43's tag (on one), where under the deny rule on `python` a consented command then ran the same
+tests by the program's full path (the limit above). A command sent to the background was refused under consent in one
+real run of 3.6.0.42's code before its tag, with an agent's `needs` not yet passed on (three times; sent again in the
+foreground, it ran). Of the rest, an agent's Write refused under consent was seen in a real run on 3.6.0.42's tag,
+beside its Edit, in a home at `default`. Every other item is tested on stand-ins only today (the tests' scripted model
+in a scratch home): a call an ask rule of yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a
+pack's policy, plan mode, `--restricted`, a tool the agent does not have, a helper and main.
 
 **A command can change files.** Consent for an agent's commands is consent for what those commands do: an agent that
 may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only
@@ -262,10 +309,10 @@ Halo decides for a command and what it does not is in [ARCHITECTURE-permissions.
 The consent is not kept as a setting anywhere and gives nothing to a later run; the record of the run says who had it
 (its receipt names them, its step lines count the commands that ran under it).
 
-A home with no `permission_mode` runs its sessions in `default`, and there a run refuses its agents' changes and
-every command they would be asked about (an agent never runs in a wider mode than its session; a Bash command that
-only reads still runs); consent lifts only the named agents' commands, and your own `permission_mode` setting decides
-about their Edit and Write calls.
+A home with no `permission_mode` runs its sessions in `default`, and there, where nobody can answer, a run refuses its
+agents' changes and every command they would be asked about (an agent never runs in a wider mode than its session; a
+Bash command that only reads still runs); consent lifts only the named agents' commands, and your own
+`permission_mode` setting decides about their Edit and Write calls.
 
 ## A hold before one step (3.6.0.37)
 

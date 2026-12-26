@@ -35,12 +35,12 @@ credentials here) runs on the session's model, and the one-line reason says so. 
 such picks fetches a stale OpenRouter list again before its first step and rebuilds the index from it, waiting at most
 6 seconds; when that fails, the run picks from the list as it was and one line says so (tested on stand-ins; with no
 list on disk the fetch ran in real runs, [MODELS-catalog.md](MODELS-catalog.md)). Since 3.6.0.42 an `auto` or
-`measured` pick never chooses a free OpenRouter model from the catalog (a `:free` variant, or OpenRouter's free router
-`or:openrouter/free`), and the one-line reason says when one would have been the pick; with no other candidate the
-agent runs on the session's model, whatever that is. Name one yourself (a role, an agent's `model:`, a call's `model`)
-to run on it (tested on stand-ins; the reason's words were seen in a real run of 3.6.0.42's code before its tag, with
-an agent's `needs` not yet passed on). Since 3.6.0.42 the `needs` in an agent's own file count too when a workflow's
-step starts it by name (before, that pick weighed none).
+`measured` pick never chooses a free OpenRouter model from the catalog (a `:free` variant, or an OpenRouter row whose
+price is stated as zero, such as OpenRouter's free router `or:openrouter/free`), and the one-line reason says when one
+would have been the pick; with no other candidate the agent runs on the session's model, whatever that is. Name one
+yourself (a role, an agent's `model:`, a call's `model`) to run on it (tested on stand-ins; the reason's words were
+seen in a real run of 3.6.0.42's code before its tag, with an agent's `needs` not yet passed on). Since 3.6.0.42 the
+`needs` in an agent's own file count too when a workflow's step starts it by name (before, that pick weighed none).
 
 ### Measured
 

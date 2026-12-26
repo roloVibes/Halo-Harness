@@ -308,8 +308,9 @@ Claude login, a shell line or a Bash prompt. No mode edits.
 permission mode reach it, and nothing under `~/.claude` is read or written by it. Every model it would call (its
 small model, a title, an escalation, a fallback) must be one of the models above: anything else is refused before a
 request is built, so a gateway on this machine in front of a paid account is never reached. Its environment carries no
-secret at all: no name with TOKEN, KEY, SECRET, CREDENTIAL or PASSWORD in it, no `AWS_*`, no
-`GOOGLE_APPLICATION_CREDENTIALS`, no proxy setting, no `HALO_MODEL` / `HALO_MODEL_SMALL`.
+variable named as a secret: no name with TOKEN, KEY, SECRET, CREDENTIAL or PASSWORD in it, no `AWS_*`, no
+`GOOGLE_APPLICATION_CREDENTIALS`, no proxy setting, no `HALO_MODEL` / `HALO_MODEL_SMALL`, and no name an `ollama.hosts`
+entry keeps its key under (`api_key_env`): a filter on names, so a secret under another name is not looked for.
 
 What the worker is given and refused is decided by Halo for each of its calls (the tools it is given, plan mode, where it may read);
 it is not isolated from the folder or the machine: it is a process with your own rights, and what Halo's rules decide
@@ -368,9 +369,11 @@ and timing, never words) count a worker's calls as they count every call. Halo w
 
 **Closing**: every worker ends with the bridge that started it, however the bridge ends (its input closes, it is killed
 hard, Claude Code is killed, `halo update`, `halo stop`): on Windows the bridge's own Job holds it, on Linux and macOS
-the worker watches the bridge and ends within two seconds of it going. `halo ps` names a running worker ("hand-out
-worker"); Studio draws it under the session's main and not as a session of its own while that session lives (a
-worker whose session is gone shows as a session, so it can be stopped).
+the worker watches the bridge and ends within two seconds of it going. `halo ps` lists a running worker with the kind
+`guest-worker`, and a `halo (print)` session of the worker's beside it. Studio draws the worker under the session's
+main, and its sessions list leaves it out, but while that session lives the Feed's chip of other sessions counts the
+worker's own print session as one running in a terminal (a real run on 3.6.0.43's tag). A worker whose session is
+gone shows as a session, so it can be stopped.
 
 **Limits**: Halo cannot see whether a loaded model is busy (a hand-out with `load: true` may wait behind it). On a
 network host with an `ssh:` entry and no measured window, a worker chooses its window without the card's memory

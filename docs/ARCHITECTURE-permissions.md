@@ -11,19 +11,25 @@ deny), your hooks (`PreToolUse`) and an enabled pack's policy; for one workflow 
 (`--allow-commands`, or the ticks of Studio's Run it) answers in advance the ask a mode raises for a named agent's
 command, and nothing else ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
 For a shell command (Bash, PowerShell) Halo reads the command's own text: for Bash, whether it only reads (every mode
-allows such a command), and for both, the paths it can see there (a redirect, the operands of a reader or a writer
-such as `cat`, `cp`, `mv`, `tee`, `rm`, `Get-Content`, `Set-Content`), which it holds against your Read and Edit path
-rules (`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`). Halo has no read-only list for PowerShell: a
+allows such a command; one with a redirect, `2>/dev/null` included, a `$(...)`, a backquote or a path before the
+program's name never counts as one, and in Studio runs on 3.6.0.43's tag such reads of an agent without consent
+were refused), and for both, the paths it can see there (a redirect, the operands of a reader or a writer such as
+`cat`, `cp`, `mv`, `tee`, `rm`, `Get-Content`, `Set-Content`), which it holds against your Read and Edit path rules
+(`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`). Halo has no read-only list for PowerShell: a
 PowerShell command that only reads is decided as every other PowerShell call. After your deny and ask rules (as for
 every call, below), `auto` and `bypassPermissions` allow it, `plan` refuses it (an allow rule of yours does not change
 that), an allow rule of yours allows it, and else it is "Everything else" in the table below: asked in `default` and
 `acceptEdits`, refused in `dontAsk`.
 
 **What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
-your own rights: it can read and write wherever the operating system lets your user, start other programs and reach
-the network. A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or
-used by a program the command starts is not seen, so no path rule holds for it. A refused Edit therefore does not mean
-the file stayed as it was while commands may run: an allowed command can change it.
+your own rights: it can read and write wherever the operating system lets your user, start other programs and reach the
+network. A path inside a script the command runs, behind an interpreter's `-c` or `-e` (`python -c "..."`), or used by
+a program the command starts is not seen, so no path rule holds for it. A refused Edit therefore does not mean the file
+stayed as it was while commands may run: an allowed command can change it. A deny or ask rule on a program's name
+(`Bash(python:*)`) is held against the name as the command's own text gives it: a program that a variable holds, that
+runs under another name, or that a script or a tool the command starts runs in turn is not seen, so no such rule holds
+for it; what the rule does see, and since which release, is on
+[KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs).
 
 **The words.** A mode, a rule, command consent, a working folder and a worktree are none of them isolation, a sandbox
 or a security boundary: they decide which tool calls Halo makes, not what an allowed command can reach. Separation
@@ -222,7 +228,10 @@ place of `(none)` when it has some). All three must hold:
 The allow's source is the mode, not consent. A pack's deny or ask and your PreToolUse hook still stand over it, as
 over any allowed call. Everything else is decided as before: a TaskStop that names a shell or helper of the
 session, running or ended, is asked about, so where nobody can answer it is refused. Tested on stand-ins
-(`tests/test_policy_gate.py`, `tests/test_crew_flow_run.py`); no real run of it is recorded.
+(`tests/test_policy_gate.py`, `tests/test_crew_flow_run.py`), and seen in one real run on 3.6.0.43's tag
+(`halo workflows run`, on Windows, driven by a script): five TaskStop calls of its coder and tester that named
+nothing running (`None`, `done`, `T1`) ran, each answered with the tool's own error, and the receipt lists no
+refusal of them.
 
 ## Hooks protocol
 

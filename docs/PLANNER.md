@@ -128,9 +128,12 @@ question of round 1 whose words start with "Who" or "Whom" and hold "for" or "us
 pick fills it, or your own words (up to 400 characters there), or, when you chose You decide, the recommended option,
 which is still listed under assumptions (neither the plan's "For:" nor `plan.md` marks it so). A placeholder answer
 ("None", "n/a", "TBD") fills nothing, and when you leave that question unanswered, no other answer is taken in its
-place. The answer's own line in the record of the talk keeps those words (`for_whom`); a later reply of the planner
-may reword them, and the plan's readers never change them. Tested on stand-ins (the tests' scripted planner, through
-Studio's routes), not yet in a real run.
+place. The answer's own line in the record of the talk keeps those words (`for_whom`); a later reply of the planner may
+reword them, and the plan's readers (two calls on the plan's own model) never change them. Tested on stand-ins (the
+tests' scripted planner, through Studio's routes), and seen in five real plans on 3.6.0.43's tag (on Windows, driven by
+a script): round 1's first who-question was answered with your own words in two (the planner called through Studio's
+routes) and with a pick in three (in Studio's page), and each answer filled "Who it is for". A You decide answer that
+fills it has not been seen in a real run.
 Opening a plan never rewrites a file you changed by hand; the next change of the plan (an answer, an accepted objection)
 writes both files again from the data. Halo does not read your edits back: the plan it keeps is the record of your answers.
 
@@ -181,8 +184,8 @@ preview of ONE new workflow of yours, drawn where the questions were (not in the
   (3.6.0.32): it ran to its end, its task met / not met / not known, and how that is known (self-reported: the
   coder's and the tester's own word), with the commands that ran and the calls that were refused counted from each agent's own record. It is a
   success only when its task is met and no refused call blocked a step; a coder that asks before commands has each
-  command it would be asked about refused in a run (a Bash command that only reads still runs) unless you tick it on
-  Run it's form for that run
+  command it would be asked about refused in a run where nobody can answer (a Bash command that only reads still runs)
+  unless you tick it on Run it's form for that run
   ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
 - its line for every step: "Build the plan <name>: <its goal>. Read the plan first: <plan.md by its full path>", so
   each step's first request names the plan and tells the agent to read it first.

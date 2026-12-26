@@ -73,7 +73,10 @@ arithmetic on the host's hardware card):
 The bar's title (and the TUI row's word) says why: "on the GPU with room to
 spare: 32,768 of the 61,440 it holds here (6.0 GiB held by other programs)".
 The host card comes from the Ollama panel's cache; a picker never reads the
-GPU for it.
+GPU for it. The level is that arithmetic's answer, not a measurement, and
+it does not read a window sweep: it can say `spill` for a model that runs
+wholly on the card
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#local-models-and-the-steward)).
 
 ## When the main model cannot orchestrate
 

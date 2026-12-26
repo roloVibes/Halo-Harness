@@ -496,7 +496,8 @@ def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx
 _LINK_3642 = "(ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not)"
 _X_CORRECTED = (
     # 3.6.0.43: the line counts the run on 3.6.0.42's tag too (6 of its 20 pairs used different tools); 7 to 13 stays gone
-    ("docs/KNOWN-LIMITS.md", "7 to 13 of the 20 pairs did not", "6 to 14 of the 20 pairs did not"),
+    # 3.6.0.44: and the run on 3.6.0.43's tag (5 of its 20 pairs)
+    ("docs/KNOWN-LIMITS.md", "7 to 13 of the 20 pairs did not", "5 to 14 of the 20 pairs did not"),
     ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the "
      "worktree (only the function that words it is tested), and a model given the Agent tool's words for a kept "
      "worktree (\"own worktree\"): whether a model reads them differently is not known;"),
@@ -648,6 +649,115 @@ def test_no_page_puts_the_runs_before_the_tag_of_3_6_0_38_on_its_code(ctx: Ctx):
     guest = " ".join((REPO / "docs" / "GUEST.md").read_text(encoding="utf-8").split())
     ctx.check("GUEST.md still names those runs, on the code before the tag",
               "among them, on 3.6.0.38's code before its tag, `halo mcp serve`" in guest)
+
+
+# 3.6.0.44 (gate line M1 on v3.6.0.43): every place of its section of the corrections list, as (file, lines at the tag).
+_Y_PLACES = (
+    ("docs/ARCHITECTURE-permissions.md", ("13-16", "26", "224-225")),
+    ("docs/ARCHITECTURE-runtime.md", ("151-154",)),
+    ("docs/COMMANDS-local.md", ("241",)),
+    ("docs/COMMANDS-workflows.md", ("32",)),
+    ("docs/CONFIG.md", ("703-704",)),
+    ("docs/GUEST.md", ("310-312", "371-373")),
+    ("docs/HANDBOOK.md", ("83-84", "85-87", "425")),
+    ("docs/KNOWN-LIMITS.md", ("14-15", "19-21", "22-23", "24-27", "28", "30", "51-52", "53", "56-57", "73-76",
+     "80-81", "115-119", "120-123", "127", "134-136", "142-143", "145-148", "149-150", "151-154", "161-168",
+     "171-175", "187-188", "213-215", "218-220", "246-251", "256-259", "345-348", "349-351", "358-360", "361-364",
+     "399", "416-421", "422-424", "460-462", "470-472", "481-485")),
+    ("docs/MODELS-cards.md", ("76",)),
+    ("docs/PLANNER.md", ("132-133", "184-185")),
+    ("docs/ROLES.md", ("38-43",)),
+    ("docs/STUDIO-sections.md", ("54",)),
+    ("docs/STUDIO-workflows.md", ("115-116", "141-144", "166", "181", "189-192", "215-221", "232-238", "241-242",
+     "246-247", "265-268")),
+    ("CHANGELOG.md", ("18-22", "47-48", "49-59", "60-71", "75-102", "154-171", "172-183", "221-224", "290-297",
+     "379-383", "1605-1612", "1626-1630")),
+    ("docs/CORRECTIONS.md", ("561-581",)),
+)
+# (file, words that stood in v3.6.0.43 ("\x00": none, the words are an added limit or sentence), words now)
+_Y_CORRECTED = (
+    ("docs/KNOWN-LIMITS.md", "from nothing on Linux and once on Windows", "from nothing on Linux and on Windows**: on "
+     "Linux on the six releases above"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "**A deny or ask rule on a program's name refuses the commands in which Halo can "
+     "read that name, not the work.**"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "**The fit meter's level is that arithmetic's answer, not a measurement**"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "When you choose You decide, the recommended option fills it, and neither the "
+     "plan's \"For:\" nor `plan.md` marks it as assumed"),
+    ("docs/GUEST.md", "Its environment carries no secret at all", "Its environment carries no variable named as a "
+     "secret"),
+    ("docs/GUEST.md", "`halo ps` names a running worker (\"hand-out worker\")", "`halo ps` lists a running worker with "
+     "the kind `guest-worker`"),
+    ("docs/CONFIG.md", "scrub that from what they export", "replace the key shapes the redactor knows in what they "
+     "export, a best-effort step"),
+    ("docs/ROLES.md", "(a `:free` variant, or OpenRouter's free router `or:openrouter/free`)", "or an OpenRouter row "
+     "whose price is stated as zero"),
+    ("docs/HANDBOOK.md", "auto mode allows everything except a rule *you* wrote yourself", "blocked by a hook of "
+     "yours, or refused or asked about by a pack policy you armed"),
+    ("docs/ARCHITECTURE-runtime.md", "it stops nothing, and nothing is recorded;", "no refusal is recorded in "
+     "`permission_denials`"),
+    ("docs/STUDIO-workflows.md", "(its check could not run: 4 commands refused) · not a success`", "`ran to its end · "
+     "task: not known · verified: none (a check could not run) · not a success`"),
+    ("docs/STUDIO-workflows.md", "These words are tested on stand-ins; no real run has printed them yet.",
+     "**Nothing is called recovered in a run that did not do its task** (3.6.0.44)."),
+    ("docs/STUDIO-workflows.md", "\x00", "**In Studio that line stands with the run's end words** (3.6.0.44)."),
+    ("docs/COMMANDS-workflows.md", "(its check could not run: 4 commands refused) · not a success · exit 2`",
+     "verified: none (a check could not run) · not a success · exit 2`"),
+    ("docs/STUDIO-sections.md", "\x00", "carries the moment that list gives for it and stands at that moment in the "
+     "column (3.6.0.44"),
+    ("docs/COMMANDS-local.md", "\x00", "Without `--again`, a model that already has a finished sweep for this digest "
+     "and server is not loaded"),
+)
+
+
+@test
+def test_the_corrections_of_3_6_0_44_have_their_entries(ctx: Ctx):
+    """3.6.0.44 (gate line M1 on v3.6.0.43): a reading of 3.6.0.43's tag found the pages saying less than the record
+    in places (real runs on 3.6.0.42's tag and on 3.6.0.43's tag that the limits page did not name; 3.6.0.43's three
+    changes called tested on stand-ins only), more in others ("once on Windows"; a worker's environment with "no
+    secret at all"; a call "refused" where a `PermissionRequest` hook is asked first), and without one limit of
+    3.6.0.43's own notes; and five code changes of 3.6.0.44 change what the pages say of a run's end words, of the
+    Feed, of "recovered" and of a rule on a program's name. Each place has its entry in docs/CORRECTIONS.md's
+    3.6.0.44 section (newest first); thirteen dated correction lines stand under twelve places of released notes,
+    whose own lines a diff against the tag shows unchanged. Red on v3.6.0.43: no 3.6.0.44 section, and the old words
+    stood."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.44]"), log.find("## [3.6.0.43]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.44 section (unreleased, or dated by its release) above 3.6.0.43", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Fixed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    ctx.check("it says how to go back, and the keys it adds",
+              "Going back: `halo update --to v3.6.0.43` goes back from this version." in norm(sec)
+              and "`assessment`" in sec and "`receipt`" in sec)
+    added = [x for x in log[older:].splitlines() if "Correction (2026-12-25, in 3.6.0.44):" in x]
+    ctx.check(f"thirteen correction lines of 3.6.0.44 stand under released notes, got {len(added)}", len(added) == 13)
+    for line in added:
+        ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
+                  line.startswith("  Correction (") and len(line) <= 118)
+    for rel, was, now in _Y_CORRECTED:
+        page = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was[:40]!r} stands no more, and it says {now[:50]!r}", was not in page and now in page)
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.44 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = corr.find("## Corrected in 3.6.0.43 (2026-12-25)")
+    new = corr[head.start():below] if head and 0 <= head.start() < below else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.44 section, newest first", bool(new))
+    for sub in ("### The pages", "### The released notes", "### This list itself"):
+        ctx.check(f"it has {sub!r}", sub in new)
+    places = [f"`{rel}:{line}`" for rel, lines in _Y_PLACES for line in lines]
+    ctx.check(f"the table names its places, got {len(places)}", len(places) >= 70)
+    for place in places:
+        ctx.check(f"{place} has its entry in the 3.6.0.44 section", f"**{place}**" in new)
+    # at least these entries: two entries can share one place (a sentence corrected and a paragraph added after it)
+    ctx.check("each entry ends with its date and 3.6.0.44",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.44\.", new)) >= len(places))
+    ctx.check("the entry of 3.6.0.43 whose \"Now\" is corrected again says so under it, and keeps its words",
+              "Corrected again 2026-12-25, in 3.6.0.44:" in corr[below:]
+              and "it stops nothing, and nothing is recorded;" in corr[below:])
 
 
 if __name__ == "__main__":

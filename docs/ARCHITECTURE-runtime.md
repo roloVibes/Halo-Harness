@@ -150,7 +150,9 @@ since there is no live stream to show a card on; in print mode the
 child's engine has already made the mode table's ask and an ask rule's a
 deny. A TaskStop that names nothing running is not refused there: where
 nobody could answer its mode's ask, it is allowed and goes on as any
-allowed call (run, it stops nothing, and nothing is recorded;
+allowed call (run, it stops nothing, and no refusal is recorded in
+`permission_denials`: the call and the tool's error are kept in the
+agent's own record, as any call's are;
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043)).
 When a child finishes, its own newly-appended `usage` nodes
 are summed and rolled into the parent as **one** ordinary `usage` node

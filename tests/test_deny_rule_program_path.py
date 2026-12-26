@@ -13,7 +13,9 @@ name followed by a space, and a PowerShell line that began with `&` and a path g
 2. PowerShell: the plain name, `& '<path>\\python.exe'`, a double-quoted path with a space, a bare path, the launcher
    by its path and Start-Process with a path are all denied; another program is not;
 3. on Windows the name fires in any case (a Windows file name is the same name in any case);
-4. the engine itself refuses the run's own two commands under the run's own rules, in a mode that allows commands.
+4. the engine itself refuses the run's own two commands under the run's own rules, in a mode that allows commands;
+5. what such a rule does not see (a variable, another name, a script or a tool that starts the program, another
+   shell's string) is allowed, as the limits page says; what it saw before 3.6.0.44 is still denied.
 Run: python -m tests.test_deny_rule_program_path
 """
 
@@ -106,6 +108,49 @@ def test_the_engine_refuses_the_runs_own_commands(ctx: Ctx):
               engine.decide("PowerShell", {"command": RUN_PS}).action == "deny")
     ctx.check("Bash: a command the rules do not name still runs",
               engine.decide("Bash", {"command": "git status"}).action == "allow")
+
+
+@test
+def test_what_a_rule_on_a_name_does_not_see_is_what_the_limits_page_says(ctx: Ctx):
+    """The limit as it is, pinned so the page cannot say more than the engine does: a rule on a program's name is
+    held against the name as the command's own text gives it. Each form below is one the limits page names as not
+    seen (docs/KNOWN-LIMITS.md, "A deny or ask rule on a program's name ..."); each is allowed in a mode that allows
+    a command by itself, under the run's own rules. When the engine learns one of them, this test and that page's
+    sentence change together."""
+    tmp = Path(tempfile.mkdtemp())
+    deny = [P.parse_rule(f"{tool}({n}:*)", source="user", base_dir=tmp) for tool in ("Bash", "PowerShell") for n in NAMES]
+    engine = P.PermissionEngine(mode="auto", cwd=tmp, deny_rules=deny)
+    not_seen = {
+        "Bash": ["$PY -m unittest",  # a variable holds the program
+                 "\"$(which python)\" -m unittest",  # a command substitution holds it
+                 "python3.11 -m unittest", "pythonw x.py",  # another name of it
+                 "cp /usr/bin/python ./p && ./p -m unittest",  # a copy under another name
+                 "./run_tests.sh", "pytest -q", "uv run python -m unittest", "make test",  # a script or a tool starts it
+                 "cmd /c python -m unittest", "powershell -Command \"python -m unittest\""],  # another shell's string
+        "PowerShell": ["$p = 'C:\\Tools\\python.exe'; & $p -m unittest",  # a variable holds the program
+                       "python3.11 -m unittest", "pythonw x.py",
+                       ".\\run_tests.ps1", "pytest -q", "uv run python -m unittest",
+                       "bash -c 'python -m unittest'", "wsl python3 -m unittest"],
+    }
+    for tool, cmds in not_seen.items():
+        for cmd in cmds:
+            got = engine.decide(tool, {"command": cmd}).action
+            ctx.check(f"{tool}, not seen (allowed), got {got}: {cmd}", got == "allow")
+    seen_before = {"Bash": ["/usr/bin/python3 x.py", "env python x.py", "timeout 5 python x.py", "xargs python",
+                            "bash -c 'python x.py'", "eval 'python x.py'"],
+                   "PowerShell": ["PYTHON -m unittest", "& { python -m unittest }", "Start-Process python -ArgumentList '-m'",
+                                  "cmd /c python -m unittest", "powershell -Command \"python -m unittest\""]}
+    for tool, cmds in seen_before.items():
+        for cmd in cmds:
+            got = engine.decide(tool, {"command": cmd}).action
+            ctx.check(f"{tool}, seen as before 3.6.0.44 (denied), got {got}: {cmd}", got == "deny")
+    page = " ".join((Path(__file__).resolve().parent.parent / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8").split())
+    work = page[page.find("## Workflows and their runs"):page.find("## Studio")]
+    ctx.check("the limits page says it, under the workflows' limits, beside what consent never lifts",
+              "**A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the "
+              "work.**" in work
+              and "It does not fire where the name is not in the command as Halo reads it" in work
+              and work.find("A deny or ask rule on a program's name refuses") < work.find("**Of what consent never lifts"))
 
 
 if __name__ == "__main__":

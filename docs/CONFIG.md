@@ -701,7 +701,10 @@ breakdown; the status bar appends "· saved $x" to the cost segment. See
   -- `redact()` keeps the first four characters and elides the rest (tested
   on stand-ins). A tool's own output can still carry one into a transcript
   (a Bash `env` dump, a Read of a settings file): `halo export
-  --sanitize`/`/export --sanitize` scrub that from what they export.
+  --sanitize`/`/export --sanitize` replace the key shapes the redactor
+  knows in what they export, a best-effort step: a key of another shape,
+  under a name that does not look like a key, can pass
+  ([PRIVACY.md](PRIVACY.md)).
 - An `ollama.hosts`/`huggingface.endpoints`/`huggingface.local_servers` key
   saved through `halo init`'s tabs is never written into `config.json` as
   plaintext either (fix pass C-1) -- it goes into the same shared env file

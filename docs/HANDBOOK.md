@@ -81,10 +81,12 @@ halo                         # full-screen TUI
    shows a suggested rule, `5` allow once and always ask (writes an ask rule
    to `.claude/settings.local.json`: Halo asks for it every time, also in
    auto and acceptEdits; bypassPermissions skips it; a run with no one to
-   ask, `-p` or a workflow, is refused it). `Shift+Tab`
+   ask, `-p` or a workflow, is refused it, though in a workflow run from
+   Studio a `PermissionRequest` hook of yours is asked first). `Shift+Tab`
    cycles into `auto` mode any time you'd rather not be asked at all --
-   auto mode allows everything except a rule *you* wrote yourself, never a
-   built-in judgment call.
+   auto mode allows everything not matched by a deny or ask rule *you*
+   wrote yourself, blocked by a hook of yours, or refused or asked about
+   by a pack policy you armed -- never a built-in judgment call.
 5. **Steering**: type another line and hit `Enter` while a turn is still
    running -- it queues and is woven in at the next safe point (a chunk
    boundary, or right after the tool call in progress finishes), shown as
@@ -422,7 +424,16 @@ payload or `find -exec`, a tool's global options (`git -C x push`, `docker
 --context x run`), PowerShell script blocks and `-Command` strings, and a
 `Read(...)` rule also covers the Bash readers (`cat ~/.ssh/id_rsa`, `grep`,
 `sed`, `awk`, `cp`, `< file`) and files below a directory handed to Grep or
-Glob. An allow rule matches exactly as before and auto mode with no rules
+Glob. Since 3.6.0.44 a rule on a program's name also fires on that program
+with `.exe`, `.cmd`, `.bat` or `.com` after its name (`python.exe x.py`,
+`C:/Tools/python.exe x.py`), in PowerShell on the program named by its path,
+after the call operator too (`& 'C:\Tools\python.exe' x.py`), and in Bash on
+Windows in any case; in Bash a path without such an ending already fired
+(`/usr/bin/python3 x.py`). It does not fire where the name is not in
+the command as Halo reads it (a variable that holds the program, another name
+of it, a script or a tool that starts it):
+[KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs). An allow rule
+matches exactly as before and auto mode with no rules
 still allows. A rule that does not parse is reported (a line at startup,
 `/permissions`, `halo doctor`) instead of silently doing nothing.
 

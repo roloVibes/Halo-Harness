@@ -49,83 +49,65 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    **Watch in Session** on the Roles Live tab or on a live Orchestra run's
    line and **Open in Session** in a node's `...` menu land here too. With nothing saved for the browser,
    Studio opens here while a session of this harness is live.
-2. **Watch everything at once (Live)**: every agent's text, each tool call
-   and its result, what it hands back and what it asks you land in one
-   column in the order they happen. Each line leads with the live log's
-   columns (3.1.7.0): the time, the kind (`TOOL`, `TEXT`, `THINK`, `OUT`,
-   `ASK`, `SPAWN`, `STATE`, `YOU`, `ERR`) and the agent's tag: its own
-   colour, its name and its state glyph (cyan works, amber waits, green done, red failed; a faint ■ stopped
-   and, for a workflow run that ran to its end without a success, a faint □). In a narrow column the time,
-   the kind and the tag share one row and the line runs under them. A tool call is one compact row, "runs
-   Bash", what it runs on and its time ticking while it runs, then the first line of its result; click the
-   row and its whole result opens under it. An output or a hand-back is a block; an ask is an amber
-   card with its `A` / `R` / `S` / `O` answers. The head is one row
-   (3.6.0.36): how many agents work and how many lines, the chip of a pin,
-   the mode word, the session in words (cut with "...", whole on hover; "N
-   other sessions running" while another runs opens the list of sessions),
-   then **Follow**, **Full output**, **Timeline**, **Screenshot** and
-   **Export** (the session export: the session as one Markdown file).
-   **Full output** shows every row whole, the rows that come later too (no
-   **show all**, every tool result open; this browser keeps the choice). A
-   hand-back shows its first 1800 characters, then **show all**. The Feed
-   keeps 20000 characters of a text or a tool's result; past that the row
-   says where it is cut, and the session's transcript has it all. **Timeline** (off until you turn it on; this browser
-   keeps the choice) draws Activity's timeline strip for this session under the head, one lane per live agent over 5,
-   15 or 60 minutes (a lane click shows only that agent); a line under a lane's bars says its agent's own numbers,
-   exact (`3 calls · 12,000 in · 900 out`; a hand-out worker's `2 turns · 2,593 in · 136 out`; none for a Bash job, a
-   workflow square or a Claude Code session's own agents; 3.6.0.41, tested on stand-ins). Follow is on from the start:
-   scroll up (or type a steer) and the view holds, **N new rows · follow** or a scroll back to the newest row brings
-   you back. Click a tag and the column shows only that agent; the tag again, its chip's x (or `Esc`) shows everyone. A
-   row's **steer ▸** (or `s` on a row) opens the Steer box at the foot, with Pause and Stop.
-   A full path in a row (its text, its inline code, a tool's target or
-   result) is underlined: click it and the file manager opens the folder
-   that holds it, the file selected where the system can; the file is
-   never opened or run. It opens on the machine that runs Studio, not the
-   one you sit at; when it cannot, the reason reads under the path for a
-   few seconds. A drag over a path selects it, to copy. A path of another
-   machine's session is plain text. 3.6.0.39: the same in the Prompt
-   panel; a short name (`src/app.py:12`, `README.md`) is plain text until
-   the pointer rests on it or you click it and it is found in the
-   session's starting folder; a full path with a space and no quotes is
-   underlined up to the space, and a rest grows it over the whole path.
-   Hover a line and that agent's node lights on the map. The newest 500
-   lines stay in the column; the full log is in Activity.
-   **Thinking you can see** (3.3.16.2): a model's reasoning is its own kind,
-   `THINK`, one row per thought however many pieces it streams in: muted
-   italic on a thin violet rule, a caret while it grows, eight lines with
-   **show all** for the rest (the row grows), and once the agent acts, a small
-   suffix with how long it thought and, when the provider reports them, its
-   tokens (`thought 4.2 s · 812 tokens`). A model with no thinking shows no
-   THINK row; nothing is made up. Thought, then act: the row's chip says what
-   it led to (`then ran Edit basket.py`, `then answered`) and jumps there, and
-   **why?** on that action row opens the thought that preceded it right under
-   the row (with **what the model saw** beside it, the turn's postmortem).
-   The timeline's lanes are drawn by phase: thinking (violet), running a
-   tool (cyan), writing (green), waiting on you (amber), idle (a thin line);
-   hover a segment for its length, click a thinking one and the column
-   scrolls to that thought.
-   **Agents talking** (3.3.16.2): one agent's words to another are a `TALK`
-   row: the speaker's tag, an arrow, the listener's tag and why it was said,
-   `TASK` (a parent hands a child its task; the SPAWN row keeps its one line),
-   `HAND-BACK` (a child's last words to its parent), `STEER` (one agent steering
-   another; your own steer stays `YOU`), `SQUARE` (a Workflow square's hand-off
-   and what came back, the square named) or `HAND-OVER` (Hand to... another
-   machine, the machine named); the words clamp at eight lines like a thought.
-   A hand-back is one row: when the agent's OUT block ("done, its last words")
-   is already there with nothing of its own after it, that block becomes the
-   TALK row; an OUT that would land after a TALK hand-back is not added. The
-   edge between the two agents on the map lights once, from the speaker to
-   the listener. The optional **Conversations** panel (its button in the view bar;
-   never open on load, its button counts threads and messages) shows them as
-   threads: the pairs that have talked on the left, newest first, with the
-   count and the last line; the chosen pair's messages on the right, each on
-   its speaker's side with its reason and time, a reply under what it
-   answers. Click a message to see its row in Live; **show in Live** narrows
-   Live to that pair (its chip in Live's header shows everything again).
-
-   ![Live pinned to the implementer: its thoughts, each linked to the Edit or Read it led to, and its timeline lane in phases](media/studio-thinking.png)
-
-   ![Live with TALK rows (main hands the researcher a task, the researcher hands back, a square hand-off) and the Conversations panel open on the main and researcher thread](media/studio-talk.png)
+2. **Watch everything at once (Live)**: every agent's text, each tool call and its result, what it hands back and what
+   it asks you land in one column in the order they happen. A line the page writes from the list of agents (an agent
+   started, an agent ended, a workflow run's end words) carries the moment that list gives for it and stands at that
+   moment in the column (3.6.0.44; with no such moment it is stamped as it is written and goes last). So after a run
+   whose helpers started, and which ended, while another section showed, each `SPAWN` row stands where its helper
+   started and the run's end words are the Feed's last rows. Before, each such helper landed as a `SPAWN` row stamped
+   with the moment Session was shown again, under the run's end line: seen in a real run from Studio on 3.6.0.43's tag.
+   The new order is tested in headless Chrome on Linux with a stand-in, not yet in a real run. Each line leads with the
+   live log's columns (3.1.7.0): the time, the kind (`TOOL`, `TEXT`, `THINK`, `OUT`, `ASK`, `SPAWN`, `STATE`, `YOU`,
+   `ERR`) and the agent's tag: its own colour, its name and its state glyph (cyan works, amber waits, green done, red
+   failed; a faint ■ stopped and, for a workflow run that ran to its end without a success, a faint □). In a narrow
+   column the time, the kind and the tag share one row and the line runs under them. A tool call is one compact row,
+   "runs Bash", what it runs on and its time ticking while it runs, then the first line of its result; click the row
+   and its whole result opens under it. An output or a hand-back is a block; an ask is an amber card with its `A` / `R`
+   / `S` / `O` answers. The head is one row (3.6.0.36): how many agents work and how many lines, the chip of a pin, the
+   mode word, the session in words (cut with "...", whole on hover; "N other sessions running" while another runs opens
+   the list of sessions), then **Follow**, **Full output**, **Timeline**, **Screenshot** and **Export** (the session
+   export: the session as one Markdown file). **Full output** shows every row whole, the rows that come later too (no
+   **show all**, every tool result open; this browser keeps the choice). A hand-back shows its first 1800 characters,
+   then **show all**. The Feed keeps 20000 characters of a text or a tool's result; past that the row says where it is
+   cut, and the session's transcript has it all. **Timeline** (off until you turn it on; this browser keeps the choice)
+   draws Activity's timeline strip for this session under the head, one lane per live agent over 5, 15 or 60 minutes (a
+   lane click shows only that agent); a line under a lane's bars says its agent's own numbers, exact (`3 calls · 12,000
+   in · 900 out`; a hand-out worker's `2 turns · 2,593 in · 136 out`; none for a Bash job, a workflow square or a
+   Claude Code session's own agents; 3.6.0.41, tested on stand-ins). Follow is on from the start: scroll up (or type a
+   steer) and the view holds, **N new rows · follow** or a scroll back to the newest row brings you back. Click a tag
+   and the column shows only that agent; the tag again, its chip's x (or `Esc`) shows everyone. A row's **steer ▸** (or
+   `s` on a row) opens the Steer box at the foot, with Pause and Stop. A full path in a row (its text, its inline code,
+   a tool's target or result) is underlined: click it and the file manager opens the folder that holds it, the file
+   selected where the system can; the file is never opened or run. It opens on the machine that runs Studio, not the
+   one you sit at; when it cannot, the reason reads under the path for a few seconds. A drag over a path selects it, to
+   copy. A path of another machine's session is plain text. 3.6.0.39: the same in the Prompt panel; a short name
+   (`src/app.py:12`, `README.md`) is plain text until the pointer rests on it or you click it and it is found in the
+   session's starting folder; a full path with a space and no quotes is underlined up to the space, and a rest grows it
+   over the whole path. Hover a line and that agent's node lights on the map. The newest 500 lines stay in the column;
+   the full log is in Activity. **Thinking you can see** (3.3.16.2): a model's reasoning is its own kind, `THINK`, one
+   row per thought however many pieces it streams in: muted italic on a thin violet rule, a caret while it grows, eight
+   lines with **show all** for the rest (the row grows), and once the agent acts, a small suffix with how long it
+   thought and, when the provider reports them, its tokens (`thought 4.2 s · 812 tokens`). A model with no thinking
+   shows no THINK row; nothing is made up. Thought, then act: the row's chip says what it led to (`then ran Edit
+   basket.py`, `then answered`) and jumps there, and **why?** on that action row opens the thought that preceded it
+   right under the row (with **what the model saw** beside it, the turn's postmortem). The timeline's lanes are drawn
+   by phase: thinking (violet), running a tool (cyan), writing (green), waiting on you (amber), idle (a thin line);
+   hover a segment for its length, click a thinking one and the column scrolls to that thought. **Agents talking**
+   (3.3.16.2): one agent's words to another are a `TALK` row: the speaker's tag, an arrow, the listener's tag and why
+   it was said, `TASK` (a parent hands a child its task; the SPAWN row keeps its one line), `HAND-BACK` (a child's last
+   words to its parent), `STEER` (one agent steering another; your own steer stays `YOU`), `SQUARE` (a Workflow
+   square's hand-off and what came back, the square named) or `HAND-OVER` (Hand to... another machine, the machine
+   named); the words clamp at eight lines like a thought. A hand-back is one row: when the agent's OUT block ("done,
+   its last words") is already there with nothing of its own after it, that block becomes the TALK row; an OUT that
+   would land after a TALK hand-back is not added. The edge between the two agents on the map lights once, from the
+   speaker to the listener. The optional **Conversations** panel (its button in the view bar; never open on load, its
+   button counts threads and messages) shows them as threads: the pairs that have talked on the left, newest first,
+   with the count and the last line; the chosen pair's messages on the right, each on its speaker's side with its
+   reason and time, a reply under what it answers. Click a message to see its row in Live; **show in Live** narrows
+   Live to that pair (its chip in Live's header shows everything again). ![Live pinned to the implementer: its
+   thoughts, each linked to the Edit or Read it led to, and its timeline lane in phases](media/studio-thinking.png)
+   ![Live with TALK rows (main hands the researcher a task, the researcher hands back, a square hand-off) and the
+   Conversations panel open on the main and researcher thread](media/studio-talk.png)
 3. **Steer from the column**: Steer (the header button, a row's steer, or `s` on a row) opens the Steer box at the
    column's foot; x or `Esc` closes it (the text you typed and did not send is there the next time). It talks
    to the agent you pinned, or, with none pinned, to the chosen session's

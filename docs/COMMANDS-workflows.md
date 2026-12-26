@@ -29,7 +29,8 @@ halo workflows run my-review "review it" --hold-before 2   # asks you on the ter
 `halo workflows run` says how the run ended, whether its task was done and how that is known
 ([STUDIO-workflows.md](STUDIO-workflows.md#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)),
 in the receipt's words, and its last line says them again with its exit code (`ran to its end · task: not known ·
-verified: none (its check could not run: 4 commands refused) · not a success · exit 2`). Its exit codes, in the same
+verified: none (a check could not run) · not a success · exit 2`; since 3.6.0.44 these words hold no count: how many
+commands were refused is on the receipt's second line and on each step's own line). Its exit codes, in the same
 sentences as `halo workflows run --help` and Studio's page:
 
 - **0** a success: it ran to its end, its task was met or it has no check, and no refused call blocked a step
