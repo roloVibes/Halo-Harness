@@ -169,7 +169,7 @@ class SessionLog:
                             tool: Optional[str] = None, error_class: Optional[str] = None,
                             ms: Optional[float] = None, num_bytes: Optional[int] = None,
                             spilled: Optional[bool] = None, policy: Optional[dict] = None,
-                            denied_by: Optional[str] = None) -> dict:
+                            denied_by: Optional[str] = None, allowed_by: Optional[str] = None) -> dict:
         """H10 Part A: `tool`/`error_class`/`ms`/`num_bytes`/`spilled` are
         non-wire telemetry -- `derive_request` reconstructs a `tool_result`
         wire block from ONLY `tool_use_id`/`content`/`is_error` (see its own
@@ -194,6 +194,8 @@ class SessionLog:
             node["policy"] = policy
         if denied_by:  # 3.6.0.32 R: a refused call's decision source (mode, hook, a rule's layer); non-wire
             node["denied_by"] = denied_by
+        if allowed_by:  # 3.6.0.45: "consent" on a command a workflow run's consent let run (the mode alone would have
+            node["allowed_by"] = allowed_by  # asked): the mark on each command a step line counts; non-wire
         return self._append(node)
 
     def append_usage(self, usage: dict, cost_usd=None, *, agent_id: Optional[str] = None,

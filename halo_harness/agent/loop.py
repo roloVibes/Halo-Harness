@@ -6722,6 +6722,7 @@ class Session:
 
         if decision.source == "consent" and decision.action == "allow":  # 3.6.0.32 R: lifted in policy_gate, none refused it
             self._run_consent.count()
+            item["allowed_by"] = "consent"  # 3.6.0.45: the same call is marked on its own result line in the record
         if decision.action == "deny":
             item["denied_by"] = decision.source  # R2-S3: a mode, a hook or a rule (crew/run_truth.py `why_of`)
             text = _policy_gate.text(decision) or f"Permission denied: {decision.reason}"  # a pack's: its own line
@@ -7156,7 +7157,8 @@ class Session:
             self.log.append_tool_result(tool_use_id=tool_id, content=text, is_error=True,
                                          tool=name, error_class=error_class,
                                          num_bytes=len(text.encode("utf-8", errors="replace")) if isinstance(text, str) else None,
-                                         policy=_policy_gate.fields(item).get("policy"), denied_by=item.get("denied_by"))
+                                         policy=_policy_gate.fields(item).get("policy"), denied_by=item.get("denied_by"),
+                                         allowed_by=item.get("allowed_by"))
             yield events.Event("tool_result", {"id": tool_id, "ok": False, "summary": text, **_policy_gate.fields(item)},
                                turn=turn_no)
             if item.get("permission_denial") is not None:
@@ -7257,7 +7259,7 @@ class Session:
             tool_use_id=tool_id, content=content_for_log, is_error=tr.is_error, tool=name,
             error_class=error_class, ms=tr.duration_ms,
             num_bytes=len(summary_text.encode("utf-8", errors="replace")) if isinstance(summary_text, str) else None,
-            spilled=spilled, policy=_policy_gate.fields(item).get("policy"),
+            spilled=spilled, policy=_policy_gate.fields(item).get("policy"), allowed_by=item.get("allowed_by"),
         )
         # review finding 15: `summary` alone (200 chars) is what Ctrl+O's
         # pager showed too, since `set_result` used to overwrite the

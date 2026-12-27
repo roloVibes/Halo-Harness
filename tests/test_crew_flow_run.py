@@ -505,6 +505,50 @@ def test_consent_lets_the_named_agent_run_its_commands_and_no_other(ctx: Ctx):
                   and "  refused (blocking): round 1, tester, Bash: nobody could be asked" in out)
 
 
+def _result_rows(rig) -> list:
+    """Every tool result line of every session log the run left (the run's own and each agent's)."""
+    from halo_harness.agent.sessions import sessions_dir
+    out = []
+    for p in sessions_dir(rig.proj).rglob("*.jsonl"):
+        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("type") == "tool_result" and row.get("tool"):
+                out.append(row)
+    return out
+
+
+@test
+def test_each_command_that_ran_under_consent_is_marked_on_its_own_result_line(ctx: Ctx):
+    """3.6.0.45: a step line counts the commands that ran under the run's consent, and the record marks each of them:
+    the result line of such a command in its agent's session log carries `allowed_by: consent`. With `--allow-commands
+    coder` the coder's one command is counted and marked, and the tester's refused command carries no mark; in the
+    same run with no consent nothing is counted and nothing is marked. Wrong builds caught: a count with no mark on any
+    line, a mark on a refused call, a mark without consent, more marked lines than the step lines count."""
+    from tests.helpers.crew_rig import CrewRig
+    with CrewRig() as rig:
+        auto_home(rig)
+        rc, out, err, seen = run_cli(rig, TWO, "--allow-commands", "coder")
+        rows = [r for r in _result_rows(rig) if r.get("tool") == "Bash"]
+        marked = [r for r in rows if r.get("allowed_by")]
+        refused = [r for r in rows if r.get("error_class") == "denied_by_rule"]
+        ctx.check(f"the run counts 1 under consent; got {rc}\n{out[:900]}\n{err[-300:]}",
+                  rc == 3 and "commands that ran: 1 (1 under consent)" in out and out.count("under consent)") == 1)
+        ctx.check(f"one Bash result line is marked, with `allowed_by: consent`, and it ran: {marked}",
+                  len(marked) == 1 and marked[0].get("allowed_by") == "consent" and marked[0].get("ok") is True
+                  and marked[0].get("ms") is not None)
+        ctx.check(f"the tester's refused command carries no mark: {refused}",
+                  len(refused) == 1 and "allowed_by" not in refused[0])
+    with CrewRig() as rig:
+        auto_home(rig)
+        rc, out, err, seen = run_cli(rig, TWO)
+        rows = [r for r in _result_rows(rig) if r.get("tool") == "Bash"]
+        ctx.check(f"no consent: nothing counted under consent, no line marked; got {rc} {rows}\n{out[:600]}",
+                  "under consent)" not in out and len(rows) == 2 and not [r for r in rows if "allowed_by" in r])
+
+
 @test
 def test_without_consent_both_are_refused_and_consent_names_only_this_workflows_agents(ctx: Ctx):
     """Off by default (ruling 6): the same run with no option refuses both commands and says so before step 1; a name
