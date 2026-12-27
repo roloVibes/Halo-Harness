@@ -194,8 +194,11 @@ you trust "a success", run the tests yourself.
 - **The mark on a command that ran under consent is kept in its agent's session log only** (3.6.0.45). The result line
   of such a command there carries `allowed_by: consent`. The receipt keeps its count per step, and nothing else in Halo
   reads the mark yet: the receipt, and what Studio shows of a run, are built as before. A result line that Halo writes
-  in place of a missing one, for a call left unanswered when its turn was cut off or its process ended hard, carries no
-  mark, whether or not the command was counted.
+  in place of a missing one carries no mark, whether or not the command was counted: Halo writes one when a turn ends
+  on an interrupt or an error, when a session's log is opened again or switched to, and for a call that its turn never
+  reached. A counted command that was held back to run with reads next to it, and then did not start because the turn
+  was interrupted or a new message came first, keeps the mark on the line Halo writes for it, and stays in the step's
+  count. Both are read in the code, not run.
 - **A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the work.** Since
   3.6.0.44 a rule such as `Bash(python:*)` or `PowerShell(python:*)` also fires on that program with `.exe`, `.cmd`,
   `.bat` or `.com` after its name (`python.exe -m unittest`, `C:/Tools/python.exe -m unittest`), in PowerShell on the
@@ -500,8 +503,9 @@ you trust "a success", run the tests yourself.
   earlier real runs in which a script pressed the Stop of the run's own row in the page: step 3 "done" in `rc3640/SS`
   and `rc3640/SS_attempt2` (on 3.6.0.40) and in `rc3643/SS`, and step 2 "done" in `rc3642/SS`, each over those end
   words, where the receipt said "stopped by you during step 3" (step 2 in `rc3642/SS`). In the three stopped runs on
-  record before those (`rc3633/SS`, `rc3634/SS` and `rc3639/SS`), where a script posted the command Studio's Stop
-  sends, the stopped step was drawn "stopped". The cause is not known; it is not fixed in this release.
+  record before those (`rc3633/SS`, `rc3634/SS` and `rc3639/SS`), which a script stopped with the session's interrupt
+  (what the page sends from the Stop on a running `!` command), not with the Stop of the run's row, the stopped step
+  was drawn "stopped". The cause is not known; it is not fixed in this release.
 - **A run whose row was written before 3.6.0.33 has no end words** and keeps the mark of its row.
 - **A page opened in the middle of a run names the steps that have started**; the next ones are named as they
   start. Rows written by 3.6.0.39 or an earlier version name no step, and a run's own row there keeps no end time.
@@ -618,10 +622,11 @@ you trust "a success", run the tests yourself.
 - **`halo_job` and `halo_job_result` say `"step": "thinking"` for a job that has ended.** For a hand-out that was done
   both answered `"state": "done"` beside it, and for one stopped by Studio's Stop the answer said `"state": "stopped"`
   beside it: in the six hand-out sittings on record from 2026-12-23 on, Claude Code driven by a script, on an installed
-  3.6.0.40 (twice; after the first one's Stop the answer said `"state": "done"`), 3.6.0.42 and 3.6.0.43, in the gate on
-  3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-  (`pre3645/sitting_2026-12-26/H`). `step` keeps the worker's last reading from while it ran (read in the code): read
-  `state`. It is not fixed in this release.
+  3.6.0.40 (twice; in the first the Stop was not pressed, and the job meant for it ended done), 3.6.0.42 and 3.6.0.43,
+  in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
+  (`pre3645/sitting_2026-12-26/H`); and earlier in a hand-out on 3.6.0.30 (2026-11-29), where `halo_job_result`
+  answered `"state": "done"` beside it. `step` keeps the worker's last reading from while it ran (read in the code):
+  read `state`. It is not fixed in this release.
 - **A stop from Studio** was run for real on 3.6.0.40, on an installed 3.6.0.42, 3.6.0.43 and 3.6.0.44, and on an
   installed 3.6.0.44 again before 3.6.0.45's tag (pressed by a script, on Windows): each time the worker's row drew the
   job stopped, and `halo_job` then said `stopped`, by Studio's Stop.

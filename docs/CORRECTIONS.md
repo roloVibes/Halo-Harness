@@ -45,11 +45,13 @@ the sweep and `W` the Windows install); and `pre3645`, what was run before 3.6.0
 3.6.0.45's code, and in its `sitting_2026-12-26` a sweep (`S`), a hand-out (`H`) and a Windows install with the new
 line (`W`), each on or of the released 3.6.0.44. The older folders are named in the sections below; where an entry
 names one that is not, it says what was run there. The section was begun on 2026-12-26, the date in its heading. Each
-entry ends with the day its words were last written: 2026-12-26, or 2026-12-27 for the sixteen written again on that
+entry ends with the day its words were last written: 2026-12-26, or 2026-12-27 for the nineteen written again on that
 day, after the work branch was read before the tag (ten on the limits page that named the runs on 3.6.0.44 only, where
 the record holds the same on earlier versions: nine of the added limits and the sentence added to the item on Agents →
-Live; and the entry for the README's install line, whose place was a line short, with the five entries that point to
-it). The release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
+Live; the entry for the README's install line, whose place was a line short, with the five entries that point to it;
+the two entries on where the mark is kept, whose sentence on a result line written for a command that did not run said
+more than the code; and one entry of this list, one word of whose evidence was changed for a test of the docs). The
+release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
@@ -516,18 +518,25 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
   - Now: added after it, nothing removed: "**The mark on a command that ran under consent is kept in its agent's
     session log only** (3.6.0.45). The result line of such a command there carries `allowed_by: consent`. The receipt
     keeps its count per step, and nothing else in Halo reads the mark yet: the receipt, and what Studio shows of a run,
-    are built as before. A result line that Halo writes in place of a missing one, for a call left unanswered when its
-    turn was cut off or its process ended hard, carries no mark, whether or not the command was counted."
+    are built as before. A result line that Halo writes in place of a missing one carries no mark, whether or not the
+    command was counted: Halo writes one when a turn ends on an interrupt or an error, when a session's log is opened
+    again or switched to, and for a call that its turn never reached. A counted command that was held back to run with
+    reads next to it, and then did not start because the turn was interrupted or a new message came first, keeps the
+    mark on the line Halo writes for it, and stays in the step's count. Both are read in the code, not run."
   - The evidence: `halo_harness/agent/loop.py` (where a call that a run's consent let run is counted, the same call is
     marked) and `halo_harness/agent/log.py`, `append_tool_result` (the key `allowed_by` on the call's result line);
     `tests/test_crew_flow_run.py`, `test_each_command_that_ran_under_consent_is_marked_on_its_own_result_line`. Nothing
     else in `halo_harness` names the key: the receipt's count per step is built from the run's own facts, as before.
     The line written in place of a missing result: `halo_harness/agent/invariants.py`, `synthesize_missing_results` (it
-    passes the call's id, the reason as the text and the error flag, and nothing else), called where a turn is cut off,
-    where a session's log is opened again and where a session switches to another log (`halo_harness/agent/loop.py`,
-    `halo_harness/agent/session_switch.py`); the mark is set on the call where it is counted and passed on only where
-    the loop writes the call's own result (`halo_harness/agent/loop.py`). No test looks at that line for the mark.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    passes the call's id, the reason as the text and the error flag, and nothing else), called where a turn ends on an
+    interrupt or an error, where a session's log is opened again and where a session switches to another log
+    (`halo_harness/agent/loop.py`, `halo_harness/agent/session_switch.py`); and `_synthesize_unrun_tool_results`
+    (`halo_harness/agent/loop.py`), which makes a new line, with no mark, for a call its turn never reached. The mark
+    is set on the call where it is counted, and `_finalize_tool_result` (`halo_harness/agent/loop.py`) passes it on
+    wherever the loop writes that call's own line: also for a Bash command that was queued to run with the reads beside
+    it and then not run (`_abandon_queued`, and the branch for a new message, in the same file). The count is not taken
+    back (`halo_harness/crew/run_consent.py`, `count`). No test looks at either kind of line for the mark.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:192`**
   - Was: "On the tag itself it is not yet run."
   - Now: "On 3.6.0.44's tag, with the same rules and consent (`rc3644/D`: on Windows, on one cloud model, from a
@@ -766,8 +775,8 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
     (`rc3640` SA, SB, SE, SE_attempt2, SG, SS, SS_attempt2), five on 3.6.0.42's tag (`rc3642` SA, SB, SE, SG, SS), six
     on 3.6.0.43's tag (`rc3643` SA, SB, SB_attempt2, SE, SG, SS), two of 3.6.0.44's code before its tag (`pre3644/SB`,
     `pre3644b/SA`) and five on 3.6.0.44's tag (`rc3644` SA, SB, SE, SG, SS); the picture of Agents → 4 · Live shows
-    "Done · $0.0x" only. In `pre3644/SA`, the third such run of 3.6.0.44's code before its tag, the drawer's line reads
-    "Done · $0.01" and no more, over the run in the map's box. The pictures of the runs from Studio on 3.6.0.33,
+    "Done" and the cost only. In `pre3644/SA`, the third such run of 3.6.0.44's code before its tag, the drawer's line
+    reads "Done · $0.01" and no more, over the run in the map's box. The pictures of the runs from Studio on 3.6.0.33,
     3.6.0.34 and 3.6.0.39 (`rc3633`, `rc3634`, `rc3639`: no map named in how they were started), and the kept text of
     the nine runs started by a press of Run it for a workflow made from a plan, show the line without those words. The
     count is drawn by halo_harness/studio/ui/src/routes/crew/map/truth.ts statusLine (`off`); 3.6.0.45 does not change
@@ -865,9 +874,10 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
     success"). The same was drawn in the four earlier real runs in which a script pressed the Stop of the run's own row
     in the page: step 3 "done" in `rc3640/SS` and `rc3640/SS_attempt2` (on 3.6.0.40) and in `rc3643/SS`, and step 2
     "done" in `rc3642/SS`, each over those end words, where the receipt said "stopped by you during step 3" (step 2 in
-    `rc3642/SS`). In the three stopped runs on record before those (`rc3633/SS`, `rc3634/SS` and `rc3639/SS`), where a
-    script posted the command Studio's Stop sends, the stopped step was drawn "stopped". The cause is not known; it is
-    not fixed in this release."
+    `rc3642/SS`). In the three stopped runs on record before those (`rc3633/SS`, `rc3634/SS` and `rc3639/SS`), which a
+    script stopped with the session's interrupt (what the page sends from the Stop on a running `!` command), not with
+    the Stop of the run's row, the stopped step was drawn "stopped". The cause is not known; it is not fixed in this
+    release."
   - The evidence: Real runs from Studio stopped while they ran, driven by a script; the page's own text at each run's
     end is kept beside the pictures. It draws every step up to the stopped one "done" and the end words "stopped by you
     · task: not known · verified: none · not a success" in `rc3640/SS`, `rc3640/SS_attempt2`, `rc3643/SS` and
@@ -875,8 +885,10 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
     line "step 3 Run the reproduction and the tests again: stopped by you") and in `rc3642/SS` (steps 1 and 2 "done",
     step 3 "next"; its receipt says "stopped by you during step 2"); in each of the five the Stop of the run's own row
     was pressed in the page. In `rc3633/SS` and `rc3634/SS` (stopped during step 2) and in `rc3639/SS` (during step 3),
-    where the script posted the command Studio's Stop sends (`{"cmd": "interrupt"}`), the stopped step is drawn
-    "stopped". 3.6.0.45 changes no Studio code.
+    which the script stopped with the session's interrupt (it posted `{"cmd": "interrupt"}` to the session; Studio's
+    page sends that only from the Stop on a running `!` command:
+    `halo_harness/studio/ui/src/routes/session/promptSend.ts`, `stopBang`), not with the Stop of the run's row, the
+    stopped step is drawn "stopped". 3.6.0.45 changes no Studio code.
   - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:465-466`**
   - Was: "**On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
@@ -887,9 +899,9 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
   - The evidence: The records of six hand-out sittings, Claude Code driven by a script (`sitting_2026-12-23/H` and
     `sitting_2026-12-23/H_attempt2` on an installed 3.6.0.40, `sitting_2026-12-25/H` on an installed 3.6.0.42,
     `rc3643/sitting_2026-12-25/H`, and on an installed 3.6.0.44 `rc3644` and `pre3645`, the folder
-    `sitting_2026-12-26/H`): in each, after the job had ended, Agents → 4 · Live read "This session runs with no map
-    ...: main does the work and starts its own agents" and drew main's box with the worker's line in it (`Halo: <the
-    worker's model> · ... · done`); in the last sitting also while main waited on its hand-out.
+    `sitting_2026-12-26/H`): in each, both while main waited on its hand-out and after the job had ended, Agents → 4 ·
+    Live read "This session runs with no map ...: main does the work and starts its own agents" and drew main's box
+    with the worker's line in it (after the job had ended: `Halo: <the worker's model> · ... · done`).
   - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:477-479`**
   - Was: "On an installed Halo on Windows a hand-out's worker is found by its session; this was shown with a stand-in
@@ -953,10 +965,10 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
   - The evidence: The page's own text, kept beside the pictures of Session with the worker's Agent card, in five
     hand-out sittings (`sitting_2026-12-23/H_attempt2` on an installed 3.6.0.40, `sitting_2026-12-25/H` on an installed
     3.6.0.42, `rc3643/sitting_2026-12-25/H`, `rc3644/sitting_2026-12-26/H` and, before 3.6.0.45's tag,
-    `pre3645/sitting_2026-12-26/H`): the DONE and the STOPPED card each show "Thinking 0 · Working 0 · Output" and
-    "Nothing written yet. Text and reasoning show here as they arrive."; beside the done card the Feed shows "DONE ·
-    ITS LAST WORDS" with the worker's answer. The first sitting of 2026-12-23 (`sitting_2026-12-23/H`) keeps no such
-    card. The words are halo_harness/studio/ui/src/routes/fleet/StreamViews.tsx; 3.6.0.45 changes no Studio code.
+    `pre3645/sitting_2026-12-26/H`): the DONE and the STOPPED card each show "Thinking 0 Working 0 Output" and "Nothing
+    written yet. Text and reasoning show here as they arrive."; beside the done card the Feed shows "DONE · ITS LAST
+    WORDS" with the worker's answer. The first sitting of 2026-12-23 (`sitting_2026-12-23/H`) keeps no such card. The
+    words are halo_harness/studio/ui/src/routes/fleet/StreamViews.tsx; 3.6.0.45 changes no Studio code.
   - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:490`**
   - Was: the page had no line for this.
@@ -984,18 +996,23 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
   - Now: added after this line, nothing removed: "**`halo_job` and `halo_job_result` say `"step": "thinking"` for a job
     that has ended.** For a hand-out that was done both answered `"state": "done"` beside it, and for one stopped by
     Studio's Stop the answer said `"state": "stopped"` beside it: in the six hand-out sittings on record from
-    2026-12-23 on, Claude Code driven by a script, on an installed 3.6.0.40 (twice; after the first one's Stop the
-    answer said `"state": "done"`), 3.6.0.42 and 3.6.0.43, in the gate on 3.6.0.44's tag
+    2026-12-23 on, Claude Code driven by a script, on an installed 3.6.0.40 (twice; in the first the Stop was not
+    pressed, and the job meant for it ended done), 3.6.0.42 and 3.6.0.43, in the gate on 3.6.0.44's tag
     (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/H`). `step` keeps the worker's last reading from while it ran (read in the code): read
-    `state`. It is not fixed in this release."
+    (`pre3645/sitting_2026-12-26/H`); and earlier in a hand-out on 3.6.0.30 (2026-11-29), where `halo_job_result`
+    answered `"state": "done"` beside it. `step` keeps the worker's last reading from while it ran (read in the code):
+    read `state`. It is not fixed in this release."
   - The evidence: Code: halo_harness/guest/hand_out.py, the job's brief(): "step" is the worker's last live reading
     (`self.live.get("current")`), kept after the end. Real runs, Claude Code driven by a script: six hand-out sittings
     (`sitting_2026-12-23/H` and `sitting_2026-12-23/H_attempt2` on an installed 3.6.0.40, `sitting_2026-12-25/H` on an
     installed 3.6.0.42, `rc3643/sitting_2026-12-25/H`, `rc3644/sitting_2026-12-26/H`, and
     `pre3645/sitting_2026-12-26/H` on an installed 3.6.0.44 before 3.6.0.45's tag). In each, the answers for the done
-    job say "state": "done" and "step": "thinking"; the answer after Studio's Stop says "state": "stopped" and "step":
-    "thinking" in five, and "state": "done" and "step": "thinking" in `sitting_2026-12-23/H`.
+    job say "state": "done" and "step": "thinking". The answer after Studio's Stop says "state": "stopped" and "step":
+    "thinking" in the five where the Stop was pressed; in `sitting_2026-12-23/H` it was not pressed (the worker's Agent
+    card did not come to show the worker), and the answer for the second job there, which ended by itself, says
+    "state": "done" and "step": "thinking". Earlier, in a hand-out of 2026-11-29 on 3.6.0.30 (Claude Code in print
+    mode, started by a script; its summary is kept), the answers of `halo_hand_out` and `halo_job_result` say "state":
+    "done" and "step": "thinking".
   - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:493-494`**
   - Was: "A stop from Studio was run for real on 3.6.0.40 and on an installed 3.6.0.42 and 3.6.0.43 (pressed by a
@@ -1340,8 +1357,8 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
   - Now: added after it, nothing removed: "Since 3.6.0.45 the record marks each of them too: the result line of such a
     command in its agent's session log (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by:
     consent`. A command the mode itself allows (a Bash command that only reads, for one) is not counted under consent
-    and carries no mark; neither does a result line that Halo writes in place of a missing one, for a call left
-    unanswered when its turn was cut off or its process ended hard ([KNOWN-LIMITS.md](KNOWN-LIMITS.md))."
+    and carries no mark; neither does a result line that Halo writes in place of a missing one, while a counted command
+    that did not start can keep its mark ([KNOWN-LIMITS.md](KNOWN-LIMITS.md))."
   - The evidence: `halo_harness/agent/loop.py` (where a call that a run's consent let run is counted, the same call is
     marked) and `halo_harness/agent/log.py`, `append_tool_result` (the key `allowed_by` on the call's result line);
     `tests/test_crew_flow_run.py`, `test_each_command_that_ran_under_consent_is_marked_on_its_own_result_line`. The
@@ -1352,11 +1369,15 @@ it). The release's own date is in the heading of its notes in [CHANGELOG.md](../
     step lines counted (3, 3 and 4), and five commands that only read carried none. A command the mode allows is not
     lifted by consent, so it is neither counted nor marked: `halo_harness/crew/run_consent.py`, `lift`. The line
     written in place of a missing result: `halo_harness/agent/invariants.py`, `synthesize_missing_results` (it passes
-    the call's id, the reason as the text and the error flag, and nothing else), called where a turn is cut off, where
-    a session's log is opened again and where a session switches to another log (`halo_harness/agent/loop.py`,
-    `halo_harness/agent/session_switch.py`); the mark is set on the call where it is counted and passed on only where
-    the loop writes the call's own result (`halo_harness/agent/loop.py`). No test looks at that line for the mark.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    the call's id, the reason as the text and the error flag, and nothing else), called where a turn ends on an
+    interrupt or an error, where a session's log is opened again and where a session switches to another log
+    (`halo_harness/agent/loop.py`, `halo_harness/agent/session_switch.py`); and `_synthesize_unrun_tool_results`
+    (`halo_harness/agent/loop.py`), which makes a new line, with no mark, for a call its turn never reached. The mark
+    is set on the call where it is counted, and `_finalize_tool_result` (`halo_harness/agent/loop.py`) passes it on
+    wherever the loop writes that call's own line: also for a Bash command that was queued to run with the reads beside
+    it and then not run (`_abandon_queued`, and the branch for a new message, in the same file). The count is not taken
+    back (`halo_harness/crew/run_consent.py`, `count`). No test looks at either kind of line for the mark.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/STUDIO-workflows.md:303-305`**
   - Was: "All five were seen again on 3.6.0.42's tag (on two cloud models) and on 3.6.0.43's tag (on one), where under
     the deny rule on `python` a consented command then ran the same tests by the program's full path (the limit
@@ -1463,10 +1484,10 @@ a day later. Each entry's words stay as they were; a dated line is added under i
     date above is the day the entry was first written, under the place `docs/KNOWN-LIMITS.md:361-364`. On 2026-12-26,
     before 3.6.0.44's tag, its place was renamed `docs/KNOWN-LIMITS.md:362-364` and its part on the sweep made on an
     installed 3.6.0.43 was written; by the rule of this section's head those parts are dated 2026-12-26."
-  - The evidence: The history of `docs/CORRECTIONS.md` before 3.6.0.44's tag: the entry was first written on 2026-12-25
+  - The evidence: The commits of `docs/CORRECTIONS.md` before 3.6.0.44's tag: the entry was first written on 2026-12-25
     under `docs/KNOWN-LIMITS.md:361-364`, renamed `:362-364` on 2026-12-26 shortly after midnight, and its sweep part
     added on 2026-12-26; the section's head says its dates are the day each correction was written.
-  - Corrected 2026-12-26, in 3.6.0.45.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/CORRECTIONS.md:968-977`** (the 3.6.0.44 entry for `docs/PLANNER.md:132-133`)
   - Was: the entry gave, as what 3.6.0.44 changed in that paragraph, one sentence and its rewording ("Tested on
     stand-ins (the tests' scripted planner, through Studio's routes), not yet in a real run."), and named the plan's

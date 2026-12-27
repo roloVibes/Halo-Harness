@@ -57,14 +57,15 @@ content and error flag only).
   4 (3 under consent)`). Up to 3.6.0.44 that count was all the record held: no single command was marked, as a reading
   of the real runs on 3.6.0.44's tag found. Now the result line of each such command in its agent's session log
   (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by: consent`: the mark is set where the
-  command is counted and written with the command's result. A command the mode itself allows (a Bash command that only
-  reads, for one) is not counted under consent and carries no mark. A result line that Halo writes in place of a
-  missing one, for a call left unanswered when its turn was cut off or its process ended hard, carries no mark,
-  whether or not the command was counted. Nothing else in Halo reads the mark yet: the receipt, and what Studio shows
-  of a run, are built as before. Shown with stand-ins (`tests/test_crew_flow_run.py`), and in one real run of this
-  release's code before its tag (`pre3645/B`: the shipped `bug-fix` workflow from a terminal, on Windows, on one cloud
-  model, driven by a script, with consent for both agents): ten commands carried the mark, the ten its three step
-  lines counted (3, 3 and 4), and five commands that only read carried none; the run was a success (exit 0).
+  command is counted and written on the call's own result line. A command the mode itself allows (a Bash command that
+  only reads, for one) is not counted under consent and carries no mark. A result line that Halo writes in place of a
+  missing one carries no mark, whether or not the command was counted, and a counted command that was held back to run
+  with reads next to it, and then did not start, keeps its mark (both read in the code, not run). Nothing else in Halo
+  reads the mark yet: the receipt, and what Studio shows of a run, are built as before. Shown with stand-ins
+  (`tests/test_crew_flow_run.py`), and in one real run of this release's code before its tag (`pre3645/B`: the shipped
+  `bug-fix` workflow from a terminal, on Windows, on one cloud model, driven by a script, with consent for both
+  agents): ten commands carried the mark, the ten its three step lines counted (3, 3 and 4), and five commands that
+  only read carried none; the run was a success (exit 0).
 
 ### Docs
 
@@ -103,6 +104,10 @@ content and error flag only).
   3.6.0.44 changed in its paragraph, one gave its place a line short, and one carries the day it was first written
   where parts of it were written a day later.
 - `README.md`, `docs/INSTALL.md`, `docs/STUDIO-workflows.md` and `docs/KNOWN-LIMITS.md` say what 3.6.0.45 changes.
+- With this version's added sentences `docs/STUDIO-workflows.md` passed the 400 lines a test allows a part page of the
+  docs. Two of its sections, which this version does not change, now stand word for word in a new page,
+  `docs/STUDIO-workflows-runner.md`: What runs underneath: the step runner, and Routes. Their headings stay on the
+  first page and point to the new one; `docs/README.md` and `docs/STUDIO.md` name it.
 
 ### Known limits
 
@@ -117,8 +122,10 @@ content and error flag only).
   PowerShell's `Unexpected attribute 'CmdletBinding'`, the line of this version is the one to use (`docs/INSTALL.md`).
 - The mark on a command that ran under consent is kept in its agent's session log only. The receipt keeps its count
   per step, and nothing else in Halo reads the mark yet: the receipt, and what Studio shows of a run, are built as
-  before. A result line that Halo writes in place of a missing one, for a call left unanswered when its turn was cut
-  off or its process ended hard, carries no mark.
+  before. A result line that Halo writes in place of a missing one carries no mark, whether or not the command was
+  counted. A counted command that was held back to run with reads next to it, and then did not start because the turn
+  was interrupted or a new message came first, keeps the mark and stays in the step's count. Both are read in the
+  code, not run.
 
 ## [3.6.0.44] - 2026-12-26
 

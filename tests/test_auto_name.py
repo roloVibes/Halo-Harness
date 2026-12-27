@@ -870,7 +870,7 @@ DOCS_KEEP = {
                                 "the text-to-image starter"],
     # the JSON keys of the two list routes (code identifiers, unchanged)
     "docs/STUDIO-builder.md": ["`{agents, starters}`"],
-    "docs/STUDIO-workflows.md": ["`{workflows, starters}`"],
+    "docs/STUDIO-workflows-runner.md": ["`{workflows, starters}`"],
 }
 
 
