@@ -1,5 +1,124 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.45] - 2026-12-27
+
+The Windows install line the pages give saves the installer to a file and runs the file, and each command that ran
+under a run's consent is marked in the run's record. Real runs on 3.6.0.44's tag (on Windows, driven by a script)
+showed the need for both: the line the pages gave until then, typed in a scratch home on the PC the releases are
+checked on, was stopped by Microsoft Defender and installed nothing; and in a run with consent for both agents'
+commands the record marked no single command as run under consent (each step line held a count, and that was all). The
+installer itself is not changed. The new line's form is held by a test, and the line was typed once before this
+release's tag, where it installed 3.6.0.44 from nothing; the mark is shown with stand-ins (a test) and was seen in one
+real run of this release's code before its tag (`pre3645/B`). Neither is yet run on this release's tag. The pages are
+corrected or added to in 84 places (eleven of them for what this version changes), one place of released notes has a
+dated correction line under it, and four entries of the corrections list have one; each has an entry in
+[docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+
+Going back: `halo update --to v3.6.0.44` goes back from this version. This version writes no new file or record kind,
+but one new key: the result line of a command that ran under a run's consent holds `allowed_by` in its agent's session
+log. Nothing in 3.6.0.44 reads it, and no request to a model carries it (a request is built from a result line's id,
+content and error flag only).
+
+### Fixed
+
+- **The Windows install line saves the installer to a file and runs the file.** Up to 3.6.0.44 the pages gave
+  `powershell -ExecutionPolicy ByPass -c "irm
+  https://raw.githubusercontent.com/roloVibes/Halo-Harness/<tag>/scripts/install-halo.ps1 | iex"`. On 2026-12-26, in
+  the install from nothing on 3.6.0.44's tag (a scratch home on the PC the releases are checked on, typed by a script
+  in Windows PowerShell 5.1), Microsoft Defender stopped that line: Windows' own log names the threat
+  `Trojan:Win32/Commando.B!ml` and, as its place, the line's own command line, not the installer's file. The line
+  printed PowerShell's `Unexpected attribute 'CmdletBinding'.`, ended with exit code 1 and installed nothing. That log
+  holds six detections of that threat that evening, each naming a command line of that shape: that install, and five
+  lines started afterwards on that PC to look at it (three as documented, one with 3.6.0.43's address, one without
+  `-ExecutionPolicy ByPass`). The same line had installed 3.6.0.43 on that PC the day before, and
+  `scripts/install-halo.ps1` is the same file since 3.6.0.41; why Defender stopped the line that day and not the day
+  before is not known. Now `README.md` and `docs/INSTALL.md` give, for PowerShell, `irm
+  https://raw.githubusercontent.com/roloVibes/Halo-Harness/<tag>/scripts/install-halo.ps1 -OutFile
+  $env:TEMP\install-halo.ps1; powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1` (an option goes at
+  the line's end). Typed by a script on that PC before this release's tag, in Windows PowerShell 5.1, in a scratch
+  home on an existing account with Python and Git already on its PATH, it installed 3.6.0.44 from nothing: the
+  installer fetched uv, asked about the user PATH and was answered no, and ended with exit code 0; `halo --version`, a
+  first answer from `halo -p`, Studio's start and stop and `halo ps` followed; Windows' log holds no detection for
+  those minutes. A test holds the line's form on both pages (`tests/test_quickstart_docs.py`). The installer's file is
+  not changed.
+
+### Changed
+
+- **Each command that ran under a run's consent is marked in the run's record.** With consent for an agent's commands
+  (`--allow-commands`, or the tick in Run it), a step line counts the commands that ran under it (`commands that ran:
+  4 (3 under consent)`). Up to 3.6.0.44 that count was all the record held: no single command was marked, as a reading
+  of the real runs on 3.6.0.44's tag found. Now the result line of each such command in its agent's session log
+  (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by: consent`: the mark is set where the
+  command is counted and written on the call's own result line. A command the mode itself allows (a Bash command that
+  only reads, for one) is not counted under consent and carries no mark. A result line that Halo writes in place of a
+  missing one carries no mark, whether or not the command was counted, and a counted command that was held back to run
+  with reads next to it, and then did not start, keeps its mark (both read in the code, not run). Nothing else in Halo
+  reads the mark yet: the receipt, and what Studio shows of a run, are built as before. Shown with stand-ins
+  (`tests/test_crew_flow_run.py`), and in one real run of this release's code before its tag (`pre3645/B`: the shipped
+  `bug-fix` workflow from a terminal, on Windows, on one cloud model, driven by a script, with consent for both
+  agents): ten commands carried the mark, the ten its three step lines counted (3, 3 and 4), and five commands that
+  only read carried none; the run was a success (exit 0).
+
+### Docs
+
+- The pages are corrected or added to in 84 places, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md).
+  Eleven are there for what this version changes: the install line on `README.md` and `docs/INSTALL.md`; six places of
+  the limits page (the installer's item in its list of what is not run for real, the installer's PATH question, the
+  installer's own limit, a new limit on Microsoft Defender and the install line, this version's item in that list, and
+  a new limit on where the mark is kept); and three places of `docs/STUDIO-workflows.md` for the mark. Ten are limits
+  added for what the runs on record showed and no page said: the status line can draw a higher cost than the run's
+  receipt; Session's Live drawer can count "1 hand-off outside the map" for a run the map drew in its own box; a run
+  stopped from Studio can draw its stopped step as done; Run it's form runs two sentences together and draws one field
+  past its panel; `halo_job` and `halo_job_result` say `"step": "thinking"` for a job that has ended; a done or
+  stopped hand-out worker's Agent card says "Nothing written yet."; a plan's "What is still missing" can say nothing
+  while questions are open; `halo local bench --sweep` prints its results twice; `claude plugin list` can name an
+  older Halo version for the plugin; and in every hand-out whose record keeps the worker's calls, the server took a
+  load time for both of them. The other 63 are places where the reading of 3.6.0.44's tag, or the look for like places
+  made after it, found the pages saying more or less than the record or the code: the limits page and the workflows
+  page said that a script pressed the page's Stop in two real runs on 3.6.0.40, and named the marks real runs drew for
+  3.6.0.40 only, where three later runs stopped from the page and the marks of runs on three later tags are on record;
+  two pages said that print mode denies every ask with one exception, where since 3.6.0.44 there are two, and the
+  runtime page did not name the second (a TaskStop that names a background shell of the session); several places said
+  where such a TaskStop, or one that names nothing running, is not asked about, without the case of a
+  `--permission-prompt-tool`, or with the words "where nobody could answer" for what is print mode and a run from
+  Studio whose settings hold no `PermissionRequest` hook; several said of a change of 3.6.0.44 that it was not yet run
+  on the tag itself, where runs on that tag show it; many lines of the limits page, of the workflows page, of the
+  planner's page and of the pages on the plugin named real runs up to 3.6.0.43's tag only, where the runs on
+  3.6.0.44's tag and before this release's tag are on record (the plugin's hand-outs and their parts, the sweep, the
+  fit meter, the hard ends, Studio's launch token, the exit codes, the runs from Studio, the builds from nothing, the
+  automatic picks, a request sent once); and the pages on the plugin said it was run for real "on 3.6.0.30 and
+  3.6.0.40", where hand-outs on an installed 3.6.0.42 and 3.6.0.43 were on record before 3.6.0.44's tag.
+- One place of released notes has a dated correction line under it, the line itself unchanged: 3.6.0.44's lead
+  paragraph (not every one of its 71 page places was found by the reading of 3.6.0.43's tag; nineteen are there for
+  what that version changes).
+- Four entries of the corrections list, of 3.6.0.44, have a dated line under them, the entries themselves unchanged:
+  the evidence of one named three real runs where the record holds five, one quoted one of the two sentences that
+  3.6.0.44 changed in its paragraph, one gave its place a line short, and one carries the day it was first written
+  where parts of it were written a day later.
+- `README.md`, `docs/INSTALL.md`, `docs/STUDIO-workflows.md` and `docs/KNOWN-LIMITS.md` say what 3.6.0.45 changes.
+- With this version's added sentences `docs/STUDIO-workflows.md` passed the 400 lines a test allows a part page of the
+  docs. Two of its sections, which this version does not change, now stand word for word in a new page,
+  `docs/STUDIO-workflows-runner.md`: What runs underneath: the step runner, and Routes. Their headings stay on the
+  first page and point to the new one; `docs/README.md` and `docs/STUDIO.md` name it.
+
+### Known limits
+
+- The Windows install line of this version was typed once, on one PC, in Windows PowerShell 5.1, with Microsoft
+  Defender on. It is not run on another PC, with another antivirus or in PowerShell 7, and not yet on this release's
+  tag. Why Defender stopped the earlier line on 2026-12-26 and not on 2026-12-25 is not known, so that one install
+  shows the new line was not stopped then, and no more.
+- When uv is missing, the installer itself fetches uv's installer with a line of the earlier shape (`powershell
+  -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/<version>/install.ps1 | iex"`). Defender did not stop
+  that line in the install above; the installer is not changed, and that line is not looked at further.
+- A page of 3.6.0.44 or older, and a copy of one, still gives the earlier Windows line. Where it ends with
+  PowerShell's `Unexpected attribute 'CmdletBinding'`, the line of this version is the one to use (`docs/INSTALL.md`).
+- The mark on a command that ran under consent is kept in its agent's session log only. The receipt keeps its count
+  per step, and nothing else in Halo reads the mark yet: the receipt, and what Studio shows of a run, are built as
+  before. A result line that Halo writes in place of a missing one carries no mark, whether or not the command was
+  counted. A counted command that was held back to run with reads next to it, and then did not start because the turn
+  was interrupted or a new message came first, keeps the mark and stays in the step's count. Both are read in the
+  code, not run.
+
 ## [3.6.0.44] - 2026-12-26
 
 A deny or ask rule on a program's name fires on that program named with an ending or by its path, a run from Studio
@@ -22,6 +141,10 @@ yet run on this release's tag. The pages are corrected or added to in 71 places 
 version changes), twelve places of released notes have a dated correction line under them, and one entry of the
 corrections list has one, where a reading of 3.6.0.43's tag found them saying more or less than the record or the
 code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+  Correction (2026-12-26, in 3.6.0.45): not all of those places were found by that reading. Of the 71 page places,
+  nineteen are there for what this version changes, as its Docs entry below says (sixteen with what stood before as a
+  real run on 3.6.0.43's tag showed it, and three added on the limits page), not because a reading of 3.6.0.43's tag
+  found them saying more or less than the record or the code.
 
 Going back: `halo update --to v3.6.0.43` goes back from this version. This version writes no new file or record kind,
 but three new keys: the row a session's log keeps of a workflow run it made holds `assessment` (the line that names
@@ -1592,122 +1715,3 @@ more than was shown. No new capability, and no behaviour changed.
   this release had added about a path behind a variable said more than Halo does and is taken out: the permissions
   page says there what it said in 3.6.0.33, and what Halo does with such a path is not described.
 - No capability is called validated by this release.
-
-## [3.6.0.33] - 2026-11-30
-
-Corrections only: what a workflow run says about itself, what the README, the docs and the earlier notes claimed, and
-two faults found by running Halo for real. No new capability.
-
-### Changed
-
-- **A check that could not run leaves the task `not known`.** A step's check is answered by an agent. When a
-  command of that agent was refused anywhere in the step and stayed refused, and no command of its own ran to its end
-  in the round that decided the step, it could not look: its answer is still shown as it gave it, and the task now
-  reads `not known`, whether it said yes or no. A refusal alone does not show that the work failed, and a yes given
-  that way is not `met`. `halo workflows run` then exits 2 (a yes used to give 3; a no used to read `not met`). When
-  its commands did run in that round and a later one was refused, its answer stands and the refusal is listed as
-  blocking. Halo counts kinds, not commands: any command of that agent that ran there counts, whether or not it was
-  the check's own. A refused change (an Edit, a Write) is not a check: it is counted as before.
-- **A run's end reads the same everywhere.** How it ended, the task, how that is known, and whether it is a success:
-  one line, in the same words, in the receipt, the last line `halo workflows run` prints (with the exit code), the
-  Workflow tool's result, Run it's notification, the Feed, Live (on Auto, the run's member in its group) and Try it;
-  Cost's row says a success or not a success and shows the line on hover. Nothing says `failed` for a run that ran
-  to its end; before, the Feed and Live did. Only a success is drawn green, as before.
-  Correction (2026-12-24, in 3.6.0.41): one line did: the pinned stream's line in Studio said the row's word
-  `failed` for such a run. 3.6.0.40 made it say how the run ended.
-- **The receipt names who answered each check, and on which model.** When every agent of a run ran on one model the
-  receipt says so in one line: each check's answer is then an assessment by an agent on that model, not independent
-  evidence. The model named is the one Halo started the agent on.
-- **The planner's ready line names the questions still open.** It said "the plan lacks nothing" while questions were
-  open; "lacks nothing" meant only that no section was missing. It now says that, and names the open questions.
-  Making a workflow from such a plan stays allowed. The plan's two readers are named as what they are: two calls on
-  the plan's own model, each without the other's answer.
-- **`halo mcp --help` and `halo mcp serve --help` say "for MCP clients"**, not "for any MCP client". What
-  `halo_capabilities` answers about a host that needs a key says what the code does and what a search in tests
-  found, not that the key can appear nowhere.
-
-### Fixed
-
-- **Tab then Enter that reach Halo together answer the waiting card.** A Tab in the box turns to a card that waits.
-  The turn was made a moment after the key arrived, so an Enter right behind the Tab went to the box, answered
-  nothing, and the card kept waiting. The Tab is now taken where it arrives. Found by this project's real-use check,
-  which pressed the two keys an instant apart on one Windows run; sent together on purpose the Enter was lost in 9
-  of 10 tries before the fix, and is taken every time after it (6 of 6 and 2 of 2 on Windows).
-- **Ctrl+C on `halo workflows run` ends the run as stopped.** It ended with a Python traceback, the system's own
-  exit code and no receipt (seen on 3.6.0.32 in a real terminal on Windows). Now what the run started is ended, its
-  receipt is written and printed in the same words as every other end (`stopped by you`), and it exits 1, as the
-  exit codes say. A second Ctrl+C while it ends ends it at once, still with 1 and no traceback. Ctrl+Break on
-  Windows is taken the same way. `halo workflows try` stops its throwaway run the way Studio's Stop does, and a
-  stopped Try it says the same end words, in the terminal and in Studio's head.
-- **On Auto a workflow run that ran to its end is no longer called failed.** Its member in Agents -> 4 · Live and in
-  Session's drawing said `failed` and its group counted `1 failed`, while the Feed said the run's end words. The
-  member, its hover and its card now say the end words, the group counts it as `1 not a success`, and the line of
-  what it does now reads `ran to its end in` and its time. While the pointer rests on the drawing the member keeps
-  its height and says how the run ended; it takes the whole end words when the pointer leaves. The drawer's
-  Dismiss, the Activity log, the steer line and a run's box on a map of yours say the end words too; the Agent
-  panel's state says how the run ended (the whole end words on hover).
-- **A step that was stopped reads `stopped`.** Its row in the workflow's box read `failed`, while the box's own
-  count, the Feed and the receipt said stopped. It is drawn in the colour of a step that ended, not of one not yet
-  reached. A step that failed still reads `failed`.
-- **A Try it is not called failed in Attention when its run did not fail.** Its row said `Try it failed` for a run
-  that ran to its end or was stopped at a cap; it now says how the run ended, as its end words do (`Try it ran to
-  its end, not a success`, `Try it stopped at a cap`), with the reason under it as before. Halo's own journal line
-  for a run that was not a success says the run's end words too.
-- **A planner press in the instant after a call ends is taken.** A call wrote its last line, the page showed it, and
-  the plan was handed back a moment later: an answer or a Review sent in between was refused with "it is asking"
-  though nothing was running. A person is rarely that fast; a script is, and one test failed that way once on
-  Linux. The press now waits for the hand-back, a second at most. While a call really runs it is refused at once,
-  and so is a second press while the first is still being taken (a double press of Again starts one call). A press
-  that was waiting when Studio closed is refused and starts nothing.
-- **A stop that cuts a step's model call is read as a stop.** It could be read as that step failing, as its check's
-  answer, or, in the last step, as the run running to its end. Studio's Stop gets the same correction. A run that a
-  cost cap ended still says the cap, as before, whichever of the step's agents is listed first.
-- **The installer no longer lets uv's own installer edit your shell startup files.** On a machine with no `uv`,
-  Halo's installer installs it, and uv's own installer then added PATH lines to `~/.profile` and `~/.zshrc`
-  without asking, also under `--no-modify-path`, though Halo's installer says it asks first (on Windows its text
-  says it changes the user PATH). uv's installer is now run with its own switches that tell it to change nothing;
-  the one change left is Halo's own step, which asks. On Windows the value those switches had in your session is
-  put back afterwards. On Linux the fault was seen, and the patched script was shown, in a home made from nothing
-  with no terminal, to leave no startup file. The Windows script got the same switch by reading it; it was not run.
-  The documented one-line installer itself was not run from nothing for this release. If an earlier install added
-  those lines, they only put `~/.local/bin` on your PATH. With no terminal to ask in, the installer's question is
-  now answered no quietly; it used to end with a line about `/dev/tty`.
-- **A usage error of `halo workflows run` or `try` exits 1** (it could not start). It gave 2, the code of a run that
-  ran to its end with its task not met.
-- The exit codes of `halo workflows run` are written in one place and printed and documented from it, word for word,
-  with one sentence on when Halo's own errors (its folder, a file of its own) give 2 without a run's end words.
-
-### Corrected in the README, the docs and the earlier notes
-
-- **Sentences that said more than their evidence are corrected, and the trail is kept.** An independent reading of
-  the evidence found sentences in the README, the docs and the notes of 3.6.0.32 and 3.6.0.30 that claimed more
-  than any real run had shown (one model across several machines, picking a model by what succeeded, "any MCP
-  client", "verified" outcomes, "independent" readers, runs said to be on a release they were not made on, exit
-  codes no file had recorded). Each is corrected to what was shown. `docs/CORRECTIONS.md` lists every one: where it
-  stood, what it said word for word, what it says now, what the evidence was.
-- **Released notes are not rewritten.** Under each wrong paragraph of the notes of 3.6.0.32 and 3.6.0.30 a line
-  that starts `Correction (2026-11-29, in 3.6.0.33):` is added; the released lines stay as they were.
-- **`docs/KNOWN-LIMITS.md`, new**: the limits of this release in plain words, and first of all what has not been
-  run for real for it.
-- **What Halo's rules decide, and what they do not** (`docs/ARCHITECTURE-permissions.md`, new section). Modes,
-  rules, hooks, a pack's policy and command consent decide whether a tool call runs; for a shell command Halo
-  checks the paths it can read in the command's own text. A command that was allowed runs with your own rights: it
-  can read and write wherever the system lets you, start other programs and reach the network, and a path inside a
-  script or behind an interpreter's `-c` is not seen. None of them is isolation, a sandbox or a security boundary;
-  a working folder and a worktree are not either.
-- The list of what command consent never lifts says which item was run for real (one) and which are tested on
-  stand-ins only, and that a command under consent can itself change files.
-
-### Not verified in the making
-
-- No capability is called validated by this release. The runs that would show it are made on this release's own
-  tag, after it, against conditions written down before any of them.
-- The new words of a run's end were built and tested with stand-ins, and the pictures of the Feed and of Live in the
-  making were of rows put into a session. Late in the making a few real runs on one cheap cloud model were made on
-  this code to try the tooling that will collect the evidence: they found two of the faults fixed just above (the
-  member on Auto, the stopped step); the Try it row was found by reading the code while fixing them. They are not
-  validation and nothing here rests on them.
-- The Ctrl+C tests and the Tab/Enter check used a real terminal on Windows and on Linux, with a stand-in model.
-  Ctrl+Break was not pressed by hand (it shares Ctrl+C's handler). A stop in the first instant of a run, before its
-  session exists, is tested only at its guard.
-- Nothing was run on a real Mac; the macOS tests ran on hosted machines only.

@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.45] - unreleased
+## [3.6.0.45] - 2026-12-27
 
 The Windows install line the pages give saves the installer to a file and runs the file, and each command that ran
 under a run's consent is marked in the run's record. Real runs on 3.6.0.44's tag (on Windows, driven by a script)
