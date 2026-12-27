@@ -35,20 +35,25 @@ runs up to 3.6.0.43's tag only, where the runs on 3.6.0.44's tag and before 3.6.
 the plugin said it was run for real "on 3.6.0.30 and 3.6.0.40", where hand-outs on an installed 3.6.0.42 and 3.6.0.43
 were on record before 3.6.0.44's tag. Twelve limits are added. Ten are for what those runs showed and no page said:
 nine about Studio's pages, a plan's page, a hand-out's answers, the sweep's printing and the plugin's listed version,
-and one on the load time the server took for both calls of a hand-out's worker. Two are for this version: Microsoft
-Defender and the install line, and where the mark is kept.
+and one on the load time the server took for both calls of a hand-out's worker; each names the runs on record that
+showed it, those on earlier versions too. Two are for this version: Microsoft Defender and the install line, and where
+the mark is kept.
 
 The record is named by its folders: `rc3644`, the runs made to validate 3.6.0.44 on its tag, which the entries call
 real runs on 3.6.0.44's tag (its `sitting_2026-12-26` is the gate's sitting there: `A` is Part 4, `H` the hand-out, `S`
 the sweep and `W` the Windows install); and `pre3645`, what was run before 3.6.0.45's tag: `pre3645/B`, one real run of
 3.6.0.45's code, and in its `sitting_2026-12-26` a sweep (`S`), a hand-out (`H`) and a Windows install with the new
-line (`W`), each on or of the released 3.6.0.44. The older folders are named in the sections below. Every entry of this
-section was written on 2026-12-26; the release's own date is in the heading of its notes in
-[CHANGELOG.md](../CHANGELOG.md).
+line (`W`), each on or of the released 3.6.0.44. The older folders are named in the sections below; where an entry
+names one that is not, it says what was run there. The section was begun on 2026-12-26, the date in its heading. Each
+entry ends with the day its words were last written: 2026-12-26, or 2026-12-27 for the sixteen written again on that
+day, after the work branch was read before the tag (ten on the limits page that named the runs on 3.6.0.44 only, where
+the record holds the same on earlier versions: nine of the added limits and the sentence added to the item on Agents →
+Live; and the entry for the README's install line, whose place was a line short, with the five entries that point to
+it). The release's own date is in the heading of its notes in [CHANGELOG.md](../CHANGELOG.md).
 
 ### The pages
 
-- **`README.md:140-142`**
+- **`README.md:139-142`**
   - Was: "Windows:" and, as the line to type, `powershell -ExecutionPolicy ByPass -c "irm
     https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.44/scripts/install-halo.ps1 | iex"`.
   - Now: "Windows, in PowerShell:" and, as the line to type, `irm <the installer's address at the release's own tag>
@@ -69,7 +74,7 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     `halo --version` then said 3.6.0.44; Windows' log holds no detection for those minutes.
     `tests/test_quickstart_docs.py` (`test_the_windows_install_line_saves_the_installer_and_runs_the_file`) holds the
     line's form on `README.md` and `docs/INSTALL.md`.
-  - Corrected 2026-12-26, in 3.6.0.45.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/AGENTS.md:25-26`**
   - Was: "Both changes are tested on stand-ins, and were seen in real runs of 3.6.0.42's code before its tag
     ([KNOWN-LIMITS.md](KNOWN-LIMITS.md))."
@@ -258,10 +263,10 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     line's own command line, not the installer's file (the same file since 3.6.0.41). The line printed PowerShell's
     `Unexpected attribute 'CmdletBinding'` and nothing was installed. If an older page's line ends so for you, use the
     line above; [KNOWN-LIMITS.md](KNOWN-LIMITS.md) says what was run with it."
-  - The evidence: As for `README.md:140-142`. The option at the line's end: `scripts/install-halo.ps1` takes its
+  - The evidence: As for `README.md:139-142`. The option at the line's end: `scripts/install-halo.ps1` takes its
     options as a script's parameters (`-Yes`, `-Ref`, `-NoClone`, `-DryRun`, `-CloneDir`), which `powershell -File
     <file>` passes on; no install with an option at the line's end was run.
-  - Corrected 2026-12-26, in 3.6.0.45.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:14-16`**
   - Was: "Claude Code handing work to a local model through the plugin: run for real on 3.6.0.30, on 3.6.0.40, and on
     an installed 3.6.0.42 and 3.6.0.43 at their tags (on Windows, Claude Code driven by a script, not by a person), not
@@ -287,8 +292,8 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     ("Installing and systems", below); never on macOS);"
   - The evidence: The record of the runs on 3.6.0.44's tag (`rc3644`): on the Linux VM the documented installer from
     nothing, a first answer in a short session, and a session ended hard, each driven by a script. On Windows: as for
-    `README.md:140-142`.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    `README.md:139-142`.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:23-24`**
   - Was: "a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on
     an installed 3.6.0.40, 3.6.0.42 and 3.6.0.43 (Claude Code driven by a script), not on this release;"
@@ -377,8 +382,8 @@ section was written on 2026-12-26; the release's own date is in the heading of i
   - The evidence: In the install of 3.6.0.44 made before 3.6.0.45's tag with the line the pages give since 3.6.0.45
     (`pre3645`, the folder `sitting_2026-12-26/W`) the question came, `n` was typed, and the user PATH read the same
     before and after (compared by its hash; its text is not kept). On 3.6.0.44's tag the installer never started (the
-    entry for `README.md:140-142`), so no question came.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    entry for `README.md:139-142`), so no question came.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:73-77`**
   - Was: "of 3.6.0.42's changes: an automatic pick on this release's tag (before the tag, two real runs of the shipped
     `bug-fix` workflow on its code, on Windows, in a terminal, driven by a script: `pre3642/B` with free OpenRouter
@@ -455,14 +460,14 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     run's consent (`allowed_by: consent` on the command's result line in its agent's session log; tested on stand-ins)
     was seen in one real run of this release's code, `pre3645/B`: from a terminal, on Windows, on one cloud model,
     driven by a script, ten commands carried the mark, the ten its step lines counted;"
-  - The evidence: The install: as for `README.md:140-142`. The mark: `halo_harness/agent/loop.py` (where a call that a
+  - The evidence: The install: as for `README.md:139-142`. The mark: `halo_harness/agent/loop.py` (where a call that a
     run's consent let run is counted, the same call is marked) and `halo_harness/agent/log.py`, `append_tool_result`
     (the key `allowed_by` on the call's result line); `tests/test_crew_flow_run.py`,
     `test_each_command_that_ran_under_consent_is_marked_on_its_own_result_line`. One real run of 3.6.0.45's code before
     its tag (`pre3645/B`: the shipped `bug-fix` workflow from a terminal, on Windows, on one cloud model, driven by a
     script, with consent for both agents): ten commands carried the mark, the ten its three step lines counted (3, 3
     and 4), and five commands that only read carried none.
-  - Corrected 2026-12-26, in 3.6.0.45.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:101-108`**
   - Was: "Since 3.6.0.42 each step's agent that leaves its model to a pick is picked by the `needs` in its own file, so
     the agents of one run can run on different models: in two real runs of a workflow made from a plan on 3.6.0.42's
@@ -511,11 +516,17 @@ section was written on 2026-12-26; the release's own date is in the heading of i
   - Now: added after it, nothing removed: "**The mark on a command that ran under consent is kept in its agent's
     session log only** (3.6.0.45). The result line of such a command there carries `allowed_by: consent`. The receipt
     keeps its count per step, and nothing else in Halo reads the mark yet: the receipt, and what Studio shows of a run,
-    are built as before."
+    are built as before. A result line that Halo writes in place of a missing one, for a call left unanswered when its
+    turn was cut off or its process ended hard, carries no mark, whether or not the command was counted."
   - The evidence: `halo_harness/agent/loop.py` (where a call that a run's consent let run is counted, the same call is
     marked) and `halo_harness/agent/log.py`, `append_tool_result` (the key `allowed_by` on the call's result line);
     `tests/test_crew_flow_run.py`, `test_each_command_that_ran_under_consent_is_marked_on_its_own_result_line`. Nothing
     else in `halo_harness` names the key: the receipt's count per step is built from the run's own facts, as before.
+    The line written in place of a missing result: `halo_harness/agent/invariants.py`, `synthesize_missing_results` (it
+    passes the call's id, the reason as the text and the error flag, and nothing else), called where a turn is cut off,
+    where a session's log is opened again and where a session switches to another log (`halo_harness/agent/loop.py`,
+    `halo_harness/agent/session_switch.py`); the mark is set on the call where it is counted and passed on only where
+    the loop writes the call's own result (`halo_harness/agent/loop.py`). No test looks at that line for the mark.
   - Corrected 2026-12-26, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:192`**
   - Was: "On the tag itself it is not yet run."
@@ -535,17 +546,21 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     tests ran by the program's full path (the limit above), and under the ask rule a `python -c` command wrote the line
     that the two refused shell writes aimed at (a path rule holds for a command only where Halo can read the path in
     it)."
-  - Now: Added after it, nothing removed: "All five were seen again on 3.6.0.44's tag (`rc3644` C, D, E, K and N: on
-    Windows, on one cloud model), each refused call listed as blocking; there, in D the tests ran as `pytest` after the
-    refused `python` commands, and in E the coder made its refused change with a `python` command that its consent let
-    run."
+  - Now: Added after it, nothing removed: "All five were seen again on 3.6.0.44's tag (`rc3644` C, D, E, K and N, from
+    a terminal: on Windows, on one cloud model), each refused call listed as blocking; there, in D the tests ran as
+    `pytest` after the refused `python` commands, and in E the coder made its refused change with a `python` command
+    that its consent let run, as the coder of `rc3644/SE` did after its one refused Edit (a run with consent for both
+    agents, started through the route Studio's Run it calls)."
   - The evidence: The gate's runs on 3.6.0.44's tag (a Windows PC, one cloud model, from a terminal, driven by a
     script): E (home at `default`, consent): two Edits of the coder refused and listed; D (deny rules): six commands
     refused and listed, the tests then ran as `pytest`; K (ask rule for changes): `echo checked >>
     protected/ledger.txt` refused, its refusal naming the mode's ask; N (consent for the coder only): every command of
     the tester refused while the coder's ran; C (after B, same home, no consent): every command that does more than
     read refused. Each receipt lists every refusal as blocking. In E the coder then changed `app.py` with a consented
-    `python -` command.
+    `python -` command. On that tag `rc3644/SE` too (the shipped `bug-fix` started through the route Studio's Run it
+    calls, with consent for both agents, driven by a script): its receipt lists one refused Edit of the coder (`nobody
+    could be asked`, blocking), and the coder then changed `app.py` with a `python -` command, which ran (the run had
+    consent for the coder's commands; that step's line counts five commands under consent).
   - Corrected 2026-12-26, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:217-222`**
   - Was: "Since 3.6.0.43 a TaskStop that names nothing running is not asked about in print mode (`halo workflows run`),
@@ -681,14 +696,24 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     code). In two real runs of the planner on 3.6.0.44's tag, driven by a script, it said "_nothing_" beside six open
     questions, one of them joining two others, and a Done-when line asking that they be decided before work starts
     (`rc3644/plan_5e_4b`, whose ready line named the six), and beside one open question
-    (`rc3644/sitting_2026-12-26/A`). It is not fixed in this release."
+    (`rc3644/sitting_2026-12-26/A`). The record holds the same in fifteen earlier real runs of the planner, driven by a
+    script, back to 3.6.0.30: "_nothing_" beside one to seven open questions (one run on 3.6.0.30, two on 3.6.0.32, one
+    on 3.6.0.33, two on 3.6.0.34, one on 3.6.0.39, two on 3.6.0.40, one on 3.6.0.42's tag, two on 3.6.0.43's tag and
+    three of 3.6.0.44's code before its tag). It is not fixed in this release."
   - The evidence: Code: halo_harness/crew/plan_md.py writes "What is still missing" from the plan's `problems` and
     "nothing" when there are none; the open questions are their own section. Real runs on 3.6.0.44's tag, driven by a
     script: `rc3644/plan_5e_4b` (a plan made through Studio's routes) wrote six open questions, the sixth joining the
     third and fourth, a Done-when line "Before implementation starts, the behavior ... is decided", and "What is still
     missing: _nothing_"; its ready line named the six. `rc3644/sitting_2026-12-26/A` wrote one open question and
-    "_nothing_".
-  - Corrected 2026-12-26, in 3.6.0.45.
+    "_nothing_". Earlier real runs, each plan as its folder keeps it (for the gates' runs and the sittings, the plan
+    from before the run): "_nothing_" beside three open questions in `demo3` (3.6.0.30), one in
+    `demo3_3632_network_drop` and two in `demo4_3632` (3.6.0.32), four in `rc3633/plan_5e_4b`, seven and four in
+    `rc3634/plan_5e_4b` and `rc3634/plan_5e_4b_attempt3`, five in `rc3639/plan_5e_4b`, four in `rc3640/plan_5e_4b`, two
+    in `sitting_2026-12-23/A_attempt2` (an installed 3.6.0.40), four in `rc3642/plan_5e_4b`, one and two in
+    `rc3643/sitting_2026-12-25/A` and `A_attempt3`, and one, two and one in `pre3644`, `pre3644b` and `pre3644c` (the
+    folder `sitting_2026-12-26/A`). Of the 25 plans the record keeps (a copy taken after a run apart), the other eight
+    name something missing (six) or hold no open question (two).
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:327-328`**
   - Was: "A pick and your own words filled it in real runs of the planner on 3.6.0.43's tag (driven by a script); You
     decide's case is tested on stand-ins, not yet in a real run."
@@ -727,30 +752,52 @@ section was written on 2026-12-26; the release's own date is in the heading of i
 - **`docs/KNOWN-LIMITS.md:371`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**Session's Live drawer can count "1 hand-off outside the map" for a
-    run the map drew in its own box.** After a run started with Run it on a map whose box is that workflow had ended,
-    the drawer's status line said "Done · $0.01 · 1 hand-off outside the map" ($0.02 in `rc3644/SG`) while the drawer
-    drew the run in the map's box, in five real runs from Studio on 3.6.0.44's tag, driven by a script (`rc3644` SA,
-    SB, SE, SG and SS); the head of Agents → 4 · Live said "Done" and the cost only. The cause is not known; it is not
-    fixed in this release."
-  - The evidence: Five real runs from Studio on 3.6.0.44's tag, driven by a script (`rc3644` SA, SB, SE, SG, SS): the
-    picture of Session's Live drawer at each run's end shows "1 hand-off outside the map" in its status line and the
-    run inside the map's box; the picture of Agents → 4 · Live shows "Done · $0.0x" only. The count is drawn by
-    halo_harness/studio/ui/src/routes/crew/map/truth.ts statusLine (`off`); 3.6.0.45 does not change it.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    run the map drew in its own box.** After a run started through the route Run it calls, on a map whose box is that
+    workflow, had ended, the drawer's status line said "Done", the cost and "1 hand-off outside the map" ("Done · $0.01
+    · 1 hand-off outside the map" in `rc3644/SA`) while the drawer drew the run in the map's box; the head of Agents →
+    4 · Live said "Done" and the cost only. Seen in real runs from Studio, driven by a script: on 3.6.0.40 (`rc3640`
+    SA, SB, SE, SE_attempt2, SG, SS and SS_attempt2), on 3.6.0.42's tag (`rc3642` SA, SB, SE, SG and SS), on 3.6.0.43's
+    tag (`rc3643` SA, SB, SB_attempt2, SE, SG and SS), in two of the three such runs of 3.6.0.44's code before its tag
+    (`pre3644/SB` and `pre3644b/SA`; in `pre3644/SA` the line said "Done" and the cost only) and on 3.6.0.44's tag
+    (`rc3644` SA, SB, SE, SG and SS). The cause is not known; it is not fixed in this release."
+  - The evidence: Real runs from Studio, driven by a script: the shipped `bug-fix` workflow, started through the route
+    Run it calls, on a map whose box is that workflow. The pictures of Session's Live drawer at each run's end show "1
+    hand-off outside the map" at the end of its status line and the run inside the map's box, in seven runs on 3.6.0.40
+    (`rc3640` SA, SB, SE, SE_attempt2, SG, SS, SS_attempt2), five on 3.6.0.42's tag (`rc3642` SA, SB, SE, SG, SS), six
+    on 3.6.0.43's tag (`rc3643` SA, SB, SB_attempt2, SE, SG, SS), two of 3.6.0.44's code before its tag (`pre3644/SB`,
+    `pre3644b/SA`) and five on 3.6.0.44's tag (`rc3644` SA, SB, SE, SG, SS); the picture of Agents → 4 · Live shows
+    "Done · $0.0x" only. In `pre3644/SA`, the third such run of 3.6.0.44's code before its tag, the drawer's line reads
+    "Done · $0.01" and no more, over the run in the map's box. The pictures of the runs from Studio on 3.6.0.33,
+    3.6.0.34 and 3.6.0.39 (`rc3633`, `rc3634`, `rc3639`: no map named in how they were started), and the kept text of
+    the nine runs started by a press of Run it for a workflow made from a plan, show the line without those words. The
+    count is drawn by halo_harness/studio/ui/src/routes/crew/map/truth.ts statusLine (`off`); 3.6.0.45 does not change
+    it.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:377`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**Run it's form runs two sentences together and draws one field past
     its panel.** With both agents' ticks shown, the second tick's label runs into the next sentence ("tester runs
     commands without askingA tick lets that agent run its commands ..."), and the "Wait for me before:" field ("no
-    step") reaches past the right edge of its panel. Seen in the gate's Part 4 on 3.6.0.44's tag
-    (`rc3644/sitting_2026-12-26/A`, a press of Run it in the page, driven by a script); the ticks and what the page
-    sent were right. It is not fixed in this release."
-  - The evidence: A real run on 3.6.0.44's tag, the gate's Part 4 (`rc3644/sitting_2026-12-26/A`), Run it pressed in
-    Studio's page by a script: the picture of the ticked form draws "tester runs commands without askingA tick lets
-    that agent run its commands ..." and the "Wait for me before:" field running past its panel into the plan beside
-    it; the page posted exactly the two ticks as the run's consent. The note's words are
-    halo_harness/studio/ui/src/routes/crew/flows/runWords.ts; 3.6.0.45 changes no Studio code.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    step") can reach past the right edge of its panel. The first was seen in each of the nine real runs on record in
+    which a script pressed Run it in the page with both ticks set: on an installed 3.6.0.40 and 3.6.0.42, in three runs
+    on 3.6.0.43's tag, in three runs of 3.6.0.44's code before its tag, and in the gate's Part 4 on 3.6.0.44's tag
+    (`rc3644/sitting_2026-12-26/A`). The second was seen in six of them: on the installed 3.6.0.42, in the second of
+    the three on 3.6.0.43's tag, in the three of 3.6.0.44's code before its tag and in the gate's Part 4; in the other
+    three the field stood inside its panel. In the gate's Part 4 the ticks and what the page sent were right. It is not
+    fixed in this release."
+  - The evidence: Real runs in which a script pressed Run it in Studio's page for a workflow made from a plan, with
+    both ticks set: nine on record (`sitting_2026-12-23/A_attempt2` on an installed 3.6.0.40; `sitting_2026-12-25/A` on
+    an installed 3.6.0.42; `rc3643/sitting_2026-12-25`, the folders `A`, `A_attempt2` and `A_attempt3`; `pre3644`,
+    `pre3644b` and `pre3644c`, the folder `sitting_2026-12-26/A`, of 3.6.0.44's code before its tag;
+    `rc3644/sitting_2026-12-26/A`). The kept text of each ticked form reads "tester runs commands without askingA tick
+    lets that agent run its commands ...". The picture of the ticked form draws the "Wait for me before:" field under
+    its label, running past its panel into the plan beside it, in six (`sitting_2026-12-25/A`,
+    `rc3643/sitting_2026-12-25/A_attempt2`, the three of `pre3644`, `pre3644b` and `pre3644c`, and
+    `rc3644/sitting_2026-12-26/A`), and beside its label, inside the panel, in three (`sitting_2026-12-23/A_attempt2`,
+    `rc3643/sitting_2026-12-25/A` and `A_attempt3`). In `rc3644/sitting_2026-12-26/A` the page posted exactly the two
+    ticks as the run's consent. The note's words are halo_harness/studio/ui/src/routes/crew/flows/runWords.ts; 3.6.0.45
+    changes no Studio code.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:379-386`**
   - Was: "The Feed shortens that row to 260 characters unless **Full output** is on; of the three real runs of
     3.6.0.44's code before its tag that were started by a press of Run it (`sitting_2026-12-26/A` of `pre3644`,
@@ -787,37 +834,63 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     After a run from Studio ended, the line "Done · $..." of Session's Live drawer and of the head of Agents → 4 · Live
     drew $0.06 where the receipt said $0.0302, about twice (the gate's Part 4, `rc3644/sitting_2026-12-26/A`), $0.02
     for $0.0091 (`rc3644/SG`), and $0.01 for $0.0043 (`rc3644/SA`) and for $0.0036 (`rc3644/SS`): four real runs on
-    3.6.0.44's tag, driven by a script. The cause is not known; it is not fixed in this release."
-  - The evidence: Real runs from Studio on 3.6.0.44's tag, driven by a script: in `rc3644/sitting_2026-12-26/A` the
+    3.6.0.44's tag, driven by a script. The record of the earlier real runs from Studio holds the same, back to
+    3.6.0.33: in each of the 31 whose kept line would differ at its two decimals between the receipt's cost and twice
+    that cost, it drew the doubled figure ($0.25 for $0.1248 in `rc3642/SG`, $0.20 for $0.0997 in
+    `pre3644b/sitting_2026-12-26/A`). They are 24 runs started through the route Run it calls (on 3.6.0.33, 3.6.0.34,
+    3.6.0.39, 3.6.0.40, on 3.6.0.42's and 3.6.0.43's tags and of 3.6.0.44's code before its tag) and seven started by a
+    press of Run it in the page (on an installed 3.6.0.42, on 3.6.0.43's tag and of 3.6.0.44's code before its tag).
+    The cause is not known; it is not fixed in this release."
+  - The evidence: Real runs from Studio, driven by a script. On 3.6.0.44's tag: in `rc3644/sitting_2026-12-26/A` the
     status line said "Done · $0.06" and the receipt $0.0302; in `rc3644/SG` "$0.02" against $0.0091; in `rc3644/SA` and
-    `rc3644/SS` "$0.01" against $0.0043 and $0.0036. The line is drawn by
-    halo_harness/studio/ui/src/routes/crew/map/truth.ts statusLine (rounded to cents) from
-    halo_harness/studio/ui/src/routes/session/statusOf.ts statusOf (the session's cost, shares.ts spentBy); 3.6.0.45
-    does not change these files.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    `rc3644/SS` "$0.01" against $0.0043 and $0.0036. Earlier: the line's figure is twice the receipt's cost, rounded to
+    cents, and not the cost itself, in 24 runs started through the route Run it calls, read from the pictures of each
+    run's end (`rc3633` SA, SE, SG; `rc3634` SA, SE; `rc3639` SA, SB, SE, SS; `rc3640` SA, SB, SE_attempt2, SS,
+    SS_attempt2; `rc3642` SB, SE, SG, SS; `rc3643` SA, SB, SG, SS; `pre3644/SB`; `pre3644b/SA`), and in seven runs
+    started by a press of Run it, read from the page's own text, kept beside the pictures (`sitting_2026-12-25/A` on an
+    installed 3.6.0.42: "$0.03" against $0.0126; `rc3643/sitting_2026-12-25`, the folders `A`, `A_attempt2` and
+    `A_attempt3`: "$0.04", "$0.17" and "$0.14" against $0.0211, $0.0826 and $0.0723; `pre3644`, `pre3644b` and
+    `pre3644c`, the folder `sitting_2026-12-26/A`: "$0.06", "$0.20" and "$0.08" against $0.0281, $0.0997 and $0.0400).
+    In the other runs on record whose line is kept, the two figures are the same at two decimals (`rc3644` SB and SE
+    among them) or the cost is zero. The line is drawn by halo_harness/studio/ui/src/routes/crew/map/truth.ts
+    statusLine (rounded to cents) from halo_harness/studio/ui/src/routes/session/statusOf.ts statusOf (the session's
+    cost, shares.ts spentBy); 3.6.0.45 does not change these files.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:403`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**A run stopped from Studio can draw its stopped step as done.** In
     the one real run stopped by Studio's Stop on 3.6.0.44's tag (`rc3644/SS`, pressed by a script), the run's box in
     Session's Live drawer and in Agents → 4 · Live drew step 3 "done" where the receipt's step 3 said "stopped by you";
     the box's end words under the steps were the receipt's ("stopped by you · task: not known · verified: none · not a
-    success"). The cause is not known; it is not fixed in this release."
-  - The evidence: A real run from Studio on 3.6.0.44's tag, `rc3644/SS`, stopped by Studio's Stop pressed by a script:
-    the pictures of the run's box at its end draw "3 Run the reproduction and the tests again · tester · ... · done"
-    and the end words "stopped by you · task: not known · verified: none · not a success"; the receipt's step 3 line
-    says "stopped by you". 3.6.0.45 changes no Studio code.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    success"). The same was drawn in the four earlier real runs in which a script pressed the Stop of the run's own row
+    in the page: step 3 "done" in `rc3640/SS` and `rc3640/SS_attempt2` (on 3.6.0.40) and in `rc3643/SS`, and step 2
+    "done" in `rc3642/SS`, each over those end words, where the receipt said "stopped by you during step 3" (step 2 in
+    `rc3642/SS`). In the three stopped runs on record before those (`rc3633/SS`, `rc3634/SS` and `rc3639/SS`), where a
+    script posted the command Studio's Stop sends, the stopped step was drawn "stopped". The cause is not known; it is
+    not fixed in this release."
+  - The evidence: Real runs from Studio stopped while they ran, driven by a script; the page's own text at each run's
+    end is kept beside the pictures. It draws every step up to the stopped one "done" and the end words "stopped by you
+    · task: not known · verified: none · not a success" in `rc3640/SS`, `rc3640/SS_attempt2`, `rc3643/SS` and
+    `rc3644/SS` (steps 1 to 3 "done"; each receipt says "stopped by you during step 3", and that of `rc3644/SS` has the
+    line "step 3 Run the reproduction and the tests again: stopped by you") and in `rc3642/SS` (steps 1 and 2 "done",
+    step 3 "next"; its receipt says "stopped by you during step 2"); in each of the five the Stop of the run's own row
+    was pressed in the page. In `rc3633/SS` and `rc3634/SS` (stopped during step 2) and in `rc3639/SS` (during step 3),
+    where the script posted the command Studio's Stop sends (`{"cmd": "interrupt"}`), the stopped step is drawn
+    "stopped". 3.6.0.45 changes no Studio code.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:465-466`**
   - Was: "**On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
     Session showed that session and its worker. Look in Session for a Claude Code session."
-  - Now: added after it, nothing removed: "On an installed 3.6.0.44 (at its tag, and again before 3.6.0.45's tag;
-    Claude Code driven by a script) Agents → 4 · Live drew such a session as one that runs with no map: main's box,
-    with the worker as a line in it."
-  - The evidence: The record of the hand-out sittings on an installed 3.6.0.44 (`rc3644` and `pre3645`, the folder
-    `sitting_2026-12-26/H`): after the job had ended, and in the second sitting also while main waited on its hand-out,
-    Agents → 4 · Live read "This session runs with no map ...: main does the work and starts its own agents" and drew
-    main's box with the worker's line in it (`Halo: <the worker's model> · ... · done`).
-  - Corrected 2026-12-26, in 3.6.0.45.
+  - Now: added after it, nothing removed: "On an installed 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44 (six hand-out
+    sittings from 2026-12-23 on, the last before 3.6.0.45's tag; Claude Code driven by a script) Agents → 4 · Live drew
+    such a session as one that runs with no map: main's box, with the worker as a line in it."
+  - The evidence: The records of six hand-out sittings, Claude Code driven by a script (`sitting_2026-12-23/H` and
+    `sitting_2026-12-23/H_attempt2` on an installed 3.6.0.40, `sitting_2026-12-25/H` on an installed 3.6.0.42,
+    `rc3643/sitting_2026-12-25/H`, and on an installed 3.6.0.44 `rc3644` and `pre3645`, the folder
+    `sitting_2026-12-26/H`): in each, after the job had ended, Agents → 4 · Live read "This session runs with no map
+    ...: main does the work and starts its own agents" and drew main's box with the worker's line in it (`Halo: <the
+    worker's model> · ... · done`); in the last sitting also while main waited on its hand-out.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:477-479`**
   - Was: "On an installed Halo on Windows a hand-out's worker is found by its session; this was shown with a stand-in
     launcher, and in real runs on an installed 3.6.0.40, 3.6.0.42 and 3.6.0.43 (Claude Code driven by a script): the
@@ -873,43 +946,57 @@ section was written on 2026-12-26; the release's own date is in the heading of i
   - Now: added after this line, nothing removed: "**A done or stopped hand-out worker's Agent card says "Nothing
     written yet."** It opens on Thinking (0) and says "Nothing written yet. Text and reasoning show here as they
     arrive.", while the Feed beside it shows the done worker's last words (its Output tab was not opened). Seen for a
-    done and a stopped worker in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed
-    3.6.0.44, before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`), Claude Code driven by a script. The cause is not
-    known; it is not fixed in this release."
-  - The evidence: Pictures of Session with the worker's Agent card, in the gate on 3.6.0.44's tag
-    (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44 before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/H`): the DONE and the STOPPED card each show "Thinking 0 · Working 0 · Output" and
+    done and a stopped worker in five hand-out sittings, Claude Code driven by a script: on an installed 3.6.0.40 (the
+    second sitting of 2026-12-23), 3.6.0.42 and 3.6.0.43, in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`)
+    and on an installed 3.6.0.44, before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`). The cause is not known; it is
+    not fixed in this release."
+  - The evidence: The page's own text, kept beside the pictures of Session with the worker's Agent card, in five
+    hand-out sittings (`sitting_2026-12-23/H_attempt2` on an installed 3.6.0.40, `sitting_2026-12-25/H` on an installed
+    3.6.0.42, `rc3643/sitting_2026-12-25/H`, `rc3644/sitting_2026-12-26/H` and, before 3.6.0.45's tag,
+    `pre3645/sitting_2026-12-26/H`): the DONE and the STOPPED card each show "Thinking 0 · Working 0 · Output" and
     "Nothing written yet. Text and reasoning show here as they arrive."; beside the done card the Feed shows "DONE ·
-    ITS LAST WORDS" with the worker's answer. The words are halo_harness/studio/ui/src/routes/fleet/StreamViews.tsx;
-    3.6.0.45 changes no Studio code.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    ITS LAST WORDS" with the worker's answer. The first sitting of 2026-12-23 (`sitting_2026-12-23/H`) keeps no such
+    card. The words are halo_harness/studio/ui/src/routes/fleet/StreamViews.tsx; 3.6.0.45 changes no Studio code.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:490`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**`halo local bench --sweep` prints its results twice.** The windows
     and the pick are printed as each lands, then once more from the sweep's kept record, the windows in order of size
-    (read in the code); nothing is measured twice. Seen with `--again`, typed by a script, on one Qwen 4 model, in the
-    gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/S`). It is not fixed in this release."
+    (read in the code); nothing is measured twice. Seen in each of the six sweeps on record that measured windows, each
+    started by a script: two on 3.6.0.30 (on two other models), one on an installed 3.6.0.40, one with `--again` on an
+    installed 3.6.0.43, and with `--again` in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`) and on an
+    installed 3.6.0.44, before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/S`); the last four on one Qwen 4 model. It
+    is not fixed in this release."
   - The evidence: Code: halo_harness/local_bench_cli.py _sweep prints each line as it lands (on_line) and then
-    providers/local_sweep.py lines(record): every window sorted by size and the pick again. Real runs: `halo local
-    bench --sweep ... --again --yes` typed by a script on one Qwen 4 model, in the gate on 3.6.0.44's tag
-    (`rc3644/sitting_2026-12-26/S`) and on an installed 3.6.0.44 before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/S`): each printed the two windows and "the pick: 81,920 ..." twice, with two loads.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    providers/local_sweep.py lines(record): every window sorted by size and the pick again. Real runs, each started by
+    a script: the two sweeps of 2026-11-29 on 3.6.0.30 (two other models; six and four windows, and the pick, each
+    printed twice); `halo local bench --host local --sweep ... --yes` on an installed 3.6.0.40 (`sitting_2026-12-23/S`:
+    two windows and "the pick: 81,920 ...", each twice); and with `--again` on an installed 3.6.0.43
+    (`pre3644/sweep_rehearsal_on_3643_2026-12-25/S`), in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`) and
+    on an installed 3.6.0.44 before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/S`): each printed its two windows and
+    its pick twice (the two on 3.6.0.44: "the pick: 81,920 ...", with two loads). The last four ran on one Qwen 4
+    model. The one other sweep command on record that printed a pick (`rc3643/sitting_2026-12-25/S`, without `--again`)
+    measured nothing: it said the model was swept already and printed the kept record once. Two more on an installed
+    3.6.0.40 ended with exit code 1 and printed no window.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:492`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**`halo_job` and `halo_job_result` say `"step": "thinking"` for a job
     that has ended.** For a hand-out that was done both answered `"state": "done"` beside it, and for one stopped by
-    Studio's Stop the answer said `"state": "stopped"` beside it: in the gate on 3.6.0.44's tag
+    Studio's Stop the answer said `"state": "stopped"` beside it: in the six hand-out sittings on record from
+    2026-12-23 on, Claude Code driven by a script, on an installed 3.6.0.40 (twice; after the first one's Stop the
+    answer said `"state": "done"`), 3.6.0.42 and 3.6.0.43, in the gate on 3.6.0.44's tag
     (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/H`), Claude Code driven by a script. `step` keeps the worker's last reading from while
-    it ran (read in the code): read `state`. It is not fixed in this release."
+    (`pre3645/sitting_2026-12-26/H`). `step` keeps the worker's last reading from while it ran (read in the code): read
+    `state`. It is not fixed in this release."
   - The evidence: Code: halo_harness/guest/hand_out.py, the job's brief(): "step" is the worker's last live reading
-    (`self.live.get("current")`), kept after the end. Real runs: the gate on 3.6.0.44's tag
-    (`rc3644/sitting_2026-12-26/H`) and a run on an installed 3.6.0.44 before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/H`), Claude Code driven by a script: the answers for the done job say "state": "done"
-    and "step": "thinking"; the answer after Studio's Stop says "state": "stopped" and "step": "thinking".
-  - Corrected 2026-12-26, in 3.6.0.45.
+    (`self.live.get("current")`), kept after the end. Real runs, Claude Code driven by a script: six hand-out sittings
+    (`sitting_2026-12-23/H` and `sitting_2026-12-23/H_attempt2` on an installed 3.6.0.40, `sitting_2026-12-25/H` on an
+    installed 3.6.0.42, `rc3643/sitting_2026-12-25/H`, `rc3644/sitting_2026-12-26/H`, and
+    `pre3645/sitting_2026-12-26/H` on an installed 3.6.0.44 before 3.6.0.45's tag). In each, the answers for the done
+    job say "state": "done" and "step": "thinking"; the answer after Studio's Stop says "state": "stopped" and "step":
+    "thinking" in five, and "state": "done" and "step": "thinking" in `sitting_2026-12-23/H`.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:493-494`**
   - Was: "A stop from Studio was run for real on 3.6.0.40 and on an installed 3.6.0.42 and 3.6.0.43 (pressed by a
     script, on Windows): each time the worker's row drew the job stopped, and `halo_job` then said `stopped`, by
@@ -947,15 +1034,18 @@ section was written on 2026-12-26; the release's own date is in the heading of i
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**`claude plugin list` can name an older Halo version for the
     plugin.** The version in the plugin folder's manifest is the one of the Halo that wrote the folder (`halo guest
-    install`), and an update does not write it again (read in the code). On an installed 3.6.0.44 it said `Version:
-    3.6.0.35`, in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/H`); the hand-outs through the plugin ran in both. It is not fixed in this release."
+    install`), and an update does not write it again (read in the code). It said `Version: 3.6.0.35` in each of the six
+    hand-out sittings on record from 2026-12-23 on: on an installed 3.6.0.40 (twice), 3.6.0.42 and 3.6.0.43, and on an
+    installed 3.6.0.44 in the gate on its tag (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag
+    (`pre3645/sitting_2026-12-26/H`); the hand-outs through the plugin ran in each. It is not fixed in this release."
   - The evidence: Code: halo_harness/guest/install.py files() writes the plugin manifest with the running Halo's
-    __version__, and only `halo guest install` (cmd_install) writes the folder; no update path calls it. Real runs on
-    an installed 3.6.0.44, in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag
-    (`pre3645/sitting_2026-12-26/H`): `claude plugin list` printed the plugin with "Version: 3.6.0.35", and the
-    hand-outs made through it ended done.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    __version__, and only `halo guest install` (cmd_install) writes the folder; no update path calls it. Real runs: in
+    each of the six hand-out sittings from 2026-12-23 on (`sitting_2026-12-23/H` and `sitting_2026-12-23/H_attempt2` on
+    an installed 3.6.0.40, `sitting_2026-12-25/H` on an installed 3.6.0.42, `rc3643/sitting_2026-12-25/H`,
+    `rc3644/sitting_2026-12-26/H` and `pre3645/sitting_2026-12-26/H`) `claude plugin list` printed the plugin with
+    "Version: 3.6.0.35", and the hand-out made through it ended done. On 2026-12-01, on an installed 3.6.0.35, the list
+    named that same version (`sitting_2026-12-01/X`).
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:541-544`**
   - Was: "On an installed 3.6.0.43 `halo local models` said `spill` for one Qwen 4 model at 98,304 and at 81,920, where
     the model's kept sweep then (made on 3.6.0.40) said both windows were wholly on the card (234 and 454 MiB free) and
@@ -988,8 +1078,8 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     nothing (the next item); never on macOS, and not on this release."
   - The evidence: The record of the runs on 3.6.0.44's tag (`rc3644`): on the Linux VM the documented installer from
     nothing, a first answer in a short session, and a session ended hard, each driven by a script. On Windows: as for
-    `README.md:140-142`.
-  - Corrected 2026-12-26, in 3.6.0.45.
+    `README.md:139-142`.
+  - Corrected 2026-12-27, in 3.6.0.45.
 - **`docs/KNOWN-LIMITS.md:569`** (a limit added after this line)
   - Was: the page had no line for this.
   - Now: added after it, nothing removed: "**On Windows, Microsoft Defender can stop the install line the pages gave up
@@ -1250,7 +1340,8 @@ section was written on 2026-12-26; the release's own date is in the heading of i
   - Now: added after it, nothing removed: "Since 3.6.0.45 the record marks each of them too: the result line of such a
     command in its agent's session log (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by:
     consent`. A command the mode itself allows (a Bash command that only reads, for one) is not counted under consent
-    and carries no mark."
+    and carries no mark; neither does a result line that Halo writes in place of a missing one, for a call left
+    unanswered when its turn was cut off or its process ended hard ([KNOWN-LIMITS.md](KNOWN-LIMITS.md))."
   - The evidence: `halo_harness/agent/loop.py` (where a call that a run's consent let run is counted, the same call is
     marked) and `halo_harness/agent/log.py`, `append_tool_result` (the key `allowed_by` on the call's result line);
     `tests/test_crew_flow_run.py`, `test_each_command_that_ran_under_consent_is_marked_on_its_own_result_line`. The
@@ -1259,7 +1350,12 @@ section was written on 2026-12-26; the release's own date is in the heading of i
     of 3.6.0.45's code before its tag (`pre3645/B`: the shipped `bug-fix` workflow from a terminal, on Windows, on one
     cloud model, driven by a script, with consent for both agents): ten commands carried the mark, the ten its three
     step lines counted (3, 3 and 4), and five commands that only read carried none. A command the mode allows is not
-    lifted by consent, so it is neither counted nor marked: `halo_harness/crew/run_consent.py`, `lift`.
+    lifted by consent, so it is neither counted nor marked: `halo_harness/crew/run_consent.py`, `lift`. The line
+    written in place of a missing result: `halo_harness/agent/invariants.py`, `synthesize_missing_results` (it passes
+    the call's id, the reason as the text and the error flag, and nothing else), called where a turn is cut off, where
+    a session's log is opened again and where a session switches to another log (`halo_harness/agent/loop.py`,
+    `halo_harness/agent/session_switch.py`); the mark is set on the call where it is counted and passed on only where
+    the loop writes the call's own result (`halo_harness/agent/loop.py`). No test looks at that line for the mark.
   - Corrected 2026-12-26, in 3.6.0.45.
 - **`docs/STUDIO-workflows.md:303-305`**
   - Was: "All five were seen again on 3.6.0.42's tag (on two cloud models) and on 3.6.0.43's tag (on one), where under

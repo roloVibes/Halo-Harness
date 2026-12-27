@@ -308,7 +308,9 @@ about a command, and neither mode asks about one; in both a Bash command that on
 each command that `default` would ask about is refused); each step line counts the commands that ran under it. Since
 3.6.0.45 the record marks each of them too: the result line of such a command in its agent's session log
 (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by: consent`. A command the mode itself allows
-(a Bash command that only reads, for one) is not counted under consent and carries no mark.
+(a Bash command that only reads, for one) is not counted under consent and carries no mark; neither does a result line
+that Halo writes in place of a missing one, for a call left unanswered when its turn was cut off or its process ended
+hard ([KNOWN-LIMITS.md](KNOWN-LIMITS.md)).
 
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny

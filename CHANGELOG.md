@@ -56,14 +56,15 @@ content and error flag only).
   (`--allow-commands`, or the tick in Run it), a step line counts the commands that ran under it (`commands that ran:
   4 (3 under consent)`). Up to 3.6.0.44 that count was all the record held: no single command was marked, as a reading
   of the real runs on 3.6.0.44's tag found. Now the result line of each such command in its agent's session log
-  (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by: consent`, written where the command is
-  counted. A command the mode itself allows (a Bash command that only reads, for one) is not counted under consent and
-  carries no mark; a refused call's line carries `denied_by`, as before. Nothing else in Halo reads the mark yet: the
-  receipt, and what Studio shows of a run, are built as before. Shown with stand-ins (`tests/test_crew_flow_run.py`),
-  and in one real run of this release's code before its tag (`pre3645/B`: the shipped `bug-fix` workflow from a
-  terminal, on Windows, on one cloud model, driven by a script, with consent for both agents): ten commands carried
-  the mark, the ten its three step lines counted (3, 3 and 4), and five commands that only read carried none; the run
-  was a success (exit 0).
+  (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by: consent`: the mark is set where the
+  command is counted and written with the command's result. A command the mode itself allows (a Bash command that only
+  reads, for one) is not counted under consent and carries no mark. A result line that Halo writes in place of a
+  missing one, for a call left unanswered when its turn was cut off or its process ended hard, carries no mark,
+  whether or not the command was counted. Nothing else in Halo reads the mark yet: the receipt, and what Studio shows
+  of a run, are built as before. Shown with stand-ins (`tests/test_crew_flow_run.py`), and in one real run of this
+  release's code before its tag (`pre3645/B`: the shipped `bug-fix` workflow from a terminal, on Windows, on one cloud
+  model, driven by a script, with consent for both agents): ten commands carried the mark, the ten its three step
+  lines counted (3, 3 and 4), and five commands that only read carried none; the run was a success (exit 0).
 
 ### Docs
 
@@ -116,7 +117,8 @@ content and error flag only).
   PowerShell's `Unexpected attribute 'CmdletBinding'`, the line of this version is the one to use (`docs/INSTALL.md`).
 - The mark on a command that ran under consent is kept in its agent's session log only. The receipt keeps its count
   per step, and nothing else in Halo reads the mark yet: the receipt, and what Studio shows of a run, are built as
-  before.
+  before. A result line that Halo writes in place of a missing one, for a call left unanswered when its turn was cut
+  off or its process ended hard, carries no mark.
 
 ## [3.6.0.44] - 2026-12-26
 
@@ -140,11 +142,11 @@ yet run on this release's tag. The pages are corrected or added to in 71 places 
 version changes), twelve places of released notes have a dated correction line under them, and one entry of the
 corrections list has one, where a reading of 3.6.0.43's tag found them saying more or less than the record or the
 code, each with an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
-
   Correction (2026-12-26, in 3.6.0.45): not all of those places were found by that reading. Of the 71 page places,
   nineteen are there for what this version changes, as its Docs entry below says (sixteen with what stood before as a
   real run on 3.6.0.43's tag showed it, and three added on the limits page), not because a reading of 3.6.0.43's tag
   found them saying more or less than the record or the code.
+
 Going back: `halo update --to v3.6.0.43` goes back from this version. This version writes no new file or record kind,
 but three new keys: the row a session's log keeps of a workflow run it made holds `assessment` (the line that names
 each check's answer an assessment, empty when none is due) and `receipt` (the receipt's lines), and the run's box on

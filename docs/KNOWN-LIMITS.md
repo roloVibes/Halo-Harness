@@ -193,7 +193,9 @@ you trust "a success", run the tests yourself.
   them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 - **The mark on a command that ran under consent is kept in its agent's session log only** (3.6.0.45). The result line
   of such a command there carries `allowed_by: consent`. The receipt keeps its count per step, and nothing else in Halo
-  reads the mark yet: the receipt, and what Studio shows of a run, are built as before.
+  reads the mark yet: the receipt, and what Studio shows of a run, are built as before. A result line that Halo writes
+  in place of a missing one, for a call left unanswered when its turn was cut off or its process ended hard, carries no
+  mark, whether or not the command was counted.
 - **A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the work.** Since
   3.6.0.44 a rule such as `Bash(python:*)` or `PowerShell(python:*)` also fires on that program with `.exe`, `.cmd`,
   `.bat` or `.com` after its name (`python.exe -m unittest`, `C:/Tools/python.exe -m unittest`), in PowerShell on the
@@ -234,13 +236,14 @@ you trust "a success", run the tests yourself.
   a command that ran then did what the refused calls were for: under the deny rule on `python` the same tests ran by
   the program's full path (the limit above), and under the ask rule a `python -c` command wrote the line that the two
   refused shell writes aimed at (a path rule holds for a command only where Halo can read the path in it). All five
-  were seen again on 3.6.0.44's tag (`rc3644` C, D, E, K and N: on Windows, on one cloud model), each refused call
-  listed as blocking; there, in D the tests ran as `pytest` after the refused `python` commands, and in E the coder
-  made its refused change with a `python` command that its consent let run. A call that
-  an ask rule names, a path a Read or Edit rule denies (for a command, only where Halo can read the path in it), a
-  hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the agent does not have,
-  an agent's Write, a helper and main are tested on stand-ins. Of these, a command sent to the background was also
-  refused under consent in a real run of 3.6.0.42's code before its tag, with an agent's `needs` not yet passed on
+  were seen again on 3.6.0.44's tag (`rc3644` C, D, E, K and N, from a terminal: on Windows, on one cloud model), each
+  refused call listed as blocking; there, in D the tests ran as `pytest` after the refused `python` commands, and in E
+  the coder made its refused change with a `python` command that its consent let run, as the coder of `rc3644/SE` did
+  after its one refused Edit (a run with consent for both agents, started through the route Studio's Run it calls). A
+  call that an ask rule names, a path a Read or Edit rule denies (for a command, only where Halo can read the path in
+  it), a hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the agent does not
+  have, an agent's Write, a helper and main are tested on stand-ins. Of these, a command sent to the background was
+  also refused under consent in a real run of 3.6.0.42's code before its tag, with an agent's `needs` not yet passed on
   (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran). An agent's Write was
   also refused under consent in a real run on 3.6.0.42's tag, beside its Edit (`rc3642/E`). Consent never lifts a read
   outside the agent's folder (Read, Glob, Grep) either: a Read and a Grep were refused under consent in `pre3642/B`, a
@@ -252,18 +255,18 @@ you trust "a success", run the tests yourself.
   Part 4, `sitting_2026-12-25/A`), and each one whose input the record keeps named nothing running. Since 3.6.0.43 a
   TaskStop that names nothing running is not asked about in print mode (`halo workflows run`), nor outside it where
   your settings hold no `PermissionRequest` hook for any tool and no `--permission-prompt-tool` is asked, with consent
-  or without: where its mode would ask it
-  runs, and `plan` and `dontAsk` refuse it as before (tested on stand-ins; seen with consent in two real runs on
-  3.6.0.43's tag, from a terminal, where five such calls ran, and from Studio's Run it, where the Feed's last rows show
-  two; none was listed as refused). One that named a background shell of the session was still refused there, and
-  consent did not lift it: in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`, from a terminal, with consent) two
-  TaskStop calls of the coder, each naming a shell of its own that a time limit had moved to the background, were
-  refused and listed as blocking, and so was one in a real run of 3.6.0.44's code made before this change
-  (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent). Since 3.6.0.44 such a TaskStop is not asked
-  about in those same places: it runs, and stops the shell if it still runs (tested on stand-ins; seen with consent in
-  one real run on 3.6.0.44's tag, `rc3644/D`, from a terminal, where the tester's TaskStop for a shell of its own that
-  a time limit had moved to the background ran, the tool answered `Stopped background job <id>.`, and it was not
-  listed as refused). One that names a helper of the session is still refused, and consent does not lift it.
+  or without: where its mode would ask it runs, and `plan` and `dontAsk` refuse it as before (tested on stand-ins; seen
+  with consent in two real runs on 3.6.0.43's tag, from a terminal, where five such calls ran, and from Studio's Run
+  it, where the Feed's last rows show two; none was listed as refused). One that named a background shell of the
+  session was still refused there, and consent did not lift it: in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`,
+  from a terminal, with consent) two TaskStop calls of the coder, each naming a shell of its own that a time limit had
+  moved to the background, were refused and listed as blocking, and so was one in a real run of 3.6.0.44's code made
+  before this change (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent). Since 3.6.0.44 such a
+  TaskStop is not asked about in those same places: it runs, and stops the shell if it still runs (tested on stand-ins;
+  seen with consent in one real run on 3.6.0.44's tag, `rc3644/D`, from a terminal, where the tester's TaskStop for a
+  shell of its own that a time limit had moved to the background ran, the tool answered `Stopped background job <id>.`,
+  and it was not listed as refused). One that names a helper of the session is still refused, and consent does not lift
+  it.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for. Since 3.6.0.44 that is said only in a run whose task is met
   or that has no check: a run whose task is not met or not known lists every refused call as blocking (tested on
@@ -367,7 +370,10 @@ you trust "a success", run the tests yourself.
   only what the plan itself lacks, not its open questions (read in the code). In two real runs of the planner on
   3.6.0.44's tag, driven by a script, it said "_nothing_" beside six open questions, one of them joining two others,
   and a Done-when line asking that they be decided before work starts (`rc3644/plan_5e_4b`, whose ready line named
-  the six), and beside one open question (`rc3644/sitting_2026-12-26/A`). It is not fixed in this release.
+  the six), and beside one open question (`rc3644/sitting_2026-12-26/A`). The record holds the same in fifteen earlier
+  real runs of the planner, driven by a script, back to 3.6.0.30: "_nothing_" beside one to seven open questions (one
+  run on 3.6.0.30, two on 3.6.0.32, one on 3.6.0.33, two on 3.6.0.34, one on 3.6.0.39, two on 3.6.0.40, one on
+  3.6.0.42's tag, two on 3.6.0.43's tag and three of 3.6.0.44's code before its tag). It is not fixed in this release.
 - **A plan's two readers are two calls on the plan's own model**, each without the other's answer: a second
   assessment, not independent evidence. A second model for the readers is not in this release.
 - **Halo fills a plan's "Who it is for" from your answer in one case only** (3.6.0.43): your answer to the first
@@ -426,10 +432,14 @@ you trust "a success", run the tests yourself.
 - **A Session view opened after a run ended shows an empty feed** ("Waiting for the agents"): the feed holds what
   arrives while the page is open. Keep the page open through a run, or read the run's receipt.
 - **Session's Live drawer can count "1 hand-off outside the map" for a run the map drew in its own box.** After a run
-  started with Run it on a map whose box is that workflow had ended, the drawer's status line said "Done · $0.01 · 1
-  hand-off outside the map" ($0.02 in `rc3644/SG`) while the drawer drew the run in the map's box, in five real runs
-  from Studio on 3.6.0.44's tag, driven by a script (`rc3644` SA, SB, SE, SG and SS); the head of Agents → 4 · Live
-  said "Done" and the cost only. The cause is not known; it is not fixed in this release.
+  started through the route Run it calls, on a map whose box is that workflow, had ended, the drawer's status line said
+  "Done", the cost and "1 hand-off outside the map" ("Done · $0.01 · 1 hand-off outside the map" in `rc3644/SA`) while
+  the drawer drew the run in the map's box; the head of Agents → 4 · Live said "Done" and the cost only. Seen in real
+  runs from Studio, driven by a script: on 3.6.0.40 (`rc3640` SA, SB, SE, SE_attempt2, SG, SS and SS_attempt2), on
+  3.6.0.42's tag (`rc3642` SA, SB, SE, SG and SS), on 3.6.0.43's tag (`rc3643` SA, SB, SB_attempt2, SE, SG and SS), in
+  two of the three such runs of 3.6.0.44's code before its tag (`pre3644/SB` and `pre3644b/SA`; in `pre3644/SA` the
+  line said "Done" and the cost only) and on 3.6.0.44's tag (`rc3644` SA, SB, SE, SG and SS). The cause is not known;
+  it is not fixed in this release.
 - **A line the Feed writes from the list of agents with no moment of its own is stamped as it is written and goes
   last**, as before 3.6.0.44: only an agent's start and a run's or an agent's end, failure or stop carry a moment of
   their own; a line without one (`waits on you`, `paused`, an end whose row has no end time) stands where it was
@@ -438,9 +448,13 @@ you trust "a success", run the tests yourself.
   it on the page; the command is refused.
 - **Run it's form runs two sentences together and draws one field past its panel.** With both agents' ticks shown,
   the second tick's label runs into the next sentence ("tester runs commands without askingA tick lets that agent
-  run its commands ..."), and the "Wait for me before:" field ("no step") reaches past the right edge of its panel.
-  Seen in the gate's Part 4 on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/A`, a press of Run it in the page, driven
-  by a script); the ticks and what the page sent were right. It is not fixed in this release.
+  run its commands ..."), and the "Wait for me before:" field ("no step") can reach past the right edge of its panel.
+  The first was seen in each of the nine real runs on record in which a script pressed Run it in the page with both
+  ticks set: on an installed 3.6.0.40 and 3.6.0.42, in three runs on 3.6.0.43's tag, in three runs of 3.6.0.44's code
+  before its tag, and in the gate's Part 4 on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/A`). The second was seen in
+  six of them: on the installed 3.6.0.42, in the second of the three on 3.6.0.43's tag, in the three of 3.6.0.44's code
+  before its tag and in the gate's Part 4; in the other three the field stood inside its panel. In the gate's Part 4
+  the ticks and what the page sent were right. It is not fixed in this release.
 - **The line that names each check's answer an assessment is cut in the Feed, and on Auto a click on the run's member
   does not bring it up** (3.6.0.44). The Feed shortens that row to 260 characters unless **Full output** is on; of the
   three real runs of 3.6.0.44's code before its tag that were started by a press of Run it (`sitting_2026-12-26/A` of
@@ -467,8 +481,13 @@ you trust "a success", run the tests yourself.
 - **The status line can draw a higher cost than the run's receipt.** After a run from Studio ended, the line
   "Done · $..." of Session's Live drawer and of the head of Agents → 4 · Live drew $0.06 where the receipt said
   $0.0302, about twice (the gate's Part 4, `rc3644/sitting_2026-12-26/A`), $0.02 for $0.0091 (`rc3644/SG`), and
-  $0.01 for $0.0043 (`rc3644/SA`) and for $0.0036 (`rc3644/SS`): four real runs on 3.6.0.44's tag, driven by a
-  script. The cause is not known; it is not fixed in this release.
+  $0.01 for $0.0043 (`rc3644/SA`) and for $0.0036 (`rc3644/SS`): four real runs on 3.6.0.44's tag, driven by a script.
+  The record of the earlier real runs from Studio holds the same, back to 3.6.0.33: in each of the 31 whose kept line
+  would differ at its two decimals between the receipt's cost and twice that cost, it drew the doubled figure ($0.25
+  for $0.1248 in `rc3642/SG`, $0.20 for $0.0997 in `pre3644b/sitting_2026-12-26/A`). They are 24 runs started through
+  the route Run it calls (on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, on 3.6.0.42's and 3.6.0.43's tags and of
+  3.6.0.44's code before its tag) and seven started by a press of Run it in the page (on an installed 3.6.0.42, on
+  3.6.0.43's tag and of 3.6.0.44's code before its tag). The cause is not known; it is not fixed in this release.
 - **A run that is not a success keeps two marks of a failed one.** The Workflow tool's line in main's lane keeps its
   ✕ (the tool's result is an error for main then). The run's own row keeps the state `failed` for every end that is
   not a success, so such a run is kept on view until you dismiss it and offers Dismiss, as a failed agent does.
@@ -477,8 +496,12 @@ you trust "a success", run the tests yourself.
 - **A run stopped from Studio can draw its stopped step as done.** In the one real run stopped by Studio's Stop on
   3.6.0.44's tag (`rc3644/SS`, pressed by a script), the run's box in Session's Live drawer and in Agents → 4 · Live
   drew step 3 "done" where the receipt's step 3 said "stopped by you"; the box's end words under the steps were the
-  receipt's ("stopped by you · task: not known · verified: none · not a success"). The cause is not known; it is not
-  fixed in this release.
+  receipt's ("stopped by you · task: not known · verified: none · not a success"). The same was drawn in the four
+  earlier real runs in which a script pressed the Stop of the run's own row in the page: step 3 "done" in `rc3640/SS`
+  and `rc3640/SS_attempt2` (on 3.6.0.40) and in `rc3643/SS`, and step 2 "done" in `rc3642/SS`, each over those end
+  words, where the receipt said "stopped by you during step 3" (step 2 in `rc3642/SS`). In the three stopped runs on
+  record before those (`rc3633/SS`, `rc3634/SS` and `rc3639/SS`), where a script posted the command Studio's Stop
+  sends, the stopped step was drawn "stopped". The cause is not known; it is not fixed in this release.
 - **A run whose row was written before 3.6.0.33 has no end words** and keeps the mark of its row.
 - **A page opened in the middle of a run names the steps that have started**; the next ones are named as they
   start. Rows written by 3.6.0.39 or an earlier version name no step, and a run's own row there keeps no end time.
@@ -541,9 +564,10 @@ you trust "a success", run the tests yourself.
   still work. With a session, Studio looks only for a name in that session's folder; a full path is shown only by
   a click.
 - **On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
-  Session showed that session and its worker. Look in Session for a Claude Code session. On an installed 3.6.0.44 (at
-  its tag, and again before 3.6.0.45's tag; Claude Code driven by a script) Agents → 4 · Live drew such a session as
-  one that runs with no map: main's box, with the worker as a line in it.
+  Session showed that session and its worker. Look in Session for a Claude Code session. On an installed 3.6.0.40,
+  3.6.0.42, 3.6.0.43 and 3.6.0.44 (six hand-out sittings from 2026-12-23 on, the last before 3.6.0.45's tag; Claude
+  Code driven by a script) Agents → 4 · Live drew such a session as one that runs with no map: main's box, with the
+  worker as a line in it.
 
 ## Other tools using Halo (the MCP server, hand-outs)
 
@@ -577,24 +601,27 @@ you trust "a success", run the tests yourself.
   "calls". Session's Timeline draws live agents only: after a worker ends, its numbers are in Session's Cost.
 - **A done or stopped hand-out worker's Agent card says "Nothing written yet."** It opens on Thinking (0) and says
   "Nothing written yet. Text and reasoning show here as they arrive.", while the Feed beside it shows the done
-  worker's last words (its Output tab was not opened). Seen for a done and a stopped worker in the gate on
-  3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-  (`pre3645/sitting_2026-12-26/H`), Claude Code driven by a script. The cause is not known; it is not fixed in this
-  release.
+  worker's last words (its Output tab was not opened). Seen for a done and a stopped worker in five hand-out sittings,
+  Claude Code driven by a script: on an installed 3.6.0.40 (the second sitting of 2026-12-23), 3.6.0.42 and 3.6.0.43,
+  in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
+  (`pre3645/sitting_2026-12-26/H`). The cause is not known; it is not fixed in this release.
 - **`halo models` in the terminal does not show the window sweep's result**; `halo_models` does (`best_window`,
   3.6.0.41). A sweep's safe window (the one used when the pick is tight) is not named there.
 - **`halo local bench --sweep` prints its results twice.** The windows and the pick are printed as each lands, then
   once more from the sweep's kept record, the windows in order of size (read in the code); nothing is measured twice.
-  Seen with `--again`, typed by a script, on one Qwen 4 model, in the gate on 3.6.0.44's tag
-  (`rc3644/sitting_2026-12-26/S`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-  (`pre3645/sitting_2026-12-26/S`). It is not fixed in this release.
+  Seen in each of the six sweeps on record that measured windows, each started by a script: two on 3.6.0.30 (on two
+  other models), one on an installed 3.6.0.40, one with `--again` on an installed 3.6.0.43, and with `--again` in the
+  gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`) and on an installed 3.6.0.44, before 3.6.0.45's tag
+  (`pre3645/sitting_2026-12-26/S`); the last four on one Qwen 4 model. It is not fixed in this release.
 - **A model a hand-out loaded stays loaded in Ollama after the job.** Unload it yourself when you need the card's
   memory back (`ollama stop <model>`).
-- **`halo_job` and `halo_job_result` say `"step": "thinking"` for a job that has ended.** For a hand-out that was
-  done both answered `"state": "done"` beside it, and for one stopped by Studio's Stop the answer said `"state":
-  "stopped"` beside it: in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44,
-  before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`), Claude Code driven by a script. `step` keeps the worker's
-  last reading from while it ran (read in the code): read `state`. It is not fixed in this release.
+- **`halo_job` and `halo_job_result` say `"step": "thinking"` for a job that has ended.** For a hand-out that was done
+  both answered `"state": "done"` beside it, and for one stopped by Studio's Stop the answer said `"state": "stopped"`
+  beside it: in the six hand-out sittings on record from 2026-12-23 on, Claude Code driven by a script, on an installed
+  3.6.0.40 (twice; after the first one's Stop the answer said `"state": "done"`), 3.6.0.42 and 3.6.0.43, in the gate on
+  3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
+  (`pre3645/sitting_2026-12-26/H`). `step` keeps the worker's last reading from while it ran (read in the code): read
+  `state`. It is not fixed in this release.
 - **A stop from Studio** was run for real on 3.6.0.40, on an installed 3.6.0.42, 3.6.0.43 and 3.6.0.44, and on an
   installed 3.6.0.44 again before 3.6.0.45's tag (pressed by a script, on Windows): each time the worker's row drew the
   job stopped, and `halo_job` then said `stopped`, by Studio's Stop.
@@ -620,9 +647,10 @@ you trust "a success", run the tests yourself.
   listed it as enabled; how that run's installed copy was made was not recorded.
 - **`claude plugin list` can name an older Halo version for the plugin.** The version in the plugin folder's manifest
   is the one of the Halo that wrote the folder (`halo guest install`), and an update does not write it again (read in
-  the code). On an installed 3.6.0.44 it said `Version: 3.6.0.35`, in the gate on 3.6.0.44's tag
-  (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`); the hand-outs through
-  the plugin ran in both. It is not fixed in this release.
+  the code). It said `Version: 3.6.0.35` in each of the six hand-out sittings on record from 2026-12-23 on: on an
+  installed 3.6.0.40 (twice), 3.6.0.42 and 3.6.0.43, and on an installed 3.6.0.44 in the gate on its tag
+  (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`); the hand-outs through the
+  plugin ran in each. It is not fixed in this release.
 - **`"hand_out": false` on a host entry is read by 3.6.0.38 and later.** After `halo update --to v3.6.0.37` a host
   without a key and with a local address that the mark kept out takes hand-outs again, with no word about it.
 - **The Steward's line in a hand-out's result** (`server.steward_note`, 3.6.0.38): a cut prompt on an OpenAI-dialect

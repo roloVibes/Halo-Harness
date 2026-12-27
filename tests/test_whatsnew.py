@@ -777,7 +777,7 @@ def test_the_corrections_of_3_6_0_44_have_their_entries(ctx: Ctx):
 
 # 3.6.0.45 (gate line M1 on v3.6.0.44): every place of its section of the corrections list, as (file, lines at the tag).
 _Z_PLACES = (
-    ("README.md", ("140-142",)),
+    ("README.md", ("139-142",)),
     ("docs/AGENTS.md", ("25-26",)),
     ("docs/ARCHITECTURE-modules.md", ("366-368",)),
     ("docs/ARCHITECTURE-permissions.md", ("15-16", "261")),
