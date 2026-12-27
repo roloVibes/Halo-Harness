@@ -1328,7 +1328,7 @@ the 12 newest; the correction is added under its paragraph.
   - Was, and stays: "The pages are corrected or added to in 71 places (nineteen of them for what this version changes),
     twelve places of released notes have a dated correction line under them, and one entry of the corrections list has
     one, where a reading of 3.6.0.43's tag found them saying more or less than the record or the code, each with an
-    entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below)."
+    entry in docs/CORRECTIONS.md (Docs, below)."
   - Added: "Correction (2026-12-26, in 3.6.0.45): not all of those places were found by that reading. Of the 71 page
     places, nineteen are there for what this version changes, as its Docs entry below says (sixteen with what stood
     before as a real run on 3.6.0.43's tag showed it, and three added on the limits page), not because a reading of
