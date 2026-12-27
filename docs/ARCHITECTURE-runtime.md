@@ -154,6 +154,11 @@ allowed call (run, it stops nothing, and no refusal is recorded in
 `permission_denials`: the call and the tool's error are kept in the
 agent's own record, as any call's are;
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043)).
+Since 3.6.0.44 neither is a TaskStop that names a background shell of
+the session (a job of its job registry, running or ended): it is allowed
+in the same way, and the tool stops the shell, or answers that it had
+already ended
+([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-a-background-shell-36044)).
 When a child finishes, its own newly-appended `usage` nodes
 are summed and rolled into the parent as **one** ordinary `usage` node
 (`CostMeter.add_child_total`), and its `permission_denials` are merged into

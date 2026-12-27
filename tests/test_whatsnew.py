@@ -501,8 +501,10 @@ _X_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the "
      "worktree (only the function that words it is tested), and a model given the Agent tool's words for a kept "
      "worktree (\"own worktree\"): whether a model reads them differently is not known;"),
+    # 3.6.0.45: the item names the three later runs stopped from the page too; the red ✕ stays on 3.6.0.40 alone
     ("docs/KNOWN-LIMITS.md", "a failed run's red ✕ drawn in a real run", "the stopped ■ on the Feed in one of the two "
-     "stopped runs, and the red ✕ on the Feed in one run that failed at its first step);"),
+     "stopped runs on 3.6.0.40 and in each of the three later ones; and the red ✕ on the Feed in one run on 3.6.0.40 "
+     "that failed at its first step);"),
     ("docs/KNOWN-LIMITS.md", "\x00", "a hand-out worker's numbers in Session's Timeline and Cost, and the line of numbers "
      "on every other Halo agent's lane there (\"N calls · X in · Y out\") (both driven in a headless Chrome on "
      "stand-ins);"),
@@ -677,7 +679,7 @@ _Y_PLACES = (
 # (file, words that stood in v3.6.0.43 ("\x00": none, the words are an added limit or sentence), words now)
 _Y_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "from nothing on Linux and once on Windows", "from nothing on Linux and on Windows**: on "
-     "Linux on the six releases above"),
+     "Linux on the"),
     ("docs/KNOWN-LIMITS.md", "\x00", "**A deny or ask rule on a program's name refuses the commands in which Halo can "
      "read that name, not the work.**"),
     ("docs/KNOWN-LIMITS.md", "\x00", "**The fit meter's level is that arithmetic's answer, not a measurement**"),
@@ -771,6 +773,121 @@ def test_the_corrections_of_3_6_0_44_have_their_entries(ctx: Ctx):
     ctx.check("the entry of 3.6.0.43 whose \"Now\" is corrected again says so under it, and keeps its words",
               "Corrected again 2026-12-25, in 3.6.0.44:" in corr[below:]
               and "it stops nothing, and nothing is recorded;" in corr[below:])
+
+
+# 3.6.0.45 (gate line M1 on v3.6.0.44): every place of its section of the corrections list, as (file, lines at the tag).
+_Z_PLACES = (
+    ("README.md", ("140-142",)),
+    ("docs/AGENTS.md", ("25-26",)),
+    ("docs/ARCHITECTURE-modules.md", ("366-368",)),
+    ("docs/ARCHITECTURE-permissions.md", ("15-16", "261")),
+    ("docs/ARCHITECTURE-runtime.md", ("151-156",)),
+    ("docs/COMMANDS-main-misc.md", ("189-194",)),
+    ("docs/COMMANDS-mcp.md", ("111-116",)),
+    ("docs/CONFIG.md", ("381",)),
+    ("docs/GUEST.md", ("3", "9-10", "190-194", "230-232", "373-375", "388-389")),
+    ("docs/INSTALL.md", ("104-106",)),
+    ("docs/KNOWN-LIMITS.md", ("14-16", "20-22", "23-24", "26-29", "30-32", "57-61", "63-66", "69-72", "73-77",
+     "78-91", "91", "101-108", "150-154", "167", "192", "201-204", "217-222", "226-228", "230-233", "242-245",
+     "254-255", "258-260", "267-268", "273-279", "298-299", "315", "327-328", "361-368", "371", "377", "379-386",
+     "390-391", "398", "403", "465-466", "477-479", "481-486", "486", "488", "490", "492", "493-494", "498-505",
+     "509", "541-544", "561-563", "567-569", "569", "605-608", "628-632")),
+    ("docs/PLANNER.md", ("132-135",)),
+    ("docs/README.md", ("143",)),
+    ("docs/STUDIO-sections.md", ("67",)),
+    ("docs/STUDIO-workflows.md", ("125-128", "133-134", "152-155", "177-180", "191-194", "207", "221-222", "224-228",
+     "230-233", "268-269", "281", "303-305", "311-313", "322-323")),
+    ("docs/TROUBLESHOOTING.md", ("307-312",)),
+    ("CHANGELOG.md", ("29-32",)),
+    ("docs/CORRECTIONS.md", ("716-719", "870", "968-977", "998")),
+)
+# (file, words that stood in v3.6.0.44 ("\x00": none, the words are an added limit or sentence), words now)
+_Z_CORRECTED = (
+    ("README.md", "-c \"irm https://raw.githubusercontent.com", "-OutFile $env:TEMP\\install-halo.ps1; powershell "
+     "-ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1"),
+    ("docs/INSTALL.md", "-c \"irm https://raw.githubusercontent.com", "-OutFile $env:TEMP\\install-halo.ps1; "
+     "powershell -ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1"),
+    ("docs/INSTALL.md", "\x00", "Up to 3.6.0.44 this page gave another line, which piped the installer into `iex`"),
+    ("docs/KNOWN-LIMITS.md", "on Linux on the six releases above", "on Linux on the seven releases above"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "**On Windows, Microsoft Defender can stop the install line the pages gave up to "
+     "3.6.0.44**"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.45's changes: both on this release's tag."),
+    ("docs/STUDIO-workflows.md", "\x00", "Since 3.6.0.45 the record marks each of them too: the result line of such a "
+     "command in its agent's session log"),
+    ("docs/STUDIO-workflows.md", "its step lines count the commands that ran under it).", "and since 3.6.0.45 the "
+     "result line of each such command in its agent's session log carries the mark)."),
+    ("docs/KNOWN-LIMITS.md", "a script pressed it in two real runs on 3.6.0.40, and each ended",
+     "a script pressed it in the page in five real runs"),
+    ("docs/COMMANDS-main-misc.md", "one exception since 3.6.0.43",
+     "with two exceptions: the mode table's ask of a TaskStop that names nothing running"),
+    ("docs/TROUBLESHOOTING.md", "One exception since 3.6.0.43",
+     "Two exceptions: the mode table's ask of a TaskStop that names nothing running"),
+    ("docs/ARCHITECTURE-permissions.md", "On the tag itself it is not yet run.",
+     "It ran in one real run on 3.6.0.44's tag (`rc3644/D`"),
+    ("docs/ARCHITECTURE-permissions.md", "in Studio runs on 3.6.0.43's tag such reads",
+     "and in one on 3.6.0.44's tag (`rc3644/SD`, its first run), such reads"),
+    ("docs/AGENTS.md", "\u0000",
+     "Halo's record names for each agent the model that the `needs` of its file picked"),
+    ("docs/KNOWN-LIMITS.md", "\u0000",
+     "**In every hand-out whose record keeps the worker's calls, the server took a load time for both "
+     "of them**"),
+    ("docs/KNOWN-LIMITS.md", "\u0000",
+     "**The mark on a command that ran under consent is kept in its agent's session log only**"),
+    ("docs/KNOWN-LIMITS.md", "\u0000", "**The status line can draw a higher cost than the run's receipt.**"),
+)
+
+
+@test
+def test_the_corrections_of_3_6_0_45_have_their_entries(ctx: Ctx):
+    """3.6.0.45 (gate line M1 on v3.6.0.44): the gate's runs on 3.6.0.44's tag found the documented Windows install
+    line stopped by Microsoft Defender and no single command marked as run under consent; a reading of 3.6.0.44's tag
+    found the pages saying less than the record in places (the page's Stop and the marks of runs from Studio named on
+    3.6.0.40 only; one TaskStop exception named where there are two), and the runs made on that tag and before
+    3.6.0.45's are now named where a page names real runs. Each place has its entry in docs/CORRECTIONS.md's 3.6.0.45
+    section (newest first); the dated correction lines stand under released notes, whose own lines a diff against the
+    tag shows unchanged. Red on v3.6.0.44: no 3.6.0.45 section, and the old words stood."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.45]"), log.find("## [3.6.0.44]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.45 section (unreleased, or dated by its release) above 3.6.0.44", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Fixed", "### Changed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    ctx.check("it says how to go back, and the key it adds",
+              "Going back: `halo update --to v3.6.0.44` goes back from this version." in norm(sec)
+              and "`allowed_by`" in sec)
+    ctx.check("it names the line that was stopped, the line now, and that the installer is not changed",
+              "| iex" in norm(sec) and "-OutFile $env:TEMP\\install-halo.ps1" in norm(sec)
+              and "Microsoft Defender" in sec and "The installer's file is not changed." in norm(sec))
+    added = [x for x in log[older:].splitlines() if "Correction (2026-12-26, in 3.6.0.45):" in x]
+    ctx.check(f"one correction line(s) of 3.6.0.45 stand under released notes, got {len(added)}",
+              len(added) == 1)
+    for line in added:
+        ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
+                  line.startswith("  Correction (") and len(line) <= 118)
+    for rel, was, now in _Z_CORRECTED:
+        page = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was[:40]!r} stands no more, and it says {now[:50]!r}", was not in page and now in page)
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.45 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = corr.find("## Corrected in 3.6.0.44 (2026-12-25)")
+    new = corr[head.start():below] if head and 0 <= head.start() < below else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.45 section, newest first", bool(new))
+    for sub in ("### The pages", "### The released notes", "### This list itself"):
+        ctx.check(f"it has {sub!r}", sub in new)
+    places = [f"`{rel}:{line}`" for rel, lines in _Z_PLACES for line in lines]
+    ctx.check(f"the table names its places, got {len(places)}", len(places) >= 89)
+    for place in places:
+        ctx.check(f"{place} has its entry in the 3.6.0.45 section", f"**{place}**" in new)
+    # at least these entries: two entries can share one place (a sentence corrected and a paragraph added after it)
+    ctx.check("each entry ends with its date and 3.6.0.45",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.45\.", new)) >= len(places))
+    again = [x for x in corr[below:].split(" - ") if x.startswith("Corrected again 2026-12-26, in 3.6.0.45:")]
+    ctx.check(f"four entries of 3.6.0.44's section have a dated line of 3.6.0.45 under them, "
+              f"got {len(again)}", len(again) == 4)
 
 
 if __name__ == "__main__":

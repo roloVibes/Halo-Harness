@@ -1,13 +1,15 @@
 # Halo for another harness: Claude Code, and other MCP clients
 
-Read this when another harness should use Halo (Claude Code, or another program that speaks MCP; Claude Code through the plugin was run for real on 3.6.0.30 and 3.6.0.40, a script was the client in other real runs, other MCP clients are tested on stand-ins only): the one MCP server and its two ways in, what Studio shows of a Claude Code session (watch only) and of a client of `halo mcp serve`, how a bounded task is handed to your own local models, and a five-minute check you run yourself.
+Read this when another harness should use Halo (Claude Code, or another program that speaks MCP; Claude Code through the plugin was run for real on 3.6.0.30, 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44, a script was the client in other real runs, other MCP clients are tested on stand-ins only): the one MCP server and its two ways in, what Studio shows of a Claude Code session (watch only) and of a client of `halo mcp serve`, how a bounded task is handed to your own local models, and a five-minute check you run yourself.
 
 Halo is used in two ways. In **Native Mode** Halo is the orchestrator: you work in a Halo session (the terminal or
 Studio) and its main hands work to its agents. In **Companion Mode** another harness (Claude Code, or another program
 that speaks MCP) is the orchestrator and hands authorized, bounded work to Halo through Halo's MCP server, and Studio
 shows that work. These are two words for how you work, not two apps and not a setting: the same Halo does both.
-Claude Code through the plugin was run for real on 3.6.0.30, and on 3.6.0.40 on Windows (Claude Code in print mode,
-driven by a script, not by a person). A script of the builder's was the client in other real runs, among them, on
+Claude Code through the plugin was run for real on 3.6.0.30, and on 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44 on
+Windows, each installed from its tag (Claude Code in print mode, driven by a script, not by a person; on 3.6.0.44
+twice, on its tag and again before 3.6.0.45's tag). A script of the builder's was the client in other real runs,
+among them, on
 3.6.0.38's code before its tag, `halo mcp serve` (`halo_capabilities` and `halo_models`) and two hand-outs to a real
 local model, with the Steward's model on a second machine. Other MCP clients are tested on stand-ins only.
 
@@ -187,7 +189,9 @@ The tools a client then sees (with the plugin, Claude Code names them `mcp__plug
   measured speed and cold load, tool calling, the tuner's guide line marked as the tuner's) and `loaded_now`: the window
   the server has it loaded at now (`{"window": N}`), `false` when it is not loaded, "not known" when the server's loaded
   list could not be read (one read per host per call); each host's block names everything loaded there (name and
-  window). `best_window` (3.6.0.41; tested on stand-ins) is the window sweep's result for that model on that host,
+  window). `best_window` (3.6.0.41; tested on stand-ins, and seen in real hand-outs through the plugin on 3.6.0.42's
+  tag, on 3.6.0.43's tag, on 3.6.0.44's tag and on an installed 3.6.0.44 before 3.6.0.45's tag, each naming the
+  sweep kept for the model: 81,920) is the window sweep's result for that model on that host,
   `{"window": N, "at", "why", "source": "the window sweep"}`: the pick of Studio's "Find the best window" or
   `halo local bench --sweep`, when and why (`"window": "no pick"` when it found none); "not known" when no sweep is
   kept, and "not known" with the reason when the sweep kept is of another build of the model or another server, or
@@ -230,6 +234,11 @@ Not known: a job that ended hard (no end record) keeps its last reading for `tur
 (`2 turns · 2,593 in · 136 out`, never rounded to "2.6k"); the lane goes when the worker ends. The Cost panel keeps its
 "not known" sentence for the client's own agents and gives each worker a line under it: its state, `turns`, `tokens`
 in and out and `cost` as `halo_job` and `halo_job_result` give them, kept with the final numbers after the worker ends.
+In real hand-outs through the plugin on 3.6.0.42's tag, on 3.6.0.43's tag, on 3.6.0.44's tag and on an installed
+3.6.0.44 before 3.6.0.45's tag (on Windows, driven by a script) the lane said `1 turn · 1,201 in · 43 out` while the
+worker ran in all but the third, whose two pictures taken while it ran show `0 turns · 0 in · 0 out`; after the worker
+ended, the Cost panel's worker line gave its final turns and tokens in the last three, and on 3.6.0.42 it was not
+drawn in its one picture at the end.
 
 **Which models**: Ollama hosts only: `ol:<model>` or `ol:<model>@<host>` whose host has no key (in its entry in
 `ollama.hosts` or in Halo's env file), or a key you marked (below), **and** whose address is local by the same test
@@ -372,7 +381,8 @@ hard, Claude Code is killed, `halo update`, `halo stop`): on Windows the bridge'
 the worker watches the bridge and ends within two seconds of it going. `halo ps` lists a running worker with the kind
 `guest-worker`, and a `halo (print)` session of the worker's beside it. Studio draws the worker under the session's
 main, and its sessions list leaves it out, but while that session lives the Feed's chip of other sessions counts the
-worker's own print session as one running in a terminal (a real run on 3.6.0.43's tag). A worker whose session is
+worker's own print session as one running in a terminal (real runs on 3.6.0.43's tag and on 3.6.0.44's tag, and one
+on an installed 3.6.0.44 before 3.6.0.45's tag). A worker whose session is
 gone shows as a session, so it can be stopped.
 
 **Limits**: Halo cannot see whether a loaded model is busy (a hand-out with `load: true` may wait behind it). On a
@@ -386,8 +396,9 @@ the call (same tool, same arguments, close in time) is the only one, else under 
 Nothing here is run for you: the builds of this release ran on stand-ins only (a fake Ollama, no real Claude Code).
 On 3.6.0.30 a real Claude Code session, through the plugin, handed a read-only task to a real local model, with
 Studio showing the session and its worker. On 3.6.0.40 hand-outs were run for real the same way on Windows, with
-Claude Code in print mode, driven by a script, not by a person. Nothing of this check has been run for real on this
-release.
+Claude Code in print mode, driven by a script, not by a person, and so they were on 3.6.0.42's, 3.6.0.43's and
+3.6.0.44's tags (each installed from its tag) and once more on an installed 3.6.0.44 before 3.6.0.45's tag. Nothing
+of this check has been run for real on this release.
 
 1. Turn hand-outs on: `halo config set guest.hand_out local`.
 2. Add the server to a client: Claude Code with the plugin (`halo guest install`, then the three `claude plugin ...`

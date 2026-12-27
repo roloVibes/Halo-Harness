@@ -64,7 +64,11 @@ waiting on you, $X" -- and the decisions that wait are the Attention queue's
    opened; back on Session the Feed's last two rows were the run's end line and, under it, the line that names each
    check's answer an assessment. In the first none of the Feed's last twelve rows was a `SPAWN` row; in the second and
    in the third one was, the row of the last check's tester, which the page wrote last of all its rows and which stood
-   at its own moment, above the run's end line. On the tag itself it is not yet run.
+   at its own moment, above the run's end line. On 3.6.0.44's tag one more such run did the same
+   (`rc3644/sitting_2026-12-26/A`, driven by a script): it ended while Agents → 4 · Live showed; back on Session the
+   Feed's last two rows were the run's end line and that line, and one of its last twelve rows was the `SPAWN` row of
+   the last check's tester, which the page wrote last of all its rows and which stood at its own moment, above the
+   run's end line.
  Each line leads with the
    live log's columns (3.1.7.0): the time, the kind (`TOOL`, `TEXT`, `THINK`, `OUT`, `ASK`, `SPAWN`, `STATE`, `YOU`,
    `ERR`) and the agent's tag: its own colour, its name and its state glyph (cyan works, amber waits, green done, red

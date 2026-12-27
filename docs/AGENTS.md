@@ -23,7 +23,9 @@ workflow's step, which starts its agent by name from its file, passed none of th
 weighed none of them. Since 3.6.0.42 `auto` never chooses a free OpenRouter model from the catalog
 ([ROLES.md](ROLES.md#auto)), and with no other candidate the agent runs on the session's model; name a free one as
 `model:` to run on it. Both changes are tested on stand-ins, and were seen in real runs of 3.6.0.42's code before its
-tag ([KNOWN-LIMITS.md](KNOWN-LIMITS.md)).
+tag; since then, in the real runs of workflows on 3.6.0.42's, 3.6.0.43's and 3.6.0.44's tags and in one of 3.6.0.45's
+code before its tag, Halo's record names for each agent the model that the `needs` of its file picked
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md)).
 
 ## Making and changing an agent
 

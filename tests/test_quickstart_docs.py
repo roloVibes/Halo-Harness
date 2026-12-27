@@ -442,6 +442,48 @@ def test_round6_update_docs_are_in_place(ctx: Ctx):
     ctx.check("the [2.0.2] entry mentions halo update and /update", "halo update" in entry and "/update" in entry)
 
 
+_WINDOWS_LINE = re.compile(
+    r"^irm https://raw\.githubusercontent\.com/roloVibes/Halo-Harness/v\d+(?:\.\d+){2,3}/scripts/install-halo\.ps1 "
+    r"-OutFile \$env:TEMP\\install-halo\.ps1; powershell -ExecutionPolicy ByPass -File \$env:TEMP\\install-halo\.ps1$",
+    re.MULTILINE)
+_FENCED = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+
+
+@test
+def test_the_windows_install_line_saves_the_installer_and_runs_the_file(ctx: Ctx):
+    """3.6.0.45: the documented Windows line saves the installer to a file and runs the file. Up to 3.6.0.44 the pages
+    gave `powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`. On 2026-12-26 Microsoft Defender
+    stopped that line on the PC the releases are checked on (its log: Trojan:Win32/Commando.B!ml, on the line's own
+    command line), and nothing was installed. README.md and docs/INSTALL.md give one and the same line, every
+    documented installer line is fetched from one tag, and no command block pipes an installer of Halo's into iex."""
+    lines = {}
+    tags = []
+    for name in ("README.md", "docs/INSTALL.md"):
+        text = (REPO_DIR / name).read_text(encoding="utf-8")
+        got = [m.group(0) for m in _WINDOWS_LINE.finditer(text)]
+        ctx.check(f"{name} gives the Windows line once, on a line of its own, got {len(got)}", len(got) == 1)
+        lines[name] = got[0] if got else ""
+        blocks = _FENCED.findall(text)
+        ctx.check(f"{name}: the Windows line stands in a command block",
+                  bool(lines[name]) and any(lines[name] in b.splitlines() for b in blocks))
+        piped = [b.strip()[:120] for b in blocks if "install-halo" in b and re.search(r"\|\s*iex\b", b)]
+        ctx.check(f"{name}: no command block pipes Halo's installer into iex, got {piped}", not piped)
+        tags += re.findall(r"/Halo-Harness/(v[0-9.]+)/scripts/install-halo\.(?:sh|ps1)", text)
+    ctx.check("README.md and docs/INSTALL.md give the same Windows line",
+              bool(lines.get("README.md")) and lines.get("README.md") == lines.get("docs/INSTALL.md"))
+    ctx.check(f"every documented installer line is fetched from one tag, got {sorted(set(tags))}",
+              len(tags) >= 4 and len(set(tags)) == 1)
+    ps1 = (REPO_DIR / "scripts" / "install-halo.ps1").read_text(encoding="utf-8")
+    ctx.check("the installer's own header names the -File form the documented line uses",
+              "powershell -ExecutionPolicy ByPass -File install-halo.ps1" in ps1)
+    install = (REPO_DIR / "docs" / "INSTALL.md").read_text(encoding="utf-8")
+    windows = install.split("### Windows", 1)[1].split("\n## ", 1)[0]
+    ctx.check("docs/INSTALL.md says where the line is typed and where an option goes",
+              "Type it in PowerShell, not in `cmd`" in windows and "-File $env:TEMP\\install-halo.ps1 -Yes" in windows)
+    ctx.check("docs/INSTALL.md names the earlier line and what stopped it",
+              "| iex" in windows and "Microsoft Defender" in windows and "Unexpected attribute 'CmdletBinding'" in windows)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

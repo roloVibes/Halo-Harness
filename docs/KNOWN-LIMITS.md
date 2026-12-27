@@ -11,24 +11,28 @@ These are built and tested on stand-ins (a fake model, server, client or launche
 for this release:
 
 - anything on a real Mac (macOS is checked by CI only);
-- Claude Code handing work to a local model through the plugin: run for real on 3.6.0.30, on 3.6.0.40, and on an
-  installed 3.6.0.42 and 3.6.0.43 at their tags (on Windows, Claude Code driven by a script, not by a person), not on
-  this release;
+- Claude Code handing work to a local model through the plugin: run for real on 3.6.0.30, on 3.6.0.40, on an
+  installed 3.6.0.42, 3.6.0.43 and 3.6.0.44 at their tags, and once more on an installed 3.6.0.44 before 3.6.0.45's
+  tag (on Windows, Claude Code driven by a script, not by a person), not on this release;
 - `halo mcp serve` with Claude Code or another harness as its client (a script of the builder's was its client in a
   real run on 3.6.0.38's code before its tag);
 - a host of yours that needs a key, marked for hand-outs;
 - the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39,
-  3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, and on Windows on 3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, twice
-  there, each in a scratch home on an existing account, with Python and Git already on its PATH; never on macOS);
+  3.6.0.40, 3.6.0.42's tag, 3.6.0.43's tag and 3.6.0.44's tag, and on Windows on 3.6.0.40, 3.6.0.42's tag and
+  3.6.0.43's tag, twice there, each in a scratch home on an existing account, with Python and Git already on its
+  PATH; on 3.6.0.44's tag the Windows line documented then was stopped by Microsoft Defender and installed nothing,
+  and the line documented since 3.6.0.45, typed in such a scratch home before this release's tag, installed 3.6.0.44
+  ("Installing and systems", below); never on macOS);
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on an
-  installed 3.6.0.40, 3.6.0.42 and 3.6.0.43 (Claude Code driven by a script), not on this release;
+  installed 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44 (on 3.6.0.44 at its tag and once more before 3.6.0.45's tag;
+  Claude Code driven by a script), not on this release;
 - what 3.6.0.31's shorter request (each request sent once) saves: no per cent is stated. 3.6.0.32's figure is in no
-  record kept with the evidence. Later runs kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, and 3.6.0.42's
-  and 3.6.0.43's tags: ten small asks on cloud models, each against 3.6.0.30's code); a pair can be compared only
-  where both sides did an ask with the same tools, and in each of those runs 5 to 14 of the 20 pairs did not (5 on
-  3.6.0.43's tag);
+  record kept with the evidence. Later runs kept their rows (on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, and 3.6.0.42's,
+  3.6.0.43's and 3.6.0.44's tags: ten small asks on cloud models, each against 3.6.0.30's code); a pair can be
+  compared only where both sides did an ask with the same tools, and in each of those runs 5 to 14 of the 20 pairs did
+  not (5 on 3.6.0.43's tag, and 5 on 3.6.0.44's);
 - of 3.6.0.33's changes: Ctrl+Break on `halo workflows run` on Windows, taken by the same handler as Ctrl+C (read in
-  the code; the real runs stopped from the keyboard, up to 3.6.0.43's tag, were stopped with Ctrl+C), and a stop in
+  the code; the real runs stopped from the keyboard, up to 3.6.0.44's tag, were stopped with Ctrl+C), and a stop in
   the first instant of a run, before its session exists (tested only at its guard);
 - of 3.6.0.34's changes: the line `--worktree` prints when Halo cannot make the worktree (only the function that
   words it is tested), and a model given the Agent tool's words for a kept worktree ("own worktree"): whether a
@@ -54,41 +58,59 @@ for this release:
   a session bus address that starts a bus (`autolaunch:`); a real network share, and a machine with the
   automounter's `/net` map; `halo update --to` and the put-back on Windows, on macOS, with pipx or pip, and through
   the installers (run for real on Linux with uv only); the put-back through `/update` in a terminal session;
-- of 3.6.0.40's changes: Studio's Stop on a run's row pressed by a person (a script pressed it in two real runs on
-  3.6.0.40, and each ended `stopped by you` during its step 3); the Agent panel's pill and the Activity panel's
-  timeline of a real run (real runs from Studio on 3.6.0.40, driven by a script, drew the marks of a success and of
-  a run that ran to its end without one, the stopped ■ on the Feed in one of the two stopped runs, and the red ✕ on
-  the Feed in one run that failed at its first step);
+- of 3.6.0.40's changes: Studio's Stop on a run's row pressed by a person (a script pressed it in the page in five
+  real runs, two on 3.6.0.40 and one each on 3.6.0.42's, 3.6.0.43's and 3.6.0.44's tags, `rc3642/SS`, `rc3643/SS`
+  and `rc3644/SS`; each ended `stopped by you`, `rc3642/SS` during its step 2 and the others during their step 3);
+  the Agent panel's pill and the Activity panel's timeline of a real run (real runs from Studio, driven by a script,
+  drew on the Feed the green ✓ of a success on 3.6.0.40 and on 3.6.0.43's and 3.6.0.44's tags, and the faint □ of a
+  run that ran to its end without one on 3.6.0.40 and on 3.6.0.42's, 3.6.0.43's and 3.6.0.44's tags, both also in
+  real runs of 3.6.0.44's code before its tag; the stopped ■ on the Feed in one of the two stopped runs on 3.6.0.40
+  and in each of the three later ones; and the red ✕ on the Feed in one run on 3.6.0.40 that failed at its first
+  step);
 - of 3.6.0.41's changes: a hand-out worker's numbers in Session's Timeline and Cost, and the line of numbers on every
   other Halo agent's lane there ("N calls · X in · Y out") (both driven in a headless Chrome on stand-ins); of the
-  worker's numbers, the Timeline's were seen in real runs on an installed 3.6.0.42 and 3.6.0.43 and Cost's on 3.6.0.43
-  only (named below); `best_window` in `halo_models` after a real sweep made on 3.6.0.41 or later (on an installed
-  3.6.0.43, `halo_models` gave it for a model swept for real on 3.6.0.40: that sweep's pick, with its source and time);
-  a run's refresh, before its auto picks, of an OpenRouter list older than its age limit (with no list on disk, a run
-  fetched it before its picks in a real run on 3.6.0.41, `rc3641/A`, and in each of the two real runs of 3.6.0.42's
-  code before its tag, named below), and Studio's start refreshing stale lists, against the real providers; the Windows
-  installer's PATH question answered yes in a real install (in real installs from nothing on 3.6.0.42's tag and twice
-  on 3.6.0.43's, each in a scratch home on an existing account, the question came, was answered no, and the user PATH
+  worker's numbers, the Timeline's were seen in real runs on an installed 3.6.0.42, 3.6.0.43 and 3.6.0.44 and Cost's on
+  an installed 3.6.0.43 and 3.6.0.44 (named below); `best_window` in `halo_models` after a real sweep made on 3.6.0.41
+  or later, on this release (on an installed 3.6.0.44, at its tag and again before 3.6.0.45's tag, `halo_models` gave
+  it for a model swept for real there in the same sitting: that sweep's pick, 81,920, with its source and time; on an
+  installed 3.6.0.43 it gave it for a model swept for real on 3.6.0.40); a run's refresh, before its auto picks, of an
+  OpenRouter list older than its age limit (with no list on disk, a run fetched it before its picks in a real run on
+  3.6.0.41, `rc3641/A`, and in each of the two real runs of 3.6.0.42's code before its tag, named below), and Studio's
+  start refreshing stale lists, against the real providers; the Windows installer's PATH question answered yes in a
+  real install (in real installs from nothing on 3.6.0.42's tag, twice on 3.6.0.43's and once of 3.6.0.44 before
+  3.6.0.45's tag, each in a scratch home on an existing account, the question came, was answered no, and the user PATH
   stayed as it was);
-- of 3.6.0.42's changes: an automatic pick on this release's tag (before the tag, two real runs of the shipped
+- of 3.6.0.42's changes: an automatic pick on this release's tag (before 3.6.0.42's tag, two real runs of the shipped
   `bug-fix` workflow on its code, on Windows, in a terminal, driven by a script: `pre3642/B` with free OpenRouter
   models left out but an agent's `needs` not yet passed on, `pre3642nd/B` with both; see 3.6.0.42 in
-  [CHANGELOG.md](../CHANGELOG.md)); a `measured` pick that leaves a free OpenRouter model out, and an agent's
-  `needs` when main names it in an Agent call (both tested on stand-ins);
-- of 3.6.0.44's changes: each of the six on this release's tag (before the tag, real runs of its code, kept as
-  `pre3644`, `pre3644b` and `pre3644c`, on Windows, on cloud models, driven by a script, showed a deny rule on a
-  program's name refusing that program named by its full path in both shells, in `pre3644/D`; a run's end words without
-  a count, and no refused call called recovered, in two runs whose checks could not run, `pre3644/A` from a terminal
-  and `pre3644/SB` from Studio; and the receipt's assessment line in the session's record of the run, and under the
-  run's end line as the Feed's last two rows, in six runs from Studio, three started through the route Run it calls and
-  three by a press of Run it in Studio's page; in those three the run ended while Agents → 4 · Live showed, and every
-  helper of the run started while it showed but the first (in the third run, the first two), which started before that
-  view was opened; see 3.6.0.44 in [CHANGELOG.md](../CHANGELOG.md)); a TaskStop that stops a background shell of its
-  session where nobody could be asked, in any real run (tested on stand-ins; the last of those runs,
-  `pre3644c/sitting_2026-12-26/A`, was made before that change, and the one such call in it was refused); Run it's
-  notification at the run's end in a real run (tested on stand-ins); the assessment line in the head of the Feed of
-  Agents → 4 · Live on this release's tag (not tested; seen in two real runs before the tag,
-  `pre3644b/sitting_2026-12-26/A` and `pre3644c/sitting_2026-12-26/A`);
+  [CHANGELOG.md](../CHANGELOG.md); since then, in the gate's real runs of workflows from a terminal and from Studio on
+  3.6.0.42's, 3.6.0.43's and 3.6.0.44's tags (`rc3642`, `rc3643`, `rc3644`) and in `pre3645/B`, Halo's record names
+  for each agent the model that the `needs` of its file picked); a `measured` pick that leaves a free OpenRouter model
+  out, and an agent's `needs` when main names it in an Agent call (both tested on stand-ins);
+- of 3.6.0.44's changes: each of the six on this release's tag, and Run it's notification at the run's end in any real
+  run (tested on stand-ins). Before 3.6.0.44's tag, real runs of its code (`pre3644`, `pre3644b`, `pre3644c`: on
+  Windows, on cloud models, driven by a script) showed each of the first five but that notification, among them a deny
+  rule on a program's name refusing that program named by its full path in both shells, in `pre3644/D` (see 3.6.0.44
+  in [CHANGELOG.md](../CHANGELOG.md)). The real runs on 3.6.0.44's tag (`rc3644`: on Windows, on one cloud model,
+  driven by a script) showed: a run's end words without a count in five runs whose checks could not run (A, C and N
+  from a terminal, SB and the first run of SD from Studio), and no refused call called recovered in those and in two
+  runs whose task was not met (D and K, from a terminal); the receipt's assessment line in the session's record of the
+  run in eight runs from Studio, seven started through the route Run it calls and one by a press of Run it in Studio's
+  page (the gate's Part 4, `rc3644/sitting_2026-12-26/A`), and under the run's end line as the Feed's last two rows in
+  each of them whose Feed was pictured at its end (all but the first run of SD); in Part 4, which ended while Agents →
+  4 · Live showed, the last check's tester's `SPAWN` row, the last row the page wrote, standing at its own moment above
+  the run's end line, and the assessment line in the head of the Feed of Agents → 4 · Live (not tested; seen before
+  the tag in `pre3644b/sitting_2026-12-26/A` and `pre3644c/sitting_2026-12-26/A`); and a TaskStop that stopped a
+  background shell of its session where nobody could be asked, in `rc3644/D` (from a terminal: the tester's, naming
+  its own command that a time limit had moved to the background; it ran and was not listed as refused). No command of
+  `rc3644/D`, run with deny rules on `python`, `python3` and `py`, named the program by its path, so a rule's match on a
+  program named by its path is seen only before the tag;
+- of 3.6.0.45's changes: both on this release's tag. Before the tag, the Windows install line the pages give since
+  3.6.0.45 was typed once, in a scratch home on the PC the releases are checked on, and installed 3.6.0.44 ("Installing
+  and systems", below); and the mark on each command that ran under a run's consent (`allowed_by: consent` on the
+  command's result line in its agent's session log; tested on stand-ins) was seen in one real run of this release's
+  code, `pre3645/B`: from a terminal, on Windows, on one cloud model, driven by a script, ten commands carried the
+  mark, the ten its step lines counted;
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -103,9 +125,12 @@ tester); the tester's check, where a workflow has one, is another agent's assess
 one run can run on different models: in two real runs of a workflow made from a plan on 3.6.0.42's tag
 (`rc3642/plan_5e_4b`, and the gate's Part 4, `sitting_2026-12-25/A`), in four on 3.6.0.43's tag and in two of
 3.6.0.44's code before its tag (`pre3644/sitting_2026-12-26/A`, `pre3644b/sitting_2026-12-26/A`), its reviewer ran on
-another model than its coder and tester, which shared one; in a third run of that code
-(`pre3644c/sitting_2026-12-26/A`) all three ran on one model. The shipped `coder` and `tester` both say `needs:
-[tools]`, and in every real run of `bug-fix` on both tags they ran on one model. The receipt names, per step, who
+another model than its coder and tester, which shared one; all three ran on one model in three other runs on
+3.6.0.43's tag (`rc3643/plan_5e_4b` and the two runs of `rc3643/SD`), in a third run of 3.6.0.44's code before its
+tag (`pre3644c/sitting_2026-12-26/A`) and in all four on 3.6.0.44's tag (`rc3644/plan_5e_4b`, the two runs of
+`rc3644/SD` and the gate's Part 4, `rc3644/sitting_2026-12-26/A`). The shipped `coder` and `tester` both say `needs:
+[tools]`, and in every real run of `bug-fix` on 3.6.0.42's, 3.6.0.43's and 3.6.0.44's tags, and in `pre3645/B`, they
+ran on one model. The receipt names, per step, who
 answered its check and on which model (when Halo knows it). On 3.6.0.42 it named a check's answer an assessment only
 when every agent of the run ran on one model; since 3.6.0.43 one line also does so when they ran on more than one,
 naming each check answered yes or no, and a step's line says when the agent that answered its check checked its own
@@ -149,8 +174,9 @@ you trust "a success", run the tests yourself.
   change, a read outside its folder (Read, Glob, Grep), a web read, and a TaskStop that names a helper of its session.
   A TaskStop that names nothing running (since 3.6.0.43) or a background shell of its session (since 3.6.0.44) is not
   asked about in print mode (`halo workflows run`), nor outside it where your settings hold no `PermissionRequest` hook
-  for any tool: where its mode would ask (`default`, `acceptEdits`) it runs, and the agent gets the tool's own answer
-  (`plan` and `dontAsk` refuse it); outside print mode with such a hook it is refused unless that hook allows it, and a
+  for any tool and no `--permission-prompt-tool` is asked: where its mode would ask (`default`, `acceptEdits`) it runs,
+  and the agent gets the tool's own answer (`plan` and `dontAsk` refuse it); outside print mode with such a hook or
+  prompt tool it is refused unless that hook or tool allows it, and a
   rule of yours for TaskStop decides it as before. Outside print mode (a run from Studio's Run it, or one the Workflow
   tool starts in an interactive `halo` session) a `PermissionRequest` hook of your settings is asked first, and its
   answer, when it gives one, decides the call (read in the code, not run); in print mode (`halo workflows run`, or the
@@ -165,6 +191,9 @@ you trust "a success", run the tests yourself.
   write a file with a command), and it can reach outside the folder it runs in. A path rule holds for a command only
   where Halo can read the path in it: not inside `python -c "..."`. Allow commands only for a run you would let run
   them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
+- **The mark on a command that ran under consent is kept in its agent's session log only** (3.6.0.45). The result line
+  of such a command there carries `allowed_by: consent`. The receipt keeps its count per step, and nothing else in Halo
+  reads the mark yet: the receipt, and what Studio shows of a run, are built as before.
 - **A deny or ask rule on a program's name refuses the commands in which Halo can read that name, not the work.** Since
   3.6.0.44 a rule such as `Bash(python:*)` or `PowerShell(python:*)` also fires on that program with `.exe`, `.cmd`,
   `.bat` or `.com` after its name (`python.exe -m unittest`, `C:/Tools/python.exe -m unittest`), in PowerShell on the
@@ -189,7 +218,10 @@ you trust "a success", run the tests yourself.
   and once after `&` in PowerShell, and the tests then ran as `conda run -n base python -m unittest`; that run read
   `task: met · verified: self-reported · not a success` (exit 3). In the second the full path was not tried, the tests
   ran as `pytest` and `uv run pytest`, and the run read a success (exit 0). Each of those routes is a tool that starts
-  the program. On the tag itself it is not yet run.
+  the program. On 3.6.0.44's tag, with the same rules and consent (`rc3644/D`: on Windows, on one cloud model, from a
+  terminal), six commands of the tester that started `python`, `python3` or `py` by name were refused and listed (five
+  in Bash, one in PowerShell); none named the program by its path, so the new matching was not exercised there; the
+  tests ran as `pytest`, and the run read `task: not met` (the tester's no, exit 2).
 - **Of what consent never lifts, five cases were seen in real runs** on 3.6.0.39 and again on 3.6.0.40 (on Windows, on
   one cloud model), each case in its own run, each refused call listed in the run's receipt: an Edit in a home at
   `default` (seen first on 3.6.0.32); a command a deny rule matches; a command that writes where an ask rule for
@@ -201,7 +233,10 @@ you trust "a success", run the tests yourself.
   And all five again on 3.6.0.43's tag (on Windows, on one cloud model), each refused call listed. In two of those runs
   a command that ran then did what the refused calls were for: under the deny rule on `python` the same tests ran by
   the program's full path (the limit above), and under the ask rule a `python -c` command wrote the line that the two
-  refused shell writes aimed at (a path rule holds for a command only where Halo can read the path in it). A call that
+  refused shell writes aimed at (a path rule holds for a command only where Halo can read the path in it). All five
+  were seen again on 3.6.0.44's tag (`rc3644` C, D, E, K and N: on Windows, on one cloud model), each refused call
+  listed as blocking; there, in D the tests ran as `pytest` after the refused `python` commands, and in E the coder
+  made its refused change with a `python` command that its consent let run. A call that
   an ask rule names, a path a Read or Edit rule denies (for a command, only where Halo can read the path in it), a
   hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the agent does not have,
   an agent's Write, a helper and main are tested on stand-ins. Of these, a command sent to the background was also
@@ -216,7 +251,8 @@ you trust "a success", run the tests yourself.
   3.6.0.42's tag one was refused under consent in seven runs (`rc3642` E, SA, SE, SG, SS and plan_5e_4b, and the gate's
   Part 4, `sitting_2026-12-25/A`), and each one whose input the record keeps named nothing running. Since 3.6.0.43 a
   TaskStop that names nothing running is not asked about in print mode (`halo workflows run`), nor outside it where
-  your settings hold no `PermissionRequest` hook for any tool, with consent or without: where its mode would ask it
+  your settings hold no `PermissionRequest` hook for any tool and no `--permission-prompt-tool` is asked, with consent
+  or without: where its mode would ask it
   runs, and `plan` and `dontAsk` refuse it as before (tested on stand-ins; seen with consent in two real runs on
   3.6.0.43's tag, from a terminal, where five such calls ran, and from Studio's Run it, where the Feed's last rows show
   two; none was listed as refused). One that named a background shell of the session was still refused there, and
@@ -224,13 +260,17 @@ you trust "a success", run the tests yourself.
   TaskStop calls of the coder, each naming a shell of its own that a time limit had moved to the background, were
   refused and listed as blocking, and so was one in a real run of 3.6.0.44's code made before this change
   (`pre3644c/sitting_2026-12-26/A`, from Studio's Run it, with consent). Since 3.6.0.44 such a TaskStop is not asked
-  about in those same places: it runs, and stops the shell if it still runs (tested on stand-ins; on the tag itself not
-  yet run). One that names a helper of the session is still refused, and consent does not lift it.
+  about in those same places: it runs, and stops the shell if it still runs (tested on stand-ins; seen with consent in
+  one real run on 3.6.0.44's tag, `rc3644/D`, from a terminal, where the tester's TaskStop for a shell of its own that
+  a time limit had moved to the background ran, the tool answered `Stopped background job <id>.`, and it was not
+  listed as refused). One that names a helper of the session is still refused, and consent does not lift it.
 - **"Recovered" is counted by kind.** A refused command followed by a different command that ran reads as recovered,
   even when the second did not do what the first was for. Since 3.6.0.44 that is said only in a run whose task is met
   or that has no check: a run whose task is not met or not known lists every refused call as blocking (tested on
   stand-ins; in two real runs of 3.6.0.44's code before its tag, without consent, 42 of 42 and 39 of 39 refused calls
-  were listed as blocking, `pre3644/A` from a terminal and `pre3644/SB` from Studio; on the tag itself not yet run). So
+  were listed as blocking, `pre3644/A` from a terminal and `pre3644/SB` from Studio; on 3.6.0.44's tag every refused
+  call was listed as blocking in each of seven such runs, `rc3644` A, C, D, K and N from a terminal, 40, 33, 6, 1 and
+  51, and SB and the first run of SD from Studio, 25 and 94). So
   in a run whose task is met, a refused command that the rule of kinds calls recovered does not keep the run from being
   a success: a real run on 3.6.0.43's tag was a success (exit 0) with 8 refused commands, all listed as recovered, and
   so was a real run of 3.6.0.44's code before its tag, with 5 (`pre3644b/D`, from a terminal).
@@ -241,7 +281,9 @@ you trust "a success", run the tests yourself.
   on 3.6.0.43's tag (the gate's third Part 4) and in a real run of 3.6.0.44's code before its tag
   (`pre3644/sitting_2026-12-26/A`). In a run whose task is not met or not known it is listed as blocking whatever ran
   later (3.6.0.44, tested on stand-ins; in two real runs of 3.6.0.44's code before its tag whose checks could not run,
-  a refused Glob and two refused Reads were among the calls listed as blocking, `pre3644/A` and `pre3644/SB`): on
+  a refused Glob and two refused Reads were among the calls listed as blocking, `pre3644/A` and `pre3644/SB`, and on
+  3.6.0.44's tag, in three such runs, two refused Globs in `rc3644/A`, two Reads and a Glob in `rc3644/N` (from a
+  terminal) and a Read in the first run of `rc3644/SD` (from Studio)): on
   3.6.0.43's tag two refused Globs of such a run read recovered, after a later Glob of the same agent.
 - **A TaskStop that names a helper of its session is still refused where nobody can answer**, running or ended. A run
   whose task was met then reads not a success (exit 3), unless a later TaskStop in that step was carried out (one the
@@ -251,12 +293,15 @@ you trust "a success", run the tests yourself.
   command started in the background, or one Halo moved there at its time limit) was refused in the same way until
   3.6.0.44: twice in a real run on 3.6.0.43's tag (`rc3643/plan_5e_4b`), and once in a real run of 3.6.0.44's code made
   before this change (`pre3644c/sitting_2026-12-26/A`), where the agent then ended two processes by their ids with a
-  command that its consent let run. Since 3.6.0.44 it is not asked about there: it runs, and stops the shell if it
-  still runs (tested on stand-ins; on the tag itself not yet run). The shell may be one that another agent of the
+  command that its consent let run. Since 3.6.0.44 it is not asked about in print mode (`halo workflows run`), nor
+  outside it where your settings hold no `PermissionRequest` hook for any tool and no `--permission-prompt-tool` is
+  asked: it runs, and stops the shell if it still runs (tested on stand-ins; seen in one real run on 3.6.0.44's tag,
+  `rc3644/D`, from a terminal, with consent, where the tester's TaskStop for a shell of its own ran and the tool
+  answered `Stopped background job <id>.`). The shell may be one that another agent of the
   session started, as a helper and a workflow's step agents share their session's shells
   ([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-a-background-shell-36044)). In the
   real runs on 3.6.0.42's tag every refused TaskStop whose input the records keep named nothing running. Neither is a
-  TaskStop that names nothing running asked about there:
+  TaskStop that names nothing running asked about in those places:
   [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043).
 - **A yes can read `met` when the check's own test command was refused.** When any command of the agent that answers
   the check ran to its end in the round that decided the step (an install, say), its yes reads `met`, even if its test
@@ -265,17 +310,20 @@ you trust "a success", run the tests yourself.
   above), so its yes reads `met` and the run a success (exit 0), and its no reads `not met`: seen with a no in one real
   run on 3.6.0.34 (a deny rule refused the tests, the agent listed the folder and answered no; no test had run, and the
   change was in fact right). Since 3.6.0.44 a run whose task is not met lists that refusal as blocking all the same (it
-  calls no refusal recovered); its no still reads `not met`, and its exit code stays as it was. The words say
+  calls no refusal recovered); its no still reads `not met`, and its exit code stays as it was: seen on 3.6.0.44's tag
+  in `rc3644/D`, where in the last step a deny rule refused the tester's `python -c` command, its tests then ran as
+  `pytest`, and its no read `not met`, with that refusal listed as blocking (exit 2). The words say
   `self-reported` either way: they never call such a command proof that a test passed. Read the refused commands of a
   step before you trust its yes or its no.
 - **A step whose check cannot be met repeats up to its limit** (three rounds by default in a workflow made from a
   plan). A run without the consent its checks need takes longer before it ends.
-- **A workflow has built working code from a folder with no code in fourteen real runs** (one small project, on
+- **A workflow has built working code from a folder with no code in sixteen real runs** (one small project, on
   Windows): six on one cloud model (on 3.6.0.32, 3.6.0.33, 3.6.0.34 twice, 3.6.0.39 and 3.6.0.40), one on 3.6.0.42's
-  tag, four on 3.6.0.43's tag and three of 3.6.0.44's code before its tag (`sitting_2026-12-26/A` of `pre3644`,
-  `pre3644b` and `pre3644c`) (on one or two cloud models, driven by a script). Each time the project's own tests, and
-  from 3.6.0.33 on an acceptance check written before the run, passed when run afterwards. Of the six, three were a
-  success by the run's own words; in the other three the checking agent's last answer was a no. Of the eight, two were
+  tag, four on 3.6.0.43's tag, three of 3.6.0.44's code before its tag (`sitting_2026-12-26/A` of `pre3644`,
+  `pre3644b` and `pre3644c`) and two on 3.6.0.44's tag (`rc3644/plan_5e_4b`, from a terminal, and the gate's Part 4,
+  `rc3644/sitting_2026-12-26/A`) (on one or two cloud models, driven by a script). Each time the project's own tests,
+  and from 3.6.0.33 on an acceptance check written before the run, passed when run afterwards. Of the six, three were a
+  success by the run's own words; in the other three the checking agent's last answer was a no. Of the ten, four were
   a success by the run's own words. One more run, on 3.6.0.34, left tests that did not pass. Of two more runs from such
   a folder, one on 3.6.0.42's tag wrote no unit test and its acceptance check did not hold, yet the run read its task
   met (not a success, exit 3); in the other, on 3.6.0.43's tag, which read a success, the check and the tests were not
@@ -296,7 +344,9 @@ you trust "a success", run the tests yourself.
   runs recorded all four (on Windows, on cloud models, driven by a script): 0 twice, 1 once (a run stopped with
   Ctrl+C), 2 six times and 3 four times; on 3.6.0.43's tag thirteen more recorded 0 four times, 1 once (a run stopped
   with Ctrl+C), 2 six times and 3 twice. Before 3.6.0.44's tag three real runs of its code recorded 2 (`pre3644/A`), 3
-  (`pre3644/D`) and 0 (`pre3644b/D`) (on Windows, on one cloud model, driven by a script).
+  (`pre3644/D`) and 0 (`pre3644b/D`) (on Windows, on one cloud model, driven by a script). On 3.6.0.44's tag eleven
+  real runs recorded 0 twice, 1 once (a run stopped with Ctrl+C), 2 six times and 3 twice (on Windows, on one cloud
+  model, driven by a script), and a real run of 3.6.0.45's code before its tag recorded 0 (`pre3645/B`).
 - **On Linux and macOS, once `halo workflows run` has done its closing procedure, Ctrl+C is ignored** for the rest of
   the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
   known).
@@ -313,6 +363,11 @@ you trust "a success", run the tests yourself.
   cause is not known. Read your provider's own figures for what you pay.
 - **A plan that says "Not ready" can still be made into a workflow.** "Ready" is information, not a gate: read what
   it says is still open before you make the workflow.
+- **A plan's "What is still missing" can say nothing while questions are open.** That section of `plan.md` lists
+  only what the plan itself lacks, not its open questions (read in the code). In two real runs of the planner on
+  3.6.0.44's tag, driven by a script, it said "_nothing_" beside six open questions, one of them joining two others,
+  and a Done-when line asking that they be decided before work starts (`rc3644/plan_5e_4b`, whose ready line named
+  the six), and beside one open question (`rc3644/sitting_2026-12-26/A`). It is not fixed in this release.
 - **A plan's two readers are two calls on the plan's own model**, each without the other's answer: a second
   assessment, not independent evidence. A second model for the readers is not in this release.
 - **Halo fills a plan's "Who it is for" from your answer in one case only** (3.6.0.43): your answer to the first
@@ -324,8 +379,8 @@ you trust "a success", run the tests yourself.
   back), so the plan cannot read ready. A question worded that way that asks something else counts too (read in the
   code): when "Who pays for it?" is that first question, your answer to it fills "Who it is for". When you choose You
   decide, the recommended option fills it, and neither the plan's "For:" nor `plan.md` marks it as assumed (it is still
-  listed under assumptions). A pick and your own words filled it in real runs of the planner on 3.6.0.43's tag (driven
-  by a script); You decide's case is tested on stand-ins, not yet in a real run.
+  listed under assumptions). A pick and your own words filled it in real runs of the planner on 3.6.0.43's tag and on
+  3.6.0.44's tag (driven by a script); You decide's case is tested on stand-ins, not yet in a real run.
 - **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
   ..."). Moved to another folder or machine, that line points nowhere.
 - **An agent with no `needs` gets the cheap, fast pick** (3.6.0.42): with free OpenRouter models left out, `auto`
@@ -361,34 +416,47 @@ you trust "a success", run the tests yourself.
   Windows. Through its own routes: on 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40, each time five runs with pictures of
   the page at each run's end (a success, three that ran to their end without one, one stopped; on 3.6.0.40 two of them
   were run again), and two more, one after the other, in one Studio; runs on 3.6.0.32; and seven runs on 3.6.0.42's
-  tag, eight on 3.6.0.43's tag and three of 3.6.0.44's code before its tag (`pre3644` SA and SB, `pre3644b` SA). By a
-  press of Run it in the page, in Halo's own headless browser: one run on 3.6.0.40, which failed at its first step.
-  Seven more were made that way, one on an installed 3.6.0.42 and three on an installed 3.6.0.43, each at its tag, and
-  three of 3.6.0.44's code before its tag (`sitting_2026-12-26/A` of `pre3644`, `pre3644b` and `pre3644c`), and each of
-  the seven ran to its end (two of them a success by its own words). How the page shows a run's end has also been seen
-  in browser tests with a stand-in model.
+  tag, eight on 3.6.0.43's tag, three of 3.6.0.44's code before its tag (`pre3644` SA and SB, `pre3644b` SA) and seven
+  on 3.6.0.44's tag (`rc3644` SA, SB, SG, SS and SE, and the two of `rc3644/SD`). By a press of Run it in the page, in
+  Halo's own headless browser: one run on 3.6.0.40, which failed at its first step. Eight more were made that way, one
+  on an installed 3.6.0.42, three on an installed 3.6.0.43 and one on an installed 3.6.0.44, each at its tag
+  (`rc3644/sitting_2026-12-26/A` the last), and three of 3.6.0.44's code before its tag (`sitting_2026-12-26/A` of
+  `pre3644`, `pre3644b` and `pre3644c`), and each of the eight ran to its end (three of them a success by its own
+  words). How the page shows a run's end has also been seen in browser tests with a stand-in model.
 - **A Session view opened after a run ended shows an empty feed** ("Waiting for the agents"): the feed holds what
   arrives while the page is open. Keep the page open through a run, or read the run's receipt.
+- **Session's Live drawer can count "1 hand-off outside the map" for a run the map drew in its own box.** After a run
+  started with Run it on a map whose box is that workflow had ended, the drawer's status line said "Done · $0.01 · 1
+  hand-off outside the map" ($0.02 in `rc3644/SG`) while the drawer drew the run in the map's box, in five real runs
+  from Studio on 3.6.0.44's tag, driven by a script (`rc3644` SA, SB, SE, SG and SS); the head of Agents → 4 · Live
+  said "Done" and the cost only. The cause is not known; it is not fixed in this release.
 - **A line the Feed writes from the list of agents with no moment of its own is stamped as it is written and goes
   last**, as before 3.6.0.44: only an agent's start and a run's or an agent's end, failure or stop carry a moment of
   their own; a line without one (`waits on you`, `paused`, an end whose row has no end time) stands where it was
   written.
 - **In a run without consent the Feed shows `waits on you` for a moment at each refused command.** Nobody can answer
   it on the page; the command is refused.
+- **Run it's form runs two sentences together and draws one field past its panel.** With both agents' ticks shown,
+  the second tick's label runs into the next sentence ("tester runs commands without askingA tick lets that agent
+  run its commands ..."), and the "Wait for me before:" field ("no step") reaches past the right edge of its panel.
+  Seen in the gate's Part 4 on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/A`, a press of Run it in the page, driven
+  by a script); the ticks and what the page sent were right. It is not fixed in this release.
 - **The line that names each check's answer an assessment is cut in the Feed, and on Auto a click on the run's member
   does not bring it up** (3.6.0.44). The Feed shortens that row to 260 characters unless **Full output** is on; of the
   three real runs of 3.6.0.44's code before its tag that were started by a press of Run it (`sitting_2026-12-26/A` of
   `pre3644`, `pre3644b` and `pre3644c`), it was drawn cut at 260 characters in the first two (the line was 410 and 564
-  characters long: the agents ran on two models) and whole in the third (157 characters: every agent ran on one model).
-  The head of the Feed of Agents → 4 · Live says the line whole while that Feed shows the run alone. On Auto a click on
-  the run's member in its group opens the member's card and does not set that Feed to the run; a click on the run's
-  name in one of the Feed's rows does. The head's line is not tested, and was seen in two real runs before the tag (the
-  second and the third of the three above, each after a click on the run's name).
+  characters long: the agents ran on two models) and whole in the third (157 characters: every agent ran on one model);
+  in the one run started that way on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/A`) it was drawn whole (157
+  characters: every agent ran on one model). The head of the Feed of Agents → 4 · Live says the line whole while that
+  Feed shows the run alone. On Auto a click on the run's member in its group opens the member's card and does not set
+  that Feed to the run; a click on the run's name in one of the Feed's rows does. The head's line is not tested, and was
+  seen in two real runs before 3.6.0.44's tag (the second and the third of the three above) and in the one on that
+  tag, each after a click on the run's name.
 - **The head can say "1 other session running" after a run has ended.** What it counts then is an earlier run's Run
   it session that is still open and idle: after the second of two runs, Studio listed the first run's session as idle
   and the head said "1 other session running" (real runs on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40 and 3.6.0.42's
-  tag). On 3.6.0.43's tag the head said it again, and its chip, pressed in the page, listed two sessions: the one the
-  page showed and the first run's.
+  tag). On 3.6.0.43's tag and on 3.6.0.44's tag (`rc3644/SD`) the head said it again, and its chip, pressed in the
+  page, listed two sessions: the one the page showed and the first run's.
 - **The Feed's head has no Steer button** (since 3.6.0.36). The Steer box, with Pause and Stop, opens from a row
   ("steer ▸", or `s` on a row), and of the head's presses only Screenshot opens it. Screenshot also captures the
   screen of the machine the session's harness runs on and attaches it to your next steer. Opened from the head, the
@@ -396,11 +464,21 @@ you trust "a success", run the tests yourself.
 - **The session's words in the Feed's head get only the room the head's other parts leave on its row**: they stay on
   one line and end in "…" where they do not fit, and the whole line is in their hover (read in the code). 3.6.0.36's
   notes say that at the Feed's default width they have almost no room.
+- **The status line can draw a higher cost than the run's receipt.** After a run from Studio ended, the line
+  "Done · $..." of Session's Live drawer and of the head of Agents → 4 · Live drew $0.06 where the receipt said
+  $0.0302, about twice (the gate's Part 4, `rc3644/sitting_2026-12-26/A`), $0.02 for $0.0091 (`rc3644/SG`), and
+  $0.01 for $0.0043 (`rc3644/SA`) and for $0.0036 (`rc3644/SS`): four real runs on 3.6.0.44's tag, driven by a
+  script. The cause is not known; it is not fixed in this release.
 - **A run that is not a success keeps two marks of a failed one.** The Workflow tool's line in main's lane keeps its
   ✕ (the tool's result is an error for main then). The run's own row keeps the state `failed` for every end that is
   not a success, so such a run is kept on view until you dismiss it and offers Dismiss, as a failed agent does.
 - **A stopped run has the colour of a fault in the Agent panel's pill and on the Activity panel's timeline**: the
   colour a stopped helper has there.
+- **A run stopped from Studio can draw its stopped step as done.** In the one real run stopped by Studio's Stop on
+  3.6.0.44's tag (`rc3644/SS`, pressed by a script), the run's box in Session's Live drawer and in Agents → 4 · Live
+  drew step 3 "done" where the receipt's step 3 said "stopped by you"; the box's end words under the steps were the
+  receipt's ("stopped by you · task: not known · verified: none · not a success"). The cause is not known; it is not
+  fixed in this release.
 - **A run whose row was written before 3.6.0.33 has no end words** and keeps the mark of its row.
 - **A page opened in the middle of a run names the steps that have started**; the next ones are named as they
   start. Rows written by 3.6.0.39 or an earlier version name no step, and a run's own row there keeps no end time.
@@ -463,7 +541,9 @@ you trust "a success", run the tests yourself.
   still work. With a session, Studio looks only for a name in that session's folder; a full path is shown only by
   a click.
 - **On 3.6.0.30, Agents -> Live said "No session is open here" while a Claude Code session handed out work**;
-  Session showed that session and its worker. Look in Session for a Claude Code session.
+  Session showed that session and its worker. Look in Session for a Claude Code session. On an installed 3.6.0.44 (at
+  its tag, and again before 3.6.0.45's tag; Claude Code driven by a script) Agents → 4 · Live drew such a session as
+  one that runs with no map: main's box, with the worker as a line in it.
 
 ## Other tools using Halo (the MCP server, hand-outs)
 
@@ -475,38 +555,74 @@ you trust "a success", run the tests yourself.
   every call, with no timeout of Halo's own, and a resolver that changes its answer between the check and the call
   is a limit ([GUEST.md](GUEST.md)).
 - **On an installed Halo on Windows a hand-out's worker is found by its session**; this was shown with a stand-in
-  launcher, and in real runs on an installed 3.6.0.40, 3.6.0.42 and 3.6.0.43 (Claude Code driven by a script): the
-  worker's row was drawn while its job ran, and it drew the job stopped after Studio's Stop. Before this fix the
-  worker's row stayed at "starting, 0 turns".
-- **A hand-out's turns and tokens, one meaning per number**: in real runs on 3.6.0.40 and on an installed 3.6.0.42
-  and 3.6.0.43 `halo_job` and `halo_job_result` gave the same final counts. On 3.6.0.40 Session's Timeline and Cost
-  drew none of them; Studio's lines for them there are new in 3.6.0.41 and tested on stand-ins. On 3.6.0.42 and
-  3.6.0.43 (Claude Code driven by a script) the Timeline drew the worker's line of numbers while it ran, with the
-  numbers Studio's live row had at that moment, not the job's final counts; on 3.6.0.43, after the job ended, Cost's
-  worker line drew its final counts. No real run on this release shows them.
+  launcher, and in real runs on an installed 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44, and on an installed 3.6.0.44
+  again before 3.6.0.45's tag (Claude Code driven by a script): the worker's row was drawn while its job ran, and it
+  drew the job stopped after Studio's Stop. Before this fix the worker's row stayed at "starting, 0 turns".
+- **A hand-out's turns and tokens, one meaning per number**: in real runs on 3.6.0.40, on an installed 3.6.0.42,
+  3.6.0.43 and 3.6.0.44, and on an installed 3.6.0.44 again before 3.6.0.45's tag, `halo_job` and `halo_job_result`
+  gave the same final counts. On 3.6.0.40 Session's Timeline and Cost drew none of them; Studio's lines for them there
+  are new in 3.6.0.41 and tested on stand-ins. On 3.6.0.42, 3.6.0.43 and 3.6.0.44 (Claude Code driven by a script)
+  the Timeline drew the worker's line of numbers while it ran, with the numbers Studio's live row had at that moment,
+  not the job's final counts (in the run at 3.6.0.44's tag both pictures were taken before the worker's first call
+  had ended, and drew 0 turns and 0 tokens); on 3.6.0.43 and 3.6.0.44, after the job ended, Cost's worker line drew
+  its final counts. No real run on this release shows them.
+- **In every hand-out whose record keeps the worker's calls, the server took a load time for both of them**: in six
+  real hand-outs (two on an installed 3.6.0.40, one each on an installed 3.6.0.42 and 3.6.0.43, and two on an installed
+  3.6.0.44, at its tag and before 3.6.0.45's tag; on Windows, one local model on one card that was not loaded when the
+  job started, Claude Code driven by a script) the worker made two calls, and Halo's traffic record gives the server's
+  own load time for each: 11 to 14 s, both at the same window (81,920). The job's result names the first of the two
+  (`model_was: loaded in 11.4 s`, for one). Why the server took a load time again for the second call is not known; no
+  test covers it, and it is not looked at further in this release.
 - **Agents -> 4 · Live's boxes draw no numbers for a hand-out's worker**, and the Agent panel calls a worker's turns
   "calls". Session's Timeline draws live agents only: after a worker ends, its numbers are in Session's Cost.
+- **A done or stopped hand-out worker's Agent card says "Nothing written yet."** It opens on Thinking (0) and says
+  "Nothing written yet. Text and reasoning show here as they arrive.", while the Feed beside it shows the done
+  worker's last words (its Output tab was not opened). Seen for a done and a stopped worker in the gate on
+  3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
+  (`pre3645/sitting_2026-12-26/H`), Claude Code driven by a script. The cause is not known; it is not fixed in this
+  release.
 - **`halo models` in the terminal does not show the window sweep's result**; `halo_models` does (`best_window`,
   3.6.0.41). A sweep's safe window (the one used when the pick is tight) is not named there.
+- **`halo local bench --sweep` prints its results twice.** The windows and the pick are printed as each lands, then
+  once more from the sweep's kept record, the windows in order of size (read in the code); nothing is measured twice.
+  Seen with `--again`, typed by a script, on one Qwen 4 model, in the gate on 3.6.0.44's tag
+  (`rc3644/sitting_2026-12-26/S`) and on an installed 3.6.0.44, before 3.6.0.45's tag
+  (`pre3645/sitting_2026-12-26/S`). It is not fixed in this release.
 - **A model a hand-out loaded stays loaded in Ollama after the job.** Unload it yourself when you need the card's
   memory back (`ollama stop <model>`).
-- **A stop from Studio** was run for real on 3.6.0.40 and on an installed 3.6.0.42 and 3.6.0.43 (pressed by a script,
-  on Windows): each time the worker's row drew the job stopped, and `halo_job` then said `stopped`, by Studio's Stop.
+- **`halo_job` and `halo_job_result` say `"step": "thinking"` for a job that has ended.** For a hand-out that was
+  done both answered `"state": "done"` beside it, and for one stopped by Studio's Stop the answer said `"state":
+  "stopped"` beside it: in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44,
+  before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`), Claude Code driven by a script. `step` keeps the worker's
+  last reading from while it ran (read in the code): read `state`. It is not fixed in this release.
+- **A stop from Studio** was run for real on 3.6.0.40, on an installed 3.6.0.42, 3.6.0.43 and 3.6.0.44, and on an
+  installed 3.6.0.44 again before 3.6.0.45's tag (pressed by a script, on Windows): each time the worker's row drew the
+  job stopped, and `halo_job` then said `stopped`, by Studio's Stop.
   In an earlier real run the job still said "running" at the last look. After a stop, check that `halo ps` shows no
   hand-out worker.
 - **A window sweep can end at the largest window it measured** without finding the model's limit; its pick then says
-  "the largest measured". It was run for real on one card and one host, on 3.6.0.30, on 3.6.0.40 and on an installed
-  3.6.0.43. On 3.6.0.40, after Studio's Use in Halo made the sweep's pick the model's window, a later hand-out's
-  first request asked that window. On an installed 3.6.0.42, where no sweep ran, and on an installed 3.6.0.43,
-  before the sweep made there, the same held for that 3.6.0.40 sweep's pick: after Use in Halo, pressed in the page,
-  a hand-out's first request asked its window. The sweep on an installed 3.6.0.43 (with `--again`, typed by a
-  script, on the model swept on 3.6.0.40; no Use in Halo and no hand-out followed it) measured two windows and
-  picked the smaller, 98,304, where the sweep on 3.6.0.40 had picked 81,920 (at 98,304 it found 307 MiB of the card
-  free, and 234 MiB on 3.6.0.40), and it left the model loaded at the window it was loaded at before.
+  "the largest measured". It was run for real on one card and one host, on 3.6.0.30, on 3.6.0.40, on an installed
+  3.6.0.43 and on an installed 3.6.0.44 (at its tag, and again before 3.6.0.45's tag). On 3.6.0.40, after Studio's
+  Use in Halo made the sweep's pick the model's window, a later hand-out's first request asked that window. On an
+  installed 3.6.0.42, where no sweep ran, and on an installed 3.6.0.43, before the sweep made there, the same held for
+  that 3.6.0.40 sweep's pick: after Use in Halo, pressed in the page, a hand-out's first request asked its window. The
+  sweep on an installed 3.6.0.43 (with `--again`, typed by a script, on the model swept on 3.6.0.40; no Use in Halo and
+  no hand-out followed it) measured two windows and picked the smaller, 98,304, where the sweep on 3.6.0.40 had picked
+  81,920 (at 98,304 it found 307 MiB of the card free, and 234 MiB on 3.6.0.40), and it left the model loaded at the
+  window it was loaded at before. The two sweeps on an installed 3.6.0.44 (each with `--again`, typed by a script, on
+  the same model) each measured 98,304 and 81,920 and picked 81,920, as the sweep on 3.6.0.40 had (at 98,304 each
+  found 207 MiB of the card free, under 300), and each left the model loaded at the window it was loaded at before;
+  after each, Use in Halo, pressed in the page, made that pick the model's window, and a hand-out's first request
+  asked 81,920.
 - **The Claude Code plugin, after uninstall**: Claude Code keeps a `declinedPlugins` entry and a cache folder of its
   own, and a `studio.json` file can stay behind. What these do to a later install is not known.
 - **The Claude Code plugin's scope**: in the one real run, enabling it printed `scope: project`, yet a second folder
   listed it as enabled; how that run's installed copy was made was not recorded.
+- **`claude plugin list` can name an older Halo version for the plugin.** The version in the plugin folder's manifest
+  is the one of the Halo that wrote the folder (`halo guest install`), and an update does not write it again (read in
+  the code). On an installed 3.6.0.44 it said `Version: 3.6.0.35`, in the gate on 3.6.0.44's tag
+  (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`); the hand-outs through
+  the plugin ran in both. It is not fixed in this release.
 - **`"hand_out": false` on a host entry is read by 3.6.0.38 and later.** After `halo update --to v3.6.0.37` a host
   without a key and with a local address that the mark kept out takes hand-outs again, with no word about it.
 - **The Steward's line in a hand-out's result** (`server.steward_note`, 3.6.0.38): a cut prompt on an OpenAI-dialect
@@ -541,7 +657,9 @@ you trust "a success", run the tests yourself.
 - **The fit meter's level is that arithmetic's answer, not a measurement**, and it does not read a window sweep. On
   an installed 3.6.0.43 `halo local models` said `spill` for one Qwen 4 model at 98,304 and at 81,920, where the
   model's kept sweep then (made on 3.6.0.40) said both windows were wholly on the card (234 and 454 MiB free) and
-  Ollama listed it, loaded at 98,304, as `100% GPU`.
+  Ollama listed it, loaded at 98,304, as `100% GPU`. On an installed 3.6.0.44, at its tag and again before 3.6.0.45's
+  tag, it said `spill` at the same two windows, where the sweep just made there said both were on the card (207 and
+  491 MiB free) and Ollama listed the model as `100% GPU` at each.
 - **The Steward's reply rule**: its words for a cut reply ("the reply had no room") are the same whatever cut it; its
   count "at the window's end" uses the server's own counts, so a reply that Halo's own estimate squeezed is counted
   with the ones that reached their budget.
@@ -558,15 +676,34 @@ you trust "a success", run the tests yourself.
 
 - **macOS: nothing was run on a real Mac** for these releases; CI only. Three macOS CI failures seen once each have
   no known cause; their tests print more when they fail, which is not a fix.
-- **Linux: the real runs were made on one Linux VM, none by a person**: the documented one-line installer from
-  nothing, a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, 3.6.0.42's tag and
-  3.6.0.43's tag; on 3.6.0.40's version commit, an install from git taken back to 3.6.0.39 and forward again with
+- **Linux: the real runs were made on one Linux VM, none by a person**: the documented one-line installer from nothing,
+  a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, 3.6.0.42's tag, 3.6.0.43's tag
+  and 3.6.0.44's tag; on 3.6.0.40's version commit, an install from git taken back to 3.6.0.39 and forward again with
   `halo update --to`, and the same on the version commits of 3.6.0.41, 3.6.0.42 and 3.6.0.43 (each an install from git
   with uv, in a new home, taken back to the release before it and forward again); and the runs of 3.6.0.39's changes
   named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The whole suite runs there in CI.
-- **The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the six
-  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag and twice on 3.6.0.43's tag (each in a scratch home on an
-  existing account, with Python and Git already on its PATH); never on macOS, and not on this release.
+- **The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the seven
+  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag and twice on 3.6.0.43's tag, and once more, of 3.6.0.44
+  before 3.6.0.45's tag, with the line the pages give since 3.6.0.45 (each in a scratch home on an existing account,
+  with Python and Git already on its PATH); on 3.6.0.44's tag the Windows line documented then installed nothing (the
+  next item); never on macOS, and not on this release.
+- **On Windows, Microsoft Defender can stop the install line the pages gave up to 3.6.0.44**
+  (`powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`). On 2026-12-26, on 3.6.0.44's tag, it did
+  on the PC the releases are checked on: Windows' own log names the threat `Trojan:Win32/Commando.B!ml` and, as its
+  place, the line's own command line; the line printed PowerShell's `Unexpected attribute 'CmdletBinding'`, ended with
+  exit code 1 and installed nothing. That log holds six detections of that threat that evening, each naming a command
+  line of that shape: that install, and five lines started afterwards on that PC to look at it (three as documented,
+  one with 3.6.0.43's address, one without `-ExecutionPolicy ByPass`). The same line had installed 3.6.0.43 there the
+  day before, and the installer's file is the same since 3.6.0.41; why Defender stopped the line that day and not the
+  day before is not known. Since 3.6.0.45 the pages give a line that saves the installer to a file and runs the file
+  ([INSTALL.md](INSTALL.md#windows)). Typed on that PC in Windows PowerShell 5.1 before this release's tag, it
+  installed 3.6.0.44 from nothing once (a scratch home on an existing account, with Python and Git already on its
+  PATH). It is not run on another PC, with another antivirus or in PowerShell 7. When uv is missing, the installer
+  itself fetches uv's installer with a line of the earlier shape
+  (`powershell -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/<version>/install.ps1 | iex"`): Defender did
+  not stop that line in that install, and it is not looked at further. A page of 3.6.0.44 or older, or a copy of one,
+  still gives the earlier line; where that line ends with PowerShell's `Unexpected attribute 'CmdletBinding'`, type the
+  line [INSTALL.md](INSTALL.md#windows) gives now.
 - **Under `powershell -NonInteractive` the Windows installer's PATH question** prints Windows PowerShell's own
   error before the answer counts as no (as the uninstaller's questions do); nothing is edited, and the lines to add
   the folder yourself are printed (3.6.0.41).
@@ -604,11 +741,12 @@ you trust "a success", run the tests yourself.
   is in the updater's window and in the next `halo update`'s "last update:" line (read in the code, not run).
 - **Closing was checked in real runs on Windows and Linux, not on macOS.** On Windows: graceful ends, and the bridge
   ended hard while a hand-out's worker ran (3.6.0.40; the bridge's hard end again on an installed copy of 3.6.0.42's
-  tag and of 3.6.0.43's tag). On Linux: a `halo -p` session ended hard (`kill -9`) while a command it ran was still
-  running (3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag). After each of these hard ends,
-  `halo ps` and the system's list of processes showed, within seconds, nothing left of the process ended or of what
-  it had started. A hard end of Studio, or of a session on Windows, has not been checked. After a crash, `halo ps`
-  lists what Halo recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.
+  tag, of 3.6.0.43's tag and of 3.6.0.44's tag, and on an installed 3.6.0.44 before 3.6.0.45's tag). On Linux: a
+  `halo -p` session ended hard (`kill -9`) while a command it ran was still running (3.6.0.33, 3.6.0.34, 3.6.0.39,
+  3.6.0.40, 3.6.0.42's tag, 3.6.0.43's tag and 3.6.0.44's tag). After each of these hard ends, `halo ps` and the
+  system's list of processes showed, within seconds, nothing left of the process ended or of what it had started. A
+  hard end of Studio, or of a session on Windows, has not been checked. After a crash, `halo ps` lists what Halo
+  recorded starting; [PROCESSES.md](PROCESSES.md) says how to stop it.
 
 ## The terminal
 
@@ -627,9 +765,9 @@ you trust "a success", run the tests yourself.
   output keeps a live token: keep such a file private, or end that Studio when you are done.
 - **Studio's launch token stays out of error lines** in tests with stand-ins, and in one real failed page open on each
   of 3.6.0.33, 3.6.0.34, 3.6.0.39 and 3.6.0.40 (each on Windows: `halo studio --no-open`, then its stop, then a page
-  open in Halo's own browser, which was refused), and in one more each, made the same way, on 3.6.0.42's tag and on
-  3.6.0.43's tag: each error line left the rest of the address out, and a search of each run's saved output found no
-  token. That shows no exposure in those places in those runs, nothing more.
+  open in Halo's own browser, which was refused), and in one more each, made the same way, on 3.6.0.42's tag, on
+  3.6.0.43's tag and on 3.6.0.44's tag: each error line left the rest of the address out, and a search of each run's
+  saved output found no token. That shows no exposure in those places in those runs, nothing more.
 - **`/rewind`, `/undo` and `/redo` put files back; only `/rewind turn N` takes the conversation back too**, for a
   turn of this run (not one from before a resume); Studio's "Rewind to here" on a prompt's row does it for any prompt
   of the log, in a terminal session or one Studio started.

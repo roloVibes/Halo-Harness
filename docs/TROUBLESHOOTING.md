@@ -304,12 +304,16 @@ per server:
 table in [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md)) is
 answered as a clean **deny**, naming what would have been asked and a
 suggested rule, surfaced both as a tool_result the model sees and in the
-`json` result object's `permission_denials` array. One exception since
-3.6.0.43: the mode table's ask of a TaskStop that names nothing running
-is answered as an allow, and the call goes on as any allowed call (a
-pack's policy and your own hooks still apply): run, it stops nothing, the
-model gets the tool's own error, and nothing is listed
-([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043)).
+`json` result object's `permission_denials` array. Two exceptions: the
+mode table's ask of a TaskStop that names nothing running (since
+3.6.0.43) or a background shell of the session (since 3.6.0.44) is
+answered as an allow, and the call goes on as any allowed call (a pack's
+policy and your own hooks still apply). One that names nothing stops
+nothing, and the model gets the tool's own error; one that names a shell
+stops it, or the tool answers that it had already ended; neither is
+listed
+([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043),
+[a background shell](ARCHITECTURE-permissions.md#a-taskstop-that-names-a-background-shell-36044)).
 This is expected, not a bug: for an unattended
 `-p` run, pass `--permission-mode auto` (allow everything except an
 explicit deny/ask rule) or pre-authorize specific commands with

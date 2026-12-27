@@ -110,7 +110,8 @@ approvals (there is no separate "rejected" state to also reset).
 ### `mcp serve [--cwd DIR] [--old-tools]`
 Starts Halo's one MCP server for another harness, over its input and output:
 the same server the Claude Code plugin starts, for MCP clients (Claude Code
-through the plugin was run for real on 3.6.0.30 and 3.6.0.40; a script was the
+through the plugin was run for real on 3.6.0.30, 3.6.0.40, 3.6.0.42, 3.6.0.43
+and 3.6.0.44; a script was the
 client in other real runs, `halo mcp serve` among them on 3.6.0.38's code
 before its tag; other clients are tested on stand-ins only), with no plugin and
 no hooks. It opens no network port: with hand-outs off it opens no

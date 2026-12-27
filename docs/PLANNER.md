@@ -130,10 +130,10 @@ which is still listed under assumptions (neither the plan's "For:" nor `plan.md`
 ("None", "n/a", "TBD") fills nothing, and when you leave that question unanswered, no other answer is taken in its
 place. The answer's own line in the record of the talk keeps those words (`for_whom`); a later reply of the planner may
 reword them, and the plan's readers (two calls on the plan's own model) never change them. Tested on stand-ins (the
-tests' scripted planner, through Studio's routes), and seen in five real plans on 3.6.0.43's tag (on Windows, driven by
-a script): round 1's first who-question was answered with your own words in two (the planner called through Studio's
-routes) and with a pick in three (in Studio's page), and each answer filled "Who it is for". A You decide answer that
-fills it has not been seen in a real run.
+tests' scripted planner, through Studio's routes), and seen in five real plans on 3.6.0.43's tag and two on
+3.6.0.44's tag (on Windows, driven by a script): round 1's first who-question was answered with your own words in
+three (the planner called through Studio's routes) and with a pick in four (in Studio's page), and each answer filled
+"Who it is for". A You decide answer that fills it has not been seen in a real run.
 Opening a plan never rewrites a file you changed by hand; the next change of the plan (an answer, an accepted objection)
 writes both files again from the data. Halo does not read your edits back: the plan it keeps is the record of your answers.
 

@@ -102,8 +102,19 @@ release instead.
 ### Windows
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.44/scripts/install-halo.ps1 | iex"
+irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.44/scripts/install-halo.ps1 -OutFile $env:TEMP\install-halo.ps1; powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1
 ```
+
+Type it in PowerShell, not in `cmd` (`irm` and `$env:TEMP` are PowerShell's). It saves the installer to your temp
+folder and runs that file in a new Windows PowerShell; an option goes at the line's end
+(`... -File $env:TEMP\install-halo.ps1 -Yes`).
+
+Up to 3.6.0.44 this page gave another line, which piped the installer into `iex` inside a new PowerShell
+(`powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`). On 2026-12-26 Microsoft Defender stopped
+that line on the PC the releases are checked on: its log names the threat `Trojan:Win32/Commando.B!ml` and, as the
+threat's place, the line's own command line, not the installer's file (the same file since 3.6.0.41). The line
+printed PowerShell's `Unexpected attribute 'CmdletBinding'` and nothing was installed. If an older page's line ends so
+for you, use the line above; [KNOWN-LIMITS.md](KNOWN-LIMITS.md) says what was run with it.
 
 Mirrors `install-halo.sh` exactly: installs `uv` if missing, offers to
 uninstall an old pre-2.0 install (uv, pipx or pip), clones to

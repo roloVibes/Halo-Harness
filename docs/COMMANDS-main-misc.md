@@ -188,10 +188,12 @@ What: `none` sends nothing to `--permission-prompt-tool`: an ask that
 would go to it is denied at once, as with no tool given. `host`, and
 leaving the flag out, send it such an ask when a tool is given. Either
 way, in print mode the ask of the mode table or of an ask rule is denied
-before any of this, with one exception since 3.6.0.43: the mode table's
-ask of a TaskStop that names nothing running is answered as an allow,
-and the call goes on as any allowed call
-([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043)).
+before any of this, with two exceptions: the mode table's ask of a
+TaskStop that names nothing running (since 3.6.0.43) or a background
+shell of the session (since 3.6.0.44, running or ended) is answered as
+an allow, and the call goes on as any allowed call
+([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#a-taskstop-that-names-nothing-running-36043),
+[a background shell](ARCHITECTURE-permissions.md#a-taskstop-that-names-a-background-shell-36044)).
 
 #### `--plugin-dir PATH`
 What: loads a plugin's agent definitions from `PATH` for this session only

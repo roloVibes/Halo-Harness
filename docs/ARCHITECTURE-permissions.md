@@ -12,14 +12,14 @@ deny), your hooks (`PreToolUse`) and an enabled pack's policy; for one workflow 
 command, and nothing else ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
 For a shell command (Bash, PowerShell) Halo reads the command's own text: for Bash, whether it only reads (every mode
 allows such a command; one with a redirect, `2>/dev/null` included, a `$(...)`, a backquote or a path before the
-program's name never counts as one, and in Studio runs on 3.6.0.43's tag such reads of an agent without consent
-were refused), and for both, the paths it can see there (a redirect, the operands of a reader or a writer such as
-`cat`, `cp`, `mv`, `tee`, `rm`, `Get-Content`, `Set-Content`), which it holds against your Read and Edit path rules
-(`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`). Halo has no read-only list for PowerShell: a
-PowerShell command that only reads is decided as every other PowerShell call. After your deny and ask rules (as for
-every call, below), `auto` and `bypassPermissions` allow it, `plan` refuses it (an allow rule of yours does not change
-that), an allow rule of yours allows it, and else it is "Everything else" in the table below: asked in `default` and
-`acceptEdits`, refused in `dontAsk`.
+program's name never counts as one, and in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`,
+its first run), such reads of an agent without consent were refused), and for both, the paths it can see there (a
+redirect, the operands of a reader or a writer such as `cat`, `cp`, `mv`, `tee`, `rm`, `Get-Content`, `Set-Content`),
+which it holds against your Read and Edit path rules (`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`).
+Halo has no read-only list for PowerShell: a PowerShell command that only reads is decided as every other PowerShell
+call. After your deny and ask rules (as for every call, below), `auto` and `bypassPermissions` allow it, `plan` refuses
+it (an allow rule of yours does not change that), an allow rule of yours allows it, and else it is "Everything else" in
+the table below: asked in `default` and `acceptEdits`, refused in `dontAsk`.
 
 **What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
 your own rights: it can read and write wherever the operating system lets your user, start other programs and reach the
@@ -258,7 +258,9 @@ once in a real run of 3.6.0.44's code made before this change (`pre3644c/sitting
 with consent), where the agent then ended two processes by their ids with a PowerShell command. Tested on stand-ins
 (`tests/test_policy_gate.py`: the decision, and a session's loop that stops a real shell;
 `tests/test_crew_flow_run.py`: a run whose command is moved to the background at its time limit and stopped by its
-TaskStop). On the tag itself it is not yet run.
+TaskStop). It ran in one real run on 3.6.0.44's tag (`rc3644/D`, from a terminal, on Windows, driven by a script,
+with consent): a command of its tester that Halo had moved to the background at its 120-second limit was stopped by
+the tester's TaskStop (`Stopped background job <id>.`), and the receipt lists no refusal of it.
 
 ## Hooks protocol
 
