@@ -224,6 +224,9 @@ def install_static_ripgrep(dest_dir: Path, *, system: Optional[str] = None, mach
         with tempfile.TemporaryDirectory(prefix="halo-rg-") as tmp:
             archive_path = Path(tmp) / asset["name"]
             archive_path.write_bytes(data)
+            from halo_harness.providers.local_runtime_fetch import verify_digest
+            if not verify_digest(archive_path, asset.get("digest")):  # GitHub's per-asset sha256; none = refused
+                return False, ripgrep_fallback_message()
             with tarfile.open(archive_path, "r:gz") as tf:
                 member = next((m for m in tf.getmembers() if Path(m.name).name == "rg"), None)
                 if member is None:
@@ -236,6 +239,7 @@ def install_static_ripgrep(dest_dir: Path, *, system: Optional[str] = None, mach
         out_path.write_bytes(payload)
         out_path.chmod(0o755)
         if not verify(out_path):
+            out_path.unlink(missing_ok=True)
             return False, ripgrep_fallback_message()
         return True, str(out_path)
     except Exception:

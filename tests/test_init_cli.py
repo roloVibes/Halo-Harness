@@ -340,6 +340,8 @@ def test_ripgrep_install_exercised_with_a_fake_download(ctx: Ctx):
         info.mode = 0o755
         tf.addfile(info, io.BytesIO(payload))
     archive_bytes = buf.getvalue()
+    import hashlib  # 3.6.0.46 DC-2: the install compares GitHub's per-asset digest, so the fake asset carries one
+    release["assets"][0]["digest"] = "sha256:" + hashlib.sha256(archive_bytes).hexdigest()
 
     dest = _fresh_home() / "rg-dest"
     ok, msg = install_static_ripgrep(

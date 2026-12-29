@@ -570,7 +570,9 @@ def _write_claude_json_raw(data: dict, indent: int, *, trailing_newline: bool = 
     if bom:
         raw = b"\xef\xbb\xbf" + raw
     tmp = path.with_name(path.name + f".tmp{os.getpid()}")
-    tmp.write_bytes(raw)
+    from halo_harness.privateio import private_opener
+    with open(tmp, "wb", opener=private_opener) as fh:  # 0600 from birth: the entries hold header and env values
+        fh.write(raw)
     try:
         if path.exists():
             os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
