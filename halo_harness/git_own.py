@@ -16,8 +16,12 @@ in a folder the user has NOT trusted: every filter driver the folder's own confi
 includes followed, its submodules' configs too) emptied and made not required, in the child's environment
 (`GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` / `GIT_CONFIG_VALUE_n`: a driver's name may hold an `=`, which `-c` cannot
 carry); a `diff` gets `--no-textconv` when the folder defines a textconv driver; and the hooks dir points at a folder
-that cannot exist unless the user's own global config chose it. A trusted folder keeps its own filters and hooks (its
-hooks in `.halo/` run there too), as before 3.6.0.46. The user's own system and global config stay in force (Git LFS
+that cannot exist unless the user's own global config chose it. The submodules are the index's gitlinks (what
+`status` goes into), not only those `.gitmodules` lists; when Halo could not read every submodule's config (more than
+`_MAX_SUBMODULES`, a failing or slow read) that call goes into no submodule (`--ignore-submodules=dirty`,
+`--submodule=short`, `submodule.recurse=false`), and when it could not read the folder's own config it makes no such
+call at all (`Unread`, a `TimeoutExpired`, which every caller already reads as a failed git). A trusted folder keeps
+its own filters and hooks (its hooks in `.halo/` run there too), as before 3.6.0.46. The user's own system and global config stay in force (Git LFS
 keeps its filter). Reading the config (`git config --get-regexp`) starts no program.
 """
 from __future__ import annotations
@@ -42,17 +46,26 @@ class Folder(NamedTuple):
     filters: "list[str]"   # filter drivers the folder defines
     textconv: "list[str]"  # diff drivers with a textconv the folder defines
     hooks: bool            # the hooks dir is the folder's own (not one the user's global config chose)
+    submodules: bool = True  # every submodule's config was read (False: Halo's own git goes into none of them)
 
 
-def _scan(where, env, timeout) -> "list[tuple[str, str]]":
-    """`[(scope, key)]` of the program-naming keys git reads in `where`."""
+class Unread(subprocess.TimeoutExpired):
+    """The folder's own config could not be read (an error, the time): the filter names to empty are unknown, so
+    Halo's own git that would run them is not started."""
+
+    def __str__(self) -> str:
+        return "the folder's git config could not be read in time"
+
+
+def _scan(where, env, timeout) -> "Optional[list[tuple[str, str]]]":
+    """`[(scope, key)]` of the program-naming keys git reads in `where`; None when git could not read them."""
     for scope in (("--show-scope",), ("--local",)):  # --show-scope is git 2.26+; older git reads .git/config only
         try:
             r = subprocess.run(["git", "config", "--includes", *scope, "--name-only", "--get-regexp", _KEYS],
                                cwd=str(where), capture_output=True, text=True, encoding="utf-8", errors="replace",
                                stdin=subprocess.DEVNULL, timeout=timeout, env=env)
         except (OSError, ValueError, subprocess.SubprocessError):
-            return []
+            return None
         if r.returncode == 1:  # no such key
             return []
         if r.returncode != 0:
@@ -62,24 +75,36 @@ def _scan(where, env, timeout) -> "list[tuple[str, str]]":
             where_, _, key = line.partition("\t") if scope[0] == "--show-scope" else ("local", "", line)
             out.append((where_, key))
         return out
-    return []
+    return None
 
 
-def _submodule_dirs(top: Path, env, timeout, seen: "list[Path]") -> None:
-    """The work trees of the submodules `.gitmodules` lists below `top`, nested ones too (bounded)."""
-    if not (top / ".gitmodules").is_file() or len(seen) >= _MAX_SUBMODULES:
-        return
+def _submodule_dirs(top: Path, env, timeout, seen: "list[Path]") -> bool:
+    """The work trees of the submodules below `top` (the index's gitlinks, mode 160000, whose folder holds a `.git`:
+    what `status` goes into, with or without a `.gitmodules` entry), nested ones too (bounded). False when not all of
+    them are in `seen` (the bound, an error, the time). `ls-files --stage` reads the index only."""
     try:
-        r = subprocess.run(["git", "config", "-z", "--file", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"],
-                           cwd=str(top), capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=env)
+        r = subprocess.run(["git", *BASE, "ls-files", "--stage", "-z"], cwd=str(top), capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=timeout, env=env)
     except (OSError, ValueError, subprocess.SubprocessError):
-        return
-    for item in r.stdout.decode("utf-8", "replace").split("\0") if r.returncode == 0 else ():
-        rel = item.partition("\n")[2]
+        return False
+    if r.returncode != 0:
+        return False
+    for item in r.stdout.split(b"\0"):
+        if not item.startswith(b"160000 "):
+            continue
+        try:
+            rel = item.partition(b"\t")[2].decode("utf-8")
+        except UnicodeDecodeError:
+            return False
         sub = top / rel
-        if rel and (sub / ".git").exists() and sub not in seen and len(seen) < _MAX_SUBMODULES:
-            seen.append(sub)
-            _submodule_dirs(sub, env, timeout, seen)
+        if not rel or sub in seen or not (sub / ".git").exists():
+            continue
+        if len(seen) >= _MAX_SUBMODULES:
+            return False
+        seen.append(sub)
+        if not _submodule_dirs(sub, env, timeout, seen):
+            return False
+    return True
 
 
 def _git_top(here: Path) -> Optional[Path]:
@@ -99,11 +124,16 @@ def folder(cwd, env: Optional[dict] = None, timeout: float = 5) -> Folder:
         return Folder([], [], False)
     found = _scan(cwd, env, timeout)
     top = _git_top(Path(cwd))
+    if found is None:
+        if top is not None:  # the names to empty are unknown: no git with the folder's filters on (fail closed)
+            raise Unread(["git", "config"], timeout)
+        found = []
     subs: "list[Path]" = []
-    if top is not None:
-        _submodule_dirs(top, env, timeout, subs)
+    every = top is None or _submodule_dirs(top, env, timeout, subs)
     for sub in subs:  # a submodule's own config: `git status` recurses into it
-        found += [(s, k) for s, k in _scan(sub, env, timeout) if not k.lower().startswith("core.")]
+        got = _scan(sub, env, timeout)
+        every = every and got is not None
+        found += [(s, k) for s, k in got or () if not k.lower().startswith("core.")]
     filters: "list[str]" = []
     textconv: "list[str]" = []
     hooks_mine = False
@@ -119,11 +149,12 @@ def folder(cwd, env: Optional[dict] = None, timeout: float = 5) -> Folder:
         if name and name not in group:
             group.append(name)
     folder_hooks = any(w in _FOLDER_SCOPES and k.lower() == "core.hookspath" for w, k in found) or not hooks_mine
-    return Folder(filters, textconv, folder_hooks)
+    return Folder(filters, textconv, folder_hooks, every)
 
 
 def folder_filters(cwd, env: Optional[dict] = None, timeout: float = 5) -> "list[str]":
-    """The names of the filter drivers the folder's own config defines (`[]`: none, no repo / no git, or trusted)."""
+    """The names of the filter drivers the folder's own config defines (`[]`: none, no repo / no git, or trusted);
+    `Unread` when the config of a repo could not be read."""
     return folder(cwd, env, timeout).filters
 
 
@@ -149,6 +180,12 @@ def command(cwd, *args: str, env: Optional[dict] = None, filters=False, timeout:
             pre = ["-c", f"core.hooksPath={NO_HOOKS}"]
         if got.textconv and args[:1] == ("diff",):
             args = ("diff", "--no-textconv", *args[1:])
+        if (got.textconv or not got.submodules) and args[:1] == ("diff",):  # the folder's diff.submodule=diff runs a
+            args = ("diff", "--submodule=short", *args[1:])  # submodule's own textconv, past --no-textconv
+        if not got.submodules:  # not every submodule's config was read: this call goes into none of them
+            pre = [*pre, "-c", "submodule.recurse=false"]
+            if args[:1] in (("status",), ("diff",)):
+                args = (args[0], "--ignore-submodules=dirty", *args[1:])
     return ["git", *BASE, *pre, *args], child
 
 

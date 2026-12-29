@@ -36,7 +36,10 @@ def _run(cmd: "list[str]", cwd: Path, env: "Optional[dict]" = None) -> "tuple[in
 
 def _git(cwd: Path, *args: str) -> "tuple[int, str, str]":
     from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
-    argv, env = git_own.command(cwd, *args, filters=args[:1] in (("status",), ("diff",)))
+    try:
+        argv, env = git_own.command(cwd, *args, filters=args[:1] in (("status",), ("diff",)))
+    except git_own.Unread as e:  # the folder's config could not be read: no git with its filters on
+        return 124, "", str(e)
     return _run(argv, cwd, env)
 
 
