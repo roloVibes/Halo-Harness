@@ -61,7 +61,8 @@ def disabled_rail(c, url, ctx) -> dict:
     out = {"off_rail": c.js(RAIL), "off_groups": c.js(f"{qa('[data-testid=setup-rail-pack]')}.length")}
     from halo_harness.packs.discover import find
     from halo_harness.packs.grants import enable
-    ok, lines = enable(find("setup-blocks", cwd=ctx["proj"]))
+    # 3.6.0.46: a Setup check of a pack Halo does not ship runs only with the setup-check grant
+    ok, lines = enable(find("setup-blocks", cwd=ctx["proj"]), grant=["setup-check"])
     out["enable_lines"] = [ln for ln in lines if ln.startswith("setup: ")] if ok else lines
     return out
 
