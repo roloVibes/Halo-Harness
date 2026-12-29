@@ -91,6 +91,10 @@ def unescape_head(segment: str) -> str:
     start, quote, out = i, None, []
     if i < n and seg[i] in "'\"":
         quote, i = seg[i], i + 1
+    if quote is None:  # round two (item 6): `N"ew"-Item` and `N'ew'-Item` are New-Item
+        joined = _join_quoted_word(seg, start)
+        if joined is not None:
+            return seg[:start] + joined[0] + seg[joined[1]:]
     if quote == "'" or "`" not in seg[start:]:
         return segment
     while i < n:
@@ -106,6 +110,171 @@ def unescape_head(segment: str) -> str:
         i += 1
     word = seg[start:i]
     return segment if "`" not in word else seg[:start] + "".join(out) + seg[i:]
+
+
+def _join_quoted_word(seg: str, i: int):
+    """3.6.0.46 round two (item 6): a bare command word holding quoted parts, joined as PowerShell joins it
+    (`N"ew"-Item`, `New-It''em` -> New-Item; `''` inside '...' and `""` inside "..." are one quote; a backtick escapes
+    outside single quotes), with the index just past the word. None when the word holds no quote, or holds outside
+    its quotes a character that is not part of a command's name or path (`[IO.File]::ReadAllText('x')` is an
+    expression, not a command word)."""
+    n, out, quoted = len(seg), [], False
+    while i < n and not seg[i].isspace():
+        c = seg[i]
+        if c == "`" and i + 1 < n:
+            out.append(_PS_ESCAPES.get(seg[i + 1], seg[i + 1]))
+            i += 2
+        elif c in "'\"":
+            quoted, i = True, i + 1
+            while i < n:
+                if seg[i] == c and seg[i + 1:i + 2] == c:
+                    out.append(c)
+                    i += 2
+                elif seg[i] == c:
+                    i += 1
+                    break
+                elif c == '"' and seg[i] == "`" and i + 1 < n:
+                    out.append(_PS_ESCAPES.get(seg[i + 1], seg[i + 1]))
+                    i += 2
+                else:
+                    out.append(seg[i])
+                    i += 1
+        elif c.isalnum() or c in "-_.:\\/~*?":
+            out.append(c)
+            i += 1
+        else:
+            return None
+    return ("".join(out), i) if quoted else None
+
+
+_CURLY = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'",
+                        "“": '"', "”": '"', "„": '"'})
+
+
+def as_read(command: str) -> str:
+    """3.6.0.46 round two (M7): the command as PowerShell's reader sees it, for one more set of deny / ask
+    candidates: a curly quote is a quote (`“ ” „` are `"`, `‘ ’ ‚ ‛` are `'`, and either kind closes a string the
+    other opened), and a `<# ... #>` comment or a `#` comment (at the start of a word, to the end of its line) is
+    blanked so a quote inside it does not hide the next statement. The command unchanged when it holds neither."""
+    s = command.translate(_CURLY)
+    if "#" not in s:
+        return s
+    out, i, n = [], 0, len(s)
+    while i < n:
+        c = s[i]
+        here = herestring_end(s, i)
+        if here is not None:
+            out.append(s[i:here])
+            i = here
+        elif c == "`":
+            out.append(s[i:i + 2])
+            i += 2
+        elif c == "'":
+            j = _single_end(s, i + 1)
+            out.append(s[i:j])
+            i = j
+        elif c == '"':
+            j = _double_end(s, i + 1, None)
+            out.append(s[i:j])
+            i = j
+        elif s.startswith("<#", i):
+            j = s.find("#>", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(" " * (j - i))
+            i = j
+        elif c == "#" and (not out or out[-1][-1:].isspace() or out[-1][-1:] in ";|&(){}"):
+            j = s.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def _single_end(s: str, i: int) -> int:
+    """Index just past the `'` that closes a single-quoted string whose text starts at i (`''` is one quote)."""
+    n = len(s)
+    while i < n:
+        if s[i] == "'":
+            if s[i + 1:i + 2] != "'":
+                return i + 1
+            i += 1
+        i += 1
+    return n
+
+
+def _double_end(s: str, i: int, found, here: bool = False) -> int:
+    """Index just past the `"` that closes a double-quoted string whose text starts at i (`""` is one quote, a
+    backtick escapes); with `here`, the text of a double-quoted here-string, which no `"` closes. The inner text of
+    every `$( ... )` in it is added to `found` (a list) when one is given."""
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c == "`":
+            i += 2
+        elif c == "$" and s[i + 1:i + 2] == "(":
+            j = _code_end(s, i + 2)
+            if found is not None:
+                found.append(s[i + 2:j])
+            i = j + 1
+        elif c == '"' and not here:
+            if s[i + 1:i + 2] != '"':
+                return i + 1
+            i += 2
+        else:
+            i += 1
+    return n
+
+
+def _code_end(s: str, i: int) -> int:
+    """Index of the `)` that closes a group whose code starts at i (strings and nested groups skipped)."""
+    n, depth = len(s), 0
+    while i < n:
+        c = s[i]
+        here = herestring_end(s, i)
+        if here is not None:
+            i = here
+            continue
+        if c == "`":
+            i += 1
+        elif c == "'":
+            i = _single_end(s, i + 1) - 1
+        elif c == '"':
+            i = _double_end(s, i + 1, None) - 1
+        elif c in "({":
+            depth += 1
+        elif c in ")}":
+            if depth == 0 and c == ")":
+                return i
+            depth = max(0, depth - 1)
+        i += 1
+    return n
+
+
+def string_bodies(command: str) -> list:
+    """3.6.0.46 round two (M7): the inner text of every `$( ... )` inside a double-quoted string or a double-quoted
+    here-string of the command (PowerShell runs them; `bodies` skips strings). Not a `$(` behind a backtick, not one
+    in single quotes. Nested ones are found when a body is read in its turn."""
+    found: list = []
+    i, n = 0, len(command)
+    while i < n:
+        c = command[i]
+        here = herestring_end(command, i)
+        if here is not None:
+            if command[i + 1] == '"':
+                _double_end(command[:here], i + 3, found, here=True)
+            i = here
+        elif c == "`":
+            i += 2
+        elif c == "'":
+            i = _single_end(command, i + 1)
+        elif c == '"':
+            i = _double_end(command, i + 1, found)
+        else:
+            i += 1
+    return [b for b in found if b.strip()]
 
 
 def payloads(segment: str) -> list:

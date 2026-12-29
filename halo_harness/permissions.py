@@ -258,8 +258,12 @@ def ps_candidates(command: str, _depth: int = 0) -> list:
             for payload in _pa.payloads(seg) + _pa.start_process_targets(seg):
                 out.extend(ps_candidates(payload, _depth + 1))
     if _depth < 3:
-        for body in _pa.bodies(command):
+        found = _pa.bodies(command)  # round two (M7): also each `$( )` inside a double-quoted string
+        for body in found + [b for b in _pa.string_bodies(command) if b not in found]:
             out.extend(ps_candidates(body, _depth + 1))
+    alt = _pa.as_read(command)  # round two (M7): curly quotes read as quotes, comments as comments; never fewer
+    if alt != command:
+        out.extend(ps_candidates(alt, _depth))
     return out
 
 

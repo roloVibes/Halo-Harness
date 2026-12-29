@@ -53,7 +53,8 @@ _SHARE = re.compile(r"^[\\/]{2}(?:\?[\\/]UNC[\\/])?[^\\/]+[\\/][A-Za-z]\$(?=[\\/
 
 def _head(tokens: list) -> str:
     from halo_harness.permissions import canonicalize_powershell
-    return canonicalize_powershell(_pa._unquote(tokens[0])).split()[0].lower() if tokens else ""
+    # round two: an empty first word (`'' ''`, `“” “”`) is no command name, not an IndexError
+    return (canonicalize_powershell(_pa._unquote(tokens[0])).split() or [""])[0].lower() if tokens else ""
 
 
 def _args(tokens: list) -> "tuple[list, list, bool]":
@@ -125,8 +126,12 @@ def _units(command: str, cwd, depth: int = 0) -> list:
             for payload in _pa.payloads(seg) + _pa.start_process_targets(seg):
                 out += _units(payload, cwd, depth + 1)
     if depth < 3:
-        for body in _pa.bodies(command):
+        found = _pa.bodies(command)  # 3.6.0.46 round two (M7): also each `$( )` inside a double-quoted string
+        for body in found + [b for b in _pa.string_bodies(command) if b not in found]:
             out += _units(body, cwd, depth + 1)
+    alt = _pa.as_read(command)  # round two (M7): curly quotes read as quotes, comments as comments; never fewer
+    if alt != command:
+        out += _units(alt, cwd, depth)
     return out
 
 
