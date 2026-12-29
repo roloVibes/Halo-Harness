@@ -222,7 +222,7 @@ def install_static_ripgrep(dest_dir: Path, *, system: Optional[str] = None, mach
         data = fetch_bytes(asset["browser_download_url"])
         dest_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="halo-rg-") as tmp:
-            archive_path = Path(tmp) / asset["name"]
+            archive_path = Path(tmp) / "ripgrep.tar.gz"  # 3.6.0.46: never the asset's name read as a path
             archive_path.write_bytes(data)
             from halo_harness.providers.local_runtime_fetch import verify_digest
             if not verify_digest(archive_path, asset.get("digest")):  # GitHub's per-asset sha256; none = refused

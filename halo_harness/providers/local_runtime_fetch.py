@@ -255,16 +255,16 @@ def has_cuda_runtime_installed(*, platform_name: Optional[str] = None, path_dirs
 def verify_digest(file_path, digest: "Optional[str]") -> bool:
     """GitHub's per-asset `digest` field -- confirmed live, `"sha256:
     <hex>"`. `False` (never raises) on a missing/empty digest, an
-    unrecognized algorithm name, or an actual mismatch."""
-    if not digest:
+    unrecognized algorithm name, or an actual mismatch. 3.6.0.46: only
+    sha256 and sha512 are taken (not md5, sha1 or a shake digest)."""
+    if not digest or not isinstance(digest, str):
         return False
     algo, _, hexval = digest.partition(":")
     if not hexval:
         algo, hexval = "sha256", digest
-    try:
-        hasher = hashlib.new(algo.lower().replace("-", "_"))
-    except ValueError:
+    if algo.lower() not in ("sha256", "sha512"):
         return False
+    hasher = hashlib.new(algo.lower())
     try:
         with open(file_path, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -346,7 +346,24 @@ def _members_kept_inside(tf, dest_dir):
                 or (m.issym() and not inside(os.path.dirname(m.name), m.linkname)) \
                 or (m.islnk() and not inside(m.linkname)):
             raise _MemberOutside(f"{m.name!r} would be written outside the destination")
+        _refuse_hard_link_to_symlink(m, dest_dir)
         yield m
+
+
+def _refuse_hard_link_to_symlink(m, dest_dir):
+    """3.6.0.46: a hard link whose target, as written so far, is a symlink. tarfile then copies that symlink to the
+    hard link's own place, where its relative target can lead outside the destination (the `data` filter checks
+    the target's place only)."""
+    if m.islnk() and os.path.islink(os.path.join(dest_dir, m.linkname)):
+        raise _MemberOutside(f"{m.name!r} is a hard link to a symlink")
+
+
+def _data_filter_no_hard_link_to_symlink(member, dest_path):
+    import tarfile
+    new = tarfile.data_filter(member, dest_path)
+    if new is not None:
+        _refuse_hard_link_to_symlink(new, dest_path)
+    return new
 
 
 def unpack_archive(archive_path, dest_dir) -> "tuple[bool, str]":
@@ -363,8 +380,10 @@ def unpack_archive(archive_path, dest_dir) -> "tuple[bool, str]":
         else:
             import tarfile
             with tarfile.open(archive_path) as tf:
-                try:
-                    tf.extractall(dest_dir, filter="data")  # py3.12+: refuse path traversal/odd members
+                try:  # py3.12+: refuse path traversal/odd members (the `data` filter), and a hard link to a symlink
+                    tf.extractall(dest_dir, filter=_data_filter_no_hard_link_to_symlink)
+                except _MemberOutside as e:
+                    return False, f"unpack failed: {e}"
                 except TypeError:  # older Python without the `filter` kwarg: each member is checked by hand
                     try:
                         tf.extractall(dest_dir, members=_members_kept_inside(tf, dest_dir))
@@ -410,7 +429,7 @@ def fetch_and_install_llama_server(*, state_dir, version_tag: str, assets: "list
     work_dir = Path(tmp_dir) if tmp_dir is not None else Path(tempfile.mkdtemp(prefix="halo-runtime-dl-"))
     try:
         for asset in assets:
-            archive_path = work_dir / asset["name"]
+            archive_path = work_dir / Path(asset["name"]).name  # 3.6.0.46: the name's last part, never a path
             ok, msg = download_asset(asset["browser_download_url"], archive_path, fetcher=fetcher)
             if not ok:
                 return False, msg
@@ -423,7 +442,7 @@ def fetch_and_install_llama_server(*, state_dir, version_tag: str, assets: "list
     finally:  # 3.3.14.0 R2 (REVIEW #35): the downloaded archives go, whether the install worked or not
         import shutil
         for asset in assets:
-            (work_dir / asset["name"]).unlink(missing_ok=True)
+            (work_dir / Path(asset["name"]).name).unlink(missing_ok=True)
         if tmp_dir is None:
             shutil.rmtree(work_dir, ignore_errors=True)
 

@@ -310,8 +310,10 @@ def _run_ripgrep_backend(pattern, base, *, ignore_case, glob_pattern, file_type,
     # our own -n/before/after/head_limit are applied ourselves, not
     # delegated to rg's flags. finding 8: `--with-filename` (`-H`, else
     # omitted for a single-file `base`) + `--null` (unambiguous path/text
-    # split -- see _parse_rg_line_output).
-    args = [rg, "--line-number", "--no-heading", "--with-filename", "--null", "--color=never"]
+    # split -- see _parse_rg_line_output). 3.6.0.46: `--no-follow` -- a
+    # person's own ripgrep config (RIPGREP_CONFIG_PATH) may say `--follow`;
+    # the command line wins, so rg never walks a link out of the project.
+    args = [rg, "--line-number", "--no-heading", "--with-filename", "--null", "--color=never", "--no-follow"]
     if ignore_case:
         args.append("-i")
     if multiline:
