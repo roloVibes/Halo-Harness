@@ -2196,9 +2196,11 @@ def _cmd_mcp_deep(*, mcp_name: Optional[str], apply: bool, corpus_dir: Optional[
         return 0 if all(r.verdict == "healthy" for r in results) else 1
 
     from halo_harness.config.paths import bridge_home
+    from halo_harness.config.claude_json import is_trusted, load_claude_json
     from halo_harness.config.settings import resolve_settings
-    settings = resolve_settings(cwd, trusted=True)
-    names = [mcp_name] if mcp_name else doctor_deep.select_failing_targets(cwd, settings)
+    trusted = is_trusted(cwd, load_claude_json())  # 3.6.0.46 (trust:F6): the folder's trust, as a session reads it
+    settings = resolve_settings(cwd, trusted=trusted)
+    names = [mcp_name] if mcp_name else doctor_deep.select_failing_targets(cwd, settings, trusted=trusted)
     header = f"halo doctor --mcp deep{f' {mcp_name}' if mcp_name else ''}{' --apply' if apply else ''}"
     print(header)
     if not names:

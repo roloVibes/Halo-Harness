@@ -77,14 +77,45 @@ def _row(pack, e: dict) -> dict:
             "block": str(e["id"]), "run": lambda ctx, _p=pack, _e=e: run_block(_p, _e, ctx)}
 
 
+def _may_run(pack, data, state_dir) -> bool:
+    """3.6.0.46 (trust:F4): a check block runs the pack's program with your rights, so a pack Halo does not ship needs
+    the `setup-check` grant (named, the explicit yes every power grant takes); a shipped pack's checks run as before."""
+    from halo_harness.packs import state as S
+    from halo_harness.packs.grants import shipped
+    return "setup-check" in S.granted(pack.id, data) or shipped(pack, state_dir, data)
+
+
+def may_run(pack, state_dir=None) -> bool:
+    from halo_harness.packs import state as S
+    return _may_run(pack, S.load(state_dir), state_dir)
+
+
+def need_line(pack, block_id: str) -> str:
+    """What a check block of a pack not granted `setup-check` says where it is offered or asked to run."""
+    from halo_harness.packs.manifest_setup import key_of
+    return (f"{key_of(pack.id, str(block_id))}: does not run until granted "
+            f"(halo pack enable {pack.id} --grant setup-check)")
+
+
+def waiting(cwd=None, state_dir=None) -> "dict[str, str]":
+    """`{key: need_line}` for the enabled packs' check blocks that wait for their `setup-check` grant."""
+    from halo_harness.packs.manifest_setup import key_of, setup_of
+    from halo_harness.packs.registry import active
+    return {key_of(p.id, str(e["id"])): need_line(p, e["id"]) for p in active(cwd=cwd, state_dir=state_dir)
+            if not may_run(p, state_dir) for e in setup_of(p.manifest)
+            if e.get("kind") == "check" and isinstance(e.get("id"), str)}
+
+
 def rows(cwd=None, state_dir=None, packs=None) -> "list[dict]":
     """The enabled packs' check blocks as check rows (remembered for `entry` / `known`); `packs` the active packs
-    when the caller has them."""
+    when the caller has them. A pack Halo does not ship offers them only with the `setup-check` grant."""
+    from halo_harness.packs import state as S
     from halo_harness.packs.manifest_setup import setup_of
     if packs is None:
         from halo_harness.packs.registry import active
         packs = active(cwd=cwd, state_dir=state_dir)
-    out = [_row(p, e) for p in packs for e in setup_of(p.manifest)
+    data = S.load(state_dir)
+    out = [_row(p, e) for p in packs if _may_run(p, data, state_dir) for e in setup_of(p.manifest)
            if e.get("kind") == "check" and isinstance(e.get("id"), str)]
     with _lock:
         _LIVE.clear()

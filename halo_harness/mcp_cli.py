@@ -66,6 +66,52 @@ def _shown_url(url) -> str:
     return mask_url(url)
 
 
+#: The last word of a flag's or a variable's name that says its value is a secret (`--api-key`, `--access-key`,
+#: `--auth`, GITHUB_PERSONAL_ACCESS_TOKEN); `--token-file`, `--tokenizer` and `--max-tokens` end in another word.
+_SECRET_WORDS = frozenset(("token", "key", "apikey", "secret", "password", "passwd", "pwd", "pat", "auth",
+                           "authorization", "bearer", "credential", "credentials"))
+
+
+def _secret_name(name: str) -> bool:
+    words = [w for w in re.split(r"[^a-z0-9]+", str(name).lower()) if w]
+    return bool(words) and words[-1] in _SECRET_WORDS
+
+
+def _secret_values(env=None) -> "list[str]":
+    """The values of the environment's secret-named variables, the longest first: what `${VAR}` put in the args."""
+    env = os.environ if env is None else env
+    vals = {str(v) for k, v in env.items() if _secret_name(k) and len(str(v)) >= 8}
+    return sorted(vals, key=len, reverse=True)
+
+
+def shown_args(args, env=None) -> "list[str]":
+    """3.6.0.46 (code scan alert 43): a stdio server's args come with `${VAR}` expanded, so any expanded value of a
+    secret-named variable, the value after a flag whose name ends in a secret word (`--token X`, `--access-key=X`),
+    an `-e`/`--env` pair's value (`-e NAME=v`, `--env=NAME=v`) and every secret shape `redact.sanitize_text` knows
+    are shown as `<redacted>`; every other arg as it is."""
+    from halo_harness.redact import sanitize_text
+    secrets = _secret_values(env)
+    flag_of = lambda a: a.lstrip("-") if a.startswith("-") and a.lstrip("-") else ""  # noqa: E731
+    out: "list[str]" = []
+    prev = ""
+    for a in (str(x) for x in args):
+        name, eq, value = flag_of(a).partition("=")
+        if prev and not a.startswith("-") and (_secret_name(prev) or (prev in ("e", "env") and "=" in a)):
+            shown = a.split("=", 1)[0] + "=<redacted>" if prev in ("e", "env") else "<redacted>"
+        elif eq and value and name in ("e", "env") and "=" in value:
+            shown = f"{a[:len(a) - len(value)]}{value.split('=', 1)[0]}=<redacted>"
+        elif eq and value and _secret_name(name):
+            shown = f"{a[:len(a) - len(value)]}<redacted>"
+        else:
+            shown = a
+            for v in secrets:
+                shown = shown.replace(v, "<redacted>")
+            shown = sanitize_text(shown)
+        out.append(shown)
+        prev = "" if eq else name
+    return out
+
+
 def format_mcp_list_line(entry: dict) -> str:
     """`${name}: ${url} (SSE|HTTP) - ${status}` or `${name}: ${command}
     ${args} - ${status}` (binary-facts sec.9, verbatim); W4b connectors
@@ -90,7 +136,7 @@ def format_mcp_list_line(entry: dict) -> str:
     else:
         command = entry.get("command") or "?"
         args = entry.get("args") or []
-        args_str = " ".join(str(a) for a in args)
+        args_str = " ".join(shown_args(args))
         cmdline = f"{command} {args_str}".strip()
         line = f"{name}: {cmdline} - {label}"
     reason = failure_reason(entry)
@@ -450,7 +496,7 @@ def _cmd_get(rest: list) -> int:
         print(f"  Type: {entry.get('type')}")
         if entry.get("type") == "stdio":
             print(f"  Command: {entry.get('command')}")
-            print(f"  Args: {' '.join(str(a) for a in (entry.get('args') or []))}")
+            print(f"  Args: {' '.join(shown_args(entry.get('args') or []))}")
         else:
             print(f"  URL: {_shown_url(entry.get('url'))}")
         if entry.get("instructions"):

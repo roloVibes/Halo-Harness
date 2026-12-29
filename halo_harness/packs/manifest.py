@@ -25,7 +25,8 @@ from halo_harness.packs import contrib_lines as CL, semver as V  # CL: 3.4.0.0 B
 MANIFEST = "pack.yaml"
 #: The names `permissions:` takes besides `mcp:<server>` (one per MCP server a pack declares).
 PERMISSIONS = ("hooks", "bash", "network", "home-write", "studio-script",  # 3.2.0.0 R3: studio-script (a Studio bundle)
-               "studio-routes", "services", "doctor")  # 3.3.13.0 R2/R3; 3.4.0.0 B: doctor (a pack's doctor rows); cli:<verb> below
+               "studio-routes", "services", "doctor",  # 3.3.13.0 R2/R3; 3.4.0.0 B: doctor (a pack's doctor rows); cli:<verb> below
+               "setup-check")  # 3.6.0.46 (trust:F4): a Setup check block of a pack Halo does not ship
 MCP_PREFIX = "mcp:"
 CAPABILITY_RE = re.compile(r"^[a-z][a-z0-9._-]*$")
 EVENT_RE = re.compile(r"^[a-z][a-z0-9_.-]*$")

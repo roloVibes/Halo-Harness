@@ -163,7 +163,6 @@ def _needs_yes(req, pack_id: str, verb: str):
     """3.4.1.2 (PACKS-6, SERVERS-2): the Pack Manager shows what a grant that runs the pack's code gives a pack Halo
     does not ship, and gives it on the owner's explicit yes (the page sends `yes: true` from its dialog)."""
     from halo_harness.packs import grants as G
-    from halo_harness.packs import manifest as MF
     from halo_harness.packs.discover import find
     body = _body(req)
     if verb not in ("enable", "grant") or body.get("yes") is True or (verb == "grant" and body.get("on") is False):
@@ -172,7 +171,7 @@ def _needs_yes(req, pack_id: str, verb: str):
     if pack is None:
         return None
     names = ([str(body.get("need") or "")] if verb == "grant" else
-             MF.requested(pack.manifest) if body.get("grant_all") is True else [str(g) for g in body.get("grants") or []])
+             G.requested(pack, req.state_dir) if body.get("grant_all") is True else [str(g) for g in body.get("grants") or []])
     lines = G.power_lines(pack, names, req.state_dir)
     if not lines:
         return None

@@ -53,7 +53,9 @@ def post_check(req):
     offered = list(C.KEYS) + [r["key"] for r in pack_rows(req.cwd, req.state_dir)]
     unknown = [k for k in keys if k not in offered]
     if unknown:
-        lines = [f"{k}: not a check (one of {', '.join(offered)})" for k in unknown]
+        from halo_harness.checks.pack import waiting  # 3.6.0.46 (trust:F4): a check that waits for its grant says so
+        wait = waiting(req.cwd, req.state_dir)
+        lines = [wait.get(k) or f"{k}: not a check (one of {', '.join(offered)})" for k in unknown]
         return 422, {"error": lines[0], "problems": lines}
     models = _strings(body.get("models"))
     ctx = C.default_ctx(req.cwd, state_dir=req.state_dir, gym_models=models if models else None)

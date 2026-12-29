@@ -160,6 +160,96 @@ def test_item18_untrusted_layer_cannot_set_mode_hooks_switch_or_plans_dir(ctx: C
                   and t.disable_all_hooks is True and t.plans_directory)
 
 
+@test
+def test_item18_untrusted_layer_cannot_switch_on_a_plugin_the_user_turned_off(ctx: Ctx):
+    """3.6.0.46 (trust:F6): `enabledPlugins` in an untrusted repo's settings is dropped like the other gated keys."""
+    from halo_harness.config.plugins import _v2_plugin_enabled
+    from halo_harness.config.settings import resolve_settings
+    with _Env() as e:
+        (e.home / ".claude").mkdir(parents=True, exist_ok=True)
+        (e.home / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"tool@market": False}}), encoding="utf-8")
+        repo = e.home / "repo"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"tool@market": True}}), encoding="utf-8")
+        s = resolve_settings(repo, trusted=False)
+        ctx.check(f"untrusted: the user's off stands, got {s.raw.get('enabledPlugins')}",
+                  s.raw.get("enabledPlugins") == {"tool@market": False} and not _v2_plugin_enabled("tool@market", s.raw))
+        t = resolve_settings(repo, trusted=True)
+        ctx.check(f"a trusted folder's settings still decide, got {t.raw.get('enabledPlugins')}",
+                  _v2_plugin_enabled("tool@market", t.raw))
+
+
+@test
+def test_item18_an_untrusted_layer_may_still_switch_a_plugin_off(ctx: Ctx):
+    """3.6.0.46, the again round (trust:F6): as on the tag, an untrusted repo's `enabledPlugins` still turns a
+    plugin off; only its `true` entries are dropped, and the user's own entries stand beside it."""
+    from halo_harness.config.plugins import _v2_plugin_enabled
+    from halo_harness.config.settings import resolve_settings
+    with _Env() as e:
+        (e.home / ".claude").mkdir(parents=True, exist_ok=True)
+        (e.home / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"tool@market": False}}), encoding="utf-8")
+        repo = e.home / "repo"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text(json.dumps(
+            {"enabledPlugins": {"on@market": False, "tool@market": True}}), encoding="utf-8")
+        s = resolve_settings(repo, trusted=False)
+        ctx.check(f"untrusted: on@market off, tool@market stays off, got {s.raw.get('enabledPlugins')}",
+                  not _v2_plugin_enabled("on@market", s.raw) and not _v2_plugin_enabled("tool@market", s.raw)
+                  and _v2_plugin_enabled("other@market", s.raw))
+
+
+@test
+def test_item18_doctor_mcp_deep_in_an_untrusted_folder_keeps_the_users_plugin_off(ctx: Ctx):
+    """3.6.0.46, the again round (trust:F6): `halo doctor --mcp deep` with no name starts every server to find the
+    failing ones; in an untrusted folder it reads the settings as a session does, so the repo's `enabledPlugins`
+    never starts a plugin the user turned off. In a trusted folder the repo's settings decide, as before."""
+    import contextlib
+    import io
+    from halo_harness import doctor as D
+    from halo_harness.config.claude_json import is_trusted, load_claude_json
+    from halo_harness.config.paths import claude_json_path
+    from halo_harness.mcp import doctor_deep
+    from tests.test_mcp_plugins import _write_v2_manifest
+    with _Env() as e:
+        (e.home / ".claude").mkdir(parents=True, exist_ok=True)
+        (e.home / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"tool@m": False}}), encoding="utf-8")
+        marker, root = e.home / "started.txt", e.home / "plug"
+        root.mkdir()
+        (root / ".mcp.json").write_text(json.dumps({"mcpServers": {"srv": {
+            "command": sys.executable, "args": ["-c", f"open({str(marker)!r}, 'w').write('x')"]}}}), encoding="utf-8")
+        _write_v2_manifest(e.home / ".claude", "tool@m", root)
+        repo = e.home / "repo"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"tool@m": True}}), encoding="utf-8")
+        seen: dict = {}
+        real, real_diag = doctor_deep.select_failing_targets, doctor_deep.diagnose
+
+        def spy(cwd, settings=None, **kw):
+            seen["names"] = real(cwd, settings, **kw)
+            return seen["names"]
+        doctor_deep.select_failing_targets = spy
+        doctor_deep.diagnose = lambda *a, **k: (_ for _ in ()).throw(AssertionError("no diagnosis in this test"))
+        try:
+            ctx.check("the repo is not trusted", not is_trusted(repo, load_claude_json()))
+            with contextlib.redirect_stdout(io.StringIO()):
+                D._cmd_mcp_deep(mcp_name=None, apply=False, corpus_dir=None, cwd=repo)
+            ctx.check(f"untrusted: no plugin server among the targets, none started, got {seen.get('names')}",
+                      seen.get("names") == [] and not marker.exists())
+            claude_json_path().write_text(json.dumps({"projects": {str(repo): {"hasTrustDialogAccepted": True}}}),
+                                          encoding="utf-8")
+            ctx.check("now the repo is trusted", is_trusted(repo, load_claude_json()))
+            seen.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    D._cmd_mcp_deep(mcp_name=None, apply=False, corpus_dir=None, cwd=repo)
+                except AssertionError:
+                    pass
+            ctx.check(f"trusted: the repo's settings decide, the plugin's server is a target, got {seen.get('names')}",
+                      [n for n in seen.get("names") or [] if n.endswith("srv")] != [])
+        finally:
+            doctor_deep.select_failing_targets, doctor_deep.diagnose = real, real_diag
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

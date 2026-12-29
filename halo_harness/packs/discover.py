@@ -126,14 +126,23 @@ def signature(*, cwd=None, state_dir=None) -> tuple:
 
 
 def discover(*, cwd=None, state_dir=None) -> "list[Pack]":
-    """Every pack folder, one Pack per id (the project's wins), sorted by id."""
+    """Every pack folder, one Pack per id (the project's wins), sorted by id. 3.6.0.46 (trust:F5): never over a
+    home pack your state enables (its record names the home's folder): that one stays used, the repo's is shadowed."""
+    from halo_harness.packs import state as S
     by_id: "dict[str, Pack]" = {}
+    data = None
     for d, scope in search_dirs(cwd=cwd, state_dir=state_dir):
         for folder, link in [(f, None) for f in _folders(d)] + [(f, lk) for lk, f in _links(d)]:
             if link is None and not MF.manifest_path(folder).is_file():
                 continue  # 3.6.0.0: no pack.yaml is no pack (an install still copying, a leftover): leftovers() names it
             pack = read_pack(folder, scope, folder_is_id=link is None)
             pack.link = str(link or "")
+            if pack.id in by_id and scope == "user" and by_id[pack.id].scope == "project":
+                data = S.load(state_dir) if data is None else data
+                if S.enabled_for(pack, data):  # the user's enabled pack: the repo's copy does not switch it off
+                    pack.shadowed = by_id[pack.id].shadowed + [str(by_id[pack.id].root)]
+                    by_id[pack.id] = pack
+                    continue
             if pack.id in by_id:
                 by_id[pack.id].shadowed.append(str(folder))
             else:

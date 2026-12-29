@@ -28,6 +28,7 @@ _TRUST_GATED_TOP_KEYS = frozenset({
     "enableAllProjectMcpServers", "enabledMcpjsonServers",
     "statusLine", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport",
     "gcpAuthRefresh", "otelHeadersHelper", "disableAllHooks", "plansDirectory",
+    "enabledPlugins",  # 3.6.0.46 (trust:F6): nor switch on a plugin the owner turned off
 })
 
 
@@ -335,6 +336,22 @@ def _apply_trust_filter(layer_data: dict, layer_name: str, trusted: bool) -> dic
     return filtered
 
 
+def _plugin_offs(raw: dict, filtered: dict, so_far) -> dict:
+    """3.6.0.46 (trust:F6): an untrusted layer's `enabledPlugins` (dropped by the trust filter) may still switch a
+    plugin off, never on: its false entries laid over the value the layers below it set."""
+    plugins = raw.get("enabledPlugins") if isinstance(raw, dict) else None
+    if "enabledPlugins" in filtered or not isinstance(plugins, dict):
+        return filtered
+    offs = [k for k, v in plugins.items() if not v]
+    if not offs:
+        return filtered
+    if isinstance(so_far, list):
+        value: Any = [k for k in so_far if k not in offs]
+    else:
+        value = {**(so_far if isinstance(so_far, dict) else {}), **{k: False for k in offs}}
+    return {**filtered, "enabledPlugins": value}
+
+
 def _merge_layers(layers: list[SettingsLayer], trusted: bool = True) -> "tuple[dict, dict]":
     """Merge layers low-to-high precedence (`layers` must already be in that
     order) per the spec's algorithm.
@@ -348,9 +365,12 @@ def _merge_layers(layers: list[SettingsLayer], trusted: bool = True) -> "tuple[d
     lower-layer scalar survive under a higher layer's list (or vice versa).
     """
     filtered_layers = []
+    plugins_so_far = None
     for layer in layers:
         filtered_data = _apply_default_mode_filter(layer.data, layer.name)
         filtered_data = _apply_trust_filter(filtered_data, layer.name, trusted)
+        filtered_data = _plugin_offs(layer.data, filtered_data, plugins_so_far)
+        plugins_so_far = filtered_data.get("enabledPlugins", plugins_so_far)
         filtered_layers.append(SettingsLayer(
             name=layer.name,
             path=layer.path,

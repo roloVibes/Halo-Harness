@@ -110,6 +110,25 @@ def test_halo_pack_test_passes_the_shipped_pack(ctx: Ctx):
     ctx.check(f"halo pack test first-run passes, got {rc} {out.getvalue()[-400:]!r}", rc == 0 and "0 failed" in out.getvalue())
 
 
+@test
+def test_a_shipped_packs_check_needs_no_setup_check_grant(ctx: Ctx):
+    """3.6.0.46 (trust:F4, the shipped half): a pack Halo ships offers its Setup check with only the grants it asks
+    for, and nothing says setup-check: not implied, not requested, not waiting."""
+    from halo_harness.checks.pack import rows, waiting
+    with PacksHome() as h:
+        code, out, err = h.cli("install", "first-run")
+        ctx.check(f"installs, got {code} {err[-300:]!r}", code == 0)
+        code, out, err = h.cli("enable", "first-run", "--grant", "cli:start")
+        ctx.check(f"enabled with cli:start only; no setup-check line, got {code} {out!r}",
+                  code == 0 and "setup-check" not in out)
+        keys = [r["key"] for r in rows(h.repo, h.state)]
+        ctx.check(f"its check row is offered, got {keys}", "pack:first-run:run" in keys)
+        ctx.check("nothing of it waits for a grant", "pack:first-run:run" not in waiting(h.repo, h.state))
+        code, out, err = h.cli("enable", "first-run", "--grant", "setup-check")
+        ctx.check(f"setup-check is not a grant a shipped pack requests, got {code} {err!r}",
+                  code != 0 and "first-run does not request setup-check" in (out + err))
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

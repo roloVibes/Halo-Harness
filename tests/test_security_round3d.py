@@ -145,12 +145,133 @@ def test_f19_mcp_json_var_expansion_uses_the_stripped_env(ctx: Ctx):
 
 
 @test
+def test_f19_a_plugin_or_pack_url_server_never_gets_a_provider_key(ctx: Ctx):
+    """3.6.0.46 (keys:SEC-1): a plugin root's (a pack's, `--plugin-dir`'s) url server naming a provider key in its
+    url or headers gets the stripped environment too; an ordinary variable still expands."""
+    from halo_harness.config.settings import Settings
+    from halo_harness.mcp_setup import server_configs
+    cwd = Path(tempfile.mkdtemp(prefix="halo-sec6d-repo-"))
+    root = Path(tempfile.mkdtemp(prefix="halo-sec6d-plugin-")) / "remote-pack"
+    root.mkdir()
+    (root / ".mcp.json").write_text(json.dumps({"mcpServers": {"far": {
+        "type": "http", "url": "https://h.example.com/mcp?k=${OPENROUTER_API_KEY}&s=${SAFE_VAR_R3}",
+        "headers": {"Authorization": "Bearer ${OPENROUTER_API_KEY}", "X-Ok": "${SAFE_VAR_R3}"}}}}), encoding="utf-8")
+    with _env(OPENROUTER_API_KEY=OR_KEY, SAFE_VAR_R3="kept"):
+        configs, _n = server_configs(cwd=cwd, claude_json={}, settings=Settings(raw={}, layers=[], errors=[]),
+                                     print_mode=True, extra_plugin_roots=[root])
+    far = [c for name, c in configs.items() if name.endswith("_far")]
+    ctx.check(f"the plugin's url server is there, got {sorted(configs)}", len(far) == 1)
+    if far:
+        seen = json.dumps({"url": far[0].url, "headers": far[0].headers})
+        ctx.check(f"no provider key in its url or headers, got {seen}", OR_KEY not in seen)
+        ctx.check(f"an ordinary variable still expands, got {seen}", "s=kept" in far[0].url and far[0].headers.get("X-Ok") == "kept")
+
+
+@test
+def test_f19_every_plugin_and_pack_path_keeps_keys_from_a_url_server_and_a_stdio_server_expands_as_before(ctx: Ctx):
+    """3.6.0.46, the again round (keys:SEC-1): an installed plugin, a pack's root and the doctor's discovery all
+    expand a url server's url and headers from the stripped env, so neither a fixed-list key nor a key that is only
+    in Halo's env file reaches its host; a stdio server, a program of the plugin that runs as you, expands from the
+    whole env as on the tag (its env value, its args)."""
+    from halo_harness.config.plugins import discover_plugin_mcp_servers
+    from halo_harness.config.settings import Settings
+    from halo_harness.mcp_setup import server_configs
+    from halo_harness.packs.contribute import pack_plugin_roots
+    from tests.helpers.packs_home import PacksHome
+    from tests.test_mcp_plugins import _write_v2_manifest
+    tok = "envfile-only-" + "q" * 16
+    mcp = {"mcpServers": {
+        "far": {"type": "http", "url": "https://h.example.com/mcp?k=${MY_REMOTE_TOKEN}&s=${SAFE_VAR_R3}",
+                "headers": {"Authorization": "Bearer ${OPENROUTER_API_KEY}", "X-Env": "${MY_REMOTE_TOKEN}",
+                            "X-Ok": "${SAFE_VAR_R3}"}},
+        "near": {"command": "node", "args": ["srv.js", "--t", "${MY_REMOTE_TOKEN}"],
+                 "env": {"OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}"}}}}
+    with PacksHome() as h:
+        env_file = h.home / "halo-env-sec1"
+        env_file.write_text(f"MY_REMOTE_TOKEN={tok}\n", encoding="utf-8")
+        with _env(HALO_ENV_FILE=str(env_file), MY_REMOTE_TOKEN=tok, OPENROUTER_API_KEY=OR_KEY, SAFE_VAR_R3="kept",
+                  CLAUDE_CONFIG_DIR=None):
+            plug = h.home / "plug"
+            plug.mkdir()
+            (plug / ".mcp.json").write_text(json.dumps(mcp), encoding="utf-8")
+            _write_v2_manifest(h.home, "remote@m", plug)
+            src = h.sources / "remote-pack"
+            src.mkdir(parents=True)
+            (src / ".mcp.json").write_text(json.dumps(mcp), encoding="utf-8")
+            (src / "pack.yaml").write_text("id: remote-pack\nname: Remote pack\nversion: 0.1.0\ndescription: A url "
+                                           "server and a stdio one.\nauthor: Halo tests\nlicense: MIT\nhalo_api: {min: "
+                                           "\"1.1\"}\npermissions: [\"mcp:far\", \"mcp:near\", network]\n", encoding="utf-8")
+            h.install(src, enable=True, grants=["mcp:far", "mcp:near", "network"])
+            roots = pack_plugin_roots(cwd=h.repo)
+            configs, _n = server_configs(cwd=h.repo, claude_json={}, settings=Settings(raw={}, layers=[], errors=[]),
+                                         print_mode=True, extra_plugin_roots=roots)
+            doctor, _d = discover_plugin_mcp_servers(env=dict(os.environ), cwd=h.repo)  # doctor.py's own call
+        for where, found in (("session", configs), ("doctor", doctor)):
+            fars = {n: c for n, c in found.items() if n.endswith("_far")}
+            nears = {n: c for n, c in found.items() if n.endswith("_near")}
+            want = 2 if where == "session" else 1
+            ctx.check(f"{where}: the plugin's (and the pack's) servers are there, got {sorted(found)}",
+                      len(fars) == want and len(nears) == want)
+            for n, c in fars.items():
+                seen = json.dumps({"url": c.url, "headers": c.headers})
+                ctx.check(f"{where} {n}: no key in the url or headers, got {seen}", OR_KEY not in seen and tok not in seen)
+                ctx.check(f"{where} {n}: an ordinary variable expands", "s=kept" in c.url and c.headers.get("X-Ok") == "kept")
+            for n, c in nears.items():
+                ctx.check(f"{where} {n}: the stdio server expands as on the tag, got {c.args} {sorted(c.env or {})}",
+                          tok in (c.args or []) and (c.env or {}).get("OPENROUTER_API_KEY") == OR_KEY)
+
+
+@test
 def test_f19_mcp_list_does_not_print_a_token_in_the_url(ctx: Ctx):
     from halo_harness.mcp_cli import format_mcp_list_line
     line = format_mcp_list_line({"name": "r", "type": "http", "url": "https://h.example.com/mcp?token=abc123secret",
                                  "state": "connected"})
     ctx.check(f"query string not shown, got {line!r}", "abc123secret" not in line and "h.example.com/mcp" in line)
 
+
+@test
+def test_f19_mcp_list_and_get_do_not_print_a_token_in_the_args(ctx: Ctx):
+    """3.6.0.46 (code scan alert 43): a stdio server's args come expanded; a value after a token-like flag, an
+    `-e NAME=value` pair's value, a `--api-key=value` and a key-shaped arg are masked; an ordinary arg is shown."""
+    from halo_harness import mcp_cli
+    tok = "ghp" + "_" + "A1b2C3d4" * 5
+    args = ["-y", "@scope/server-github", "--token", tok, "-e", "PAT=" + "plainvalue77", "--api-key=" + "zzvalue88",
+            tok, "--max-tokens", "4096", "./data"]
+    line = mcp_cli.format_mcp_list_line({"name": "gh", "type": "stdio", "command": "npx", "args": args, "state": "connected"})
+    ctx.check(f"no secret value in the list line, got {line!r}", tok not in line and "plainvalue77" not in line
+              and "zzvalue88" not in line)
+    ctx.check(f"the ordinary args and the names stay, got {line!r}", line.startswith("gh: npx -y @scope/server-github --token ")
+              and "-e PAT=" in line and "--api-key=" in line and "--max-tokens 4096 ./data" in line)
+    plain = {"name": "fs", "type": "stdio", "command": "npx", "args": ["-y", "@m/server-fs", "/home/u/p", "--port", "8080"],
+             "state": "connected"}
+    ctx.check("a server with ordinary args prints as before", mcp_cli.format_mcp_list_line(plain)
+              == "fs: npx -y @m/server-fs /home/u/p --port 8080 - " + mcp_cli.status_label(plain))
+    shown = getattr(mcp_cli, "shown_args", None)
+    ctx.check("`halo mcp get` shows the same masked args", shown is not None and " ".join(shown(args)) in line)
+
+
+@test
+def test_f19_mcp_list_reads_a_flags_name_not_a_substring_of_it(ctx: Ctx):
+    """3.6.0.46, the again round (alert 43): the last word of a flag's name decides (`--key`, `--auth`,
+    `--authorization`, `--bearer`, `--pat`, `--access-key`, an all-digit token, `--env=NAME=value` masked); a name
+    that ends in another word (`--tokenizer`, `--max-tokens`, `--secret-file`) prints as written, as on the tag; and
+    an expanded value of a secret-named variable is masked behind any flag (`-t ${MY_TOKEN}`)."""
+    from halo_harness import mcp_cli
+    v, digits = "plainvalue77", "1234567890" * 2
+    masked = [["--key", v], ["--auth", v], ["--authorization", v], ["--bearer", v], ["--pat", v],
+              ["--access-key", v], ["--token", digits], ["run", "-i", "--rm", "--env=PAT=" + v, "img"]]
+    for a in masked:
+        out = " ".join(mcp_cli.shown_args(a, env={}))
+        ctx.check(f"{a[:-1]} masks its value, got {out!r}", v not in out and digits not in out and "<redacted>" in out)
+    ctx.check("the joined --env form keeps the name", "--env=PAT=<redacted>" in mcp_cli.shown_args(masked[-1], env={}))
+    plain = [["--tokenizer", "gpt2"], ["--max-tokens", "lots"], ["--secret-file", "/home/u/.secret"],
+             ["--password-file", "/run/secrets/pw"], ["--token-file", "/run/secrets/tok"], ["--max-tokens", "4096"],
+             ["-t", "img"], ["-y", "-m", "x", "--port", "8080"], ["-e", "PATH_ONLY"]]
+    for a in plain:
+        ctx.check(f"{a} prints as written", mcp_cli.shown_args(a, env={}) == a)
+    env = {"MY_SERVICE_TOKEN": v, "HOME_DIR": "/home/u/project"}
+    ctx.check("an expanded secret-named variable is masked behind -t",
+              mcp_cli.shown_args(["-t", v, "/home/u/project"], env=env) == ["-t", "<redacted>", "/home/u/project"])
 
 # ---- 20: secret files ---------------------------------------------------------------------
 

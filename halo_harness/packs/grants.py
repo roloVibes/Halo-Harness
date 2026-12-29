@@ -27,10 +27,12 @@ WHAT = {"hooks": "its hooks run as commands with your rights (a policy's hooks t
                           "Studio's token; turning it off takes effect at Studio's restart for work already started"),
         "services": ("runs a program of this pack in the background while the supervisor runs, with your rights: it can "
                      "read what you can, Halo's key file included"),
-        "doctor": "runs this pack's Python inside halo on every halo doctor, with your rights and Halo's keys"}
+        "doctor": "runs this pack's Python inside halo on every halo doctor, with your rights and Halo's keys",
+        "setup-check": ("its Setup checks run as programs when you press Run, with your rights: they can read what you "
+                        "can, Halo's key file included")}
 CLI_WHAT = "runs this pack's Python inside halo for halo {verb} and /{verb}, with your rights and Halo's keys"
 #: 3.4.1.2: the grants that run a pack's code with your power; a pack Halo does not ship gets them only on an explicit yes.
-POWER = ("studio-script", "studio-routes", "doctor", "services", "hooks")
+POWER = ("studio-script", "studio-routes", "doctor", "services", "hooks", "setup-check")
 SHIPPED_ONLY = ("bash", "network", "home-write")  # fences: once any POWER grant is given they fence nothing
 
 
@@ -49,7 +51,7 @@ def is_power(perm: str) -> bool:
     return str(perm) in POWER or str(perm).startswith("cli:")
 
 
-def shipped(pack, state_dir=None) -> bool:
+def shipped(pack, state_dir=None, data=None) -> bool:
     """3.4.1.2: the pack is one Halo ships (its folder, or its record's source, is halo_harness/templates/packs/<id>)."""
     from halo_harness.packs import state as S
     from halo_harness.packs.discover import same_path
@@ -57,8 +59,30 @@ def shipped(pack, state_dir=None) -> bool:
     folder = shipped_folder(pack.id)
     if folder is None:
         return False
-    rec = S.entry(pack.id, state_dir) or {}
+    if data is not None and not isinstance(data.get("installed") if isinstance(data, dict) else None, dict):
+        rec = {}  # a snapshot of packs not installed (a source's listing) carries no records
+    else:
+        rec = S.entry(pack.id, state_dir, data=data) or {}
     return same_path(pack.root, folder) or same_path(str(rec.get("source") or "?"), folder)
+
+
+SETUP_CHECK = "setup-check"
+
+
+def implied(pack, state_dir=None, data=None) -> "list[tuple[str, str]]":
+    """3.6.0.46 (trust:F4): each Setup check block of a pack Halo does not ship needs `setup-check`, whether or not
+    its permissions: list it, so a pack written before the grant existed can be granted it (and says it waits)."""
+    from halo_harness.packs.manifest_setup import setup_of
+    ids = [str(e["id"]) for e in setup_of(pack.manifest) if e.get("kind") == "check" and isinstance(e.get("id"), str)]
+    if not ids or shipped(pack, state_dir, data):
+        return []
+    return [(SETUP_CHECK, f"Setup check {i}") for i in ids]
+
+
+def requested(pack, state_dir=None, data=None) -> "list[str]":
+    """What the user may grant: the pack's permissions:, plus `setup-check` its check blocks imply."""
+    asked = MF.requested(pack.manifest)
+    return asked + ([SETUP_CHECK] if SETUP_CHECK not in asked and implied(pack, state_dir, data) else [])
 
 
 def power_lines(pack, wanted, state_dir=None) -> "list[str]":
@@ -68,25 +92,25 @@ def power_lines(pack, wanted, state_dir=None) -> "list[str]":
     return [f"  {g}: {what(g)}" for g in wanted if is_power(g)]
 
 
-def needs(pack) -> "list[tuple[str, str]]":
+def needs(pack, state_dir=None, data=None) -> "list[tuple[str, str]]":
     """`[(permission, what needs it)]` for the pack's contributions."""
-    return MF.needed(pack.manifest, pack.root)
+    return MF.needed(pack.manifest, pack.root) + implied(pack, state_dir, data)
 
 
-def missing(pack, granted) -> "list[tuple[str, str]]":
+def missing(pack, granted, state_dir=None, data=None) -> "list[tuple[str, str]]":
     """The needs not covered by `granted`."""
     have = set(granted or [])
-    return [(perm, why) for perm, why in needs(pack) if perm not in have]
+    return [(perm, why) for perm, why in needs(pack, state_dir, data) if perm not in have]
 
 
-def request_lines(pack, granted) -> "list[str]":
+def request_lines(pack, granted, state_dir=None) -> "list[str]":
     """One line per permission the pack requests: what needs it, granted or not."""
     have = set(granted or [])
     why = {}
-    for perm, what in needs(pack):
+    for perm, what in needs(pack, state_dir):
         why.setdefault(perm, []).append(what)
     out = []
-    for perm in MF.requested(pack.manifest):
+    for perm in requested(pack, state_dir):
         state = "granted" if perm in have else "not granted"
         uses = f" ({', '.join(why[perm])})" if perm in why else ""
         out.append(f"  {perm}{uses}: {state}")
@@ -110,8 +134,8 @@ def no_pack_line(pack_id: str) -> str:
     return f"no pack {pack_id!r} here (halo pack list; halo pack install <path|git url>)"
 
 
-def _not_requested(pack, wanted) -> "list[str]":
-    asked = MF.requested(pack.manifest)
+def _not_requested(pack, wanted, state_dir=None) -> "list[str]":
+    asked = requested(pack, state_dir)
     bad = [g for g in wanted if g not in asked]
     return [f"{pack.id} does not request {', '.join(bad)}; it requests: {', '.join(asked) or 'nothing'}"] if bad else []
 
@@ -122,9 +146,9 @@ def enable(pack, *, grant=None, grant_all: bool = False, state_dir=None, confirm
     asks in a terminal; `--yes`); naming each grant (`grant=[...]`) is that yes."""
     from halo_harness.packs import state as S
     data = S.load(state_dir)
-    asked = MF.requested(pack.manifest)
+    asked = requested(pack, state_dir, data)
     wanted = list(asked) if grant_all else list(grant or [])
-    bad = _not_requested(pack, wanted)
+    bad = _not_requested(pack, wanted, state_dir)
     if bad:
         return False, bad
     power = power_lines(pack, wanted, state_dir) if grant_all else []
@@ -138,8 +162,8 @@ def enable(pack, *, grant=None, grant_all: bool = False, state_dir=None, confirm
     rec["version"] = pack.version or rec.get("version", "")
     S.replace(pack.id, rec, state_dir)
     changed(state_dir)
-    lines = [f"enabled {pack.id} {pack.version}".rstrip(), "it requests:"] + request_lines(pack, rec["granted"])
-    for perm, why in missing(pack, rec["granted"]):
+    lines = [f"enabled {pack.id} {pack.version}".rstrip(), "it requests:"] + request_lines(pack, rec["granted"], state_dir)
+    for perm, why in missing(pack, rec["granted"], state_dir):
         lines.append(f"not running until granted: {why} (halo pack enable {pack.id} --grant {perm})")
     from halo_harness.packs.setup_state import enable_lines  # 3.3.11.0 R3: its Setup blocks still waiting
     from halo_harness.supervise.services_rows import enable_lines as service_lines  # 3.3.13.0 R3: its services
@@ -167,8 +191,8 @@ def grant(pack_id: str, names, *, on: bool = True, cwd=None, state_dir=None) -> 
     names = [str(n) for n in names or [] if str(n).strip()]
     if not names:
         return False, [f"name what to grant: halo pack grant {pack.id} NAME (it requests: "
-                       f"{', '.join(MF.requested(pack.manifest)) or 'nothing'})"]
-    bad = _not_requested(pack, names)
+                       f"{', '.join(requested(pack, state_dir)) or 'nothing'})"]
+    bad = _not_requested(pack, names, state_dir)
     if bad:
         return False, bad
     data = S.load(state_dir)
@@ -183,8 +207,8 @@ def grant(pack_id: str, names, *, on: bool = True, cwd=None, state_dir=None) -> 
     S.put(pack.id, {"granted": left}, state_dir)
     changed(state_dir)
     lines = [f"took back {', '.join(gone)} from {pack.id}" if gone else f"{pack.id} had no {', '.join(names)} grant; nothing changed",
-             "it requests:"] + request_lines(pack, left)
-    for perm, why in missing(pack, left):
+             "it requests:"] + request_lines(pack, left, state_dir)
+    for perm, why in missing(pack, left, state_dir):
         if perm in gone:
             lines.append(f"not running until granted: {why} (halo pack enable {pack.id} --grant {perm})")
     return True, lines

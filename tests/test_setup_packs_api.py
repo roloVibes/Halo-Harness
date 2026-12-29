@@ -33,13 +33,14 @@ test, TESTS = new_registry()
 KEY = "pack:setup-blocks:reach"
 FAKE_KEY = "fake-provider-value-setupblocks-91c2"  # not key-shaped: the privacy scan reads the tests too
 OTHER = "other-pack-setting-value-7f3a"
+GRANT = "setup-check"  # 3.6.0.46 (trust:F4): a check block of a pack Halo does not ship runs only with this grant
 
 
 class _Env(SetupHome):
     """A Setup home with the fixture installed (enabled unless told), the packs registry fresh both ways."""
 
-    def __init__(self, enable: bool = True):
-        self.enable = enable
+    def __init__(self, enable: bool = True, grant=None):
+        self.enable, self.grant = enable, grant
 
     def __enter__(self):
         super().__enter__()
@@ -51,7 +52,7 @@ class _Env(SetupHome):
         ok, lines = install(str(fixture("setup-blocks")), cwd=self.cwd)
         assert ok, lines
         if self.enable:
-            assert enable(find("setup-blocks", cwd=self.cwd))[0]
+            assert enable(find("setup-blocks", cwd=self.cwd), grant=self.grant)[0]
         return self
 
     def __exit__(self, *exc):
@@ -160,7 +161,7 @@ def test_the_note_is_dismissed_and_a_block_skipped(ctx: Ctx):
 
 @test
 def test_the_check_runs_through_the_checks_job(ctx: Ctx):
-    with _Env() as e:
+    with _Env(grant=[GRANT]) as e:
         server = _Server()
         status, body = _call(e, "POST", "setup/packs/setup-blocks/reach", {}, server)
         data = _wait_summary(server)
@@ -191,9 +192,64 @@ def test_the_check_runs_through_the_checks_job(ctx: Ctx):
 
 
 @test
+def test_a_check_of_a_pack_halo_does_not_ship_runs_only_with_its_grant(ctx: Ctx):
+    """3.6.0.46 (trust:F4): enabled with no grant, the pack's check is not offered: both routes 422, the script never
+    runs, the block stays waiting; named with --grant setup-check it runs (202)."""
+    with _Env() as e:
+        server = _Server()
+        os.environ["HALO_SETUP_TEST_FAIL"] = "1"  # had it run, the job would end red; it must not start at all
+        try:
+            s1, b1 = _call(e, "POST", "setup/packs/setup-blocks/reach", {}, server)
+            s2, b2 = _call(e, "POST", "setup/check", {"checks": [KEY]}, server)
+        finally:
+            os.environ.pop("HALO_SETUP_TEST_FAIL", None)
+        _s, state = _call(e, "GET", "setup/state")
+        from halo_harness.studio import setup_check_job
+        hint = "halo pack enable setup-blocks --grant setup-check"  # the again round: each refusal names the grant
+        ctx.check(f"no grant: the block's route is 422 naming the grant, got {s1} {b1}",
+                  s1 == 422 and KEY in b1.get("error", "") and hint in b1.get("error", ""))
+        ctx.check(f"no grant: POST setup/check is 422 naming the grant, got {s2} {b2}",
+                  s2 == 422 and KEY in b2.get("error", "") and hint in b2.get("error", ""))
+        _s, packs = _call(e, "GET", "setup/packs")
+        reach = [b for p in packs.get("packs", []) for b in p["blocks"] if b["key"] == KEY]
+        ctx.check(f"GET setup/packs says the check waits for its grant, got {reach}",
+                  len(reach) == 1 and hint in reach[0].get("needs", ""))
+        ctx.check(f"no job ran, no frame, the block still waiting, got {server.frames} {_states(e)}",
+                  setup_check_job.current() is None and server.frames == [] and _states(e) == {})
+        ctx.check(f"the Check page does not offer it, got {[c['key'] for c in state['checks']]}",
+                  KEY not in [c["key"] for c in state["checks"]])
+        from halo_harness.packs import grants as G
+        ctx.check("the grant is a power grant with its own line", G.is_power(GRANT) and "your rights" in G.what(GRANT))
+        from halo_harness.packs.discover import find
+        from halo_harness.packs.doctor import problems
+        pack = find("setup-blocks", cwd=e.cwd)
+        ctx.check("the fixture, like every pack written for 3.6.0.45, does not list setup-check in permissions:",
+                  GRANT not in (pack.manifest.get("permissions") or []))
+        ok, lines = G.enable(pack)
+        ctx.check(f"enable with no grant says the check waits and names the grant, got {lines}",
+                  ok and f"not running until granted: Setup check reach ({hint})" in lines
+                  and "  setup-check (Setup check reach): not granted" in lines)
+        rows = [r for r in problems(cwd=e.cwd, state_dir=e.state_dir) if r.get("check") == "not-granted"]
+        ctx.check(f"halo pack doctor has the not-granted row with the grant line, got {rows}",
+                  [r["fix"] for r in rows] == [hint] and "Setup check reach does not run" in rows[0]["text"])
+        ok, lines = G.enable(pack, grant_all=True)
+        ctx.check(f"--grant-all without a yes names setup-check among the power grants, got {ok} {lines}",
+                  not ok and any(x.startswith("  setup-check: ") for x in lines))
+        ok, lines = G.enable(pack, grant=[GRANT])
+        ctx.check(f"naming the grant enables it, got {ok} {lines}", ok and not any("not running" in x for x in lines))
+        _s, packs = _call(e, "GET", "setup/packs")
+        ctx.check("granted, the block no longer says it waits",
+                  [b.get("needs") for p in packs.get("packs", []) for b in p["blocks"] if b["key"] == KEY] == [None])
+        status, body = _call(e, "POST", "setup/packs/setup-blocks/reach", {}, server)
+        data = _wait_summary(server)
+        ctx.check(f"granted: 202 and done, got {status} {[(d['key'], d['state']) for d in data]}", status == 202
+                  and [(d["key"], d["state"]) for d in data] == [(KEY, "running"), (KEY, "done"), ("summary", "finished")])
+
+
+@test
 def test_no_block_sees_a_key_an_env_value_or_another_packs_settings(ctx: Ctx):
     from halo_harness.theme import set_config_value
-    with _Env() as e:
+    with _Env(grant=[GRANT]) as e:
         os.environ["OPENROUTER_API_KEY"] = FAKE_KEY
         os.environ["HALO_SETUP_TEST_ECHO_ENV"] = "1"
         set_config_value("packs.settings.another-pack", {"token": OTHER})

@@ -101,8 +101,8 @@ def problems(*, cwd=None, state_dir=None) -> "list[dict]":
             out.append(_p(pack.id, "warns", "shadowed", f"{pack.id} in {shadow} is not used: the one in "
                           f"{pack.root} has the same id", "remove one of the two", shadow))
         if pack.id in snap.order:
-            for perm, why in G.missing(pack, S.granted(pack.id, snap.state)):
-                asked = perm in G.MF.requested(pack.manifest)  # 3.3.14.0 R1 (#9): a run: command's bash may not be
+            for perm, why in G.missing(pack, S.granted(pack.id, snap.state), state_dir, snap.state):
+                asked = perm in G.requested(pack, state_dir, snap.state)  # 3.3.14.0 R1 (#9): a run: command's bash may not be
                 out.append(_p(pack.id, "warns", "not-granted", f"{pack.id}: {why} does not run: {perm} is not granted"
                               + ("" if asked else f", and {pack.id} does not request it"),
                               f"halo pack enable {pack.id} --grant {perm}" if asked

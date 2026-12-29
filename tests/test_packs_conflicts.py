@@ -88,6 +88,27 @@ def test_a_repo_pack_shadows_the_homes(ctx: Ctx):
         ctx.check("and that is the one that runs", [p.scope for p in active(cwd=h.repo)] == ["project"])
 
 
+@test
+def test_a_repo_pack_never_shadows_an_enabled_home_pack(ctx: Ctx):
+    """3.6.0.46 (trust:F5): the home's pack, enabled with hooks and its policy armed; a repo adds .halo/packs/<same id>.
+    The home's copy stays the one used there (the repo's folder is the shadowed one) and its policy still arms."""
+    from halo_harness.packs import mode_state as M
+    from halo_harness.packs import policy as P
+    from halo_harness.packs.registry import active, invalidate, snapshot
+    with PacksHome() as h:
+        h.install(h.source("policy-fence"), enable=True, grants=["hooks"])
+        M.set_mode("policy-fence", "fenced", True)
+        ctx.check("armed before the repo copy", [p.pack for p in P.armed(cwd=h.repo)] == ["policy-fence"])
+        shutil.copytree(h.packs / "policy-fence", h.repo / ".halo" / "packs" / "policy-fence")
+        invalidate()
+        pack = snapshot(cwd=h.repo).pack("policy-fence")
+        ctx.check(f"the home's is the one used, the repo's shadowed, got {pack.scope} {pack.shadowed}",
+                  pack.scope == "user" and [Path(f).parent.parent.parent for f in pack.shadowed] == [h.repo])
+        ctx.check(f"it is still active, got {[(p.id, p.scope) for p in active(cwd=h.repo)]}",
+                  [(p.id, p.scope) for p in active(cwd=h.repo)] == [("policy-fence", "user")])
+        ctx.check("its policy still arms in the repo", [p.pack for p in P.armed(cwd=h.repo)] == ["policy-fence"])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

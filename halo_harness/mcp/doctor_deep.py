@@ -402,7 +402,7 @@ def resolve_one_config(name: str, *, cwd: Path, settings=None):
     return resolved.get(name)
 
 
-def select_failing_targets(cwd: Path, settings=None) -> "list[str]":
+def select_failing_targets(cwd: Path, settings=None, *, trusted: bool = True) -> "list[str]":
     """No `name` given on the CLI/`/mcp` -- every server currently
     `failed`/`needs_auth`, via the SAME live health check `halo mcp list`
     runs (`mcp_setup.build_manager`, `start=True`), closed immediately
@@ -412,7 +412,7 @@ def select_failing_targets(cwd: Path, settings=None) -> "list[str]":
     from halo_harness.config.claude_json import load_claude_json
     from halo_harness.mcp_setup import build_manager
     manager, _notices = build_manager(cwd=Path(cwd), claude_json=load_claude_json(), settings=settings,
-                                        print_mode=False, start=True)
+                                        print_mode=False, start=True, trusted=trusted)
     if manager is None:
         return []
     try:

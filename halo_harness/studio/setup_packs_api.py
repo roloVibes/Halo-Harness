@@ -50,7 +50,7 @@ def _form(pack, e: dict) -> dict:
             "config_key": f"packs.settings.{pack.id}"}
 
 
-def block_view(pack, e: dict, seen: dict) -> dict:
+def block_view(pack, e: dict, seen: dict, state_dir=None) -> dict:
     from halo_harness.packs.manifest_setup import key_of
     from halo_harness.packs.setup_state import state_of
     rec = state_of(pack.id, str(e["id"]), data=seen)
@@ -62,6 +62,9 @@ def block_view(pack, e: dict, seen: dict) -> dict:
         out.update(_form(pack, e))
     elif kind == "check":
         out.update({w: str(e.get(w) or "") for w in ("what", "cost", "time", "writes")})
+        from halo_harness.checks.pack import may_run, need_line
+        if not may_run(pack, state_dir):
+            out["needs"] = need_line(pack, e["id"])  # 3.6.0.46 (trust:F4): it waits for its grant, said as such
     elif kind == "note":
         out["text"] = _note_text(pack, e.get("text"))
     return out
@@ -79,7 +82,7 @@ def pack_blocks(cwd=None, state_dir=None) -> "list[dict]":
             seen = read(pack.id, state_dir)
             out.append({"id": pack.id, "name": str(pack.name or pack.id),
                         "help": str(pack.manifest.get("description") or ""),
-                        "blocks": [block_view(pack, e, seen) for e in entries]})
+                        "blocks": [block_view(pack, e, seen, state_dir) for e in entries]})
     return out
 
 
@@ -98,7 +101,7 @@ def _state(req) -> dict:
 
 def get_block(req, pack, e):
     from halo_harness.packs.setup_state import read
-    view = block_view(pack, e, read(pack.id, req.state_dir))
+    view = block_view(pack, e, read(pack.id, req.state_dir), req.state_dir)
     if view["kind"] != "form":
         return 200, view
     from halo_harness.packs import settings as ST
@@ -132,6 +135,9 @@ def _save_form(req, pack, e):
 def _run_check(req, pack, e):
     from halo_harness.packs.manifest_setup import key_of
     from halo_harness.studio.setup_check_api import post_check
+    from halo_harness.checks.pack import may_run, need_line
+    if not may_run(pack, req.state_dir):  # 3.6.0.46 (trust:F4): the line names the grant
+        return 422, {"error": need_line(pack, e["id"]), "problems": [need_line(pack, e["id"])]}
     return post_check(dataclasses.replace(req, body={"checks": [key_of(pack.id, str(e["id"]))]}))
 
 

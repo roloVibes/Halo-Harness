@@ -78,7 +78,6 @@ def sources_lines(rows: "list[dict]") -> "list[str]":
 
 def inspect_payload(pack, snap, *, cwd=None) -> dict:
     from halo_harness.packs import grants as G
-    from halo_harness.packs import manifest as MF
     from halo_harness.packs import settings as ST
     from halo_harness.packs import state as S
     from halo_harness.packs.doctor import undeclared_lines
@@ -86,10 +85,10 @@ def inspect_payload(pack, snap, *, cwd=None) -> dict:
     from halo_harness.packs.resolve import compat_lines
     granted = set(S.granted(pack.id, snap.state)) if pack.id in snap.enabled else set()
     needed: "dict[str, list[str]]" = {}
-    for perm, why in G.needs(pack):
+    for perm, why in G.needs(pack, data=snap.state):
         needed.setdefault(perm, []).append(why)
     perms = [{"name": p, "needed_by": needed.get(p, []), "granted": p in granted, "what": G.what(p)}
-             for p in MF.requested(pack.manifest)]
+             for p in G.requested(pack, data=snap.state)]
     m = pack.manifest
     problems = [f"pack.yaml: {line}" for line in pack.problems] + list(snap.problems.get(pack.id, []))
     if pack.scope == "source" and not pack.problems:
