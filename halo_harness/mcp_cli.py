@@ -69,11 +69,20 @@ def _shown_url(url) -> str:
 #: The last word of a flag's or a variable's name that says its value is a secret (`--api-key`, `--access-key`,
 #: `--auth`, GITHUB_PERSONAL_ACCESS_TOKEN); `--token-file`, `--tokenizer` and `--max-tokens` end in another word.
 _SECRET_WORDS = frozenset(("token", "key", "apikey", "secret", "password", "passwd", "pwd", "pat", "auth",
-                           "authorization", "bearer", "credential", "credentials"))
+                           "authorization", "bearer", "credential", "credentials", "pass", "cookie"))
+#: A url's query or fragment (`https://h/mcp?key=V`): each value shown as `<redacted>`, the names kept.
+_URL_TAIL = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s?#]*[?#])(\S+)")
+
+
+def _url_tail_masked(m) -> str:
+    parts = re.split(r"([&;])", m.group(2))
+    return m.group(1) + "".join(p if p in ("&", ";") else p.split("=", 1)[0] + "=<redacted>" if "=" in p
+                                else "<redacted>" for p in parts)
 
 
 def _secret_name(name: str) -> bool:
-    words = [w for w in re.split(r"[^a-z0-9]+", str(name).lower()) if w]
+    """The last word decides; a camelCase name is split into its words (`accessToken` -> access, token)."""
+    words = [w for w in re.split(r"[^a-z0-9]+", re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(name)).lower()) if w]
     return bool(words) and words[-1] in _SECRET_WORDS
 
 
@@ -91,7 +100,8 @@ def shown_args(args, env=None) -> "list[str]":
     are shown as `<redacted>`; every other arg as it is."""
     from halo_harness.redact import sanitize_text
     secrets = _secret_values(env)
-    flag_of = lambda a: a.lstrip("-") if a.startswith("-") and a.lstrip("-") else ""  # noqa: E731
+    flag_of = lambda a: (a.lstrip("-") if a.startswith("-") and a.lstrip("-") else  # noqa: E731
+                         a[1:] if re.match(r"/[A-Za-z][\w-]*(=|$)", a) else "")  # a Windows-style `/token`
     out: "list[str]" = []
     prev = ""
     for a in (str(x) for x in args):
@@ -106,7 +116,7 @@ def shown_args(args, env=None) -> "list[str]":
             shown = a
             for v in secrets:
                 shown = shown.replace(v, "<redacted>")
-            shown = sanitize_text(shown)
+            shown = _URL_TAIL.sub(_url_tail_masked, sanitize_text(shown))
         out.append(shown)
         prev = "" if eq else name
     return out

@@ -22,9 +22,12 @@ def _fire_worktree_removed(cwd: Path, path: Path) -> None:
     an otherwise-successful `rm` into a reported error."""
     try:
         from halo_harness.config.settings import resolve_settings
+        from halo_harness.config.claude_json import is_trusted, load_claude_json
         from halo_harness.headless import build_hook_runner
 
-        settings = resolve_settings(cwd)
+        # 3.6.0.46 round two (trust:F6): the folder's own trust, as a session reads it -- in a folder that is not
+        # trusted neither its enabledPlugins nor its own hooks apply.
+        settings = resolve_settings(cwd, trusted=is_trusted(cwd, load_claude_json()))
         runner = build_hook_runner(
             settings=settings, cwd=cwd, session_id="worktree-rm", transcript_path="",
             effort=None, permission_mode="auto", mcp_manager=None, bare=False,

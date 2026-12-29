@@ -37,7 +37,9 @@ def test_an_unfinished_pack_setup_is_a_note(ctx: Ctx):
         row = lambda: next(p for p in payload(cwd=h.repo, state_dir=h.state)["packs"] if p["id"] == "setup-blocks")  # noqa: E731
         ctx.check(f"disabled: no row, no flag, got {out.splitlines()[-1]!r}", "setup waiting" not in out and row()["setup_waiting"] == 0)
         from halo_harness.packs.grants import enable_id
-        enable_id("setup-blocks", cwd=h.repo)
+        # 3.6.0.46 (trust:F4): the fixture has a Setup check block; its `setup-check` grant is named here so the
+        # check is granted and this test keeps its subject, the [INFO] row.
+        enable_id("setup-blocks", grant=["setup-check"], cwd=h.repo)
         code, out, _err = h.cli("doctor")
         rows = [ln.strip() for ln in out.splitlines() if ln.startswith("  [")]
         ctx.check(f"enabled: one [INFO] row, exit 0, got {code} {rows}", code == 0 and rows == [f"[INFO] {SETUP_NOTE} -> halo setup setup-blocks"])
