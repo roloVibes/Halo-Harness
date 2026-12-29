@@ -28,7 +28,7 @@ def _allowed_tools_list(fm: dict) -> list:
     return allowed if isinstance(allowed, list) else []
 
 
-def _make_run(body: str, allowed_tools: list):
+def _make_run(body: str, allowed_tools: list, path: Optional[Path] = None, name: str = ""):
     def _run(args_text: str, facade) -> str:
         # finding 9: route `!cmd` pre-execution through the REAL session's
         # permission engine + stripped tool env when one is attached
@@ -36,14 +36,20 @@ def _make_run(body: str, allowed_tools: list):
         # session falls back to expand_command_body's own old strict-
         # frontmatter-only gate.
         session = getattr(facade, "session", None)
+        grant, decide, dropped = allowed_tools, None, ""
+        # 3.6.0.46 (trust:F2, trust:F3): a project's or a plugin's command, as its skills. With no session (`halo pack
+        # test`'s fake one) there is no engine: the strict gate of its own frontmatter decides, as before.
+        if path is not None and getattr(session, "permission_engine", None) is not None:
+            from halo_harness.tools.skill_gate import for_slash
+            grant, decide, dropped = for_slash(path, facade.cwd, allowed_tools, session, kind="command", name=name)
         result = expand_command_body(
-            body, args_text, allowed_tools=allowed_tools, cwd=facade.cwd,
+            body, args_text, allowed_tools=grant, cwd=facade.cwd,
             permission_engine=getattr(session, "permission_engine", None),
-            env=getattr(session, "tool_env", None),
+            env=getattr(session, "tool_env", None), decide=decide,
         )
         if result.error:
-            return f"halo: {result.error}"
-        return result.text
+            return f"halo: {result.error}" + dropped
+        return result.text + dropped
     return _run
 
 
@@ -83,7 +89,7 @@ def _discover_dir(commands_dir: Path, *, source: str, name_prefix: Optional[str]
             from halo_harness.commands.pack_studio import studio_run
             run, kind = studio_run(name_prefix, studio), "core"
         else:
-            run, kind = _make_run(body, _allowed_tools_list(fm)), "prompt"
+            run, kind = _make_run(body, _allowed_tools_list(fm), *((path, name) if source != "user" else ())), "prompt"
         out.append(SlashCommand(
             name=name, description=fm.get("description", "") or "", kind=kind,
             argument_hint=fm.get("argument-hint"), source="custom", path=path, aliases=entry, run=run,
@@ -103,11 +109,13 @@ def register_custom_commands(reg: Registry, *, cwd: Path, home: Optional[Path] =
     from halo_harness.config.paths import home as home_fn
 
     project_dir = Path(cwd) / ".claude" / "commands"
-    for cmd in _discover_dir(project_dir, source="project"):
-        reg.add(cmd)
-
     user_home = Path(home) if home is not None else home_fn()
     user_dir = user_home / ".claude" / "commands"
+    from halo_harness.tools.skill_gate import _inside  # 3.6.0.46: a session in the home folder: these are his own
+    own = _inside(project_dir, user_dir) and _inside(user_dir, project_dir)
+    for cmd in _discover_dir(project_dir, source="user" if own else "project"):
+        reg.add(cmd)
+
     for cmd in _discover_dir(user_dir, source="user"):
         reg.add(cmd)
 

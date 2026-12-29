@@ -105,9 +105,8 @@ class SkillTool(Tool):
         # 3.3.13.1 (PERMS-1, tools/skill_gate.py): a project or plugin skill in a folder that is not trusted gets no
         # allowed-tools grant; every span is decided as a Bash call (the packs, then the engine), and the commands
         # the person said yes to on this call's card run once.
-        from halo_harness.tools.skill_gate import span_decide, take_yes, untrusted
-        why = untrusted(cmd.path, ctx.cwd)
-        grant = [] if why else list(cmd.allowed_tools)
+        from halo_harness.tools.skill_gate import judge, span_decide, take_yes
+        why, grant = judge(cmd.path, ctx.cwd, list(cmd.allowed_tools))  # 3.6.0.46: a pack without bash: Bash rules only
         decide = None if ctx.permission_engine is None else span_decide(
             ctx.permission_engine, cwd=ctx.cwd, session_id=session_id or "",
             yes=bool(why) and take_yes(ctx.permission_engine, input))

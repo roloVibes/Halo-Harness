@@ -326,12 +326,17 @@ def fill_claude_vars_in_commands(text: str, extra_vars: Optional[dict]) -> str:
     the spans is left for `substitute_claude_vars` (the value as it is)."""
     if not extra_vars or "${" not in text or "!`" not in text:
         return text
+    return _BACKTICK_CMD_RE.sub(lambda m: "!`" + _fill_command(m.group(1), extra_vars) + "`", text)
+
+
+def _fill_command(command: str, extra_vars: Optional[dict]) -> str:
+    """One span's command with each `${CLAUDE_...}` filled for its shell (fill_claude_vars_in_commands' rule)."""
+    if not extra_vars or "${" not in command:
+        return command
     from halo_harness.packs.interpreter import fill_shell, shell_path
     values = {f"${{{name}}}": (shlex.quote(shell_path(str(value))), shell_path(str(value)))
               for name, value in extra_vars.items() if value is not None and value != ""}
-    if not values:
-        return text
-    return _BACKTICK_CMD_RE.sub(lambda m: "!`" + fill_shell(m.group(1), values) + "`", text)
+    return fill_shell(command, values) if values else command
 
 
 def _preexec_command_permitted(command: str, allow_rules: list) -> bool:
@@ -349,8 +354,13 @@ def _preexec_command_permitted(command: str, allow_rules: list) -> bool:
 
 def run_preexec_commands(body: str, *, allowed_tools: Optional[list] = None, cwd: Path,
                           permission_engine: Optional[object] = None,
-                          env: Optional[dict] = None, decide=None) -> ExpansionResult:  # 3.3.13.1: decide
+                          env: Optional[dict] = None, decide=None, fill=None,
+                          prose=None) -> ExpansionResult:  # 3.3.13.1: decide
     """Replace every `` !`cmd` `` span with that command's stripped stdout.
+
+    3.6.0.46 (perms:P2, the breaker): `fill` makes each span's command, `prose` each piece of text between the
+    spans; the spans are found BEFORE either runs, so a value filled into the text can never make a new span (a
+    folder path ending in '!' before a backtick did, after the untrusted-skill card had read the body).
 
     finding 9 (major, h4-h5-h3c review) -- two auto-mode leftovers fixed:
     (1) the pre-fix version refused, in EVERY permission mode including
@@ -400,8 +410,8 @@ def run_preexec_commands(body: str, *, allowed_tools: Optional[list] = None, cwd
     out_parts = []
     pos = 0
     for m in _BACKTICK_CMD_RE.finditer(body):
-        command = m.group(1)
-        out_parts.append(body[pos:m.start()])
+        command = fill(m.group(1)) if fill is not None else m.group(1)
+        out_parts.append(prose(body[pos:m.start()]) if prose is not None else body[pos:m.start()])
 
         if permission_engine is not None:
             decision = (decide or permission_engine.decide)("Bash", {"command": command})  # packs too (skill_gate)
@@ -431,7 +441,7 @@ def run_preexec_commands(body: str, *, allowed_tools: Optional[list] = None, cwd
                 f"pre-execution command exited {proc.returncode}: {command!r}\n{proc.stderr}"))
         out_parts.append(proc.stdout.rstrip("\n"))
         pos = m.end()
-    out_parts.append(body[pos:])
+    out_parts.append(prose(body[pos:]) if prose is not None else body[pos:])
     return ExpansionResult(text="".join(out_parts))
 
 
@@ -450,11 +460,14 @@ def expand_command_body(body: str, args_text: str, *, allowed_tools: Optional[li
     on Windows), and always on POSIX; the no-engine fallback on Windows runs
     the span with `shell=True` (cmd.exe), so it keeps the plain value."""
     substituted = substitute_arguments(body, args_text)
-    if permission_engine is not None or os.name != "nt":
-        substituted = fill_claude_vars_in_commands(substituted, claude_vars)
-    substituted = substitute_claude_vars(substituted, claude_vars)
+    # 3.6.0.46 (perms:P2): the spans are the ones in this text (skill_gate.spans reads the same); the variables go
+    # into each span's command and into the prose apart, never into the text the spans are found in
+    shell = permission_engine is not None or os.name != "nt"
     return run_preexec_commands(substituted, allowed_tools=allowed_tools, cwd=cwd,
-                                 permission_engine=permission_engine, env=env, decide=decide)
+                                 permission_engine=permission_engine, env=env, decide=decide,
+                                 fill=lambda c: (_fill_command(c, claude_vars) if shell
+                                                 else substitute_claude_vars(c, claude_vars)),
+                                 prose=lambda t: substitute_claude_vars(t, claude_vars))
 
 
 # =============================================================================

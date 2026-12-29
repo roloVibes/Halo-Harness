@@ -188,8 +188,25 @@ def test_custom_command_bang_cmd_requires_allowed_tools(ctx: Ctx):
         denied = reg.resolve("nogrant").run("", facade)
         ctx.check(f"ungated !`cmd` refused, got {denied!r}", "not permitted" in denied)
 
+        # no session (`halo pack test`'s fake one): the strict gate of the command's own frontmatter, as before
         allowed = reg.resolve("granted").run("", facade)
-        ctx.check(f"gated !`cmd` substitutes real stdout, got {allowed!r}", "hi-there" in allowed)
+        ctx.check(f"gated !`cmd` substitutes real stdout, got {allowed!r}", "Output: hi-there" in allowed)
+
+        # 3.6.0.46 (trust:F2): in a session, a project's grant holds in a trusted folder only (test_skill_untrusted
+        # has the rest)
+        from halo_harness.permissions import PermissionEngine
+        engine = PermissionEngine(mode="default", cwd=env.cwd)
+        facade.session = _StubSession(engine)
+        allowed = reg.resolve("granted").run("", facade)
+        ctx.check(f"untrusted folder: the grant is dropped (a read-only span is decided as any Bash call), got "
+                  f"{allowed!r}", "not trusted" in allowed and engine.decide("Bash", {"command": "rm -rf b"}).action == "ask")
+        import json
+        from halo_harness.config.paths import bridge_home, normalize_cwd
+        bridge_home().mkdir(parents=True, exist_ok=True)
+        (bridge_home() / "trust.json").write_text(json.dumps({normalize_cwd(env.cwd): True}), encoding="utf-8")
+        allowed = reg.resolve("granted").run("", facade)
+        ctx.check(f"trusted folder: the grant runs it, got {allowed!r}",
+                  "Output: hi-there" in allowed and "not trusted" not in allowed)
     finally:
         env.close()
 

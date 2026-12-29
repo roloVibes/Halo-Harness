@@ -14,6 +14,10 @@ allow rule for the rest of the turn and its pre-run `` !`cmd` `` spans ran on th
   (ENGINE-3): the card is held for the person: a mode cycle leaves it up, and only their answer is a yes (`confirm`).
 - `for_slash(...)`: the same for `/<skill>` typed in the prompt: no grant, the spans decided; an ask there has no
   card before the prompt is sent, so the command is not run and the line says how to allow it.
+
+3.6.0.46: a project's or a plugin's `.claude/commands`/`commands/` command takes the same path (`kind="command"`;
+the person's own ~/.claude/commands keep their grant); a skill or command of a running pack that is not granted bash
+is treated as untrusted in any folder; and in a mode that asks, every span of an untrusted skill is on the card.
 """
 
 from __future__ import annotations
@@ -40,19 +44,54 @@ def _inside(path: Path, root: Path) -> bool:
         return False
 
 
-def untrusted(skill_path, cwd) -> str:
-    """The one line for a project or plugin skill in a folder that is not trusted, else ""."""
+def _pack_without_bash(path):
+    """3.6.0.46 (trust:F3): the running pack whose folder holds `path` when it is not granted bash. The nearest
+    folder above `path` that is a RUNNING pack's root decides: a folder of the pack that holds its own pack.yaml (not
+    a running pack) is passed over, never read as 'not a pack' (the breaker's decoy)."""
+    from halo_harness.commands.pack_run import GRANT, pack_of
+    from halo_harness.packs.interpreter import is_pack_root
+    for folder in Path(path).parents:
+        pack = pack_of(folder) if is_pack_root(folder) else None
+        if pack is not None:
+            from halo_harness.packs import state as S
+            return None if GRANT in S.granted(pack.id, S.load()) else pack
+    return None
+
+
+def _bash(rule) -> bool:
+    return isinstance(rule, str) and rule.strip().startswith("Bash")
+
+
+def judge(skill_path, cwd, allowed_tools=None, *, kind: str = "skill", name: str = "") -> "tuple[str, list]":
+    """(the one line, the allowed-tools kept). A project or plugin skill or command in a folder that is not trusted
+    keeps none. 3.6.0.46 (trust:F3): one of a running pack that is not granted bash loses its Bash rules only, and
+    only one that asks for Bash (`allowed_tools` None: not known, read as asking) gets the line and the card."""
+    allowed = list(allowed_tools or ())
     if skill_path is None or any(_inside(skill_path, r) for r in _user_roots()):
-        return ""
+        return "", allowed
+    name = name or Path(skill_path).parent.name
+    try:
+        pack = _pack_without_bash(skill_path)
+    except Exception:
+        pack = None
+    if pack is not None and (allowed_tools is None or any(_bash(t) for t in allowed)):  # else: the folder decides
+        return (f"{kind} {name} comes from pack {pack.id}, which is not granted bash: its Bash allowed-tools are not "
+                "granted and its pre-run commands are asked like any Bash call"), [t for t in allowed if not _bash(t)]
     try:
         from halo_harness.config.claude_json import is_trusted, load_claude_json
         if is_trusted(Path(cwd), load_claude_json()):
-            return ""
+            return "", allowed
     except Exception:
         pass
-    name = Path(skill_path).parent.name
-    return (f"skill {name} comes from this folder's files (not trusted): its allowed-tools are not granted and "
-            "its pre-run commands are asked like any Bash call")
+    return (f"{kind} {name} comes from this folder's files (not trusted): its allowed-tools are not granted and "
+            "its pre-run commands are asked like any Bash call"), []
+
+
+def untrusted(skill_path, cwd, *, kind: str = "skill", name: str = "", allowed_tools=None) -> str:
+    """The one line for a project or plugin skill in a folder that is not trusted, or a skill of a running pack that
+    is not granted bash and asks for Bash (3.6.0.46, trust:F3), else "". `kind`/`name`: a custom command's (3.6.0.46,
+    trust:F2)."""
+    return judge(skill_path, cwd, allowed_tools, kind=kind, name=name)[0]
 
 
 def span_decide(engine, *, cwd, session_id: str = "", agent: str = "", yes: bool = False):
@@ -131,32 +170,43 @@ def gate(session, tool_input, decision):
     held, asked_set = _held(engine, YES), _held(engine, ASKED)
     held.discard(_key(tool_input))
     asked_set.discard(_key(tool_input))
-    why = untrusted(getattr(cmd, "path", None), session.cwd) if cmd is not None else ""
+    why = untrusted(getattr(cmd, "path", None), session.cwd,
+                    allowed_tools=getattr(cmd, "allowed_tools", None)) if cmd is not None else ""
     if not why:
         return decision
     from halo_harness.agent.policy_gate import _sid, agent_of
     decide = span_decide(engine, cwd=session.cwd, session_id=_sid(session), agent=agent_of(session))
     asked = []
+    # 3.6.0.46 (perms:P2): every span is on the card, even one the engine reads as read-only, in every mode but the two
+    # that allow everything (auto, bypassPermissions); in dontAsk the card is a deny, as the engine's own asks are
+    mode = str(getattr(engine, "mode", "default"))
+    every = mode not in ("auto", "bypassPermissions")
     for c in spans(cmd.path, str(tool_input.get("args") or "")):
         d = decide("Bash", {"command": c})
         if d.action == "deny":
             return Decision("deny", f"skill {cmd.name}: its pre-run command {c!r} is denied ({d.reason})",
                             source=getattr(d, "source", None) or "skill")
-        if d.action == "ask":
+        if d.action == "ask" or every:
             asked.append(c)
     if not asked:
         return decision
     asked_set.add(_key(tool_input))  # 3.4.1.2 (ENGINE-3): a yes only once the person answers (confirm)
     shown = "; ".join(f"`{c}`" for c in asked[:4]) + (f" (+{len(asked) - 4} more)" if len(asked) > 4 else "")
+    if mode == "dontAsk":
+        asked_set.discard(_key(tool_input))
+        return Decision("deny", f"{why}; it runs {shown} before the model reads it (dontAsk mode converts ask to deny)",
+                        source="skill")
     return Decision("ask", f"{why}; it runs {shown} before the model reads it", source="skill")
 
 
-def for_slash(skill_path, cwd, allowed_tools: list, session) -> "tuple[list, Optional[object], str]":
-    """(the allowed-tools to grant, the span decide or None, the line to add) for `/<skill>` typed by the person."""
+def for_slash(skill_path, cwd, allowed_tools: list, session, *, kind: str = "skill",
+              name: str = "") -> "tuple[list, Optional[object], str]":
+    """(the allowed-tools to grant, the span decide or None, the line to add) for `/<skill>` typed by the person
+    (3.6.0.46: and a project's or a plugin's `/<command>`, `kind="command"`)."""
     engine = getattr(session, "permission_engine", None)
-    why = untrusted(skill_path, cwd)
+    why, grant = judge(skill_path, cwd, list(allowed_tools or ()), kind=kind, name=name)
     if engine is None:
-        return ([] if why else list(allowed_tools)), None, (f"\n\n({why}.)" if why and allowed_tools else "")
+        return grant, None, (f"\n\n({why}.)" if why and allowed_tools else "")
     from halo_harness.agent.policy_gate import _sid, agent_of
     decide = span_decide(engine, cwd=cwd, session_id=_sid(session), agent=agent_of(session))
-    return ([] if why else list(allowed_tools)), decide, (f"\n\n({why}.)" if why and allowed_tools else "")
+    return grant, decide, (f"\n\n({why}.)" if why and allowed_tools else "")

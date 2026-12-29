@@ -766,19 +766,13 @@ class Controller:
         if name == "model" and cmd.source == "builtin" and (args or "").strip():  # 3.6.0.32 M: the terminal's switch
             return pick(self, args.strip(), self.cwd)[1]
         if cmd.kind == "prompt" and cmd.run is not None:
-            from halo_harness.commands.registry import expand_command_body, read_at_mention_snapshots
+            from halo_harness.commands.registry import ExpansionResult, read_at_mention_snapshots, substitute_arguments
 
             body = cmd.run(args, self.facade)
-            # finding 9: route through the real session's permission
-            # engine + stripped tool env (see commands/registry.py's
-            # `run_preexec_commands` docstring).
-            result = expand_command_body(
-                body, args, allowed_tools=getattr(cmd, "allowed_tools", None), cwd=self.cwd,
-                permission_engine=getattr(self.session, "permission_engine", None),
-                env=getattr(self.session, "tool_env", None),
-            )
-            if result.error:
-                return result.error
+            # 3.6.0.46 (trust:F1): cmd.run already expanded the body (custom.py, skills.py); a second pass ran the spans
+            # found in that output on the frontmatter's own grant. The arguments go in as that pass put them (its
+            # 'ARGUMENTS: <args>' line too, the text sent as before); no span of the text is run.
+            result = ExpansionResult(text=substitute_arguments(body, args))
             # H4 scope C: `@path` attachments in the EXPANDED body -- read
             # via the Read tool's own path resolution and appended as
             # snapshots (never inlined into the prompt text itself, same
