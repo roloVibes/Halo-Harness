@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Optional
 
 from halo_harness import perm_ps as _pa
+from halo_harness import perm_ps_allow as _ps_allow  # 3.6.0.46 round four (PS-allow)
 from halo_harness import perm_scan as _scan
 from halo_harness import perm_shell as _ps
 from halo_harness import perm_words as _words
@@ -282,6 +283,21 @@ def powershell_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"
             if any(_pattern_matches_text(rule.kind, rule.value, f, case_insensitive=True) for f in forms):
                 return rule
     return None
+
+
+def powershell_allow_matches(command: str, allow_rules: list) -> bool:
+    """3.6.0.46 round four (PS-allow): an allow rule allows a PowerShell line only when it is allowed as on 3.6.0.45
+    (a rule matches the whole line) AND every command of it (perm_ps_allow.read: each statement and pipeline element,
+    each command inside `( )`, `$( )`, `@( )` and `{ }`, to any depth) is matched by an allow rule, raw or canonical,
+    or is an expression that runs no command. A line the reader cannot place is not allowed (asked). A line of one
+    command with nothing inside it is decided as on 3.6.0.45; an exact rule equal to the whole line allows it."""
+    rules = [r for r in allow_rules if r.kind in ("exact", "prefix", "glob")]
+    if any(r.kind == "exact" and powershell_rule_matches(r.kind, r.value, command) for r in rules):
+        return True
+    if not any(powershell_rule_matches(r.kind, r.value, command) for r in rules):
+        return False
+    got = _ps_allow.read(command)
+    return got is not None and all(any(powershell_rule_matches(r.kind, r.value, c) for r in rules) for c in got[0])
 
 
 _PS_FIRST_WORD_RE = re.compile(r'^("[^"]*"|\'[^\']*\'|\S+)(.*)$', re.DOTALL)
@@ -2662,7 +2678,7 @@ class PermissionEngine:
             return Decision("deny", plan_mode_refusal("PowerShell"), source="mode")
         allow_bare = [r for r in ps_rules(self.allow_rules) if r.kind == "bare"]
         allow_patterned = [r for r in ps_rules(self.allow_rules) if r.kind in ("exact", "prefix", "glob")]
-        if allow_bare or any(powershell_rule_matches(r.kind, r.value, command) for r in allow_patterned):
+        if allow_bare or powershell_allow_matches(command, allow_patterned):  # round four: every command of it
             return Decision("allow", "allowed by an explicit PowerShell rule", source="rules")
 
         return self._mode_table_decision("PowerShell", tool_input, None)
@@ -3184,10 +3200,27 @@ class PermissionEngine:
                     suggestions.append(text)
             return ", ".join(suggestions) if suggestions else None
         if tool_name == "PowerShell":
-            command = _str_field(tool_input, "command").strip()
-            canon = canonicalize_powershell(command) if command else ""
-            cmdlet = canon.split(None, 1)[0] if canon else ""
-            return f"PowerShell({_escape_rule_content(cmdlet)}:*)" if cmdlet else None
+            raw = _str_field(tool_input, "command")
+            command = raw.strip()
+            head = lambda c: (canonicalize_powershell(c).split(None, 1) or [""])[0]  # noqa: E731
+            rule = lambda w: f"PowerShell({_escape_rule_content(w)}:*)"  # noqa: E731
+            if not head(command):
+                return None
+            # 3.6.0.46 round four (PS-allow): one rule per command powershell_allow_matches wants a rule for; when
+            # those cannot cover the line (a method call, an assignment, a shape the reader cannot place), one exact
+            # rule for the line, if the card's answer can carry it whole (it is cut at ", "); else as on 3.6.0.45
+            got = _ps_allow.read(command)
+            cmds, single = got if got is not None else ([command], True)
+            named = [bool(head(c)) and (single or _ps_allow.nameable(head(c))) for c in cmds]
+            heads = list(dict.fromkeys(head(c) for c, ok in zip(cmds, named) if ok))
+            exact = f"PowerShell({_escape_rule_content(command).replace('*', chr(92) + '*')})"
+            tries = ([rule(head(command))] if single else []) + \
+                ([", ".join(rule(w) for w in heads)] if heads and all(named) else []) + \
+                ([exact] if not any(x in exact for x in (", ", "\n", "\r")) else []) + [rule(head(command))]
+            for text in tries:
+                if powershell_allow_matches(raw, [parse_rule(t, action="allow") for t in text.split(", ")]):
+                    return text
+            return ", ".join(rule(w) for w in heads) or rule(head(command))
         if tool_name == "Read":
             path = _str_field(tool_input, "file_path")
             if not path:

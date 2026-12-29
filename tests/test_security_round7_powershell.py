@@ -10,6 +10,11 @@ M7      Four spellings made Halo's reader lose its place, so a later statement w
 Every reading is added beside the old one (a deny or ask candidate only): nothing the tag denied is let through,
 and allow rules are not touched. No PowerShell is started here: the inputs are the ones PowerShell 5.1 was seen
 to run (each made its marker file in the review).
+Round four (PS-allow): an allow rule was matched against the whole line, so `PowerShell(Get-ChildItem:*)` allowed
+`Get-ChildItem | Remove-Item -Recurse`. It now allows a line only when every command of it (each statement and
+pipeline element, each command inside `( )`, `$( )`, `@( )` and `{ }`) has an allow rule or is an expression that
+runs no command; a line of one command is decided as on 3.6.0.45. The card's suggestion is one rule per command, or
+one exact rule for the line when such rules cannot cover it.
 Run: python -m tests.test_security_round7_powershell
 """
 from __future__ import annotations
@@ -144,6 +149,204 @@ def test_ordinary_lines_are_decided_as_before(ctx: Ctx):
               eng.decide("PowerShell", {"command": "Get-ChildItem <# inline #> -Force"}, None).action == "allow")
     # what the tag denied stays denied (an over-read is kept: every reading only adds candidates)
     _denied_everywhere(ctx, "Write-Output “a ; New-Item x”")
+
+
+# ---- round four (PS-allow): an allow rule covers a PowerShell line only when it covers every command of it ----
+_R = lambda *names: tuple(f"PowerShell({n}:*)" for n in names)  # noqa: E731
+_GCI, _WO = "Get-ChildItem", "Write-Output"
+
+
+def _asked(ctx: Ctx, cmd: str, allow: tuple) -> None:
+    """Asked in default and acceptEdits, refused in dontAsk: no allow rule covers every command of the line."""
+    for mode, want in (("default", "ask"), ("acceptEdits", "ask"), ("dontAsk", "deny")):
+        d = _engine(mode, allow=allow).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"{mode}: {cmd!r} under {allow} -> {want}, got {d.action} {d.reason!r}", d.action == want)
+
+
+def _allowed(ctx: Ctx, cmd: str, allow: tuple) -> None:
+    for mode in ("default", "acceptEdits", "dontAsk"):
+        d = _engine(mode, allow=allow).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"{mode}: {cmd!r} under {allow} -> allow, got {d.action} {d.reason!r}",
+                  d.action == "allow" and d.reason == "allowed by an explicit PowerShell rule")
+
+
+@test
+def test_r4_the_shown_lines_need_a_rule_for_every_command(ctx: Ctx):
+    for cmd in ("Write-Output a; New-Item x", 'Write-Output "$(New-Item x)"', "Write-Output $(New-Item x)",
+                "Write-Output (New-Item x)", "Write-Output @(New-Item x)", 'Write-Output "a $(Remove-Item x) b"',
+                'Write-Output @"\n$(Remove-Item x)\n"@'):
+        _asked(ctx, cmd, _R(_WO))
+    for cmd in ("Get-ChildItem | Remove-Item -Recurse", "Get-ChildItem . ; Remove-Item -Recurse build",
+                "Get-ChildItem\nRemove-Item x", "Get-ChildItem . && Remove-Item x", "Get-ChildItem . || Remove-Item x",
+                "Get-ChildItem . & Remove-Item x", "Get-ChildItem `\n -Force; Remove-Item x"):
+        _asked(ctx, cmd, _R(_GCI))
+    _allowed(ctx, "Get-ChildItem . ; Remove-Item -Recurse build", _R(_GCI, "Remove-Item"))
+    for cmd in ("Get-ChildItem | Where-Object { Remove-Item x; $true }", "Get-ChildItem | Where-Object { $_.Delete() }"):
+        _asked(ctx, cmd, _R(_GCI, "Where-Object"))
+    _asked(ctx, "Get-ChildItem | ForEach-Object { Remove-Item $_ }", _R(_GCI, "ForEach-Object"))
+    _allowed(ctx, "Get-ChildItem | ForEach-Object { Remove-Item $_ }", _R(_GCI, "ForEach-Object", "Remove-Item"))
+    _allowed(ctx, "Write-Output @'\n$(Remove-Item x)\n'@", _R(_WO))  # a here-string that does not expand: text
+    _allowed(ctx, "Write-Output '$(Remove-Item x)'", _R(_WO))
+
+
+@test
+def test_r4_everyday_lines_are_allowed_when_each_cmdlet_has_a_rule(ctx: Ctx):
+    for cmd, names in (
+            ("Get-ChildItem -Recurse | Where-Object { $_.Length -gt 1mb } | Sort-Object Length -Descending | "
+             "Select-Object -First 10", (_GCI, "Where-Object", "Sort-Object", "Select-Object")),
+            ("Get-ChildItem | ForEach-Object { $_.FullName }", (_GCI, "ForEach-Object")),
+            ("Get-ChildItem | Where-Object { $_.Name -like '*.py' -and -not $_.PSIsContainer }", (_GCI, "Where-Object")),
+            ("Get-ChildItem | Select-Object Name, @{n='MB';e={$_.Length/1mb}}", (_GCI, "Select-Object")),
+            ('Get-ChildItem -Recurse | Select-String "TODO"', (_GCI, "Select-String")),
+            ("Get-Content a.txt | Select-Object -First 5", ("Get-Content", "Select-Object")),
+            ("Get-ChildItem src, tests -Filter *.py", (_GCI,)), ('Get-ChildItem "C:\\Program Files"', (_GCI,)),
+            ("Get-ChildItem 'it''s here'", (_GCI,)), ('Write-Output "total: $($items.Count)"', (_WO,)),
+            ("Write-Output $env:PATH", (_WO,)), ("Get-ChildItem (Join-Path $PWD 'src')", (_GCI, "Join-Path")),
+            ("Get-Content (Resolve-Path a.txt)", ("Get-Content", "Resolve-Path"))):
+        _allowed(ctx, cmd, _R(*names))
+    _asked(ctx, "Get-ChildItem (Join-Path $PWD 'src')", _R(_GCI))
+    _asked(ctx, "Get-Content (Resolve-Path a.txt)", _R("Get-Content"))
+
+
+@test
+def test_r4_a_single_command_is_decided_as_on_the_tag(ctx: Ctx):
+    for cmd, allow in (("Get-ChildItem -Recurse -Filter *.ps1", _R(_GCI)), ("ls -Force", _R(_GCI)),
+                       ("Get-ChildItem <# inline #> -Force", _R(_GCI)), ("Get-ChildItem # it's mine", _R(_GCI)),
+                       ('& "C:\\Program Files\\Git\\bin\\git.exe" status', ("PowerShell(&:*)",)),
+                       ("Get-ChildItem -Path . `\n  -Recurse `\n  -Filter *.py", _R(_GCI)),
+                       ('powershell -Command "Remove-Item x"', _R("powershell")),  # its payload: its own rule's
+                       ('cmd /c "del x & dir"', _R("cmd")), ("Invoke-Expression 'Remove-Item x'", _R("Invoke-Expression")),
+                       ("git stash show -p stash@{0}", _R("git")), ("npm i lodash@4 --save", _R("npm")),
+                       ("git log --pretty=format:'%h %s' -5", _R("git"))):
+        _allowed(ctx, cmd, allow)
+    _asked(ctx, "Get-ChildItem;", _R(_GCI))  # the tag asked: no space after the name
+
+
+@test
+def test_r4_what_the_reader_cannot_place_is_asked(ctx: Ctx):
+    every = _R(_GCI, "Remove-Item", "Write-Output", "Select-Object")
+    for cmd in ("Get-ChildItem . ; & $x", "Get-ChildItem . ; & 'Remove-Item' x", "Get-ChildItem . ; . $x",
+                "Get-ChildItem . ; & (Get-ChildItem x)", "Get-ChildItem . ; R`emove-Item x",
+                'Get-ChildItem . ; R"emove"-Item x', "Get-ChildItem | Write-Output 'abc",
+                "Get-ChildItem | Write-Output (Remove-Item x", "Get-ChildItem | Write-Output { x",
+                "Get-ChildItem | Write-Output " + "(" * 17 + "1" + ")" * 17):
+        _asked(ctx, cmd, every)
+    _allowed(ctx, "Get-ChildItem | Write-Output " + "(" * 15 + "1" + ")" * 15, every)
+    # curly quotes are quotes, a comment is a comment: neither hides a command from the allow side
+    _asked(ctx, 'Write-Output "a” ; Remove-Item x ; “b"', _R(_WO))
+    _asked(ctx, "Get-ChildItem # it's\nRemove-Item x # '", _R(_GCI))
+    _allowed(ctx, "Write-Output “a; Remove-Item x”", _R(_WO))
+    # a lone carriage return is a line break (it also ends a `#` comment and a here-string's line); `--%` makes the
+    # rest of its line text, so a quote or a backtick there does not reach past the line break
+    for cmd in ("Get-ChildItem .\rRemove-Item x", "Get-ChildItem . # c\rRemove-Item x",
+                'Write-Output @"\rx\r"@\rRemove-Item y\n"@ #"', 'Write-Output a --% "b\nRemove-Item x\n# "',
+                "Write-Output a --% `\nRemove-Item x", "Write-Output (1)#'\nRemove-Item x\n#'",
+                'Write-Output a --% "b | Remove-Item y #"'):
+        _asked(ctx, cmd, _R(_WO, _GCI))
+    # after a keyword's block or condition PowerShell runs the next statement with no separator between them
+    kw = _R("if", "foreach", "function", "try", "Test-Path", "Get-Content", "Write-Output", "f")
+    for cmd in ("if ($true) { 'a' } Remove-Item x", "if ($true) { 'a' }Remove-Item x",
+                "if ($true) { 'a' } <# c #> Remove-Item x", "foreach ($i in 1) { $i } Remove-Item x",
+                "function f { 'a' } Remove-Item x", "try { 'a' } catch { $_ } finally { 'b' } Remove-Item x"):
+        _asked(ctx, cmd, kw)
+    for cmd in ("if (Test-Path .env) { Get-Content .env } elseif ($x) { 1 } else { Write-Output none }",
+                "try { Get-Content a } catch [System.IO.IOException] { $_ } finally { 'b' }",
+                "function f { 'a' }; f"):
+        _allowed(ctx, cmd, kw)
+    for cmd in ("Write-Output https://example.com/page#part -NoEnumerate 'x'", "Write-Output a --% b c",
+                "Get-ChildItem .\r\n", 'Write-Output https://example.com/?a=#b -NoEnumerate "x"',
+                'Write-Output x --% /grant "Users:(F)"'):
+        _allowed(ctx, cmd, _R(_WO, _GCI))
+    # an expression runs no command; an assignment, a method call, a .NET call and a redirection are not one
+    _allowed(ctx, "Get-ChildItem . ; $true; 1..3; $env:PATH -split ';'; $a[0].Name", _R(_GCI))
+    for cmd in ("Get-ChildItem . ; $x = 1", "Get-ChildItem . ; ${C:\\t\\f} = 'x'", "Get-ChildItem . ; $x.Delete()",
+                "Get-ChildItem . ; [IO.File]::Delete('x')", "Get-ChildItem . ; $x > f.txt", "Get-ChildItem . ; $i++",
+                "Get-ChildItem | Select-Object @{n=[IO.File]::Delete('x')}"):
+        _asked(ctx, cmd, every)
+    _asked(ctx, "Get-ChildItem | Select-Object @{n={Remove-Item x}}", _R(_GCI, "Select-Object"))
+    _allowed(ctx, "Get-ChildItem | Select-Object @{n={Remove-Item x}}", _R(_GCI, "Select-Object", "Remove-Item"))
+
+
+@test
+def test_r4_kept_as_on_the_tag(ctx: Ctx):
+    line = "Get-ChildItem | Remove-Item x"
+    _allowed(ctx, line, ("PowerShell(Get-ChildItem | Remove-Item x)",))  # an exact rule names this very line
+    _allowed(ctx, line, ("PowerShell",))
+    for mode in ("auto", "bypassPermissions"):
+        ctx.check(f"{mode} allows", _engine(mode, allow=_R(_GCI)).decide("PowerShell", {"command": line}, None).action
+                  == "allow")
+    ctx.check("plan mode refuses", _engine("plan", allow=_R(_GCI)).decide("PowerShell", {"command": line}, None).action
+              == "deny")
+    d = _engine("default", deny=_R("Remove-Item"), allow=_R(_GCI, "Remove-Item")).decide(
+        "PowerShell", {"command": line}, None)
+    ctx.check(f"a deny rule still wins, got {d.action}", d.action == "deny")
+
+
+# every everyday line of the brief and of the fixer's own list: the card's suggestion, saved, allows the line
+_EVERYDAY = (
+    "Get-ChildItem -Recurse | Where-Object { $_.Length -gt 1mb } | Sort-Object Length -Descending | Select-Object -First 10",
+    "Get-ChildItem | ForEach-Object { $_.FullName }",
+    "Get-ChildItem | Where-Object { $_.Name -like '*.py' -and -not $_.PSIsContainer }",
+    "Get-ChildItem | Select-Object Name, @{n='MB';e={$_.Length/1mb}}", 'Get-ChildItem -Recurse | Select-String "TODO"',
+    "Get-Content a.txt | Select-Object -First 5", "Get-ChildItem src, tests -Filter *.py",
+    'Get-ChildItem "C:\\Program Files"', "Get-ChildItem 'it''s here'", 'Write-Output "total: $($items.Count)"',
+    "Write-Output $env:PATH", "Get-ChildItem (Join-Path $PWD 'src')", "Get-Content (Resolve-Path a.txt)",
+    "Get-ChildItem -Recurse -Filter *.log | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) }",
+    "Get-ChildItem *.txt | ForEach-Object { $_.Name.ToUpper() }",
+    "Get-ChildItem | Select-Object Name, @{Name='KB'; Expression={[math]::Round($_.Length / 1kb, 2)}}",
+    "Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 Name, CPU",
+    "Get-ChildItem -Recurse -File | Measure-Object -Property Length -Sum", 'Select-String -Path *.py -Pattern "import os"',
+    'Get-Content log.txt | Select-String "ERROR" | Select-Object -Last 20',
+    "Get-Content package.json | ConvertFrom-Json | Select-Object name, version", "Test-Path .\\node_modules",
+    "if (Test-Path .env) { Get-Content .env }", "Get-ChildItem (Join-Path $PWD 'src') -Filter *.py",
+    "Join-Path $env:USERPROFILE '.config'", "git status --short", 'git log --oneline -10 | Select-String "fix"',
+    "npm run build 2>&1 | Select-Object -Last 30", "npm test; git status", "Write-Output $env:PATH.Split(';')",
+    "[math]::Round(1.2345, 2)", "$env:USERNAME", "(Get-Content data.csv).Count",
+    "Get-ChildItem | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { $_.FullName }",
+    "Get-Content .\\src\\app.py | Measure-Object -Line", "Get-ChildItem -Directory | Where-Object Name -like 'test*'",
+    'Write-Output "$($env:USERNAME) on $env:COMPUTERNAME"',
+    "Get-ChildItem *.md | ForEach-Object { Get-Content $_ | Measure-Object -Word }")
+# asked whatever the card suggests: an exact rule for these would hold ", " (where the card's answer is split)
+_ASKED_WHATEVER = ("Get-ChildItem | Select-Object Name, @{Name='KB'; Expression={[math]::Round($_.Length / 1kb, 2)}}",)
+
+
+@test
+def test_r4_the_cards_suggestion_covers_the_line(ctx: Ctx):
+    probe = _engine("default")
+    for cmd in _EVERYDAY:
+        text = probe.suggest_rule("PowerShell", {"command": cmd})
+        rules = tuple(r.strip() for r in (text or "").split(", ") if r.strip())  # as the card stores it (tui/app.py)
+        got = _engine("default", allow=rules).decide("PowerShell", {"command": cmd}, None).action
+        want = "ask" if cmd in _ASKED_WHATEVER else "allow"
+        ctx.check(f"{cmd!r}: suggested {text!r}, saved it decides {got}, want {want}", got == want)
+    sug = lambda c: probe.suggest_rule("PowerShell", {"command": c})  # noqa: E731
+    ctx.check("one rule per command, in order, no repeats",
+              sug('Get-ChildItem -Recurse | Select-String "TODO" | Select-String x') ==
+              "PowerShell(Get-ChildItem:*), PowerShell(Select-String:*)")
+    ctx.check("a single command keeps the tag's suggestion", sug("ls -Force") == "PowerShell(Get-ChildItem:*)"
+              and sug('& "C:\\x\\git.exe" status') == "PowerShell(&:*)")
+    got = sug("Get-ChildItem | Where-Object { $_.Delete() }")
+    ctx.check(f"a method call: one exact rule for the line, got {got!r}",
+              got == "PowerShell(Get-ChildItem | Where-Object { $_.Delete\\(\\) })")
+    line = "Get-ChildItem *.py | ForEach-Object { $_.Name.ToUpper() }"
+    ctx.check(f"a star in an exact rule is a star, got {sug(line)!r}",
+              sug(line) == "PowerShell(Get-ChildItem \\*.py | ForEach-Object { $_.Name.ToUpper\\(\\) })")
+    import json
+    from halo_harness import permissions as P
+    for cmd in (line, "(Get-Content data.csv).Count", 'Get-ChildItem -Recurse | Select-String "TODO"'):
+        text = sug(cmd)  # stored as the card stores it: learned by the session, and written to settings.local.json
+        live = _engine("default")
+        for r in text.split(", "):
+            live.add_session_allow_rule(r.strip())
+        got = live.decide("PowerShell", {"command": cmd}, None).action
+        ctx.check(f"{cmd!r}: learned by the session, {got}", got == "allow")
+        cwd = Path(tempfile.mkdtemp(prefix="halo-sec7ps-")).resolve()
+        for r in text.split(", "):
+            P.add_allow_rule(r.strip(), "local", cwd=cwd)
+        saved = json.loads((cwd / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+        saved = saved["permissions"]["allow"]
+        got = _engine("default", allow=tuple(saved), cwd=cwd).decide("PowerShell", {"command": cmd}, None).action
+        ctx.check(f"{cmd!r}: read back from the file {saved}, {got}", got == "allow")
 
 
 if __name__ == "__main__":
