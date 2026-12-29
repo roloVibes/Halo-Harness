@@ -54,7 +54,9 @@ PROBE = [
     _b("cd $HOME && cat .ssh/id_rsa", ALL_DENY, SSH), _b("cd; cat .ssh/id_rsa", ALL_DENY, SSH),
     _b("cd -- ~; cat .ssh/id_rsa", ALL_DENY, SSH), _b("pushd ~; cat .ssh/id_rsa", ALL_DENY, SSH),
     _b("(cd ~; cat .ssh/id_rsa)", ALL_DENY, SSH),
-    _b("cd $X; cat .env", ALL_ALLOW, ENV),
+    # 3.6.0.46: after a `cd` Halo cannot follow, a reader's relative word meets the first Read path rule (before,
+    # the word was not guessed at and the line was allowed, also when the folder was the one the rule names)
+    _b("cd $X; cat .env", ALL_DENY, ENV),
     # item 3: deny-side wrapper tables
     *[_b(c, ALL_DENY, RM) for c in (
         "timeout 5s rm -rf x", "timeout 1m rm -rf x", "xargs -n 1 rm", "xargs -L 1 rm", "xargs -o rm x",
