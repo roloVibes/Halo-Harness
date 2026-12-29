@@ -28,15 +28,19 @@ _STOP = re.compile(r"[-–—―]{2}%(?=\s|$)")  # the stop-parsing token
 _HIDES = re.compile(r"['\"`@(){}<#]")
 _CLOSE = {q: re.compile(r"[\r\n][ \t]*" + q + "@") for q in "\"'"}  # a lone CR ends a line too
 _KEYWORDS = {"if", "elseif", "else", "foreach", "for", "while", "do", "until", "switch", "try", "catch", "finally",
-             "function", "filter", "trap", "data", "class", "enum"}
+             "function", "filter", "trap", "data", "class", "enum", "workflow", "configuration", "parallel", "sequence"}
 _GOES_ON = re.compile(r"(?:else|elseif|catch|finally|while|until)(?![\w-])", re.I)
-_WIDE_KEYWORDS = _KEYWORDS | {"param"}
+_WIDE_KEYWORDS = _KEYWORDS | {"param", "node"}  # `Node n { }` is a keyword inside a `configuration`
 _LEAD = re.compile(r"\s*(?:\[[^\]]*\]\s*|:\w+\s+|(?:\$[\w:?]+|\x06)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=\s*)*"
                    r"([A-Za-z]+)(?=[\s\x02\x03\x05]|$)")  # `[int]$x = if (`, `:outer foreach (`, `[A()]param(`
 _TAILS, _TAIL = 256, 1024  # the coarse reading: at most this many texts after a closer, each this long at most
 _ASSIGNED = re.compile(r"(?:(?:\[[^\]]*\]\s*)*(?:\$\{[^}]*\}|\$[\w:?]+)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=(?!=)\s*)+"
                        r"(?=[A-Za-z_&.\\/])")  # an assignment whose value starts with a command word
 _ENTRY = re.compile(r"(?:[\w-]+|'[^']*'|\"[^\"]*\")\s*=(?!=)\s*(?=[A-Za-z_&.\\/])")  # a hashtable entry, likewise
+_IN = re.compile(r"(?:\$\{[^}]*\}|\$[\w:?]+)\s+in\s+(?=[A-Za-z_&.\\/])", re.I)  # `foreach ($l in Get-Content x)`
+_RUNS = re.compile(r"(?:return|throw|exit)\s+(?=[A-Za-z_&.\\/])", re.I)  # `return Get-Content x` runs it too
+_MEMBER_END = re.compile(r"\S(?:\.|::)$")  # a member's name is due
+_FILLER = re.compile(r"(?:`(?:\r\n|[\r\n])|<#.*?#>|[ \t])+", re.S)  # what PowerShell reads past to find it
 
 
 class _Unplaced(Exception):
@@ -70,7 +74,8 @@ def statements(command: str) -> tuple:
     and pipeline element PowerShell runs in the line, at any depth, as `read` cuts them, and also one that follows a
     keyword's block or condition after an assignment (`$x = if ($y) { 1 } Remove-Item z`), a loop label or
     `param( )`, the line after one that holds `--%`, and the command an assignment or a hashtable entry runs
-    (`$c = Get-Content .env`, `@{ n = Remove-Item x }`); whether the line was placed). When the reader cannot place
+    (`$c = Get-Content .env`, `@{ n = Remove-Item x }`), a `foreach` reads from (`foreach ($l in Get-Content x)`) and
+    `return`, `throw` and `exit` are given; whether the line was placed). When the reader cannot place
     the line: coarser texts, the text after each `)` and `}` that closes at the top level (to its line's end, at most
     _TAILS of them, each cut at _TAIL characters) and each line of it (cut at CR and LF). Only ever added as
     candidates: a text too many refuses or asks, it never allows."""
@@ -89,7 +94,9 @@ def _texts(raw: str, pieces: list, out: list, hash: bool = False) -> None:
         text = raw[p.start:p.end].strip()
         if text:
             out.append(text)
-            m = (_ENTRY if hash else _ASSIGNED).match(text)  # what is assigned runs: `$x = Remove-Item y`, `@{n=...}`
+            # what is assigned runs (`$x = Remove-Item y`, `@{n=...}`), and so does what a `foreach` reads from and
+            # what `return`, `throw` and `exit` are given (`foreach ($l in Get-Content x)`, `return Get-Content x`)
+            m = _ENTRY.match(text) if hash else (_ASSIGNED.match(text) or _IN.match(text) or _RUNS.match(text))
             if m:
                 out.append(text[m.end():])
         for kind, sub in p.subs:
@@ -162,15 +169,18 @@ def _parse(s: str, i: int, closer, depth: int, wide: bool = False):
         elif c == '"':
             i = _double(s, i + 1, cur, depth, None, wide)
             cur.res.append(_S)
-        elif c == "`":
-            cur.res.append(" " if s[i + 1:i + 2] in ("\n", "\r") else _X)  # a line continues; an escaped character
+        elif c == "`" and s[i + 1:i + 2] not in ("\n", "\r"):
+            cur.res.append(_X)  # an escaped character
             i += 2
-        elif s.startswith("<#", i):
-            j = s.find("#>", i + 2)
-            if j < 0:
+        elif c == "`" or s.startswith("<#", i):  # a line continues; a comment
+            j = i + 2 if c == "`" else s.find("#>", i + 2) + 2
+            if j < 2:
                 raise _Unplaced
-            cur.res.append(" ")
-            i = j + 2
+            if _MEMBER_END.search("".join(cur.res[-3:])):  # `$x.`<LF>Delete()`, `$x.<#c#>Delete()`: PowerShell
+                j = _FILLER.match(s, i).end()  # reads the member's name across it, so no gap is put there
+            else:
+                cur.res.append(" ")
+            i = j
         elif c == "#" and (i == 0 or s[i - 1].isspace() or s[i - 1] in ";|&({"):
             m = _EOL.search(s, i)
             cur.res.append(" ")
@@ -308,22 +318,27 @@ _VALUE = re.compile(r"\$(?:[A-Za-z_]\w*(?::\w+)?|\d+|[?^$_])|[\x01\x02\x06]|"
                     r"(?:0x[0-9a-f]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)[ld]?(?:kb|mb|gb|tb|pb)?(?!\w)", re.I)
 _OP = re.compile(r"\.\.|-[A-Za-z]+(?![\w-])|[!+\-*/%,]")
 _MEMBER = re.compile(r"\.(?:\w+|\x01|\$\w+)")
-_ROOT = re.compile(r"\$(?:[A-Za-z_]\w*(?::\w+)?|\d+)\??|[\x01-\x06]")  # a variable, a string, a group, a block, ...
+_ROOT = re.compile(r"\$(?:[A-Za-z_]\w*(?::\w+)?|\d+|[$^?])\??|[\x01-\x06]")  # a variable, a string, a group, ...
 _LINK = re.compile(r"\??(?:\.|::)(?:\w+|[\x01\x02\x06]|\$\w+)")  # `.Name`, `::Name`, `.'Name'`, `.$name`, `.(expr)`
 _CALL = re.compile(r"(?:\.|::)(?:\w+|[\x01\x02\x06]|\$\w+)[\x03\x05]")
 
 
 def _arg_call(res: str) -> bool:
     """Round five (PS-rest): whether a command's arguments hold a method call as PowerShell reads one there (its
-    parser gives an InvokeMemberExpressionAst): an argument that starts with a variable, a string, a group, a
-    hashtable or a block, then members and indexes, then `(` or `{` right after a member name (`$x.Delete()`,
-    `$t::Delete('x')`, `(Get-Date).AddDays(1)`, `$a[$x.M()]`). A bare word that only looks like one is text there
-    (`[IO.File]::Delete('x')`, `a.b(1)`, `$HOME\\a.ps1(1)`), and so is what follows `--%`."""
+    parser gives an InvokeMemberExpressionAst): a variable, a string, a group, a hashtable or a block, then members
+    and indexes, then `(` or `{` right after a member name (`$x.Delete()`, `$t::Delete('x')`,
+    `(Get-Date).AddDays(1)`, `$a[$x.M()]`). A bare word that only looks like one is text there
+    (`[IO.File]::Delete('x')`, `a.b(1)`, `$HOME\\a.ps1(1)`), and so is what follows `--%`. The value is looked for
+    wherever it stands, also in the middle of a word (`--opt=$x.M(1)`), where PowerShell reads text: that asks about
+    a line more, never about one fewer."""
     if _VALUE.match(res) or res[:1] in "\x03\x04\x05-![+,":
         return False  # an expression, not a command
-    args = re.split(r"(?<!\S)[-–—―]{2}%(?!\S)", res, maxsplit=1)[0]
-    args = re.sub(r"(?<!\S)-[A-Za-z_][\w-]*:(?=\S)", " ", args)  # `-Name:value`: the value is an argument
-    for start in re.finditer(r"(?:^|(?<=[\s,]))[$\x01-\x06]", args):
+    args, done = re.split(r"(?<!\S)[-–—―]{2}%(?!\S)", res, maxsplit=1)[0], 0
+    # wherever a value starts, not only after a space or a comma: PowerShell starts a new argument right after a
+    # redirection operator, a closing bracket or a closing quote too (`>$x.M()`, `(1)$x.M()`, `"a"$x.M()`)
+    for start in re.finditer(r"[$\x01-\x06]", args):
+        if start.start() < done:
+            continue  # inside an index that was searched whole
         m = _ROOT.match(args, start.start())
         i = m.end() if m else len(args)
         while i < len(args):
@@ -341,7 +356,7 @@ def _arg_call(res: str) -> bool:
                     j += 1
                 if _CALL.search(args, i, j):
                     return True
-                i = j + 1
+                i, done = j + 1, max(done, j)
             else:
                 break
     return False

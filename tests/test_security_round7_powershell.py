@@ -15,6 +15,10 @@ Round four (PS-allow): an allow rule was matched against the whole line, so `Pow
 pipeline element, each command inside `( )`, `$( )`, `@( )` and `{ }`) has an allow rule or is an expression that
 runs no command; a line of one command is decided as on 3.6.0.45. The card's suggestion is one rule per command, or
 one exact rule for the line when such rules cannot cover it.
+Round five (PS-rest) and after: a method call in a command's arguments is not covered by the command's allow rule;
+a command PowerShell runs as its own statement (after a keyword's block, a lone carriage return, a `--%` line, in an
+assignment, as a `foreach`'s source, after `return`) meets deny, ask, Read and Edit rules. Each line of those tests
+was read by PowerShell 5.1's own parser first (nothing run).
 Run: python -m tests.test_security_round7_powershell
 """
 from __future__ import annotations
@@ -503,6 +507,95 @@ def test_r5_lines_that_run_no_such_command_are_decided_as_on_the_tag(ctx: Ctx):
     for cmd in ("if ($true) { Remove-Item x }", "if ($true) { 'a' }; Remove-Item x"):
         d = _engine("auto", deny=(_RI,)).decide("PowerShell", {"command": cmd}, None)
         ctx.check(f"{cmd!r} stays denied, got {d.action}", d.action == "deny")
+
+
+# ---- after round five: the same two readings in more shapes ----
+# Found by holding round five against PowerShell 5.1's own parser (Parser.ParseInput, nothing run). For each line of
+# the first three lists the parser gives no error and lists the cmdlet as a command of the line; for each line of
+# _MORE_ARG_CALLS it lists a method call in the command's arguments. All were decided the same on 3.6.0.45.
+_BT = "`"
+_MORE_RUNS_RI = (
+    # the command a `foreach` reads from, and the one `return`, `throw` and `exit` run
+    "foreach ($i in Remove-Item x) { }", "foreach (${i} in Remove-Item x) { }", "FOREACH ($i IN Remove-Item x) { }",
+    "return Remove-Item x", "throw Remove-Item x", "exit Remove-Item x", "function f { return Remove-Item x }",
+    "if ($true) { return Remove-Item x }",
+    # a statement after the block of `workflow` and `configuration`, of `parallel` and `sequence` inside a
+    # workflow, and of `Node` inside a configuration
+    "workflow w { 'a' } Remove-Item x", "workflow w { param($a) 'a' } Remove-Item x",
+    "configuration C { } Remove-Item x", "configuration C { param($a) } Remove-Item x",
+    "workflow w { parallel { 'a' } Remove-Item x }", "workflow w { sequence { 'a' } Remove-Item x }",
+    "configuration C { Node n { } Remove-Item x }")
+_MORE_RUNS_RD = ("foreach ($l in Get-Content .env) { $l }",
+                 "foreach ($l in Get-Content .env | Select-Object -First 3) { $l }",
+                 "function f { return Get-Content .env }", "return Get-Content .env", "throw Get-Content .env",
+                 "workflow w { 'a' } Get-Content .env")
+_MORE_ARG_CALLS = (
+    # a redirection's target written right after the operator
+    "Write-Output hi >$x.Delete()", "Write-Output hi 2>$x.Delete()", "Write-Output hi >>$x.Delete()",
+    "Write-Output hi *>$x.M()", "Write-Output hi 1>$x.M()", "Write-Output hi 3>$x.M()",
+    "Write-Output hi 2>&1 >$x.M()", 'Write-Output hi >"a".ToUpper()', "Write-Output hi >$x.A.B()",
+    # an argument that starts right after a closing bracket or quote
+    "Write-Output (1)$x.M()", 'Write-Output "a"$x.M()', "Write-Output 'a'$x.M()", "Write-Output {1}$x.M()",
+    "Write-Output @(1)$x.M()", "Write-Output @{a=1}$x.M()",
+    # the member's name on the next line of a continued line, or after a comment
+    "Write-Output $x." + _BT + "\nDelete()", "Write-Output $x::" + _BT + "\nDelete('x')",
+    "Write-Output $x." + _BT + "\rDelete()", "Write-Output $x." + _BT + "\n    Delete()",
+    "Write-Output $x." + _BT + "\r\n    Delete()", "Write-Output $x[0]." + _BT + "\nDelete()",
+    "Write-Output $x.A." + _BT + "\nB()", "Write-Output $x.<#c#>Delete()", "Write-Output $x::<#c#>Delete('x')")
+# the parser lists no method call and no second command in these: allowed under the rule as on 3.6.0.45
+_MORE_NO_ARG_CALLS = ("Write-Output hi >out.txt", "Write-Output hi >$x.Name", "Write-Output hi 2>&1",
+                      'Write-Output "x >$x.M()"', "Write-Output $x::Name", "Write-Output --% $x.M()",
+                      "Write-Output $x." + _BT + "\nName", "Write-Output $env:TEMP.Length",
+                      "Write-Output [type]::GetType('x')", "Write-Output $x:: Delete('x')")
+# the parser lists no Remove-Item and no Get-Content on .env as a command of these: decided as on 3.6.0.45
+_MORE_NOT_RUN = ("Write-Output $i in Remove-Item x", "Write-Output return Remove-Item x",
+                 "foreach ($f in Get-ChildItem) { $f.Name }", "foreach ($l in Get-Content notes.txt) { $l }",
+                 "return 1", "throw 'Remove-Item failed'", "exit 0", "function f { return $x }", "node build.js",
+                 "Write-Output 'return Get-Content .env'", "Write-Output 'foreach ($l in Get-Content .env) { }'",
+                 "inlinescript { 'a' } Remove-Item x", ":outer Remove-Item x")
+
+
+@test
+def test_more_commands_powershell_runs_meet_deny_ask_read_and_edit_rules(ctx: Ctx):
+    for cmd in _MORE_RUNS_RI:
+        for mode in ("auto", "default", "plan"):
+            d = _engine(mode, deny=(_RI,)).decide("PowerShell", {"command": cmd}, None)
+            ctx.check(f"{mode}: {cmd!r} is denied by {_RI}, got {d.action} {d.reason!r}",
+                      d.action == "deny" and d.reason == f"denied by rule {_RI!r}")
+        d = _engine("auto", ask=(_RI,)).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"auto: {cmd!r} is asked by {_RI}, got {d.action} {d.reason!r}",
+                  d.action == "ask" and d.reason == f"matched ask rule {_RI!r}")
+    for cmd in _MORE_RUNS_RD:
+        for mode in ("auto", "default", "plan"):
+            d = _engine(mode, deny=(_RD,)).decide("PowerShell", {"command": cmd}, None)
+            ctx.check(f"{mode}: {cmd!r} is denied by {_RD}, got {d.action} {d.reason!r}",
+                      d.action == "deny" and d.reason.startswith(f"denied by rule {_RD!r}"))
+        d = _engine("auto", ask=(_RD,)).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"auto: {cmd!r} is asked by {_RD}, got {d.action}", d.action == "ask")
+    for cmd in ("foreach ($l in 1) { } Set-Content .env x", "workflow w { 'a' } Set-Content .env x",
+                "return Set-Content .env x"):
+        d = _engine("auto", deny=(_ED,)).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"auto: {cmd!r} is denied by {_ED}, got {d.action} {d.reason!r}",
+                  d.action == "deny" and d.reason.startswith(f"denied by rule {_ED!r}"))
+
+
+@test
+def test_more_method_calls_in_a_commands_arguments_are_asked(ctx: Ctx):
+    for cmd in _MORE_ARG_CALLS:
+        _asked(ctx, cmd, _R(_WO))
+    for cmd in _MORE_NO_ARG_CALLS:
+        _allowed(ctx, cmd, _R(_WO))
+    _asked(ctx, "Get-ChildItem | Select-Object Name >$x.M()", _R(_GCI, "Select-Object"))
+
+
+@test
+def test_more_lines_that_run_no_such_command_are_decided_as_on_the_tag(ctx: Ctx):
+    for cmd in _MORE_NOT_RUN:
+        for rule in (_RI, _RD):
+            for mode, want in (("auto", "allow"), ("default", "ask")):
+                d = _engine(mode, deny=(rule,)).decide("PowerShell", {"command": cmd}, None)
+                ctx.check(f"{mode}: {cmd!r} under deny {rule} -> {want} as on the tag, got {d.action} {d.reason!r}",
+                          d.action == want)
 
 
 if __name__ == "__main__":
