@@ -59,17 +59,58 @@ def _pack_without_bash(path):
 
 
 def _bash(rule) -> bool:
-    return isinstance(rule, str) and rule.strip().startswith("Bash")
+    """3.6.0.46 (round 2): a rule of any tool of the bash grant (isolation/capabilities: Bash, BashOutput, PowerShell,
+    TaskStop), not only one spelled Bash."""
+    if not isinstance(rule, str):
+        return False
+    from halo_harness.isolation.capabilities import TABLE
+    tool = rule.strip().split("(", 1)[0].strip()
+    return tool.startswith("Bash") or tool in TABLE["bash"]
+
+
+def _found_inside(path, root) -> bool:
+    """3.6.0.46 (round 2): `path` as it was found (a link in it not followed) is under `root` (as written or as it
+    resolves): a project's file that links to one of his own skills is the project's. `judge` also keeps the
+    resolved check (`_inside`), so nothing is read as his own that was not before."""
+    try:
+        p = os.path.normcase(os.path.abspath(str(path)))
+        for r in {os.path.abspath(str(root)), os.path.realpath(str(root))}:
+            r = os.path.normcase(r)
+            if os.path.commonpath([p, r]) == r:
+                return True
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def _holders(skill_path) -> list:
+    """3.6.0.46 (round 2): each folder that holds a `.claude` the item was found under (`<folder>/.claude/skills/...`
+    or `.../commands/...`): a skill of a parent folder above the session's is judged by that folder's trust too."""
+    parts = Path(os.path.abspath(str(skill_path))).parts
+    return [Path(*parts[:i]) for i in range(1, len(parts) - 1)
+            if os.path.normcase(parts[i]) == ".claude" and os.path.normcase(parts[i + 1]) in ("skills", "commands")]
 
 
 def judge(skill_path, cwd, allowed_tools=None, *, kind: str = "skill", name: str = "") -> "tuple[str, list]":
     """(the one line, the allowed-tools kept). A project or plugin skill or command in a folder that is not trusted
     keeps none. 3.6.0.46 (trust:F3): one of a running pack that is not granted bash loses its Bash rules only, and
-    only one that asks for Bash (`allowed_tools` None: not known, read as asking) gets the line and the card."""
+    only one that asks for Bash (`allowed_tools` None: not known, read as asking) gets the line and the card.
+    3.6.0.46 (round 2): the folder's trust is read first (a pack's grants never keep a rule an untrusted folder
+    drops), and the folder that holds the item's `.claude` must be trusted as well as the session's."""
     allowed = list(allowed_tools or ())
-    if skill_path is None or any(_inside(skill_path, r) for r in _user_roots()):
+    if skill_path is None or any(_found_inside(skill_path, r) and _inside(skill_path, r) for r in _user_roots()):
         return "", allowed
     name = name or Path(skill_path).parent.name
+    trusted = False
+    try:
+        from halo_harness.config.claude_json import is_trusted, load_claude_json
+        cj = load_claude_json()
+        trusted = is_trusted(Path(cwd), cj) and all(is_trusted(h, cj) for h in _holders(skill_path))
+    except Exception:
+        pass
+    if not trusted:
+        return (f"{kind} {name} comes from this folder's files (not trusted): its allowed-tools are not granted and "
+                "its pre-run commands are asked like any Bash call"), []
     try:
         pack = _pack_without_bash(skill_path)
     except Exception:
@@ -77,14 +118,7 @@ def judge(skill_path, cwd, allowed_tools=None, *, kind: str = "skill", name: str
     if pack is not None and (allowed_tools is None or any(_bash(t) for t in allowed)):  # else: the folder decides
         return (f"{kind} {name} comes from pack {pack.id}, which is not granted bash: its Bash allowed-tools are not "
                 "granted and its pre-run commands are asked like any Bash call"), [t for t in allowed if not _bash(t)]
-    try:
-        from halo_harness.config.claude_json import is_trusted, load_claude_json
-        if is_trusted(Path(cwd), load_claude_json()):
-            return "", allowed
-    except Exception:
-        pass
-    return (f"{kind} {name} comes from this folder's files (not trusted): its allowed-tools are not granted and "
-            "its pre-run commands are asked like any Bash call"), []
+    return "", allowed
 
 
 def untrusted(skill_path, cwd, *, kind: str = "skill", name: str = "", allowed_tools=None) -> str:

@@ -72,7 +72,10 @@ def fill_shell(command: str, values: dict) -> str:
         hit = next((p for p in values if command.startswith(p, i)), None)
         if hit:
             bare, path = values[hit]
-            out.append(_inside(path, quote) if quote else bare)
+            if path is None:  # 3.6.0.46 (round 2): `bare` is a variable of the shell's environment, never a value
+                out.append({"": f'"{bare}"', '"': bare, "'": f"'\"{bare}\"'"}[quote])
+            else:
+                out.append(_inside(path, quote) if quote else bare)
             i += len(hit)
             continue
         ch = command[i]
@@ -114,7 +117,14 @@ def expand_hook(entry: dict, root=None) -> dict:
         else:
             values = {PLACEHOLDER: (shell_python(), shell_path(python_path()))}
             if root:
-                values[ROOT] = (shlex.quote(shell_path(root)), shell_path(root))
+                # 3.6.0.46 (round 2): a root holding a character the shell reads (a folder named `$(touch x)`) is not
+                # put into the text: the hook's shell reads it from CLAUDE_PLUGIN_ROOT, which every plugin hook gets
+                # (hooks.py), with forward slashes on Windows (Git Bash's cygpath -m, as shell_path gives); `%%` (strip
+                # nothing) on POSIX; either form keeps the later plain ${CLAUDE_PLUGIN_ROOT} fill
+                # (hooks._substitute_plugin_root) off it
+                plain = all(ch.isalnum() or ch in " _./:@%+=,~-" for ch in shell_path(root))
+                ref = '$(cygpath -m "$CLAUDE_PLUGIN_ROOT")' if os.name == "nt" else "${CLAUDE_PLUGIN_ROOT%%}"
+                values[ROOT] = (shlex.quote(shell_path(root)), shell_path(root)) if plain else (ref, None)
             out["command"] = fill_shell(cmd, values)
     if isinstance(out.get("args"), list):
         out["args"] = [a.replace(PLACEHOLDER, python_path()) if isinstance(a, str) else a for a in out["args"]]

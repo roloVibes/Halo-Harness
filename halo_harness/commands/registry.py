@@ -339,6 +339,25 @@ def _fill_command(command: str, extra_vars: Optional[dict]) -> str:
     return fill_shell(command, values) if values else command
 
 
+class _UnfilledValue(Exception):
+    """3.6.0.46 (round 2): a span's `${CLAUDE_...}` value holds a character the shell reads (a folder named
+    `$(touch x)`): it is not filled in, so what runs can never differ from the span the card showed."""
+
+
+_PLAIN_PUNCT = frozenset(" _./:@%+=,~-")
+
+
+def _fill_span(command: str, extra_vars: Optional[dict], shell: bool) -> str:
+    for name, value in (extra_vars or {}).items():
+        if value is None or value == "" or f"${{{name}}}" not in command:
+            continue
+        from halo_harness.packs.interpreter import shell_path
+        if not all(ch.isalnum() or ch in _PLAIN_PUNCT for ch in shell_path(str(value))):
+            raise _UnfilledValue(f"the value of ${{{name}}} holds a character other than letters, digits, spaces and "
+                                 "_ . / : @ % + = , ~ -, so it is not filled into a command")
+    return _fill_command(command, extra_vars) if shell else substitute_claude_vars(command, extra_vars)
+
+
 def _preexec_command_permitted(command: str, allow_rules: list) -> bool:
     """Strict: ONLY an explicit Bash allow rule counts -- unlike the
     permission engine's own `bash_allow_matches` (used for an interactive
@@ -410,7 +429,10 @@ def run_preexec_commands(body: str, *, allowed_tools: Optional[list] = None, cwd
     out_parts = []
     pos = 0
     for m in _BACKTICK_CMD_RE.finditer(body):
-        command = fill(m.group(1)) if fill is not None else m.group(1)
+        try:
+            command = fill(m.group(1)) if fill is not None else m.group(1)
+        except _UnfilledValue as e:  # 3.6.0.46 (round 2): the span as the card showed it, not run
+            return ExpansionResult(text="", error=f"pre-execution command not permitted: {m.group(1)!r} ({e})")
         out_parts.append(prose(body[pos:m.start()]) if prose is not None else body[pos:m.start()])
 
         if permission_engine is not None:
@@ -465,8 +487,7 @@ def expand_command_body(body: str, args_text: str, *, allowed_tools: Optional[li
     shell = permission_engine is not None or os.name != "nt"
     return run_preexec_commands(substituted, allowed_tools=allowed_tools, cwd=cwd,
                                  permission_engine=permission_engine, env=env, decide=decide,
-                                 fill=lambda c: (_fill_command(c, claude_vars) if shell
-                                                 else substitute_claude_vars(c, claude_vars)),
+                                 fill=lambda c: _fill_span(c, claude_vars, shell),
                                  prose=lambda t: substitute_claude_vars(t, claude_vars))
 
 
