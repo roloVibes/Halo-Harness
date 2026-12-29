@@ -16,6 +16,9 @@
 M1 A relative word that climbs and goes on with `c/`, `cygdrive/c/` or `proc/` is ALSO held as that drive path.
 M2 A web address whose authority holds a backslash matches no `domain:` rule.
 R1 `about:blank#x` and `about:blank?x` are about:blank.
+W1 (round three) A Bash write target is read as a reader's word: one that still holds a `$` or a backquote after
+   Halo's own expansions meets the first Edit path rule; a glob target is expanded, or held by its literal folder
+   (bash's leading-dot rule kept: `build/*` is not `build/.env`), for the deny rules and run_consent's ask rules.
 
 The readings are pure (fed `windows=True` on every system); the engine halves of the Git Bash items run where Git
 Bash is the Bash tool. No browser, no Git Bash process and no network is used.
@@ -428,6 +431,121 @@ def test_about_blank_with_a_fragment_or_query_is_about_blank(ctx: Ctx):
         d = _decide("default", work, "", tool="Browser", ti={"action": "open", "url": url})
         ctx.check(f"default: open {url} is asked as a web read, got {d.reason}", "web_read" in d.reason)
     ctx.check("about:blankx is not about:blank", P.browser_address_kind("about:blankx") == ("other", None))
+
+
+# ---- round three, A-write -----------------------------------------------------------------------------------------
+
+def _write_lab() -> dict:
+    lab = _lab()
+    work = lab["work"]
+    (work / "in.txt").write_text("in\n", encoding="utf-8")
+    (work / "a.txt").write_text("a\n", encoding="utf-8")
+    (lab["root"] / "denied" / "old9").write_text("old\n", encoding="utf-8")
+    return lab
+
+
+_EVERYDAY_WRITES = ("echo x > out.txt", 'echo x > "$HOME/notes.txt"', 'echo x > "$HOME"/notes.txt', "cp a.txt b.txt",
+                    "rm -rf build/*", "rm *.tmp", "mv dist/*.js out/", "echo x > /dev/null", "echo x 2>/dev/null",
+                    "echo x >&2", "ls 2>&1", "echo x > ~/notes.txt", "echo x > $PWD/out.txt", "tee out.txt < in.txt",
+                    "cd sub && echo x > out.txt", "cd sub && rm *.tmp", "cd .. && cp a/x.txt a/sub/",
+                    "echo x > /tmp/out.$$", "echo x > run.$$.log", "echo $? > status.txt")
+
+
+@test
+def test_a_write_target_halo_cannot_place_meets_the_first_edit_rule(ctx: Ctx):
+    lab = _write_lab()
+    work, w = lab["work"], lab["win"]
+    edit = _abs_rule("Edit", lab["root"] / "denied")
+    deny = [_rule(edit, work)]
+    for cmd in ("echo x > $DENIED/w", 'echo x > "$D/w"', "tee $D/w < in.txt", "cp x.txt $D/w",
+                "echo x > `echo $D`/w", "cp x.txt ${D}/w", "cd sub && echo x > $D/w", "(echo x > $D/w)",
+                "echo x > $D/w.$$", "echo x > $$$D/w"):
+        for mode in WRITE_MODES:
+            d = _decide(mode, work, cmd, deny=deny)
+            ctx.check(f"{mode}: {cmd!r} meets the Edit rule, got {d.action}", d.action == "deny" and edit in d.reason)
+    for cmd in (f"cp x.txt {w}/den*/w9", f"echo x > {w}/den[!x]ed/w8", f"echo x > {w}/den?ed/w7",
+                f"echo x > {w}/den*/old9", f"cp x.txt {w}/den*/", f"echo x > {w}/den[^x]ed/w6",
+                f"echo x > {w}/den[[:alpha:]]ed/w5", f"tee {w}/*/old9 < in.txt", f"rm {w}/denied/o*",
+                "cd ../.. && echo x > den*/old9", "cd ../.. && cp x.txt den?ed/w4"):
+        for mode in WRITE_MODES:
+            d = _decide(mode, work, cmd, deny=deny)
+            ctx.check(f"{mode}: {cmd.replace(w, '<lab>')!r} meets the Edit rule, got {d.action}",
+                      d.action == "deny" and edit in d.reason)
+    # a `$( )` in a target is a word Halo cannot place either (an ordinary line that is now refused under a rule)
+    (work / ".env").write_text("K=1\n", encoding="utf-8")
+    for mode in WRITE_MODES:
+        d = _decide(mode, work, "echo x >> logs/$(date +%F).log", deny=[_rule("Edit(.env)", work)])
+        ctx.check(f"{mode}: a $( ) target meets Edit(.env), got {d.action}", d.action == "deny")
+        d = _decide(mode, work, "cp x.txt .e*", deny=[_rule("Edit(.env)", work)])
+        ctx.check(f"{mode}: cp x.txt .e* (bash opens .env) meets Edit(.env), got {d.action}", d.action == "deny")
+    # bash's own leading-dot rule, for the write side's folder reading: `*` and `?` do not start a dot name
+    from halo_harness.permissions_paths import rule_reaches_folder as reach
+    for value, folder, rest, want in ((".env", "/p/build", "*", False), (".env", "/p", "?env", False),
+                                      (".env", "/p", ".e*", True), (".env", "/p", "[.]env", True),
+                                      (".env", "/p", "[[:punct:]]env", True), (".env", "/p", "*.env", False),
+                                      ("//lab/.ssh/**", "/lab", "*/k", False), ("//lab/.ssh/**", "/lab", ".s*/k", True),
+                                      ("//lab/denied/**", "/lab", "den*/w9", True)):
+        got = reach(value, "/p", folder, rest=rest, windows=False, dots=False)
+        ctx.check(f"dots=False: {value} under {folder} through {rest}: {want}, got {got}", got is want)
+    ctx.check("the read side keeps its reading: * may be .env",
+              reach(".env", "/p", "/p/build", rest="*", windows=False) is True)
+    # the ask rules, as crew/run_consent.lift reads them
+    eng = P.PermissionEngine(mode="default", cwd=work, ask_rules=[_rule(edit, work)])
+    for cmd in ("echo x > $D/w", f"cp x.txt {w}/den*/w9", f"echo x > {w}/den*/old9"):
+        ctx.check(f"ask: {cmd.replace(w, '<lab>')!r} meets the Edit ask rule",
+                  eng._bash_write_deny_hit(cmd, action="ask") is not None)  # noqa: SLF001
+    for cmd in ("echo x > out.txt", f"cp x.txt {w}/work/*/", f"echo x > {w}/nothing*/w"):
+        ctx.check(f"ask: {cmd.replace(w, '<lab>')!r} meets no Edit ask rule",
+                  eng._bash_write_deny_hit(cmd, action="ask") is None)  # noqa: SLF001
+
+
+@test
+def test_everyday_writes_are_decided_as_before(ctx: Ctx):
+    lab = _write_lab()
+    work = lab["work"]
+    with _home(lab["home"]):
+        # a. no Edit path rule: the write side does not read the line at all
+        for rules in ([], [_rule("Read(~/.ssh/**)", work)], [_rule("Bash(rm:*)", work)]):
+            eng = P.PermissionEngine(mode="default", cwd=work, deny_rules=list(rules), ask_rules=list(rules))
+            for cmd in _EVERYDAY_WRITES + ("echo x > $D/w", "echo x >> logs/$(date +%F).log", "cp x.txt */w"):
+                ctx.check(f"no Edit rule {[r.raw for r in rules]}: {cmd!r} is no write hit",
+                          eng._bash_write_deny_hit(cmd) is None  # noqa: SLF001
+                          and eng._bash_write_deny_hit(cmd, action="ask") is None)  # noqa: SLF001
+        # b. under Edit(.env) in the project, in every state of the folders the globs name
+        (work / ".env").write_text("K=1\n", encoding="utf-8")
+        env = [_rule("Edit(.env)", work)]
+        for state in ("missing", "empty", "full"):
+            for name in ("build", "dist", "out"):
+                d = work / name
+                if state != "missing":
+                    d.mkdir(exist_ok=True)
+                    (d / ".env").write_text("K=1\n", encoding="utf-8")
+                if state == "full":
+                    (d / "a.js").write_text("x\n", encoding="utf-8")
+                    (d / "b.o").write_text("x\n", encoding="utf-8")
+            if state == "full":
+                (work / "c.tmp").write_text("x\n", encoding="utf-8")
+                (work / "sub" / "d.tmp").write_text("x\n", encoding="utf-8")
+            for cmd in _EVERYDAY_WRITES:
+                for mode in WRITE_MODES + ("plan", "dontAsk"):
+                    got = _decide(mode, work, cmd, deny=env).action
+                    plain = _decide(mode, work, cmd).action
+                    ctx.check(f"{state}: {mode}: {cmd!r} under Edit(.env) is decided as without it ({plain}), got {got}",
+                              got == plain)
+        # c. the null device and a descriptor are never a write hit
+        eng = P.PermissionEngine(mode="default", cwd=work, deny_rules=env + [_rule(_abs_rule("Edit", lab["root"] / "denied"), work)])
+        for cmd in ("echo x > /dev/null", "echo x 2>/dev/null", "echo x >&2", "ls 2>&1", "ls >/dev/null 2>&1"):
+            ctx.check(f"{cmd!r} is no write hit", eng._bash_write_deny_hit(cmd) is None)  # noqa: SLF001
+        # d. a cd Halo follows: the target is read from there, as before
+        deny = [_rule(_abs_rule("Edit", lab["root"] / "denied"), work)]
+        for cmd, want in ((f"cd {lab['win']}/denied && echo x > w", "deny"), ("cd ../.. && echo x > denied/w", "deny"),
+                          ("cd sub && echo x > out.txt", None),
+                          ("cd sub && rm *.tmp", None), ("cd ../.. && echo x > work/a/out.txt", None)):
+            for mode in WRITE_MODES:
+                got = _decide(mode, work, cmd, deny=deny).action
+                plain = _decide(mode, work, cmd).action
+                ctx.check(f"{mode}: {cmd.replace(lab['win'], '<lab>')!r}: {want or plain}, got {got}",
+                          got == (want or plain))
 
 
 if __name__ == "__main__":

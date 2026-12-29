@@ -2260,9 +2260,17 @@ class PermissionEngine:
             guess = cwd is not self._NO_CWD_GUESS
             cwd = cwd if guess else None
             for m in self._REDIRECT_OUT_RE.findall(seg) + _bash_io.write_targets(_deny_tokens(seg)):
-                raw = _ps.expand_pwd_token(_ps.expand_home_token(m.strip("'\"").strip()), cwd)
+                m = m.strip("'\"").strip()  # r3: and the quotes inside a word (`"$HOME"/x`), as bash removes them
+                m = m.replace('"', "") if ("$" in m or "`" in m) else m
+                m = re.sub(r"\$[$?!#]", "0", m)  # r3: `$$`, `$?`, `$!`, `$#` expand to digits only (`/tmp/out.$$`)
+                raw = _ps.expand_pwd_token(_ps.expand_home_token(m), cwd)
                 for tok in _words.brace_expand(_ps.expand_home_token(raw)):
-                    if any(ch in tok for ch in "<>{}$`"):
+                    if any(ch in tok for ch in "$`"):  # 3.6.0.46 r3: a target Halo cannot place, as a reader's word
+                        hit = self._first_path_rule(rules, "Edit")
+                        if hit is not None:
+                            return hit
+                        continue
+                    if any(ch in tok for ch in "<>{}"):
                         continue
                     for tok in self._bash_drive_readings(tok, cwd):
                         rooted = Path(tok).is_absolute() or tok.startswith(("/", "\\"))
@@ -2271,10 +2279,18 @@ class PermissionEngine:
                             if hit is not None:  # 3.6.0.46 perms:P4 (r2): after a `cd` the engine cannot follow
                                 return hit
                             continue
-                        target = Path(tok) if (Path(tok).is_absolute() or rooted) else (cwd / tok)
-                        hit = self._path_rule_hit(rules, "Edit", {"file_path": str(target)}, None, action=action)
-                        if hit is not None:
-                            return hit
+                        targets, unsure = [tok], None
+                        if any(ch in tok for ch in "*?[") or _ps.glob_unread_by_python(tok):
+                            targets, unsure = self._bash_glob(tok if rooted else str(cwd / tok))  # r3: as a reader's
+                        for t in targets:
+                            target = Path(t) if (Path(t).is_absolute() or rooted) else (cwd / t)
+                            hit = self._path_rule_hit(rules, "Edit", {"file_path": str(target)}, None, action=action)
+                            if hit is not None:
+                                return hit
+                        if unsure is not None:
+                            hit = self._folder_rule_hit(rules, unsure, action, tool="Edit", dots=False)
+                            if hit is not None:
+                                return hit
         return None
 
     @staticmethod
@@ -2358,14 +2374,16 @@ class PermissionEngine:
             return found, None
         return found[:200], pattern
 
-    def _folder_rule_hit(self, rules: list, pattern: str, action: str, *, walks: bool = False) -> Optional[Rule]:
+    def _folder_rule_hit(self, rules: list, pattern: str, action: str, *, walks: bool = False, tool: str = "Read",
+                         dots: bool = True) -> Optional[Rule]:
         """3.6.0.46 perms:P4 (r2): the first Read path rule that may name a file at or below the literal folder of
         the glob word `pattern` (as written or resolved) that the word's own parts can reach (any file below it,
-        for a reader that walks folders), or None."""
+        for a reader that walks folders), or None. r3: `tool="Edit"` for a write target; `dots=False` holds bash's
+        own rule that `*` and `?` do not start a dot name, as Python's glob of the found files does."""
         from halo_harness.permissions_paths import rule_reaches_folder
         folder = _ps.glob_literal_folder(pattern)
         rest = None if walks else pattern.replace("\\", "/")[len(folder):]
-        tools = _applicable_path_rule_source_tools("Read", action)
+        tools = _applicable_path_rule_source_tools(tool, action)
         forms = {folder or "/"}
         try:
             forms.add(_abs_posix(folder or "/"))
@@ -2374,7 +2392,7 @@ class PermissionEngine:
         for r in rules:
             if r.kind == "path" and r.tool in tools and not r.negated and any(
                     rule_reaches_folder(r.value, _abs_posix(r.base_dir or self.cwd), f, rest=rest,
-                                        windows=_IS_WINDOWS) for f in forms):
+                                        windows=_IS_WINDOWS, dots=dots) for f in forms):
                 return r
         return None
 

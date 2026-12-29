@@ -55,15 +55,20 @@ def plain_drive(s: str, windows: Optional[bool] = None) -> str:
 _GLOB_PART_UNREAD = re.compile(r"\[[:=.]|[?*+@!]\(")
 
 
-def _part_may_be(pattern: str, name: str) -> bool:
+def _part_may_be(pattern: str, name: str, dots: bool = True) -> bool:
     """A glob word's one part may match `name` in bash, whatever its shell options (case and a leading dot are
-    ignored; a class or an extended pattern may match anything)."""
+    ignored; a class or an extended pattern may match anything). r3: `dots=False` keeps bash's own leading-dot
+    rule: a part that starts with `*` or `?` does not name a dot file (`build/*` is not `build/.env`)."""
     from fnmatch import fnmatchcase
-    return bool(_GLOB_PART_UNREAD.search(pattern)) or fnmatchcase(name.lower(), pattern.replace("[^", "[!").lower())
+    if _GLOB_PART_UNREAD.search(pattern):
+        return True
+    if not dots and name.startswith(".") and pattern[:1] in ("*", "?"):
+        return False
+    return fnmatchcase(name.lower(), pattern.replace("[^", "[!").lower())
 
 
 def rule_reaches_folder(value: str, base_posix: str, folder: str, *, rest: Optional[str] = None,
-                        windows: Optional[bool] = None) -> bool:
+                        windows: Optional[bool] = None, dots: bool = True) -> bool:
     """3.6.0.46 perms:P4 (r2): True when a deny or ask path rule's value may name a file at or below `folder` (an
     absolute posix path), the literal folder of a glob word: the rule's literal part (before its first glob
     character) lies at or below the folder, or the folder lies inside what the rule's pattern covers. A relative
@@ -91,7 +96,7 @@ def rule_reaches_folder(value: str, base_posix: str, folder: str, *, rest: Optio
     named = bool(first) and not any(c in first for c in "*?[{")  # a relative rule's literal first part
 
     def has_first(more: list) -> bool:  # below a relative rule's base, a part of the path must be `first`
-        return not named or any(_part_may_be(p, first) for p in more)
+        return not named or any(_part_may_be(p, first, dots) for p in more)
 
     if (root.rstrip("/") + "/").startswith(f):  # the rule's literal part is at or below the folder
         if parts is None:
@@ -102,7 +107,7 @@ def rule_reaches_folder(value: str, base_posix: str, folder: str, *, rest: Optio
                 return has_first(parts[i:])  # the word goes on below the rule's literal part
             if i == len(below) - 1 and cut >= 0:
                 return True  # that part ends mid-name (`~/.ss*`)
-            if not _part_may_be(p, below[i]):
+            if not _part_may_be(p, below[i], dots):
                 return False
         return True  # the word ends at or above the rule's folder
     inside = f.startswith(root) if cut >= 0 else f.startswith(root.rstrip("/") + "/")
