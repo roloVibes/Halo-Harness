@@ -485,8 +485,8 @@ def split_bash_segments(command: str, *, opener_scan: bool = False) -> list:
     or immediately before `>` (`&>file`, `&>>file`) -- in which case it
     stays literal text in the current segment.
 
-    `opener_scan=True` (deny/ask/mode-table callers only; allow-rule
-    matching keeps the default): the rest of a heredoc's OPENER line is
+    `opener_scan=True` (deny/ask/mode-table callers; allow-rule matching
+    too since 3.6.0.46 round three): the rest of a heredoc's OPENER line is
     still scanned for separators -- bash runs `rm x` in
     `cat <<EOF; rm x` before it reads the body -- and the body itself is
     appended, as opaque text, to the segment in progress when the line ends.
@@ -506,11 +506,14 @@ _GROUP_KEEP_WORDS = frozenset({"if", "then", "elif", "else", "do", "while", "unt
 _FUNC_NAME_RE = re.compile(r"^[A-Za-z_][\w.:-]*$")
 
 
-def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True) -> "tuple[list, bool, bool]":
+def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
+                heredocs: bool = False) -> "tuple[list, bool, bool]":
     """split_bash_segments' scanner: (segments, unclosed, saw_ansi).
     `groups=False` (deny/ask candidates only) also cuts inside every
     `( )`/`{ }`/`$( )`. `unclosed`: a quote, backquote, group or `${` is
-    still open at the end. `saw_ansi`: an unquoted `$'..'` was read."""
+    still open at the end. `saw_ansi`: an unquoted `$'..'` was read.
+    `heredocs=True` (round three, allow rules only): a here-document in a `$( )` of a double-quoted word is read as
+    bash reads it (perm_scan.close_paren)."""
     segments, buf = [], []
     i, n = 0, len(command)
     stack: list = []  # open groups, innermost last: [kind, outer word, outer word_cmd]
@@ -584,7 +587,7 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True)
         if c == "'":
             in_single = True; _w(c); i += 1; continue
         if c == '"':  # 3.6.0.46 perms:P1: `${..}`, `$(..)` and backticks inside are quoting contexts of their own
-            k = _scan.dquote_end(command, i)
+            k = _scan.dquote_end(command, i, heredocs=heredocs)
             in_double = k == -1
             k = n if k == -1 else k
             _w(command[i:k]); i = k; continue
@@ -1249,25 +1252,64 @@ def bash_allow_matches(command: str, allow_rules: list, *, git_read_only: bool =
     pass, so this can never be "no rule matched" == None/falsy-by-Rule;
     only a real per-segment FAILURE is falsy. `git_read_only=False`
     (3.6.0.46 perms:P5: the repository's config runs a program): a git
-    segment needs a rule."""
-    segments, unclosed, _ansi = _split_bash(command)
+    segment needs a rule.
+
+    3.6.0.46 round three (A-allow): EVERY command of the line -- each segment of the opener-scan split (a command
+    after a here-document's opener on its line, and the lines after its body, are segments of their own), and each
+    command inside a segment's `$( )`, backquotes, `<( )`, `>( )`, `( )` and `{ ; }`, to any depth -- passes as a
+    segment passes. Inside a substitution a `cat` (or nothing) that reads a here-document, with no other word or
+    redirect on its line, is text; an unquoted body's own substitutions still count."""
+    return _allow_covers(command, allow_rules, git_read_only, 0)
+
+
+_ALLOW_DEPTH = 16  # round three: commands nested deeper than this are never covered by an allow rule (asked)
+
+
+def _allow_covers(text: str, allow_rules: list, git_read_only: bool, depth: int) -> bool:
+    segments, unclosed, _ansi = _split_bash(text, opener_scan=True, heredocs=True)
     if not segments:
         return False
-    for seg in segments + (_loose_bash_pieces(command) if unclosed else []):  # 3.6.0.46 perms:P1
+    for seg in segments + (_loose_bash_pieces(text) if unclosed else []):  # 3.6.0.46 perms:P1
+        if depth and _heredoc_text_only(seg):
+            continue
         normalized = strip_wrappers_and_env(seg)
         if (is_read_only_bash_segment(normalized) or is_read_only_bash_segment(seg)) and \
                 (git_read_only or not _is_git_segment(seg)):
             continue
+        first_line = normalized.split("\n", 1)[0].rstrip()  # round three: `sh` + the here-document body after it
         matched = False
         for rule in allow_rules:
             if rule.kind not in ("exact", "prefix", "glob"):
                 continue
-            if _pattern_matches_text(rule.kind, rule.value, normalized):
+            if _pattern_matches_text(rule.kind, rule.value, normalized) or \
+                    (rule.kind != "glob" and "\n" in normalized and first_line == rule.value):
                 matched = True
                 break
         if not matched:
             return False
+    for seg in segments:  # round three: the commands inside it
+        subs, groups = _scan.span_bodies(seg, nested=False, commands_only=True)
+        for body in subs + groups:
+            if depth >= _ALLOW_DEPTH or not _allow_covers(body, allow_rules, git_read_only, depth + 1):
+                return False
     return True
+
+
+def _heredoc_text_only(seg: str) -> bool:
+    """round three (A-allow): `cat <<EOF` (or `<<EOF` alone) and its body, nothing else on the opener's line."""
+    head = seg.split("\n", 1)[0]
+    rest, i, found = [], 0, False
+    while i < len(head):
+        if head.startswith("<<", i) and not head.startswith("<<<", i):
+            opener = _scan.heredoc_opener(head, i)
+            if opener is None:
+                return False
+            found, i = True, opener[0]
+            rest.append(" ")
+            continue
+        rest.append(head[i])
+        i += 1
+    return found and "\n" in seg and "".join(rest).split() in ([], ["cat"])
 
 
 def bash_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"]:
@@ -1294,12 +1336,12 @@ def bash_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"]:
         for b in _basename_forms(seg):
             candidates.append(_collapse_ws(b))
         candidates.extend(_extra_deny_candidates(seg))
-        subs, groups = _scan.span_bodies(seg)
+        subs, groups = _scan.span_bodies(seg, case_rests=True)  # round three (M3): a case pattern's `)`
         bodies.extend(subs + groups)
     # 3.6.0.46 round two: the whole line's spans too -- 3.6.0.45 read a `{ ..; }` anywhere in a line as a group
     # (`echo { rm x; }`), so its body was a candidate; it still is (only adds, never looser than 3.6.0.45)
-    subs, groups = _scan.span_bodies(command)
-    bodies.extend(b for b in subs + groups if b not in bodies)
+    subs, groups = _scan.span_bodies(command, case_rests=True)
+    bodies.extend(b for b in subs + groups + _array_heredoc_bodies(command) if b not in bodies)
     for body in bodies:
         candidates.append(_collapse_ws(body))
         stripped = strip_wrappers_and_env_for_deny(body)
@@ -1323,6 +1365,24 @@ def bash_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"]:
             if _pattern_matches_text(rule.kind, rule.value, cand):
                 return rule
     return None
+
+
+def _array_heredoc_bodies(command: str) -> list:
+    """3.6.0.46 round three (X4): a here-document opener inside an array's `(` (`x=(cat <<EOF`): bash refuses the
+    array line and runs the lines after it, so the body is read as commands too (deny and ask candidates only).
+    The parens are counted on the raw text, quotes ignored: this only adds candidates."""
+    out, opens = [], []
+    for i, c in enumerate(command):
+        if c == "(":
+            opens.append(i)
+        elif c == ")" and opens:
+            opens.pop()
+        elif c == "<" and command.startswith("<<", i) and any(command[k - 1:k] == "=" for k in opens):
+            opener = _scan.heredoc_opener(command, i)
+            nl = command.find("\n", opener[0]) if opener is not None else -1
+            if nl != -1:
+                out.append(command[nl + 1:_scan.heredoc_body_end(command, nl + 1, opener[1], opener[2])])
+    return [b for b in out if b.strip()]
 
 
 def _extra_deny_candidates(seg: str, _depth: int = 0) -> list:

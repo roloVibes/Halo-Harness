@@ -9,6 +9,8 @@ perm_words.py). Nothing here judges a command.
 """
 from __future__ import annotations
 
+import re
+
 _COMMENT_AFTER = " \t\n;&|()"
 
 
@@ -95,7 +97,7 @@ def _skip_backtick(cmd: str, i: int) -> int:
     return k if k != -1 else len(cmd)
 
 
-def dquote_end(cmd: str, i: int, _d: int = 0) -> int:
+def dquote_end(cmd: str, i: int, _d: int = 0, *, heredocs: bool = False) -> int:
     """3.6.0.46 (perms:P1): the index after the `"` that closes the one at `cmd[i]`, read as bash reads it: a
     backslash escapes the next character, and `$(..)`, `${..}` and a backtick inside open a quoting context of
     their own (`"${x:-'"'}"` and `"$(echo '"')"` are ONE double-quoted word each); -1 when it never closes."""
@@ -111,7 +113,7 @@ def dquote_end(cmd: str, i: int, _d: int = 0) -> int:
             j += 2
             continue
         if c == "`" or cmd.startswith("${", j) or cmd.startswith("$(", j):
-            j = expansion_end(cmd, j, _d + 1)
+            j = expansion_end(cmd, j, _d + 1, heredocs=heredocs)
             if j == -1:
                 return -1
             continue
@@ -119,7 +121,7 @@ def dquote_end(cmd: str, i: int, _d: int = 0) -> int:
     return -1
 
 
-def expansion_end(cmd: str, i: int, _d: int = 0) -> int:
+def expansion_end(cmd: str, i: int, _d: int = 0, *, heredocs: bool = False) -> int:
     """3.6.0.46 (perms:P1): the index after a backtick span, `$(..)` or `${..}` that starts at `cmd[i]`; -1 when it
     never closes. Inside `${..}` (bash's parse_matched_pair) quotes of every kind, `$'..'`, `$(..)`, `${..}` and
     backticks nest, a backslash escapes, `$$` is the pid, and the first other `}` ends it (round two: bash opens
@@ -130,7 +132,7 @@ def expansion_end(cmd: str, i: int, _d: int = 0) -> int:
     if cmd[i] == "`":
         return backtick_end(cmd, i)
     if cmd.startswith("$(", i):
-        k = close_paren(cmd, i + 2, _d + 1)
+        k = close_paren(cmd, i + 2, _d + 1, heredocs=heredocs)
         return k + 1 if k < n else -1
     j = i + 2
     while j < n:
@@ -149,9 +151,9 @@ def expansion_end(cmd: str, i: int, _d: int = 0) -> int:
             k = cmd.find("'", j + 1)
             k = -1 if k == -1 else k + 1
         elif c == '"':
-            k = dquote_end(cmd, j, _d + 1)
+            k = dquote_end(cmd, j, _d + 1, heredocs=heredocs)
         elif c == "`" or cmd.startswith("${", j) or cmd.startswith("$(", j):
-            k = expansion_end(cmd, j, _d + 1)
+            k = expansion_end(cmd, j, _d + 1, heredocs=heredocs)
         else:
             j += 1
             continue
@@ -172,11 +174,16 @@ def _ansi_close(cmd: str, j: int) -> int:
     return j + 1 if j < n else -1
 
 
-def close_paren(cmd: str, j: int, _d: int = 0) -> int:
+def close_paren(cmd: str, j: int, _d: int = 0, *, heredocs: bool = False) -> int:
     """Index of the `)` closing a `(`/`$(` whose body starts at `j` (a fresh
-    quoting context), or len(cmd) when it is never closed (or nested past _MAX_NEST levels)."""
+    quoting context), or len(cmd) when it is never closed (or nested past _MAX_NEST levels).
+    `heredocs=True` (3.6.0.46 round three, the allow side only): a here-document's body, from the line after its
+    opener to its end word's line, is text, as bash reads it inside `$( )`. Bash 5.2 also ends such a body at a line
+    that starts with its end word and has a `)` after it (`EOF)`, `EOF )`, `EOFx)`) and reads on there: a body with
+    such a line makes the span read as never closed."""
     depth, i, n = 1, j, len(cmd)
     in_s = False
+    hd_line, hd_end = -2, 0
     if _d > _MAX_NEST:
         return n
     while i < n:
@@ -196,7 +203,8 @@ def close_paren(cmd: str, j: int, _d: int = 0) -> int:
             i = n if k == -1 else k
             continue
         if c == '"' or cmd.startswith("${", i):  # 3.6.0.46 perms:P1: a quoting context of its own
-            k = dquote_end(cmd, i, _d + 1) if c == '"' else expansion_end(cmd, i, _d + 1)
+            k = (dquote_end(cmd, i, _d + 1, heredocs=heredocs) if c == '"'
+                 else expansion_end(cmd, i, _d + 1, heredocs=heredocs))
             i = n if k == -1 else k
             continue
         if c == "'":
@@ -207,6 +215,22 @@ def close_paren(cmd: str, j: int, _d: int = 0) -> int:
         elif _comment_starts(cmd, i):
             nl = cmd.find("\n", i)
             i = nl if nl != -1 else n
+            continue
+        elif heredocs and cmd.startswith("<<<", i):
+            i += 3
+            continue
+        elif heredocs and cmd.startswith("<<", i) and heredoc_opener(cmd, i) is not None:
+            end_word, delim, strip_tabs = heredoc_opener(cmd, i)
+            nl = cmd.find("\n", end_word)
+            start = hd_end if nl == hd_line else (nl + 1 if nl != -1 else n)
+            hd_line, hd_end = nl, heredoc_body_end(cmd, start, delim, strip_tabs)
+            lines = [ln.lstrip("\t") if strip_tabs else ln for ln in cmd[start:hd_end].split("\n")]
+            if any(ln.startswith(delim) and ")" in ln[len(delim):] for ln in lines):
+                return n  # bash 5.2 also ends the body there (`EOF)`, `EOFx)`) and reads on: never closed, for us
+            i = end_word
+            continue
+        elif heredocs and c == "\n" and i == hd_line:  # the body: text up to its end word's line (or the end)
+            i = hd_end
             continue
         elif c == "(":
             depth += 1
@@ -266,11 +290,19 @@ def _close_brace(cmd: str, j: int) -> int:
     return -1
 
 
-def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple[list, list]":
+_CASE_WORD_RE = re.compile(r"(?<![\w$-])case(?![\w-])")
+
+
+def span_bodies(command: str, _depth: int = 0, *, nested: bool = True,
+                commands_only: bool = False, case_rests: bool = False) -> "tuple[list, list]":
     """(substitution bodies, group bodies) of `command`, nested ones
     included unless `nested=False`: `$( )` and backtick spans (also inside
     double quotes), and `( )`, `<( )`, `>( )`, `{ ...; }` groups (never
-    inside quotes). Single-quoted text and `#` comments contribute nothing."""
+    inside quotes). Single-quoted text and `#` comments contribute nothing.
+    `commands_only=True` (3.6.0.46 round three, the allow side only): a here-document's body is not read as shell
+    text (an unquoted one's substitutions still are), and `$(( ))` is arithmetic, where only its substitutions run.
+    `case_rests=True` (round three, M3; deny and ask candidates only): a `( )`/`$( )` whose body holds the word `case`
+    may have been ended by a case pattern's `)` -- the text after it is a body too (only adds)."""
     subs: list = []
     groups: list = []
     i, n = 0, len(command)
@@ -283,14 +315,19 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
     def _take(body: str, into: list) -> None:
         into.append(body)
         if nested and _depth < 6:
-            inner_subs, inner_groups = span_bodies(body, _depth + 1)
+            inner_subs, inner_groups = span_bodies(body, _depth + 1, commands_only=commands_only, case_rests=case_rests)
             subs.extend(inner_subs)
             groups.extend(inner_groups)
+
+    def _case_rest(body: str, end: int) -> None:  # round three (M3): bash goes on in the case arm after the `)`
+        if case_rests and end < n and _CASE_WORD_RE.search(body):
+            _take(command[end + 1:], subs)
 
     def _inner(inner: str) -> None:  # the inside of a `${..}`: with its single quotes as quotes, and as plain text
         if _depth < 6:
             for text in (inner, inner.replace("'", " ")) if "'" in inner else (inner,):
-                inner_subs, inner_groups = span_bodies(text, _depth + 1, nested=nested)
+                inner_subs, inner_groups = span_bodies(text, _depth + 1, nested=nested, commands_only=commands_only,
+                                                       case_rests=case_rests)
                 subs.extend(b for b in inner_subs if b not in subs)
                 groups.extend(b for b in inner_groups if b not in groups)  # round two: `{ rm x; }` in a backquote
 
@@ -307,8 +344,14 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
             i += 2
             continue
         if command.startswith("$(", i):
-            end = close_paren(command, i + 2)
-            _take(command[i + 2:end], subs)
+            end = close_paren(command, i + 2, heredocs=commands_only)
+            if commands_only and command.startswith("((", i + 1) and end < n and \
+                    close_paren(command, i + 3, heredocs=True) == end - 1:
+                # round three: `$((..))` with its two `)` together is arithmetic -- the `$( )` in it run, nothing else
+                subs.extend(span_bodies(command[i + 3:end - 1], _depth + 1, nested=nested, commands_only=True)[0])
+            else:
+                _take(command[i + 2:end], subs)
+                _case_rest(command[i + 2:end], end)
             i = glued = end + 1  # round two: a `#` right after its `)` is in the same word, never a comment
             continue
         if c == "`":
@@ -322,7 +365,7 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
             # 3.6.0.46 perms:P1: `${..}` inside double quotes is a quoting context of its own (its quotes pair
             # up, so a `"` in them closes nothing), and its single quotes are plain text when it expands: the
             # `$(..)` in `"${x:-'$(rm x)'}"` runs -- read its substitutions with the quotes as text
-            k = expansion_end(command, i)
+            k = expansion_end(command, i, heredocs=commands_only)
             _inner(command[i + 2:(k - 1 if k != -1 else n)])
             # round two: a `${` that never closes ends nothing -- read on as double-quoted text (a `$( )` there runs)
             i = i + 2 if k == -1 else k
@@ -349,8 +392,9 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
             continue
         elif c == "(" or (c in "<>" and command[i + 1:i + 2] == "("):
             start = i + (1 if c == "(" else 2)
-            end = close_paren(command, start)
+            end = close_paren(command, start, heredocs=commands_only)
             _take(command[start:end], groups)
+            _case_rest(command[start:end], end)
             word_part = c in "<>" or command[i - 1:i] in ("=", "@", "!", "?", "*", "+") and i > 0
             i = end + 1
             glued = i if word_part else glued  # round two: `a=(1)#..`, `@(x)#..`, `<(x)#..` go on in the same word
@@ -375,10 +419,14 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
                         _take(body, subs)
             i += 2  # the body is still read as shell text too (only adds)
             continue
+        elif commands_only and c == "\n" and i == hd_line:  # round three: the body is no shell text on the allow side
+            i = hd_next
+            continue
         i += 1
     if alt != -1 and _depth < 6:
         rest = "x" + command[alt:max(alt, alt_quiet)].replace("#", " ") + command[max(alt, alt_quiet):]
-        more_subs, more_groups = span_bodies(rest, _depth + 1, nested=nested)
+        more_subs, more_groups = span_bodies(rest, _depth + 1, nested=nested, commands_only=commands_only,
+                                             case_rests=case_rests)
         subs.extend(b for b in more_subs if b not in subs)
         groups.extend(b for b in more_groups if b not in groups)
     return [b for b in subs if b.strip()], [b for b in groups if b.strip()]

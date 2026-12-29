@@ -210,6 +210,236 @@ def test_a_brace_group_written_as_an_argument_is_still_a_deny_candidate(ctx: Ctx
     _denied_by_a_rule(ctx, cmds, ("Bash(touch:*)",), modes=("default", "plan", "auto"))
 
 
+# ---- round three (A-allow): an allow rule allows a line only when EVERY command of it is allowed or only reads -----
+# "Every command": each segment of the opener-scan split (a command after a here-document's opener on its line, and
+# the lines after its body, are their own segments) and each command inside `$( )`, backquotes, `<( )`, `>( )`,
+# `( )` and `{ ; }` in a segment, to any depth. Same on 3.6.0.45 for X5 and O1; the four made_looser_r5 texts were
+# asked by 3.6.0.45. Nothing is run here: the engine's decisions only (Git Bash made each marker in the round-two run).
+
+def _allow_decides(ctx, cases, modes=("default", "dontAsk")):
+    """cases: (command, allow rules, {mode: wanted action}) -- the wanted action per mode, `modes` the modes tried."""
+    for cmd, allow, want in cases:
+        for mode in modes:
+            d = _engine(mode, allow=allow).decide("Bash", {"command": cmd})
+            ctx.check(f"allow {allow}, {mode}: {cmd!r} -> {want[mode]}, got {d.action} ({d.reason})",
+                      d.action == want[mode])
+
+
+_ASKED = {"default": "ask", "dontAsk": "deny", "acceptEdits": "ask", "plan": "deny"}
+_ALLOWED = {"default": "allow", "dontAsk": "allow", "acceptEdits": "allow"}
+_X5 = ("echo <<EOF\nx\nEOF\ntouch HD2", "echo <<EOF; touch HD3\nx\nEOF")
+
+
+@test
+def test_x5_a_command_after_a_here_document_needs_its_own_allow_rule(ctx: Ctx):
+    _allow_decides(ctx, [(cmd, ("Bash(echo:*)",), _ASKED) for cmd in _X5], modes=("default", "dontAsk", "acceptEdits"))
+    _allow_decides(ctx, [(cmd, ("Bash(echo:*)", "Bash(touch:*)"), _ALLOWED) for cmd in _X5],
+                   modes=("default", "dontAsk", "acceptEdits"))
+    echo = [P.parse_rule("Bash(echo:*)", source="user", base_dir=CWD, action="allow")]
+    for cmd in _X5 + ("cat <<EOF | python3\nprint(1)\nEOF",):
+        ctx.check(f"bash_allow_matches: Bash(echo:*) does not cover {cmd!r}", not P.bash_allow_matches(cmd, echo))
+
+
+_O1 = (("npm test $(touch L61)", ("Bash(npm test:*)",)), ("echo $( { touch L62; } )", ("Bash(echo:*)",)),
+       ("echo `touch L63`", ("Bash(echo:*)",)), ("cat <(touch L64)", ("Bash(cat:*)",)),
+       ("echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(touch L65))))))))", ("Bash(echo:*)",)),
+       ("echo x > >(touch L66)", ("Bash(echo:*)",)), ("echo $( (touch L67) )", ("Bash(echo:*)",)),
+       ("echo \"$(cat <<EOF\n$(touch L68)\nEOF\n)\"", ("Bash(echo:*)",)),
+       ("echo $(( $(touch L69) + 1 ))", ("Bash(echo:*)",)))
+
+
+@test
+def test_o1_a_command_inside_a_substitution_or_group_needs_its_own_allow_rule(ctx: Ctx):
+    _allow_decides(ctx, [(cmd, allow, _ASKED) for cmd, allow in _O1], modes=("default", "dontAsk", "acceptEdits"))
+    # with the inner command's own rule: allowed (a `{ ..; }` group is a segment of its own, asked as before)
+    _allow_decides(ctx, [(cmd, allow + ("Bash(touch:*)",), _ALLOWED) for cmd, allow in (_O1[0], _O1[2], _O1[3])])
+    _allow_decides(ctx, [("echo $( { touch L62; } )", ("Bash(echo:*)", "Bash(touch:*)"), _ASKED),
+                         ("{ touch L62; }", ("Bash(touch:*)",), _ASKED)])
+
+
+_MADE_LOOSER_R5 = (
+    'echo ${x:-$(touch M2389)cat <<EOF\ncat <<\'EOF\'\n)\nEOF\n\nEOF\n!\\\n}$(cat <<E\\OF\ncat <<-EOF\n\t esac { \n\t'
+    'EOF\n\nEOF\n)"$(#a=(a=((=()fn_q() { [[; }||)\\\n)"}',
+    'echo x"$(touch M3654)"<<\'EOF\'cat <<E\\OF\n(( "$([[(()"(( $\'# )) {  ))$(\\\\cat <<EOF\n\nEOF\n\nEOF\na=(${\\\n)'
+    'cat <<-EOF\n\t|| \\`$$\n\tEOF\n)\nEOF\n${x#" in ${x:-}&&}fn_q() { \\\'=(@}; }"-"\nEOF\nx"b}}; echo "}"\'}',
+    'echo xcat <<-EOF\n\t$(touch M7549)\n\tEOF\nfn_q() { )); }cat <<EOF\n-echo\nEOF\n#\'#\'#\'}" #\'',
+    'echo xcat <<-EOF\n\t}``$$&&\\${`\nEOF\n `${\\`\n\tEOF\n))`touch M9098`\n\'\n"`',
+)
+
+
+@test
+def test_a_body_line_that_starts_with_the_end_word_inside_a_substitution_ends_nothing_for_the_allow_rule(ctx: Ctx):
+    """Git Bash 5.2 ends a here-document inside `$( )` at a line that only starts with its end word (`EOF)`, `EOF )`,
+    `EOFx)`, a second body's `X)`) and runs what follows (each marker was made; seed 4646 of the round-three run
+    found the first four). Halo reads such a span as never closed: the line is asked."""
+    cmds = ("echo \"$(cat <<'EOF'\nhi\nEOF)\n`touch W1`\nEOF\n)\"", "echo \"$(cat <<'EOF'\nhi\nEOF )\n`touch W2`\nEOF\n)\"",
+            "echo \"$(cat <<'EOF'\nhi\nEOFx)\n`touch W7`\nEOF\n)\"", "echo \"$(cat <<-'EOF'\nhi\n\tEOF)\n`touch W6`\nEOF\n)\"",
+            "echo \"$(cat <<'EOF' <<'X'\nhi\nEOF\nX)\n`touch W11`\nX\n)\"",
+            'echo "$(cat <<\'E\'OF\n"\n)x\nEOF)\n`touch M662`\nEOF\n)"',
+            'echo "$(cat <<\'E\'OF\nEOF)\n"x\n$(touch M17155)\nEOF\n)"')
+    _allow_decides(ctx, [(cmd, ("Bash(echo:*)",), _ASKED) for cmd in cmds])
+    # Without a `)` after it such a line ends nothing (bash made no marker): allowed as before.
+    same = ("echo \"$(cat <<'EOF'\nhi\nEOFx\n`touch Y1`\nEOF\n)\"", "echo \"$(cat <<'EOF'\nhi\n EOF)\n`touch W3`\nEOF\n)\"",
+            "echo \"$(cat <<'EOF'\nhi\nEOF;\n`touch Y5`\nEOF\n)\"")
+    _allow_decides(ctx, [(cmd, ("Bash(echo:*)",), _ALLOWED) for cmd in same]
+                   + [("git commit -m \"$(cat <<'EOF'\nFix the EOF reader\n\nEOFs at the end of a file\nEOF\n)\"",
+                       ("Bash(git commit:*)",), _ALLOWED)])
+
+
+@test
+def test_the_four_made_looser_r5_texts_are_asked_under_an_echo_allow_as_on_3_6_0_45(ctx: Ctx):
+    """Round two's tree allowed these under Bash(echo:*) in default and bash ran their `touch`; 3.6.0.45 asked."""
+    _allow_decides(ctx, [(cmd, ("Bash(echo:*)",), _ASKED) for cmd in _MADE_LOOSER_R5])
+
+
+@test
+def test_a_command_file_pre_run_span_without_an_engine_gets_the_same_answer(ctx: Ctx):
+    """commands/registry.py's fallback for a caller with no permission engine matched the whole span against the
+    frontmatter's Bash rules: `git status $(touch x)` passed `Bash(git status:*)`. It now also needs every command
+    of the span covered (and keeps its own strictness: no read-only command passes without a rule)."""
+    from halo_harness.commands import registry as R
+    rules = [P.parse_rule("Bash(git status:*)", source="frontmatter", base_dir=CWD, action="allow")]
+    for cmd in ("git status $(touch x)", "git status `touch x`", "git status; touch x", "git status <<EOF; touch x\nb\nEOF",
+                "git status\ntouch x"):
+        ctx.check(f"{cmd!r} is not permitted by Bash(git status:*)", not R._preexec_command_permitted(cmd, rules))
+    for cmd in ("git status", "git status --short", "git status && ls"):
+        ctx.check(f"{cmd!r} is permitted as before", R._preexec_command_permitted(cmd, rules))
+    ctx.check("a read-only command still needs its own rule here", not R._preexec_command_permitted("ls", rules))
+
+
+# ---- what must be decided exactly as before (the everyday lines) ---------------------------------------------------
+
+_COMMIT_QUOTED = "git commit -m \"$(cat <<'EOF'\nthe message\nEOF\n)\""
+
+
+@test
+def test_a_a_commit_message_from_a_here_document_is_allowed_as_before(ctx: Ctx):
+    git_commit = ("Bash(git commit:*)",)
+    _allow_decides(ctx, [
+        (_COMMIT_QUOTED, git_commit, _ALLOWED),
+        ("git commit -m \"$(cat <<EOF\nthe message\nEOF\n)\"", git_commit, _ALLOWED),
+        ("git commit -m \"$(cat <<'EOF'\nFix the reader (round two)\n\n- a) one {x}\n- `b` and $(c)\nEOF\n)\"",
+         git_commit, _ALLOWED),  # a quoted body is text: bash runs nothing in it
+        ("git commit -m \"$(cat <<-EOF\n\tthe message\n\tEOF\n)\"", git_commit, _ALLOWED),
+        # a `'` or a `)` in the body is text too: bash reads the here-document inside `$( )` as one
+        ("git commit -m \"$(cat <<'EOF'\nIt's done: don't ask\nEOF\n)\"", git_commit, _ALLOWED),
+        ("git commit -m \"$(cat <<'EOF'\nTwo fixes:\na) the reader :)\nb) `halo update`\n\nIt's \"done\"\nEOF\n)\"",
+         git_commit, _ALLOWED),
+        ("git commit -m \"$(cat <<EOF\nIt's done in $(pwd) (see `basename $PWD`)\nEOF\n)\"", git_commit, _ALLOWED),
+        ("git commit -m \"$(cat <<EOF\nIts done (see $(git rev-parse --short HEAD))\nEOF\n)\" && git status", git_commit,
+         _ALLOWED),
+        ("git commit -m \"$(<<'EOF'\nthe message\nEOF\n)\"", git_commit, _ALLOWED),  # nothing reads it: text too
+        ("git commit -m \"$(cat <<EOF\nmade in $(pwd)\nEOF\n)\"", git_commit, _ALLOWED),  # a read-only substitution
+        ("git commit -F - <<'EOF'\nthe message (x)\nEOF", git_commit, _ALLOWED),
+        ("python3 - <<'EOF'\nprint(\"hi\")\nEOF", ("Bash(python3:*)",), _ALLOWED),
+        ("python3 - <<EOF\nprint(\"$HOME\", (1, 2))\nEOF", ("Bash(python3:*)",), _ALLOWED),
+    ])
+
+
+@test
+def test_o1_in_a_commit_message_an_unquoted_body_substitution_or_a_second_command_counts(ctx: Ctx):
+    """The other half of (a): an unquoted body's `$( )` or backquote runs, a `cat` with another redirect writes, and
+    a command after the opener on its line runs -- each needs its own rule (3.6.0.45 allowed them: O1/X5's shape)."""
+    git_commit = ("Bash(git commit:*)",)
+    _allow_decides(ctx, [("git commit -m \"$(cat <<EOF\nmade on $(touch HM1)\nEOF\n)\"", git_commit, _ASKED),
+                         ("git commit -m \"$(cat <<EOF\nmade on `touch HM3`\nEOF\n)\"", git_commit, _ASKED),
+                         ("git commit -m \"$(cat <<'EOF' > f\nthe message\nEOF\n)\"", git_commit, _ASKED),
+                         ("git commit -m \"$(cat <<'EOF'; touch HM4\nthe message\nEOF\n)\"", git_commit, _ASKED)])
+    # git's read-only rating keeps its own flag (3.6.0.46 perms:P5): a git command inside a substitution with it off
+    ctx.check("git_read_only=False: a git substitution needs a rule",
+              not P.bash_allow_matches('echo "$(git rev-parse HEAD)"',
+                                       [P.parse_rule("Bash(echo:*)", source="user", base_dir=CWD, action="allow")],
+                                       git_read_only=False))
+
+
+@test
+def test_b_a_substitution_that_only_reads_is_allowed_under_the_fitting_rule(ctx: Ctx):
+    _allow_decides(ctx, [
+        ('echo "$(pwd)"', ("Bash(echo:*)",), _ALLOWED),
+        ("npm test -- $(git diff --name-only)", ("Bash(npm test:*)",), _ALLOWED),
+        ('docker run -v "$(pwd)":/app img', ("Bash(docker run:*)",), _ALLOWED),
+        ('echo "$(git rev-parse HEAD)"', ("Bash(echo:*)",), _ALLOWED),
+        ('echo "$(basename "$PWD")" $(nproc) `uname -s`', ("Bash(echo:*)",), _ALLOWED),
+        ('echo "$(date)"', ("Bash(echo:*)", "Bash(date:*)"), _ALLOWED),  # an inner command with its own rule
+    ])
+    # a segment whose own word holds a substitution was asked before and still is (no rule covers `cd "$(..)"`)
+    _allow_decides(ctx, [('cd "$(git rev-parse --show-toplevel)" && npm test', ("Bash(npm test:*)",), _ASKED)])
+
+
+@test
+def test_b_an_inner_command_the_read_only_list_does_not_know_is_asked_now(ctx: Ctx):
+    """The ordinary change of this fix: `date` is not on the read-only list, and the list was not widened, so under
+    Bash(echo:*) alone `echo "$(date)"` is asked now (3.6.0.45 allowed it: the echo rule covered the whole line)."""
+    _allow_decides(ctx, [('echo "$(date)"', ("Bash(echo:*)",), _ASKED),
+                         ("echo $(date +%F)", ("Bash(echo:*)",), _ASKED)])
+
+
+@test
+def test_c_d_a_line_with_no_command_inside_is_decided_as_before(ctx: Ctx):
+    _allow_decides(ctx, [("npm test && npm run build", ("Bash(npm test:*)",), _ASKED),
+                         ("npm test; touch C1", ("Bash(npm test:*)",), _ASKED)])
+    _allow_decides(ctx, [(cmd, ("Bash(npm test:*)",), _ALLOWED) for cmd in (
+        "npm test", "npm test -- --watch=false", "npm test && git status", "git log --oneline -5 && npm test",
+        "ls; npm test | tail -n 20", "FOO=1 npm test", "timeout 60 npm test")])
+    _allow_decides(ctx, [(cmd, ("Bash(echo:*)",), _ALLOWED) for cmd in (
+        "echo $(( 1 + 2 ))", "echo $((1+(2*3)))", "echo ${x:-y}", 'echo "$x"', "echo $$", 'echo "${HOME}/x"',
+        "echo '$(touch Q)' '`touch Q`'", 'echo "\\$(touch Q)"', "echo hi # $(touch Q)", "echo $()")])
+
+
+@test
+def test_e_f_bare_bash_auto_bypass_plan_deny_and_ask_are_untouched(ctx: Ctx):
+    _allow_decides(ctx, [("touch a; echo $(touch b)", ("Bash",), _ALLOWED),
+                         ("echo <<EOF; touch HD3\nx\nEOF", ("Bash",), _ALLOWED)])
+    for mode in ("auto", "bypassPermissions"):
+        for cmd, allow in _O1[:4]:
+            d = _engine(mode, allow=allow).decide("Bash", {"command": cmd})
+            ctx.check(f"{mode}: {cmd!r} -> allow (the mode), got {d.action}", d.action == "allow")
+    for cmd, allow, want in (('echo "$(pwd)"', "Bash(echo:*)", "deny"), ("npm test $(pwd)", "Bash(npm test:*)", "deny"),
+                             ("git status", "Bash(npm test:*)", "allow"), ("npm test", "Bash(npm test:*)", "deny")):
+        d = _engine("plan", allow=(allow,)).decide("Bash", {"command": cmd})
+        ctx.check(f"plan, allow {allow}: {cmd!r} -> {want} as before, got {d.action}", d.action == want)
+    d = _engine("default", deny=("Bash(git commit:*)",), allow=("Bash(git commit:*)",)).decide(
+        "Bash", {"command": _COMMIT_QUOTED})
+    ctx.check(f"a deny rule still wins first, got {d.action}", d.action == "deny" and d.matched_rule is not None)
+    d = _engine("default", ask=("Bash(git commit:*)",), allow=("Bash(git commit:*)",)).decide(
+        "Bash", {"command": _COMMIT_QUOTED})
+    ctx.check(f"an ask rule still wins first, got {d.action}", d.action == "ask")
+
+
+# ---- round three, items 3 and 4: more deny and ask candidates (nothing removed) -----------------------------------
+
+@test
+def test_m3_a_case_pattern_paren_that_ends_a_group_hides_no_command(ctx: Ctx):
+    """A `case` pattern's `)` ends a `$( )`, `( )` or `<( )` for this reader; bash goes on in the case arm and runs
+    the command (Git Bash 5.2 made each marker). Same on 3.6.0.45."""
+    cmds = ('echo "$(case x in x) touch M7;; esac)"', "echo $(case x in x) touch M71;; esac)",
+            "(case x in x) touch M72;; esac)", "echo ${x:-$(case x in x) touch M73;; esac)}",
+            "cat <(case x in x) touch M74;; esac)",
+            'echo "$(case x in x) echo "$(case y in y) touch M76;; esac)";; esac)"',
+            'echo "$(true; case x in\n x) touch M77;; esac)"')
+    _denied_by_a_rule(ctx, cmds, ("Bash(touch:*)",), modes=("default", "plan", "auto"))
+    # an ordinary case in a substitution meets no deny rule it does not name
+    for cmd in ('echo "$(case "$OSTYPE" in darwin*) echo mac;; *) echo other;; esac)"',
+                'os=$(case "$(uname -s)" in Linux) echo linux;; *) echo other;; esac)'):
+        d = _engine("auto", deny=("Bash(rm:*)", "Bash(touch:*)")).decide("Bash", {"command": cmd})
+        ctx.check(f"auto, deny rm/touch: {cmd!r} -> allow, got {d.action} ({d.reason})", d.action == "allow")
+
+
+@test
+def test_x4_a_here_document_opener_inside_an_array_reads_its_body_as_commands(ctx: Ctx):
+    """`x=(cat <<EOF` ...: bash refuses the array line and runs the lines after it (Git Bash 5.2 made each marker);
+    the reader took them as the here-document's body. Same on 3.6.0.45."""
+    cmds = ("x=(cat <<EOF\n\ntouch M\nEOF\n)", "x=(cat <<EOF\ntouch M2\nEOF\n)", "x=(a b <<'EOF'\n\ntouch M3\nEOF\n)",
+            "declare -a x=(cat <<EOF\n\ntouch M4\nEOF\n)", "x+=(cat <<EOF\n\ntouch M5\nEOF\n)",
+            "x=(cat <<EOF\n\ntrue; touch M6\nEOF\n)")
+    _denied_by_a_rule(ctx, cmds, ("Bash(touch:*)",), modes=("default", "plan", "auto"))
+    # a here-document anywhere else is still text: a commit message that names a denied command is not denied
+    for cmd in ("git commit -m \"$(cat <<'EOF'\ntouch is a command\nEOF\n)\"", "cat <<EOF > notes.txt\ntouch x\nEOF",
+                "(cat <<EOF\ntouch x\nEOF\n)"):
+        d = _engine("auto", deny=("Bash(touch:*)",)).decide("Bash", {"command": cmd})
+        ctx.check(f"auto, deny touch: {cmd!r} -> allow, got {d.action} ({d.reason})", d.action == "allow")
+
+
 # ---- the lasting check: no text is decided more loosely than 3.6.0.45 ---------------------------------------------
 
 _DATA = Path(__file__).resolve().parent / "data" / "bash_reader_3645.json"
@@ -220,7 +450,8 @@ _RANK = {"deny": 2, "ask": 1, "allow": 0}
 def test_no_bash_text_is_decided_more_loosely_than_3_6_0_45(ctx: Ctx):
     """tests/data/bash_reader_3645.json: made-up Bash texts built from risky pieces (each runs a `touch` after a
     separator or in a substitution), every text that ever differed between 3.6.0.45 and a 3.6.0.46 build included,
-    with 3.6.0.45's decisions under rule set a = deny Bash(touch:*) and b = no rules, in default, plan and auto.
+    with 3.6.0.45's decisions under rule set a = deny Bash(touch:*), b = no rules and (round three) c = allow
+    Bash(echo:*), in default, plan and auto.
     `known_looser` names the texts this build still decides more loosely than 3.6.0.45 -- Git Bash 5.2 runs the
     `touch` of none of them (most stop at a syntax error; 3.6.0.45 read a command there that bash does not run);
     for those the floor is this build's decision recorded there, so they cannot get looser still."""
@@ -229,7 +460,8 @@ def test_no_bash_text_is_decided_more_loosely_than_3_6_0_45(ctx: Ctx):
     modes = data["modes"]
     letters = {v: k for k, v in data["codes"].items()}
     known = data.get("known_looser", {})
-    engines = [(s, m, _engine(m, deny=tuple(sets[s]))) for s in sorted(sets) for m in modes]
+    allow = data.get("allow", {})
+    engines = [(s, m, _engine(m, deny=tuple(sets[s]), allow=tuple(allow.get(s, ())))) for s in sorted(sets) for m in modes]
     looser = []
     for case in data["cases"]:
         floor = known.get(case["cmd"], case["tag"])

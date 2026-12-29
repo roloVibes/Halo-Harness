@@ -1,8 +1,9 @@
 """tests.test_security_round4 -- 2.0.10 round 4, security fix pass 2 (permission
 engine), findings 11-13 of docs/harness/SECURITY-REVIEW-2.0.10.md.
 
-11  REJECTED by the standing contract (allow side): an explicit allow rule
-    keeps matching exactly as before; the deny side is finding 12
+11  REJECTED in 2.0.10 by the standing contract (allow side); taken up in
+    3.6.0.46 round three: a command inside a substitution needs its own allow
+    rule or must only read; the deny side is finding 12
 12  a deny/ask rule holds through if/then, for/do, while, `!`, `exec`, case
     arms, more wrappers, `-c` payloads, `find -exec`, and PowerShell's
     script blocks, call operator and nested interpreters
@@ -45,11 +46,15 @@ def _decide(engine, command: str, tool: str = "Bash") -> str:
 
 @test
 def test_f11_rejected_allow_side_is_unchanged(ctx: Ctx):
+    """(The name is kept: docs/harness/SECURITY-REVIEW-2.0.10.md cites it.) 3.6.0.46 round three (O1) took finding 11
+    up: an explicit allow rule no longer covers a command inside its arguments' substitution -- that command needs a
+    rule of its own or must only read (tests.test_security_round7_reader)."""
     tmp = Path(tempfile.mkdtemp(prefix="halo-sec4-"))
     allow = [P.parse_rule("Bash(ls:*)", source="user", base_dir=tmp, action="allow")]
     engine = P.PermissionEngine(mode="default", cwd=tmp, allow_rules=allow)
-    ctx.check("an explicit allow still matches ls with a substitution",
-              _decide(engine, "ls $(touch x)") == "allow")
+    ctx.check("an explicit allow no longer covers the touch in ls's substitution (asked)",
+              _decide(engine, "ls $(touch x)") == "ask")
+    ctx.check("a substitution that only reads is still covered", _decide(engine, "ls $(pwd)") == "allow")
     ctx.check("auto mode with no rules still allows it",
               _decide(P.PermissionEngine(mode="auto", cwd=tmp), "ls $(touch x)") == "allow")
     # the deny side of the same shape is covered by finding 12

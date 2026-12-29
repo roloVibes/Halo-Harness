@@ -365,10 +365,10 @@ def _preexec_command_permitted(command: str, allow_rules: list) -> bool:
     here. A command file's `` !`cmd` `` pre-execution list is deliberately
     minimal-trust: every command it runs before the model ever sees the
     prompt must be named, in full, in its OWN frontmatter."""
-    from halo_harness.permissions import _pattern_matches_text
+    from halo_harness.permissions import _pattern_matches_text, bash_allow_matches
     stripped = command.strip()
     return any(rule.kind in ("exact", "prefix", "glob") and _pattern_matches_text(rule.kind, rule.value, stripped)
-               for rule in allow_rules)
+               for rule in allow_rules) and bash_allow_matches(stripped, allow_rules)  # 3.6.0.46 r3: every command
 
 
 def run_preexec_commands(body: str, *, allowed_tools: Optional[list] = None, cwd: Path,

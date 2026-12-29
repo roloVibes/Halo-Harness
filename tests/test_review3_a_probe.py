@@ -44,7 +44,8 @@ PROBE = [
     _b('cat <<"EOF" && rm -rf /\nhello\nEOF', ALL_DENY, RM),
     _b("cat <<-EOF; rm -rf /\n\thello\n\tEOF", ALL_DENY, RM),
     _b("cat <<EOF; rm x\nhi\nEOF", ALL_DENY, RM),
-    _b("cat <<EOF | sh\nhi\nEOF", ALLOW_EXCEPT_PLAN, allow=("Bash(cat:*)",)),
+    _b("cat <<EOF | sh\nhi\nEOF", OTHER, allow=("Bash(cat:*)",)),  # 3.6.0.46 round three (X5): sh needs its rule
+    _b("cat <<EOF | sh\nhi\nEOF", ALLOW_EXCEPT_PLAN, allow=("Bash(cat:*)", "Bash(sh:*)")),
     _b("cat <<EOF; rm -rf x\nhi\nEOF", OTHER),
     # item 2: the live-cwd tracker
     _b("cd; rm -rf .ssh", OTHER), _b("cd && rm -rf .ssh", OTHER),

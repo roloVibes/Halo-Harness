@@ -10,7 +10,9 @@ review fix pass, round A (review items 1, 2, 3, 16, 17).
 
 Standing contract, written as tests: deny/ask rules hold in every mode;
 auto/bypassPermissions with no rules allow everything; allow-rule matching
-is unchanged. The helpers here are shared by tests/test_review3_a2.py,
+is unchanged (until 3.6.0.46 round three: an allow rule covers a line only
+when every command of it is allowed or only reads, a command after a heredoc
+opener included). The helpers here are shared by tests/test_review3_a2.py,
 _a3.py and _a_probe.py.
 """
 from __future__ import annotations
@@ -113,8 +115,12 @@ def test_i1_heredoc_opener_denied_in_every_mode(ctx: Ctx):
 @test
 def test_i1_allow_rule_still_covers_the_whole_command(ctx: Ctx):
     with sandbox() as (_home, proj):
+        # 3.6.0.46 round three (X5): an allow rule no longer covers a command after the opener on its line -- the
+        # `sh` the here-document is piped to needs its own rule (the test's name is from the earlier contract)
         got = decisions(proj, "Bash", {"command": "cat <<EOF | sh\nhi\nEOF"}, allow=["Bash(cat:*)"])
-        ctx.check(f"allow Bash(cat:*) still allows it (plan mode excepted), got {got}",
+        ctx.check(f"allow Bash(cat:*) alone: the sh after the opener is asked, got {got}", got == OTHER)
+        got = decisions(proj, "Bash", {"command": "cat <<EOF | sh\nhi\nEOF"}, allow=["Bash(cat:*)", "Bash(sh:*)"])
+        ctx.check(f"allow Bash(cat:*) and Bash(sh:*): allowed (plan mode excepted), got {got}",
                   got == {**ALL_ALLOW, "plan": "deny"})
         got = decisions(proj, "Bash", {"command": "cat <<EOF; rm -rf x\nhi\nEOF"})
         ctx.check(f"no rules: auto/bypass allow, plan no longer sees it as read-only, got {got}", got == OTHER)
