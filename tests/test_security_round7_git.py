@@ -392,6 +392,33 @@ def test_r1_r2_keys_only_a_remote_contact_uses_count_only_there(ctx: Ctx):
               repo_config_runs_program(_repo(root / "default_arg", _REMOTE_ONLY["core.sshCommand"])) is True)
 
 
+_REMOTE_LISTS = ("git remote", "git remote -v", "git remote --verbose", "git remote -v -v", "git remote show -n origin",
+                 "git remote -v show -n origin", "git remote show origin -n", "cd sub && git remote -v",
+                 "git remote -v && git status")
+_REMOTE_CONTACTS = ("git remote show origin", "git remote -v show origin", "git remote show", "git remote show -- -n",
+                    "git ls-remote origin", "git remote -v update")
+
+
+@test
+def test_r3_git_remote_and_remote_v_contact_no_remote(ctx: Ctx):
+    """Round three: round two counted every `git remote ...` as a remote contact, so with a local core.sshCommand or
+    credential.helper `git remote` and `git remote -v` were asked (refused in plan and dontAsk); 3.6.0.45 allowed them
+    and they contact nothing. Of the read-only forms only `show` contacts the remote, and not with `-n`."""
+    root = _root("r3remote")
+    for i, name in enumerate(_REMOTE_ONLY):  # core.sshCommand and credential.helper first among them
+        r = _repo(root / f"k{i}", _REMOTE_ONLY[name])
+        _check(ctx, name, r, _REMOTE_LISTS, _RO)
+        _check(ctx, name, r, _REMOTE_CONTACTS, _NOT_RO)
+        _check(ctx, name, r, ("git remote add x https://example.com/x.git", "git remote prune origin"), _NOT_RO)
+        pc = _repo(root / f"k{i}_pc", _REMOTE_ONLY[name] + "[remote \"origin\"]\n\tpromisor = true\n")
+        _check(ctx, f"{name}, partial clone", pc, ("git remote", "git remote -v", "git remote show -n origin"), _NOT_RO)
+    # no such key: every form decided as on 3.6.0.45 (the read-only forms allowed, add/prune not read-only)
+    plain = _repo(root / "plain")
+    _check(ctx, "no remote key", plain, _REMOTE_LISTS + _REMOTE_CONTACTS, _RO)
+    _check(ctx, "no remote key", plain, ("git remote add x https://example.com/x.git", "git remote prune origin"),
+           _NOT_RO)
+
+
 # ---- M1, M3 ---------------------------------------------------------------------------------------------------
 
 

@@ -1051,6 +1051,21 @@ _RO_GIT_BARE = frozenset({
 _GIT_LOCAL_SUBS = (_RO_GIT_BARE - {"ls-remote"}) | {"config", "stash", "worktree", "branch", "tag"}
 
 
+def _git_remote_contacts(rest: list) -> bool:
+    """3.6.0.46 r3: `git remote REST` may contact the remote. Only the listing forms contact none: bare
+    `git remote`, `-v`/`--verbose`, and `show` with `-n` (before any `--`); show, update, prune, add, ... and
+    any word Halo does not know here count as a contact."""
+    i = 0
+    while i < len(rest) and rest[i] in ("-v", "--verbose"):
+        i += 1
+    if i == len(rest):
+        return False
+    if rest[i] != "show":
+        return True
+    after = rest[i + 1:]
+    return "-n" not in (after[:after.index("--")] if "--" in after else after)
+
+
 # 3.6.0.46 (perms:P3): the long options of a read-only git subcommand that run a program. These subcommands read
 # their options with git's parse-options, which takes any unambiguous prefix of a long option (`--upl=`, `--open=`)
 _GIT_PROGRAM_LONG_OPTS = {"ls-remote": ("upload-pack", "exec"), "grep": ("open-files-in-pager",)}
@@ -2627,6 +2642,8 @@ class PermissionEngine:
             at = next((i for i, t in enumerate(tokens) if _is_git_segment(t)), len(tokens))
             sub = tokens[at + 1] if at + 1 < len(tokens) else ""
             remote = sub not in _GIT_LOCAL_SUBS  # 3.6.0.46 r2 (R1/R2): a remote contact, or one Halo cannot name
+            if sub == "remote":  # r3: `git remote [-v]` and `git remote show -n` list the config, contact nothing
+                remote = _git_remote_contacts(tokens[at + 2:])
             if (cwd is None and seg not in known) or (cwd is not None and repo_config_runs_program(cwd, remote)):
                 return True
             if any(t.startswith("XDG_CONFIG_HOME=") for t in tokens[:at]):  # a user config the line names (r2 item 4)
