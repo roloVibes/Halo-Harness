@@ -29,18 +29,22 @@ def heredoc_opener(command: str, start: int):
         j += 1
     if j >= n:
         return None
-    if command[j] in ("'", '"'):
-        quote = command[j]
-        end_quote = command.find(quote, j + 1)
-        if end_quote == -1:
-            return None
-        delim = command[j + 1:end_quote]
-        j = end_quote + 1
-    else:
-        k = j
-        while j < n and not command[j].isspace() and command[j] not in "&|;":
+    parts = []  # round two (M4): the end word is the WHOLE word after quote removal -- 'E'OF, E"OF" and E\OF are EOF
+    while j < n and not command[j].isspace() and command[j] not in "&|;<>()":
+        c = command[j]
+        if c in ("'", '"'):
+            end_quote = command.find(c, j + 1)
+            if end_quote == -1:
+                return None
+            parts.append(command[j + 1:end_quote])
+            j = end_quote + 1
+        elif c == "\\":
+            parts.append(command[j + 1:j + 2])
+            j += 2
+        else:
+            parts.append(c)
             j += 1
-        delim = command[k:j].lstrip("\\")
+    delim = "".join(parts)
     if not delim:
         return None
     return j, delim, strip_tabs
@@ -103,6 +107,9 @@ def dquote_end(cmd: str, i: int, _d: int = 0) -> int:
             continue
         if c == '"':
             return j + 1
+        if cmd.startswith("$$", j):  # round two: the pid -- a `{` or `(` after it is text
+            j += 2
+            continue
         if c == "`" or cmd.startswith("${", j) or cmd.startswith("$(", j):
             j = expansion_end(cmd, j, _d + 1)
             if j == -1:
@@ -114,8 +121,9 @@ def dquote_end(cmd: str, i: int, _d: int = 0) -> int:
 
 def expansion_end(cmd: str, i: int, _d: int = 0) -> int:
     """3.6.0.46 (perms:P1): the index after a backtick span, `$(..)` or `${..}` that starts at `cmd[i]`; -1 when it
-    never closes. Inside `${..}` (bash's parse_matched_pair) quotes of every kind, `$(..)`, `${..}` and backticks
-    nest, a backslash escapes, and a bare `{` counts toward its `}`. Past _MAX_NEST levels: -1 (fail closed)."""
+    never closes. Inside `${..}` (bash's parse_matched_pair) quotes of every kind, `$'..'`, `$(..)`, `${..}` and
+    backticks nest, a backslash escapes, `$$` is the pid, and the first other `}` ends it (round two: bash opens
+    `${` with P_FIRSTCLOSE, so a bare `{` counts for nothing). Past _MAX_NEST levels: -1 (fail closed)."""
     n = len(cmd)
     if _d > _MAX_NEST:
         return -1
@@ -124,51 +132,44 @@ def expansion_end(cmd: str, i: int, _d: int = 0) -> int:
     if cmd.startswith("$(", i):
         k = close_paren(cmd, i + 2, _d + 1)
         return k + 1 if k < n else -1
-    depth, j = 1, i + 2
+    j = i + 2
     while j < n:
         c = cmd[j]
         if c == "\\":
             j += 2
             continue
-        if c == "'":
-            k = _ansi_end(cmd, j)
-            if k == -1:
-                k = cmd.find("'", j + 1)
-                k = -1 if k == -1 else k + 1
-            if k == -1:
-                return -1
-            j = k
+        if c == "}":
+            return j + 1
+        if cmd.startswith("$$", j):
+            j += 2
             continue
-        if c == '"':
-            j = dquote_end(cmd, j, _d + 1)
+        if cmd.startswith("$'", j):
+            k = _ansi_close(cmd, j + 2)
+        elif c == "'":
+            k = cmd.find("'", j + 1)
+            k = -1 if k == -1 else k + 1
+        elif c == '"':
+            k = dquote_end(cmd, j, _d + 1)
         elif c == "`" or cmd.startswith("${", j) or cmd.startswith("$(", j):
-            j = expansion_end(cmd, j, _d + 1)
+            k = expansion_end(cmd, j, _d + 1)
         else:
-            depth += c == "{"
-            depth -= c == "}"
-            if depth == 0:
-                return j + 1
             j += 1
             continue
-        if j == -1:
+        if k == -1:
             return -1
+        j = k
     return -1
 
 
-def _ansi_end(cmd: str, i: int) -> int:
-    """3.6.0.46 (perms:P1): when the `'` at `cmd[i]` opens bash's `$'..'`
-    quote (an odd run of unescaped `$` before it; `$$` is the shell's pid),
-    the index after its closing `'` -- a backslash escapes the next
-    character, `\\'` too. -1 when it is a plain `'`."""
-    k = i
-    while k > 0 and cmd[k - 1] == "$":
-        k -= 1
-    if (i - k - (1 if k > 0 and cmd[k - 1] == "\\" else 0)) % 2 == 0:
-        return -1
-    j, n = i + 1, len(cmd)
+def _ansi_close(cmd: str, j: int) -> int:
+    """3.6.0.46 (perms:P1, round two): the index after the `'` that closes bash's `$'..'` quote whose text starts
+    at `cmd[j]` (just past the `$'`) -- a backslash escapes the next character, `\\'` too; -1 when it never closes.
+    Every caller decides `$'` at the `$` while it scans (a `$$` before it is the pid, a backslash before it was
+    stepped over with the character it escapes), never by looking back."""
+    n = len(cmd)
     while j < n and cmd[j] != "'":
         j += 2 if cmd[j] == "\\" else 1
-    return min(j + 1, n)
+    return j + 1 if j < n else -1
 
 
 def close_paren(cmd: str, j: int, _d: int = 0) -> int:
@@ -187,12 +188,16 @@ def close_paren(cmd: str, j: int, _d: int = 0) -> int:
         if c == "\\":
             i += 2
             continue
+        if cmd.startswith("$$", i):  # round two: the pid -- never `${`, `$(` or `$'`
+            i += 2
+            continue
+        if cmd.startswith("$'", i):  # round two: bash's `$'..'`, decided at the `$`
+            k = _ansi_close(cmd, i + 2)
+            i = n if k == -1 else k
+            continue
         if c == '"' or cmd.startswith("${", i):  # 3.6.0.46 perms:P1: a quoting context of its own
             k = dquote_end(cmd, i, _d + 1) if c == '"' else expansion_end(cmd, i, _d + 1)
             i = n if k == -1 else k
-            continue
-        if c == "'" and _ansi_end(cmd, i) != -1:
-            i = _ansi_end(cmd, i)
             continue
         if c == "'":
             in_s = True
@@ -224,14 +229,20 @@ def _close_brace(cmd: str, j: int) -> int:
         elif c == "\\":
             i += 2
             continue
+        elif cmd.startswith("$$", i):  # round two: the pid -- never `${`, `$(` or `$'`
+            i += 2
+            continue
+        elif cmd.startswith("$'", i):  # round two: bash's `$'..'`, decided at the `$`
+            k = _ansi_close(cmd, i + 2)
+            if k == -1:
+                return -1
+            i = k
+            continue
         elif c == '"' or cmd.startswith("${", i):  # 3.6.0.46 perms:P1: a quoting context of its own
             k = dquote_end(cmd, i) if c == '"' else expansion_end(cmd, i)
             if k == -1:
                 return -1
             i = k
-            continue
-        elif c == "'" and _ansi_end(cmd, i) != -1:
-            i = _ansi_end(cmd, i)
             continue
         elif c == "'":
             in_s = True
@@ -264,6 +275,10 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
     groups: list = []
     i, n = 0, len(command)
     in_s = in_d = False
+    hd_line, hd_next = -2, 0  # the line of the last here-document opener, and where the next body on it starts
+    # round two: bash keeps a `#` in the word right after a `)` that ends a word part (`$( )`, `a=( )`) and inside a
+    # `${..}`; the first such `#` is read both ways -- as the comment it was read as, and on as bash reads it
+    glued, quiet_to, alt, alt_quiet = -1, -1, -1, -1
 
     def _take(body: str, into: list) -> None:
         into.append(body)
@@ -271,6 +286,13 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
             inner_subs, inner_groups = span_bodies(body, _depth + 1)
             subs.extend(inner_subs)
             groups.extend(inner_groups)
+
+    def _inner(inner: str) -> None:  # the inside of a `${..}`: with its single quotes as quotes, and as plain text
+        if _depth < 6:
+            for text in (inner, inner.replace("'", " ")) if "'" in inner else (inner,):
+                inner_subs, inner_groups = span_bodies(text, _depth + 1, nested=nested)
+                subs.extend(b for b in inner_subs if b not in subs)
+                groups.extend(b for b in inner_groups if b not in groups)  # round two: `{ rm x; }` in a backquote
 
     while i < n:
         c = command[i]
@@ -281,10 +303,13 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
         if c == "\\":
             i += 2
             continue
+        if command.startswith("$$", i):  # round two: the pid -- never `${`, `$(` or `$'`, inside quotes too
+            i += 2
+            continue
         if command.startswith("$(", i):
             end = close_paren(command, i + 2)
             _take(command[i + 2:end], subs)
-            i = end + 1
+            i = glued = end + 1  # round two: a `#` right after its `)` is in the same word, never a comment
             continue
         if c == "`":
             k = backtick_end(command, i)  # 3.6.0.46 perms:P1: the first UNESCAPED backtick closes it
@@ -298,26 +323,27 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
             # up, so a `"` in them closes nothing), and its single quotes are plain text when it expands: the
             # `$(..)` in `"${x:-'$(rm x)'}"` runs -- read its substitutions with the quotes as text
             k = expansion_end(command, i)
-            inner = command[i + 2:(k - 1 if k != -1 else n)]
-            if _depth < 6:
-                for text in (inner, inner.replace("'", " ")) if "'" in inner else (inner,):
-                    subs.extend(b for b in span_bodies(text, _depth + 1, nested=nested)[0] if b not in subs)
-            if k == -1:
-                break
-            i = k
+            _inner(command[i + 2:(k - 1 if k != -1 else n)])
+            # round two: a `${` that never closes ends nothing -- read on as double-quoted text (a `$( )` there runs)
+            i = i + 2 if k == -1 else k
             continue
         if in_d:
             in_d = c != '"'
             i += 1
             continue
-        if c == "'" and _ansi_end(command, i) != -1:
-            i = _ansi_end(command, i)
+        if command.startswith("$'", i):  # round two: bash's `$'..'`, decided at the `$`
+            k = _ansi_close(command, i + 2)
+            i = n if k == -1 else k
             continue
+        if command.startswith("${", i):  # round two: no `#` inside a `${..}` starts a comment (`${x# #}$(rm x)`)
+            quiet_to = max(quiet_to, expansion_end(command, i))
         if c == "'":
             in_s = True
         elif c == '"':
             in_d = True
         elif _comment_starts(command, i):
+            if alt == -1 and (i == glued or i < quiet_to):
+                alt, alt_quiet = i, quiet_to
             nl = command.find("\n", i)
             i = nl if nl != -1 else n
             continue
@@ -325,7 +351,9 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
             start = i + (1 if c == "(" else 2)
             end = close_paren(command, start)
             _take(command[start:end], groups)
+            word_part = c in "<>" or command[i - 1:i] in ("=", "@", "!", "?", "*", "+") and i > 0
             i = end + 1
+            glued = i if word_part else glued  # round two: `a=(1)#..`, `@(x)#..`, `<(x)#..` go on in the same word
             continue
         elif c == "{" and command[i + 1:i + 2] in (" ", "\t", "\n", ";"):
             end = _close_brace(command, i + 1)
@@ -333,5 +361,50 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
                 _take(command[i + 1:end], groups)
                 i = end + 1
                 continue
+        elif command.startswith("<<<", i):
+            i += 3
+            continue
+        elif command.startswith("<<", i):
+            opener = heredoc_opener(command, i)
+            if opener is not None:  # round two (M5): an UNQUOTED body's substitutions run, its quotes and `#` are text
+                nl = command.find("\n", opener[0])
+                start = hd_next if nl == hd_line else (nl + 1 if nl != -1 else n)
+                hd_line, hd_next = nl, heredoc_body_end(command, start, opener[1], opener[2])
+                if not any(q in command[i + 2:opener[0]] for q in "'\"\\"):
+                    for body in _heredoc_substitutions(command[start:hd_next]):
+                        _take(body, subs)
+            i += 2  # the body is still read as shell text too (only adds)
+            continue
         i += 1
+    if alt != -1 and _depth < 6:
+        rest = "x" + command[alt:max(alt, alt_quiet)].replace("#", " ") + command[max(alt, alt_quiet):]
+        more_subs, more_groups = span_bodies(rest, _depth + 1, nested=nested)
+        subs.extend(b for b in more_subs if b not in subs)
+        groups.extend(b for b in more_groups if b not in groups)
     return [b for b in subs if b.strip()], [b for b in groups if b.strip()]
+
+
+def _heredoc_substitutions(body: str) -> list:
+    """3.6.0.46 round two (M5): the `$( )`, backtick and `${..}`-held substitutions bash runs in an unquoted
+    here-document body, where quotes and `#` are plain text (a backslash still escapes `$`, a backtick, itself)."""
+    out, i, n = [], 0, len(body)
+    while i < n:
+        if body[i] == "\\" or body.startswith("$$", i):
+            i += 2
+        elif body.startswith("$(", i):
+            end = close_paren(body, i + 2)
+            out.append(body[i + 2:end])
+            i = end + 1
+        elif body[i] == "`":
+            k = backtick_end(body, i)
+            if k == -1:
+                break
+            out.append(body[i + 1:k - 1])
+            i = k
+        elif body.startswith("${", i):
+            k = expansion_end(body, i)
+            out.extend(span_bodies('"' + body[i:k if k != -1 else n] + '"', 5, nested=False)[0])  # as in "${..}"
+            i = i + 2 if k == -1 else k
+        else:
+            i += 1
+    return out

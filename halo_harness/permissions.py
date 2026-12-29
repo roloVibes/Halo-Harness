@@ -549,7 +549,7 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True)
         kind, outer, outer_cmd = stack.pop()
         buf.append(closer)
         word.clear()
-        if kind in ("$(", "x(", "${"):  # mid-word: the word goes on after it
+        if kind in ("$(", "x(", "${", "a("):  # mid-word: the word goes on after it (round two: `a=(1)#'` too)
             word.extend(outer + [closer])
             word_cmd = outer_cmd
         cmd_pos = kind == "f("  # a function's `()`: its body follows
@@ -719,7 +719,10 @@ def _loose_bash_pieces(command: str) -> list:
     return [p.strip() for p in re.split(r"(?<![<>])&(?!>)|[;|\n]", command) if p.strip()]
 
 
-def _deny_segments(command: str) -> list:
+_BACKSLASH_PAIR_RE = re.compile(r"\\(.)", re.S)  # a backslash and the character it escapes, in one pass
+
+
+def _deny_segments(command: str, _joined: bool = False) -> list:
     """3.6.0.46 (perms:P1): what a deny/ask rule (and a Read/Edit path rule)
     is tried on -- bash's own segments, then the same line cut inside every
     group too, then (when something is still open at the end) the loose
@@ -730,6 +733,15 @@ def _deny_segments(command: str) -> list:
     for s in flat + (_loose_bash_pieces(command) if unclosed or flat_open else []):
         if s not in out:
             out.append(s)
+    if not _joined and "\\\n" in command:  # round two (M6): bash drops a backslash-newline before it reads words
+        joined = _BACKSLASH_PAIR_RE.sub(lambda m: "" if m.group(1) == "\n" else m.group(0), command)  # `tou\<nl>ch`
+        out.extend(s for s in _deny_segments(joined, True) if s not in out)
+    for s in list(out):  # round two: `$(true)rm x`, `` `true` rm x ``: an empty expansion first, bash runs the rest
+        k = 0
+        while s.startswith(("$(", "${", "`"), k) and _scan.expansion_end(s, k) != -1:
+            k = _scan.expansion_end(s, k)
+        if k and s[k:].strip() and s[k:].strip() not in out:
+            out.append(s[k:].strip())
     return out
 
 
@@ -1263,6 +1275,10 @@ def bash_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"]:
         candidates.extend(_extra_deny_candidates(seg))
         subs, groups = _scan.span_bodies(seg)
         bodies.extend(subs + groups)
+    # 3.6.0.46 round two: the whole line's spans too -- 3.6.0.45 read a `{ ..; }` anywhere in a line as a group
+    # (`echo { rm x; }`), so its body was a candidate; it still is (only adds, never looser than 3.6.0.45)
+    subs, groups = _scan.span_bodies(command)
+    bodies.extend(b for b in subs + groups if b not in bodies)
     for body in bodies:
         candidates.append(_collapse_ws(body))
         stripped = strip_wrappers_and_env_for_deny(body)
