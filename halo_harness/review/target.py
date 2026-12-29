@@ -24,9 +24,9 @@ _MAX_UNTRACKED = 40
 _GIT_TIMEOUT_S = 60
 
 
-def _run(cmd: "list[str]", cwd: Path) -> "tuple[int, str, str]":
+def _run(cmd: "list[str]", cwd: Path, env: "Optional[dict]" = None) -> "tuple[int, str, str]":
     try:
-        r = subprocess.run(cmd, cwd=str(cwd), capture_output=True, timeout=_GIT_TIMEOUT_S)
+        r = subprocess.run(cmd, cwd=str(cwd), capture_output=True, timeout=_GIT_TIMEOUT_S, env=env)
     except FileNotFoundError:
         return 127, "", f"{cmd[0]}: command not found"
     except subprocess.TimeoutExpired:
@@ -35,7 +35,9 @@ def _run(cmd: "list[str]", cwd: Path) -> "tuple[int, str, str]":
 
 
 def _git(cwd: Path, *args: str) -> "tuple[int, str, str]":
-    return _run(["git", *args], cwd)
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
+    argv, env = git_own.command(cwd, *args, filters=args[:1] in (("status",), ("diff",)))
+    return _run(argv, cwd, env)
 
 
 def _names(out: str) -> "list[str]":

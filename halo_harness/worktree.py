@@ -35,9 +35,11 @@ def _git(args: list, cwd: Path) -> "subprocess.CompletedProcess":
     treats a nonzero returncode as "this git call failed" (reading
     `stderr`/`stdout` for the reason), so a synthetic result here is
     enough to route through that same, already-correct path."""
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
     try:
-        return subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", timeout=30)
+        argv, env = git_own.command(cwd, *args, filters=True)  # add/remove check out; hooks
+        return subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=30, env=env)
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(["git", *args], 1, "", f"git: {e}")
 

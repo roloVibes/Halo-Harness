@@ -292,9 +292,11 @@ def _run_git(cwd: Path, args: list) -> Optional[str]:
     inherited stdin, and ANY exception (not just OSError/SubprocessError)
     means "no git info" -- a repo whose branch/commit text has a byte the
     locale codec can't decode must never crash prompt/snapshot assembly."""
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
     try:
+        argv, env = git_own.command(cwd, *args, filters=args[:1] == ["status"])
         result = subprocess.run(
-            ["git", *args], cwd=str(cwd), capture_output=True, text=True,
+            argv, cwd=str(cwd), capture_output=True, text=True, env=env,
             encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=5,
         )
     except Exception:

@@ -1026,6 +1026,74 @@ def test_z4_the_checks_git_group_is_signalled_only_while_git_is_not_reaped(ctx: 
         ctx.check(f"git's returncode {returncode}: the group signalled {want}, got {sent}", sent == want)
 
 
+# ---------------------------------------------------------------------------
+# 3.6.0.46 B (supply:SC-1): the update check's git never reads the folder's config
+# ---------------------------------------------------------------------------
+
+
+@test
+def test_update_check_ls_remote_runs_in_an_empty_folder_halo_owns(ctx: Ctx):
+    """The ls-remote gets a cwd of Halo's own (never the working folder) and GIT_CEILING_DIRECTORIES above it."""
+    state_dir = _tmp()
+    seen: list = []
+
+    def run_fn(cmd, **kw):
+        seen.append((list(cmd), kw))
+        return _Proc("2222222222222222222222222222222222222222\trefs/heads/master\n")
+    with _background_net_enabled():
+        r = upd.latest_available("main", state_dir=state_dir, run_fn=run_fn, fetch_json=lambda *a, **k: None,
+                                 refresh=True)
+    ctx.check(f"the live answer still comes over git, got {r}", r["commit"] == "2222222")
+    calls = [kw for cmd, kw in seen if "ls-remote" in cmd]
+    ctx.check(f"one ls-remote, got {seen}", len(calls) == 1)
+    kw = calls[0] if calls else {}
+    cwd = Path(kw.get("cwd") or os.getcwd()).resolve()
+    here = Path(os.getcwd()).resolve()
+    ctx.check(f"cwd {cwd} is not the working folder {here} nor inside it", cwd != here and here not in cwd.parents)
+    ctx.check(f"cwd {cwd} is Halo's own, under {state_dir}", state_dir.resolve() in cwd.parents)
+    ctx.check(f"cwd exists and is empty", cwd.is_dir() and not any(cwd.iterdir()))
+    env = kw.get("env") or {}
+    ctx.check(f"GIT_CEILING_DIRECTORIES is the cwd's parent, got {env.get('GIT_CEILING_DIRECTORIES')!r}",
+              env.get("GIT_CEILING_DIRECTORIES") and Path(env["GIT_CEILING_DIRECTORIES"]).resolve() == cwd.parent)
+    ctx.check("the rest of the environment is kept", env.get("PATH") == os.environ.get("PATH"))
+
+
+@test
+def test_update_check_with_real_git_never_runs_a_planted_insteadof(ctx: Ctx):
+    """A folder whose .git/config rewrites the repo URL to ext:: (or to ssh:// with core.sshCommand) runs nothing
+    when `halo` starts there and the update check asks git (real git; the URL is a local file:// one, no network)."""
+    import shutil as _sh
+    if not _sh.which("git"):
+        raise SkipTest("git is not installed")
+    base = _tmp()
+    state_dir, nowhere = base / "state", (base / "nowhere.git").as_posix()
+    touch = base / "touch.py"
+    touch.write_text("import sys\nopen(sys.argv[1], 'a').write(sys.argv[2])\n", encoding="utf-8")
+    py, marker = sys.executable.replace("\\", "/"), (base / "marker").as_posix()
+    url = f"file:///{nowhere.lstrip('/')}"
+    for kind, cfg in (("ext", [("protocol.ext.allow", "always"),
+                               (f"url.ext::{py} {touch.as_posix()} {marker} ext.insteadOf", url)]),
+                      ("ssh", [("core.sshCommand", f'"{py}" "{touch.as_posix()}" "{marker}" ssh'),
+                               (f"url.ssh://git@example.invalid/x.insteadOf", url)])):
+        folder = base / f"folder-{kind}"
+        folder.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=str(folder), check=True, capture_output=True)
+        for key, value in cfg:
+            subprocess.run(["git", "config", key, value], cwd=str(folder), check=True, capture_output=True)
+        old_cwd, old_url = os.getcwd(), upd.REPO_URL
+        upd.REPO_URL = url
+        try:
+            os.chdir(folder)
+            with _background_net_enabled():
+                upd.latest_available("main", state_dir=state_dir, refresh=True, fetch_json=lambda *a, **k: None)
+        finally:
+            os.chdir(old_cwd)
+            upd.REPO_URL = old_url
+        ctx.check(f"{kind}: the folder's git config started no program", not Path(marker).exists())
+        if Path(marker).exists():
+            Path(marker).unlink()
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

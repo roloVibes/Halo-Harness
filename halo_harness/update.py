@@ -611,11 +611,24 @@ def _leaving() -> bool:
     return closing.leaving()
 
 
-def _fetch_latest(channel: str, *, run_fn, fetch_json) -> dict:
+def _git_outside_any_repo(state_dir=None) -> dict:
+    """3.6.0.46 B (supply:SC-1): the update check's git runs in an empty folder of Halo's own, with
+    GIT_CEILING_DIRECTORIES at its parent, so it reads no repository's config: the working folder's `.git/config`
+    (a `url.<x>.insteadOf` to `ext::`, or to ssh with `core.sshCommand`) would otherwise start a program."""
+    if state_dir is None:
+        from halo_harness.config.paths import bridge_home
+        state_dir = bridge_home()
+    empty = Path(state_dir) / "run" / "git-empty"
+    empty.mkdir(parents=True, exist_ok=True)
+    return {"cwd": str(empty), "env": {**os.environ, "GIT_CEILING_DIRECTORIES": str(empty.parent)}}
+
+
+def _fetch_latest(channel: str, *, run_fn, fetch_json, state_dir=None) -> dict:
     if shutil.which("git"):
         try:
             r = run_fn(["git", "ls-remote", "--heads", "--tags", REPO_URL],
-                       capture_output=True, text=True, timeout=CHECK_TIMEOUT_S, stop=_leaving)
+                       capture_output=True, text=True, timeout=CHECK_TIMEOUT_S, stop=_leaving,
+                       **_git_outside_any_repo(state_dir))
             if r.returncode == 0:
                 parsed = _parse_ls_remote(r.stdout, channel)
                 if parsed:
@@ -712,7 +725,7 @@ def latest_available(channel: Optional[str] = None, *, refresh: bool = False,
         else:
             reason = "update.check is off" if checking_disabled else "background network disabled"
         return {"channel": channel, "commit": None, "ref": None, "reason": reason, "source": "disabled"}
-    result = _fetch_latest(channel, run_fn=run_fn, fetch_json=fetch_json)
+    result = _fetch_latest(channel, run_fn=run_fn, fetch_json=fetch_json, state_dir=state_dir)
     if result.get("commit") is None and isinstance(cached, dict):  # 3.3.16.0: the answer says it is the cache's (update_note.py)
         # round C: the live query (5s-capped) genuinely failed -- fall
         # back to the last known-good cached answer rather than reporting

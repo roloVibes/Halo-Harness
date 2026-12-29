@@ -186,8 +186,10 @@ def named_files(text: str, cwd: Path) -> "list[str]":
 
 def _repo_changed(cwd: Path) -> bool:
     from halo_harness import subprocess_safe as subprocess
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
     try:
-        got = subprocess.run(["git", "status", "--porcelain"], cwd=str(cwd), capture_output=True, text=True, timeout=10)
+        argv, env = git_own.command(cwd, "status", "--porcelain", filters=True)
+        got = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, timeout=10, env=env)
     except (OSError, subprocess.SubprocessError):
         return False
     return got.returncode == 0 and bool(got.stdout.strip())

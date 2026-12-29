@@ -165,9 +165,11 @@ def diff_stat(cwd, files: list, base: Optional[str] = None) -> dict:
 
 def _git(cwd, *args) -> str:
     from halo_harness import subprocess_safe as subprocess
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
     try:
-        proc = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=30, stdin=subprocess.DEVNULL)
+        argv, env = git_own.command(cwd, *args, filters=args[:1] == ("diff",))
+        proc = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=30, stdin=subprocess.DEVNULL, env=env)
     except (OSError, subprocess.SubprocessError):
         return ""
     return (proc.stdout or "") if proc.returncode == 0 else ""

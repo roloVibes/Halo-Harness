@@ -33,8 +33,9 @@ def _file_state(cwd: Path, rel: str) -> Optional[str]:
 def _current_excerpt(cwd: Path, rel: str, limit: int = 12_000) -> str:
     """The file's changes against HEAD, or its numbered content outside a repo."""
     try:
-        r = subprocess.run(["git", "diff", "--no-color", "--no-ext-diff", "-U3", "HEAD", "--", rel], cwd=str(cwd),
-                           capture_output=True, timeout=60)
+        from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
+        argv, env = git_own.command(cwd, "diff", "--no-color", "--no-ext-diff", "-U3", "HEAD", "--", rel, filters=True)
+        r = subprocess.run(argv, cwd=str(cwd), capture_output=True, timeout=60, env=env)
         text = r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
     except (OSError, subprocess.TimeoutExpired):
         text = ""

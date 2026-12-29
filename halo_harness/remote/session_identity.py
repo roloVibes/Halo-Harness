@@ -163,8 +163,10 @@ def project_stub(cwd) -> dict:
 
 def _git(cwd: str, *args: str) -> Optional[str]:
     env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
     try:
-        r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+        argv, env = git_own.command(cwd, *args, env=env, filters=args[:1] == ("status",), timeout=GIT_TIMEOUT_S)
+        r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=GIT_TIMEOUT_S, stdin=subprocess.DEVNULL, env=env)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None

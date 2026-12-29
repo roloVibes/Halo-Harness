@@ -92,9 +92,15 @@ def git_head_before(path, timeout: float = _BEFORE_TIMEOUT_S) -> "bytes | _NotKe
     deadline = time.monotonic() + timeout
     p = Path(path)
     env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's own smudge filter is never run
     try:
-        proc = subprocess.Popen(["git", "-C", str(p.parent), "cat-file", "--filters", f"HEAD:./{p.name}"],
-                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+        names = git_own.folder_filters(p.parent, env, timeout=max(0.1, deadline - time.monotonic()))
+        if git_own.folder_filter_of(p, names, env, timeout=max(0.1, deadline - time.monotonic())) is not None:
+            return None  # the folder's own filter covers it: its smudged text is unknown, no before (as for LFS)
+        argv, env = git_own.command(p.parent, "-C", str(p.parent), "cat-file", "--filters", f"HEAD:./{p.name}",
+                                    env=env, filters=names)
+        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                env=env)
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     got: dict = {}
@@ -770,11 +776,11 @@ def git_status_dirty_paths(cwd) -> "Optional[dict]":
     bounded before/after diff still carries (it cannot tell a file that was
     modified, then modified AGAIN by this command, from one left alone --
     both show the same status code on both sides)."""
+    from halo_harness import git_own  # 3.6.0.46 B: the folder's git config starts no program
     try:
-        result = subprocess.run(
-            ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
-            cwd=str(cwd), capture_output=True, text=True, timeout=5,
-        )
+        argv, env = git_own.command(cwd, "status", "--porcelain=v1", "-z", "--untracked-files=all",
+                                    filters=True)
+        result = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, timeout=5, env=env)
     except (OSError, subprocess.SubprocessError):
         return None
     if result.returncode != 0:
@@ -789,7 +795,8 @@ def git_status_dirty_paths(cwd) -> "Optional[dict]":
     # root `--porcelain` paths are already relative to.
     try:
         root_result = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"], cwd=str(cwd), capture_output=True, text=True, timeout=5,
+            git_own.command(cwd, "rev-parse", "--show-toplevel")[0], cwd=str(cwd), capture_output=True, text=True,
+            timeout=5,
         )
     except (OSError, subprocess.SubprocessError):
         return None
