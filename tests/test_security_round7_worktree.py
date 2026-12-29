@@ -225,9 +225,9 @@ def test_b3_git_own_real_worktree_of_trusted_repo_keeps_filters(ctx: Ctx):
     cj = {"projects": {_key(main): {"hasTrustDialogAccepted": True}}}
     with _home({}, cj):
         ctx.check("the trusted main repo: nothing turned off",
-                  tuple(git_own.folder(main)) == ([], [], False))
+                  tuple(git_own.folder(main))[:3] == ([], [], False))
         ctx.check("a real worktree of it: nothing turned off, as the main repo (it shares its .git/config)",
-                  tuple(git_own.folder(wt)) == ([], [], False))
+                  tuple(git_own.folder(wt))[:3] == ([], [], False))
     with _home({}, {}):
         got = git_own.folder(wt)
         ctx.check("the same worktree when the main repo is NOT trusted: its filter is turned off",

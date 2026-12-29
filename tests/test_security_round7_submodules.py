@@ -40,7 +40,7 @@ class _Box:
         self.marker = self.base / "marker"
         touch = self.base / "touch.py"
         touch.write_text("import sys\nopen(sys.argv[1], 'a').write(sys.argv[2] + '\\n')\n"
-                         "sys.stdout.write(sys.stdin.read())\n", encoding="utf-8")
+                         "if sys.argv[2] != 'textconv':\n    sys.stdout.write(sys.stdin.read())\n", encoding="utf-8")
         py = sys.executable.replace("\\", "/")
         self.prog = lambda tag: f'"{py}" "{touch.as_posix()}" "{self.marker.as_posix()}" {tag}'
 
