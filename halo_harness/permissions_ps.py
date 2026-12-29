@@ -112,6 +112,7 @@ def _units(command: str, cwd, depth: int = 0) -> list:
     from halo_harness.permissions import split_powershell_segments
     out = []
     for seg in split_powershell_segments(command):
+        seg = _pa.unescape_head(seg)  # 3.6.0.46 (perms:P6): `G`et-Content` is Get-Content
         tokens = _pa._tokens(_pa.clean_head(seg))
         if _head(tokens) in _CD:
             words = _args(tokens[1:])[0]

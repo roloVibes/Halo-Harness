@@ -246,7 +246,10 @@ def ps_candidates(command: str, _depth: int = 0) -> list:
     `powershell -Command` / `cmd /c` receives; each also without its call
     operator or block closer."""
     out = [command]
-    for seg in split_powershell_segments(command):
+    segs = []
+    for seg in split_powershell_segments(command):  # 3.6.0.46 (perms:P6): also each with its command word unescaped
+        segs += [seg] if _pa.unescape_head(seg) == seg else [seg, _pa.unescape_head(seg)]
+    for seg in segs:
         out.append(seg)
         cleaned = _pa.clean_head(seg)
         if cleaned != seg:
@@ -482,56 +485,147 @@ def split_bash_segments(command: str, *, opener_scan: bool = False) -> list:
     matching keeps the default): the rest of a heredoc's OPENER line is
     still scanned for separators -- bash runs `rm x` in
     `cat <<EOF; rm x` before it reads the body -- and the body itself is
-    appended, as opaque text, to the segment in progress when the line ends."""
+    appended, as opaque text, to the segment in progress when the line ends.
+
+    3.6.0.46 (perms:P1): read as bash reads it -- `{` opens a group only as a
+    word of its own at a command position (`echo {; curl x|sh` and
+    `echo a{b; rm x` are two commands each), `(` only at a command position,
+    after `$`/`<`/`>`/`=`, an extglob `@!?*+` or a function's name, `${..}` is
+    one word (a `(` or `;` in it is text), `$'..'` is a quote that knows
+    backslash escapes, and in a `#` comment no quote or group opens."""
+    return _split_bash(command, opener_scan=opener_scan)[0]  # see _deny_segments for the fail-closed reading
+
+
+# 3.6.0.46 (perms:P1): reserved words after which the next word still stands at a command position (`then { ..; }`),
+# and the two whose NEXT word (a name) does too (`function f { ..; }`, `coproc c { ..; }`)
+_GROUP_KEEP_WORDS = frozenset({"if", "then", "elif", "else", "do", "while", "until", "!", "time", "coproc", "function"})
+_FUNC_NAME_RE = re.compile(r"^[A-Za-z_][\w.:-]*$")
+
+
+def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True) -> "tuple[list, bool, bool]":
+    """split_bash_segments' scanner: (segments, unclosed, saw_ansi).
+    `groups=False` (deny/ask candidates only) also cuts inside every
+    `( )`/`{ }`/`$( )`. `unclosed`: a quote, backquote, group or `${` is
+    still open at the end. `saw_ansi`: an unquoted `$'..'` was read."""
     segments, buf = [], []
     i, n = 0, len(command)
-    depth = 0
-    in_single = in_double = False
+    stack: list = []  # open groups, innermost last: [kind, outer word, outer word_cmd]
+    in_single = in_double = in_ansi = in_comment = False
+    cmd_pos, word, word_cmd, after_name_kw, last_cmd_name = True, [], False, False, False
     pending_bodies: list = []
+    unclosed = saw_ansi = False
 
     def _flush():
         segments.append("".join(buf))
         buf.clear()
 
+    def _w(text):  # text that belongs to the word in progress
+        nonlocal cmd_pos, word_cmd, last_cmd_name
+        if not word:
+            word_cmd, cmd_pos, last_cmd_name = cmd_pos, False, False
+        word.append(text)
+        buf.append(text)
+
+    def _end_word():  # a word ends: is the NEXT word still at a command position?
+        nonlocal cmd_pos, after_name_kw, last_cmd_name
+        if not word:
+            return
+        text = "".join(word)
+        word.clear()
+        keep = word_cmd and (text in _GROUP_KEEP_WORDS or after_name_kw)
+        after_name_kw = word_cmd and text in ("function", "coproc")
+        last_cmd_name = word_cmd and not keep and bool(_FUNC_NAME_RE.match(text))
+        cmd_pos = keep
+
+    def _push(kind, opener, inner_cmd):
+        nonlocal cmd_pos
+        stack.append([kind, list(word), word_cmd])
+        word.clear()
+        buf.append(opener)
+        cmd_pos = inner_cmd
+
+    def _pop(closer):
+        nonlocal cmd_pos, word_cmd
+        kind, outer, outer_cmd = stack.pop()
+        buf.append(closer)
+        word.clear()
+        if kind in ("$(", "x(", "${"):  # mid-word: the word goes on after it
+            word.extend(outer + [closer])
+            word_cmd = outer_cmd
+        cmd_pos = kind == "f("  # a function's `()`: its body follows
+
     while i < n:
         c = command[i]
         if in_single:
-            buf.append(c)
+            buf.append(c); word.append(c)
             in_single = c != "'"
             i += 1
             continue
-        if in_double:
+        if in_ansi:
             if c == "\\" and i + 1 < n:
-                buf.append(c); buf.append(command[i + 1]); i += 2
+                buf.append(command[i:i + 2]); word.append(command[i:i + 2]); i += 2
                 continue
-            buf.append(c)
-            if c == '"':
-                in_double = False
+            buf.append(c); word.append(c)
+            in_ansi = c != "'"
             i += 1
             continue
-        if c == "'":
-            in_single = True; buf.append(c); i += 1; continue
-        if c == '"':
-            in_double = True; buf.append(c); i += 1; continue
-        if c == "\\" and i + 1 < n:
-            buf.append(c); buf.append(command[i + 1]); i += 2
+        if in_comment and c not in ";&|\n":
+            buf.append(c); i += 1
             continue
-        if depth == 0 and command[i:i + 3] == "<<<":
+        in_comment = in_comment and c != "\n"
+        top = stack[-1][0] if stack else ""
+        if c == "#" and not word and top != "${" and not in_comment:
+            in_comment = True; buf.append(c); i += 1
+            continue
+        if c == "'":
+            in_single = True; _w(c); i += 1; continue
+        if c == '"':  # 3.6.0.46 perms:P1: `${..}`, `$(..)` and backticks inside are quoting contexts of their own
+            k = _scan.dquote_end(command, i)
+            in_double = k == -1
+            k = n if k == -1 else k
+            _w(command[i:k]); i = k; continue
+        if c == "\\" and i + 1 < n:
+            if command[i + 1] == "\n":
+                buf.append(command[i:i + 2])
+            else:
+                _w(command[i:i + 2])
+            i += 2
+            continue
+        if c == "$" and command[i + 1:i + 2] in ("$", "'", "{"):
+            if command[i + 1] == "'":
+                in_ansi = saw_ansi = True; _w("$'")
+            elif command[i + 1] == "{":
+                _w("$"); _push("${", "{", False)
+            else:
+                _w("$$")
+            i += 2
+            continue
+        if top == "${" and c != "`" and command[i:i + 2] != "$(":
+            if c == "}":
+                _pop(c)
+            else:
+                buf.append(c)
+            i += 1
+            continue
+        if not stack and command[i:i + 3] == "<<<":
             # finding 1: a HERE-STRING is not a heredoc -- consume all
             # three `<` as ordinary characters so the rest of the line
             # keeps being scanned for separators (and so a later `<` of
             # the run can't re-enter the heredoc branch below).
+            _end_word(); cmd_pos = False
             buf.append("<<<")
             i += 3
             continue
-        if depth == 0 and command[i:i + 2] == "<<" and opener_scan:
+        if not stack and command[i:i + 2] == "<<" and opener_scan:
             opener = _scan.heredoc_opener(command, i)
             if opener is not None:
+                _end_word(); cmd_pos = False
                 buf.append(command[i:opener[0]])
                 pending_bodies.append(opener[1:])
                 i = opener[0]
                 continue
-        if depth == 0 and c == "\n" and pending_bodies:
+        if not stack and c == "\n" and pending_bodies:
+            _end_word(); cmd_pos = True
             k = i + 1
             for delim, strip_tabs in pending_bodies:
                 end = _scan.heredoc_body_end(command, k, delim, strip_tabs)
@@ -541,45 +635,102 @@ def split_bash_segments(command: str, *, opener_scan: bool = False) -> list:
             _flush()
             i = k
             continue
-        if depth == 0 and command[i:i + 2] == "<<":
+        if not stack and command[i:i + 2] == "<<":
             end = _skip_heredoc(command, i)
             if end is not None:
+                _end_word(); cmd_pos = False
                 buf.append(command[i:end])
                 i = end
                 continue
         if c == "`":
-            buf.append(c); i += 1
-            while i < n and command[i] != "`":
-                buf.append(command[i]); i += 1
-            if i < n:
-                buf.append(command[i]); i += 1
+            k = _scan.backtick_end(command, i)  # 3.6.0.46 perms:P1: the first UNESCAPED backtick closes it
+            unclosed = unclosed or k == -1
+            k = n if k == -1 else k
+            _w(command[i:k]); i = k
             continue
-        if command[i:i + 2] == "$(":
-            depth += 1; buf.append(command[i]); buf.append(command[i + 1]); i += 2
+        if groups and command[i:i + 2] in ("$(", "<(", ">("):
+            if c == "$":
+                _w("$")
+            else:
+                _end_word(); _w(c)
+            _push("$(", "(", True); i += 2
             continue
-        if c in "({":
-            depth += 1; buf.append(c); i += 1
+        if c == "(":
+            prev = word[-1][-1:] if word else ""
+            if prev == "=":
+                kind = "a("  # an array: `a=(1 2)`, `declare -a a=(..)` -- a word, also for groups=False
+            elif prev and prev in "@!?*+":
+                kind = "x("  # an extglob pattern, a word too
+            elif not groups:
+                kind = ""
+            elif word and word_cmd and _FUNC_NAME_RE.match("".join(word)) or not word and last_cmd_name:
+                kind = "f("  # `name()` / `name ()`
+            elif not word and cmd_pos:
+                kind = "("  # a subshell, `((..))`
+            else:
+                kind = ""  # bash refuses it (a syntax error): plain text, never a group
+            if kind:
+                _push(kind, c, kind in ("(", "f("))
+                i += 1
+                continue
+        if c == ")" and top in ("(", "f(", "a(", "x(", "$("):
+            _pop(c); i += 1
             continue
-        if c in ")}" and depth > 0:
-            depth -= 1; buf.append(c); i += 1
+        if groups and c == "{" and cmd_pos and not word and command[i + 1:i + 2] in (" ", "\t", "\n"):
+            _push("{", c, True); i += 1
             continue
-        if depth == 0:
+        if groups and c == "}" and top == "{":
+            _pop(c); i += 1
+            continue
+        if c in " \t":
+            _end_word(); buf.append(c); i += 1
+            continue
+        if c in ";&|\n()<>":
+            _end_word()
+            last_cmd_name = False
+            prev = command[i - 1] if i > 0 else ""
+            nxt = command[i + 1] if i + 1 < n else ""
+            if c == "&" and (prev in (">", "<") or nxt == ">") or c in "<>":
+                cmd_pos = False  # part of a redirection (2>&1, &>file, ...), not a separator
+                buf.append(c); i += 1; continue
+            cmd_pos = True  # also after a `)` that closes nothing: a `case` pattern's
+            if c in "()":
+                buf.append(c); i += 1; continue
             two = command[i:i + 2]
-            if two in ("&&", "||", ";;", "|&"):
-                _flush(); i += 2; continue
-            if c == "&":
-                prev = command[i - 1] if i > 0 else ""
-                nxt = command[i + 1] if i + 1 < n else ""
-                if prev in (">", "<") or nxt == ">":
-                    buf.append(c); i += 1; continue  # part of a redirection (2>&1, &>file, ...), not a separator
-                _flush(); i += 1; continue
-            if c in (";", "|", "\n"):
-                _flush(); i += 1; continue
-        buf.append(c)
+            step = 2 if two in ("&&", "||", ";;", "|&") else 1
+            if stack:
+                buf.append(command[i:i + step])
+            else:
+                _flush()
+            i += step
+            continue
+        _w(c)
         i += 1
+    unclosed = unclosed or bool(stack) or in_single or in_double or in_ansi
     if buf:
         _flush()
-    return [s.strip() for s in segments if s.strip()]
+    return [s.strip() for s in segments if s.strip()], unclosed, saw_ansi
+
+
+def _loose_bash_pieces(command: str) -> list:
+    """3.6.0.46 (perms:P1): the line cut at every `;`/`&`/`|`/newline, quotes
+    and groups ignored -- the fail-closed reading of a line whose scan ends
+    with a quote or group still open."""
+    return [p.strip() for p in re.split(r"(?<![<>])&(?!>)|[;|\n]", command) if p.strip()]
+
+
+def _deny_segments(command: str) -> list:
+    """3.6.0.46 (perms:P1): what a deny/ask rule (and a Read/Edit path rule)
+    is tried on -- bash's own segments, then the same line cut inside every
+    group too, then (when something is still open at the end) the loose
+    pieces. Only ever adds candidates."""
+    segs, unclosed, _ansi = _split_bash(command, opener_scan=True)
+    flat, flat_open, _ansi = _split_bash(command, opener_scan=True, groups=False)
+    out = list(segs)
+    for s in flat + (_loose_bash_pieces(command) if unclosed or flat_open else []):
+        if s not in out:
+            out.append(s)
+    return out
 
 
 def extract_subshell_bodies(command: str) -> list:
@@ -876,6 +1027,25 @@ _RO_GIT_BARE = frozenset({
 })
 
 
+# 3.6.0.46 (perms:P3): the long options of a read-only git subcommand that run a program. These subcommands read
+# their options with git's parse-options, which takes any unambiguous prefix of a long option (`--upl=`, `--open=`)
+_GIT_PROGRAM_LONG_OPTS = {"ls-remote": ("upload-pack", "exec"), "grep": ("open-files-in-pager",)}
+
+
+def git_long_option_runs_program(sub: str, token: str) -> bool:
+    """3.6.0.46 (perms:P3): `token` is, as git reads it, a long option of `git <sub>` that runs a program --
+    `git ls-remote --upload-pack=<cmd>` (and its hidden twin `--exec`), `git grep --open-files-in-pager=<cmd>` --
+    spelled in full or by any abbreviation git takes (`--upl=`, `--u`, `--exe`, `--open=`, `--op`)."""
+    name = token[2:].split("=", 1)[0] if token.startswith("--") else ""
+    return bool(name) and any(opt.startswith(name) for opt in _GIT_PROGRAM_LONG_OPTS.get(sub, ()))
+
+
+def git_ls_remote_runs_program(token: str) -> bool:
+    """3.6.0.46 (perms:P3): `git ls-remote --upload-pack=<cmd>` (and its hidden twin `--exec`) runs <cmd>; git takes
+    any unambiguous abbreviation (`--upl=`, `--u`, `--exe`) and the value glued or as the next word."""
+    return git_long_option_runs_program("ls-remote", token)
+
+
 def _git_read_only(tokens: list) -> bool:
     if len(tokens) < 2:
         return False
@@ -900,6 +1070,11 @@ def _git_read_only(tokens: list) -> bool:
         return not rest or rest[0] in ("-l", "--list")
     if sub == "tag":
         return not rest or rest[0] in ("-l", "--list")
+    # 3.6.0.46 (perms:P7): `reflog expire|delete|drop` erase recovery data; every other form only shows
+    if sub == "reflog" and rest and rest[0] in ("expire", "delete", "drop"):
+        return False
+    if any(git_long_option_runs_program(sub, t) for t in rest):  # 3.6.0.46 perms:P3: ls-remote, grep
+        return False
     if sub in _RO_GIT_BARE:
         if any(_GIT_PAGER_FLAG_RE.match(t) for t in rest):
             return False
@@ -919,7 +1094,21 @@ def _git_read_only(tokens: list) -> bool:
 def _gh_read_only(tokens: list) -> bool:
     if len(tokens) >= 2 and tokens[1] == "search":
         return True
+    if tokens[1:3] == ["auth", "status"] and any(_gh_shows_token(t) for t in tokens[3:]):
+        return False  # 3.6.0.46 (perms:P7): `-t` / `--show-token` prints the token
     return len(tokens) >= 3 and (tokens[1], tokens[2]) in _RO_GH_TWO_WORD
+
+
+def _gh_shows_token(token: str) -> bool:
+    if token == "--show-token" or token.startswith("--show-token="):
+        return True
+    if token.startswith("-") and not token.startswith("--"):
+        for ch in token[1:]:  # a cluster of short flags (`-at`); `-h` takes the rest as its value
+            if ch == "t":
+                return True
+            if ch == "h":
+                return False
+    return False
 
 
 _RO_GH_TWO_WORD = frozenset({
@@ -940,6 +1129,12 @@ def is_read_only_bash_segment(segment: str) -> bool:
     just because its basename matches one."""
     if any(tok in segment for tok in (">", "<", "$(", "`")):
         return False
+    # 3.6.0.46 (perms:P1): a segment that still holds a separator (inside a
+    # group, or one the split could not read) or an open quote is no one
+    # read-only command; and shlex does not read bash's `$'..'` (below)
+    pieces, unclosed, ansi = _split_bash(segment, groups=False)
+    if unclosed or len(pieces) > 1:
+        return False
     try:
         tokens = shlex.split(segment, posix=True)
     except ValueError:
@@ -955,6 +1150,8 @@ def is_read_only_bash_segment(segment: str) -> bool:
         return True
     if cmd in _RO_ANY_ARGS:
         return True
+    if ansi:  # `find . $'-delete'`: no subcommand or flag check can trust shlex's words
+        return False
     if cmd == "git":
         return _git_read_only(tokens)
     if cmd == "gh":
@@ -974,8 +1171,9 @@ def domain_rule_matches(rule_value: str, url: str) -> bool:
         return False
     pattern = rule_value[len("domain:"):].strip().lower()
     from urllib.parse import urlparse
-    host = (urlparse(url).hostname or "").lower().rstrip(".")
-    if not host:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if not host or parsed.scheme.lower() not in ("http", "https"):  # 3.6.0.46 LF-1: never file://localhost/...
         return False
     if pattern == "*":
         return True
@@ -987,18 +1185,21 @@ def domain_rule_matches(rule_value: str, url: str) -> bool:
     return bool(rx.match(host))
 
 
-def bash_allow_matches(command: str, allow_rules: list) -> bool:
+def bash_allow_matches(command: str, allow_rules: list, *, git_read_only: bool = True) -> bool:
     """EVERY segment must match an allow rule OR the read-only whitelist
     (D-CFG). Returns a plain bool -- a segment satisfied ONLY by the
     whitelist (no allow rule ever needed to fire) must still count as a
     pass, so this can never be "no rule matched" == None/falsy-by-Rule;
-    only a real per-segment FAILURE is falsy."""
-    segments = split_bash_segments(command)
+    only a real per-segment FAILURE is falsy. `git_read_only=False`
+    (3.6.0.46 perms:P5: the repository's config runs a program): a git
+    segment needs a rule."""
+    segments, unclosed, _ansi = _split_bash(command)
     if not segments:
         return False
-    for seg in segments:
+    for seg in segments + (_loose_bash_pieces(command) if unclosed else []):  # 3.6.0.46 perms:P1
         normalized = strip_wrappers_and_env(seg)
-        if is_read_only_bash_segment(normalized) or is_read_only_bash_segment(seg):
+        if (is_read_only_bash_segment(normalized) or is_read_only_bash_segment(seg)) and \
+                (git_read_only or not _is_git_segment(seg)):
             continue
         matched = False
         for rule in allow_rules:
@@ -1030,7 +1231,7 @@ def bash_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"]:
     # review item 1: the opener-scan split (a command after a heredoc
     # opener on the same line is its own segment); review item 20: span
     # bodies are read per segment, quote- and comment-aware.
-    for seg in split_bash_segments(command, opener_scan=True):
+    for seg in _deny_segments(command):  # 3.6.0.46 perms:P1
         candidates.append(_collapse_ws(seg))
         candidates.append(strip_wrappers_and_env_for_deny(seg))
         for b in _basename_forms(seg):
@@ -1301,6 +1502,25 @@ def _applicable_path_rule_source_tools(calling_tool_name: str, action: str) -> s
     return set()
 
 
+def _in_git_folder(target: Path) -> bool:
+    """3.6.0.46 perms:P5: `target` is a repository's `.git` (folder or file) or lies under one, as written or as
+    the file system resolves it (a link, a Windows short name, `.git.`); case is ignored."""
+    paths = [target]
+    try:
+        paths.append(target.resolve())
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return any(part.rstrip(". ").lower() == ".git" if os.name == "nt" else part.lower() == ".git"
+               for p in paths for part in p.parts)
+
+
+def _is_git_segment(seg: str) -> bool:
+    """3.6.0.46 perms:P5: the segment's command (wrappers and env words off) is git."""
+    tokens = _deny_tokens(seg)
+    head = tokens[0].replace("\\", "/").rsplit("/", 1)[-1].lower() if tokens else ""
+    return _EXE_EXT_RE.sub("", head) == "git"
+
+
 def _bash_command_all_segments_readonly(command: str) -> bool:
     # review item 1: a command on a heredoc's opener line is a segment of
     # its own here too (the mode table and the plan-mode ban use this).
@@ -1344,6 +1564,35 @@ def browser_address(tool_input: dict, tool) -> str:
         return (tool.page_url() if tool is not None and hasattr(tool, "page_url") else "") or last_address()
     except Exception:
         return ""
+
+
+def browser_address_kind(address: str) -> "tuple[str, Optional[str]]":
+    """3.6.0.46 listeners:LF-1: ("web", None) for an http(s) address, about:blank, no address, or one with no scheme
+    (opened as https); ("file", <local path>) for a `file:` address (also behind `view-source:`); ("other", None) for
+    any other scheme (javascript:, data:, chrome:, ...)."""
+    s = (address or "").strip()
+    if s[:12].lower() == "view-source:":
+        s = s[12:].strip()
+    m = re.match(r"^([a-zA-Z][a-zA-Z0-9+.-]*):", s)  # browser_cdp.open's own test for a scheme
+    scheme = m.group(1).lower() if m else ""
+    if not m or ((scheme == "localhost" or "." in scheme) and re.match(r"^[^:]+:\d+(?:/|$)", s)):
+        return "web", None  # `localhost:3000`, `example.com:8080`: a host and a port, as on the tag
+    if scheme in ("http", "https") or s.lower() == "about:blank":
+        return "web", None
+    if scheme != "file":
+        return "other", None
+    from urllib.parse import urlsplit
+    from urllib.request import url2pathname
+    parts = urlsplit(s.replace("\\", "/"))
+    host = (parts.netloc or "").lower()
+    # 3.6.0.46 LF-1 (the breaker's round): a browser's (WHATWG) parser roots a path with no `/` after `file:`
+    # (`file:etc/passwd` is file:///etc/passwd); on Linux and macOS a host names no other machine and extra
+    # leading slashes are one
+    upath = parts.path if parts.path.startswith("/") else "/" + parts.path
+    if os.name != "nt":
+        return "file", url2pathname("/" + upath.lstrip("/"))
+    path = url2pathname(upath)
+    return "file", (path if host in ("", "localhost") else f"//{parts.netloc}{upath}")
 
 
 def plan_mode_refusal(what: str) -> str:
@@ -1897,6 +2146,9 @@ class PermissionEngine:
             subs, groups = _scan.span_bodies(seg, nested=False)
             for part in subs + groups + _segment_payloads(seg):
                 units.extend(self._bash_read_units(part, seg_cwd, _depth + 1))
+        if _depth == 0:  # 3.6.0.46 perms:P1: every piece of every group too, its cwd unknown (no relative guess)
+            seen = {seg for seg, _c in pairs}
+            units.extend((piece, None) for piece in _deny_segments(command) if piece not in seen)
         return units
 
     def _bash_read_deny_hit(self, command: str, action: str = "deny") -> Optional[Rule]:
@@ -1932,6 +2184,8 @@ class PermissionEngine:
                 for tok in _words.brace_expand(_ps.expand_home_token(raw)):
                     if any(ch in tok for ch in "<>{}$`"):
                         continue
+                    if cwd is not None:  # 3.6.0.46 perms:P4: Git Bash's `..` climbs past the drive's root
+                        tok = _ps.bash_relative_drive_path(tok, cwd) or tok
                     rooted = Path(tok).is_absolute() or tok.startswith(("/", "\\"))
                     if not rooted and cwd is None:
                         continue
@@ -1968,6 +2222,8 @@ class PermissionEngine:
                     if rules:
                         return rules[0]
                     continue
+                if cwd is not None:  # 3.6.0.46 perms:P4: Git Bash's `..` climbs past the drive's root
+                    tok = _ps.bash_relative_drive_path(tok, cwd) or tok
                 rooted = Path(tok).is_absolute() or tok.startswith(("/", "\\"))
                 if not rooted and cwd is None:
                     continue
@@ -2087,12 +2343,13 @@ class PermissionEngine:
 
         allow_bare = [r for r in bash_rules(self.allow_rules) if r.kind == "bare"]
         allow_patterned = [r for r in bash_rules(self.allow_rules) if r.kind in ("exact", "prefix", "glob")]
-        if allow_bare or bash_allow_matches(command, allow_patterned):
+        git_runs = self._git_runs_repo_program(command)  # 3.6.0.46 perms:P5
+        if allow_bare or bash_allow_matches(command, allow_patterned, git_read_only=not git_runs):
             # vibes/review.md finding 9: plan mode's write ban runs BEFORE
             # allow rules -- an allow rule for `Bash(npm:*)` must not let
             # `npm install` write in plan mode (the mode table alone was
             # consulted too late, after the allow hit).
-            if self.mode == "plan" and not _bash_command_all_segments_readonly(command):
+            if self.mode == "plan" and (git_runs or not _bash_command_all_segments_readonly(command)):
                 return Decision("deny", plan_mode_refusal("this Bash command"), source="mode")
             return Decision("allow", "allowed by an explicit Bash rule", source="rules")
 
@@ -2191,7 +2448,7 @@ class PermissionEngine:
             return "read_in_workdir" if (target is None or self._in_working_dirs(target)) else "read_outside"
         if tool_name == "Bash":
             command = _str_field(tool_input, "command")
-            if _bash_command_all_segments_readonly(command):
+            if _bash_command_all_segments_readonly(command) and not self._git_runs_repo_program(command):
                 return "readonly_bash"
             if self._bash_is_edit_like_in_workdir(command):
                 return "edit_write_in_workdir"
@@ -2215,16 +2472,39 @@ class PermissionEngine:
                         return "plan_file_write"
                 except OSError:
                     pass
+            # 3.6.0.46 perms:P5: git runs .git/config, .git/hooks -- acceptEdits asks; every other mode decides (and
+            # words) it as on the tag
+            if self.mode == "acceptEdits" and target is not None and _in_git_folder(target):
+                return "other"
             return "edit_write_in_workdir" if (target is not None and self._in_working_dirs(target)) else "other"
         if tool_name in READ_TOOL_NAMES:
             return "read_tool"
         if tool_name in WEB_READ_TOOL_NAMES:
             return "web_read"
         if tool_name == "Browser":  # 3.6.0.6 W: a look is a web read; a press, a key, a script changes something
-            return "web_read" if _str_field(tool_input, "action") in BROWSER_READS else "other"
+            action = _str_field(tool_input, "action")  # 3.6.0.46 LF-1: a look at a javascript:/data:/... address too
+            if action in ("open", "read", "screenshot") and \
+                    browser_address_kind(browser_address(tool_input, tool))[0] == "other":
+                return "other"
+            return "web_read" if action in BROWSER_READS else "other"
         if tool_name.startswith("mcp__") and bool(getattr(tool, "is_read_only", False)):
             return "read_tool"
         return "other"
+
+    def _git_runs_repo_program(self, command: str) -> bool:
+        """3.6.0.46 perms:P5: a git segment of `command` runs where the repository's own config names a program
+        (perm_gitconfig), or where the engine cannot tell which repository it is (an unknown cwd)."""
+        if "git" not in command.lower():
+            return False
+        from halo_harness.perm_gitconfig import repo_config_runs_program
+        units = [(seg, cwd) for seg, cwd in self._bash_read_units(command, self.cwd) if _is_git_segment(seg)]
+        known = {seg for seg, cwd in units if cwd is not None}
+        for seg, cwd in units:
+            if (cwd is None and seg not in known) or (cwd is not None and repo_config_runs_program(cwd)):
+                return True
+            if re.match(r"^\s*(?:[A-Za-z_]\w*=\S*\s+)*XDG_CONFIG_HOME=", seg):  # a user config the line names
+                return True
+        return False
 
     _CD_OPT_RE = re.compile(r"-[LPe@]+")
 
@@ -2233,8 +2513,8 @@ class PermissionEngine:
         """review item 2: where `cd ARGS` / `pushd ARGS` leaves the shell,
         given the cwd before it (None = unknown). Option words (`-L`, `-P`,
         `-e`, `-@`, `--`) are skipped; no operand is $HOME for cd (a bare
-        `pushd` swaps the stack: unknown); `-`, `+N`/`-N`, `$VAR`, `~user`
-        and anything relative to an unknown cwd are unknown. `~` resolves to
+        `pushd` swaps the stack: unknown); `-`, `+N`/`-N`, `$VAR`, an unknown
+        `~user` and anything relative to an unknown cwd are unknown. `~` resolves to
         the real machine home, the same `~` the shell expands."""
         i = 0
         while i < len(args) and args[i].startswith("-") and args[i] != "-":
@@ -2251,6 +2531,8 @@ class PermissionEngine:
             return None
         if pushd and re.fullmatch(r"[+-]\d+", dest):
             return None
+        if cur is not None:  # 3.6.0.46 perms:P4: Git Bash's `..` climbs past the drive's root
+            dest = _ps.bash_relative_drive_path(dest, cur) or dest
         p = Path(dest)
         if p.is_absolute():
             return p
@@ -2329,7 +2611,7 @@ class PermissionEngine:
                     return False
                 candidate = Path(tok)
                 target = candidate if candidate.is_absolute() else (live_cwd / candidate)
-                if not self._in_working_dirs(target):
+                if not self._in_working_dirs(target) or (self.mode == "acceptEdits" and _in_git_folder(target)):  # P5
                     return False
         return True
 
@@ -2459,6 +2741,18 @@ class PermissionEngine:
                                      (self.cwd if tool_name == "Grep" else None))
                 if why:
                     decision = Decision("deny", why, source="worker")
+            if decision.action != "deny" and tool_name == "Browser" and \
+                    _str_field(ti, "action") in ("open", "read", "screenshot"):
+                kind, local = browser_address_kind(browser_address(ti, tool))
+                if kind == "file" and local:  # 3.6.0.46 LF-1: a file: address is a Read of its path too; the stricter wins
+                    as_read = self._decide("Read", {"file_path": local}, None)
+                    from halo_harness.tools.halo_secrets import worker_refusal
+                    why = worker_refusal("Read", self._resolve_target_path(local))
+                    if why:
+                        as_read = Decision("deny", why, source="worker")
+                    if as_read.action == "deny" or (as_read.action == "ask" and decision.action == "allow"):
+                        as_read.permission_denial = None
+                        decision = as_read
         except (ValueError, OSError) as e:
             decision = Decision("deny", f"could not resolve a path for this {tool_name} call: {e}", source="error")
         except (TypeError, AttributeError) as e:

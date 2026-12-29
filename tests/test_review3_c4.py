@@ -146,6 +146,312 @@ def test_item94_git_forms_that_mutate_or_run_programs_are_not_pooled(ctx: Ctx):
 
 
 @test
+def test_p3_git_ls_remote_upload_pack_is_never_read_only(ctx: Ctx):
+    """3.6.0.46 (perms:P3): `git ls-remote --upload-pack=<cmd>` (also its hidden twin `--exec`, any abbreviation git
+    accepts, the value glued or as the next word) runs <cmd>; it was on the read-only list and allowed in every mode."""
+    from halo_harness.permissions import is_read_only_bash_segment as seg_ro
+    from halo_harness.tools.bash import bash_command_is_read_only as ro
+    from tests.test_review3_a import ALL_ALLOW, decisions, sandbox
+    runs = ("git ls-remote --upload-pack='touch x;' .", "git ls-remote --upload-pack 'touch x' .", "git ls-remote --upl=x .",
+            "git ls-remote --u=x .", "git ls-remote --exec=x .", "git ls-remote --exe x .", "git ls-remote . --upload-pack=x")
+    with sandbox() as (_home, proj):
+        for cmd in runs:
+            ctx.check(f"not a read-only segment: {cmd}", seg_ro(cmd) is False)
+            got = decisions(proj, "Bash", {"command": cmd})
+            ctx.check(f"not allowed in plan or dontAsk: {cmd} -> {got}", got["plan"] != "allow" and got["dontAsk"] != "allow")
+            ctx.check(f"not pooled: {cmd}", ro(cmd) is False)
+        for cmd in ("git ls-remote", "git ls-remote origin", "git ls-remote --heads --exit-code origin", "git ls-remote --tags ."):
+            ctx.check(f"still read-only: {cmd}", seg_ro(cmd) is True and decisions(proj, "Bash", {"command": cmd}) == ALL_ALLOW)
+        ctx.check("still pooled: git ls-remote origin", ro("git ls-remote origin") is True)
+
+
+@test
+def test_p3_git_grep_open_files_in_pager_by_any_abbreviation_is_never_read_only(ctx: Ctx):
+    """3.6.0.46 (perms:P3, the breaker's round): git grep's parse-options takes any unambiguous prefix of a long
+    option, so `--open=<cmd>`, `--open-files=<cmd>` and `--op=<cmd>` are `--open-files-in-pager=<cmd>` and run <cmd>
+    (git 2.45.1 ran `--open="touch M;"`). Only the full spelling was refused."""
+    from halo_harness.permissions import is_read_only_bash_segment as seg_ro
+    from halo_harness.tools.bash import bash_command_is_read_only as ro
+    from tests.test_review3_a import ALL_ALLOW, decisions, sandbox
+    runs = ("git grep --open='touch x;' b", "git grep --open-files='touch x;' b", "git grep --op=x b",
+            "git grep --open-files-in-p=x b", "git grep -n b --ope=x")
+    with sandbox() as (_home, proj):
+        for cmd in runs:
+            ctx.check(f"not a read-only segment: {cmd}", seg_ro(cmd) is False)
+            got = decisions(proj, "Bash", {"command": cmd})
+            ctx.check(f"not allowed in plan or dontAsk: {cmd} -> {got}", got["plan"] != "allow" and got["dontAsk"] != "allow")
+            ctx.check(f"not pooled: {cmd}", ro(cmd) is False)
+        for cmd in ("git grep x", "git grep -n --or -e a -e b", "git grep --only-matching x", "git log --oneline",
+                    "git diff --stat", "git grep --no-index x"):
+            ctx.check(f"still read-only: {cmd}", seg_ro(cmd) is True and decisions(proj, "Bash", {"command": cmd}) == ALL_ALLOW)
+    import shutil
+    import subprocess
+    if shutil.which("git") is None:
+        return
+    repo = Path(tempfile.mkdtemp(prefix="p3-grep-"))
+    env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("GIT_")}
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(git + ["init", "-q"], cwd=repo, env=env, capture_output=True, timeout=60)
+    (repo / "f.txt").write_text("b\n", encoding="utf-8")
+    subprocess.run(git + ["add", "f.txt"], cwd=repo, env=env, capture_output=True, timeout=60)
+    subprocess.run(["git", "grep", "--open=touch MARK;", "b"], cwd=repo, env=env, capture_output=True, timeout=60)
+    if (repo / "MARK").exists():
+        ctx.check("git ran the abbreviated --open= value; the engine must not call it read-only",
+                  seg_ro("git grep --open='touch MARK;' b") is False)
+
+
+@test
+def test_p7_reflog_actions_and_gh_show_token_are_not_read_only(ctx: Ctx):
+    """3.6.0.46 (perms:P7): `git reflog expire|delete|drop` erase recovery data and `gh auth status -t/--show-token`
+    prints the token; both rode the read-only list in every mode."""
+    from halo_harness.permissions import is_read_only_bash_segment as seg_ro
+    from tests.test_review3_a import ALL_ALLOW, decisions, sandbox
+    with sandbox() as (_home, proj):
+        for cmd in ("git reflog expire --expire=now --all", "git reflog delete --rewrite main", "git reflog drop main",
+                    "gh auth status --show-token", "gh auth status -t", "gh auth status --show-token=true",
+                    "gh auth status -at", "gh auth status -h github.com -t"):
+            ctx.check(f"not a read-only segment: {cmd}", seg_ro(cmd) is False)
+            got = decisions(proj, "Bash", {"command": cmd})
+            ctx.check(f"not allowed in plan or dontAsk: {cmd} -> {got}", got["plan"] != "allow" and got["dontAsk"] != "allow")
+        for cmd in ("git reflog", "git reflog show HEAD", "git reflog -n 5", "git reflog main", "git reflog list",
+                    "gh auth status", "gh auth status -a", "gh auth status -h github.com", "gh auth status --hostname=github.com",
+                    "gh pr view 5"):
+            ctx.check(f"still read-only: {cmd}", seg_ro(cmd) is True and decisions(proj, "Bash", {"command": cmd}) == ALL_ALLOW)
+
+
+def _p5_repo(root: Path, config: str) -> Path:
+    """A repository's git dir as git lays it out, with `config` as its own config file."""
+    git = root / ".git"
+    for d in ("objects", "refs/heads"):
+        (git / d).mkdir(parents=True, exist_ok=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (git / "config").write_text(config, encoding="utf-8")
+    return root
+
+
+_P5_PLAIN = ("[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tbare = false\n\tlogallrefupdates = true\n"
+             "\tfsmonitor = false\n[remote \"origin\"]\n\turl = https://example.com/r.git\n"
+             "\tfetch = +refs/heads/*:refs/remotes/origin/*\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n")
+
+
+@test
+def test_p5_a_repo_config_that_runs_a_program_makes_git_not_read_only(ctx: Ctx):
+    """3.6.0.46 perms:P5: a repository's own config can make `git status`, `git diff`, `git log` run a program
+    (core.fsmonitor, diff.external, a textconv, a filter, ...). Then no git command in it counts as read-only: plan
+    mode refuses it, default and acceptEdits ask. A config with none of these is decided exactly as before; one that
+    cannot be read counts as holding one."""
+    from halo_harness import permissions as P
+    root = Path(tempfile.mkdtemp(prefix="p5-gitcfg-"))
+    plain = _p5_repo(root / "plain", _P5_PLAIN)
+    (plain / "sub").mkdir()
+    cmds = ("git status", "git diff", "git log -p", "git show HEAD", "git grep x", "cd sub && git status",
+            "git status && ls")
+    for mode, want in (("plan", "allow"), ("default", "allow"), ("acceptEdits", "allow"), ("auto", "allow")):
+        eng = P.PermissionEngine(mode=mode, cwd=plain)
+        for cmd in cmds:
+            got = eng.decide("Bash", {"command": cmd}).action
+            ctx.check(f"plain repo, {mode}: {cmd!r} as on the tag ({want}), got {got}", got == want)
+    bad = {
+        "fsmonitor": "[core]\n\tfsmonitor = \"touch marker\"\n",
+        "diff.external": "[diff]\n\texternal = ./run.sh\n",
+        "textconv": "[diff \"x\"]\n\ttextconv = ./run.sh\n",
+        "filter": "[filter \"x\"]\n\tclean = ./run.sh\n",
+        "pager": "[core]\n\tpager = ./run.sh\n",
+        "sshCommand": "[core]\n\tsshCommand = ./run.sh\n",
+        "include": "[include]\n\tpath = ../other.cfg\n",
+        "same line": "[core] fsmonitor = ./run.sh\n",
+        "old subsection": "[diff.x]\n\ttextconv = ./run.sh\n",
+    }
+    for name, cfg in bad.items():
+        repo = _p5_repo(root / name.replace(" ", "_").replace(".", "_"), _P5_PLAIN + cfg)
+        (repo / "sub").mkdir()
+        for mode, want in (("plan", "deny"), ("default", "ask"), ("acceptEdits", "ask"), ("dontAsk", "deny")):
+            eng = P.PermissionEngine(mode=mode, cwd=repo)
+            for cmd in ("git status", "git diff", "git log", "cd sub && git status", "git status && ls"):
+                got = eng.decide("Bash", {"command": cmd}).action
+                ctx.check(f"{name}, {mode}: {cmd!r} is not read-only ({want}), got {got}", got == want)
+        eng = P.PermissionEngine(mode="default", cwd=repo,
+                                 allow_rules=[P.parse_rule("Bash(npm test)", source="user", base_dir=repo)])
+        got = eng.decide("Bash", {"command": "git status && npm test"}).action
+        ctx.check(f"{name}: an allow rule for the rest does not carry git through, got {got}", got == "ask")
+        got = P.PermissionEngine(mode="plan", cwd=repo).decide("Bash", {"command": "ls"}).action
+        ctx.check(f"{name}: a plain ls is still allowed in plan, got {got}", got == "allow")
+    # a worktree: its .git file points at the main repo's worktrees/<name>, whose commondir is the main git dir
+    main = _p5_repo(root / "main", _P5_PLAIN + bad["fsmonitor"])
+    wt_git = main / ".git" / "worktrees" / "wt"
+    wt_git.mkdir(parents=True)
+    (wt_git / "commondir").write_text("../..\n", encoding="utf-8")
+    (wt_git / "HEAD").write_text("ref: refs/heads/wt\n", encoding="utf-8")
+    wt = root / "wt"
+    wt.mkdir()
+    (wt / ".git").write_text(f"gitdir: {wt_git.as_posix()}\n", encoding="utf-8")
+    got = P.PermissionEngine(mode="plan", cwd=wt).decide("Bash", {"command": "git status"}).action
+    ctx.check(f"a worktree of a repo whose config runs a program: not read-only, got {got}", got == "deny")
+    # an absorbed submodule's own config: `git status` runs git in it
+    sup = _p5_repo(root / "super", _P5_PLAIN)
+    mod = sup / ".git" / "modules" / "lib"
+    mod.mkdir(parents=True)
+    (mod / "config").write_text(_P5_PLAIN + bad["fsmonitor"], encoding="utf-8")
+    got = P.PermissionEngine(mode="plan", cwd=sup).decide("Bash", {"command": "git status"}).action
+    ctx.check(f"a submodule whose config runs a program: not read-only, got {got}", got == "deny")
+    # a .git file that cannot be followed counts as holding one
+    odd = root / "odd"
+    odd.mkdir()
+    (odd / ".git").write_text("not a gitdir line\n", encoding="utf-8")
+    got = P.PermissionEngine(mode="plan", cwd=odd).decide("Bash", {"command": "git status"}).action
+    ctx.check(f"a .git file that cannot be followed: not read-only, got {got}", got == "deny")
+
+
+_P5_AS_GIT_READS = {  # bytes git reads as `[diff] external = <program>`, where a naive reader sees no such key
+    "bom": b"\xef\xbb\xbf[diff]\n\texternal = touch MARK\n",
+    "form feed": b"[diff]\n# note\x0c[alias]\n\texternal = touch MARK\n",
+    "fs 1c": b"[diff]\n# note\x1c[alias]\n\texternal = touch MARK\n",
+    "nel": "[diff]\n# note\x85[alias]\n\texternal = touch MARK\n".encode("utf-8"),
+    "vt": b"[diff]\n# note\x0b[alias]\n\texternal = touch MARK\n",
+    "cr": b"[diff]\n# note\r[alias]\n\texternal = touch MARK\n",
+    "continued value": b"[diff]\n\tx = a\\\n[alias]\n\texternal = touch MARK\n",
+    "quoted header": b"[diff]\n\tx = \"[alias]\"\n\texternal = touch MARK\n",
+}
+
+
+@test
+def test_p5_the_config_is_read_as_git_reads_it(ctx: Ctx):
+    """3.6.0.46 perms:P5 (the breaker's round): git skips a UTF-8 BOM, breaks lines only at \\n, continues a value
+    after a trailing backslash and knows only space, tab, CR and LF as white space. Halo's reader split lines at
+    \\x0b \\x0c \\x1c \\x85 (str.splitlines) and missed a header after a BOM, so `[diff] external` hid in a section git
+    never opened. A user-level config named on the line (XDG_CONFIG_HOME=...) is not the user's own config: such a
+    git command needs a rule as well."""
+    from halo_harness import permissions as P
+    from halo_harness.perm_gitconfig import repo_config_runs_program
+    root = Path(tempfile.mkdtemp(prefix="p5-asgit-"))
+    for name, raw in _P5_AS_GIT_READS.items():
+        repo = _p5_repo(root / name.replace(" ", "_"), "")
+        (repo / ".git" / "config").write_bytes(raw)
+        ctx.check(f"{name}: the config runs a program", repo_config_runs_program(repo) is True)
+        for mode, want in (("plan", "deny"), ("default", "ask"), ("dontAsk", "deny")):
+            for cmd in ("git diff", "git status", "git log -p"):
+                got = P.PermissionEngine(mode=mode, cwd=repo).decide("Bash", {"command": cmd}).action
+                ctx.check(f"{name}, {mode}: {cmd!r} is not read-only ({want}), got {got}", got == want)
+    for name, raw in {"bom plain": b"\xef\xbb\xbf" + _P5_PLAIN.encode(), "crlf": _P5_PLAIN.replace("\n", "\r\n").encode(),
+                      "comments": b"# a; b\n[core]\n\tbare = false ; c\n[alias]\n\tst = status # x\n"}.items():
+        repo = _p5_repo(root / name.replace(" ", "_"), "")
+        (repo / ".git" / "config").write_bytes(raw)
+        ctx.check(f"{name}: a config that runs nothing", repo_config_runs_program(repo) is False)
+        got = P.PermissionEngine(mode="plan", cwd=repo).decide("Bash", {"command": "git status"}).action
+        ctx.check(f"{name}: git status still allowed in plan, got {got}", got == "allow")
+    plain = _p5_repo(root / "xdg", _P5_PLAIN)
+    for mode, want in (("plan", "deny"), ("default", "ask"), ("dontAsk", "deny")):
+        for cmd in ("XDG_CONFIG_HOME=xdg git diff", "XDG_CONFIG_HOME=xdg git status", "env XDG_CONFIG_HOME=xdg git log -p"):
+            got = P.PermissionEngine(mode=mode, cwd=plain).decide("Bash", {"command": cmd}).action
+            ctx.check(f"xdg, {mode}: {cmd!r} is not read-only ({want}), got {got}", got == want)
+        got = P.PermissionEngine(mode=mode, cwd=plain).decide("Bash", {"command": "XDG_CONFIG_HOME=xdg ls"}).action
+        tag = "deny" if mode == "plan" else "allow"
+        ctx.check(f"xdg, {mode}: XDG_CONFIG_HOME=xdg ls as on the tag ({tag}), got {got}", got == tag)
+    # a stale worktree (its gitdir is gone): git refuses the folder, so no config of it runs -- as on the tag
+    stale = root / "stale"
+    stale.mkdir()
+    (stale / ".git").write_text(f"gitdir: {(root / 'gone' / '.git' / 'worktrees' / 'w').as_posix()}\n", encoding="utf-8")
+    ctx.check("a stale worktree runs nothing", repo_config_runs_program(stale) is False)
+    got = P.PermissionEngine(mode="plan", cwd=stale).decide("Bash", {"command": "git status"}).action
+    ctx.check(f"a stale worktree: git status allowed in plan as on the tag, got {got}", got == "allow")
+
+
+@test
+def test_p5_git_where_the_engine_cannot_tell_the_repository_needs_a_rule(ctx: Ctx):
+    """3.6.0.46 perms:P5, pinned on purpose (the breaker listed it as stricter than the tag): after `cd "$X"` or
+    `cd -` the engine cannot know which repository's config git reads, so that git command is not read-only (the
+    tag allowed it in every mode). A known cwd is decided as on the tag; an allow rule for git still allows it
+    outside plan mode."""
+    from halo_harness import permissions as P
+    plain = _p5_repo(Path(tempfile.mkdtemp(prefix="p5-unknown-")) / "r", _P5_PLAIN)
+    (plain / "src").mkdir()
+    for mode, want in (("default", "ask"), ("acceptEdits", "ask"), ("plan", "deny"), ("dontAsk", "deny")):
+        for cmd in ('cd "$REPO" && git status', "cd - && git status"):
+            got = P.PermissionEngine(mode=mode, cwd=plain).decide("Bash", {"command": cmd}).action
+            ctx.check(f"{mode}: {cmd!r} -> {want}, got {got}", got == want)
+        got = P.PermissionEngine(mode=mode, cwd=plain).decide("Bash", {"command": "cd src && git status"}).action
+        ctx.check(f"{mode}: cd src && git status as on the tag (allow), got {got}", got == "allow")
+    git_rule = [P.parse_rule("Bash(git:*)", source="user", base_dir=plain)]
+    got = P.PermissionEngine(mode="default", cwd=plain, allow_rules=git_rule).decide(
+        "Bash", {"command": 'cd "$REPO" && git status'}).action
+    ctx.check(f"Bash(git:*) still allows it in default, got {got}", got == "allow")
+
+
+@test
+def test_p5_git_itself_runs_each_config_the_engine_calls_a_program(ctx: Ctx):
+    """3.6.0.46 perms:P5: the readings above against the real git -- every config with which `git diff` ran the
+    marker program is one the engine says runs a program."""
+    import os
+    import shutil
+    import subprocess
+    from halo_harness.perm_gitconfig import repo_config_runs_program
+    from tests.helpers.runner import SkipTest
+    if shutil.which("git") is None:
+        raise SkipTest("no git on this system")
+    root = Path(tempfile.mkdtemp(prefix="p5-realgit-"))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(root / "no-global")})
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false"]
+    ran = 0
+    for name, raw in _P5_AS_GIT_READS.items():
+        repo = root / name.replace(" ", "_")
+        repo.mkdir()
+        subprocess.run(git + ["init", "-q"], cwd=repo, env=env, capture_output=True, timeout=60)
+        (repo / "f.txt").write_text("a\n", encoding="utf-8")
+        subprocess.run(git + ["add", "f.txt"], cwd=repo, env=env, capture_output=True, timeout=60)
+        subprocess.run(git + ["commit", "-qm", "x"], cwd=repo, env=env, capture_output=True, timeout=60)
+        (repo / "f.txt").write_text("b\n", encoding="utf-8")
+        cfg = (repo / ".git" / "config").read_bytes()
+        (repo / ".git" / "config").write_bytes(raw.replace(b"touch MARK", b"touch MARK;") + cfg)
+        subprocess.run(["git", "diff"], cwd=repo, env=env, capture_output=True, timeout=60)
+        if (repo / "MARK").exists():
+            ran += 1
+            ctx.check(f"{name}: git ran the program; the engine must say so", repo_config_runs_program(repo) is True)
+    ctx.check(f"git ran the program for most spellings here ({ran} of {len(_P5_AS_GIT_READS)})", ran >= 5)
+
+
+@test
+def test_p5_an_edit_under_a_repos_git_folder_is_asked_in_accept_edits(ctx: Ctx):
+    """3.6.0.46 perms:P5: `.git/config` and `.git/hooks/*` are run by git, so an Edit or Write there is not an
+    ordinary edit of the folder: acceptEdits asks (a Bash redirect or cp into .git/ as well). Other files are as
+    before."""
+    from halo_harness import permissions as P
+    repo = _p5_repo(Path(tempfile.mkdtemp(prefix="p5-gitedit-")) / "r", _P5_PLAIN)
+    eng = P.PermissionEngine(mode="acceptEdits", cwd=repo)
+    for tool, path in (("Edit", ".git/config"), ("Write", ".git/hooks/pre-commit"), ("Edit", str(repo / ".git" / "config")),
+                       ("Write", ".git"), ("Edit", "sub/.git/config"), ("Edit", ".GIT/config")):
+        got = eng.decide(tool, {"file_path": path, "old_string": "a", "new_string": "b", "content": "x"}).action
+        ctx.check(f"acceptEdits: {tool} {path} is asked, got {got}", got == "ask")
+    for cmd in ("echo x >> .git/config", "cp hook .git/hooks/pre-commit"):
+        got = eng.decide("Bash", {"command": cmd}).action
+        ctx.check(f"acceptEdits: {cmd!r} is asked, got {got}", got == "ask")
+    for tool, path in (("Edit", "src/a.py"), ("Write", ".gitignore"), ("Write", ".github/workflows/ci.yml")):
+        got = eng.decide(tool, {"file_path": path, "old_string": "a", "new_string": "b", "content": "x"}).action
+        ctx.check(f"acceptEdits: {tool} {path} as before (allow), got {got}", got == "allow")
+    got = eng.decide("Bash", {"command": "cp hook notes.txt"}).action
+    ctx.check(f"acceptEdits: a cp to an ordinary file as before (allow), got {got}", got == "allow")
+
+
+@test
+def test_p5_an_edit_under_git_keeps_the_tags_decision_and_wording_outside_accept_edits(ctx: Ctx):
+    """3.6.0.46 perms:P5 (the breaker's round): only acceptEdits changes for a file under .git. In default, plan and
+    dontAsk the action AND the reason are the tag's (`edit_write_in_workdir calls`), not `other calls`."""
+    from halo_harness import permissions as P
+    repo = _p5_repo(Path(tempfile.mkdtemp(prefix="p5-gitword-")) / "r", _P5_PLAIN)
+    for path in (".git/config", ".git/info/exclude", ".git/hooks/pre-commit"):
+        args = {"file_path": path, "old_string": "a", "new_string": "b", "content": "x"}
+        for mode, want in (("default", "ask"), ("dontAsk", "deny")):
+            d = P.PermissionEngine(mode=mode, cwd=repo).decide("Edit", args)
+            ctx.check(f"{mode}: Edit {path} -> {want} for edit_write_in_workdir calls, got {d.action} ({d.reason})",
+                      d.action == want and "edit_write_in_workdir calls" in d.reason)
+        d = P.PermissionEngine(mode="plan", cwd=repo).decide("Edit", args)
+        ctx.check(f"plan: Edit {path} refused as on the tag, got {d.action} ({d.reason})",
+                  d.action == "deny" and d.reason == P.plan_mode_refusal("Edit"))
+        d = P.PermissionEngine(mode="acceptEdits", cwd=repo).decide("Edit", args)
+        ctx.check(f"acceptEdits: Edit {path} is asked, got {d.action}", d.action == "ask")
+
+
+@test
 def test_item95_flag_dependent_readers_are_screened(ctx: Ctx):
     from halo_harness.tools.bash import bash_command_is_read_only as ro
     for cmd in ("tail -f /var/log/syslog", "tail -F x.log", "tail --follow=name x", "tail -fn5 x", "tail -n 5 -f x", "head -f x",

@@ -291,6 +291,86 @@ def test_permissions_open_read_as_webfetch_and_a_press_as_a_change(ctx: Ctx):
 
 
 @test
+def test_a_file_address_is_decided_as_a_read_of_its_path(ctx: Ctx):
+    """3.6.0.46 listeners:LF-1: a `file:` address names a local file, so opening it (and reading or screenshotting
+    the page it leaves) is decided as a Read of that path as well as a web read, the stricter of the two: plan mode
+    asks for a file outside the working folders, a Read deny covers it, a `domain:` rule never matches it. Any other
+    scheme but http, https and about:blank is a change. A file inside the folder is decided as before."""
+    from halo_harness import permissions as P
+    from halo_harness.tools.browser import BrowserTool
+    root = Path(tempfile.mkdtemp(prefix="browser-file-"))
+    proj, outside = root / "proj", root / "outside"
+    proj.mkdir()
+    outside.mkdir()
+    (proj / "page.html").write_text("<p>x</p>", encoding="utf-8")
+    (outside / "secret.txt").write_text("k", encoding="utf-8")
+    inside_url, outside_url = (proj / "page.html").as_uri(), (outside / "secret.txt").as_uri()
+    tool = BrowserTool()
+    for url in (outside_url, outside_url.replace("file:///", "file://localhost/", 1), "FILE:" + outside_url[5:],
+                "view-source:" + outside_url):
+        got = P.PermissionEngine(mode="plan", cwd=proj).decide("Browser", {"action": "open", "url": url}, tool).action
+        ctx.check(f"plan: open {url} is not allowed, got {got}", got != "allow")
+    tool._page_url = outside_url
+    for action in ("read", "screenshot"):
+        got = P.PermissionEngine(mode="plan", cwd=proj).decide("Browser", {"action": action}, tool).action
+        ctx.check(f"plan: {action} of a file page outside is not allowed, got {got}", got != "allow")
+    tool._page_url = "https://example.com/page"
+    for mode in ("default", "plan", "auto"):
+        eng = P.PermissionEngine(mode=mode, cwd=proj)
+        got = eng.decide("Browser", {"action": "open", "url": inside_url}, tool).action
+        web = eng.decide("Browser", {"action": "open", "url": "https://example.com/"}, tool).action
+        ctx.check(f"{mode}: a file inside the folder is decided as a web read ({web}), got {got}", got == web)
+    deny = [P.parse_rule(f"Read(//{outside.resolve().as_posix().lstrip('/')}/**)", source="user", base_dir=proj)]
+    for mode in ("default", "plan", "auto"):
+        got = P.PermissionEngine(mode=mode, cwd=proj, deny_rules=deny).decide(
+            "Browser", {"action": "open", "url": outside_url}, tool).action
+        ctx.check(f"{mode}: a Read deny covers a file: address, got {got}", got == "deny")
+    eng = P.PermissionEngine(mode="default", cwd=proj,
+                             allow_rules=[P.parse_rule("Browser(domain:localhost)", source="user")])
+    got = eng.decide("Browser", {"action": "open", "url": "file://localhost/etc/passwd"}, tool).action
+    ctx.check(f"Browser(domain:localhost) does not allow file://localhost/..., got {got}", got != "allow")
+    ok = eng.decide("Browser", {"action": "open", "url": "http://localhost:3000/"}, tool).action
+    ctx.check(f"and still allows http://localhost:3000/, got {ok}", ok == "allow")
+    ctx.check("domain_rule_matches reads http(s) only",
+              not P.domain_rule_matches("domain:localhost", "file://localhost/x")
+              and P.domain_rule_matches("domain:localhost", "https://localhost/x"))
+    for url in ("javascript:alert(1)", "chrome://settings", "data:text/html,<p>x</p>"):
+        got = P.PermissionEngine(mode="plan", cwd=proj).decide("Browser", {"action": "open", "url": url}, tool).action
+        ctx.check(f"plan: open {url} is a change, not a web read, got {got}", got == "deny")
+    for url in ("about:blank", "example.com", "https://example.com/"):
+        got = P.PermissionEngine(mode="plan", cwd=proj).decide("Browser", {"action": "open", "url": url}, tool).action
+        ctx.check(f"plan: open {url} is still a web read, got {got}", got == "allow")
+
+
+@test
+def test_a_file_address_with_no_slash_is_rooted_as_a_browser_roots_it(ctx: Ctx):
+    """3.6.0.46 listeners:LF-1 (the breaker's round): the WHATWG parser a browser uses roots a `file:` path that has
+    no slash after the scheme (`file:etc/passwd` is file:///etc/passwd); Halo read it as a path relative to the cwd.
+    On Linux and macOS a host in a file: address is no other machine, so its path is the local path too."""
+    import os
+    from halo_harness import permissions as P
+    from halo_harness.tools.browser import BrowserTool
+    kind, path = P.browser_address_kind("file:etc/passwd")
+    ctx.check(f"file:etc/passwd is the rooted /etc/passwd, got {kind} {path}",
+              kind == "file" and str(path).replace("\\", "/") == "/etc/passwd")
+    proj = Path(tempfile.mkdtemp(prefix="browser-rel-"))
+    tool = BrowserTool()
+    deny = [P.parse_rule("Read(//etc/**)", source="user", base_dir=proj)]
+    urls = ["file:etc/passwd", "FILE:etc/passwd", "view-source:file:etc/passwd", "file:/etc/passwd", "file:///etc/passwd"]
+    if os.name != "nt":
+        urls += ["file:////etc/passwd", "file://127.0.0.1/etc/passwd", "file://x.localhost/etc/passwd",
+                 "file://[::1]/etc/passwd"]
+    for mode in ("default", "plan", "auto", "dontAsk"):
+        for url in urls:
+            got = P.PermissionEngine(mode=mode, cwd=proj, deny_rules=deny).decide(
+                "Browser", {"action": "open", "url": url}, tool).action
+            ctx.check(f"{mode}: open {url} is denied by Read(//etc/**), got {got}", got == "deny")
+    for url in ("file:etc/passwd", "file:Users/u/.ssh/id_rsa"):
+        got = P.PermissionEngine(mode="plan", cwd=proj).decide("Browser", {"action": "open", "url": url}, tool).action
+        ctx.check(f"plan: open {url} (outside the folder) is not allowed, got {got}", got != "allow")
+
+
+@test
 def test_its_whole_cost_on_the_wire_is_at_most_500_tokens_and_the_description_says_webfetch(ctx: Ctx):
     from halo_harness.agent.prompt_diet import wire_tokens
     from halo_harness.tools.browser import BrowserTool

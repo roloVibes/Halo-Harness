@@ -14,6 +14,7 @@ side, and it adds no judgement about which commands are dangerous.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import shlex
 
@@ -192,15 +193,73 @@ def payload_strings(segment: str) -> list:
     return out
 
 
+_GIT_BASH_DRIVE = re.compile(r"^(?:/cygdrive)?/([A-Za-z])(?:/(.*))?$")
+_TILDE_USER = re.compile(r"^~([A-Za-z0-9_][A-Za-z0-9._-]*)(/.*)?$")
+_TILDE_UNKNOWN = re.compile(r"^~(?:-|[+-]?\d+)(?=/|$)")
+
+
+def _msys_drive(posix: str) -> "str | None":
+    """`C:/x` for an absolute MSYS path that names a drive once MSYS has collapsed its `.`, `..` and repeated
+    slashes (lexically, as it does before it maps the path) and taken off a `/proc/cygdrive` or `/cygdrive` mount
+    prefix; None for any other path (`//host/x` is a network path)."""
+    if not posix.startswith("/") or (posix.startswith("//") and not posix.startswith("///")):
+        return None
+    p = posixpath.normpath("/" + posix.lstrip("/"))
+    for prefix in ("/proc/cygdrive", "/cygdrive"):
+        if p.startswith(prefix + "/"):
+            p = p[len(prefix):]
+            break
+    m = _GIT_BASH_DRIVE.match(p)
+    return f"{m.group(1).upper()}:/{m.group(2) or ''}" if m else None
+
+
+def bash_drive_path(token: str, windows: "bool | None" = None) -> str:
+    """3.6.0.46 perms:P4: Git Bash (the Bash tool on Windows) opens `/c/x` and `/cygdrive/c/x` as `C:/x` -- and
+    `/./c/x`, `/tmp/../c/x` and `/proc/cygdrive/c/x` too: MSYS collapses `.` and `..` before it maps a path. On
+    Windows such a word becomes `C:/x`. Elsewhere, and for any other word, the word is returned unchanged."""
+    if not (os.name == "nt" if windows is None else windows):
+        return token
+    drive = _msys_drive(token)
+    return drive if drive is not None else token
+
+
+def bash_relative_drive_path(token: str, cwd, windows: "bool | None" = None) -> "str | None":
+    """3.6.0.46 perms:P4: on Windows, a relative word whose `..` climb above the drive's root from `cwd`: Windows
+    stops at `C:/`, but Git Bash goes on to its own `/` (the cwd `C:/a` is `/c/a` there), so
+    `../../c/Users/x` from `C:/a` opens `C:/Users/x`. That path; None for every other word, and elsewhere."""
+    if not (os.name == "nt" if windows is None else windows) or not token.startswith(".."):
+        return None
+    cwd_s = str(cwd).replace("\\", "/")
+    if not re.match(r"^[A-Za-z]:/", cwd_s + "/"):
+        return None
+    depth = len([p for p in cwd_s[2:].split("/") if p])  # C:/Users/me/proj -> 3; /c/Users/me/proj is 4 deep
+    rel = posixpath.normpath(token.replace("\\", "/"))
+    ups = 0
+    for part in rel.split("/"):
+        if part != "..":
+            break
+        ups += 1
+    if ups < depth + 1:
+        return None  # it stays on the drive (at most at /c, which is C:/ for both readings)
+    return _msys_drive("/" + "/".join(rel.split("/")[ups:]))
+
+
 def expand_home_token(token: str) -> str:
-    """`~` / `~/x` / `$HOME/x` / `${HOME}/x` -> the user's home path, the way
-    the shell would expand them; any other token is returned unchanged."""
+    """`~` / `~/x` / `~name/x` / `$HOME/x` / `${HOME}/x` -> the home path, the way
+    the shell would expand them; `~-` / `~N` (the shell's $OLDPWD and directory
+    stack) -> a `$` word the callers treat as unresolved; on Windows a Git Bash
+    `/c/x` -> `C:/x` (3.6.0.46 perms:P4); any other token is returned unchanged."""
     if token == "~" or token.startswith("~/"):
-        return os.path.expanduser(token)
+        return bash_drive_path(os.path.expanduser(token))
+    m = _TILDE_UNKNOWN.match(token)
+    if m:
+        return "$OLDPWD" + token[m.end():]
+    if _TILDE_USER.match(token):  # an unknown name stays as written, as the shell leaves it
+        return bash_drive_path(os.path.expanduser(token))
     for prefix in ("${HOME}", "$HOME"):
         if token == prefix or token.startswith(prefix + "/"):
             return os.path.expanduser("~") + token[len(prefix):]
-    return token
+    return bash_drive_path(token)
 
 
 def expand_pwd_token(token: str, cwd) -> str:
@@ -208,7 +267,7 @@ def expand_pwd_token(token: str, cwd) -> str:
     when the cwd is unknown (None) or the token does not start with it."""
     if cwd is None:
         return token
-    for prefix in ("${PWD}", "$PWD"):
+    for prefix in ("${PWD}", "$PWD", "~+"):  # `~+` is the shell's $PWD (3.6.0.46 perms:P4)
         if token == prefix or token.startswith(prefix + "/"):
             return str(cwd).replace("\\", "/") + token[len(prefix):]
     return token

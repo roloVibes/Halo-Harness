@@ -78,6 +78,36 @@ def clean_head(segment: str) -> str:
     return seg
 
 
+_PS_ESCAPES = {"0": "\0", "a": "\a", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+
+
+def unescape_head(segment: str) -> str:
+    """3.6.0.46 (perms:P6): the segment with its command word read as PowerShell reads it, where a backtick escapes
+    the next character outside single quotes (`R`emove-Item` and `& "R`emove-Item"` are Remove-Item; `` `t `` is a
+    tab). The segment unchanged when that word holds no backtick. Only ever adds a candidate."""
+    seg = segment.strip()
+    n = len(seg)
+    i = n - len(seg.lstrip("&.{( \t"))
+    start, quote, out = i, None, []
+    if i < n and seg[i] in "'\"":
+        quote, i = seg[i], i + 1
+    if quote == "'" or "`" not in seg[start:]:
+        return segment
+    while i < n:
+        c = seg[i]
+        if c == "`" and i + 1 < n:
+            out.append(_PS_ESCAPES.get(seg[i + 1], seg[i + 1]))
+            i += 2
+            continue
+        if (quote and c == quote) or (not quote and c.isspace()):
+            i += 1 if quote else 0
+            break
+        out.append(c)
+        i += 1
+    word = seg[start:i]
+    return segment if "`" not in word else seg[:start] + "".join(out) + seg[i:]
+
+
 def payloads(segment: str) -> list:
     """Command text a nested interpreter receives as a string."""
     toks = _tokens(clean_head(segment))

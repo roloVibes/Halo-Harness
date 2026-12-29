@@ -177,6 +177,10 @@ def bash_command_is_read_only(command) -> bool:
     if argv0 == "git" and len(words) > 1:
         if any(_BASH_GIT_UNSAFE_FLAG_RE.match(w) for w in words[2:]):
             return False
+        if words[1] in ("ls-remote", "grep"):  # 3.6.0.46 (perms:P3): --upload-pack/--exec/--open-files-in-pager
+            from halo_harness.permissions import git_long_option_runs_program
+            if any(git_long_option_runs_program(words[1], w) for w in words[2:]):
+                return False
         if words[1] == "remote":  # list forms only: add / set-url / remove / rename mutate the repo config
             return len(words) == 2 or words[2] in ("-v", "--verbose", "show")
         rest = " ".join(words[1:])

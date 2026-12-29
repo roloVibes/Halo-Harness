@@ -63,6 +63,17 @@ def test_readers_on_a_read_denied_path_are_denied(ctx: Ctx):
 
 
 @test
+def test_a_backtick_in_the_reader_name_is_read_as_powershell_reads_it(ctx: Ctx):
+    """3.6.0.46 (perms:P6): PowerShell runs `G`et-Content .env` as Get-Content (a backtick escapes the next letter)."""
+    cwd = _proj()
+    eng = _engine(cwd)
+    for cmd in ("G`et-Content .env", "& g`c .env", "Write-Output x; Get-C`ontent -Raw .env", "S`et-Content .env x"):
+        d = eng.decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"{cmd!r}: deny, got {d.action} {d.reason!r}", d.action == "deny" and "denied" in d.reason)
+    ctx.check("a name the rules do not reach is still allowed", _ps(eng, "G`et-Content a.txt") == "allow")
+
+
+@test
 def test_writers_on_an_edit_denied_path_are_denied(ctx: Ctx):
     cwd = _proj()
     eng = _engine(cwd)

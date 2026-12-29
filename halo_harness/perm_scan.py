@@ -69,16 +69,115 @@ def _comment_starts(cmd: str, i: int) -> bool:
     return cmd[i] == "#" and (i == 0 or cmd[i - 1] in _COMMENT_AFTER)
 
 
+_MAX_NEST = 48  # 3.6.0.46 perms:P1: quoting contexts nested deeper than this read as never closed
+
+
+def backtick_end(cmd: str, i: int) -> int:
+    """3.6.0.46 (perms:P1): the index after the backtick that closes the one at `cmd[i]` -- bash ends it at the
+    first UNESCAPED backtick (a backslash escapes the next character); -1 when it never closes."""
+    j, n = i + 1, len(cmd)
+    while j < n:
+        if cmd[j] == "\\":
+            j += 2
+            continue
+        if cmd[j] == "`":
+            return j + 1
+        j += 1
+    return -1
+
+
 def _skip_backtick(cmd: str, i: int) -> int:
-    k = cmd.find("`", i + 1)
-    return k + 1 if k != -1 else len(cmd)
+    k = backtick_end(cmd, i)
+    return k if k != -1 else len(cmd)
 
 
-def close_paren(cmd: str, j: int) -> int:
+def dquote_end(cmd: str, i: int, _d: int = 0) -> int:
+    """3.6.0.46 (perms:P1): the index after the `"` that closes the one at `cmd[i]`, read as bash reads it: a
+    backslash escapes the next character, and `$(..)`, `${..}` and a backtick inside open a quoting context of
+    their own (`"${x:-'"'}"` and `"$(echo '"')"` are ONE double-quoted word each); -1 when it never closes."""
+    j, n = i + 1, len(cmd)
+    while j < n:
+        c = cmd[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == '"':
+            return j + 1
+        if c == "`" or cmd.startswith("${", j) or cmd.startswith("$(", j):
+            j = expansion_end(cmd, j, _d + 1)
+            if j == -1:
+                return -1
+            continue
+        j += 1
+    return -1
+
+
+def expansion_end(cmd: str, i: int, _d: int = 0) -> int:
+    """3.6.0.46 (perms:P1): the index after a backtick span, `$(..)` or `${..}` that starts at `cmd[i]`; -1 when it
+    never closes. Inside `${..}` (bash's parse_matched_pair) quotes of every kind, `$(..)`, `${..}` and backticks
+    nest, a backslash escapes, and a bare `{` counts toward its `}`. Past _MAX_NEST levels: -1 (fail closed)."""
+    n = len(cmd)
+    if _d > _MAX_NEST:
+        return -1
+    if cmd[i] == "`":
+        return backtick_end(cmd, i)
+    if cmd.startswith("$(", i):
+        k = close_paren(cmd, i + 2, _d + 1)
+        return k + 1 if k < n else -1
+    depth, j = 1, i + 2
+    while j < n:
+        c = cmd[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == "'":
+            k = _ansi_end(cmd, j)
+            if k == -1:
+                k = cmd.find("'", j + 1)
+                k = -1 if k == -1 else k + 1
+            if k == -1:
+                return -1
+            j = k
+            continue
+        if c == '"':
+            j = dquote_end(cmd, j, _d + 1)
+        elif c == "`" or cmd.startswith("${", j) or cmd.startswith("$(", j):
+            j = expansion_end(cmd, j, _d + 1)
+        else:
+            depth += c == "{"
+            depth -= c == "}"
+            if depth == 0:
+                return j + 1
+            j += 1
+            continue
+        if j == -1:
+            return -1
+    return -1
+
+
+def _ansi_end(cmd: str, i: int) -> int:
+    """3.6.0.46 (perms:P1): when the `'` at `cmd[i]` opens bash's `$'..'`
+    quote (an odd run of unescaped `$` before it; `$$` is the shell's pid),
+    the index after its closing `'` -- a backslash escapes the next
+    character, `\\'` too. -1 when it is a plain `'`."""
+    k = i
+    while k > 0 and cmd[k - 1] == "$":
+        k -= 1
+    if (i - k - (1 if k > 0 and cmd[k - 1] == "\\" else 0)) % 2 == 0:
+        return -1
+    j, n = i + 1, len(cmd)
+    while j < n and cmd[j] != "'":
+        j += 2 if cmd[j] == "\\" else 1
+    return min(j + 1, n)
+
+
+def close_paren(cmd: str, j: int, _d: int = 0) -> int:
     """Index of the `)` closing a `(`/`$(` whose body starts at `j` (a fresh
-    quoting context), or len(cmd) when it is never closed."""
+    quoting context), or len(cmd) when it is never closed (or nested past _MAX_NEST levels)."""
     depth, i, n = 1, j, len(cmd)
-    in_s = in_d = False
+    in_s = False
+    if _d > _MAX_NEST:
+        return n
     while i < n:
         c = cmd[i]
         if in_s:
@@ -88,21 +187,15 @@ def close_paren(cmd: str, j: int) -> int:
         if c == "\\":
             i += 2
             continue
-        if in_d:
-            if c == '"':
-                in_d = False
-            elif cmd.startswith("$(", i):
-                i = close_paren(cmd, i + 2) + 1
-                continue
-            elif c == "`":
-                i = _skip_backtick(cmd, i)
-                continue
-            i += 1
+        if c == '"' or cmd.startswith("${", i):  # 3.6.0.46 perms:P1: a quoting context of its own
+            k = dquote_end(cmd, i, _d + 1) if c == '"' else expansion_end(cmd, i, _d + 1)
+            i = n if k == -1 else k
+            continue
+        if c == "'" and _ansi_end(cmd, i) != -1:
+            i = _ansi_end(cmd, i)
             continue
         if c == "'":
             in_s = True
-        elif c == '"':
-            in_d = True
         elif c == "`":
             i = _skip_backtick(cmd, i)
             continue
@@ -123,7 +216,7 @@ def close_paren(cmd: str, j: int) -> int:
 def _close_brace(cmd: str, j: int) -> int:
     """Index of the `}` closing a `{ ` group whose body starts at `j`, or -1."""
     depth, i, n = 1, j, len(cmd)
-    in_s = in_d = False
+    in_s = False
     while i < n:
         c = cmd[i]
         if in_s:
@@ -131,12 +224,17 @@ def _close_brace(cmd: str, j: int) -> int:
         elif c == "\\":
             i += 2
             continue
-        elif in_d:
-            in_d = c != '"'
+        elif c == '"' or cmd.startswith("${", i):  # 3.6.0.46 perms:P1: a quoting context of its own
+            k = dquote_end(cmd, i) if c == '"' else expansion_end(cmd, i)
+            if k == -1:
+                return -1
+            i = k
+            continue
+        elif c == "'" and _ansi_end(cmd, i) != -1:
+            i = _ansi_end(cmd, i)
+            continue
         elif c == "'":
             in_s = True
-        elif c == '"':
-            in_d = True
         elif c == "(" or cmd.startswith("$(", i):
             i = close_paren(cmd, i + (2 if c == "$" else 1)) + 1
             continue
@@ -189,15 +287,31 @@ def span_bodies(command: str, _depth: int = 0, *, nested: bool = True) -> "tuple
             i = end + 1
             continue
         if c == "`":
-            k = command.find("`", i + 1)
+            k = backtick_end(command, i)  # 3.6.0.46 perms:P1: the first UNESCAPED backtick closes it
             if k == -1:
                 break
-            _take(command[i + 1:k], subs)
-            i = k + 1
+            _take(command[i + 1:k - 1], subs)
+            i = k
+            continue
+        if in_d and command.startswith("${", i):
+            # 3.6.0.46 perms:P1: `${..}` inside double quotes is a quoting context of its own (its quotes pair
+            # up, so a `"` in them closes nothing), and its single quotes are plain text when it expands: the
+            # `$(..)` in `"${x:-'$(rm x)'}"` runs -- read its substitutions with the quotes as text
+            k = expansion_end(command, i)
+            inner = command[i + 2:(k - 1 if k != -1 else n)]
+            if _depth < 6:
+                for text in (inner, inner.replace("'", " ")) if "'" in inner else (inner,):
+                    subs.extend(b for b in span_bodies(text, _depth + 1, nested=nested)[0] if b not in subs)
+            if k == -1:
+                break
+            i = k
             continue
         if in_d:
             in_d = c != '"'
             i += 1
+            continue
+        if c == "'" and _ansi_end(command, i) != -1:
+            i = _ansi_end(command, i)
             continue
         if c == "'":
             in_s = True

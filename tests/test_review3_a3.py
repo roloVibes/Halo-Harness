@@ -99,13 +99,22 @@ def test_i93_powershell_separators_and_wrappers(ctx: Ctx):
         for cmd in ('cmd /c "echo hi & del x"', 'cmd /c "echo hi && del x"', "cmd /c echo hi | del x",
                     '@"\nfoo " bar\n"@; rm x', "@'\nit's\n'@; Remove-Item x",
                     "Start-Process rm -ArgumentList x", "saps -FilePath Remove-Item -ArgumentList x",
-                    "start -Wait del x"):
+                    "start -Wait del x",
+                    # 3.6.0.46 (perms:P6): PowerShell reads a backtick in a command word as an escape
+                    "R`emove-Item x", "Get-ChildItem; R`emove-Item x", "& R`em`ove-Item x", "r`m x",
+                    "if ($a) { R`emove-Item x }", '& "R`emove-Item" x', "Start`-Process rm -ArgumentList x",
+                    'p`owershell -Command "rm x"'):
             got = decisions(proj, "PowerShell", {"command": cmd}, deny=["PowerShell(Remove-Item:*)"])
             ctx.check(f"denied in every mode: {cmd!r} -> {got}", got == ALL_DENY)
         for cmd in ('cmd /c "echo a & echo b"', '@"\nrm x ; del y\n"@ | Out-File n.txt',
-                    "Start-Process notepad -ArgumentList x"):
+                    "Start-Process notepad -ArgumentList x", "Write-Output R`emove-Item", "Write-Output 'R`emove-Item x'",
+                    "R`nemove-Item x", "'R`emove-Item' x"):  # `n is a line break; '..' holds no escape
             got = decisions(proj, "PowerShell", {"command": cmd}, deny=["PowerShell(Remove-Item:*)"])
             ctx.check(f"not denied: {cmd!r} -> {got}", got == OTHER)
+        # 3.6.0.46 (perms:P6): `i`ex` is Invoke-Expression, opaque to the matcher, so asked about like `iex`
+        for cmd in ("iex $p", "i`ex $p"):
+            got = engine("auto", proj, deny=["PowerShell(Remove-Item:*)"]).decide("PowerShell", {"command": cmd}).action
+            ctx.check(f"asked in auto under a PowerShell rule: {cmd!r} -> {got}", got == "ask")
     from halo_harness import perm_ps
     ctx.check("cmd_split", perm_ps.cmd_split('a & "b & c" && d ^& e || f | g')
               == ["a", '"b & c"', "d ^& e", "f", "g"])
