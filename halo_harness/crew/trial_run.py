@@ -1,7 +1,8 @@
 """halo_harness.crew.trial_run -- one Try it run: a real agent on a throwaway copy (Halo 3.6.0.0 R1).
 
 `throwaway(cwd)` makes the copy: in a git repo a detached worktree of HEAD in a temp folder (`git worktree add
---detach`), else an empty temp folder; `drop(copy)` removes it (the worktree record too). `command(raw, request, ...)`
+--detach`; in a folder the user has not trusted through git_own.py, as worktree.py's, so the folder's fsmonitor,
+filters and hooks start nothing), else an empty temp folder; `drop(copy)` removes it (the worktree record too). `command(raw, request, ...)`
 is `halo -p` as the agent itself (`--agents <its JSON> --agent <name>`), its careful mode as the permission mode (a
 print run answers an ask with no: Try it does not wait for you, and the result lists each one), its money cap as
 `--max-budget-usd`, and `--output-format stream-json`; `read(line, rec)` folds one stream-json line into the record.
@@ -24,8 +25,12 @@ TURNS = 30  # a Try it run's turns when the agent sets none
 
 
 def _git(args: list, cwd) -> "subprocess.CompletedProcess":
-    return subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=120)
+    from halo_harness import git_own, project_gate
+    argv, env = ["git", *args], None
+    if not project_gate.trusted(cwd):  # 3.6.0.46: the untrusted folder's fsmonitor, filters and hooks start nothing
+        argv, env = git_own.command(cwd, *args, filters=True)
+    return subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=120, env=env)
 
 
 def throwaway(cwd) -> "tuple[Path, str, Path | None]":

@@ -748,10 +748,12 @@ class BridgeApp(App):
 
     def _git_branch(self) -> str:
         from halo_harness.closing import own_check
+        from halo_harness import git_own  # 3.6.0.46: Halo's own git, unasked, in the project folder
         try:
+            argv, env = git_own.command(self.cwd, "rev-parse", "--abbrev-ref", "HEAD")
             with own_check():  # 3.6.0.18 L: Halo's own check: a close ends it without naming it
-                result = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=str(self.cwd),
-                                        capture_output=True, text=True, timeout=2)
+                result = subprocess.run(argv, cwd=str(self.cwd),
+                                        capture_output=True, text=True, timeout=2, env=env)
             if result.returncode == 0:
                 return result.stdout.strip()
         except (OSError, subprocess.SubprocessError):

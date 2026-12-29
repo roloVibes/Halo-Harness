@@ -482,8 +482,10 @@ def _build_child_session_inner(*, runtime: AgentRuntime, spec: AgentSpec, agent_
             if _created_worktrees is not None:
                 _created_worktrees.append(wt_path)
             try:
+                from halo_harness import git_own  # 3.6.0.46: Halo's own git, unasked, in the project's worktree
+                branch_argv, branch_env = git_own.command(wt_path, "rev-parse", "--abbrev-ref", "HEAD")
                 branch_result = subprocess.run(
-                    ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=str(wt_path),
+                    branch_argv, cwd=str(wt_path), env=branch_env,
                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
                 )
                 if branch_result.returncode == 0:
