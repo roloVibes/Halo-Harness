@@ -754,6 +754,11 @@ _ENV_KEEP_RE = re.compile(
     r"^(PATH|LD_[A-Z_]*|DYLD_[A-Z_]*|BASH_ENV|ENV|ZDOTDIR|HOME|SHELL|IFS|PS4|PROMPT_COMMAND|CDPATH|GIT_[A-Z_]*)$"
 )
 _ENV_ASSIGN_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=\S*(?:\s+(.*))?$")
+# 3.6.0.46 r2 (item 5): words from which git or gh takes a program to run (a browser, an askpass, a config folder
+# that names one, a forced terminal that starts gh's pager); kept only before a git or gh command
+_ENV_KEEP_GIT_RE = re.compile(
+    r"^(BROWSER|GH_BROWSER|GH_CONFIG_DIR|GH_FORCE_TTY|SSH_ASKPASS|SSH_ASKPASS_REQUIRE|XDG_CONFIG_HOME)$"
+)
 
 
 def strip_wrappers_and_env(segment: str) -> str:
@@ -766,7 +771,8 @@ def strip_wrappers_and_env(segment: str) -> str:
     while changed:
         changed = False
         m = _ENV_ASSIGN_RE.match(seg)
-        if m and not _ENV_KEEP_RE.match(m.group(1)):
+        if m and not _ENV_KEEP_RE.match(m.group(1)) and not (
+                _ENV_KEEP_GIT_RE.match(m.group(1)) and _is_git_segment(m.group(2) or "", ("git", "gh"))):
             seg = (m.group(2) or "").strip()
             changed = True
             continue
@@ -1025,6 +1031,8 @@ _RO_GIT_BARE = frozenset({
     "merge-base", "rev-parse", "rev-list", "describe", "cat-file", "for-each-ref",
     "grep",
 })
+# 3.6.0.46 r2 (R1/R2): the read-only subcommands that contact no remote (ls-remote and remote do)
+_GIT_LOCAL_SUBS = (_RO_GIT_BARE - {"ls-remote"}) | {"config", "stash", "worktree", "branch", "tag"}
 
 
 # 3.6.0.46 (perms:P3): the long options of a read-only git subcommand that run a program. These subcommands read
@@ -1053,8 +1061,8 @@ def _git_read_only(tokens: list) -> bool:
     rest = tokens[2:]
     if sub == "config":
         return "--get" in rest
-    if sub == "stash":
-        return len(rest) >= 1 and rest[0] in ("list", "show")
+    if sub == "stash" and not (rest and rest[0] in ("list", "show")):  # 3.6.0.46 r2 item 6: the checks below too
+        return False
     if sub == "worktree":
         return len(rest) >= 1 and rest[0] == "list"
     if sub == "remote":
@@ -1075,12 +1083,14 @@ def _git_read_only(tokens: list) -> bool:
         return False
     if any(git_long_option_runs_program(sub, t) for t in rest):  # 3.6.0.46 perms:P3: ls-remote, grep
         return False
-    if sub in _RO_GIT_BARE:
+    if sub in _RO_GIT_BARE or sub == "stash":
         if any(_GIT_PAGER_FLAG_RE.match(t) for t in rest):
             return False
         # finding 5: `-O<cmd>` also arrives glued to its value (`-Oless`,
         # `-O"touch /tmp/pwn"`) after shlex -- catch the prefix form too.
         if any(t.startswith(_GIT_PAGER_FLAG_PREFIX) for t in rest):
+            return False
+        if sub == "grep" and any(_git_grep_short_flags_open_pager(t) for t in rest):  # 3.6.0.46 r2 item 2
             return False
         # finding 54 (3.3.11.0 security review M3): --ext-diff runs the
         # configured diff driver, which is arbitrary code -- never read-only,
@@ -1088,6 +1098,20 @@ def _git_read_only(tokens: list) -> bool:
         if any(t == "--ext-diff" for t in rest):
             return False
         return not any(_GIT_OUTPUT_FLAG_RE.match(t) for t in rest)
+    return False
+
+
+def _git_grep_short_flags_open_pager(token: str) -> bool:
+    """3.6.0.46 r2 (item 2): a word of git grep's short flags (`-iO<cmd>`, `-nO`) that reaches `-O`: parse-options
+    reads the flags one by one, and `-O` takes the rest of the word as the program that opens the files; a flag
+    that takes a value (-e -f -A -B -C -m) takes the rest of the word first."""
+    if not token.startswith("-") or token.startswith("--"):
+        return False
+    for ch in token[1:]:
+        if ch == "O":
+            return True
+        if ch in "efABCm":
+            return False
     return False
 
 
@@ -1514,11 +1538,11 @@ def _in_git_folder(target: Path) -> bool:
                for p in paths for part in p.parts)
 
 
-def _is_git_segment(seg: str) -> bool:
-    """3.6.0.46 perms:P5: the segment's command (wrappers and env words off) is git."""
+def _is_git_segment(seg: str, names=("git",)) -> bool:
+    """3.6.0.46 perms:P5: the segment's command (wrappers and env words off) is git (or one of `names`)."""
     tokens = _deny_tokens(seg)
     head = tokens[0].replace("\\", "/").rsplit("/", 1)[-1].lower() if tokens else ""
-    return _EXE_EXT_RE.sub("", head) == "git"
+    return _EXE_EXT_RE.sub("", head) in names
 
 
 def _bash_command_all_segments_readonly(command: str) -> bool:
@@ -2500,9 +2524,13 @@ class PermissionEngine:
         units = [(seg, cwd) for seg, cwd in self._bash_read_units(command, self.cwd) if _is_git_segment(seg)]
         known = {seg for seg, cwd in units if cwd is not None}
         for seg, cwd in units:
-            if (cwd is None and seg not in known) or (cwd is not None and repo_config_runs_program(cwd)):
+            tokens = _tokenize_loose(seg)
+            at = next((i for i, t in enumerate(tokens) if _is_git_segment(t)), len(tokens))
+            sub = tokens[at + 1] if at + 1 < len(tokens) else ""
+            remote = sub not in _GIT_LOCAL_SUBS  # 3.6.0.46 r2 (R1/R2): a remote contact, or one Halo cannot name
+            if (cwd is None and seg not in known) or (cwd is not None and repo_config_runs_program(cwd, remote)):
                 return True
-            if re.match(r"^\s*(?:[A-Za-z_]\w*=\S*\s+)*XDG_CONFIG_HOME=", seg):  # a user config the line names
+            if any(t.startswith("XDG_CONFIG_HOME=") for t in tokens[:at]):  # a user config the line names (r2 item 4)
                 return True
         return False
 

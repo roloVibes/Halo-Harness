@@ -257,7 +257,8 @@ def test_p5_a_repo_config_that_runs_a_program_makes_git_not_read_only(ctx: Ctx):
         "textconv": "[diff \"x\"]\n\ttextconv = ./run.sh\n",
         "filter": "[filter \"x\"]\n\tclean = ./run.sh\n",
         "pager": "[core]\n\tpager = ./run.sh\n",
-        "sshCommand": "[core]\n\tsshCommand = ./run.sh\n",
+        # 3.6.0.46 r2 (R1): core.sshCommand is used only to contact a remote; a partial clone fetches through it
+        "sshCommand in a partial clone": "[core]\n\tsshCommand = ./run.sh\n[remote \"origin\"]\n\tpromisor = true\n",
         "include": "[include]\n\tpath = ../other.cfg\n",
         "same line": "[core] fsmonitor = ./run.sh\n",
         "old subsection": "[diff.x]\n\ttextconv = ./run.sh\n",

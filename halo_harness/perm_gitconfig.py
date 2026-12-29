@@ -4,12 +4,15 @@ A folder unpacked from an archive can carry `.git/config` with `core.fsmonitor`,
 `filter.*` driver or the like, and then a "read-only" `git status`, `git diff` or `git log` runs that program. The
 permission engine asks this module before it counts a git command as read-only.
 
-    repo_config_runs_program(cwd) -> bool
-        True when the repository git would find from `cwd` (walking up, as git does) has, in its own config files
-        (`config`, `config.worktree`, the common dir's `config` for a worktree, and its submodules' configs), a key
-        that names a program; True as well when one of those files cannot be read or a `gitdir:` file cannot be
-        followed (the engine cannot tell). False when there is no repository, or none of its files has such a key,
-        or its `gitdir:` names no folder (a stale worktree: git refuses it and reads none of its config).
+    repo_config_runs_program(cwd, remote=True) -> bool
+        True when the repository git would find from `cwd` (walking up, as git does, past a `.git` folder that is
+        no git folder) has, in its own config files (`config`, `config.worktree`, the common dir's `config` for a
+        worktree, and its submodules' configs), a key that names a program, or a `post-index-change` hook in the
+        folder git takes its hooks from; True as well when one of those files cannot be read or a `gitdir:` file
+        cannot be followed (the engine cannot tell). False when there is no repository, or none of its files has
+        such a key, or its `gitdir:` names no folder (a stale worktree: git refuses it and reads none of its config).
+        `remote=False`: the command contacts no remote, so the keys only a remote contact uses count only in a
+        partial clone (3.6.0.46 r2).
 
 Only the files are read (no git process, no network); the user's own global and system configs are not read: they
 are the user's. Leaf module: nothing of Halo is imported.
@@ -22,8 +25,9 @@ import re
 from pathlib import Path
 
 _NOT_MODULES = frozenset({"objects", "refs", "logs", "hooks", "info", "lfs", "worktrees"})
-_BOOLS = frozenset({"", "true", "false", "yes", "no", "on", "off", "1", "0"})
 _MAX_FILES = 64
+# the hook a read-only command runs (status and diff write a refreshed index); git for Windows also finds `.exe`
+_INDEX_HOOKS = ("post-index-change", "post-index-change.exe")
 
 
 class _Doubt(Exception):
@@ -35,28 +39,69 @@ class _Refused(Exception):
     it (3.6.0.46, the breaker's round)."""
 
 
-def _runs(section: str, sub, key: str, value: str) -> bool:
+_GIT_INT_RE = re.compile(r"[ \t\n\v\f\r]*([+-]?)(0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*)([kKmMgG]?)")
+_UNIT = {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30}
+
+
+def _git_bool(value):
+    """git_parse_maybe_bool (parse.c): True/False, or None where git reads the value as a string (3.6.0.46 r2, M3:
+    an integer such as `2`, `0x10` or `1k` is a boolean to git; `" true"` with its space is not)."""
+    if value is None:
+        return True
+    low = value.lower()
+    if low in ("", "false", "no", "off"):
+        return False
+    if low in ("true", "yes", "on"):
+        return True
+    m = _GIT_INT_RE.fullmatch(value)
+    if not m:
+        return None
+    digits = m.group(2)
+    n = int(digits, 16) if digits[:2] in ("0x", "0X") else int(digits, 8) if digits.startswith("0") else int(digits)
+    if n * _UNIT[m.group(3).lower()] > 2 ** 31 - 1:
+        return None  # out of an int's range: git refuses it as a number
+    return n != 0
+
+
+def _runs(section: str, sub, key: str, value: str, remote: bool = True) -> bool:
+    """`remote` (3.6.0.46 r2, R1/R2): the command may contact a remote; the keys only such a contact uses
+    (core.sshCommand, core.gitProxy, core.askPass, credential.*.helper, remote.<r>.uploadpack|receivepack,
+    protocol.allow) count only then."""
     v = value.strip().strip('"').strip().lower()
     if section in ("include", "includeif"):
         return key == "path"  # another file this one does not see
     if section == "core":
         if key == "fsmonitor":
-            return v not in _BOOLS  # true is git's own daemon; a path is a hook it runs
-        return key in ("pager", "sshcommand", "gitproxy", "askpass") and v != ""
+            return _git_bool(value) is None  # a boolean is git's own daemon or off; a path is a hook it runs
+        if key in ("sshcommand", "gitproxy", "askpass"):
+            return remote and v != ""
+        return key in ("pager", "alternaterefscommand") and v != ""
     if section == "diff":
         return (key == "external" and sub is None or sub is not None and key in ("textconv", "command")) and v != ""
     if section == "filter":
         return sub is not None and key in ("clean", "smudge", "process") and v != ""
     if section == "pager":
-        return v not in _BOOLS
+        return _git_bool(value) is None
     if section == "gpg":
         return key == "program" and v != ""
     if section == "credential":
-        return key == "helper" and v != ""
+        return remote and key == "helper" and v != ""
     if section == "remote":
-        return sub is not None and key in ("uploadpack", "receivepack") and v != ""
+        return remote and sub is not None and key in ("uploadpack", "receivepack") and v != ""
     if section == "protocol":
-        return key == "allow" and v in ("always", "user")
+        return remote and key == "allow" and v in ("always", "user")
+    if section == "hook":
+        return v != ""  # a hook a config names (`hook.<name>.command`, a newer git): Halo does not read which event
+    return False
+
+
+def _partial(section: str, sub, key: str, value) -> bool:
+    """3.6.0.46 r2 (R1/R2): the config marks a partial clone; there any command can fetch a missing object through
+    the remote, so the remote's keys count for every command."""
+    if section == "extensions" and key == "partialclone":
+        return bool(value)
+    if section == "remote" and sub is not None:
+        return key == "promisor" and _git_bool(value) is not False or key == "partialclonefilter" and bool(value)
     return False
 
 
@@ -166,21 +211,64 @@ def _entries(text: str):
             raise _Doubt("a bad config line")
 
 
-def _file_runs(path: Path) -> bool:
+def _file_entries(path: Path) -> list:
     try:
         text = path.read_bytes().decode("utf-8", errors="replace")  # a lone CR ends no line for git
     except FileNotFoundError:
-        return False
+        return []
     except OSError as e:
         raise _Doubt(str(e)) from e
-    return any(_runs(section, sub, key, value or "") for section, sub, key, value in _entries(text))
+    return list(_entries(text))
+
+
+def _is_git_directory(d: Path) -> bool:
+    """git's is_git_directory (setup.c, 3.6.0.46 r2 item 1): HEAD names a ref (`ref: refs/...`, a link to `refs/...`)
+    or an object id, and the common dir has `objects` and `refs` (git's access(X_OK): a folder, or on Windows any
+    entry). A folder git skips here is not the repository; git's search goes on upward."""
+    head = d / "HEAD"
+    try:
+        if head.is_symlink():
+            if not os.readlink(head).replace("\\", "/").startswith("refs/"):
+                return False
+        elif not head.is_file():
+            return False
+        else:
+            data = head.read_bytes()[:255]
+            if not (data.startswith(b"ref:") and data[4:].lstrip(b" \t\n\r").startswith(b"refs/")
+                    or re.match(rb"[0-9a-fA-F]{40}", data)):
+                return False
+        common = d
+        if os.path.lexists(d / "commondir"):
+            rel = (d / "commondir").read_text(encoding="utf-8", errors="replace").rstrip("\r\n")
+            common = Path(rel) if Path(rel).is_absolute() else d / rel
+    except OSError as e:
+        raise _Doubt(str(e)) from e
+    return os.access(common / "objects", os.X_OK) and os.access(common / "refs", os.X_OK)
+
+
+def _hook_runs(entries: list, gitdir: Path, bases: list) -> bool:
+    """3.6.0.46 r2 (item 3): the folder git takes its hooks from holds `post-index-change`: the git dir's `hooks`,
+    or what a `core.hooksPath` of the repository's own config names (a relative value from the top of the working
+    tree, `bases`; one that cannot be turned into one folder counts)."""
+    if any(os.path.lexists(gitdir / "hooks" / h) for h in _INDEX_HOOKS):
+        return True
+    bases = bases + [gitdir / v for s, sub, k, v in entries if (s, sub, k) == ("core", None, "worktree") and v]
+    for s, sub, k, v in entries:
+        if (s, sub, k) == ("core", None, "hookspath"):
+            if not v or v.startswith(("~", "%(")):
+                return True
+            folders = [b / v for b in bases] or ([Path(v)] if Path(v).is_absolute() else [])
+            if not folders or any(os.path.lexists(f / h) for f in folders for h in _INDEX_HOOKS):
+                return True
+    return False
 
 
 def _git_dir_of(top: Path):
-    """The git dir for a worktree top `top` (its `.git` folder, or where a `.git` file points), else None."""
+    """The git dir for a worktree top `top` (its `.git` folder when git takes it as one, or where a `.git` file
+    points), else None."""
     dotgit = top / ".git"
     if dotgit.is_dir():
-        return dotgit
+        return dotgit if _is_git_directory(dotgit) else None
     if dotgit.is_file():
         try:
             first = dotgit.read_text(encoding="utf-8", errors="replace").strip().splitlines()[0]
@@ -196,7 +284,7 @@ def _git_dir_of(top: Path):
     return None
 
 
-def _gitdir_runs(gitdir: Path, top, budget: list) -> bool:
+def _gitdir_runs(gitdir: Path, top, budget: list, remote: bool = True) -> bool:
     files = [gitdir / "config", gitdir / "config.worktree"]
     common = gitdir / "commondir"
     if common.is_file():
@@ -207,6 +295,9 @@ def _gitdir_runs(gitdir: Path, top, budget: list) -> bool:
         cdir = Path(rel) if Path(rel).is_absolute() else gitdir / rel
         files.append(cdir / "config")
         gitdir = cdir
+    # (entries, git dir, folders a relative core.hooksPath is taken from): the repository's own files, then each
+    # absorbed submodule's config (its top only through core.worktree)
+    groups = [([e for f in files for e in _file_entries(f)], gitdir, [top if top is not None else gitdir])]
     modules = gitdir / "modules"
     if modules.is_dir():  # absorbed submodules (and theirs): `git status` runs git in each
         for root, dirs, names in os.walk(modules):
@@ -215,8 +306,10 @@ def _gitdir_runs(gitdir: Path, top, budget: list) -> bool:
                 files.append(Path(root) / "config")
                 if len(files) > _MAX_FILES:
                     raise _Doubt("too many submodules")
-    for f in files:
-        if _file_runs(f):
+                groups.append((_file_entries(Path(root) / "config"), Path(root), []))
+    remote = remote or any(_partial(s, sub, k, v) for entries, _g, _b in groups for s, sub, k, v in entries)
+    for entries, gdir, bases in groups:
+        if any(_runs(s, sub, k, v or "", remote) for s, sub, k, v in entries) or _hook_runs(entries, gdir, bases):
             return True
     if top is not None and (top / ".gitmodules").is_file():  # submodules with a .git of their own
         try:
@@ -232,20 +325,20 @@ def _gitdir_runs(gitdir: Path, top, budget: list) -> bool:
                 sub_dir = _git_dir_of(sub_top) if sub_top.is_dir() else None
             except _Refused:
                 sub_dir = None
-            if sub_dir is not None and _gitdir_runs(sub_dir, sub_top, budget):
+            if sub_dir is not None and _gitdir_runs(sub_dir, sub_top, budget, remote):
                 return True
     return False
 
 
-def repo_config_runs_program(cwd) -> bool:
+def repo_config_runs_program(cwd, remote: bool = True) -> bool:
     try:
         start = Path(cwd).resolve()
         for d in (start, *start.parents):
             gitdir = _git_dir_of(d)
             if gitdir is not None:
-                return _gitdir_runs(gitdir, d, [_MAX_FILES])
-            if (d / "HEAD").is_file() and (d / "objects").is_dir() and (d / "refs").is_dir():  # a bare repository
-                return _gitdir_runs(d, None, [_MAX_FILES])
+                return _gitdir_runs(gitdir, d, [_MAX_FILES], remote)
+            if _is_git_directory(d):  # a bare repository
+                return _gitdir_runs(d, None, [_MAX_FILES], remote)
         return False
     except _Refused:
         return False
