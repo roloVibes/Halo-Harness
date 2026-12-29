@@ -13,6 +13,8 @@ as one that only reads.
   item 6  `git stash list|show` get the checks of the other read-only subcommands (`--output=<file>`, `--ext-diff`)
   R1, R2  keys only a remote contact uses (core.sshCommand, credential.helper, ...) count only for a subcommand
           that contacts a remote, or in a partial clone
+  r4      `git remote -v <subcommand>`: the subcommand is the first word after `-v` / `--verbose` (with `-v` in
+          front, add, remove, rename, set-url, prune and update counted as commands that only read)
   M1      core.alternateRefsCommand names a program
   M3, R6  an integer value of core.fsmonitor (and of pager.<cmd>) is a boolean to git
 
@@ -396,7 +398,8 @@ _REMOTE_LISTS = ("git remote", "git remote -v", "git remote --verbose", "git rem
                  "git remote -v show -n origin", "git remote show origin -n", "cd sub && git remote -v",
                  "git remote -v && git status")
 _REMOTE_CONTACTS = ("git remote show origin", "git remote -v show origin", "git remote show", "git remote show -- -n",
-                    "git ls-remote origin", "git remote -v update")
+                    "git ls-remote origin")
+_REMOTE_CHANGES = ("git remote add x https://example.com/x.git", "git remote prune origin", "git remote -v update")
 
 
 @test
@@ -409,14 +412,39 @@ def test_r3_git_remote_and_remote_v_contact_no_remote(ctx: Ctx):
         r = _repo(root / f"k{i}", _REMOTE_ONLY[name])
         _check(ctx, name, r, _REMOTE_LISTS, _RO)
         _check(ctx, name, r, _REMOTE_CONTACTS, _NOT_RO)
-        _check(ctx, name, r, ("git remote add x https://example.com/x.git", "git remote prune origin"), _NOT_RO)
+        _check(ctx, name, r, _REMOTE_CHANGES, _NOT_RO)
         pc = _repo(root / f"k{i}_pc", _REMOTE_ONLY[name] + "[remote \"origin\"]\n\tpromisor = true\n")
         _check(ctx, f"{name}, partial clone", pc, ("git remote", "git remote -v", "git remote show -n origin"), _NOT_RO)
-    # no such key: every form decided as on 3.6.0.45 (the read-only forms allowed, add/prune not read-only)
+    # no such key: the read-only forms are allowed as on 3.6.0.45; add, prune and update are not read-only (update
+    # with `-v` in front counted as read-only on 3.6.0.45: the test below)
     plain = _repo(root / "plain")
     _check(ctx, "no remote key", plain, _REMOTE_LISTS + _REMOTE_CONTACTS, _RO)
-    _check(ctx, "no remote key", plain, ("git remote add x https://example.com/x.git", "git remote prune origin"),
-           _NOT_RO)
+    _check(ctx, "no remote key", plain, _REMOTE_CHANGES, _NOT_RO)
+
+
+_REMOTE_V_CHANGES = ("git remote -v add x https://example.com/x.git",
+                     "git remote -v set-url origin https://example.com/y.git",
+                     "git remote --verbose set-url origin https://example.com/y.git",
+                     "git remote -v -v set-url origin https://example.com/y.git",
+                     "git remote -v remove origin", "git remote -v rename origin o2", "git remote -v prune origin",
+                     "git remote -v update", "git remote -v set-head origin -a", "git remote -v set-branches origin main")
+
+
+@test
+def test_r4_a_git_remote_subcommand_after_v_is_read_as_that_subcommand(ctx: Ctx):
+    """git takes `-v` / `--verbose` before the subcommand: `git remote -v set-url origin <url>` changes the remote as
+    `git remote set-url origin <url>` does. 3.6.0.45 read only the first word after `remote`, so with `-v` in front
+    add, remove, rename, set-url, prune and update counted as commands that only read (allowed in every mode, plan
+    included). Each is decided as the same command without its `-v` now; the listing forms and `show` stay read-only."""
+    plain = _repo(_root("r4remote") / "plain")
+    _check(ctx, "plain repo", plain, _REMOTE_V_CHANGES, _NOT_RO)
+    for cmd in _REMOTE_V_CHANGES:
+        bare = " ".join(w for w in cmd.split() if w not in ("-v", "--verbose"))
+        for mode in _NOT_RO:
+            ctx.check(f"{mode}: {cmd!r} is decided as {bare!r}", _decide(mode, plain, cmd) == _decide(mode, plain, bare))
+    _check(ctx, "plain repo", plain, ("git remote", "git remote -v", "git remote --verbose", "git remote -v -v",
+                                      "git remote show origin", "git remote -v show origin",
+                                      "git remote -v show -n origin"), _RO)
 
 
 # ---- M1, M3 ---------------------------------------------------------------------------------------------------

@@ -1102,7 +1102,12 @@ def _git_read_only(tokens: list) -> bool:
     if sub == "remote":
         # finding 12: bare `git remote` (list) or `git remote show <name>`
         # only -- add/remove/rename/set-url/prune/... all mutate.
-        return not rest or rest[0] in ("-v", "--verbose", "show")
+        # 3.6.0.46 r4: git takes `-v` / `--verbose` BEFORE the subcommand (`git remote -v set-url origin <url>`),
+        # so the subcommand is the first word after them, not the first word after `remote`.
+        i = 0
+        while i < len(rest) and rest[i] in ("-v", "--verbose"):
+            i += 1
+        return i == len(rest) or rest[i] == "show"
     # vibes/review.md finding 5: `branch`/`tag` are read-only ONLY in
     # their LIST forms (`git branch`, `git branch -l [pattern]`,
     # `git tag -l ...`). The old "no unsafe flag" test still allowed
