@@ -349,6 +349,162 @@ def test_r4_the_cards_suggestion_covers_the_line(ctx: Ctx):
         ctx.check(f"{cmd!r}: read back from the file {saved}, {got}", got == "allow")
 
 
+# ---- round five (PS-rest) item 1: PowerShell evaluates a method call written in a command's arguments ----
+# Each line below was read by PowerShell 5.1's own parser (Parser.ParseInput, nothing run): the first list holds a
+# method call (an InvokeMemberExpressionAst) in an argument of the command; the second holds none.
+_ARG_CALLS = ("Write-Output $ExecutionContext.InvokeCommand.InvokeScript('New-Item x')", "Write-Output $x.Delete()",
+              "Write-Output $t::Delete('x')", "Write-Output $env:PATH.Split(';')", "Write-Output $x.P.M()",
+              "Write-Output $x[0].M()", "Write-Output (Get-Date).AddDays(1)", 'Write-Output "a".ToUpper()',
+              "Write-Output 'a'.ToUpper()", "Write-Output @(1,2).Contains(1)", "Write-Output $(1).ToString()",
+              "Write-Output @{a=1}.ContainsKey('a')", "Write-Output ${x}.M()", "Write-Output $x.'M'()",
+              "Write-Output $x.$m()", "Write-Output -Name:$x.M()", "Write-Output -Name $x.M()", "Write-Output 1,$x.M()",
+              "Write-Output $x.M{1}", "Write-Output $x::M{1}", "Write-Output $x.('M')()", "Write-Output $x[0, 1].M()",
+              "Write-Output $a[$x.M()]", "Write-Output {1}.Invoke()", "Write-Output $x.M()--% a",
+              "Write-Output $x -f $y.M()", "Write-Output $_.M()")
+_NO_ARG_CALLS = ("Write-Output $x.Name", "Write-Output $env:PATH", 'Write-Output "total: $($items.Count)"',
+                 "Write-Output [IO.File]::Delete('x')", "Write-Output a.b(1)", "Write-Output C:\\x.y(1)",
+                 "Write-Output $PSScriptRoot\\x.ps1(1)", "Write-Output $x.M<#c#>(1)", "Write-Output $x.M[0](1)",
+                 "Write-Output a --% $x.M()", "Write-Output $x.M@(1)", "Write-Output -Name:$x.Name",
+                 'Write-Output "$x.M()"', "Write-Output a,b.c(1)", "Write-Output $x.a-b(1)")
+
+
+@test
+def test_r5_a_method_call_in_a_commands_arguments_is_asked(ctx: Ctx):
+    for cmd in _ARG_CALLS:
+        _asked(ctx, cmd, _R(_WO))
+    _asked(ctx, "Get-ChildItem $x.Delete()", _R(_GCI))
+    _asked(ctx, "Get-ChildItem | Select-Object $x.Delete()", _R(_GCI, "Select-Object"))
+    _asked(ctx, "Get-ChildItem | ForEach-Object { Write-Output $_.Delete() }", _R(_GCI, "ForEach-Object", _WO))
+    _asked(ctx, "& git $x.M()", _R("&", "git"))
+    _asked(ctx, "git commit -m $msg.Trim()", _R("git"))
+
+
+@test
+def test_r5_no_method_call_in_the_arguments_stays_allowed(ctx: Ctx):
+    for cmd in _NO_ARG_CALLS:
+        _allowed(ctx, cmd, _R(_WO))
+    _allowed(ctx, 'Get-ChildItem "C:\\Program Files"', _R(_GCI))
+    _allowed(ctx, "Get-ChildItem | Select-Object $x.Name", _R(_GCI, "Select-Object"))
+
+
+@test
+def test_r5_a_method_call_line_keeps_what_the_tag_kept(ctx: Ctx):
+    line = "Write-Output $x.Delete()"
+    _allowed(ctx, line, ("PowerShell(Write-Output $x.Delete\\(\\))",))  # an exact rule names this very line
+    _allowed(ctx, line, ("PowerShell",))
+    for mode in ("auto", "bypassPermissions"):
+        ctx.check(f"{mode} allows", _engine(mode, allow=_R(_WO)).decide("PowerShell", {"command": line}, None).action
+                  == "allow")
+    ctx.check("plan mode refuses", _engine("plan", allow=_R(_WO)).decide("PowerShell", {"command": line}, None).action
+              == "deny")
+    d = _engine("default", deny=_R(_WO), allow=_R(_WO)).decide("PowerShell", {"command": line}, None)
+    ctx.check(f"a deny rule still wins, got {d.action}", d.action == "deny")
+    d = _engine("default", ask=_R(_WO), allow=_R(_WO)).decide("PowerShell", {"command": line}, None)
+    ctx.check(f"an ask rule still asks, got {d.action}", d.action == "ask")
+    probe = _engine("default")
+    for cmd in ("Write-Output $x.Delete()", "Write-Output $ExecutionContext.InvokeCommand.InvokeScript('New-Item x')",
+                "Get-ChildItem | Select-Object $x.Delete()", "Write-Output $env:PATH.Split(';')"):
+        text = probe.suggest_rule("PowerShell", {"command": cmd})
+        ctx.check(f"{cmd!r}: the card offers one exact rule for the line, got {text!r}",
+                  bool(text) and ", " not in text and not text.endswith(":*)"))
+        got = _engine("default", allow=(text,)).decide("PowerShell", {"command": cmd}, None).action
+        ctx.check(f"{cmd!r}: with only that rule the line is allowed, got {got}", got == "allow")
+
+
+# ---- round five (PS-rest) item 2: what PowerShell runs as a command of the line meets deny, ask, Read and Edit ----
+# rules. Each line below was read by PowerShell 5.1's parser (nothing run): it lists the cmdlet as a command of the
+# line, with no parse error.
+_RI, _RD, _ED = "PowerShell(Remove-Item:*)", "Read(.env)", "Edit(.env)"
+_CR, _LF = "\r", "\n"
+_RUNS_RI = ("if ($true) { 'a' } Remove-Item x", "function f { 'a' } Remove-Item x",
+            "foreach ($i in 1) { 'a' } Remove-Item x", "try { 'a' } catch { } Remove-Item x",
+            "while ($false) { } Remove-Item x", "do { } while ($false) Remove-Item x",
+            "switch (1) { 1 { 'a' } } Remove-Item x", "Get-ChildItem\rRemove-Item x", "# c\rRemove-Item x",
+            'Write-Output --% "b\nRemove-Item x',
+            # the same mistake, also seen by the parser: after `else`, `elseif`, `finally`, `for`, an assignment of a
+            # keyword's statement, a loop label, `filter`, `class`, `enum`, `trap`, `data` and a `param( )` block
+            "if ($true) { 'a' } else { 'b' } Remove-Item x", "if ($true) { 'a' } elseif ($false) { 'b' } Remove-Item x",
+            "try { 'a' } finally { 'c' } Remove-Item x", "for ($i = 0; $i -lt 1; $i++) { 'a' } Remove-Item x",
+            "$x = if ($true) { 1 } Remove-Item x", "$x = switch (1) { 1 { 'a' } } Remove-Item x",
+            "$x += if ($true) { 1 } Remove-Item x", "[int]$x = if ($true) { 1 } Remove-Item x",
+            "$a.b = if ($true) { 1 } Remove-Item x", "$a = $b = if ($true) { 1 } Remove-Item x",
+            "${x} = foreach ($i in 1) { $i } Remove-Item x", "$a[0] = do { } while ($false) Remove-Item x",
+            ":outer foreach ($i in 1) { } Remove-Item x", "filter g { $_ } Remove-Item x", "class C { } Remove-Item x",
+            "enum E { A } Remove-Item x", "trap { } Remove-Item x", "data { 'a' } Remove-Item x",
+            "param($a) Remove-Item x", "[CmdletBinding()]param() Remove-Item x",
+            "if ($true) { 'a' } # c\rRemove-Item x", "Write-Output a --% 'b\rRemove-Item x",
+            "& { if ($true) { 1 } Remove-Item x }", "Write-Output $(if ($true) { 1 } Remove-Item x)",
+            "if ($true) { 'a' } Remove-Item x --% \"", "powershell -Command \"if ($true) { 'a' } Remove-Item x\"",
+            # what is assigned is run too, and so is the value of a hashtable entry (the tag missed these as well)
+            "$x = Remove-Item y", "$x=Remove-Item y", "$a = $b = Remove-Item y", "[string]$x = Remove-Item y",
+            "$h['k'] = Remove-Item y", "$x += Remove-Item y", "$x = & 'Remove-Item' y", "& { $x = Remove-Item y }",
+            "if ($x = Remove-Item y) { 1 }", "$env:X = Remove-Item y", "${x} = Remove-Item y", "$x.y = Remove-Item z",
+            "Select-Object @{n=Remove-Item x}", "$h = @{ a = Remove-Item x; b = 2 }", "$h = @{ 'a b' = Remove-Item x }",
+            "$h = @{\n a = Remove-Item x\n}")
+_RUNS_RD = ("if ($true) { 'a' } Get-Content .env", "function f { 'a' } Get-Content .env", "Get-ChildItem\rGet-Content .env",
+            "$x = if ($true) { 1 } Get-Content .env", "param($a) Get-Content .env",
+            'Write-Output --% "b\nGet-Content .env', "$c = Get-Content .env", "$h = @{ a = Get-Content .env }")
+
+
+@test
+def test_r5_a_command_powershell_runs_as_its_own_statement_meets_deny_and_ask_rules(ctx: Ctx):
+    for cmd in _RUNS_RI:
+        for mode in ("auto", "default", "plan"):
+            d = _engine(mode, deny=(_RI,)).decide("PowerShell", {"command": cmd}, None)
+            ctx.check(f"{mode}: {cmd!r} is denied by {_RI}, got {d.action} {d.reason!r}",
+                      d.action == "deny" and d.reason == f"denied by rule {_RI!r}")
+        d = _engine("auto", ask=(_RI,)).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"auto: {cmd!r} is asked by {_RI}, got {d.action} {d.reason!r}",
+                  d.action == "ask" and d.reason == f"matched ask rule {_RI!r}")
+
+
+@test
+def test_r5_such_a_statement_meets_read_and_edit_rules(ctx: Ctx):
+    for cmd in _RUNS_RD:
+        for mode in ("auto", "default", "plan"):
+            d = _engine(mode, deny=(_RD,)).decide("PowerShell", {"command": cmd}, None)
+            ctx.check(f"{mode}: {cmd!r} is denied by {_RD}, got {d.action} {d.reason!r}",
+                      d.action == "deny" and d.reason.startswith(f"denied by rule {_RD!r}"))
+        d = _engine("auto", ask=(_RD,)).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"auto: {cmd!r} is asked by {_RD}, got {d.action}", d.action == "ask")
+    for cmd in ("if ($true) { 'a' } Set-Content .env x", "function f { } Set-Content .env x",
+                "Get-ChildItem\rSet-Content .env x", "$c = Set-Content .env x"):
+        d = _engine("auto", deny=(_ED,)).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"auto: {cmd!r} is denied by {_ED}, got {d.action} {d.reason!r}",
+                  d.action == "deny" and d.reason.startswith(f"denied by rule {_ED!r}"))
+    # a folder changed by an earlier statement is still the folder of the later one
+    d = _engine("auto", deny=(_RD,)).decide("PowerShell", {"command": "Set-Location sub; if ($true) { 1 } Get-Content "
+                                                                        "..\\.env"}, None)
+    ctx.check(f"after Set-Location, `..\\.env` is the project's .env, got {d.action}", d.action == "deny")
+
+
+# decided as on 3.6.0.45 (the tag's code was asked: allowed in auto under each rule, asked in default; the last two
+# are denied by the Remove-Item rule there and stay denied)
+_NOT_RUN = ("Get-ChildItem | Where-Object { $_.Name -like '*.py' }", "Get-ChildItem | ForEach-Object { $_.FullName }",
+            "if (Test-Path a.txt) { Get-Content a.txt }", "if (Test-Path a.txt) { Get-Content a.txt } else { 'none' }",
+            "function Show-It { Get-ChildItem }", 'Write-Output "Remove-Item is a cmdlet"', "Write-Output 'Get-Content .env'",
+            "git commit -m @'\nRemove-Item is fixed\n'@", 'git commit -m @"\nRemove-Item is fixed\n"@',
+            "git commit -m @'\r\nRemove-Item is fixed\r\nGet-Content .env\r\n'@",
+            "git commit -m @'\nGet-Content .env is read\n'@",
+            "Get-ChildItem | Where-Object { $_.Name } Remove-Item x", "Write-Output (1) Remove-Item x",
+            "Get-ChildItem | foreach { $_ } Remove-Item x", "ForEach-Object { 1 } Remove-Item x",
+            "$x = 'Remove-Item y'", '$msg = "Get-Content .env"', "@{ a = 'Remove-Item x' }", "$x = $y",
+            "Get-ChildItem | Select-Object Name, @{n='KB'; e={ $_.Length }}", 'Write-Output --% "a | Remove-Item x')
+
+
+@test
+def test_r5_lines_that_run_no_such_command_are_decided_as_on_the_tag(ctx: Ctx):
+    for cmd in _NOT_RUN:
+        for rule in (_RI, _RD):
+            for mode, want in (("auto", "allow"), ("default", "ask")):
+                d = _engine(mode, deny=(rule,)).decide("PowerShell", {"command": cmd}, None)
+                ctx.check(f"{mode}: {cmd!r} under deny {rule} -> {want} as on the tag, got {d.action} {d.reason!r}",
+                          d.action == want)
+    for cmd in ("if ($true) { Remove-Item x }", "if ($true) { 'a' }; Remove-Item x"):
+        d = _engine("auto", deny=(_RI,)).decide("PowerShell", {"command": cmd}, None)
+        ctx.check(f"{cmd!r} stays denied, got {d.action}", d.action == "deny")
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

@@ -109,29 +109,43 @@ def _targets(word: str, cwd) -> "Optional[list]":
     return [full]
 
 
-def _units(command: str, cwd, depth: int = 0) -> list:
+def _units(command: str, cwd, depth: int = 0, whole: bool = True) -> list:
     from halo_harness.permissions import split_powershell_segments
-    out = []
-    for seg in split_powershell_segments(command):
-        seg = _pa.unescape_head(seg)  # 3.6.0.46 (perms:P6): `G`et-Content` is Get-Content
-        tokens = _pa._tokens(_pa.clean_head(seg))
-        if _head(tokens) in _CD:
-            words = _args(tokens[1:])[0]
-            if words:
-                got = _targets(words[0], cwd)
-                cwd = Path(got[0]) if got else None
-            continue
-        out.append((seg, cwd))
-        if depth < 3:
-            for payload in _pa.payloads(seg) + _pa.start_process_targets(seg):
-                out += _units(payload, cwd, depth + 1)
+    from halo_harness import perm_ps_allow as _psa
+    out, seen = [], set()
+
+    def walk(segs: list, cwd):
+        for seg in segs:
+            seg = _pa.unescape_head(seg)  # 3.6.0.46 (perms:P6): `G`et-Content` is Get-Content
+            tokens = _pa._tokens(_pa.clean_head(seg))
+            if _head(tokens) in _CD:
+                words = _args(tokens[1:])[0]
+                if words:
+                    got = _targets(words[0], cwd)
+                    cwd = Path(got[0]) if got else None
+                continue
+            if (seg, cwd) in seen:
+                continue
+            seen.add((seg, cwd))
+            out.append((seg, cwd))
+            if depth < 3:
+                for payload in _pa.payloads(seg) + _pa.start_process_targets(seg):
+                    out.extend(_units(payload, cwd, depth + 1))
+        return cwd
+
+    start, cwd = cwd, walk(split_powershell_segments(command), cwd)
+    # round five (PS-rest): again over each command PowerShell runs as a statement of the line (after a keyword's
+    # block, a lone CR, `--%`), each folder change in its own order; for the whole line, each payload, and the bodies
+    # of a line the reader cannot place (a placed line's reading already holds every body's commands)
+    texts, placed = _psa.statements(command) if whole else ([], True)
+    walk([x for t in texts for x in split_powershell_segments(t)], start)
     if depth < 3:
         found = _pa.bodies(command)  # 3.6.0.46 round two (M7): also each `$( )` inside a double-quoted string
         for body in found + [b for b in _pa.string_bodies(command) if b not in found]:
-            out += _units(body, cwd, depth + 1)
+            out += _units(body, cwd, depth + 1, not placed)
     alt = _pa.as_read(command)  # round two (M7): curly quotes read as quotes, comments as comments; never fewer
     if alt != command:
-        out += _units(alt, cwd, depth)
+        out += _units(alt, cwd, depth, False)
     return out
 
 
@@ -168,7 +182,7 @@ def _words(seg: str, cwd, read: bool, command: str = "") -> "tuple[list, bool]":
 
 
 def _hit(engine, command: str, rules: list, tool: str, action: str, read: bool):
-    for seg, cwd in _units(command, engine.cwd):
+    for seg, cwd in dict.fromkeys(_units(command, engine.cwd)):  # round five: each once (the first hit is the same)
         words, walk = _words(seg, cwd, read, command)
         for word in words:
             paths = _targets(word, cwd)

@@ -241,14 +241,23 @@ def split_powershell_segments(command: str) -> list:
     return [s.strip() for s in segments if s.strip()]
 
 
-def ps_candidates(command: str, _depth: int = 0) -> list:
+def ps_candidates(command: str, _depth: int = 0, _whole: bool = True) -> list:
     """The command, each of its segments, and (finding 12) the segments of
     every script block / group body and of every string payload a nested
     `powershell -Command` / `cmd /c` receives; each also without its call
-    operator or block closer."""
+    operator or block closer. Round five (PS-rest): also each command PowerShell runs as a statement of the line
+    (perm_ps_allow.statements; read for the whole line and each payload, and for the bodies of a line it cannot
+    place: a placed line's reading already holds every body's commands)."""
     out = [command]
     segs = []
-    for seg in split_powershell_segments(command):  # 3.6.0.46 (perms:P6): also each with its command word unescaped
+    split = split_powershell_segments(command)
+    texts, placed = _ps_allow.statements(command) if _whole else ([], True)
+    have = set(split)
+    for seg in (x for t in texts for x in split_powershell_segments(t)):
+        if seg not in have:
+            have.add(seg)
+            split.append(seg)
+    for seg in split:  # 3.6.0.46 (perms:P6): also each with its command word unescaped
         segs += [seg] if _pa.unescape_head(seg) == seg else [seg, _pa.unescape_head(seg)]
     for seg in segs:
         out.append(seg)
@@ -261,10 +270,10 @@ def ps_candidates(command: str, _depth: int = 0) -> list:
     if _depth < 3:
         found = _pa.bodies(command)  # round two (M7): also each `$( )` inside a double-quoted string
         for body in found + [b for b in _pa.string_bodies(command) if b not in found]:
-            out.extend(ps_candidates(body, _depth + 1))
+            out.extend(ps_candidates(body, _depth + 1, not placed))
     alt = _pa.as_read(command)  # round two (M7): curly quotes read as quotes, comments as comments; never fewer
     if alt != command:
-        out.extend(ps_candidates(alt, _depth))
+        out.extend(ps_candidates(alt, _depth, False))  # statements() reads curly quotes and comments itself
     return out
 
 
@@ -273,7 +282,7 @@ def powershell_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"
     PowerShell (finding 1): the raw command AND every split segment are
     each tried both raw and canonicalised, case-insensitive."""
     candidates = ps_candidates(command)
-    for cand in candidates:
+    for cand in dict.fromkeys(candidates):  # round five: each once (the first match is the same)
         forms = [cand, canonicalize_powershell(cand)]
         for named in _ps_program_name_forms(cand):  # 3.6.0.44: the program named by its path is the same program
             forms += [named, canonicalize_powershell(named)]

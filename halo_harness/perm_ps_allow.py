@@ -10,7 +10,9 @@ on them, numbers, strings, `$true`, operators written `-word`, `! + - * / % , ..
 hashtable `@{ k = v }` in an argument passes when each value is such an expression, a string or a script block. None
 when the reader cannot place the line: an unclosed quote, comment, group or block, nesting deeper than 16, or (in a
 line of more than one command) a backtick or a quote in a command word, a call through `&` or `.` on a variable, a
-string or a group. Curly quotes are read as quotes; the texts returned are the line's own. Leaf: reads text only.
+string or a group; also (round five) a command whose arguments hold a method call (`Write-Output $x.Delete()`).
+Curly quotes are read as quotes; the texts returned are the line's own. Leaf: reads text only.
+`statements(line)` (round five) serves the deny side: the text of every command PowerShell runs in the line.
 """
 from __future__ import annotations
 
@@ -28,6 +30,13 @@ _CLOSE = {q: re.compile(r"[\r\n][ \t]*" + q + "@") for q in "\"'"}  # a lone CR 
 _KEYWORDS = {"if", "elseif", "else", "foreach", "for", "while", "do", "until", "switch", "try", "catch", "finally",
              "function", "filter", "trap", "data", "class", "enum"}
 _GOES_ON = re.compile(r"(?:else|elseif|catch|finally|while|until)(?![\w-])", re.I)
+_WIDE_KEYWORDS = _KEYWORDS | {"param"}
+_LEAD = re.compile(r"\s*(?:\[[^\]]*\]\s*|:\w+\s+|(?:\$[\w:?]+|\x06)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=\s*)*"
+                   r"([A-Za-z]+)(?=[\s\x02\x03\x05]|$)")  # `[int]$x = if (`, `:outer foreach (`, `[A()]param(`
+_TAILS, _TAIL = 256, 1024  # the coarse reading: at most this many texts after a closer, each this long at most
+_ASSIGNED = re.compile(r"(?:(?:\[[^\]]*\]\s*)*(?:\$\{[^}]*\}|\$[\w:?]+)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=(?!=)\s*)+"
+                       r"(?=[A-Za-z_&.\\/])")  # an assignment whose value starts with a command word
+_ENTRY = re.compile(r"(?:[\w-]+|'[^']*'|\"[^\"]*\")\s*=(?!=)\s*(?=[A-Za-z_&.\\/])")  # a hashtable entry, likewise
 
 
 class _Unplaced(Exception):
@@ -56,15 +65,72 @@ def read(command: str) -> "Optional[tuple]":
         return None
 
 
+def statements(command: str) -> tuple:
+    """Round five (PS-rest), for deny and ask rules and the Read and Edit path rules: (the text of every statement
+    and pipeline element PowerShell runs in the line, at any depth, as `read` cuts them, and also one that follows a
+    keyword's block or condition after an assignment (`$x = if ($y) { 1 } Remove-Item z`), a loop label or
+    `param( )`, the line after one that holds `--%`, and the command an assignment or a hashtable entry runs
+    (`$c = Get-Content .env`, `@{ n = Remove-Item x }`); whether the line was placed). When the reader cannot place
+    the line: coarser texts, the text after each `)` and `}` that closes at the top level (to its line's end, at most
+    _TAILS of them, each cut at _TAIL characters) and each line of it (cut at CR and LF). Only ever added as
+    candidates: a text too many refuses or asks, it never allows."""
+    s = command.translate(_pa._CURLY)
+    try:
+        pieces = _parse(s, 0, None, 0, True)[0]
+    except _Unplaced:
+        return _coarse(command, s), False
+    out: list = []
+    _texts(command, pieces, out)
+    return out, True
+
+
+def _texts(raw: str, pieces: list, out: list, hash: bool = False) -> None:
+    for p in pieces:
+        text = raw[p.start:p.end].strip()
+        if text:
+            out.append(text)
+            m = (_ENTRY if hash else _ASSIGNED).match(text)  # what is assigned runs: `$x = Remove-Item y`, `@{n=...}`
+            if m:
+                out.append(text[m.end():])
+        for kind, sub in p.subs:
+            _texts(raw, sub, out, kind == "hash")
+
+
+def _coarse(raw: str, s: str) -> list:
+    out, depth, i, n = [], 0, 0, len(s)
+    while i < n and len(out) < _TAILS:
+        c, here = s[i], _pa.herestring_end(s, i)
+        if here is not None:
+            i = here
+            continue
+        if c in "'\"":
+            j = i + 1
+            while j < n and s[j] != c:
+                j += 2 if c == '"' and s[j] == "`" else 1
+            i = j + 1
+            continue
+        if c in "({":
+            depth += 1
+        elif c in ")}" and depth:
+            depth -= 1
+            if not depth:
+                m = _EOL.search(s, i)
+                out.append(raw[i + 1:min(m.start() if m else n, i + 1 + _TAIL)])
+        i += 2 if c == "`" else 1
+    return [t for t in (x.strip() for x in out + _EOL.split(raw)) if t]
+
+
 def nameable(word: str) -> bool:
     """A command word a `PowerShell(<word>:*)` rule can name: a cmdlet, a program, a path."""
     return bool(re.fullmatch(r"[\w.\\/:~+-]+", word)) and not word.startswith("-")
 
 
-def _parse(s: str, i: int, closer, depth: int):
+def _parse(s: str, i: int, closer, depth: int, wide: bool = False):
+    """`wide` (round five, the deny side's reading): a keyword's statement may also follow an assignment, a loop label
+    or an attribute, `param( )` is one too, and `--%` makes the rest text as PowerShell does; never in a pipe."""
     if depth > DEPTH:
         raise _Unplaced
-    pieces, cur, n, after = [], _Piece(i), len(s), False
+    pieces, cur, n, after, piped = [], _Piece(i), len(s), False, False
 
     def cut(at: int, nxt: int) -> _Piece:
         cur.end = at
@@ -76,7 +142,7 @@ def _parse(s: str, i: int, closer, depth: int):
         if after and not c.isspace() and c != "#" and not s.startswith("<#", i):  # `if ($x) { 'a' } Remove-Item y`:
             after = False  # PowerShell runs a statement after a keyword's block or condition with no separator
             if c not in "{;|&\r\n" and c != closer and not _GOES_ON.match(s, i):
-                cur = cut(i, i)
+                cur, piped = cut(i, i), False
         if c == closer:
             break
         if c in ")}":
@@ -87,14 +153,14 @@ def _parse(s: str, i: int, closer, depth: int):
             if m is None:
                 raise _Unplaced
             if s[i + 1] == '"':
-                _double(s, i + 3, cur, depth, m.start())
+                _double(s, i + 3, cur, depth, m.start(), wide)
             cur.res.append(_S)
             i = m.end()
         elif c == "'":
             i = _single(s, i + 1)
             cur.res.append(_S)
         elif c == '"':
-            i = _double(s, i + 1, cur, depth)
+            i = _double(s, i + 1, cur, depth, None, wide)
             cur.res.append(_S)
         elif c == "`":
             cur.res.append(" " if s[i + 1:i + 2] in ("\n", "\r") else _X)  # a line continues; an escaped character
@@ -115,6 +181,13 @@ def _parse(s: str, i: int, closer, depth: int):
                 raise _Unplaced
             cur.res.append(c)
             i += 1
+        elif _STOP.match(s, i) and (i == 0 or s[i - 1].isspace()) and wide:
+            j, quoted = i + 3, False  # text to a line break, or to a `|` outside a `"` section (PowerShell's parser)
+            while j < n and s[j] not in "\r\n" and (quoted or s[j] != "|"):
+                quoted ^= s[j] == '"'
+                j += 1
+            cur.res.append(_S)
+            i = j
         elif _STOP.match(s, i) and (i == 0 or s[i - 1].isspace()):
             m = re.compile(r"[\r\n|]").search(s, i)  # `--%`: PowerShell reads the rest, to a line break or `|`, as
             rest = s[i + 3:m.start() if m else n]  # text; it is placed only when read as code it is one piece too
@@ -133,22 +206,23 @@ def _parse(s: str, i: int, closer, depth: int):
         elif c in "$@" and s[i + 1:i + 2] in ("(", "{") and \
                 (c == "$" or not (s[i - 1:i].isalnum() or s[i - 1:i] in tuple("_.:/\\~@"))):  # `stash@{0}`: a word
             kind = "hash" if s[i:i + 2] == "@{" else "code"
-            sub, j = _parse(s, i + 2, s[i + 1] == "(" and ")" or "}", depth + 1)
+            sub, j = _parse(s, i + 2, s[i + 1] == "(" and ")" or "}", depth + 1, wide)
             cur.subs.append((kind, sub))
             cur.res.append(_H if kind == "hash" else _G)
             i = j + 1
         elif c in "({":
-            sub, j = _parse(s, i + 1, ")" if c == "(" else "}", depth + 1)
+            sub, j = _parse(s, i + 1, ")" if c == "(" else "}", depth + 1, wide)
             cur.subs.append(("code", sub))
-            call = c == "(" and re.search(r"\.(?:\w+|[\x01\x06]|\$\w+)$", "".join(cur.res[-64:]))
+            call = c == "(" and re.search(r"(?:\.|::)(?:\w+|[\x01\x02\x06]|\$\w+)$", "".join(cur.res[-64:]))
             cur.res.append(_B if c == "{" else (_M if call else _G))
             i = j + 1
-            word = re.match(r"\s*([A-Za-z]+)", "".join(cur.res))
-            after = bool(word) and word.group(1).lower() in _KEYWORDS
+            word = re.match(_LEAD if wide else r"\s*([A-Za-z]+)", "".join(cur.res))
+            after = bool(word) and word.group(1).lower() in (_WIDE_KEYWORDS if wide else _KEYWORDS) and \
+                not (wide and piped)  # after `|`, `foreach` and `if` are commands (ForEach-Object's alias, ...)
         elif c in ";\n\r" or s.startswith(("&&", "||"), i) or c == "|" or \
                 (c == "&" and s[i - 1:i] != ">" and "".join(cur.res).strip()):  # a background `&` ends a statement
             step = 2 if s.startswith(("&&", "||"), i) else 1
-            cur = cut(i, i + step)
+            cur, piped = cut(i, i + step), c == "|" and step == 1
             i += step
         else:
             cur.res.append(" " if c.isspace() else (c if c >= " " else _X))
@@ -169,7 +243,7 @@ def _single(s: str, i: int) -> int:
     raise _Unplaced
 
 
-def _double(s: str, i: int, cur: _Piece, depth: int, end=None) -> int:
+def _double(s: str, i: int, cur: _Piece, depth: int, end=None, wide: bool = False) -> int:
     """Past the `"` that closes a double-quoted string; each `$( )` in it is a sub. With `end`: the text s[i:end] of
     an expanding here-string, which no quote closes."""
     stop = len(s) if end is None else end
@@ -178,7 +252,7 @@ def _double(s: str, i: int, cur: _Piece, depth: int, end=None) -> int:
         if c == "`":
             i += 2
         elif c == "$" and s[i + 1:i + 2] == "(":
-            sub, j = _parse(s, i + 2, ")", depth + 1)
+            sub, j = _parse(s, i + 2, ")", depth + 1, wide)
             if j >= stop:
                 raise _Unplaced
             cur.subs.append(("code", sub))
@@ -199,6 +273,8 @@ def _walk(raw: str, s: str, pieces: list, out: list) -> None:
         res = "".join(p.res).strip()
         if res and not _is_expr(res):
             _check_head(s[p.start:p.end].strip())
+            if _arg_call(res):
+                raise _Unplaced  # round five: PowerShell evaluates a method call in a command's arguments
             out.append(raw[p.start:p.end].strip())
         _walk_subs(raw, s, p, out)
 
@@ -232,6 +308,43 @@ _VALUE = re.compile(r"\$(?:[A-Za-z_]\w*(?::\w+)?|\d+|[?^$_])|[\x01\x02\x06]|"
                     r"(?:0x[0-9a-f]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)[ld]?(?:kb|mb|gb|tb|pb)?(?!\w)", re.I)
 _OP = re.compile(r"\.\.|-[A-Za-z]+(?![\w-])|[!+\-*/%,]")
 _MEMBER = re.compile(r"\.(?:\w+|\x01|\$\w+)")
+_ROOT = re.compile(r"\$(?:[A-Za-z_]\w*(?::\w+)?|\d+)\??|[\x01-\x06]")  # a variable, a string, a group, a block, ...
+_LINK = re.compile(r"\??(?:\.|::)(?:\w+|[\x01\x02\x06]|\$\w+)")  # `.Name`, `::Name`, `.'Name'`, `.$name`, `.(expr)`
+_CALL = re.compile(r"(?:\.|::)(?:\w+|[\x01\x02\x06]|\$\w+)[\x03\x05]")
+
+
+def _arg_call(res: str) -> bool:
+    """Round five (PS-rest): whether a command's arguments hold a method call as PowerShell reads one there (its
+    parser gives an InvokeMemberExpressionAst): an argument that starts with a variable, a string, a group, a
+    hashtable or a block, then members and indexes, then `(` or `{` right after a member name (`$x.Delete()`,
+    `$t::Delete('x')`, `(Get-Date).AddDays(1)`, `$a[$x.M()]`). A bare word that only looks like one is text there
+    (`[IO.File]::Delete('x')`, `a.b(1)`, `$HOME\\a.ps1(1)`), and so is what follows `--%`."""
+    if _VALUE.match(res) or res[:1] in "\x03\x04\x05-![+,":
+        return False  # an expression, not a command
+    args = re.split(r"(?<!\S)[-–—―]{2}%(?!\S)", res, maxsplit=1)[0]
+    args = re.sub(r"(?<!\S)-[A-Za-z_][\w-]*:(?=\S)", " ", args)  # `-Name:value`: the value is an argument
+    for start in re.finditer(r"(?:^|(?<=[\s,]))[$\x01-\x06]", args):
+        m = _ROOT.match(args, start.start())
+        i = m.end() if m else len(args)
+        while i < len(args):
+            link = _LINK.match(args, i)
+            if link:
+                if args[link.end():link.end() + 1] in ("\x03", "\x05"):
+                    return True
+                i = link.end()
+            elif args[i] == "[":
+                depth, j = 0, i
+                while j < len(args):
+                    depth += {"[": 1, "]": -1}.get(args[j], 0)
+                    if depth == 0:
+                        break
+                    j += 1
+                if _CALL.search(args, i, j):
+                    return True
+                i = j + 1
+            else:
+                break
+    return False
 
 
 def _is_expr(r: str) -> bool:
