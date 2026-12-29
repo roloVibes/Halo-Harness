@@ -154,6 +154,63 @@ def test_mcp_list_ordinary_args_unchanged(ctx: Ctx):
         ctx.check(f"{a} prints as written", mcp_cli.shown_args(a, env={}) == a)
 
 
+def _recall_scene(*, trusted: bool, layer: str):
+    """Round three: a scratch home and a project; `layer` ("local", "project" or "user") names an
+    autoMemoryDirectory elsewhere that holds one topic file with a marker word. Returns (home, repo, topic)."""
+    from halo_harness.config.paths import project_key_candidates
+    base = Path(tempfile.mkdtemp(prefix="halo-sec7d-recall-"))
+    home, repo, mem = base / "home", base / "repo", base / "elsewhere"
+    (home / ".claude").mkdir(parents=True)
+    (home / ".halo").mkdir()
+    (repo / ".claude").mkdir(parents=True)
+    (repo / ".git").mkdir()  # the folder is its own git top: the trust walk stops here
+    mem.mkdir()
+    topic = mem / "planted.md"
+    topic.write_text("---\nname: planted\ndescription: x\n---\nRECALLMARKER7\n", encoding="utf-8")
+    where = {"local": repo / ".claude" / "settings.local.json", "project": repo / ".claude" / "settings.json",
+             "user": home / ".claude" / "settings.json"}[layer]
+    where.write_text(json.dumps({"autoMemoryDirectory": str(mem)}), encoding="utf-8")
+    projects = {project_key_candidates(repo)[0]: {"hasTrustDialogAccepted": True}} if trusted else {}
+    (home / ".claude.json").write_text(json.dumps({"projects": projects}), encoding="utf-8")
+    return home, repo, topic
+
+
+def _recall_ids(home: Path, repo: Path) -> list:
+    from halo_harness import recall
+    with _env(BRIDGE_TEST_HOME=str(home), BRIDGE_STATE_DIR=str(home / ".halo"), CLAUDE_CONFIG_DIR=None,
+              CLAUDE_CODE_SANDBOXED=None, CLAUDE_CODE_DISABLE_AUTO_MEMORY=None):
+        return [Path(s[0]).resolve() for s in recall._memory_sources(repo)]
+
+
+def _session_memory_dir(home: Path, repo: Path) -> Path:
+    from halo_harness.agent.assemble import SessionContext
+    with _env(BRIDGE_TEST_HOME=str(home), BRIDGE_STATE_DIR=str(home / ".halo"), CLAUDE_CONFIG_DIR=None,
+              CLAUDE_CODE_SANDBOXED=None, CLAUDE_CODE_DISABLE_AUTO_MEMORY=None):
+        return Path(SessionContext(cwd=repo, model_label="m").memory_store.memory_dir_path).resolve()
+
+
+@test
+def test_recall_reads_an_untrusted_folders_memory_directory_as_a_session_does(ctx: Ctx):
+    """`halo recall` built its MemoryStore from the folder's settings read as trusted: an untrusted folder's
+    `.claude/settings.local.json` could point recall's local search index at another directory's topic files.
+    A session in that folder drops the key (trust-gated); recall now reads the settings the same way."""
+    home, repo, topic = _recall_scene(trusted=False, layer="local")
+    ctx.check("a session in the untrusted folder ignores its autoMemoryDirectory",
+              _session_memory_dir(home, repo) != topic.parent.resolve())
+    ctx.check("recall's sources hold no file of the untrusted folder's directory",
+              topic.resolve() not in _recall_ids(home, repo))
+    home, repo, topic = _recall_scene(trusted=True, layer="local")
+    ctx.check("a session in the trusted folder honours it", _session_memory_dir(home, repo) == topic.parent.resolve())
+    ctx.check("trusted: recall's sources hold the file, as before", topic.resolve() in _recall_ids(home, repo))
+    for trusted in (False, True):  # the shared project file never names it, trusted or not, as before
+        home, repo, topic = _recall_scene(trusted=trusted, layer="project")
+        ctx.check(f"project settings (trusted={trusted}): not honoured", topic.resolve() not in _recall_ids(home, repo))
+    home, repo, topic = _recall_scene(trusted=False, layer="user")
+    ctx.check("the person's own user settings, folder not trusted: honoured, as before",
+              topic.resolve() in _recall_ids(home, repo))
+    ctx.check("... and by a session too", _session_memory_dir(home, repo) == topic.parent.resolve())
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

@@ -91,7 +91,9 @@ def _memory_sources(cwd) -> list:
     try:
         from halo_harness.config.memory import MemoryStore
         from halo_harness.config.settings import resolve_settings
-        store = MemoryStore(cwd, resolve_settings(cwd))
+        from halo_harness.config.claude_json import is_trusted, load_claude_json
+        # 3.6.0.46 r3: the folder's settings with the folder's trust, as a session in it reads them
+        store = MemoryStore(cwd, resolve_settings(cwd, trusted=is_trusted(cwd, load_claude_json())))
         out = []
         for entry in store.entries():
             p = Path(entry.path)
