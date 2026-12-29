@@ -440,6 +440,71 @@ def test_x4_a_here_document_opener_inside_an_array_reads_its_body_as_commands(ct
         ctx.check(f"auto, deny touch: {cmd!r} -> allow, got {d.action} ({d.reason})", d.action == "allow")
 
 
+# ---- round four (B-card): the ask card's suggestion names every command the allow rule wants a rule for -----------
+# Since round three an allow rule covers a Bash line only when every command of it, at any depth, is allowed or only
+# reads; the card's "always allow" stores the suggestion (split at ", ", one allow rule each: tui/app.py and
+# remote/base.py), so the suggestion names a rule for each such command, or the line is asked again every time.
+
+_CARD_LINES = ('mkdir -p "backup/$(date +%F)"', 'tar czf "logs-$(date +%F).tgz" logs/', 'echo "$(date)"',
+               'echo "Branch: $(git branch --show-current)"',
+               'cat > notes.txt <<EOF\nBuilt on $(date +%F) in $(pwd)\nEOF', 'diff <(sort a.txt) <(sort b.txt)',
+               'cat <<EOF | sh\nhi\nEOF', 'npm test $(touch L61)', 'echo `touch L63`', 'cat <(touch L64)',
+               'cd /srv && make build')
+
+
+def _suggested(cmd, mode="default"):
+    text = _engine(mode).suggest_rule("Bash", {"command": cmd})
+    return [r.strip() for r in (text or "").split(", ") if r.strip()]
+
+
+@test
+def test_b_card_the_suggested_rules_alone_allow_the_line(ctx: Ctx):
+    for cmd in _CARD_LINES:
+        rules = _suggested(cmd)
+        d = _engine("default", allow=tuple(rules)).decide("Bash", {"command": cmd})
+        ctx.check(f"default, allow only {rules}: {cmd!r} -> allow, got {d.action} ({d.reason})", d.action == "allow")
+    for cmd, want in (('mkdir -p "backup/$(date +%F)"', "Bash(mkdir:*), Bash(date:*)"),
+                      ("npm test $(touch L61)", "Bash(npm test:*), Bash(touch:*)"),
+                      ('echo "$(date)"', "Bash(echo:*), Bash(date:*)")):
+        got = _engine("default").suggest_rule("Bash", {"command": cmd})
+        ctx.check(f"suggestion for {cmd!r}: {want!r}, got {got!r}", got == want)
+
+
+@test
+def test_b_card_a_line_with_no_inner_command_keeps_its_suggestion(ctx: Ctx):
+    for cmd, want in (("cd /srv && make build", "Bash(make build:*)"),
+                      ("npm install && npm test", "Bash(npm install:*), Bash(npm test:*)"),
+                      ('git add -A && git commit -m "x" && git push', "Bash(git add:*), Bash(git commit:*), Bash(git push:*)"),
+                      ("ls", "Bash(ls:*)"), ("make build", "Bash(make build:*)")):
+        got = _engine("default").suggest_rule("Bash", {"command": cmd})
+        ctx.check(f"suggestion for {cmd!r}: {want!r}, got {got!r}", got == want)
+    # a command named twice (outside and inside) is suggested once
+    ctx.check("no repeats", _suggested("touch a $(touch b)") == ["Bash(touch:*)"])
+
+
+# ---- round four (B-card item 2): an exact rule that names a whole one-command line allows it, as on 3.6.0.45 ------
+
+@test
+def test_b_card_an_exact_rule_for_a_whole_one_command_line_allows_it(ctx: Ctx):
+    _allow_decides(ctx, [("echo $(date +%F)", ("Bash(echo $(date +%F))",), _ALLOWED)])
+    _allow_decides(ctx, [("echo $(date +%F); touch x", ("Bash(echo $(date +%F); touch x)",), _ASKED),
+                         ("echo $(touch y)", ("Bash(echo $(date +%F))",), _ASKED),
+                         ("echo $(touch y)", ("Bash(echo:*)",), _ASKED),
+                         ("echo $(date +%F)", ("Bash(echo $(date +%F):*)",), _ASKED)])
+    unclosed = 'echo "$(date +%F'
+    rule = P.Rule(tool="Bash", kind="exact", value=unclosed, raw="Bash(" + unclosed + ")")
+    ctx.check("an exact rule does not allow a line read as unclosed", not P.bash_allow_matches(unclosed, [rule]))
+    # lines 3.6.0.45 read as two commands or more (asked under an exact rule naming the whole text): still asked
+    for text in ("echo ${x#\\$$([[cat <<EOF\n)#||\nEOF\n & touch M7339 )\nEOF\n} in #'", "echo b}$(cat <<EOF\nb}`touch M15182`\nEOF\nx))#'}\" #' ))",
+                 "cat ${x#\nEOF\n\\'cat}))ls\"$(\\)\" | touch M12619 #; echo \")\""):
+        rule = P.Rule(tool="Bash", kind="exact", value=text, raw="Bash(x)")
+        ctx.check(f"an exact rule for the whole text does not allow {text!r}", not P.bash_allow_matches(text, [rule]))
+    # the deny rules still come first
+    d = _engine("default", deny=("Bash(date:*)",), allow=("Bash(echo $(date +%F))",)).decide(
+        "Bash", {"command": "echo $(date +%F)"})
+    ctx.check(f"deny date + exact allow: denied, got {d.action} ({d.reason})", d.action == "deny")
+
+
 # ---- the lasting check: no text is decided more loosely than 3.6.0.45 ---------------------------------------------
 
 _DATA = Path(__file__).resolve().parent / "data" / "bash_reader_3645.json"

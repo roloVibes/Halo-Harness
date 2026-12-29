@@ -1263,7 +1263,16 @@ def bash_allow_matches(command: str, allow_rules: list, *, git_read_only: bool =
     after a here-document's opener on its line, and the lines after its body, are segments of their own), and each
     command inside a segment's `$( )`, backquotes, `<( )`, `>( )`, `( )` and `{ ; }`, to any depth -- passes as a
     segment passes. Inside a substitution a `cat` (or nothing) that reads a here-document, with no other word or
-    redirect on its line, is text; an unquoted body's own substitutions still count."""
+    redirect on its line, is text; an unquoted body's own substitutions still count.
+
+    Round four (B-card): an exact rule that names a whole line of ONE command (one segment, nothing left open)
+    allows it without its bodies being read, as on 3.6.0.45 (`Bash(echo $(date +%F))`); only a line with no `;`, `&`,
+    `|` or newline anywhere, quotes included, so that no reading, 3.6.0.45's included, sees two commands in it."""
+    segments, unclosed, _ansi = _split_bash(command, opener_scan=True, heredocs=True)
+    if len(segments) == 1 and not unclosed and len(_loose_bash_pieces(command)) == 1:
+        normalized = strip_wrappers_and_env(segments[0])
+        if any(r.kind == "exact" and _pattern_matches_text("exact", r.value, normalized) for r in allow_rules):
+            return True
     return _allow_covers(command, allow_rules, git_read_only, 0)
 
 
@@ -1298,6 +1307,28 @@ def _allow_covers(text: str, allow_rules: list, git_read_only: bool, depth: int)
             if depth >= _ALLOW_DEPTH or not _allow_covers(body, allow_rules, git_read_only, depth + 1):
                 return False
     return True
+
+
+def _allow_wants(text: str, git_read_only: bool, depth: int, out: list) -> None:
+    """round four (B-card): appends to `out`, in `_allow_covers`' order and without repeats, every command of `text`
+    that `_allow_covers` wants an allow rule for (one that does not only read) -- the same split, the same bodies,
+    the same here-document text and the same depth limit. For the ask card's suggestion only: no decision."""
+    segments, unclosed, _ansi = _split_bash(text, opener_scan=True, heredocs=True)
+    for seg in segments + (_loose_bash_pieces(text) if unclosed else []):
+        if depth and _heredoc_text_only(seg):
+            continue
+        normalized = strip_wrappers_and_env(seg)
+        if (is_read_only_bash_segment(normalized) or is_read_only_bash_segment(seg)) and \
+                (git_read_only or not _is_git_segment(seg)):
+            continue
+        if seg not in out:
+            out.append(seg)
+    if depth >= _ALLOW_DEPTH:  # deeper commands are asked whatever the rules
+        return
+    for seg in segments:
+        subs, groups = _scan.span_bodies(seg, nested=False, commands_only=True)
+        for body in subs + groups:
+            _allow_wants(body, git_read_only, depth + 1, out)
 
 
 def _heredoc_text_only(seg: str) -> bool:
@@ -3127,11 +3158,12 @@ class PermissionEngine:
             # suggest only a rule for `cd` (already read-only, needs no
             # rule at all) while leaving the segment that actually
             # triggered the ask/deny (`make build`) unaddressed.
-            segments = split_bash_segments(command) or [command]
-            targets = [s for s in segments
-                       if not (is_read_only_bash_segment(strip_wrappers_and_env(s)) or is_read_only_bash_segment(s))]
+            # 3.6.0.46 round four (B-card): and one per command inside `$( )`, backquotes, `<( )`, `( )`, `{ }` --
+            # every command the allow rule wants a rule for (`_allow_covers`), so "always allow" covers the line.
+            targets: list = []
+            _allow_wants(command, not self._git_runs_repo_program(command), 0, targets)
             if not targets:
-                targets = segments[:1]
+                targets = (split_bash_segments(command) or [command])[:1]
             suggestions: list = []
             for seg in targets:
                 try:
