@@ -241,10 +241,10 @@ def _probe_recorder():
     real = doctor_probe.probe_server
     seen: list = []
 
-    def fake(name, cfg, *, tool_env, cwd, abort=None):
+    def fake(name, cfg, *, tool_env, cwd, abort=None, trusted=True):  # round two G-2: the folder's trust comes too
         seen.append((name, bool(cfg.pending_approval)))
         if cfg.pending_approval:
-            return real(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort)  # refuses before any spawn
+            return real(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort, trusted=trusted)  # refuses before any spawn
         return doctor_probe.ProbeResult(server=name, steps=[doctor_probe.ProbeStep("config", False, 0.0, "stub")])
     return seen, fake
 

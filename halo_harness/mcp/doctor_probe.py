@@ -230,7 +230,8 @@ def port_and_tls_step(cfg, *, timeout_s: float = 3.0) -> ProbeStep:
 
 # ---- step 3: the real spawn + handshake (stdio/http/sse/ws, via manager.py) -
 
-def run_handshake(name: str, cfg, *, tool_env: dict, cwd, abort=None) -> "tuple[dict, float]":
+def run_handshake(name: str, cfg, *, tool_env: dict, cwd, abort=None,
+                  trusted: bool = True) -> "tuple[dict, float]":
     """The REAL connect, through a throwaway, single-server `McpManager`
     (never a second JSON-RPC client) -- bounded by the same
     `MCP_CONNECT_TIMEOUT_MS`/`MCP_TIMEOUT` knobs any ordinary connect uses.
@@ -239,7 +240,7 @@ def run_handshake(name: str, cfg, *, tool_env: dict, cwd, abort=None) -> "tuple[
     time: `{state, error, tool_count, tools_fetch_failed,
     tools_fetch_failed_error}`."""
     from halo_harness.mcp.manager import McpManager, mcp_timeout_s
-    mgr = McpManager({name: cfg}, tool_env=tool_env, cwd=cwd)
+    mgr = McpManager({name: cfg}, tool_env=tool_env, cwd=cwd, trusted=trusted)  # 3.6.0.46 G-2: the folder's trust
     h = mgr.handles[name]
     t0 = time.monotonic()
     try:
@@ -255,9 +256,10 @@ def run_handshake(name: str, cfg, *, tool_env: dict, cwd, abort=None) -> "tuple[
     return snapshot, elapsed
 
 
-def handshake_steps(name: str, cfg, *, tool_env: dict, cwd, abort=None) -> "list[ProbeStep]":
+def handshake_steps(name: str, cfg, *, tool_env: dict, cwd, abort=None,
+                    trusted: bool = True) -> "list[ProbeStep]":
     from halo_harness.mcp.manager import tail_server_log
-    snapshot, elapsed = run_handshake(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort)
+    snapshot, elapsed = run_handshake(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort, trusted=trusted)
     state = snapshot["state"]
     if state == "connected" and not snapshot["tools_fetch_failed"]:
         return [ProbeStep("handshake", True, elapsed,
@@ -382,7 +384,7 @@ def config_shape_step(name: str, cfg, cwd: Path) -> ProbeStep:
 
 # ---- the whole probe ---------------------------------------------------------
 
-def probe_server(name: str, cfg, *, tool_env: dict, cwd, abort=None) -> ProbeResult:
+def probe_server(name: str, cfg, *, tool_env: dict, cwd, abort=None, trusted: bool = True) -> ProbeResult:
     """Deliverable 2: resolve -> spawn+handshake -> env diff -> config
     shape, in that order, each step bounded and evidenced. A disabled/
     pending-approval server is reported as a single step naming why,
@@ -401,7 +403,7 @@ def probe_server(name: str, cfg, *, tool_env: dict, cwd, abort=None) -> ProbeRes
         steps.append(resolve_url_step(cfg))
         steps.append(port_and_tls_step(cfg))
 
-    steps.extend(handshake_steps(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort))
+    steps.extend(handshake_steps(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort, trusted=trusted))
     steps.append(env_diff_step(cfg, tool_env=tool_env, shell_env=os.environ))
     steps.append(config_shape_step(name, cfg, Path(cwd)))
     return ProbeResult(server=name, steps=steps)

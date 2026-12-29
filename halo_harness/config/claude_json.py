@@ -118,7 +118,9 @@ def linked_worktree_main(cwd: str | Path) -> Path | None:
     """3.6.0.46 F7: the main working tree of the linked git worktree `cwd` is in (`git worktree add`, as Halo's
     `--worktree` and isolated workers make), or None. Counts only a worktree git itself registered: the `.git` file's
     gitdir must hold git's own back-link (`<gitdir>/gitdir`) naming this very `.git` file, so a folder with a planted
-    `.git` file pointing at some trusted repo's worktree record is not one."""
+    `.git` file pointing at some trusted repo's worktree record is not one. Round two: the record must also sit in
+    that repo's own `<common>/worktrees` folder (where git writes it), so a record the folder carries itself, with a
+    `commondir` naming a trusted repo, is not one; nor is a `.git` that is a link to a real worktree's `.git`."""
     current = Path(cwd).absolute()
     while not (current / ".git").exists():
         if current.parent == current:
@@ -126,7 +128,7 @@ def linked_worktree_main(cwd: str | Path) -> Path | None:
         current = current.parent
     dot_git = current / ".git"
     try:
-        if not dot_git.is_file():
+        if dot_git.is_symlink() or not dot_git.is_file():
             return None
         text = _read_git_pointer(dot_git)
         if not text.startswith("gitdir:"):
@@ -139,6 +141,9 @@ def linked_worktree_main(cwd: str | Path) -> Path | None:
             return None
         common = Path(_read_git_pointer(gitdir / "commondir"))
         common = (common if common.is_absolute() else gitdir / common).resolve()
+        if not common.is_dir() or (os.path.normcase(str(gitdir.resolve().parent))
+                                   != os.path.normcase(str(common / "worktrees"))):
+            return None
     except (OSError, ValueError):
         return None
     return common.parent if common.name == ".git" else None

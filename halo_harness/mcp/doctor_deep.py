@@ -451,7 +451,10 @@ def diagnose(name: str, cfg, *, cwd: Path, tool_env: dict, state_dir, apply: boo
     from halo_harness.mcp import doctor_probe
     from halo_harness.providers.learned_rules import learn_mcp_fix, learned_mcp_fix
 
-    probe = doctor_probe.probe_server(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort)
+    from halo_harness.config.claude_json import load_claude_json
+    # 3.6.0.46 G-2: the probe's manager gets the folder's trust (a project headersHelper waits where a session's does)
+    folder_trusted = trusted if trusted is not None else _folder_trust(cwd, load_claude_json(), None)
+    probe = doctor_probe.probe_server(name, cfg, tool_env=tool_env, cwd=cwd, abort=abort, trusted=folder_trusted)
     lines = [probe.evidence_text()]
     if probe.verdict == "healthy":
         result = DiagnosisResult(server=name, at=time.time(), verdict="healthy", evidence=probe.evidence_text(),
@@ -486,7 +489,8 @@ def diagnose(name: str, cfg, *, cwd: Path, tool_env: dict, state_dir, apply: boo
             if fresh_cfg is None:
                 lines.append(f"{name}: applied the fix but could not re-resolve the config to re-test.")
             else:
-                retest = doctor_probe.probe_server(name, fresh_cfg, tool_env=tool_env, cwd=cwd, abort=abort)
+                retest = doctor_probe.probe_server(name, fresh_cfg, tool_env=tool_env, cwd=cwd, abort=abort,
+                                                   trusted=folder_trusted)
                 lines.append(retest.evidence_text())
                 applied = retest.verdict == "healthy"
                 if applied:

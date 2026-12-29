@@ -120,7 +120,8 @@ def _git_top(here: Path) -> Optional[Path]:
 def folder(cwd, env: Optional[dict] = None, timeout: float = 5) -> Folder:
     """What the folder's own config names that Halo's own git would run (nothing in a trusted folder)."""
     from halo_harness import project_gate
-    if project_gate.trusted(cwd):
+    from halo_harness.config.claude_json import linked_worktree_main  # a real worktree of a trusted repo is trusted
+    if project_gate.trusted(cwd) or ((main := linked_worktree_main(cwd)) is not None and project_gate.trusted(main)):
         return Folder([], [], False)
     found = _scan(cwd, env, timeout)
     top = _git_top(Path(cwd))
