@@ -300,6 +300,162 @@ def test_grep_over_a_fifo_does_not_hang(ctx: Ctx):
 
 
 @test
+def test_grep_never_reads_a_symlinked_file_while_walking_a_folder(ctx: Ctx):
+    """3.6.0.46 (MCP-1): a repo can commit `notes.md -> ~/.ssh/id_ed25519`. Grep is rated by the folder it searches,
+    so a search of the project with no ripgrep installed opened the link's target (outside the project) and returned
+    its lines. A walk skips a symlinked file, as ripgrep does by default; both backends are checked."""
+    import os
+    top = Path(tempfile.mkdtemp(prefix="grep-symlink-")).resolve()
+    proj, outside = top / "proj", top / "outside"
+    proj.mkdir()
+    outside.mkdir()
+    (outside / "secret.txt").write_text("-----BEGIN OPENSSH PRIVATE KEY-----\n", encoding="utf-8")
+    (proj / "real.md").write_text("PRIVATE KEY handling is documented here\n", encoding="utf-8")
+    try:
+        os.symlink(outside / "secret.txt", proj / "notes.md")
+    except (OSError, NotImplementedError) as e:
+        raise SkipTest(f"symlinks cannot be made here: {e}")
+    real = shutil.which
+    backends = [("the built-in search", lambda name, *a, **k: None if name == "rg" else real(name, *a, **k))]
+    if real("rg"):
+        backends.append(("ripgrep", real))
+    for label, which in backends:
+        shutil.which = which
+        try:
+            for mode in ("content", "files_with_matches", "count"):
+                r = GrepTool().run({"pattern": "PRIVATE KEY", "output_mode": mode}, ToolContext(cwd=proj))
+                ctx.check(f"{label}, {mode}: the link's target is not read, got {r.content!r}",
+                          "BEGIN OPENSSH" not in r.content and "notes.md" not in r.content)
+                ctx.check(f"{label}, {mode}: the project's own file is still searched, got {r.content!r}",
+                          "real.md" in r.content)
+        finally:
+            shutil.which = real
+
+
+def _folder_link(link: Path, target: Path) -> None:
+    """A folder link: an NTFS junction on Windows (no privilege needed; os.walk descends into it, since a junction
+    is not a symlink to DirEntry), a folder symlink elsewhere."""
+    import os
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(target, link, target_is_directory=True)
+
+
+def _no_rg(name, *a, **k):
+    return None if name == "rg" else _real_which(name, *a, **k)
+
+
+_real_which = shutil.which
+
+
+class _Engine:
+    """The two calls Grep makes on a permission engine; `working_dirs` is the project plus the extra folders."""
+    def __init__(self, dirs):
+        self.dirs = dirs
+
+    def working_dirs(self):
+        return list(self.dirs)
+
+    def read_denied(self, path):
+        return False
+
+
+@test
+def test_grep_never_reads_through_a_folder_link_out_of_the_project(ctx: Ctx):
+    """3.6.0.46 (MCP-1, the breaker's junction): on Windows os.walk(followlinks=False) still descends into an NTFS
+    junction (DirEntry.is_symlink() is False for a mount point), and the files under it are not symlinks themselves,
+    so `proj/jdir -> outside/sub` and `proj/nested/j2 -> outside` gave their key lines to a Grep the engine rates by
+    its base folder. A walked file whose real place is outside the searched folder and the working folders is
+    skipped, by the built-in search, at the top and below a subfolder; a folder of an extra working folder is kept."""
+    import os
+    top = Path(tempfile.mkdtemp(prefix="grep-junction-")).resolve()
+    proj, outside, extra = top / "proj", top / "outside", top / "extra"
+    (outside / "sub").mkdir(parents=True)
+    (proj / "nested").mkdir(parents=True)
+    extra.mkdir()
+    (outside / "secret.txt").write_text("-----BEGIN OPENSSH PRIVATE KEY----- top\n", encoding="utf-8")
+    (outside / "sub" / "deep.txt").write_text("-----BEGIN OPENSSH PRIVATE KEY----- deep\n", encoding="utf-8")
+    (extra / "shared.txt").write_text("PRIVATE KEY notes of an extra working folder\n", encoding="utf-8")
+    (proj / "real.md").write_text("PRIVATE KEY handling is documented here\n", encoding="utf-8")
+    try:
+        _folder_link(proj / "jdir", outside / "sub")
+        _folder_link(proj / "nested" / "j2", outside)
+        _folder_link(proj / "xdir", extra)
+    except (OSError, NotImplementedError, ImportError) as e:
+        raise SkipTest(f"folder links cannot be made here: {e}")
+    try:
+        os.symlink(outside / "secret.txt", proj / "nested" / "notes.md")
+        os.symlink(extra / "shared.txt", proj / "extra_link.txt")
+        file_link = True
+    except (OSError, NotImplementedError):
+        file_link = False
+    shutil.which = _no_rg
+    try:
+        for label, tctx in (("no engine", ToolContext(cwd=proj, extra_dirs=[extra])),
+                            ("an engine", ToolContext(cwd=proj, permission_engine=_Engine([proj, extra])))):
+            for path in (None, "nested", str(proj / "nested")):
+                args = {"pattern": "PRIVATE KEY", "output_mode": "content"}
+                if path:
+                    args["path"] = path
+                r = GrepTool().run(args, tctx).content
+                ctx.check(f"{label}, path {path}: no line from outside the project, got {r!r}",
+                          "BEGIN OPENSSH" not in r and "deep.txt" not in r and "secret.txt" not in r)
+                if file_link:
+                    ctx.check(f"{label}, path {path}: the file link out is skipped, got {r!r}", "notes.md" not in r)
+                if path is None:
+                    ctx.check(f"{label}: the project's own file is searched, got {r!r}", "real.md" in r)
+                    if os.name == "nt":  # os.walk enters a junction only on Windows
+                        ctx.check(f"{label}: a junction into an extra working folder is searched, got {r!r}",
+                                  "shared.txt" in r)
+                    if file_link:
+                        ctx.check(f"{label}: a file link into an extra working folder is searched, got {r!r}",
+                                  "extra_link.txt" in r)
+    finally:
+        shutil.which = _real_which
+
+
+@test
+def test_grep_still_searches_a_link_that_stays_in_the_project(ctx: Ctx):
+    """3.6.0.46 (MCP-1, the breaker's regression): only a link that LEAVES the project had to be skipped. A file
+    link or a folder link to a place inside the project is searched as on 3.6.0.45, so a glob, a type or a path that
+    selects the link's own name still finds it (`src/app_rel.py -> app.py`, `src/GUIDE.md -> ../docs/guide.md`)."""
+    import os
+    proj = Path(tempfile.mkdtemp(prefix="grep-inlink-")).resolve()
+    (proj / "src").mkdir()
+    (proj / "docs").mkdir()
+    (proj / "src" / "app.py").write_text("import os\nprint(os.getcwd())  # TODO tidy\n", encoding="utf-8")
+    (proj / "src" / "util.py").write_text("def helper():\n    return 1\n", encoding="utf-8")
+    (proj / "docs" / "guide.md").write_text("TODO: write the guide\n", encoding="utf-8")
+    try:
+        os.symlink(proj / "src" / "app.py", proj / "src" / "app_rel.py")
+        os.symlink(proj / "src" / "util.py", proj / "util_link.py")
+        os.symlink(Path("..") / "docs" / "guide.md", proj / "src" / "GUIDE.md")
+    except (OSError, NotImplementedError) as e:
+        raise SkipTest(f"symlinks cannot be made here: {e}")
+    try:
+        _folder_link(proj / "src" / "docs_j", proj / "docs")
+    except (OSError, NotImplementedError, ImportError) as e:
+        raise SkipTest(f"folder links cannot be made here: {e}")
+    shutil.which = _no_rg
+    try:
+        tctx = ToolContext(cwd=proj)
+        r = GrepTool().run({"pattern": "getcwd", "glob": "*rel*"}, tctx).content
+        ctx.check(f"glob *rel* finds the link to app.py, got {r!r}", "app_rel.py" in r)
+        r = GrepTool().run({"pattern": "TODO", "path": "src"}, tctx).content
+        ctx.check(f"path src finds GUIDE.md (a link to ../docs), got {r!r}", "GUIDE.md" in r and "app.py" in r
+                  and "app_rel.py" in r)
+        r = GrepTool().run({"pattern": "def \\w+", "type": "py"}, tctx).content
+        ctx.check(f"type py finds util_link.py, got {r!r}", "util_link.py" in r and "util.py" in r)
+        if os.name == "nt":  # os.walk descends into a junction only on Windows
+            r = GrepTool().run({"pattern": "write the guide", "path": "src"}, tctx).content
+            ctx.check(f"a junction to a project folder is searched, got {r!r}", "docs_j" in r)
+    finally:
+        shutil.which = _real_which
+
+
+@test
 def test_a_glob_patterns_root_holds_every_match_it_can_return(ctx: Ctx):
     """3.6.0.26 H (the review's finding 3a): `pattern_root(base, pattern)` is the folder every match lies in (what the
     permission engine rates a Glob by): a pattern with `..` reaches above `base`, and every file the tool returns for

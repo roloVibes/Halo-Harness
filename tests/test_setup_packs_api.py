@@ -276,6 +276,39 @@ def test_no_block_sees_a_key_an_env_value_or_another_packs_settings(ctx: Ctx):
                   and env["CLAUDE_PLUGIN_ROOT"] == str(find("setup-blocks", cwd=e.cwd).root))
 
 
+@test
+def test_a_note_named_as_a_share_is_not_resolved(ctx: Ctx):
+    """3.6.0.46 (beside code scan alert 5): a pack's note named `\\\\host\\s\\x` is a share on Windows, and resolving
+    it before the containment check reached out over the network. A name whose join leaves the pack's drive is
+    refused before resolve(); a note inside the pack is read as before."""
+    import pathlib
+    import tempfile
+    from types import SimpleNamespace
+    from halo_harness.studio.setup_packs_api import _note_text
+    root = Path(tempfile.mkdtemp(prefix="setup-note-"))
+    (root / "notes").mkdir()
+    (root / "notes" / "intro.md").write_text("hello from the pack\n", encoding="utf-8")
+    pack = SimpleNamespace(root=str(root))
+    real_resolve = pathlib.Path.resolve
+    touched: list = []
+
+    def watched(self, *a, **k):
+        if self.drive.startswith(("\\\\", "//")):
+            touched.append(str(self))
+            raise OSError("test: a share must not be resolved")
+        return real_resolve(self, *a, **k)
+
+    pathlib.Path.resolve = watched
+    try:
+        for rel in ("\\\\evilhost\\s\\x", "//evilhost/s/x", "/\\evilhost\\s\\x"):
+            ctx.check(f"{rel!r} gives no text", _note_text(pack, rel) == "")
+        ctx.check("a note in the pack is read", _note_text(pack, "notes/intro.md").startswith("hello from the pack"))
+        ctx.check("a note out of the pack is not", _note_text(pack, "../x.md") == "")
+    finally:
+        pathlib.Path.resolve = real_resolve
+    ctx.check(f"no share was resolved, got {touched}", not touched)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

@@ -70,6 +70,47 @@ def _run_flow_against(server: FakeOAuthServer, *, oauth_cfg: dict, deny: bool = 
 
 
 @test
+def test_an_answer_without_a_top_level_access_token_is_never_echoed(ctx: Ctx):
+    """3.6.0.46 (code scan alerts 44 and 46): a token endpoint that nests its token (`authed_user.access_token`) or
+    returns only a refresh_token got its WHOLE answer printed by `halo mcp login` / `halo mcp fix --apply` (the
+    terminal, the /mcp dialog). The error names the answer's keys and its OAuth error fields, never its values."""
+    import io
+    import json as _json
+    secret = "tok-" + "z" * 24
+    answers = [{"ok": True, "authed_user": {"access_token": secret}},
+               {"refresh_token": secret, "token_type": "bearer"},
+               {"error": "invalid_grant", "error_description": "the code expired"}]
+    real = oauth.urlopen
+    server = FakeOAuthServer(valid_refresh_token="r-" + "q" * 12)
+    server.start()
+    cfg = {"authorization_endpoint": server.base_url + "/authorize", "token_endpoint": server.base_url + "/token"}
+    try:
+        for answer in answers:
+            def fake(req, *a, _answer=answer, **k):
+                url = getattr(req, "full_url", req)
+                return io.BytesIO(_json.dumps(_answer).encode()) if str(url).endswith("/token") else real(req, *a, **k)
+            oauth.urlopen = fake
+            try:
+                tokens, err, printed = _run_flow_against(server, oauth_cfg=cfg)
+                new, err2 = oauth.refresh_tokens("fake-server", {"refresh_token": "r-" + "q" * 12}, oauth_cfg=cfg)
+            finally:
+                oauth.urlopen = real
+            for label, e, got in (("login", err, tokens), ("refresh", err2, new)):
+                ctx.check(f"{label}: no tokens, an error, got {got!r} {e!r}", got is None and e)
+                ctx.check(f"{label}: the token is not in the error, got {e!r}", secret not in (e or ""))
+                ctx.check(f"{label}: the error still starts as before, got {e!r}",
+                          (e or "").startswith("token endpoint did not return an access_token"))
+            ctx.check("login: nothing printed holds the token", not any(secret in str(p) for p in printed))
+            if "error" in answer:
+                ctx.check(f"the OAuth error is still named, got {err!r}",
+                          "invalid_grant" in err and "the code expired" in err)
+            else:
+                ctx.check(f"the answer's keys are named, got {err!r}", all(k in err for k in answer))
+    finally:
+        server.stop()
+
+
+@test
 def test_explicit_endpoints_skip_discovery(ctx: Ctx):
     cfg = {"authorization_endpoint": "https://x/authorize", "token_endpoint": "https://x/token"}
     auth_ep, token_ep, err = oauth.discover_endpoints("https://x/mcp", cfg)

@@ -317,6 +317,38 @@ def download_asset(url: str, dest_path, *, fetcher=None) -> "tuple[bool, str]":
     return True, f"downloaded {len(body)} bytes"
 
 
+class _MemberOutside(Exception):
+    pass
+
+
+def _unanchored(name: str) -> bool:
+    """A tar member or link name with no root and no drive, read both as a POSIX and as a Windows name."""
+    from pathlib import PurePosixPath, PureWindowsPath
+    return not any(p.anchor for p in (PurePosixPath(name), PureWindowsPath(name)))
+
+
+def _members_kept_inside(tf, dest_dir):
+    """3.6.0.46 (DC-3, bandit B202): for a Python whose extractall has no `filter=`, the members of a tarball, each
+    checked just before extractall writes it (so the links already written count, as the `data` filter checks):
+    only files, folders and links; no root or drive in a name or a link's target; the member's own place, and a
+    link's target, are inside the destination once every link on the way is followed. `_MemberOutside` otherwise."""
+    root = os.path.normcase(os.path.realpath(dest_dir))
+
+    def inside(*parts) -> bool:
+        p = os.path.normcase(os.path.realpath(os.path.join(dest_dir, *parts)))
+        return p == root or p.startswith(root.rstrip(os.sep) + os.sep)
+
+    for m in tf.getmembers():
+        if not (m.isfile() or m.isdir() or m.issym() or m.islnk()):
+            raise _MemberOutside(f"{m.name!r} is not a file, a folder or a link")
+        links = m.issym() or m.islnk()
+        if not _unanchored(m.name) or (links and not _unanchored(m.linkname)) or not inside(m.name) \
+                or (m.issym() and not inside(os.path.dirname(m.name), m.linkname)) \
+                or (m.islnk() and not inside(m.linkname)):
+            raise _MemberOutside(f"{m.name!r} would be written outside the destination")
+        yield m
+
+
 def unpack_archive(archive_path, dest_dir) -> "tuple[bool, str]":
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -333,8 +365,11 @@ def unpack_archive(archive_path, dest_dir) -> "tuple[bool, str]":
             with tarfile.open(archive_path) as tf:
                 try:
                     tf.extractall(dest_dir, filter="data")  # py3.12+: refuse path traversal/odd members
-                except TypeError:
-                    tf.extractall(dest_dir)  # older Python without the `filter` kwarg
+                except TypeError:  # older Python without the `filter` kwarg: each member is checked by hand
+                    try:
+                        tf.extractall(dest_dir, members=_members_kept_inside(tf, dest_dir))
+                    except _MemberOutside as e:
+                        return False, f"unpack failed: {e}"
     except Exception as e:
         return False, f"unpack failed: {e}"
     return True, f"unpacked into {dest_dir}"

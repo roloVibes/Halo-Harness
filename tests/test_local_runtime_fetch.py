@@ -400,6 +400,93 @@ def test_remove_runtime(ctx: Ctx):
     ctx.check(f"removing again fails plainly, got {msg2!r}", not ok2)
 
 
+def _tar(path: Path, members: list) -> Path:
+    """A .tar.gz of `(name, kind, data_or_linkname)` members: kind is "file", "dir", "sym", "hard" or "fifo"."""
+    import io
+    import tarfile
+    with tarfile.open(path, "w:gz") as tf:
+        for name, kind, extra in members:
+            info = tarfile.TarInfo(name)
+            if kind == "file":
+                info.size = len(extra)
+                tf.addfile(info, io.BytesIO(extra))
+                continue
+            info.mode = 0o755  # a folder a release tarball holds is searchable (TarInfo's own default is 0o644)
+            info.type = {"dir": tarfile.DIRTYPE, "sym": tarfile.SYMTYPE, "hard": tarfile.LNKTYPE,
+                         "fifo": tarfile.FIFOTYPE}[kind]
+            info.linkname = extra or ""
+            tf.addfile(info)
+    return path
+
+
+@test
+def test_a_tar_member_out_of_the_runtime_folder_is_refused_without_the_filter_argument(ctx: Ctx):
+    """3.6.0.46 (DC-3, bandit B202): on a Python with no `filter=` for extractall (3.10.0-3.10.11, 3.11.0-3.11.3) the
+    unpack fell back to a plain extractall, and a release tarball with a `../`, an absolute or a link member wrote
+    outside ~/.halo/runtimes/<tag> (its digest comes from the same API answer, so it proves transport only). That
+    Python is played here by an extractall that refuses `filter=`; a member that leaves the folder fails the unpack."""
+    import tarfile
+    import os
+    from halo_harness.providers.local_runtime_fetch import unpack_archive
+    real = tarfile.TarFile.extractall
+
+    def old_python(self, path=".", members=None, *, numeric_owner=False, **k):
+        if "filter" in k:
+            raise TypeError("extractall() got an unexpected keyword argument 'filter'")
+        return real(self, path, members, numeric_owner=numeric_owner, filter="fully_trusted")
+
+    top = Path(tempfile.mkdtemp(prefix="rt-tar-")).resolve()
+    outside = top / "outside"
+    outside.mkdir()
+    bad = {"dotdot": [("../outside/a.txt", "file", b"x")],
+           "deep dotdot": [("bin/../../outside/b.txt", "file", b"x")],
+           "absolute": [((outside / "c.txt").as_posix(), "file", b"x")],
+           "a link out, then a file through it": [("lnk", "sym", "../outside"), ("lnk/d.txt", "file", b"x")],
+           "a link to the folder's own parent": [("up", "sym", ".."), ("up/outside/e.txt", "file", b"x")],
+           "an absolute link": [("abs", "sym", outside.as_posix()), ("abs/f.txt", "file", b"x")],
+           "a hard link out": [("h", "hard", "../outside/g.txt")],
+           "a fifo": [("pipe", "fifo", None)],
+           "a drive name": [("C:evil.txt", "file", b"x")],
+           # a link that stays inside when made, and leaves once a later link replaces a folder on its way
+           "a link made to leave by a later one": [("q", "sym", "p2/.."), ("p2", "sym", "."),
+                                                   ("q/outside/h.txt", "file", b"x")]}
+    tarfile.TarFile.extractall = old_python
+    try:
+        for i, (label, members) in enumerate(bad.items()):
+            ok, why = unpack_archive(_tar(top / f"bad{i}.tar.gz", members), top / "rt" / f"bad{i}")
+            ctx.check(f"{label}: the unpack fails, got {ok} {why!r}", ok is False and why.startswith("unpack failed"))
+            ctx.check(f"{label}: nothing was written outside, got {sorted(p.name for p in outside.iterdir())}",
+                      not any(outside.iterdir()))
+        good = _tar(top / "good.tar.gz", [("build", "dir", None), ("build/bin", "dir", None),
+                                          ("build/bin/llama-server", "file", b"#!bin\n"),
+                                          ("build/bin/libggml.so.0", "file", b"lib"),
+                                          ("build/bin/libggml.so", "sym", "libggml.so.0"),
+                                          ("build/bin/sub", "sym", "."),
+                                          ("build/bin/copy.so", "hard", "build/bin/libggml.so.0")])
+        dest = top / "rt" / "good"
+        ok, why = unpack_archive(good, dest)
+        ctx.check(f"a release tarball with in-folder links unpacks, got {ok} {why!r}", ok is True)
+        ctx.check("its files are there", (dest / "build/bin/llama-server").read_bytes() == b"#!bin\n"
+                  and (dest / "build/bin/libggml.so").read_bytes() == b"lib"
+                  and (dest / "build/bin/copy.so").read_bytes() == b"lib")
+        # the breaker's regression: a `..` in a link that still ends inside the folder unpacks, as on 3.6.0.45 and
+        # as the `data` filter allows it (bin/libllama.so -> ../lib/libllama.so)
+        up = _tar(top / "up.tar.gz", [("lib", "dir", None), ("lib/libllama.so", "file", b"llama"),
+                                      ("bin", "dir", None), ("bin/libllama.so", "sym", "../lib/libllama.so"),
+                                      ("bin/hard.so", "hard", "bin/../lib/libllama.so")])
+        dest = top / "rt" / "up"
+        ok, why = unpack_archive(up, dest)
+        ctx.check(f"a link up that stays inside unpacks, got {ok} {why!r}", ok is True)
+        # (a link tarfile writes on Windows keeps the archive's `/`, which Windows cannot follow: its name is checked)
+        ctx.check("its link reads the library", ok and (dest / "bin/hard.so").read_bytes() == b"llama" and (
+            (dest / "bin/libllama.so").is_symlink() if os.name == "nt"
+            else (dest / "bin/libllama.so").read_bytes() == b"llama"))
+    finally:
+        tarfile.TarFile.extractall = real
+    ok, why = unpack_archive(_tar(top / "plain.tar.gz", [("x/llama-server", "file", b"y")]), top / "rt" / "plain")
+    ctx.check(f"with this Python's own filter, a plain tarball still unpacks, got {ok} {why!r}", ok is True)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

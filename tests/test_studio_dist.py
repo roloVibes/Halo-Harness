@@ -94,6 +94,44 @@ def test_root_serves_the_shell_and_nothing_else(ctx: Ctx):
 
 
 @test
+def test_a_static_path_that_is_not_a_plain_dist_name_is_refused_before_the_disk(ctx: Ctx):
+    """3.6.0.46 (code scan alert 5): `/%5C%5Chost%5Cs%5Cx` is the UNC path `\\\\host\\s\\x` on Windows, and resolving
+    it BEFORE the containment check sent an SMB/WebDAV request out (the owner's NTLM hash with it). A name with a
+    backslash, a colon or a NUL is a 404 before any path is resolved; the three real files are served as before, and
+    so is a `..` that stays in dist (`/assets/../index.html`, 200 on 3.6.0.45: '..' alone cannot name a share or a
+    drive, and the containment check after resolve() still refuses `/../server.py`). Path.resolve is watched (and
+    refused for these names, so nothing reaches a network)."""
+    import pathlib
+    real_resolve = pathlib.Path.resolve
+    touched: list = []
+
+    def watched(self, *a, **k):
+        if "evilhost" in str(self) or "zz9" in str(self):
+            touched.append(str(self))
+            raise OSError("test: this path must not be resolved")
+        return real_resolve(self, *a, **k)
+
+    pathlib.Path.resolve = watched
+    try:
+        with _Studio() as s:
+            for path in ("/%5C%5Cevilhost%5Cs%5Cx", "/%5Cevilhost%5Cx", "/C:/evilhost/x", "/C:evilhost",
+                         "/%2F%2Fnot-here/x", "/a%00evilhost", "/zz9/..%5C..%5Cevilhost", "/x/%2e%2e/C:/zz9"):
+                try:
+                    status = s.get(path)[0]
+                except Exception as e:  # noqa: BLE001 -- a dropped connection is a wrong answer, not a crash
+                    status = repr(e)
+                ctx.check(f"{path} is a 404, got {status}", status == 404)
+            for name in ("/", "/index.html", "/studio.css", "/studio.js", "/assets/../index.html",
+                         "/assets/%2e%2e/studio.js"):
+                ctx.check(f"{name} is still served", s.get(name)[0] == 200)
+            for name in ("/../server.py", "/assets/../../server.py", "/%2e%2e/%2e%2e/server.py"):
+                ctx.check(f"{name} (out of dist) is still a 404", s.get(name)[0] == 404)
+    finally:
+        pathlib.Path.resolve = real_resolve
+    ctx.check(f"no such path was resolved, got {touched}", not touched)
+
+
+@test
 def test_without_a_build_root_says_how_to_build_it(ctx: Ctx):
     from halo_harness.studio import server
     saved = server.DIST

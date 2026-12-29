@@ -32,7 +32,10 @@ NOTE_MAX = 20000
 def _note_text(pack, rel) -> str:
     try:
         root = Path(pack.root).resolve()
-        target = (root / str(rel)).resolve()
+        target = root / str(rel)
+        if target.drive != root.drive:  # 3.6.0.46: a name that is another drive or a share (\\host\s) is not resolved
+            return ""
+        target = target.resolve()
         if root not in target.parents:
             return ""
         return target.read_text(encoding="utf-8", errors="replace")[:NOTE_MAX]

@@ -219,6 +219,16 @@ def _serve_until_matched(httpd: HTTPServer, result: _CallbackResult, deadline: f
             return
 
 
+def _answer_shape(tokens: object) -> str:
+    """3.6.0.46 (code scan alerts 44/46): what a token answer with no top-level access_token holds, for its error
+    line -- its OAuth error fields and its key names, never a value (a nested or a refresh-only answer holds a token,
+    and `halo mcp login` prints this line)."""
+    if not isinstance(tokens, dict):
+        return f"a JSON {type(tokens).__name__}, not an object"
+    said = [f"{k}={tokens[k][:200]}" for k in ("error", "error_description") if isinstance(tokens.get(k), str)]
+    return "; ".join(said + [f"keys: {', '.join(sorted(str(k) for k in tokens)) or 'none'}"])
+
+
 def run_authorization_flow(*, server_name: str, server_url: str, oauth_cfg: dict,
                             callback_timeout: float = DEFAULT_CALLBACK_TIMEOUT_S,
                             open_browser: bool = True,
@@ -302,7 +312,7 @@ def run_authorization_flow(*, server_name: str, server_url: str, oauth_cfg: dict
     except (URLError, HTTPError, ValueError, TimeoutError) as e:
         return None, f"token exchange failed: {type(e).__name__}: {e}"
     if not isinstance(tokens, dict) or not tokens.get("access_token"):
-        return None, f"token endpoint did not return an access_token: {tokens!r}"
+        return None, f"token endpoint did not return an access_token: {_answer_shape(tokens)}"
     # finding 8: pin the endpoint the code was exchanged at; a refresh uses
     # this one instead of re-discovering (a server whose metadata changes
     # later never receives the stored refresh_token / client_secret).
@@ -345,7 +355,7 @@ def refresh_tokens(server_name: str, stored: dict, *, oauth_cfg: dict,
     except (URLError, HTTPError, ValueError, TimeoutError) as e:
         return None, f"token refresh failed: {type(e).__name__}: {e}"
     if not isinstance(tokens, dict) or not tokens.get("access_token"):
-        return None, f"token endpoint did not return an access_token on refresh: {tokens!r}"
+        return None, f"token endpoint did not return an access_token on refresh: {_answer_shape(tokens)}"
     # A refresh response commonly omits `refresh_token` (the old one stays
     # valid) -- carried over so a LATER refresh still has one to use.
     tokens.setdefault("refresh_token", refresh_token)

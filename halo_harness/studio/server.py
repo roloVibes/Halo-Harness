@@ -259,6 +259,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 self._json(404, {"error": "not found: the Studio UI is not built (docs/DEVELOPMENT.md)"})
             return
+        if any(c in rel for c in "\\:\x00"):  # 3.6.0.46: a share or drive name is refused before resolve() (UNC)
+            self._json(404, {"error": "not found"})
+            return
         cand = (DIST / rel).resolve()
         if DIST.resolve() not in cand.parents or not cand.is_file():
             self._json(404, {"error": "not found"})

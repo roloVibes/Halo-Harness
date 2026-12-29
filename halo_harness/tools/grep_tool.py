@@ -126,7 +126,17 @@ def _translate_posix_classes(pattern: str) -> str:
     return _POSIX_CLASS_RE.sub(lambda m: _POSIX_CLASSES.get(m.group(1), m.group(0)), pattern)
 
 
-def _iter_files(base: Path, glob_pattern, file_type):
+def _real_inside(path: Path, roots: list) -> bool:
+    """True when `path`'s real place (links and junctions followed) is one of `roots` (normcased real paths) or
+    below one. A path that cannot be resolved is not inside."""
+    try:
+        s = os.path.normcase(str(path.resolve()))
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return any(s == r or s.startswith(r.rstrip(os.sep) + os.sep) for r in roots)
+
+
+def _iter_files(base: Path, glob_pattern, file_type, roots=None):
     if base.is_file():
         if _is_regular_file(base):
             yield base
@@ -134,8 +144,20 @@ def _iter_files(base: Path, glob_pattern, file_type):
     exts = _TYPE_EXTENSIONS.get(file_type) if file_type else None
     glob_re = re.compile(_translate_glob_pattern(glob_pattern)) if glob_pattern else None
     ignores = Ignores(base)  # hidden entries and .gitignore'd paths, as ripgrep skips them by default
+    # 3.6.0.46 (MCP-1): Grep is rated by the folder it searches, so a walked file is read only when its real place is
+    # that folder or a working folder: a file link or a folder link (an NTFS junction, which os.walk enters on
+    # Windows) out of them is skipped; a link that stays inside is searched as before.
+    real_roots = []
+    for r in [base] + list(roots or []):
+        try:
+            real_roots.append(os.path.normcase(str(Path(r).resolve())))
+        except (OSError, RuntimeError, ValueError):
+            pass
     for root, dirnames, filenames in os.walk(base):
         here = Path(root)
+        if not _real_inside(here, real_roots):
+            dirnames[:] = []
+            continue
         ignores.enter(here)
         dirnames[:] = [d for d in dirnames if d not in _PRUNE_DIRS and not ignores.skips(here, d, True)]
         for fname in filenames:
@@ -148,7 +170,8 @@ def _iter_files(base: Path, glob_pattern, file_type):
                 rel = str(p.relative_to(base)).replace(os.sep, "/")
                 if not (glob_re.match(fname) or glob_re.match(rel)):
                     continue
-            if not _is_regular_file(p):
+            # 3.6.0.46 (MCP-1): a committed file link (notes.md -> ~/.ssh/id_ed25519) is read only if it stays inside.
+            if (p.is_symlink() and not _real_inside(p, real_roots)) or not _is_regular_file(p):
                 continue
             yield p
 
@@ -231,9 +254,9 @@ def _format(ordered: list, *, output_mode: str, show_line_numbers: bool,
 
 
 def _run_python_backend(pattern, regex, base, *, glob_pattern, file_type, output_mode,
-                         show_line_numbers, before, after, head_limit, keep=None):
+                         show_line_numbers, before, after, head_limit, keep=None, roots=None):
     ordered = []
-    for f in sorted(_iter_files(base, glob_pattern, file_type), key=str):
+    for f in sorted(_iter_files(base, glob_pattern, file_type, roots), key=str):
         if keep is not None and not keep(f):
             continue
         matches = _search_file(f, regex, bool(regex.flags & re.DOTALL))
@@ -406,6 +429,8 @@ class GrepTool(Tool):
         engine = getattr(ctx, "permission_engine", None)
         reader = getattr(engine, "read_denied", None)
         keep = (lambda p: not reader(p)) if reader is not None else None
+        dirs_of = getattr(engine, "working_dirs", None)
+        roots = list(dirs_of()) if callable(dirs_of) else [ctx.cwd] + list(ctx.extra_dirs or [])
 
         if shutil.which("rg"):
             try:
@@ -421,6 +446,6 @@ class GrepTool(Tool):
         body = _run_python_backend(
             pattern, regex, base, glob_pattern=glob_pattern, file_type=file_type, output_mode=output_mode,
             show_line_numbers=show_line_numbers, before=before, after=after, head_limit=head_limit,
-            keep=keep,
+            keep=keep, roots=roots,
         )
         return ToolResult(body)
