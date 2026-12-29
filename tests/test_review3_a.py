@@ -160,8 +160,10 @@ def test_i2_read_deny_uses_the_cwd_at_each_segment(ctx: Ctx):
             "cd $HOME && cat .ssh/id_rsa", "cd; cat .ssh/id_rsa", "cd -- ~; cat .ssh/id_rsa",
             "pushd ~; cat .ssh/id_rsa", "(cd ~; cat .ssh/id_rsa)", "{ cd ~; }; cat .ssh/id_rsa",
         ], ["Read(~/.ssh/**)"])
-        got = decisions(proj, "Bash", {"command": "cd $X; cat .env"}, deny=["Read(.env)"])
-        ctx.check(f"unknown cwd: the relative word is not guessed at, got {got}", got == ALL_ALLOW)
+        # 3.6.0.46 (the review of the joined fixes): after a `cd` Halo cannot follow, a relative word of a reader
+        # meets the first Read path rule, as a `$VAR` word it cannot resolve does. Before, the word was not guessed
+        # at and the line was allowed, also when the folder was the one the rule names.
+        check_all_deny(ctx, proj, ["cd $X; cat .env"], ["Read(.env)"])
         got = decisions(proj, "Bash", {"command": "(cd ~; true); cat .ssh/id_rsa"}, deny=["Read(~/.ssh/**)"])
         ctx.check(f"after the subshell the project cwd is back (no deny, plain mode table), got {got}",
                   got == OTHER)
