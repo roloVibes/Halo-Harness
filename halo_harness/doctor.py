@@ -2195,10 +2195,12 @@ def _cmd_mcp_deep(*, mcp_name: Optional[str], apply: bool, corpus_dir: Optional[
             print()
         return 0 if all(r.verdict == "healthy" for r in results) else 1
 
-    from halo_harness.config.paths import bridge_home
     from halo_harness.config.claude_json import is_trusted, load_claude_json
+    from halo_harness.config.paths import bridge_home
     from halo_harness.config.settings import resolve_settings
-    trusted = is_trusted(cwd, load_claude_json())  # 3.6.0.46 (trust:F6): the folder's trust, as a session reads it
+    # 3.6.0.46 (trust F6, F7): the folder's own trust, as a session there has it (a repo never approves its own
+    # servers and never switches a plugin on).
+    trusted = is_trusted(cwd, load_claude_json())
     settings = resolve_settings(cwd, trusted=trusted)
     names = [mcp_name] if mcp_name else doctor_deep.select_failing_targets(cwd, settings, trusted=trusted)
     header = f"halo doctor --mcp deep{f' {mcp_name}' if mcp_name else ''}{' --apply' if apply else ''}"
@@ -2211,13 +2213,13 @@ def _cmd_mcp_deep(*, mcp_name: Optional[str], apply: bool, corpus_dir: Optional[
     state_dir = bridge_home()
     ok = True
     for name in names:
-        cfg = doctor_deep.resolve_one_config(name, cwd=cwd, settings=settings)
+        cfg = doctor_deep.resolve_one_config(name, cwd=cwd, settings=settings, trusted=trusted)
         if cfg is None:
             print(f"  {name}: no MCP server found with this name.")
             ok = False
             continue
         result = doctor_deep.diagnose(name, cfg, cwd=cwd, tool_env=tool_env, state_dir=state_dir,
-                                        apply=apply, settings=settings)
+                                        apply=apply, settings=settings, trusted=trusted)
         print(result.message)
         print()
         if result.verdict != "healthy" and not result.applied:

@@ -110,6 +110,46 @@ def is_trusted(cwd: str | Path, claude_json: dict,
     return False
 
 
+def _read_git_pointer(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig").strip()
+
+
+def linked_worktree_main(cwd: str | Path) -> Path | None:
+    """3.6.0.46 F7: the main working tree of the linked git worktree `cwd` is in (`git worktree add`, as Halo's
+    `--worktree` and isolated workers make), or None. Counts only a worktree git itself registered: the `.git` file's
+    gitdir must hold git's own back-link (`<gitdir>/gitdir`) naming this very `.git` file, so a folder with a planted
+    `.git` file pointing at some trusted repo's worktree record is not one."""
+    current = Path(cwd).absolute()
+    while not (current / ".git").exists():
+        if current.parent == current:
+            return None
+        current = current.parent
+    dot_git = current / ".git"
+    try:
+        if not dot_git.is_file():
+            return None
+        text = _read_git_pointer(dot_git)
+        if not text.startswith("gitdir:"):
+            return None
+        gitdir = Path(text[len("gitdir:"):].strip())
+        gitdir = gitdir if gitdir.is_absolute() else current / gitdir
+        back = Path(_read_git_pointer(gitdir / "gitdir"))
+        back = back if back.is_absolute() else gitdir / back
+        if os.path.normcase(str(back.resolve())) != os.path.normcase(str(dot_git.resolve())):
+            return None
+        common = Path(_read_git_pointer(gitdir / "commondir"))
+        common = (common if common.is_absolute() else gitdir / common).resolve()
+    except (OSError, ValueError):
+        return None
+    return common.parent if common.name == ".git" else None
+
+
+def worktree_of_trusted_repo(cwd: str | Path, claude_json: dict) -> bool:
+    """True when `cwd` is in a linked git worktree whose main repo is trusted (`is_trusted` of the main tree)."""
+    main = linked_worktree_main(cwd)
+    return main is not None and is_trusted(main, claude_json)
+
+
 def mcp_servers_for(cwd: str | Path, claude_json: dict) -> dict:
     """Merge user-scope and project-scope MCP servers (project wins collisions)."""
     try:

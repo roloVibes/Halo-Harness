@@ -973,7 +973,8 @@ class Controller:
                 from halo_harness.config.claude_json import load_claude_json
                 from halo_harness.mcp.manager import resolve_server_configs
                 fresh_configs, _notices = resolve_server_configs(
-                    cwd=self.cwd, claude_json=load_claude_json(), settings=self.settings)
+                    cwd=self.cwd, claude_json=load_claude_json(), settings=self.settings,
+                    trusted=getattr(self.mcp_manager, "trusted", True))
                 self.mcp_manager.resync_from(fresh_configs)
             except Exception:
                 pass
@@ -1129,12 +1130,13 @@ class Controller:
 
     def _run_mcp_deep_dive(self, name: str, *, apply: bool, abort=None) -> list:
         from halo_harness.mcp import doctor_deep
-        cfg = doctor_deep.resolve_one_config(name, cwd=self.cwd, settings=self.settings)
+        trusted = getattr(self.mcp_manager, "trusted", None)  # 3.6.0.46 F7: the session's trust (None: look it up)
+        cfg = doctor_deep.resolve_one_config(name, cwd=self.cwd, settings=self.settings, trusted=trusted)
         if cfg is None:
             return [f"{name}: could not re-resolve its config to diagnose."]
         tool_env = doctor_deep.resolve_tool_env(self.cwd, self.settings)
         result = doctor_deep.diagnose(name, cfg, cwd=self.cwd, tool_env=tool_env, state_dir=self.state_dir,
-                                        apply=apply, settings=self.settings, abort=abort)
+                                        apply=apply, settings=self.settings, abort=abort, trusted=trusted)
         if result.applied and self.mcp_manager is not None:
             # A fix just landed on disk -- re-sync the LIVE manager the
             # same way an ordinary config edit (`e`) already does, so this
@@ -1144,7 +1146,8 @@ class Controller:
                 from halo_harness.config.claude_json import load_claude_json
                 from halo_harness.mcp.manager import resolve_server_configs
                 fresh, _notices = resolve_server_configs(cwd=self.cwd, claude_json=load_claude_json(),
-                                                            settings=self.settings)
+                                                            settings=self.settings,
+                                                            trusted=getattr(self.mcp_manager, "trusted", True))
                 self.mcp_manager.resync_from(fresh)
                 handle = self.mcp_manager.handles.get(name)
                 if handle is not None and handle.state == "pending":
@@ -1177,7 +1180,8 @@ class Controller:
         try:
             from halo_harness.config.claude_json import load_claude_json
             from halo_harness.mcp.manager import resolve_server_configs
-            fresh, _notices = resolve_server_configs(cwd=self.cwd, claude_json=load_claude_json(), settings=self.settings)
+            fresh, _notices = resolve_server_configs(cwd=self.cwd, claude_json=load_claude_json(), settings=self.settings,
+                                                     trusted=getattr(self.mcp_manager, "trusted", True))
         except Exception:
             fresh = {}
         cfg = fresh.get(name)
@@ -1199,7 +1203,8 @@ class Controller:
         from halo_harness.config.claude_json import load_claude_json
         from halo_harness.mcp.manager import resolve_server_configs
         try:
-            resolved, _notices = resolve_server_configs(cwd=self.cwd, claude_json=load_claude_json(), settings=self.settings)
+            resolved, _notices = resolve_server_configs(cwd=self.cwd, claude_json=load_claude_json(), settings=self.settings,
+                                                        trusted=getattr(self.mcp_manager, "trusted", True))
         except Exception:
             return None
         return resolved.get(name)

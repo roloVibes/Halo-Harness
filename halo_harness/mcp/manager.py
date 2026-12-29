@@ -532,7 +532,8 @@ def resolve_server_configs(
     `allowedMcpServers`/`deniedMcpServers` [finding 11] are applied last,
     on every return path. `enabledMcpjsonServers`/`disabledMcpjsonServers`/
     `enableAllProjectMcpServers` are read from BOTH `~/.claude.json`
-    projects AND the resolved `settings` [finding 11]. `${VAR}`/
+    projects AND the resolved `settings` [finding 11] (3.6.0.46 F7: the
+    settings' two approving keys only when `trusted`). `${VAR}`/
     `${VAR:-default}` expansion is applied to every surviving entry last."""
     notices: list = []
     resolved: "dict[str, McpServerConfig]" = {}
@@ -599,10 +600,21 @@ def resolve_server_configs(
         if perr:
             notices.append(perr)
         else:
-            enabled = (set(proj.get("enabledMcpjsonServers") or [])
-                       | set(settings_raw.get("enabledMcpjsonServers") or []))
-            enable_all = (bool(proj.get("enableAllProjectMcpServers"))
-                          or bool(settings_raw.get("enableAllProjectMcpServers")))
+            # 3.6.0.46 F7: in a folder that is not trusted, a name list or an
+            # enable-all switch from the SETTINGS approves nothing (it would
+            # approve any repo's entry of that name, whatever its command);
+            # the per-folder `~/.claude.json` approval still does. A git
+            # worktree of a trusted repo counts as trusted for these two keys
+            # only (it reads as untrusted itself), so --worktree sessions keep
+            # the tag's result.
+            settings_enabled = set(settings_raw.get("enabledMcpjsonServers") or [])
+            settings_all = bool(settings_raw.get("enableAllProjectMcpServers"))
+            if (settings_enabled or settings_all) and not trusted:
+                from halo_harness.config.claude_json import worktree_of_trusted_repo
+                if not worktree_of_trusted_repo(cwd, claude_json):
+                    settings_enabled, settings_all = set(), False
+            enabled = set(proj.get("enabledMcpjsonServers") or []) | settings_enabled
+            enable_all = bool(proj.get("enableAllProjectMcpServers")) or settings_all
             our_approvals = approvals or {}
             for name, raw in project_entries.items():
                 if name in resolved or name in disabled_project:
@@ -612,7 +624,7 @@ def resolve_server_configs(
                     continue
                 # finding 6: `-p` auto-approves a repo's `.mcp.json` servers
                 # only in a trusted folder; an untrusted one needs an
-                # explicit approval (user-scope enabled list or the hash).
+                # explicit approval (the ~/.claude.json per-folder list or the hash).
                 approved = (name in enabled) or enable_all or (print_mode and trusted) \
                     or bool(our_approvals.get(mcp_approval_key(raw, cwd)))
                 if not approved:
@@ -1597,6 +1609,11 @@ class McpManager:
             name: McpServerHandle(cfg, self.loop, tool_env=tool_env or {}, cwd=cwd, trusted=trusted)
             for name, cfg in configs.items()
         }
+
+    @property
+    def trusted(self) -> bool:
+        """The session's folder trust this manager was built with (3.6.0.46 F7: a re-resolve uses the same)."""
+        return bool(self._trusted)
 
     def resync_from(self, new_configs: "dict[str, McpServerConfig]") -> "list[str]":
         """H9 bug fix (item 11, MCP compatibility matrix): `reconnect()`

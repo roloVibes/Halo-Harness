@@ -380,7 +380,7 @@ def _session_inputs(cwd: Path):
     claude_json = load_claude_json()
     trusted = is_trusted(cwd, claude_json)
     settings = resolve_settings(cwd, trusted=trusted)
-    return claude_json, settings
+    return claude_json, settings, trusted
 
 
 def _cmd_list(rest: list) -> int:
@@ -399,7 +399,7 @@ def _cmd_list(rest: list) -> int:
     # test_mcp_list_prints_checking_header_before_server_lines).
     print("Checking MCP server health...")
     try:
-        claude_json, settings = _session_inputs(cwd)
+        claude_json, settings, trusted = _session_inputs(cwd)
     except Exception as e:  # `mcp list` must NEVER crash -- report and degrade
         print(f"halo mcp list: could not resolve settings ({type(e).__name__}: {e})", file=sys.stderr)
         return 1
@@ -441,7 +441,7 @@ def _cmd_list(rest: list) -> int:
         # here meant `-p`'s own auto-approve rule leaked into a read-only
         # health check).
         manager, notices = build_manager(cwd=cwd, claude_json=claude_json, settings=settings,
-                                          print_mode=False, start=True)
+                                          print_mode=False, start=True, trusted=trusted)
     except Exception as e:  # `mcp list` must NEVER crash -- report and degrade
         print(f"halo mcp list: could not check server health ({type(e).__name__}: {e})", file=sys.stderr)
         return 1
@@ -472,11 +472,11 @@ def _cmd_get(rest: list) -> int:
 
     try:
         from halo_harness.mcp_setup import build_manager
-        claude_json, settings = _session_inputs(cwd)
+        claude_json, settings, trusted = _session_inputs(cwd)
         # finding 7: same print_mode=False as `mcp list` -- a health check
         # must never auto-approve/spawn an unapproved .mcp.json server.
         manager, notices = build_manager(cwd=cwd, claude_json=claude_json, settings=settings,
-                                          print_mode=False, start=True)
+                                          print_mode=False, start=True, trusted=trusted)
     except Exception as e:
         print(f"halo mcp get: could not check server health ({type(e).__name__}: {e})", file=sys.stderr)
         return 1
@@ -1052,14 +1052,14 @@ def _cmd_fix(rest: list) -> int:
     cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd()
 
     try:
-        claude_json, settings = _session_inputs(cwd)
+        claude_json, settings, trusted = _session_inputs(cwd)
     except Exception as e:
         print(f"halo mcp fix: could not resolve settings ({type(e).__name__}: {e})", file=sys.stderr)
         return 1
     try:
         from halo_harness.mcp_setup import build_manager
         manager, notices = build_manager(cwd=cwd, claude_json=claude_json, settings=settings,
-                                          print_mode=False, start=True)
+                                          print_mode=False, start=True, trusted=trusted)
     except Exception as e:
         print(f"halo mcp fix: could not check server health ({type(e).__name__}: {e})", file=sys.stderr)
         return 1
@@ -1141,14 +1141,14 @@ def _cmd_test(rest: list) -> int:
     cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd()
 
     try:
-        claude_json, settings = _session_inputs(cwd)
+        claude_json, settings, trusted = _session_inputs(cwd)
     except Exception as e:
         print(f"halo mcp test: could not resolve settings ({type(e).__name__}: {e})", file=sys.stderr)
         return 1
     try:
         from halo_harness.mcp_setup import build_manager
         manager, notices = build_manager(cwd=cwd, claude_json=claude_json, settings=settings,
-                                          print_mode=False, start=True)
+                                          print_mode=False, start=True, trusted=trusted)
     except Exception as e:
         print(f"halo mcp test: could not check server health ({type(e).__name__}: {e})", file=sys.stderr)
         return 1

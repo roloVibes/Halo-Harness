@@ -384,7 +384,7 @@ def resolve_tool_env(cwd: Path, settings=None) -> dict:
     return tool_child_env(base_env)
 
 
-def resolve_one_config(name: str, *, cwd: Path, settings=None):
+def resolve_one_config(name: str, *, cwd: Path, settings=None, trusted: Optional[bool] = None):
     """A fresh, freshly re-read-from-disk `McpServerConfig` for `name` --
     `None` if it no longer resolves to anything. Used both to resolve the
     server BEFORE the first probe and to re-resolve it after `apply_fix`
@@ -395,14 +395,25 @@ def resolve_one_config(name: str, *, cwd: Path, settings=None):
     from halo_harness.mcp.manager import resolve_server_configs
     from halo_harness.mcp_setup import load_mcp_approvals
     try:
-        resolved, _notices = resolve_server_configs(cwd=Path(cwd), claude_json=load_claude_json(), settings=settings,
-                                                      approvals=load_mcp_approvals())
+        claude_json = load_claude_json()
+        resolved, _notices = resolve_server_configs(cwd=Path(cwd), claude_json=claude_json, settings=settings,
+                                                      approvals=load_mcp_approvals(),
+                                                      trusted=_folder_trust(cwd, claude_json, trusted))
     except Exception:
         return None
     return resolved.get(name)
 
 
-def select_failing_targets(cwd: Path, settings=None, *, trusted: bool = True) -> "list[str]":
+def _folder_trust(cwd, claude_json: dict, trusted: Optional[bool]) -> bool:
+    """3.6.0.46 F7: the caller's trust for `cwd`, else the folder's own (`is_trusted`) -- never a blanket True, or
+    a settings list would approve an untrusted folder's `.mcp.json` entry here though the session keeps it waiting."""
+    if trusted is not None:
+        return bool(trusted)
+    from halo_harness.config.claude_json import is_trusted
+    return bool(is_trusted(Path(cwd), claude_json))
+
+
+def select_failing_targets(cwd: Path, settings=None, trusted: Optional[bool] = None) -> "list[str]":
     """No `name` given on the CLI/`/mcp` -- every server currently
     `failed`/`needs_auth`, via the SAME live health check `halo mcp list`
     runs (`mcp_setup.build_manager`, `start=True`), closed immediately
@@ -411,8 +422,9 @@ def select_failing_targets(cwd: Path, settings=None, *, trusted: bool = True) ->
     probe_server`), never reuses this manager's handles."""
     from halo_harness.config.claude_json import load_claude_json
     from halo_harness.mcp_setup import build_manager
-    manager, _notices = build_manager(cwd=Path(cwd), claude_json=load_claude_json(), settings=settings,
-                                        print_mode=False, start=True, trusted=trusted)
+    claude_json = load_claude_json()
+    manager, _notices = build_manager(cwd=Path(cwd), claude_json=claude_json, settings=settings,
+                                        print_mode=False, start=True, trusted=_folder_trust(cwd, claude_json, trusted))
     if manager is None:
         return []
     try:
@@ -425,7 +437,7 @@ def select_failing_targets(cwd: Path, settings=None, *, trusted: bool = True) ->
 
 def diagnose(name: str, cfg, *, cwd: Path, tool_env: dict, state_dir, apply: bool = False,
              settings=None, model_call: "Optional[Callable[[str, str], str]]" = None,
-             abort=None) -> DiagnosisResult:
+             abort=None, trusted: Optional[bool] = None) -> DiagnosisResult:
     """Deliverables 2+3: probe `cfg`, and if it fails, either REPLAY a fix
     already proven for this exact failure signature (no model call, no
     "yes" needed -- it already earned that the first time: "fixed
@@ -470,7 +482,7 @@ def diagnose(name: str, cfg, *, cwd: Path, tool_env: dict, state_dir, apply: boo
         ok, msg = apply_fix(proposal, name=name, cfg=cfg, cwd=cwd)
         lines.append(msg)
         if ok:
-            fresh_cfg = resolve_one_config(name, cwd=cwd, settings=settings)
+            fresh_cfg = resolve_one_config(name, cwd=cwd, settings=settings, trusted=trusted)
             if fresh_cfg is None:
                 lines.append(f"{name}: applied the fix but could not re-resolve the config to re-test.")
             else:
