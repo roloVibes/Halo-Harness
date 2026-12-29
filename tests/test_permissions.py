@@ -1369,10 +1369,10 @@ def test_git_bash_drive_spelling_is_read_as_its_drive(ctx: Ctx):
     rel = getattr(_ps, "bash_relative_drive_path", None)
     ctx.check("a relative word is read as MSYS reads it", rel is not None)
     if rel is not None:
-        for raw, cwd, want in (("../../../../c/Users/x/f", "C:/Users/me/proj", "C:/Users/x/f"),
-                               ("../../../../../d/f", "C:/Users/me/proj", "D:/f"),
-                               ("../../../c/Users/x/f", "C:/Users/me/proj", None), ("../x", "C:/a", None),
-                               ("src/x", "C:/a", None), ("../../../../c/Users/x/f", "/home/me/proj", None)):
+        for raw, cwd, want in (("../../../../c/Users/x/f", "C:/a/b/c", "C:/Users/x/f"),
+                               ("../../../../../d/f", "C:/a/b/c", "D:/f"),
+                               ("../../../c/Users/x/f", "C:/a/b/c", None), ("../x", "C:/a", None),
+                               ("src/x", "C:/a", None), ("../../../../c/Users/x/f", "/a/b/c", None)):
             got = rel(raw, cwd, windows=True)
             ctx.check(f"windows: {raw} from {cwd} -> {want}, got {got}", got == want)
         ctx.check("not Windows: no reading of its own", rel("../../../../c/x", "C:/a/b/c", windows=False) is None)

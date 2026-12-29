@@ -194,6 +194,7 @@ def payload_strings(segment: str) -> list:
 
 
 _GIT_BASH_DRIVE = re.compile(r"^(?:/cygdrive)?/([A-Za-z])(?:/(.*))?$")
+_MSYS_ROOT_PREFIX = re.compile(r"^/proc/(?:self|\d+)/root(?=/|$)|^/proc/cygdrive(?=/)|^/cygdrive(?=/)")
 _TILDE_USER = re.compile(r"^~([A-Za-z0-9_][A-Za-z0-9._-]*)(/.*)?$")
 _TILDE_UNKNOWN = re.compile(r"^~(?:-|[+-]?\d+)(?=/|$)")
 
@@ -201,16 +202,40 @@ _TILDE_UNKNOWN = re.compile(r"^~(?:-|[+-]?\d+)(?=/|$)")
 def _msys_drive(posix: str) -> "str | None":
     """`C:/x` for an absolute MSYS path that names a drive once MSYS has collapsed its `.`, `..` and repeated
     slashes (lexically, as it does before it maps the path) and taken off a `/proc/cygdrive` or `/cygdrive` mount
-    prefix; None for any other path (`//host/x` is a network path)."""
+    prefix, or a `/proc/self/root` (`/proc/<pid>/root`: Git Bash's own `/`); None for any other path (`//host/x`
+    is a network path)."""
     if not posix.startswith("/") or (posix.startswith("//") and not posix.startswith("///")):
         return None
     p = posixpath.normpath("/" + posix.lstrip("/"))
-    for prefix in ("/proc/cygdrive", "/cygdrive"):
-        if p.startswith(prefix + "/"):
-            p = p[len(prefix):]
+    for _ in range(8):  # `/proc/self/root/cygdrive/c/x`: each prefix in turn
+        m = _MSYS_ROOT_PREFIX.match(p)
+        if m is None:
             break
+        p = p[m.end():] or "/"
     m = _GIT_BASH_DRIVE.match(p)
     return f"{m.group(1).upper()}:/{m.group(2) or ''}" if m else None
+
+
+def bash_mount_path(token: str, windows: "bool | None" = None) -> bool:
+    """3.6.0.46 perms:P4 (r2): on Windows, True for a rooted word Git Bash reads as one of its own folders, not a
+    drive (`/`, `/usr/bin`, `/tmp`, `/etc`: Git Bash's `/` is Git's install folder, not the drive's root). False
+    for a drive (`/c/x`), a network path (`//host/x`), any other word, and elsewhere."""
+    if not (os.name == "nt" if windows is None else windows):
+        return False
+    s = token.replace("\\", "/")
+    if not s.startswith("/") or (s.startswith("//") and not s.startswith("///")):
+        return False
+    return _msys_drive(s) is None
+
+
+def msys_rule_value(value: str, windows: "bool | None" = None) -> str:
+    """3.6.0.46 perms:P4 (r2): on Windows a path rule written in Git Bash's spelling, `//c/x` or `//cygdrive/c/x`,
+    names the drive: `//C:/x`. Any other value, and every value elsewhere, is returned unchanged."""
+    if not (os.name == "nt" if windows is None else windows) or not value.startswith("//") \
+            or value.startswith("///"):
+        return value
+    drive = _msys_drive(value[1:])
+    return "//" + drive if drive is not None else value
 
 
 def bash_drive_path(token: str, windows: "bool | None" = None) -> str:
@@ -227,21 +252,76 @@ def bash_relative_drive_path(token: str, cwd, windows: "bool | None" = None) -> 
     """3.6.0.46 perms:P4: on Windows, a relative word whose `..` climb above the drive's root from `cwd`: Windows
     stops at `C:/`, but Git Bash goes on to its own `/` (the cwd `C:/a` is `/c/a` there), so
     `../../c/Users/x` from `C:/a` opens `C:/Users/x`. That path; None for every other word, and elsewhere."""
-    if not (os.name == "nt" if windows is None else windows) or not token.startswith(".."):
+    climb = _climb(token, cwd, windows)
+    if climb is None or climb[0] < climb[1] + 1:
+        return None  # it stays on the drive (at most at /c, which is C:/ for both readings)
+    return _msys_drive("/" + climb[2])
+
+
+def _climb(token: str, cwd, windows: "bool | None") -> "tuple[int, int, str] | None":
+    """(the `..` steps the word starts with once normalised, the depth of the drive cwd, the rest) on Windows;
+    None for a word that does not climb, a cwd that is not on a drive, and elsewhere. The word is normalised
+    first (`./../x` and `sub/../../x` climb too: MSYS and Windows both collapse `.` and `..` lexically), and so
+    is the cwd (`C:/a/..` is at the drive's top)."""
+    if not (os.name == "nt" if windows is None else windows) or cwd is None:
         return None
     cwd_s = str(cwd).replace("\\", "/")
     if not re.match(r"^[A-Za-z]:/", cwd_s + "/"):
         return None
-    depth = len([p for p in cwd_s[2:].split("/") if p])  # C:/Users/me/proj -> 3; /c/Users/me/proj is 4 deep
-    rel = posixpath.normpath(token.replace("\\", "/"))
-    ups = 0
-    for part in rel.split("/"):
-        if part != "..":
-            break
-        ups += 1
-    if ups < depth + 1:
-        return None  # it stays on the drive (at most at /c, which is C:/ for both readings)
-    return _msys_drive("/" + "/".join(rel.split("/")[ups:]))
+    # C:/a/b/c -> 3; /c/a/b/c is 4 deep
+    depth = len([p for p in posixpath.normpath("/" + cwd_s[2:]).split("/") if p])
+    rel =posixpath.normpath(token.replace("\\", "/"))
+    if rel != ".." and not rel.startswith("../"):
+        return None
+    parts = rel.split("/")
+    ups = next((i for i, part in enumerate(parts) if part != ".."), len(parts))
+    return ups, depth, "/".join(parts[ups:])
+
+
+def bash_climb_leaves_drive(token: str, cwd, windows: "bool | None" = None) -> bool:
+    """3.6.0.46 perms:P4 (r2): on Windows, True for a relative word whose `..` climb from `cwd` goes past the
+    drive's root into a Git Bash folder that is not a drive (`cd ../../..` from `C:/a/b` is Git Bash's `/`, Git's
+    install folder, while Windows stops at `C:/`). False for every other word, and elsewhere."""
+    climb = _climb(token, cwd, windows)
+    return climb is not None and climb[0] >= climb[1] + 1 and _msys_drive("/" + climb[2]) is None
+
+
+def bash_mount_drive_path(token: str, cwd, windows: "bool | None" = None) -> "str | None":
+    """3.6.0.46 perms:P4 (r2, M1): on Windows, the drive path a relative word names when its `..` climb stops short
+    of the drive's root in the Windows reading but goes on with a one-letter folder, `cygdrive/<letter>` or
+    `proc/` (`../../c/Users/x`): from a folder under a Git Bash mount (`/tmp` is %TEMP%) the same climb reaches
+    Git Bash's `/`, so the word may be `/c/Users/x`. That path, held against the rules beside the Windows reading;
+    None for every other word, and elsewhere."""
+    climb = _climb(token, cwd, windows)
+    if climb is None or climb[0] < 1 or climb[0] >= climb[1] + 1:
+        return None
+    if not re.match(r"^(?:[A-Za-z](?:/|$)|cygdrive/[A-Za-z](?:/|$)|proc/)", climb[2]):
+        return None
+    return _msys_drive("/" + climb[2])
+
+
+_GLOB_PY_UNREAD = re.compile(r"\[[:=.]|[?*+@!]\(")  # `[[:alpha:]]`, `[[=a=]]`, extglob `@(x)`, `!(x)`
+_GLOB_FIRST = re.compile(r"[*?\[]|[+@!]\(")
+
+
+def bash_glob_for_python(word: str) -> str:
+    """3.6.0.46 perms:P4 (r2): a bash glob word as Python's glob reads it the same: bash's `[^x]` is `[!x]` (Python
+    reads `[^x]` as the set of `^` and `x`)."""
+    return word.replace("[^", "[!")
+
+
+def glob_unread_by_python(word: str) -> bool:
+    """3.6.0.46 perms:P4 (r2): True for a glob word bash reads in a way Python's glob does not: a character class
+    (`[[:alpha:]]`), an equivalence class, or an extended pattern (`@(x)`, `!(x)`, `+(x)`)."""
+    return bool(_GLOB_PY_UNREAD.search(word))
+
+
+def glob_literal_folder(word: str) -> str:
+    """3.6.0.46 perms:P4 (r2): the folder part of a glob word before its first glob character (`/a/b/se*/k` ->
+    `/a/b/`); '' when the glob starts in the word's first part."""
+    m = _GLOB_FIRST.search(word)
+    head = (word[:m.start()] if m else word).replace("\\", "/")
+    return head[:head.rfind("/") + 1]
 
 
 def expand_home_token(token: str) -> str:

@@ -1211,6 +1211,8 @@ def domain_rule_matches(rule_value: str, url: str) -> bool:
     host = (parsed.hostname or "").lower().rstrip(".")
     if not host or parsed.scheme.lower() not in ("http", "https"):  # 3.6.0.46 LF-1: never file://localhost/...
         return False
+    if "\\" in parsed.netloc:  # 3.6.0.46 LF-1 (r2): a browser reads `\` as `/`: `http://evil.example\@localhost/`
+        return False
     if pattern == "*":
         return True
     if pattern.startswith("*."):
@@ -1440,7 +1442,7 @@ def parse_rule(raw: str, *, source: str = "", base_dir: Optional[Path] = None,
 
     if is_path_tool:
         negated = content.startswith("!")
-        value = content[1:] if negated else content
+        value = _ps.msys_rule_value(content[1:] if negated else content)  # 3.6.0.46 perms:P4 (r2): `//c/x` is C:
         return Rule(tool=tool, kind="path", value=value, negated=negated, raw=raw, source=source, base_dir=base_dir)
 
     if tool in ("WebFetch", "Browser"):  # 3.6.0.6 W: Browser(domain:...) works as WebFetch(domain:...) does
@@ -1606,10 +1608,12 @@ def browser_address(tool_input: dict, tool) -> str:
         return ""
 
 
-def browser_address_kind(address: str) -> "tuple[str, Optional[str]]":
+def browser_address_kind(address: str, *, windows: Optional[bool] = None) -> "tuple[str, Optional[str]]":
     """3.6.0.46 listeners:LF-1: ("web", None) for an http(s) address, about:blank, no address, or one with no scheme
     (opened as https); ("file", <local path>) for a `file:` address (also behind `view-source:`); ("other", None) for
-    any other scheme (javascript:, data:, chrome:, ...)."""
+    any other scheme (javascript:, data:, chrome:, ...). On Windows (r2) the path is percent-decoded before its
+    drive is read (`file:///C%3A/x` is `C:\\x`), and ("file", None) is an address Halo cannot read as ONE local
+    path: a host other than localhost, a percent-encoded `/` or `\\`, or more slashes than `file:///`."""
     s = (address or "").strip()
     if s[:12].lower() == "view-source:":
         s = s[12:].strip()
@@ -1617,8 +1621,8 @@ def browser_address_kind(address: str) -> "tuple[str, Optional[str]]":
     scheme = m.group(1).lower() if m else ""
     if not m or ((scheme == "localhost" or "." in scheme) and re.match(r"^[^:]+:\d+(?:/|$)", s)):
         return "web", None  # `localhost:3000`, `example.com:8080`: a host and a port, as on the tag
-    if scheme in ("http", "https") or s.lower() == "about:blank":
-        return "web", None
+    if scheme in ("http", "https") or re.split(r"[?#]", s, maxsplit=1)[0].lower() == "about:blank":
+        return "web", None  # r2 R1: `about:blank#x` and `about:blank?x` are about:blank
     if scheme != "file":
         return "other", None
     from urllib.parse import urlsplit
@@ -1629,10 +1633,20 @@ def browser_address_kind(address: str) -> "tuple[str, Optional[str]]":
     # (`file:etc/passwd` is file:///etc/passwd); on Linux and macOS a host names no other machine and extra
     # leading slashes are one
     upath = parts.path if parts.path.startswith("/") else "/" + parts.path
-    if os.name != "nt":
+    if not (os.name == "nt" if windows is None else windows):
         return "file", url2pathname("/" + upath.lstrip("/"))
-    path = url2pathname(upath)
-    return "file", (path if host in ("", "localhost") else f"//{parts.netloc}{upath}")
+    from urllib.parse import unquote
+    # 3.6.0.46 LF-1 (r2): a browser decodes the path before it reads the drive; what it cannot read as one local
+    # path (another host, an encoded separator, a network path) is a read Halo cannot place
+    if host not in ("", "localhost") or re.search(r"%(?:2[fF]|5[cC])", upath):
+        return "file", None
+    path = unquote(upath)
+    drive = re.match(r"^/([A-Za-z])[:|](?:/(.*))?$", path)
+    if drive:
+        return "file", f"{drive.group(1).upper()}:\\" + (drive.group(2) or "").replace("/", "\\")
+    if path.startswith("//"):
+        return "file", None
+    return "file", path.replace("/", "\\")
 
 
 def plan_mode_refusal(what: str) -> str:
@@ -2172,7 +2186,11 @@ class PermissionEngine:
             return "c" in first.lstrip("-") or "--create" in args
         return False
 
-    def _bash_read_units(self, command: str, cwd: "Optional[Path]", _depth: int = 0) -> list:
+    # 3.6.0.46 perms:P4 (r2): the cwd of a P1 piece (below) for the Read/Edit path checks: not followed, so its
+    # relative words are not read at all; a None cwd (a `cd` the engine cannot follow) meets every rule instead
+    _NO_CWD_GUESS = object()
+
+    def _bash_read_units(self, command: str, cwd: "Optional[Path]", _depth: int = 0, *, pieces_cwd=None) -> list:
         """[(fragment, cwd in effect)] for every command-line fragment a
         reader could hide in: the segments, the `$()`/backtick/group bodies'
         segments, and exec/`-c` payloads (review item 2: each fragment keeps
@@ -2188,7 +2206,7 @@ class PermissionEngine:
                 units.extend(self._bash_read_units(part, seg_cwd, _depth + 1))
         if _depth == 0:  # 3.6.0.46 perms:P1: every piece of every group too, its cwd unknown (no relative guess)
             seen = {seg for seg, _c in pairs}
-            units.extend((piece, None) for piece in _deny_segments(command) if piece not in seen)
+            units.extend((piece, pieces_cwd) for piece in _deny_segments(command) if piece not in seen)
         return units
 
     def _bash_read_deny_hit(self, command: str, action: str = "deny") -> Optional[Rule]:
@@ -2201,11 +2219,12 @@ class PermissionEngine:
         `$PWD` words and `{a,b}` braces expand, `< file` redirections count,
         glob words expand, and a recursive reader's directory operand is
         walked (bounded). A relative word under an unknown cwd (`cd $X`) is
-        not resolved at all -- no guess at what it names."""
+        not resolved -- no guess at what it names: it meets every Read rule
+        (3.6.0.46 perms:P4 r2), as an unresolved `$VAR` word does."""
         rules = self.deny_rules if action == "deny" else self.ask_rules
         if not any(r.kind == "path" and r.tool == "Read" for r in rules):
             return None
-        for seg, cwd in self._bash_read_units(command, self.cwd):
+        for seg, cwd in self._bash_read_units(command, self.cwd, pieces_cwd=self._NO_CWD_GUESS):
             hit = self._bash_unit_read_hit(seg, cwd, rules, action)
             if hit is not None:
                 return hit
@@ -2218,24 +2237,44 @@ class PermissionEngine:
         rules = self.deny_rules if action == "deny" else self.ask_rules  # "ask": crew/run_consent.lift only
         if not any(r.kind == "path" and r.tool == "Edit" for r in rules):
             return None
-        for seg, cwd in self._bash_read_units(command, self.cwd):
+        for seg, cwd in self._bash_read_units(command, self.cwd, pieces_cwd=self._NO_CWD_GUESS):
+            guess = cwd is not self._NO_CWD_GUESS
+            cwd = cwd if guess else None
             for m in self._REDIRECT_OUT_RE.findall(seg) + _bash_io.write_targets(_deny_tokens(seg)):
                 raw = _ps.expand_pwd_token(_ps.expand_home_token(m.strip("'\"").strip()), cwd)
                 for tok in _words.brace_expand(_ps.expand_home_token(raw)):
                     if any(ch in tok for ch in "<>{}$`"):
                         continue
-                    if cwd is not None:  # 3.6.0.46 perms:P4: Git Bash's `..` climbs past the drive's root
-                        tok = _ps.bash_relative_drive_path(tok, cwd) or tok
-                    rooted = Path(tok).is_absolute() or tok.startswith(("/", "\\"))
-                    if not rooted and cwd is None:
-                        continue
-                    target = Path(tok) if (Path(tok).is_absolute() or rooted) else (cwd / tok)
-                    hit = self._path_rule_hit(rules, "Edit", {"file_path": str(target)}, None, action=action)
-                    if hit is not None:
-                        return hit
+                    for tok in self._bash_drive_readings(tok, cwd):
+                        rooted = Path(tok).is_absolute() or tok.startswith(("/", "\\"))
+                        if not rooted and cwd is None:
+                            hit = self._first_path_rule(rules, "Edit") if guess else None
+                            if hit is not None:  # 3.6.0.46 perms:P4 (r2): after a `cd` the engine cannot follow
+                                return hit
+                            continue
+                        target = Path(tok) if (Path(tok).is_absolute() or rooted) else (cwd / tok)
+                        hit = self._path_rule_hit(rules, "Edit", {"file_path": str(target)}, None, action=action)
+                        if hit is not None:
+                            return hit
         return None
 
+    @staticmethod
+    def _bash_drive_readings(tok: str, cwd: "Optional[Path]") -> list:
+        """3.6.0.46 perms:P4: the word as Git Bash opens it when its `..` climbs past the drive's root, and (r2, M1)
+        beside it the drive path a climb that goes on with `c/`, `cygdrive/c/` or `proc/` may be."""
+        if cwd is None:
+            return [tok]
+        return [_ps.bash_relative_drive_path(tok, cwd) or tok] + [
+            d for d in (_ps.bash_mount_drive_path(tok, cwd),) if d]
+
+    @staticmethod
+    def _first_path_rule(rules: list, tool: str) -> Optional[Rule]:
+        """3.6.0.46 perms:P4 (r2): the rule a word the engine cannot place is held to: the first `tool` path rule."""
+        return next((r for r in rules if r.kind == "path" and r.tool == tool and not r.negated), None)
+
     def _bash_unit_read_hit(self, seg: str, cwd: "Optional[Path]", rules: list, action: str) -> Optional[Rule]:
+        guess = cwd is not self._NO_CWD_GUESS  # a P1 piece: its relative words are not read
+        cwd = cwd if guess else None
         tokens = _deny_tokens(seg)
         words = [m.strip("'\"") for m in self._REDIRECT_IN_RE.findall(seg)]
         walks = False
@@ -2246,7 +2285,7 @@ class PermissionEngine:
                 operands = self._bash_reader_paths(head, tokens[1:])
                 words += operands
                 walks = self._reader_walks_dirs(head, tokens[1:])
-                if walks and not operands and head != "cp" and cwd is not None:
+                if walks and not operands and head != "cp" and guess:
                     words.append(".")  # `grep -r X` / `rg X` search the cwd
         skip_hidden = head in ("rg", "ag") and not any(
             t in ("--hidden", "-.") or re.fullmatch(r"-u+", t) or t == "--unrestricted" for t in tokens)
@@ -2262,22 +2301,62 @@ class PermissionEngine:
                     if rules:
                         return rules[0]
                     continue
-                if cwd is not None:  # 3.6.0.46 perms:P4: Git Bash's `..` climbs past the drive's root
-                    tok = _ps.bash_relative_drive_path(tok, cwd) or tok
-                rooted = Path(tok).is_absolute() or tok.startswith(("/", "\\"))
-                if not rooted and cwd is None:
-                    continue
-                targets = [tok]
-                if any(ch in tok for ch in "*?["):
-                    import glob as _glob
-                    targets = _glob.glob(tok if rooted else str(cwd / tok))[:200]
-                for t in targets:
-                    target = Path(t) if (Path(t).is_absolute() or rooted) else (cwd / t)
-                    hit = self._path_rule_hit(rules, "Read", {"file_path": str(target)}, None, action=action)
-                    if hit is None and walks:
-                        hit = self._dir_rule_hit(rules, target, action, skip_hidden=skip_hidden)
+                for tok in self._bash_drive_readings(tok, cwd):
+                    rooted = Path(tok).is_absolute() or tok.startswith(("/", "\\"))
+                    if not rooted and cwd is None:
+                        hit = self._first_path_rule(rules, "Read") if guess else None
+                        if hit is not None:  # 3.6.0.46 perms:P4 (r2): after a `cd` the engine cannot follow
+                            return hit
+                        continue
+                    targets, unsure = [tok], None
+                    if any(ch in tok for ch in "*?[") or _ps.glob_unread_by_python(tok):
+                        targets, unsure = self._bash_glob(tok if rooted else str(cwd / tok))
+                    for t in targets:
+                        target = Path(t) if (Path(t).is_absolute() or rooted) else (cwd / t)
+                        hit = self._path_rule_hit(rules, "Read", {"file_path": str(target)}, None, action=action)
+                        if hit is None and walks:
+                            hit = self._dir_rule_hit(rules, target, action, skip_hidden=skip_hidden)
+                        if hit is not None:
+                            return hit
+                    hit = self._folder_rule_hit(rules, unsure, action, walks=walks) if unsure is not None else None
                     if hit is not None:
                         return hit
+        return None
+
+    @staticmethod
+    def _bash_glob(word: str) -> tuple:
+        """3.6.0.46 perms:P4 (r2): (up to 200 files a glob word names, read by Python's glob with bash's `[^x]` as
+        `[!x]`; the word's literal folder when that reading may miss a file bash opens -- a class or an extended
+        pattern Python does not read, no match at all, or more than 200 -- else None)."""
+        import glob as _glob
+        import itertools
+        pattern = _ps.bash_glob_for_python(word)
+        try:
+            found = list(itertools.islice(_glob.iglob(pattern), 201))
+        except (OSError, ValueError):
+            found = []
+        if found and len(found) <= 200 and not _ps.glob_unread_by_python(pattern):
+            return found, None
+        return found[:200], pattern
+
+    def _folder_rule_hit(self, rules: list, pattern: str, action: str, *, walks: bool = False) -> Optional[Rule]:
+        """3.6.0.46 perms:P4 (r2): the first Read path rule that may name a file at or below the literal folder of
+        the glob word `pattern` (as written or resolved) that the word's own parts can reach (any file below it,
+        for a reader that walks folders), or None."""
+        from halo_harness.permissions_paths import rule_reaches_folder
+        folder = _ps.glob_literal_folder(pattern)
+        rest = None if walks else pattern.replace("\\", "/")[len(folder):]
+        tools = _applicable_path_rule_source_tools("Read", action)
+        forms = {folder or "/"}
+        try:
+            forms.add(_abs_posix(folder or "/"))
+        except (OSError, ValueError):
+            pass
+        for r in rules:
+            if r.kind == "path" and r.tool in tools and not r.negated and any(
+                    rule_reaches_folder(r.value, _abs_posix(r.base_dir or self.cwd), f, rest=rest,
+                                        windows=_IS_WINDOWS) for f in forms):
+                return r
         return None
 
     # ---- finding 15: Grep/Glob reach files below a directory ---------------
@@ -2575,6 +2654,10 @@ class PermissionEngine:
             return None
         if pushd and re.fullmatch(r"[+-]\d+", dest):
             return None
+        # 3.6.0.46 perms:P4 (r2): on Windows Git Bash's `/`, `/usr`, `/tmp` are its own folders, not the drive's,
+        # and a climb past the drive's root goes on to them: where the shell is then is unknown
+        if _ps.bash_mount_path(dest) or _ps.bash_climb_leaves_drive(dest, cur):
+            return None
         if cur is not None:  # 3.6.0.46 perms:P4: Git Bash's `..` climbs past the drive's root
             dest = _ps.bash_relative_drive_path(dest, cur) or dest
         p = Path(dest)
@@ -2659,7 +2742,21 @@ class PermissionEngine:
                     return False
         return True
 
-    def _mode_table_decision(self, tool_name: str, tool_input: dict, tool) -> Decision:
+    def _unplaced_read(self) -> Decision:
+        """3.6.0.46 LF-1 (r2): a read of a file Halo cannot place (a `file:` address it cannot read as one local path)
+        meets every Read deny and ask path rule; without one it is decided as a read outside the working folders."""
+        deny = self._first_path_rule(self.deny_rules, "Read")
+        if deny is not None:
+            return Decision("deny", f"denied by rule {deny.raw!r}", source=deny.source, matched_rule=deny)
+        ask = self._first_path_rule(self.ask_rules, "Read") if self.mode != "bypassPermissions" else None
+        if ask is not None:
+            return self._resolve_ask("Read", {}, None, ask)
+        if self.mode in ("auto", "bypassPermissions"):
+            return Decision("allow", "mode allows (no deny/ask rule matched)", source="mode")
+        return self._mode_table_decision("Read", {}, None, category="read_outside")
+
+    def _mode_table_decision(self, tool_name: str, tool_input: dict, tool, *,
+                             category: Optional[str] = None) -> Decision:
         if tool_name == "Read" and self.tool_results_dir is not None:
             # H9 whole-tree review finding 21: see `tool_results_dir`'s own
             # docstring -- re-reading THIS session's own tool-result spill
@@ -2716,7 +2813,7 @@ class PermissionEngine:
             # permission_request is still shown when the mode calls for one.
             return Decision("allow", "EnterPlanMode is allowed outright in print mode (only narrows capability)",
                              source="mode")
-        category = self._categorize(tool_name, tool_input, tool)
+        category = category or self._categorize(tool_name, tool_input, tool)
         action = _MODE_TABLE.get(category, _MODE_TABLE["other"]).get(self.mode, "ask")
         if action == "deny" and self.mode == "plan":
             return Decision("deny", plan_mode_refusal("this Bash command" if tool_name == "Bash" else tool_name),
@@ -2788,12 +2885,15 @@ class PermissionEngine:
             if decision.action != "deny" and tool_name == "Browser" and \
                     _str_field(ti, "action") in ("open", "read", "screenshot"):
                 kind, local = browser_address_kind(browser_address(ti, tool))
-                if kind == "file" and local:  # 3.6.0.46 LF-1: a file: address is a Read of its path too; the stricter wins
-                    as_read = self._decide("Read", {"file_path": local}, None)
-                    from halo_harness.tools.halo_secrets import worker_refusal
-                    why = worker_refusal("Read", self._resolve_target_path(local))
-                    if why:
-                        as_read = Decision("deny", why, source="worker")
+                if kind == "file":  # 3.6.0.46 LF-1: a file: address is a Read of its path too; the stricter wins
+                    if local is None:  # r2: a read Halo cannot place
+                        as_read = self._unplaced_read()
+                    else:
+                        as_read = self._decide("Read", {"file_path": local}, None)
+                        from halo_harness.tools.halo_secrets import worker_refusal
+                        why = worker_refusal("Read", self._resolve_target_path(local))
+                        if why:
+                            as_read = Decision("deny", why, source="worker")
                     if as_read.action == "deny" or (as_read.action == "ask" and decision.action == "allow"):
                         as_read.permission_denial = None
                         decision = as_read
