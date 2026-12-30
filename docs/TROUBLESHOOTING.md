@@ -258,7 +258,9 @@ backslash takes the next character of the line with it, so a value in
 escaped quotes (`\"...\"`) is masked past its own closing quote, up to
 the next plain quote (with what follows that one directly, by the same
 rule) or the line's end. Any other value is masked up to the next white
-space. 3.6.0.46's shape is still applied beside these, and where it
+space, and so is a credential in quotes that follows `Bearer` or another
+scheme word: `Authorization: Bearer "a b"` reads `Authorization: ***
+b"`. 3.6.0.46's shape is still applied beside these, and where it
 matches too the mask covers everything from the value's first character
 up to the next white space, whatever stands there: `token: "ab",rest
 more` reads `token: *** more`. A secret in another shape (a bare key,

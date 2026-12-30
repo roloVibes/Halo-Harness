@@ -80,22 +80,24 @@ the other (Fixed, below).
   in it is on record. Now a scheme word goes with the credential after it (after `Authorization` any one word; after a
   name `Bearer`, `Basic`, `Digest` or `Token`), a `_` may stand before the word and up to two more words after it
   (`access_token`, `secret_key`), a quote, plain or escaped (`\"`), may stand after the name and before the value, and
-  a value in quotes is masked up to its closing quote on that line, with any text that follows that quote directly (no
-  white space, and none of `,;}])`) up to the next white space, or to the line's end where it has none; a value in
-  escaped quotes (`\"...\"`) is masked past its own closing quote, to the next plain one, by the same rule, or the
-  line's end (`halo_harness/mcp/doctor_probe.py`). 3.6.0.46's pattern is still applied beside the new one, so a value
-  it masked is masked now, and where it matches too the mask covers everything from the value's first character up to
-  the next white space (`token: "ab",rest more` reads `token: *** more`). Text such as `tokens: 512` or
-  `max_tokens=4096` is left as it is. `tests/test_mcp_doctor_deep.py` holds the shapes (29 of the new test's 68 checks
-  fail with 3.6.0.46's pattern), that of 19,784 made-up texts none whose value 3.6.0.46's pattern hid shows it now,
-  and that each of seven long texts (120,000 to 180,000 characters, in shapes that make such a pattern look back) is
-  masked in under 20 seconds. On made-up texts of one shape (`token: bearer`, repeated) of 700,000, 1,400,000 and
-  2,800,000 characters the time doubled with the length (0.07, 0.14 and 0.28 s in one run on the PC the releases are
-  checked on); the test holds the bound, not that rate. A fix the deep dive has learned is filed under a signature
-  made from the server's command and the failing step's text. For a server that does not connect, that text holds the
-  error as Halo kept it, masked by this same mask, so a failure whose text holds one of the newly masked shapes can
-  get another signature than on 3.6.0.46: a fix learned for it there is then not found, and the deep dive asks the
-  model again (read in the code, not run).
+  a value that begins with a quote, after a name or after `Authorization`, is masked up to its closing quote on that
+  line, with any text that follows that quote directly (no white space, and none of `,;}])`) up to the next white
+  space, or to the line's end where it has none; a value in escaped quotes (`\"...\"`) is masked past its own closing
+  quote, to the next plain one, by the same rule, or the line's end; a credential in quotes after a scheme word is
+  masked up to its first white space only (`Authorization: Bearer "a b"` reads `Authorization: *** b"`)
+  (`halo_harness/mcp/doctor_probe.py`). 3.6.0.46's pattern is still applied beside the new one, so a value it masked
+  is masked now, and where it matches too the mask covers everything from the value's first character up to the next
+  white space (`token: "ab",rest more` reads `token: *** more`). Text such as `tokens: 512` or `max_tokens=4096` is
+  left as it is. `tests/test_mcp_doctor_deep.py` holds the shapes (29 of the new test's 68 checks fail with 3.6.0.46's
+  pattern), that of 19,784 made-up texts none whose value 3.6.0.46's pattern hid shows it now, and that each of seven
+  long texts (120,000 to 180,000 characters, in shapes that make such a pattern look back) is masked in under 20
+  seconds. On made-up texts of one shape (`token: bearer`, repeated) of 700,000, 1,400,000 and 2,800,000 characters
+  the time doubled with the length (0.07, 0.14 and 0.28 s in one run on the PC the releases are checked on); the test
+  holds the bound, not that rate. A fix the deep dive has learned is filed under a signature made from the server's
+  command and the failing step's text. For a server that does not connect, that text holds the error as Halo kept it,
+  masked by this same mask, so a failure whose text holds one of the newly masked shapes can get another signature
+  than on 3.6.0.46: a fix learned for it there is then not found, and the deep dive asks the model again (read in the
+  code, not run).
 - **An MCP error text that holds an address with an odd port is masked like any other.** Before Halo keeps an MCP
   connect or transport error it cuts each `http`, `https`, `ws` or `wss` address it finds in the text to its scheme,
   host, port and path, and then masks the text by shape (where that cut stops is under Known limits). Up to 3.6.0.46,
@@ -143,11 +145,11 @@ the other (Fixed, below).
   more, and in five tools only (Read, Grep, Bash, BashOutput, PowerShell). A command that prints a value in another
   form (encoded, or cut in pieces) shows it, and the output of any other tool is not searched. Where one of the three
   that Halo reads as JSON (the Studio info file, an MCP OAuth token file, the live-session list) cannot be read so (a
-  byte-order mark before it, a comma too many, nesting too deep), it is read as plain text, and the values inside it
-  are then not found one by one. Other files of Halo's folder that hold a secret are not among them and are shown as
-  they stand: the host pair keys, a host's TLS key and `halo proxy`'s server token, for three. This was so before this
-  version, except that a file nested too deep then turned the hiding off (Fixed, above);
-  [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md) now says it, under Security.
+  byte-order mark before it, a comma too many, nesting too deep), it is read as plain text: with no `NAME=value` line
+  in it, the values inside it are then not found one by one and only its whole text is hidden. Other files of Halo's
+  folder that hold a secret are not among them and are shown as they stand: the host pair keys, a host's TLS key and
+  `halo proxy`'s server token, for three. This was so before this version, except that a file nested too deep then
+  turned the hiding off (Fixed, above); [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md) now says it, under Security.
 - The mask on an MCP error text goes by shape. A secret in a shape it does not know (a bare key, for one) is printed
   as it stands in what `/mcp`, `halo mcp list` and `halo mcp get` show of a server that is down, in the lines Halo
   itself writes into that server's log, in a bug report's line for the server, and in the deep dive's lines, which go
