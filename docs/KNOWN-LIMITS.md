@@ -985,9 +985,11 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   A pack's author lists `bash` in `permissions:` by hand, since Halo refuses a grant the pack does not request.
 - **`halo mcp list` and `halo mcp get` still print a secret in some args.** A value after `-t`, or after another flag
   whose name does not end in a word such as `token`, `key`, `secret`, `password`, `pass`, `cookie`, `auth` or `pat`,
-  prints as written unless it has a key shape Halo's redaction knows or holds the value (8 characters or more) of a
-  variable of the environment Halo runs with whose name ends in such a word (a settings file's `env` block does not
-  count). Give a server its token in the entry's `env`, which neither command prints.
+  prints as written but for what is hidden in it too: a key shape Halo's redaction knows, the value (8 characters
+  or more) of a variable of the environment Halo runs with whose name ends in such a word (a settings file's `env`
+  block does not count), and the values in a url's query or fragment. So does a value that is an arg of its own and
+  starts with `-` (`--token`, then `-abc`): Halo reads it as a flag, never as the value of the flag before it. Give a
+  server its token in the entry's `env`, which neither command prints.
 - **A plugin's or a pack's MCP server that Halo starts as a program (stdio) expands `${VAR}` from the whole
   environment Halo runs with**, provider keys included: `${OPENROUTER_API_KEY}` in its `args` or `env` is put in with
   the key. Since 3.6.0.46 only a server reached by a url expands without them. Such a program runs as you and can

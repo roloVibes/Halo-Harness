@@ -175,9 +175,10 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   environment, so a provider key could go into the address or a header sent to that server. Now such a server expands
   `${VAR}` without the provider keys Halo knows and without any variable named in Halo's key file.
 - `halo mcp list` and `halo mcp get` printed a stdio server's args as written, tokens included. Now the value after a
-  flag whose name ends in a secret word (camelCase such as `--accessToken`, and `/token`, included), the value of an
-  `-e`/`--env NAME=value` pair, each value in a url's query or fragment, the value (8 characters or more) of a
-  secret-named variable of the environment Halo runs with and the key shapes Halo knows show as `<redacted>`.
+  flag whose name ends in a secret word (camelCase such as `--accessToken`, and `/token`, included; not a value that
+  is an arg of its own and starts with `-`), the value of an `-e`/`--env NAME=value` pair, each value in a url's
+  query or fragment, the value (8 characters or more) of a secret-named variable of the environment Halo runs with
+  and the key shapes Halo knows show as `<redacted>`.
 - A settings file's `enabledMcpjsonServers` or `enableAllProjectMcpServers` approved a project's `.mcp.json` server by
   name in any folder, so a cloned repo's entry that carried a name you had listed was approved with no question. Now
   the two keys approve only in a folder you have trusted or in a git worktree of a trusted repository; the folder's
@@ -400,9 +401,9 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 - `halo mcp list` and `halo mcp get`: in a stdio server's args, the value after a flag whose name ends in a secret
   word, an `-e`/`--env` pair's value, the value (8 characters or more) of a secret-named variable of the environment
   Halo runs with and the key shapes Halo knows now show as `<redacted>` (a value after `-t`, or after another flag
-  whose name does not end in a secret word, still prints: Known limits, below), and so does every value in the
-  query or fragment of a url in an arg, an ordinary one too (`?transport=<redacted>`); the parameter names stay,
-  and every other arg prints as before.
+  whose name does not end in a secret word, and a value that is an arg of its own and starts with `-`, still print:
+  Known limits, below), and so does every value in the query or fragment of a url in an arg, an ordinary one too
+  (`?transport=<redacted>`); every other arg prints as before.
 - A project's `.mcp.json` server whose name is in your settings' `enabledMcpjsonServers`, or any with
   `enableAllProjectMcpServers` set there, in a folder you have not trusted: in 3.6.0.45 the settings approved it; now
   it waits for approval. Approve it in Halo (`/mcp`), or trust the folder. An entry there outranks a server of the
@@ -542,8 +543,10 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 #### Packs, plugins, settings and MCP servers
 
 - `halo mcp list` and `halo mcp get` still print a value after `-t` or after another flag whose name does not end in
-  a secret word (`--token-file` for one), unless it has a key shape Halo knows or is the value (8 characters or
-  more) of a secret-named variable of the environment Halo runs with (a settings file's `env` block does not count).
+  a secret word (`--token-file` for one), and a value that is an arg of its own and starts with `-` (`--token`, then
+  `-abc`), but for what is hidden in it too: a key shape Halo knows, the value (8 characters or more) of a
+  secret-named variable of the environment Halo runs with (a settings file's `env` block does not count) and the
+  values in a url's query or fragment.
 - A plugin's or a pack's MCP server that Halo starts as a program (stdio) still expands `${VAR}` from the whole
   environment Halo runs with, provider keys included.
 - `halo pack enable <id> --grant-all` asks only about the grants that run a pack's code with your power; a pack's

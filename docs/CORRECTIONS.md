@@ -369,13 +369,14 @@ added limit has its entry here, with the place of the line it was added after.
     (`tests/test_security_round7_settings.py`). A Claude Code plugin's or a pack's MCP server reached by a url expands
     `${VAR}` without the provider keys Halo knows and without the variables named in Halo's key file. `halo mcp list`
     and `halo mcp get` show as `<redacted>`, in a stdio server's args, the value after a flag whose name ends in a
-    secret word (camelCase and `/flag` spellings included), the value of an `-e`/`--env NAME=value` pair, each value
-    in a url's query or fragment, the value (8 characters or more) of a secret-named variable of the environment Halo
-    runs with and the key shapes Halo knows (`tests/test_security_round7_settings.py`). Any other arg prints as
-    written, a value after `-t` for one ([docs/KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). A settings file's
-    `enabledMcpjsonServers` and `enableAllProjectMcpServers` approve a project's `.mcp.json` server only in a folder
-    you have trusted or in a git worktree of a trusted repository; `halo mcp list`, `get`, `test` and `fix`, `halo
-    doctor --mcp deep` and `D` and `A` in `/mcp` read the folder's trust and start no server that waits for approval
+    secret word (camelCase and `/flag` spellings included; not a value that is an arg of its own and starts with `-`),
+    the value of an `-e`/`--env NAME=value` pair, each value in a url's query or fragment, the value (8 characters or
+    more) of a secret-named variable of the environment Halo runs with and the key shapes Halo knows
+    (`tests/test_security_round7_settings.py`). Any other arg prints as written, a value after `-t` for one
+    ([docs/KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). A settings file's `enabledMcpjsonServers` and
+    `enableAllProjectMcpServers` approve a project's `.mcp.json` server only in a folder you have trusted or in a git
+    worktree of a trusted repository; `halo mcp list`, `get`, `test` and `fix`, `halo doctor --mcp deep` and `D` and
+    `A` in `/mcp` read the folder's trust and start no server that waits for approval
     (`tests/test_security_round6g.py`). `halo mcp add` creates a new `~/.claude.json` readable by its owner only on
     Linux and macOS; an existing file keeps its mode (`tests/test_security_round6f.py`). `halo recall` reads a
     folder's settings with the folder's trust, as a session does: in a folder you have not trusted, the
@@ -388,7 +389,9 @@ added limit has its entry here, with the place of the line it was added after.
     joined fixes; their records are kept private. The lines on `halo pack test` and on `halo mcp list` were written
     again on 2026-12-30, after a reading of the pages made before this release's tag, and checked against the code
     then (`halo_harness/packs/test_run_proc.py`; `halo_harness/mcp_cli.py`, `shown_args`: `--token-file tf.txt` and a
-    seven-character value of a secret-named variable print as written).
+    seven-character value of a secret-named variable print as written). The words on a value that starts with `-` were
+    added that day too: asked of the same code, after `--token` an arg `-x` prints as written (`shown_args` reads an
+    arg that starts with `-` as a flag), and `--token=-x` shows as `--token=<redacted>`.
   - Corrected 2026-12-30, in 3.6.0.46.
 - **`SECURITY.md:126`**
   - Was: the page had no line for this.
@@ -556,16 +559,21 @@ added limit has its entry here, with the place of the line it was added after.
     server's args as `<redacted>`: the value after a flag whose name ends in a secret word (`--token X`,
     `--api-key=X`, `--accessToken X`, `--auth`, `--pat`, `--password`, `--pass`, `--cookie`, also written `/token X`),
     the value of an `-e NAME=value` or `--env NAME=value` pair, each value in the query or the fragment of a url in an
-    arg (`https://host/mcp?key=<redacted>`, the names kept), the value (8 characters or more) of an environment
-    variable of Halo's whose name ends in such a word, and the key shapes Halo's redaction knows. An arg that holds
-    none of these prints as written, for example a value after `-t`, `-k`, `--port`, `--token-file`, `--tokenizer` or
-    `--max-tokens`."
+    arg (`https://host/mcp?key=<redacted>`), the value (8 characters or more) of an environment variable of Halo's
+    whose name ends in such a word, and the key shapes Halo's redaction knows. An arg that holds none of these prints
+    as written, for example a value after `-t`, `-k`, `--port`, `--token-file`, `--tokenizer` or `--max-tokens`. An
+    arg that starts with `-` is read as a flag, never as the value of the flag before it: after `--token`, an arg
+    `-abc` prints."
   - The evidence: 3.6.0.46 adds `shown_args` (`halo_harness/mcp_cli.py`), used by `format_mcp_list_line` and
     `_cmd_get`; round two splits a camelCase name, adds `pass` and `cookie` to `_SECRET_WORDS`, reads a one-part
     `/name` as a flag and masks a url's query and fragment values (`_URL_TAIL`). Pinned by
     `tests/test_security_round7_settings.py`. A probe of `shown_args` on 2026-12-29 with made-up args showed each
-    case; `halo mcp list` was not run against a real server.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    case; `halo mcp list` was not run against a real server. The paragraph was written again on 2026-12-30, after a
+    reading of the pages made before this release's tag: asked of the same code, `https://host/mcp?a=1&b=2#c=3&d=4`
+    shows as `https://host/mcp?a=<redacted>&b=<redacted>&d=<redacted>` (the fragment's first name goes with the last
+    query value) and `https://host/mcp?debug&key=v` as `https://host/mcp?<redacted>&key=<redacted>`, so the words "the
+    names kept" came out; and after `--token` an arg `-abc` prints as written, which the last sentence now says.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/COMMANDS-mcp.md:107-108`**
   - Was: "Halo's own approval store only ever tracks approvals (there is no separate "rejected" state to also reset)."
   - Now: Added after it, nothing removed: "An entry approved by a name in `enabledMcpjsonServers`, or by
@@ -1231,16 +1239,21 @@ added limit has its entry here, with the place of the line it was added after.
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "- **`halo mcp list` and `halo mcp get` still print a secret in some
     args.** A value after `-t`, or after another flag whose name does not end in a word such as `token`, `key`,
-    `secret`, `password`, `pass`, `cookie`, `auth` or `pat`, prints as written unless it has a key shape Halo's
-    redaction knows or holds the value (8 characters or more) of a variable of the environment Halo runs with whose
-    name ends in such a word (a settings file's `env` block does not count). Give a server its token in the entry's
-    `env`, which neither command prints."
+    `secret`, `password`, `pass`, `cookie`, `auth` or `pat`, prints as written but for what is hidden in it too: a key
+    shape Halo's redaction knows, the value (8 characters or more) of a variable of the environment Halo runs with
+    whose name ends in such a word (a settings file's `env` block does not count), and the values in a url's query or
+    fragment. So does a value that is an arg of its own and starts with `-` (`--token`, then `-abc`): Halo reads it as
+    a flag, never as the value of the flag before it. Give a server its token in the entry's `env`, which neither
+    command prints."
   - The evidence: `shown_args` in `halo_harness/mcp_cli.py` reads a flag's name (camelCase split since round two); a
     one-letter flag or a name without a secret word passes its value through unless `redact.sanitize_text` or the
     value of a secret-named variable of `os.environ` (`_secret_values`) matches it. `_cmd_get` and
     `format_mcp_list_line` print a stdio server's command and args, never its `env`. A probe of `shown_args` on
-    2026-12-29; not run against a real server.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    2026-12-29; not run against a real server. The words on a url, and the sentence on a value that starts with `-`,
+    were added on 2026-12-30, after a reading of the pages made before this release's tag: asked of the same code,
+    after `-t` an arg `https://host/mcp?key=v` shows as `https://host/mcp?key=<redacted>`, after `--token` an arg
+    `-abc` prints as written, and `--token=-x` shows as `--token=<redacted>`.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:824-825`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "- **A plugin's or a pack's MCP server that Halo starts as a program

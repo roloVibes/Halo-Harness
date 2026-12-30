@@ -72,11 +72,13 @@ args as `<redacted>`: the value after a flag whose name ends in a secret word
 (`--token X`, `--api-key=X`, `--accessToken X`, `--auth`, `--pat`,
 `--password`, `--pass`, `--cookie`, also written `/token X`), the value of an
 `-e NAME=value` or `--env NAME=value` pair, each value in the query or the
-fragment of a url in an arg (`https://host/mcp?key=<redacted>`, the names
-kept), the value (8 characters or more) of an environment variable of Halo's
-whose name ends in such a word, and the key shapes Halo's redaction knows. An
-arg that holds none of these prints as written, for example a value after
-`-t`, `-k`, `--port`, `--token-file`, `--tokenizer` or `--max-tokens`.
+fragment of a url in an arg (`https://host/mcp?key=<redacted>`), the value
+(8 characters or more) of an environment variable of Halo's whose name ends
+in such a word, and the key shapes Halo's redaction knows. An arg that holds
+none of these prints as written, for example a value after `-t`, `-k`,
+`--port`, `--token-file`, `--tokenizer` or `--max-tokens`. An arg that starts
+with `-` is read as a flag, never as the value of the flag before it: after
+`--token`, an arg `-abc` prints.
 
 ### `mcp add [-t stdio|sse|http] [-s local|user|project] [-e KEY=VALUE ...] [-H 'Key: Value' ...] <name> <commandOrUrl> [args...]`
 Writes a new server entry. `-s local` (default) -> `~/.claude.json`'s

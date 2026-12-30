@@ -159,11 +159,12 @@ cannot resolve, a `$( )`, a backquote): `echo checked >> $F`, `echo checked >> "
 `pytest -q 2>&1 | tee $LOG` and a loop's `cp "$f" "$f.bak"` stay asked, and 3.6.0.45 let them run. It also holds for a
 PowerShell command that writes to the rule's place after a keyword's block or with its output assigned
 (`if ($ok) { 'a' } Add-Content protected/ledger.txt checked`), which 3.6.0.45 let run too. A write to another file
-(`echo checked >> out.txt`, `python -m unittest > /tmp/out.$$`) and a PowerShell write to a place held in a variable
-(`Add-Content $f checked`, `python -m unittest | Out-File $env:TEMP\o.txt`) run under consent as before. With no ask
-rule for changes, consent lets each of these run. The two refusals added in 3.6.0.46 are tested on stand-ins only, in
-the engine's own check of a command's writes (the Bash one as consent reads it, under an ask rule; the PowerShell one
-under a deny rule): no real run has shown either refusal.
+(`echo checked >> out.txt`, `python -m unittest > /tmp/out.$$`) and a PowerShell write to a target Halo cannot place
+(`Add-Content $f checked`, `python -m unittest | Out-File $env:TEMP\o.txt`; it places `$HOME`, `$env:USERPROFILE`,
+`$env:HOME` and `$PWD`) run under consent as before. With no ask rule for changes, consent lets each of these run.
+The two refusals added in 3.6.0.46 are tested on stand-ins only, in the engine's own check of a command's writes
+(the Bash one as consent reads it, under an ask rule; the PowerShell one under a deny rule): no real run has shown
+either refusal.
 
 ## The git and gh commands that only read
 
