@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.47] - unreleased
+## [3.6.0.47] - 2026-12-30
 
 This version fixes four places where a secret could come back in what Halo shows, each within the limits given under
 Known limits, and corrects the pages where a reading of 3.6.0.46's pages on its tag, and two readings of this
