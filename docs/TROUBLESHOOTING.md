@@ -249,17 +249,22 @@ name in which `api_key` (also `apikey`, `api-key`), `token`, `secret`,
 more words after it (`access_token`, `client_secret`, `secret_key`),
 followed by `=` or `:`, with or without quotes (plain, or escaped as
 `\"`). After such a name, `Bearer`, `Basic`, `Digest` or `Token` goes
-with the credential after it. A value in quotes is masked up to its
-closing quote, spaces included, with any text that follows that quote
-directly (no white space, and none of `,;}])`) up to the next white
-space, or up to the line's end where it does not close on that line.
-Inside the quotes a backslash takes the next character of the line with
-it, so a value in escaped quotes (`\"...\"`) is masked past its own
-closing quote, up to the next plain quote or the line's end. Any other
-value is masked up to the next white space. A secret in another shape (a
-bare key, for one) is printed as it stands. When a server does not
-connect, the step's line holds up to five of the last lines of that
-server's own log, masked the same way and no further:
+with the credential after it. A value that begins with a quote, after
+such a name or after `Authorization`, is masked up to its closing quote,
+spaces included, with any text that follows that quote directly (no
+white space, and none of `,;}])`) up to the next white space, or up to
+the line's end where it does not close on that line. Inside the quotes a
+backslash takes the next character of the line with it, so a value in
+escaped quotes (`\"...\"`) is masked past its own closing quote, up to
+the next plain quote (with what follows that one directly, by the same
+rule) or the line's end. Any other value is masked up to the next white
+space. 3.6.0.46's shape is still applied beside these, and where it
+matches too the mask covers everything from the value's first character
+up to the next white space, whatever stands there: `token: "ab",rest
+more` reads `token: *** more`. A secret in another shape (a bare key,
+for one) is printed as it stands. When a server does not connect, the
+step's line holds up to five of the last lines of that server's own log,
+masked the same way and no further:
 
 1. **resolve** -- PATH lookup for the command (or the url's scheme/host/
    port shape for http/sse/ws); a Windows `.cmd`/`.bat`/`.ps1` shim is

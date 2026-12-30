@@ -80,19 +80,22 @@ the other (Fixed, below).
   in it is on record. Now a scheme word goes with the credential after it (after `Authorization` any one word; after a
   name `Bearer`, `Basic`, `Digest` or `Token`), a `_` may stand before the word and up to two more words after it
   (`access_token`, `secret_key`), a quote, plain or escaped (`\"`), may stand after the name and before the value, and
-  a value in quotes is masked up to its closing quote on that line, or to the line's end where it has none; a value in
-  escaped quotes (`\"...\"`) is masked past its own closing quote, to the next plain one or the line's end
-  (`halo_harness/mcp/doctor_probe.py`). 3.6.0.46's pattern is still applied beside the new one, so a value it masked
-  is masked now. Text such as `tokens: 512` or `max_tokens=4096` is left as it is. `tests/test_mcp_doctor_deep.py`
-  holds the shapes (29 of the new test's 68 checks fail with 3.6.0.46's pattern), that of 19,784 made-up texts none
-  whose value 3.6.0.46's pattern hid shows it now, and that each of seven long texts (120,000 to 180,000 characters,
-  in shapes that make such a pattern look back) is masked in under 20 seconds. On made-up texts of one shape (`token:
-  bearer`, repeated) of 700,000, 1,400,000 and 2,800,000 characters the time doubled with the length (0.07, 0.14 and
-  0.28 s in one run on the PC the releases are checked on); the test holds the bound, not that rate. A fix the deep
-  dive has learned is filed under a signature made from the server's command and the failing step's text. For a server
-  that does not connect, that text holds the error as Halo kept it, masked by this same mask, so a failure whose text
-  holds one of the newly masked shapes can get another signature than on 3.6.0.46: a fix learned for it there is then
-  not found, and the deep dive asks the model again (read in the code, not run).
+  a value in quotes is masked up to its closing quote on that line, with any text that follows that quote directly (no
+  white space, and none of `,;}])`) up to the next white space, or to the line's end where it has none; a value in
+  escaped quotes (`\"...\"`) is masked past its own closing quote, to the next plain one, by the same rule, or the
+  line's end (`halo_harness/mcp/doctor_probe.py`). 3.6.0.46's pattern is still applied beside the new one, so a value
+  it masked is masked now, and where it matches too the mask covers everything from the value's first character up to
+  the next white space (`token: "ab",rest more` reads `token: *** more`). Text such as `tokens: 512` or
+  `max_tokens=4096` is left as it is. `tests/test_mcp_doctor_deep.py` holds the shapes (29 of the new test's 68 checks
+  fail with 3.6.0.46's pattern), that of 19,784 made-up texts none whose value 3.6.0.46's pattern hid shows it now,
+  and that each of seven long texts (120,000 to 180,000 characters, in shapes that make such a pattern look back) is
+  masked in under 20 seconds. On made-up texts of one shape (`token: bearer`, repeated) of 700,000, 1,400,000 and
+  2,800,000 characters the time doubled with the length (0.07, 0.14 and 0.28 s in one run on the PC the releases are
+  checked on); the test holds the bound, not that rate. A fix the deep dive has learned is filed under a signature
+  made from the server's command and the failing step's text. For a server that does not connect, that text holds the
+  error as Halo kept it, masked by this same mask, so a failure whose text holds one of the newly masked shapes can
+  get another signature than on 3.6.0.46: a fix learned for it there is then not found, and the deep dive asks the
+  model again (read in the code, not run).
 - **An MCP error text that holds an address with an odd port is masked like any other.** Before Halo keeps an MCP
   connect or transport error it cuts each `http`, `https`, `ws` or `wss` address it finds in the text to its scheme,
   host, port and path, and then masks the text by shape (where that cut stops is under Known limits). Up to 3.6.0.46,
