@@ -12,7 +12,9 @@ show (halo_harness/tools/halo_secrets.py, through tools/registry.py dispatch). A
    control-socket token: the token is hidden in what Read, Grep and Bash show, the row's other fields stay, the
    setting shows it again, and a hand-out worker is refused the file; a list whose rows hold no token is not one;
 7. 3.6.0.47: a file nested so deep that reading it as JSON ends in a RecursionError (the live-session list, or one
-   of the listed files) does not turn the hiding off for the others.
+   of the listed files) does not turn the hiding off for the others;
+8. 3.6.0.47: a live-session list that cannot be read as one is still one of the files while its text holds the word
+   `"token"`, and is then read as any listed file that is not JSON.
 Run: python -m tests.test_tools_halo_secrets
 """
 from __future__ import annotations
@@ -201,11 +203,12 @@ def test_the_live_session_list(ctx: Ctx):
 
 @test
 def test_a_deeply_nested_file_leaves_the_hiding_on(ctx: Ctx):
-    """3.6.0.47 (found by the review of this version's own change): the list of files is read for every tool call,
-    and an error from the hiding's check lets the output pass as it is (`guarded`). Reading a file nested 100,000
-    deep as JSON ends in a RecursionError. Such a live-session list is not one of the files and breaks nothing; such
-    a file among the listed ones (an MCP OAuth token file here) is read as plain text. In both cases the Studio
-    token still reads `[hidden]`. Up to 3.6.0.46 the second case let every value through."""
+    """3.6.0.47 (found by the review of this version's own change): the list of files is read for every call of
+    Read, Grep, Bash, BashOutput and PowerShell that gives text back, and an error from the hiding's check lets the
+    output pass as it is (`guarded`). Reading a file nested 100,000 deep as JSON ends in a RecursionError. Such a
+    live-session list, which holds no `"token"`, is not one of the files and breaks nothing; such a file among the
+    listed ones (an MCP OAuth token file here) is read as plain text. In both cases the Studio token still reads
+    `[hidden]`. Up to 3.6.0.46 the second case let every value through."""
     from halo_harness.mcp.oauth import token_path
     from halo_harness.remote import registry
     from halo_harness.tools import halo_secrets
@@ -241,6 +244,66 @@ def test_a_deeply_nested_file_leaves_the_hiding_on(ctx: Ctx):
         r = _run("Read", {"file_path": str(files["studio"])}, h.repo)
         ctx.check(f"with a file nested like that among the MCP OAuth tokens they still read [hidden], got "
                   f"{str(r.content)[:160]!r}", studio_hidden(r))
+
+
+@test
+def test_a_live_session_list_that_cannot_be_read_as_one(ctx: Ctx):
+    """3.6.0.47 (added after a second reading of this version's change): a live-session list that cannot be read as
+    one (a byte-order mark before it, a comma too many, a field nested too deep beside its rows, or a bare list of
+    its rows) is one of the files while its text holds the word `"token"`: a hand-out worker is refused it, and it is
+    read as any listed file is. One that is not JSON is read as plain text, so its whole text is hidden as ONE value:
+    where the output holds the token and not the file's whole text, the token is shown (a limit the pages name; the
+    fifth group of checks holds it). A list like that without the word is not one of the files. With 3.6.0.46's code
+    the list was never one of the files."""
+    from halo_harness.guest import WORKER_MARK
+    from halo_harness.remote import registry
+    from halo_harness.tools import halo_secrets
+    with ConfigHome() as h:
+        files = _seed(h)
+        p = registry.registry_path()
+        row = registry.make_entry(session_id=SESSION_ID, cwd=h.repo, endpoint="127.0.0.1:50999", pid=4242,
+                                  token=SESSION_TOKEN, title="a session's title", mode="default")
+        good = json.dumps({"version": 1, "sessions": [row]}, indent=2, sort_keys=True)
+        nested = "[" * 100000 + "]" * 100000
+        forms = (("a byte-order mark before it", "\ufeff" + good),
+                 ("a comma too many", good[:good.rindex("}")] + ",}"),
+                 ("a field nested 100,000 deep beside its rows", '{"sessions": [' + json.dumps(row) + '], "x": ' + nested + "}"),
+                 ("nothing but a bare list of its rows", json.dumps([row])))
+        for what, text in forms:
+            p.write_text(text, encoding="utf-8")
+            try:
+                listed, err = {x.resolve() for x in halo_secrets.secret_files()}, None
+            except Exception as e:  # noqa: BLE001 -- the check says how it ended
+                listed, err = set(), e
+            ctx.check(f"a live-session list with {what} is one of the files, got {type(err).__name__ if err else None} "
+                      f"and {sorted(x.name for x in listed)}", err is None and p.resolve() in listed)
+            with _Env(**{WORKER_MARK: "1"}):
+                got = halo_secrets.worker_refusal("Read", p)
+            ctx.check(f"a hand-out worker is refused a Read of a list with {what}, got {got!r}",
+                      got == halo_secrets.WORKER_DENIED)
+            out, n = halo_secrets.mask(p.read_text(encoding="utf-8"))
+            ctx.check(f"what a command prints of a list with {what} holds no token, got {n} hidden and "
+                      f"{out[:80].replace(SESSION_TOKEN, '<THE TOKEN>')!r}", n >= 1 and SESSION_TOKEN not in out)
+            r = _run("Read", {"file_path": str(files["studio"])}, h.repo)
+            ctx.check(f"with a list with {what} in place the Studio token and salt still read [hidden], got "
+                      f"{str(r.content)[:120]!r}", not r.is_error and TOKEN not in str(r.content)
+                      and SALT not in str(r.content) and "[hidden]" in str(r.content))
+        p.write_text(forms[0][1], encoding="utf-8")
+        out, n = halo_secrets.mask(f"the token is {SESSION_TOKEN}")
+        ctx.check(f"the token of a list that is not JSON is not found by itself (the limit the pages name), got {n} "
+                  f"hidden", n == 0 and SESSION_TOKEN in out)
+        p.write_text(forms[3][1], encoding="utf-8")
+        out, n = halo_secrets.mask(f"the token is {SESSION_TOKEN}")
+        ctx.check(f"the token of a list that is JSON of another shape is found by itself, got {n} hidden", n == 1
+                  and SESSION_TOKEN not in out)
+        no_token = registry.make_entry(session_id=SESSION_ID, cwd=h.repo, endpoint="127.0.0.1:50999", pid=4242,
+                                       token=None, title="a session's title", mode="default")
+        for what, text in (("a byte-order mark before it", "\ufeff" + json.dumps({"version": 1, "sessions": [no_token]})),
+                           ("nothing but a bare list of its rows", json.dumps([no_token])),
+                           ("nothing but 100,000 nested lists", nested)):
+            p.write_text(text, encoding="utf-8")
+            ctx.check(f"a list with {what} and no `\"token\"` in it is not one of the files",
+                      not any(x.name == "sessions.json" for x in halo_secrets.secret_files()))
 
 
 if __name__ == "__main__":

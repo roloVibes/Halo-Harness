@@ -1079,6 +1079,10 @@ _T_CORRECTED = (
      "each of their secret values of 8 characters or more that the output holds as it stands reads `[hidden]`"),
     ("docs/REMOTE.md", "The token is never logged or printed by `halo remote sessions`",
      "a command that prints that file prints the token"),
+    ("docs/REMOTE.md", "a 0600 file in your own state directory", "that mode does not limit who can read a file"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "What Halo takes for a secret value:"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "so an address of another scheme is not cut"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "Two error texts do not pass through the cut and the mask where they are made"),
 )
 
 
@@ -1090,7 +1094,10 @@ def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
     runs, the last on that tag, showed the live-session list's control token unhidden in a command's output. A reading
     of this version's own pages before its release found more: sentences that named one of those three runs, a remote
     page and three released notes that said more than the record, and limits the notes gave and the limits page did
-    not. The notes say the four fixes; each corrected place has its entry in docs/CORRECTIONS.md's 3.6.0.47 section
+    not. A second reading, of what was changed after the first, found the remote page calling the live-session list a
+    0600 file, and limits no page gave: what Halo takes for a secret value in a file, where the cut of an address in
+    an MCP error text stops, and two error texts that pass through neither the cut nor the mask where they are made.
+    The notes say the four fixes; each corrected place has its entry in docs/CORRECTIONS.md's 3.6.0.47 section
     (newest first), and a dated correction line stands under each of four released notes. Red on v3.6.0.46: no
     3.6.0.47 section, and the old words stood."""
     def norm(s: str) -> str:
@@ -1109,6 +1116,9 @@ def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
               "`~/.halo/run/sessions.json`" in sec and "`Authorization: Bearer <credential>`" in norm(sec)
               and "nested too deep to be read as JSON" in norm(sec) and "a port that is not a number" in norm(sec)
               and "None of this version's fixes is run for real" in norm(sec))
+    ctx.check("it gives the limits of the cut of an address, and the two error texts that pass through neither",
+              "Only an `http`, `https`, `ws` or `wss` address is cut." in norm(sec)
+              and "Two error texts do not pass through the cut and the mask where they are made" in norm(sec))
     ctx.check("it names the three real runs that showed the token, and none of them alone",
               all(run in sec for run in ("`rc3643/SD`", "`rc3645/SB_attempt2`", "`rc3646/SD`"))
               and "In a real run on 3.6.0.46's tag" not in norm(sec))

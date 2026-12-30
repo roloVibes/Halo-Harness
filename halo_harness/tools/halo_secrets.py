@@ -49,14 +49,23 @@ def _live_sessions(state: Path) -> "list[Path]":
     """3.6.0.47: the live-session list (remote/registry.py registry_path, named here without that call, which makes
     the folder) while a row of it holds a control token: on Windows each row does, on Linux and macOS none does, and
     there the file is not one of the secret files. An agent of a real run printed it with `cat` and its session's
-    token came back unhidden. A list that cannot be read as one is not one of them, whatever the reason: this runs
-    for every tool call, and an error from it would leave every other file's values unhidden (`guarded`, below)."""
+    token came back unhidden. A list on which the reading below raises (not JSON, nested too deep, or JSON with
+    something else than an object at its top, a bare list of rows for one) is one of the files while its text holds
+    `"token"`, and `_values` then reads it as it reads any listed file; without that word it is not one. A list that
+    is read and has no row with a token is not one either, whatever else it holds. No error leaves this function:
+    `secret_files` runs for every call of Read, Grep, Bash, BashOutput and PowerShell that gives text back (unless
+    the setting shows the values), and for a hand-out worker's Read and Grep and its Browser call on a `file:`
+    address, and an error from it would leave every other file's values unhidden (`guarded`, below)."""
     p = state / "run" / "sessions.json"
     try:
-        rows = json.loads(p.read_text(encoding="utf-8", errors="replace")).get("sessions")
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001 -- no list, or one that cannot be opened
+        return []
+    try:
+        rows = json.loads(text).get("sessions")
         return [p] if any(isinstance(r, dict) and r.get("token") for r in rows or []) else []
     except Exception:  # noqa: BLE001 -- a RecursionError among them (a deeply nested file)
-        return []
+        return [p] if '"token"' in text else []
 
 
 KEYISH = re.compile(r"(token|salt|secret|key|password|auth|cred)", re.I)

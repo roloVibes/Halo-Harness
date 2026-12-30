@@ -24,9 +24,11 @@ that says how to read a sentence that stops at an earlier release. Two are the t
 what `halo doctor --mcp deep` masks and puts in its evidence, which said more than the code does. Four say what
 3.6.0.47 changes: the live-session list among the files whose secrets Halo hides in a tool's output, where that hiding
 stops, and what the mask on an MCP error text lets through. One is the remote page's sentence that said the control
-token is never logged. A reading of this version's own pages before its release (2026-12-30: seven readers, one of
-them of the code, each followed by a second reader told to find what the first missed) found faults in the entries
-first written for it; they stand here as corrected.
+token is never logged, and called the file that holds it a 0600 file. A reading of this version's own pages before its
+release (2026-12-30: seven readers, one of them of the code, each followed by a second reader told to find what the
+first missed) found faults in the entries first written for it, and a second reading, of what was changed after the
+first (three readers, one of them of the code, each followed by a second reader), found more; they stand here as
+corrected.
 
 ### The pages
 
@@ -38,14 +40,16 @@ first written for it; they stand here as corrected.
     host steward's key and, since 3.6.0.47, the live-session list (`run/sessions.json`: on Windows each live session's
     control token) -- still read; in the output of Read, Grep, Bash, BashOutput and PowerShell each of their secret
     values of 8 characters or more that the output holds as it stands reads `[hidden]`, with one line saying so (a
-    value printed in another form shows, and other tools' output is not searched:
-    [KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)) (halo_harness/tools/halo_secrets.py); `true` shows them, except to a
-    hand-out's worker"
+    value printed in another form shows, a value inside a file Halo cannot read as JSON is not found by itself, and
+    other tools' output is not searched: [KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))
+    (halo_harness/tools/halo_secrets.py); `true` shows them, except to a hand-out's worker"
   - The evidence: What 3.6.0.47 changes: `halo_harness/tools/halo_secrets.py` `secret_files` names the live-session
     list while a row of it holds a token. Held by `tests/test_tools_halo_secrets.py` `test_the_live_session_list`, six
     of whose 17 checks fail with 3.6.0.46's list of files. The row also said, since 3.6.0.0, that the secret values
     are shown as `[hidden]`, with no bound: `mask` in that file hides a value of 8 characters or more where the output
-    holds it as it stands, and `_shown` does not show the values to a hand-out's worker (read in the code).
+    holds it as it stands, and `_shown` does not show the values to a hand-out's worker (read in the code). A value
+    inside a listed file that Halo cannot read as JSON is not found by itself (`_values`; this section's entry for
+    `docs/KNOWN-LIMITS.md:1102`).
   - Corrected 2026-12-30, in 3.6.0.47.
 - **`docs/KNOWN-LIMITS.md:6`**
   - Was: the page had no line for this.
@@ -106,10 +110,10 @@ first written for it; they stand here as corrected.
   - Now: added after this line, nothing removed: "of 3.6.0.47's changes: each of the four fixes. That the live-session
     list's control token reads `[hidden]` in a tool's output, that a listed file nested too deep to be read as JSON
     leaves the hiding on, what the mask on an MCP error text hides, and that an error text with an address whose port
-    is not a number is masked, are tested on stand-ins (files and error texts the tests write); the new words of
-    Studio's Settings line for `tools.show_halo_secrets` were not looked at in a running Studio. The three real runs
-    on record that showed the token unhidden were made on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46 (`rc3643/SD`,
-    `rc3645/SB_attempt2`, `rc3646/SD`; under Security, below);"
+    is not a number from 0 to 65535 is masked, are tested on stand-ins (files and error texts the tests write); the
+    new words of Studio's Settings line for `tools.show_halo_secrets` were not looked at in a running Studio. The
+    three real runs on record that showed the token unhidden were made on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46
+    (`rc3643/SD`, `rc3645/SB_attempt2`, `rc3646/SD`; under Security, below);"
   - The evidence: What 3.6.0.47 changes (this section's entries for `docs/CONFIG.md:302`, `docs/KNOWN-LIMITS.md:1102`
     and `docs/TROUBLESHOOTING.md:244-245`): each fix is held by tests on stand-ins
     (`tests/test_tools_halo_secrets.py`, `tests/test_mcp_doctor_deep.py`), and no real run of this version's code is
@@ -272,44 +276,77 @@ first written for it; they stand here as corrected.
     (`run/sessions.json` in Halo's folder; on Windows it holds each live session's control token) read `[hidden]` in
     the output of Read, Grep, Bash, BashOutput and PowerShell where that output holds a value as it stands, 8
     characters or more. A command that prints a value in another form (encoded, or cut in pieces) shows it, and the
-    output of any other tool is not searched. A listed file nested too deep to be read as JSON (about 1,000 levels on
-    Python 3.11, about 10,000 on Python 3.12) is read as plain text, and the values inside it are then not found one
-    by one. Other files that hold a secret are not among the five kinds and are shown as they stand:
-    [SECURITY.md](../SECURITY.md) lists where keys live ("Where keys live and who can read them"), among them the host
-    pair keys (`fleet/keys/` on a peer, `host/peers.json` on a host); a host's TLS key (`host/key.pem`) and `halo
-    proxy`'s server token (`token`), each in Halo's folder, are two more. Up to 3.6.0.46 the live-session list was not
+    output of any other tool is not searched. What Halo takes for a secret value: in a file it can read as JSON (the
+    Studio info file, an MCP OAuth token file, the live-session list), each string under a name that holds `token`,
+    `salt`, `secret`, `key`, `password`, `auth` or `cred`; in a file that is not JSON, the values of its `NAME=value`
+    lines under such a name (the provider key file) or, where it has no `NAME=value` line, its whole text (the host
+    steward's key). So one of the first three that cannot be read as JSON (a byte-order mark before it, a comma too
+    many, or nesting too deep: at about 1,000 levels on Python 3.11 on Windows and about 10,000 on Python 3.12 on
+    Linux, where it was measured) is read as plain text: the values inside it are not found one by one, and without a
+    `NAME=value` line in it only its whole text is hidden, where an output holds all of it as it stands. A
+    live-session list like that is one of the files while its text holds the word `"token"`. Other files that hold a
+    secret are not among the five kinds and are shown as they stand: the host pair keys (`fleet/keys/` on a peer,
+    `host/peers.json` on a host), which [SECURITY.md](../SECURITY.md) lists with the provider keys and the MCP OAuth
+    tokens under "Where keys live and who can read them", for one; a host's TLS key (`host/key.pem`) and `halo
+    proxy`'s server token (`token`), each in Halo's folder, for two more. Up to 3.6.0.46 the live-session list was not
     one of the five: in three real runs on record, on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46 (`rc3643/SD`,
     `rc3645/SB_attempt2`, `rc3646/SD`: each from Studio, without consent, on Windows, driven by a script), an agent
     printed it with `cat` and its session's control token came back as it stands; in the run on 3.6.0.46's tag two
     values of the Studio info file came back hidden. - **The mask on an MCP error text goes by shape.** Before Halo
-    keeps an MCP connect or transport error it cuts each address in the text to its scheme, host, port and path and
-    masks the text by shape: that text is what `/mcp`, `halo mcp list` and `halo mcp get` show of a server that is
-    down, what Halo itself writes into that server's log, and a bug report's line for the server. The printed lines of
-    `halo doctor --mcp deep`, which also go to the model that proposes a fix, are masked by the same shapes
-    ([TROUBLESHOOTING.md](TROUBLESHOOTING.md) gives them). A secret in a shape the mask does not know (a bare key, for
-    one) is printed as it stands. What a stdio server itself writes to its error output is kept in that server's log
-    (`~/.halo/mcp/<server>.log`) as the server wrote it, whatever its shape: `L` in `/mcp` shows it so, and the deep
-    dive shows up to five of the log's last lines, masked. Tested on stand-ins (error texts the tests write); no real
-    error text with a credential in it is on record."
+    keeps an MCP connect or transport error it cuts each `http`, `https`, `ws` or `wss` address it finds in the text
+    to its scheme, host, port and path and masks the text by shape: that text is what `/mcp`, `halo mcp list` and
+    `halo mcp get` show of a server that is down, what Halo itself writes into that server's log, and a bug report's
+    line for the server. The printed lines of `halo doctor --mcp deep`, which also go to the model that proposes a
+    fix, are masked by the same shapes ([TROUBLESHOOTING.md](TROUBLESHOOTING.md) gives them). A secret in a shape the
+    mask does not know (a bare key, for one) is printed as it stands. The cut has limits of its own. It finds an
+    address that begins `http://`, `https://`, `ws://` or `wss://` with no letter, digit or `_` right before it, so an
+    address of another scheme is not cut. It ends an address at the first white space, quote, `<`, `>`, `)` or `]`:
+    what follows such a character inside a path or a query string stays in the text, where a named value is still
+    masked by shape and the rest of a value that the character cut in two is shown. An address with a host in square
+    brackets (an IPv6 address) ends at that host's `]`: the part before it reads `<url>`, and its port, path and query
+    string stay in the text, masked by shape only. Two addresses with no such character between them (only a comma,
+    say) are read as one, and where the first has no query string the second's userinfo stands in the first's path and
+    is shown. Two error texts do not pass through the cut and the mask where they are made: the one that `halo mcp
+    test` and `t` in `/mcp` print when the test call's `tools/list` fails is printed as it came, and the one Halo
+    keeps of a server that connects and then fails to list its tools is kept as it came (`host.mcp_probe` gives it to
+    a pack so, and the deep dive prints it masked by shape, its addresses not cut). What a stdio server itself writes
+    to its error output is kept in that server's log (`~/.halo/mcp/<server>.log`) as the server wrote it, whatever its
+    shape: `L` in `/mcp` shows it so, and the deep dive shows up to five of the log's last lines, masked. The shapes,
+    the cut and where it stops are tested on stand-ins (error texts the tests write); the two error texts that do not
+    pass through them are read in the code; no real error text with a credential in it is on record."
   - The evidence: The hiding: `halo_harness/tools/halo_secrets.py` `secret_files` lists the five kinds, `mask`
     replaces each of their secret values of 8 characters or more where the output holds it as it stands, and `guarded`
-    does so for Read, Grep, Bash, BashOutput and PowerShell (read in the code; `tests/test_tools_halo_secrets.py`). A
-    file nested too deep: `_values` reads it as text when reading it as JSON ends in `RecursionError`, which on Python
-    3.11.7 came at 994 levels and on Python 3.12.3 at 9,998 (`test_a_deeply_nested_file_leaves_the_hiding_on`, one of
-    whose four checks fails with 3.6.0.46's code). The host pair keys, a host's TLS key and `halo proxy`'s server
-    token are written by `halo_harness/peers/store.py`, `halo_harness/peers/pairing.py`, `halo_harness/peers/tls.py`
-    and `halo_harness/providers/config.py` `ensure_token`, and none of them is on that list (read in the code). The
-    real runs: in one agent's session log of each of the three, `cat` of the live-session list came back with its
-    row's token (since taken out of the record and replaced by a marker); in `rc3646/SD`'s first run, `cat` of the
-    Studio info file came back with the line "(Halo hid 2 secret value(s) of its own files in this output; ...)". That
-    a value printed in another form is shown is read in the code, not run. The mask: `halo_harness/mcp/errtext.py`
-    `scrub_error_text` cuts each address and calls `mask_secrets` (`halo_harness/mcp/doctor_probe.py`);
-    `halo_harness/mcp/manager.py` passes each error it keeps and each line it writes into a server's log through it;
-    `halo_harness/mcp/stdio.py` `open_errlog` hands the log file to a stdio server as its error output, so the
-    server's own lines are written there by the server; `/mcp`'s `L` shows the log's last lines as they are
-    (`halo_harness/tui/dialogs/mcp_status.py`), and the deep dive prints up to five of them through `mask_secrets`
-    (read in the code; `tests/test_mcp_doctor_deep.py` holds the shapes, and that an address with a port that is not a
-    number does not leave a text unmasked: eight of that test's 11 checks fail with 3.6.0.46's code).
+    does so for Read, Grep, Bash, BashOutput and PowerShell (read in the code; `tests/test_tools_halo_secrets.py`).
+    What Halo takes: `_values` takes, of a file it reads as JSON, each string under a name that holds `token`, `salt`,
+    `secret`, `key`, `password`, `auth` or `cred` (`KEYISH`), and of any other file the values of its `NAME=value`
+    lines under such a name, or its whole text where it has no such line. A file with a byte-order mark before it or a
+    comma too many is not read as JSON (`ValueError`), and neither is one nested too deep: reading it as JSON ends in
+    `RecursionError`, which on Python 3.11.7 on Windows came at 994 levels and on Python 3.12.3 on Linux at 9,998
+    (`test_a_deeply_nested_file_leaves_the_hiding_on`, one of whose four checks fails with 3.6.0.46's code).
+    `_live_sessions` names a list it cannot read while its text holds `"token"`
+    (`test_a_live_session_list_that_cannot_be_read_as_one`, 13 of whose 21 checks fail with 3.6.0.46's code). The host
+    pair keys, a host's TLS key and `halo proxy`'s server token are written by `halo_harness/peers/store.py`,
+    `halo_harness/peers/pairing.py`, `halo_harness/peers/tls.py` and `halo_harness/providers/config.py`
+    `ensure_token`, and none of them is on that list (read in the code); `SECURITY.md`'s table names the host pair
+    keys beside the provider keys and the MCP OAuth tokens, which are two of the five kinds. The real runs: in one
+    agent's session log of each of the three, `cat` of the live-session list came back with its row's token (since
+    taken out of the record and replaced by a marker); in `rc3646/SD`'s first run, `cat` of the Studio info file came
+    back with the line "(Halo hid 2 secret value(s) of its own files in this output; ...)". That a value printed in
+    another form is shown is read in the code, not run. The mask: `halo_harness/mcp/errtext.py` `scrub_error_text`
+    cuts each address its pattern finds (one that begins `http://`, `https://`, `ws://` or `wss://` with no letter,
+    digit or `_` right before it, up to the first white space, quote, `<`, `>`, `)` or `]`) and calls `mask_secrets`
+    (`halo_harness/mcp/doctor_probe.py`); `halo_harness/mcp/manager.py` passes each connect or transport error it
+    keeps and each line it writes into a server's log through it, and not the error of a `tools/list` that fails after
+    a clean connect (`tools_fetch_failed_error`: `halo_harness/ext/host.py` `mcp_probe` gives it back as it is, and
+    the deep dive's `tools_list` step prints it through `mask_secrets` alone), nor the error that `test_round_trip`
+    gives back, which `halo mcp test` (`halo_harness/mcp_cli.py`) and `t` in `/mcp` (`halo_harness/controller.py`
+    `test_mcp_server`) print as it is; `halo_harness/mcp/stdio.py` `open_errlog` hands the log file to a stdio server
+    as its error output, so the server's own lines are written there by the server; `/mcp`'s `L` shows the log's last
+    lines as they are (`halo_harness/tui/dialogs/mcp_status.py`), and the deep dive prints up to five of them through
+    `mask_secrets` (read in the code; `tests/test_mcp_doctor_deep.py` holds the shapes, that an address with a port
+    that is not a number from 0 to 65535 does not leave a text unmasked (eight of that test's 11 checks fail with
+    3.6.0.46's code), and where the cut stops (`test_where_the_cut_of_an_address_stops`: its ten checks pass with
+    3.6.0.46's code too, those limits being older than this version)).
   - Corrected 2026-12-30, in 3.6.0.47.
 - **`docs/PLANNER.md:136`**
   - Was: "A You decide answer that fills it has not been seen in a real run."
@@ -323,19 +360,25 @@ first written for it; they stand here as corrected.
   - Was: "The token is never logged or printed by `halo remote sessions`; on Windows it is stored in the registry
     entry (a 0600 file in your own state directory)."
   - Now: "Halo's control socket does not write the token to a log (read in the code), and `halo remote sessions` does
-    not print it. On Windows it is stored in the registry entry (a row of `~/.halo/run/sessions.json`, a 0600 file in
-    your own state directory), and a command that prints that file prints the token: in three real runs on record (on
-    the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46) an agent's `cat` of it put the token into the command's output and so
-    into that agent's session log. Since 3.6.0.47 the token reads `[hidden]` in the output of Read, Grep, Bash,
-    BashOutput and PowerShell where that output holds it as it stands (tested on stand-ins); printed in another form
-    it is shown ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+    not print it. On Windows it is stored in the registry entry (a row of `~/.halo/run/sessions.json` in your own
+    state directory), and a command that prints that file prints the token: in three real runs on record (on the tags
+    of 3.6.0.43, 3.6.0.45 and 3.6.0.46) an agent's `cat` of it put the token into the command's output and so into
+    that agent's session log. Halo asks for mode 0600 when it writes the file. On Windows, the one system where its
+    rows hold the token, that mode does not limit who can read a file: the file has the permissions it inherits from
+    its folder. Since 3.6.0.47 the token reads `[hidden]` in the output of Read, Grep, Bash, BashOutput and PowerShell
+    where that output holds it as it stands (tested on stand-ins); printed in another form it is shown
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
   - The evidence: `halo_harness/remote/control_socket.py` has no line that writes to a log, and `halo remote sessions`
     (`halo_harness/remote/cli.py` `cmd_sessions`) prints a row's id, process, kind, mode, age, folder, endpoint and
     title, not its token (read in the code). On Windows the token stands in the live-session list
     (`halo_harness/remote/registry.py`), and in three real runs on record (`rc3643/SD`, `rc3645/SB_attempt2`,
     `rc3646/SD`) an agent's `cat` of that list brought the token back in the command's output, which Halo wrote into
     that agent's session log (the token is since taken out of the record and replaced by a marker). The sentence's
-    "never logged" stood against that.
+    "never logged" stood against that. The file's mode: `halo_harness/privateio.py` `write_private_atomic` asks for
+    mode 0600 with `os.chmod`, which on Windows sets a file's read-only flag and nothing else (Python's documentation
+    of `os.chmod`). A file written so on Windows by 3.6.0.47's code read back as mode 0666, and each of its three
+    access entries was one inherited from its folder (`icacls`); the sentence's "a 0600 file" said more than that for
+    the one system where the file holds the token.
   - Corrected 2026-12-30, in 3.6.0.47.
 - **`docs/TROUBLESHOOTING.md:244-245`**
   - Was: "printed with its own evidence (never a raw secret value -- env/header values are always masked):"
@@ -344,11 +387,13 @@ first written for it; they stand here as corrected.
     which `api_key` (also `apikey`, `api-key`), `token`, `secret`, `password` or `passwd` stands as a word of its own,
     with at most two more words after it (`access_token`, `client_secret`, `secret_key`), followed by `=` or `:`, with
     or without quotes (plain, or escaped as `\"`). After such a name, `Bearer`, `Basic`, `Digest` or `Token` goes with
-    the credential after it. A value in quotes is masked up to its closing quote, spaces included, or up to the line's
-    end where it does not close on that line (a backslash takes the next character with it); any other value is masked
-    up to the next white space. A secret in another shape (a bare key, for one) is printed as it stands. When a server
-    does not connect, the step's line holds up to five of the last lines of that server's own log, masked the same way
-    and no further:"
+    the credential after it. A value in quotes is masked up to its closing quote, spaces included, with any text that
+    follows that quote directly (no white space, and none of `,;}])`) up to the next white space, or up to the line's
+    end where it does not close on that line. Inside the quotes a backslash takes the next character of the line with
+    it, so a value in escaped quotes (`\"...\"`) is masked past its own closing quote, up to the next plain quote or
+    the line's end. Any other value is masked up to the next white space. A secret in another shape (a bare key, for
+    one) is printed as it stands. When a server does not connect, the step's line holds up to five of the last lines
+    of that server's own log, masked the same way and no further:"
   - The evidence: `halo_harness/mcp/doctor_probe.py` at tag `v3.6.0.46`: a step's line is printed through
     `mask_secrets`, which replaces what one pattern matches and nothing else. Run on that code, `Authorization: Bearer
     <value>` came back as `Authorization: *** <value>`, and `access_token=<value>`, `client_secret: <value>` and

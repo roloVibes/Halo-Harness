@@ -531,10 +531,11 @@ def test_mask_secrets_shapes(ctx: Ctx):
     """3.6.0.47: the shapes `mask_secrets` hides (a step's printed line, and through `scrub_error_text` an MCP error
     text), among them shapes it let through up to 3.6.0.46: the credential after `Authorization: Bearer` or after a
     name and a scheme word (`token: Bearer ...`), a name in which the word has `_` before it or another word after it,
-    and a name or a value in quotes, plain or escaped. A value in quotes goes to its closing quote (a backslash takes
-    the next character with it), any other up to the next white space. No value that 3.6.0.46's pattern hid is shown
-    now: that pattern stands here as data, and a grid of made-up texts is masked by both. A long text a server could
-    write is masked within a time bound (a bound, not a rate)."""
+    and a name or a value in quotes, plain or escaped. A value in quotes goes to the next quote of its kind on its
+    line (a backslash takes the next character of the line with it, so a value in escaped quotes goes past its own
+    closing quote, to the next plain one), any other up to the next white space. No value that 3.6.0.46's pattern hid
+    is shown now: that pattern stands here as data, and a grid of made-up texts is masked by both. A long text a
+    server could write is masked within a time bound (a bound, not a rate)."""
     import itertools
     import re
     import time
@@ -637,6 +638,44 @@ def test_an_address_with_an_odd_port_leaves_the_scrub_on(ctx: Ctx):
     out = scrub_error_text(f"Client error '401 Unauthorized' for url 'https://example.com/sse?token={value}'")
     ctx.check(f"an error text with an ordinary address is cut as before, got {out.replace(value, '<value>')!r}",
               out == "Client error '401 Unauthorized' for url 'https://example.com/sse'")
+
+
+@test
+def test_where_the_cut_of_an_address_stops(ctx: Ctx):
+    """3.6.0.47 (the limits docs/KNOWN-LIMITS.md gives under Security, held here so that the page and the code change
+    together; written down after a second reading of this version's change found the page saying that each address
+    in the text is cut): `scrub_error_text` cuts an address that begins
+    `http://`, `https://`, `ws://` or `wss://` with no letter, digit or `_` right before it, and ends it at the first
+    white space, quote, `<`, `>`, `)` or `]`. An address of another scheme is not cut. What follows such a character
+    inside a path or a query string stays in the text: a named value there is still masked by shape, the rest of a
+    value that the character cut in two is not. An address with a host in square brackets ends at that host's `]`.
+    Two addresses with a comma between them are read as one. None of this is new in 3.6.0.47."""
+    from halo_harness.mcp.errtext import scrub_error_text
+    value = "s3cr3t-Value_0123456789"
+    for what, text, want in (
+            ("an http address is cut to its scheme, host, port and path",
+             f"for url 'https://user:{value}@example.com:8443/sse?sig={value}#frag'", "for url 'https://example.com:8443/sse'"),
+            ("a ws address is cut the same way",
+             f"could not reach wss://example.com/socket?sig={value}", "could not reach wss://example.com/socket"),
+            ("an address of another scheme is not cut",
+             f"ConnectError: redis://default:{value}@example.com:6379/0", f"ConnectError: redis://default:{value}@example.com:6379/0"),
+            ("an address right after a letter, a digit or `_` is not cut",
+             f"x_http://example.com/sse?sig={value}", f"x_http://example.com/sse?sig={value}"),
+            ("what follows a `)` in a query string stays, cut from its name",
+             f"for url http://example.com/sse?token=abc){value}", f"for url http://example.com/sse){value}"),
+            ("a named value after a `)` is still masked by shape",
+             f"for url http://example.com/a?b=(1)&token={value}", "for url http://example.com/a)&token=***"),
+            ("what follows a `]` in a path stays",
+             f"for url http://example.com/a[1]?sig={value}", f"for url http://example.com/a[1]?sig={value}"),
+            ("an address with a host in square brackets ends at that host's `]`",
+             f"for url 'http://[::1]:8080/sse?sig={value}'", f"for url '<url>]:8080/sse?sig={value}'"),
+            ("after such a host a named value is still masked by shape",
+             f"for url http://[::1]:8080/sse?token={value} (refused)", "for url <url>]:8080/sse?token=*** (refused)"),
+            ("two addresses with a comma between them are read as one",
+             f"tried http://example.com/a,https://user:{value}@example.com/b", f"tried http://example.com/a,https://user:{value}@example.com/b")):
+        out = scrub_error_text(text)
+        ctx.check(f"{what}: {text.replace(value, '<value>')!r} gives {want.replace(value, '<value>')!r}, got "
+                  f"{out.replace(value, '<value>')!r}", out == want)
 
 
 if __name__ == "__main__":

@@ -5,9 +5,20 @@ bugreport, or appended to the per-server log.
 A configured url is expanded (`?token=${PAT}` -> the real value) before it
 is connected to, so an exception raised by httpx/the SDK (for example
 `Client error '401 Unauthorized' for url 'https://host/sse?token=...'`)
-carries the real query string. Every URL found in the text is cut down to
-scheme://host:port/path and credential-shaped `key=value` / bearer text is
-masked, the same way the rest of the MCP display already treats a url.
+carries the real query string. Every address `_URL_RE` finds in the text
+is cut down to scheme://host:port/path and credential-shaped `key=value` /
+bearer text is masked, the same way the rest of the MCP display already
+treats a url.
+
+Where the cut stops (docs/KNOWN-LIMITS.md, Security): `_URL_RE` finds an
+address that begins `http://`, `https://`, `ws://` or `wss://` with no
+letter, digit or `_` right before it, and ends it at the first white
+space, quote, `<`, `>`, `)` or `]`. So an address of another scheme is not
+cut; what follows such a character inside a path or a query string stays
+in the text, masked by shape only; of an address with a host in square
+brackets (IPv6) the part before that host's `]` reads `<url>`, and its
+port, path and query string stay in the text; and two addresses with no
+such character between them are read as one.
 """
 
 from __future__ import annotations
@@ -21,7 +32,8 @@ _TRAILING = ".,;:!?"
 
 def scrub_error_text(text: Optional[str]) -> str:
     """URL query strings / userinfo / fragments and credential-shaped
-    values removed; never raises."""
+    values removed, within the limits the module's docstring gives; never
+    raises (an error inside it gives the text back as it came)."""
     if not text:
         return ""
     try:

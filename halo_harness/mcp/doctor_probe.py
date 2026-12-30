@@ -45,15 +45,19 @@ _RELEASED_VALUE_RE = re.compile(
 # 3.6.0.47: of `Authorization: Bearer <credential>` the released pattern takes the scheme word and KEEPS the
 # credential (its first branch takes one word). It reads a name only where one of its words ends the name with no
 # letter, digit or `_` before it (`token=`, `refresh-token =`, `X-Api-Key:`): not `access_token=`, `OPENAI_API_KEY=`
-# or `secret_key=`, and not a name or a value in quotes (`"token": "..."`). The pattern below adds those. After
-# `authorization` one scheme word goes with the credential after it; after a name, one of `bearer`, `basic`, `digest`,
-# `token` does. Before the word anything but one of `A-Z`, `a-z`, `0-9` may stand, and up to two more words joined by
-# `_` or `-` after it. A quote, plain or escaped (`\"`), may stand after the name and before the value. A value in
-# quotes is taken to its closing quote, a backslash taking the next character with it; where text follows that quote
-# with no white space and none of `,;}])` between, it is taken too, up to the next white space. Any other value is
-# taken up to the next white space, as before. Every repeat is bounded or runs over its own characters once (an error
-# text is a server's to write, and can be long): on made-up texts of up to 2,800,000 characters the time doubled with
-# the length. The tests hold a time bound on long texts, not a rate.
+# or `secret_key=`, and not a name in quotes (`"token": "..."`); a value in quotes it takes like any other, up to the
+# next white space (of `token="a b"` it keeps ` b"`). The pattern below adds those. After `authorization` one word of
+# letters, digits, `_` and `-` that starts with a letter (a scheme word such as `Bearer`, or any other word) goes with
+# the word after it; after a name, only `bearer`, `basic`, `digest` or `token` does. Before the name's word anything
+# may stand but one of `A-Z`, `a-z`, `0-9` (and, since `(?i)` reads them as one of those, the four letters U+0130,
+# U+0131, U+017F and U+212A), and up to two more words joined by `_` or `-` may stand after it. A quote, plain or
+# escaped (`\"`), may stand after the name and before the value. A value in quotes is taken to the next quote of its
+# kind on its line, or to the line's end where there is none; a backslash takes the next character of the line with
+# it, so a value in escaped quotes (`\"...\"`) is taken past its own closing quote, to the next plain one or the
+# line's end. Where text follows the closing quote with no white space and none of `,;}])` between, it is taken too,
+# up to the next white space. Any other value is taken up to the next white space, as before. Every repeat is bounded
+# or runs over its own characters once (an error text is a server's to write, and can be long): on made-up texts of
+# up to 2,800,000 characters the time doubled with the length. The tests hold a time bound on long texts, not a rate.
 _QUOTED = r"""(?<=%(q)s)[^%(q)s\\\n]*(?:\\.[^%(q)s\\\n]*)*(?:%(q)s(?![\s,;}\])]|$)\S*)?"""
 _VALUE = "(?:" + _QUOTED % {"q": '"'} + "|" + _QUOTED % {"q": "'"} + r"|%s\S+)"
 _QUOTE = r"""(?:\\*["'])?"""
@@ -96,10 +100,10 @@ def mask_url(url: Optional[str]) -> str:
     """scheme://host:port/path only -- drops userinfo, query string and
     fragment outright (never shown, not even masked) since those are the
     most likely place a token rides along on a remote MCP server's url.
-    An address that cannot be read as one gives `?`. 3.6.0.47: a port that is not a number from 0 to 65535 is such
-    an address (reading the parsed address's port raises `ValueError`); up to 3.6.0.46 that error left this function,
-    and `scrub_error_text`, which calls it for every address in an error text, then gave its whole text back
-    unmasked."""
+    An address that cannot be read as one gives `?`. 3.6.0.47: a port that is given and is not a number from 0 to
+    65535 makes such an address (reading the parsed address's port raises `ValueError`; an empty port,
+    `http://host:/a`, reads as none); up to 3.6.0.46 that error left this function, and `scrub_error_text`, which
+    calls it for every address its pattern finds in an error text, then gave its whole text back unmasked."""
     if not url:
         return "?"
     try:
