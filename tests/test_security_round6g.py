@@ -224,7 +224,10 @@ def test_f7_mcp_cli_health_commands_pass_folder_trust(ctx: Ctx):
         ctx.check(f"{key}: the repo's entry waits in every one, got {[s['pending'] for s in seen]}",
                   all(s["pending"].get("github") is True for s in seen))
     seen.clear()
-    cj = {"projects": {str(cwd).replace("\\", "/"): {"hasTrustDialogAccepted": True}}}
+    # The record names the folder as the command reads it: `--cwd` is resolved, and a stored record is compared by
+    # its own spelling, never followed through a link. Where the temp folder is reached through a link the two
+    # spellings differ (one CI machine of 2026-12-29: the record named the link, so the entry waited).
+    cj = {"projects": {str(cwd.resolve()).replace("\\", "/"): {"hasTrustDialogAccepted": True}}}
     with _home({"enabledMcpjsonServers": ["github"]}, cj), _patched(mcp_setup, "_manager_for", fake), \
             _patched(connectors_bridge, "prime_auth_cache_if_stale", lambda *a, **k: None), \
             _patched(connectors_bridge, "ensure_discovered_synchronously_if_cold", lambda *a, **k: None), \
