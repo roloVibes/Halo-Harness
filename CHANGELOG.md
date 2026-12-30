@@ -22,7 +22,8 @@ fixed with a test.
 
 A second review then tried to get past the joined fixes: for six areas by running attempts against the code, for three
 (which git commands count as ones that only read, the git Halo runs by itself, and the approval of a project's MCP
-servers) by reading the code only. It got past several of the fixes and found like faults beside them. What of that is
+servers) by reading the code and calling its deciding functions directly. It got past several of the fixes and found
+like faults beside them. What of that is
 fixed is in the lines below, each with a test written before the fix; what is left is on the limits page. The fixes
 made after the second review were not reviewed again. Reading their results, and comparing Halo's decisions for
 made-up Bash lines with 3.6.0.45's, led to more fixes of the same kind, each with a test written before it and none
@@ -46,7 +47,7 @@ commands only read, and a project's MCP server that your settings approve by nam
 does not ship, until you grant `setup-check`.
 
 The fixes are shown with tests (stand-ins). Nothing here is yet run on this release's tag. The pages are corrected or
-added to in 123 places, ten places of released notes have a dated correction line under them, and one entry of the
+added to in 131 places, ten places of released notes have a dated correction line under them, and one entry of the
 corrections list has one; each has an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
 
 Going back: `halo update --to v3.6.0.45` goes back from this version. It brings the faults above back. This version
@@ -161,7 +162,7 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 
 - A Setup check of a pack Halo does not ship ran its program as soon as the pack was enabled, with no grant. Since
   3.6.0.46 it runs only once you grant `setup-check` (`halo pack enable <id> --grant setup-check`); the packs Halo
-  ships run their checks as before.
+  ships run their checks as before. `halo pack test` still runs it without the grant (Known limits, below).
 - A repo's `.halo/packs/<id>` was used in place of a pack of yours with the same id, even when yours was enabled. Now
   your enabled pack stays the one used, and `halo pack doctor` says the repo's copy is not used.
 - A folder you have not trusted could switch a plugin on through `enabledPlugins` in its `.claude/settings.json` or
@@ -337,7 +338,9 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 #### Commands and skills
 
 - A project's or a plugin's prompt command with `allowed-tools`, in a folder you have not trusted: in 3.6.0.45 its
-  Bash rules were granted and its pre-run commands ran; now a read-only one still runs, any other stops it with
+  Bash rules were granted and its pre-run commands ran; now each pre-run command is decided like any Bash call: one
+  your rules and mode allow without asking still runs (a read-only one in every mode, one that writes in the folder
+  in acceptEdits, auto and bypassPermissions), any other stops the command with
   `pre-execution command not permitted`, and a last line says its allowed-tools are not granted. Trust the folder if
   you mean to use it (docs/CONFIG.md, under Trust), or use your own copy in `~/.claude/commands`.
 - The model's `Skill` call to a skill from a folder you have not trusted whose pre-run commands are read-only (e.g.
@@ -393,7 +396,9 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   ${GITHUB_PERSONAL_ACCESS_TOKEN}` with the token in `~/.config/halo/env`): before, the token was filled in; now the
   `${...}` text stays as written, the server does not get the token, and `halo mcp list` prints a note that it is
   unset. Export the token in your shell under a name that is neither a provider key nor in that file.
-- `halo mcp list` and `halo mcp get`: secret values in a stdio server's args now show as `<redacted>`, and so does
+- `halo mcp list` and `halo mcp get`: in a stdio server's args, the value after a flag whose name ends in a secret
+  word, an `-e`/`--env` pair's value, the value of a secret-named environment variable and the key shapes Halo knows
+  now show as `<redacted>` (a value after `-t` or after another flag still prints: Known limits, below), and so does
   every value in the query or fragment of a url in an arg, an ordinary one too (`?transport=<redacted>`); the
   parameter names stay, and every other arg prints as before.
 - A project's `.mcp.json` server whose name is in your settings' `enabledMcpjsonServers`, or any with
@@ -424,7 +429,7 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 
 ### Docs
 
-- **The pages are corrected or added to in 123 places**, each with its entry in
+- **The pages are corrected or added to in 131 places**, each with its entry in
   [docs/CORRECTIONS.md](docs/CORRECTIONS.md)'s 3.6.0.46 section. Most say what this version changes, or add a limit.
   The others are places where the security review, or a look for like places made after it, found a page not saying
   what the code does: that `halo update` reads or checks a release's checksums, where it checks only that the release
@@ -441,7 +446,7 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   thing this version closes, with the test modules that hold it where the line names any. Its line on supported
   versions now says that versions before 3.6.0.46 have known security problems, its list of what listens on the
   network names the pool's controller, and its list of what Halo does not protect against has three more lines.
-- **[docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md) has a new heading, Security, with 44 limits** (Known limits, below).
+- **[docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md) has a new heading, Security, with 47 limits** (Known limits, below).
 - **Ten places of released notes have a dated correction line under them** (3.6.0.39 four, 3.6.0.0 two, 3.0.2.0 three,
   2.0.6 one). Seven said that `halo update` reads or checks a release's checksums, or that releases are signed; one
   each said that a second `halo studio` reuses the running Studio, that SECURITY.md says what listens on the network,
@@ -452,7 +457,7 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 ### Known limits
 
 - **What the two reviews found and this version does not close is on [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md),
-  under a new heading, Security: 44 limits.** Ten are the first review's low findings that are not fixed; none of the
+  under a new heading, Security: 47 limits.** Ten are the first review's low findings that are not fixed; none of the
   ten is new in this version. The others are what the fixes leave open and what they cost in ordinary use. The lines
   below name each in a few words, by area; the page has the whole text and, where there is one, what to do about it.
 
@@ -478,8 +483,9 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   one that only reads; `date`, `sort` and `git branch --show-current` are not read so.
 - A group inside a substitution (`echo $( { touch x; } )`), and a here-document inside `$( )` with a body line that
   starts with its end word and goes on with a `)`, are asked under allow rules that name their commands.
-- Under an Edit path deny rule a shell write to a target Halo cannot place (`echo x > $LOG`) is refused in every mode;
-  a `$` inside single quotes is read the same way.
+- Under an Edit path deny rule a Bash write to a target Halo cannot place (`echo x > $LOG`) is refused in every mode;
+  a `$` inside single quotes is read the same way. A PowerShell write to a place held in a variable is decided as with
+  no rule, as before.
 - An Edit rule for the files below a folder does not hold when the folder itself is removed or moved (`rm -rf build`
   under `Edit(build/**)`).
 - An Edit ask rule does not ask about a shell write (`echo x > .env`); an Edit deny rule refuses it.

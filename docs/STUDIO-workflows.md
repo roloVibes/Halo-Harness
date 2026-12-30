@@ -295,9 +295,9 @@ path a Read or Edit rule denies (a path Halo can read in the command's own text)
 refuses or an enabled pack's policy refuses or asks about, a command sent to the background (its shell would outlive
 the run), plan mode, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later
 run or main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write
-calls, so where nobody can answer those are refused.
-Since 3.6.0.46, while you have an ask rule for changes to a path, it also lets no Bash command run that writes to a
-target Halo cannot place (`echo checked >> $F`); 3.6.0.45 let it run ([more](ARCHITECTURE-shell.md#command-consent)).
+calls, so where nobody can answer those are refused. Since 3.6.0.46, while you have an ask rule for changes to a path,
+it also lets no Bash command run that writes to a target Halo cannot place (`echo checked >> $F`); 3.6.0.45 let it run
+([more](ARCHITECTURE-shell.md#command-consent)). That refusal is tested on stand-ins only: no real run has shown it.
 
 **Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
 refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Nor does a
@@ -328,9 +328,9 @@ from a terminal with consent for both agents, on Windows, on one cloud model, in
 the ten its three step lines counted, and five commands that only read carried none.
 
 **A command can change files.** Consent for an agent's commands is consent for what those commands do: an agent that
-may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule holds for a command only
-where Halo can read the path in it (a redirect, `cp`, `mv`, `tee` and the like), not inside a program the command
-starts (`python -c "..."`). A command can reach outside the folder it runs in: the folder is not a boundary. Name an
+may not edit can still write a file with a command (`echo ... > file`, `sed -i`). A path rule sees only the command's
+own text (a redirect, `cp`, `mv`, `tee` and the like), not what a program the command starts does
+(`python -c "..."`). A command can reach outside the folder it runs in: the folder is not a boundary. Name an
 agent only when you would let it run any command your rules do not name. Consent is a permission, not a sandbox: what
 Halo decides for a command and what it does not is in [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 

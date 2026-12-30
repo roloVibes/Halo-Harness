@@ -104,7 +104,9 @@ for this release:
   background shell of its session where nobody could be asked, in `rc3644/D` (from a terminal: the tester's, naming
   its own command that a time limit had moved to the background; it ran and was not listed as refused). No command of
   `rc3644/D`, run with deny rules on `python`, `python3` and `py`, named the program by its path, so a rule's match on a
-  program named by its path is seen only before the tag;
+  program named by its path was not seen on 3.6.0.44's tag: it was seen before that tag (`pre3644/D`) and in two real
+  runs of 3.6.0.46's code before its tag (`pre3646/D`, `pre3646c/D`: in each, a command that named `python` by its
+  full path was refused by the rule on `python`);
 - of 3.6.0.45's changes: both on this release's tag. Before the tag, the Windows install line the pages give since
   3.6.0.45 was typed once, in a scratch home on the PC the releases are checked on, and installed 3.6.0.44 ("Installing
   and systems", below); and the mark on each command that ran under a run's consent (`allowed_by: consent` on the
@@ -188,8 +190,8 @@ you trust "a success", run the tests yourself.
   that lists the refused changes and is not a success, though the work may be done. For a workflow that edits files,
   run it in a home whose mode lets changes run.
 - **A consented command can do what a command can do.** It can change files (an agent that may not edit can still
-  write a file with a command), and it can reach outside the folder it runs in. A path rule holds for a command only
-  where Halo can read the path in it: not inside `python -c "..."`. Allow commands only for a run you would let run
+  write a file with a command), and it can reach outside the folder it runs in. A path rule sees only a command's own
+  text: not what happens inside `python -c "..."`. Allow commands only for a run you would let run
   them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 - **The mark on a command that ran under consent is kept in its agent's session log only** (3.6.0.45). The result line
   of such a command there carries `allowed_by: consent`. The receipt keeps its count per step, and nothing else in Halo
@@ -249,13 +251,13 @@ you trust "a success", run the tests yourself.
   And all five again on 3.6.0.43's tag (on Windows, on one cloud model), each refused call listed. In two of those runs
   a command that ran then did what the refused calls were for: under the deny rule on `python` the same tests ran by
   the program's full path (the limit above), and under the ask rule a `python -c` command wrote the line that the two
-  refused shell writes aimed at (a path rule holds for a command only where Halo can read the path in it). All five
+  refused shell writes aimed at (a path rule sees only a command's own text). All five
   were seen again on 3.6.0.44's tag (`rc3644` C, D, E, K and N, from a terminal: on Windows, on one cloud model), each
   refused call listed as blocking; there, in D the tests ran as `pytest` after the refused `python` commands, and in E
   the coder made its refused change with a `python` command that its consent let run, as the coder of `rc3644/SE` did
   after its one refused Edit (a run with consent for both agents, started through the route Studio's Run it calls). A
-  call that an ask rule names, a path a Read or Edit rule denies (for a command, only where Halo can read the path in
-  it), a hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the agent does not
+  call that an ask rule names, a path a Read or Edit rule denies (for a command, as far as Halo reads its own text),
+  a hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the agent does not
   have, an agent's Write, a helper and main are tested on stand-ins. Of these, a command sent to the background was
   also refused under consent in a real run of 3.6.0.42's code before its tag, with an agent's `needs` not yet passed on
   (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran). An agent's Write was
@@ -976,6 +978,9 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   folder's path is written, whatever that path holds.** Since 3.6.0.46 any other command hook reads a path with a
   character but letters, digits, spaces and `_ . / : @ % + = , ~ -` from the `CLAUDE_PLUGIN_ROOT` variable instead.
   Keep a plugin with PowerShell hooks, and a `--plugin-dir`, under a path of those characters.
+- **`halo pack doctor` does not name `bash` for a pack whose skills or commands have `Bash` entries in their
+  `allowed-tools:`.** Since 3.6.0.46 those entries wait for the pack's `bash` grant ([PACKS.md](PACKS.md), "Grants").
+  A pack's author lists `bash` in `permissions:` by hand, since Halo refuses a grant the pack does not request.
 - **`halo mcp list` and `halo mcp get` still print a secret in some args.** A value after `-t`, or after another flag
   whose name does not end in a word such as `token`, `key`, `secret`, `password`, `pass`, `cookie`, `auth` or `pat`,
   prints as written unless it has a key shape Halo's redaction knows or holds the value (8 characters or more) of a
@@ -989,15 +994,21 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   pack Halo does not ship it prints and asks about `studio-script`, `studio-routes`, `doctor`, `services`, `hooks`,
   `setup-check` and `cli:<verb>`; its `mcp:<server>` grants come with no question of their own, and a granted MCP
   server that Halo starts as a program runs with your rights. Name each grant (`--grant NAME`) to choose.
+- **Studio's Setup still shows a waiting check of a pack Halo does not ship, and its row under From packs.** That the
+  check needs `setup-check` is said only after you press Run: one line names the command that grants it, and nothing
+  runs ([STUDIO-setup.md](STUDIO-setup.md)).
 - **`halo pack test <id>` runs a pack's Setup checks without the `setup-check` grant.** It is a command for a pack's
   author; Studio's Setup and Check pages still wait for the grant (3.6.0.46). Run it only on a pack whose programs
   you would run yourself.
+- **After `halo pack update`, the "also requests" line does not name the `setup-check` that a new check block asks
+  for.** `halo pack doctor` names it.
 - **Glob still lists the names of files that a link leads to outside the working folders.** A Glob over a project
   lists a file link that leads out of it and, on Windows, the files under a junction that leads out: their paths,
   not their contents (seen in runs on Windows and Linux). Grep's built-in search skips them since 3.6.0.46; it does
   not enter a folder link that is not a junction, wherever it leads, as before. With `rg` on PATH Grep leaves the
-  walk to ripgrep, which Halo starts without `--follow`: in a run on Linux ripgrep skipped every file link and folder
-  link it met, inside ones too, and how ripgrep on Windows treats a junction was not run. A Read deny rule for the
+  walk to ripgrep, which Halo starts with `--no-follow`: in a run on Linux ripgrep skipped every file link and folder
+  link it met, inside ones too, and in one on Windows (ripgrep 15.0.0) every file link and junction it met, inside
+  ones too. A Read deny rule for the
   folder the link leads to (`Read(//<folder>/**)`) keeps those files out of Glob's answer.
 - **On a Python without tarfile's `filter=` (3.10.0 to 3.10.11, 3.11.0 to 3.11.3) Halo's own check unpacks a
   llama.cpp archive.** Since 3.6.0.46 it checks each member before it is written into `~/.halo/runtimes/<tag>/`: a
@@ -1020,13 +1031,16 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   follows it, so Halo reads the line as one that never closes. For the first, the ask card saves a rule named after
   the brace beside the two others (`Bash(echo:*), Bash({:*), Bash(touch:*)`): under the three that line is allowed,
   and the same line with another command in the group is asked.
-- **Under an Edit path deny rule, a shell write to a target Halo cannot place is refused (since 3.6.0.46).** With any
+- **Under an Edit path deny rule, a Bash write to a target Halo cannot place is refused (since 3.6.0.46).** With any
   such rule, `Edit(.env)` for one, `echo x > $LOG`, `echo x >> logs/$(date +%F).log`, ``cat x.txt > `mktemp` `` and a
   loop's `cp "$f" "$f.bak"` are refused in every mode, `auto` and `bypassPermissions` too: the target may be any
   path. Write the path out (`echo x > logs/today.log`) to have it read. A `$` inside single quotes is read the same
   way, though bash takes it as text: `echo x > '$HOME'/notes.txt` is refused too. Under an Edit path ask rule, a
-  workflow run's command consent lets no such command run
-  ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
+  workflow run's command consent lets no such Bash command run
+  ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)): that is tested on stand-ins
+  only, in the engine's own check of a command's writes, and no real run has made such a command. In PowerShell a
+  write to a place held in a variable (`Set-Content $f x`) is decided as with no rule, as in 3.6.0.45, and under an
+  Edit path ask rule consent lets it run.
 - **An Edit rule for the files below a folder does not hold when the folder itself is removed or moved.** Under
   `Edit(build/**)` as a deny rule, `rm build/key.txt` is refused, and `rm -rf build` and `mv build old` are decided as
   with no rule: asked in `default`, allowed in `acceptEdits` and `auto`. The same for `Remove-Item -Recurse build` and
@@ -1036,9 +1050,11 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   are asked about in every mode but `dontAsk` (refused) and `bypassPermissions` (allowed). `echo x > .env` in Bash and
   `Set-Content .env x` in PowerShell are decided as with no rule: allowed in `auto`, and `echo x > .env` in `default`
   by an allow rule `Bash(echo:*)`. An Edit deny rule does refuse them, and a Read ask rule does ask about a shell
-  reader (`cat .env`). As in 3.6.0.45. A workflow run's command consent does hold the rule: it lets no command run
-  that writes where the rule points
-  ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
+  reader (`cat .env`). As in 3.6.0.45. A workflow run's command consent does hold the rule where Halo can read the
+  place in the command's own text, and since 3.6.0.46 for a Bash write to a target it cannot place: it lets no such
+  command run ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)). A PowerShell
+  write to a place held in a variable, and a write made by a program the command starts (`python -c "..."`), run
+  under consent.
 - **Under PowerShell allow rules, a line of two or more commands needs a rule for each of them, and some statements no
   cmdlet rule covers (since 3.6.0.46).** Under `PowerShell(Get-ChildItem:*)` alone,
   `Get-ChildItem -Recurse | Select-String "TODO"` and `Get-ChildItem (Join-Path $PWD 'src')` are asked in `default`

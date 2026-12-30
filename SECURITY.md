@@ -188,7 +188,8 @@ it; one medium fault is a code scanning alert, read in the code. 3.6.0.46 fixes 
 ones; the other ten low ones are written down on [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security). A second
 review then tried to get past the joined fixes: for six areas by running attempts against the code, for three (which
 git commands count as ones that only read, the git Halo runs by itself, and the approval of a project's MCP servers)
-by reading the code only. It found ways around several of the fixes and like faults beside them. What of that is fixed
+by reading the code and calling its deciding functions directly. It found ways around several of the fixes and like
+faults beside them. What of that is fixed
 is in the lines below; what is left is on the limits page. The fixes made after that second review were not reviewed
 again: each came with a test written before it. Reading their results, and comparing Halo's decisions for made-up Bash
 lines with 3.6.0.45's, led to more fixes of the same kind, each with a test written before it and none reviewed again:
@@ -309,7 +310,8 @@ modules that hold it, where it names any.
 **Packs, plugins, settings and MCP servers.**
 
 - A Setup check of a pack Halo does not ship runs its program only once you grant `setup-check` (naming it, or the
-  explicit yes of `--grant-all`); before, enabling the pack was enough.
+  explicit yes of `--grant-all`); before, enabling the pack was enough. `halo pack test`, a command for a pack's
+  author, still runs it without the grant ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security)).
 - A repo's `.halo/packs/<id>` is not used in place of a pack of yours that you enabled; doctor names the repo's copy
   as not used.
 - In a folder you have not trusted, the repo's `enabledPlugins` may only switch a plugin off (its `true` entries and
@@ -317,8 +319,11 @@ modules that hold it, where it names any.
   does (`tests/test_security_round7_settings.py`).
 - A Claude Code plugin's or a pack's MCP server reached by a url expands `${VAR}` without the provider keys Halo knows
   and without the variables named in Halo's key file.
-- `halo mcp list` and `halo mcp get` show secret values in a stdio server's args, camelCase and `/flag` spellings and
-  a url's query and fragment values included, as `<redacted>` (`tests/test_security_round7_settings.py`).
+- `halo mcp list` and `halo mcp get` show as `<redacted>`, in a stdio server's args, the value after a flag whose
+  name ends in a secret word (camelCase and `/flag` spellings included), the value of an `-e`/`--env NAME=value`
+  pair, each value in a url's query or fragment, the value of a secret-named environment variable and the key shapes
+  Halo knows (`tests/test_security_round7_settings.py`). Any other arg prints as written, a value after `-t` for one
+  ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security)).
 - A settings file's `enabledMcpjsonServers` and `enableAllProjectMcpServers` approve a project's `.mcp.json` server
   only in a folder you have trusted or in a git worktree of a trusted repository; `halo mcp list`, `get`, `test` and
   `fix`, `halo doctor --mcp deep` and `D` and `A` in `/mcp` read the folder's trust and start no server that waits for
