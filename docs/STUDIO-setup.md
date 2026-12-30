@@ -186,7 +186,8 @@ its lines as they arrive, the foot says how many failed, and the result is kept 
 (`~/.halo/studio/last-check.json`). **Stop after this check** ends the list before the next one.
 
 **Linux fixes** is a step only when this box lacks one of the two fixes the terminal wizard's Linux step
-applies: a static `rg` (ripgrep's own release) in `~/.local/bin`, and `~/.local/bin` on PATH for a
+applies: a static `rg` (ripgrep's own release; since 3.6.0.46 kept only when the download matches the sha256
+GitHub lists for it) in `~/.local/bin`, and `~/.local/bin` on PATH for a
 non-interactive shell (one line in `~/.zshenv` or `~/.profile`, added once). **Apply** runs them and the
 lines say what was written. Otherwise (always on Windows) the block is one line: nothing to fix on this box.
 
@@ -226,6 +227,9 @@ prints the URL with `halo studio`'s port-forward line and runs the terminal scre
 behind the core step its `after` names (the pack's name on it), else after the core steps under the pack's name; the Summary lists them
 with their state. A **form** saves the pack's own settings, a **check** says what it does, costs, takes and writes and runs as one Check
 job (on the Check page too, under **From packs**, unticked), a **note** has **Mark as read**, any block **Skip**. Routes: `GET setup/packs`, `GET|POST setup/packs/<id>/<block>` and the state's `packs` (`studio/setup_packs_api.py`); `?block=pack:<id>:<block>` opens one.
+3.6.0.46: a check of a pack Halo does not ship runs only once you grant it `setup-check`
+(`halo pack enable <id> --grant setup-check`). Until then its block, and its row under **From packs**, still show;
+**Run this check**, or a Check run with that row ticked, answers with one line naming that command and runs nothing.
 
 ## What each block writes
 

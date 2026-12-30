@@ -18,8 +18,15 @@ redirect, the operands of a reader or a writer such as `cat`, `cp`, `mv`, `tee`,
 which it holds against your Read and Edit path rules (`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`).
 Halo has no read-only list for PowerShell: a PowerShell command that only reads is decided as every other PowerShell
 call. After your deny and ask rules (as for every call, below), `auto` and `bypassPermissions` allow it, `plan` refuses
-it (an allow rule of yours does not change that), an allow rule of yours allows it, and else it is "Everything else" in
-the table below: asked in `default` and `acceptEdits`, refused in `dontAsk`.
+it (an allow rule of yours does not change that), an allow rule of yours allows it (since 3.6.0.46 a line of more
+than one command only when each of its commands is allowed by an allow rule of yours or is an expression that runs
+no command: [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#what-an-allow-rule-covers)), and else it is "Everything
+else" in the table below: asked in `default` and `acceptEdits`, refused in `dontAsk`.
+
+**How Halo reads a shell line (3.6.0.46).** [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md) says what Halo reads in
+a Bash or PowerShell line for your rules, its commands and its paths, what an allow rule covers there, and which git
+and gh commands count as ones that only read. Since 3.6.0.46, in `acceptEdits` an Edit, Write or NotebookEdit under a
+`.git` folder, and a `cp`, `mv`, `rm`, `touch`, `mkdir` or `rmdir` into one, is asked.
 
 **What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
 your own rights: it can read and write wherever the operating system lets your user, start other programs and reach the
@@ -99,6 +106,14 @@ row by mode. Plan mode additionally always allows
 Write/Edit on exactly the one active plan file, regardless of the table
 above.
 
+**Grep and links (3.6.0.46).** Grep is rated by the folder it searches. Its built-in search (used when `rg` is not on
+PATH) reads a file it finds there only when the file's real place, links and Windows junctions followed, is that
+folder or a working folder: a file link or a junction that leads elsewhere is skipped, with no card and no denial, and
+one that stays inside is searched. Before 3.6.0.46 it read what such a link or junction led to, wherever that was. To
+search a file outside, give its path, or the link's, as Grep's `path`: that is a read outside the working folders.
+With `rg` on PATH ripgrep does the walk; that, and what Glob still lists, is in
+[KNOWN-LIMITS.md](KNOWN-LIMITS.md#security).
+
 **Plan mode refuses writes in plain words** (3.2.2.0 R4). Its write check
 runs after your deny and ask rules and before `allow` rules (an allow rule
 for `Bash(npm:*)` does not let `npm install` run in plan mode): Edit/Write
@@ -130,7 +145,9 @@ the whole tool), `Tool(content)` (exact/prefix/glob string, or a `path`
 value for a path-taking tool, or `domain:` for WebFetch), `Bash(cmd:*)`-
 style glob content with real shell-segment-aware matching (a read-only
 allowlist recognizes common git/gh read subcommands so `git status`/`git
-log`/etc. never need an explicit rule), `mcp__server`/`mcp__server__tool`/
+log`/etc. need no explicit rule, except, since 3.6.0.46, in the cases
+[ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read) names),
+`mcp__server`/`mcp__server__tool`/
 `mcp__server__*`, `Agent(subagent_type)`, `Skill(name)`, and a
 deny/ask-only `Tool(param:value)` form. Rules are assembled once per
 session (`build_rules_from_settings`) from the merged settings chain (see

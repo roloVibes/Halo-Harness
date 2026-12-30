@@ -890,6 +890,139 @@ def test_the_corrections_of_3_6_0_45_have_their_entries(ctx: Ctx):
               f"got {len(again)}", len(again) == 4)
 
 
+# 3.6.0.46 (a security review of v3.6.0.45): every place of its section of the corrections list, as (file, lines at
+# the tag).
+_S_PLACES = (
+    ("SECURITY.md", ("7-10", "15-17", "25", "26-27", "30", "44-45", "46", "70-71", "84-85", "112", "126")),
+    ("docs/ARCHITECTURE-permissions.md", ("21-22", "22", "99-100", "131-133")),
+    ("docs/ARCHITECTURE.md", ("53",)),
+    ("docs/COMMANDS-health.md", ("291-293",)),
+    ("docs/COMMANDS-local-servers.md", ("54-55",)),
+    ("docs/COMMANDS-main-io.md", ("164-166", "172")),
+    ("docs/COMMANDS-main-misc.md", ("259",)),
+    ("docs/COMMANDS-mcp.md", ("68-69", "107-108", "158-159")),
+    ("docs/COMMANDS-studio.md", ("17-18",)),
+    ("docs/CONFIG.md", ("62-63", "191-192", "196-197", "199-200", "204-205")),
+    ("docs/EXTENSION_API.md", ("154", "285-286", "1074")),
+    ("docs/GUEST.md", ("305-306",)),
+    ("docs/HANDBOOK.md", ("435-437",)),
+    ("docs/INSTALL.md", ("109-110", "213-214")),
+    ("docs/KNOWN-LIMITS.md", ("209-210", "755-756", "824-825")),
+    ("docs/MODELS-engines.md", ("64-65",)),
+    ("docs/ORCHESTRA.md", ("1056",)),
+    ("docs/PACKS.md", ("339-340", "725", "728-729", "734")),
+    ("docs/POOL.md", ("196-197",)),
+    ("docs/README.md", ("179",)),
+    ("docs/REVIEW.md", ("37",)),
+    ("docs/SLASH-COMMANDS-tui.md", ("296-299", "306-309")),
+    ("docs/STUDIO-builder.md", ("34",)),
+    ("docs/STUDIO-local-pool.md", ("86",)),
+    ("docs/STUDIO-local-routes.md", ("18-19",)),
+    ("docs/STUDIO-local-voice.md", ("70",)),
+    ("docs/STUDIO-security.md", ("27-28", "53", "84-85")),
+    ("docs/STUDIO-session.md", ("160",)),
+    ("docs/STUDIO-setup.md", ("189", "228")),
+    ("docs/STUDIO-workflows.md", ("51", "264", "292")),
+    ("docs/STUDIO.md", ("25",)),
+    ("docs/TROUBLESHOOTING.md", ("62-63", "218-221", "253-254")),
+    ("docs/harness/INSTALL.md", ("270-271",)),
+    ("docs/harness/SECURITY-REVIEW-2.0.10.md", ("176-177", "179", "401")),
+    ("CHANGELOG.md", ("779-781", "900-910", "965-967", "1091-1098", "5847-5848", "6480-6484", "11629", "11685",
+     "11773-11776", "13452-13462")),
+    ("docs/CORRECTIONS.md", ("4753-4757",)),
+)
+# (file, words that stood in v3.6.0.45 ("\x00": none, the words are added), words now)
+_S_CORRECTED = (
+    ("docs/harness/SECURITY-REVIEW-2.0.10.md", "(`halo update` already checks release checksums)",
+     "it compares the file with nothing for an install from git"),
+    ("docs/INSTALL.md", "(its checksums are read first,", "without comparing that file with what it installs"),
+    ("docs/COMMANDS-health.md", "fails open with a warning",
+     "nothing is installed). The file itself is compared with nothing for an install from git"),
+    ("docs/KNOWN-LIMITS.md", "gets the checksums read and",
+     "gets the check that its release has a `checksums.txt` file"),
+    ("SECURITY.md", "Three things listen on the network", "Four things listen on the network"),
+    ("SECURITY.md", "Versions before 3.4.1.2 have known security problems",
+     "Versions before 3.6.0.46 have known security problems"),
+    ("SECURITY.md", "\x00", "## 3.6.0.46: the security pass"),
+    ("SECURITY.md", "\x00",
+     "A review of v3.6.0.45 (2026-12-28), with GitHub's code scanning switched on that day, found 7 high and 8 "
+     "medium faults and 21 low ones."),
+    ("docs/KNOWN-LIMITS.md", "\x00",
+     "What two security reviews found and 3.6.0.46 does not close, and what its fixes changed that you can run "
+     "into."),
+    ("docs/STUDIO-security.md", "tested on stand-ins). A request without it",
+     "**The page itself is served without the token.**"),
+    ("docs/STUDIO.md", "reuses that instance (prints its URL", "reuses what answers on that port (prints its URL"),
+    ("docs/ARCHITECTURE-permissions.md", "never need an explicit rule",
+     "need no explicit rule, except, since 3.6.0.46, in the cases"),
+    ("docs/ARCHITECTURE-permissions.md", "\x00", "**How Halo reads a shell line (3.6.0.46).**"),
+    ("docs/MODELS-engines.md", "Halo's provider keys left out, its own key added.",
+     "and the speech servers, get no key"),
+    ("docs/ORCHESTRA.md", "token guard as every Studio route.", "token guard as the rest of `/api/`."),
+    ("docs/CONFIG.md", "\x00",
+     "Since 3.6.0.46 the two settings keys approve nothing in a folder you have not trusted"),
+    ("docs/SLASH-COMMANDS-tui.md", "escaped inside the command's own", "is not put into a span"),
+    ("docs/GUEST.md", "\x00", "Since 3.6.0.46 Grep's built-in search skips a file whose real place"),
+    ("docs/TROUBLESHOOTING.md", "A `-p` run auto-approves a `.mcp.json` server",
+     "A `-p` run in a trusted folder auto-approves a `.mcp.json` server"),
+)
+
+
+@test
+def test_the_security_pass_of_3_6_0_46_has_its_notes_and_its_entries(ctx: Ctx):
+    """3.6.0.46: a security review of v3.6.0.45 (2026-12-28) found faults in the code and sentences of the pages
+    that said more than the code does, and a second review found ways round the first fixes. The notes say what was
+    fixed and what changed for ordinary use; SECURITY.md lists what the release closes and the limits page, under
+    Security, what stays open; a new part page says how Halo reads a shell line. Each place has its entry in
+    docs/CORRECTIONS.md's 3.6.0.46 section (newest first); dated correction lines stand under released notes whose
+    words said more than their version's code did, and one entry of the list has a dated line under it. Red on
+    v3.6.0.45: no 3.6.0.46 section, and the old words stood."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.46]"), log.find("## [3.6.0.45]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.46 section (unreleased, or dated by its release) above 3.6.0.45", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Fixed", "### Changed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    ctx.check("it says how to go back, and what this version leaves that 3.6.0.45 does not use",
+              "Going back: `halo update --to v3.6.0.45` goes back from this version." in norm(sec)
+              and "`setup-check`" in sec and "`~/.halo/run/git-empty`" in sec)
+    ctx.check("it says what the review found", "7 high and 8 medium" in norm(sec))
+    added = [x for x in log[older:].splitlines() if "Correction (2026-12-29, in 3.6.0.46):" in x]
+    ctx.check(f"10 correction line(s) of 3.6.0.46 stand under released notes, got {len(added)}",
+              len(added) == 10)
+    for line in added:
+        ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
+                  line.startswith("  Correction (") and len(line) <= 118)
+    for rel, was, now in _S_CORRECTED:
+        page = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was[:40]!r} stands no more, and it says {now[:50]!r}", was not in page and now in page)
+    shell = (REPO / "docs" / "ARCHITECTURE-shell.md").read_text(encoding="utf-8")
+    for head in ("## The commands of a Bash line", "## Paths in a Bash command",
+                 "## A PowerShell command's name", "## The git and gh commands that only read"):
+        ctx.check(f"docs/ARCHITECTURE-shell.md has {head!r}", f"\n{head}\n" in shell)
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.46 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = corr.find("## Corrected in 3.6.0.45 (2026-12-26)")
+    new = corr[head.start():below] if head and 0 <= head.start() < below else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.46 section, newest first", bool(new))
+    for sub in ("### The pages", "### The released notes", "### This list itself"):
+        ctx.check(f"it has {sub!r}", sub in new)
+    places = [f"`{rel}:{line}`" for rel, lines in _S_PLACES for line in lines]
+    ctx.check(f"the table names its places, got {len(places)}", len(places) >= 83)
+    for place in places:
+        ctx.check(f"{place} has its entry in the 3.6.0.46 section", f"**{place}**" in new)
+    # at least these entries: several entries can share one place (lines added after one line of a page)
+    ctx.check("each entry ends with its date and 3.6.0.46",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.46\.", new)) >= len(places))
+    again = [x for x in corr[below:].split(" - ") if x.startswith("Corrected again 2026-12-29, in 3.6.0.46:")]
+    ctx.check(f"1 entry of an earlier section has a dated line of 3.6.0.46 under it, got {len(again)}",
+              len(again) == 1)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

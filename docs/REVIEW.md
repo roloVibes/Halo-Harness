@@ -36,6 +36,18 @@ characters; each dimension reviews every shard (at most six shards; files past
 that are named in the prompt so the reviewers can read them). A single file
 bigger than a shard is truncated with a note.
 
+Since 3.6.0.46 the `git` Halo runs for a review fetches nothing (with an
+older git, see [KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). In a partial
+clone (`git clone --filter=blob:none`), a target that needs files not on
+this computer yet ends with `git diff failed:` and git's reason; run the
+same `git diff` yourself once (your git downloads them) and review again.
+In a folder you have not trusted (a worktree of a trusted repository
+counts as trusted), the diff is read without the diff converters
+(`textconv`) that the folder's own git config names, so such a file shows
+its raw text; when the folder or one of its submodules names one, a
+submodule's changes show as `Subproject commit` lines. A pull request
+(`#123`) is read with `gh`, as before.
+
 ## The pipeline
 
 1. **Reviewers.** One sub-agent per dimension per shard, on the `reviewer`

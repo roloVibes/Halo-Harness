@@ -15,8 +15,8 @@ Local's pages past the nine [STUDIO-local.md](STUDIO-local.md) lists (that page 
 
 ## The routes
 
-Studio's API under `/api/local/` (`halo_harness/studio/local_api.py`), the same loopback / origin / token guard as every
-Studio route; never a model call:
+Studio's API under `/api/local/` (`halo_harness/studio/local_api.py`), the same loopback / origin / token guard as the
+rest of `/api/`; never a model call:
 
 | Route | What it answers |
 |---|---|

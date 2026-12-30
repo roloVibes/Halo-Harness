@@ -108,6 +108,9 @@ irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.45/scripts/i
 Type it in PowerShell, not in `cmd` (`irm` and `$env:TEMP` are PowerShell's). It saves the installer to your temp
 folder and runs that file in a new Windows PowerShell; an option goes at the line's end
 (`... -File $env:TEMP\install-halo.ps1 -Yes`).
+When the download fails (no network, a proxy), the part after `;` still runs an `install-halo.ps1` that is
+already in your temp folder, such as the one an earlier run saved: delete `%TEMP%\install-halo.ps1` before you type
+the line again after a failure.
 
 Up to 3.6.0.44 this page gave another line, which piped the installer into `iex` inside a new PowerShell
 (`powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`). On 2026-12-26 Microsoft Defender stopped
@@ -210,8 +213,9 @@ at a tag to the newest tag. On the main channel it moves an install pinned at a
 release tag or a commit to the branch on offer (3.6.0.39). After it installs a newer version its last lines are that version's summary;
 `halo whatsnew` (or `/whatsnew`) shows what it changed, from the changelog the package ships (3.3.16.2).
 
-**Going back to an older release:** `halo update --to v<version>` installs that release (its checksums are read
-first, Halo's other programs of this install are stopped, and the version that answers is checked). It aims an
+**Going back to an older release:** `halo update --to v<version>` installs that release (Halo first checks that
+the release has a `checksums.txt` file, without comparing that file with what it installs; Halo's other programs of
+this install are stopped, and the version that answers is checked). It aims an
 install from git (uv, pipx, pip) and a clone the installer left on a tag; on a clone on a branch, an install from an
 archive or a folder, or a plain source directory it says so and installs nothing (3.6.0.39). On 3.6.0.38 and earlier
 it installs nothing while Halo takes the installed version for the newest release:

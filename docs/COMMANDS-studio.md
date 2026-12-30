@@ -16,6 +16,9 @@ started it. A second `halo studio` while one runs reuses it (prints the URL,
 opens the browser) unless `--port` asks for another; `halo update` stops it
 before installing. A page whose Studio has gone says "Studio has stopped"
 ([TROUBLESHOOTING.md](TROUBLESHOOTING.md#studio-has-stopped)).
+Halo takes a Studio to be running when something answers on the port
+`~/.halo/studio.json` names: after a Studio that ended without closing,
+another program can be what answers ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
 
 
 ```sh

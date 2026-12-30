@@ -269,6 +269,9 @@ uv pip compile pyproject.toml --universal --generate-hashes -o requirements.lock
 
 `--python-version` is the oldest Python halo supports (`requires-python` in
 `pyproject.toml`): without it the lock fits only the Python that generated it.
+It does not name setuptools, the tool that builds Halo's package: an install
+or an update from git fetches it (68 or later, normally the newest) from PyPI
+([KNOWN-LIMITS.md](../KNOWN-LIMITS.md#security)).
 
 `uv tool install --editable .` and `pip install --user -e .` both resolve
 straight from `pyproject.toml` (not this file) and already do the right

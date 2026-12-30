@@ -83,7 +83,7 @@ members' head ("2 of 2 members with their VRAM read, 60.0 GB free; ...").
 
 ## The routes
 
-All under `local/` (studio/pool_api.py and, 3.3.8.0 R3, studio/pool_act_api.py; dispatched by studio/local_api.py), the same guard as every Studio route;
+All under `local/` (studio/pool_api.py and, 3.3.8.0 R3, studio/pool_act_api.py; dispatched by studio/local_api.py), the same guard as the rest of `/api/`;
 each answer carries `cli`, the `halo pool` line that does the same:
 
 | Route | Answers |

@@ -10,6 +10,1956 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.46 (2026-12-28)
+
+Every place is the file and line as of tag `v3.6.0.45`. The section has 123 entries for the pages, ten for released
+notes and one for this list. A link inside a sentence quoted from a page outside `docs/` is written as it resolves
+from this page; the words are the page's.
+
+Among the pages: what a security review of v3.6.0.45 (2026-12-28) found the pages saying that the code does not do,
+and what a look for like places made after it found beside those. Three pages said that `halo update` reads or checks
+a release's checksums, and a fourth that an unreadable release is installed with a warning: Halo checks that the
+release on GitHub lists a file named `checksums.txt`, installs nothing when the list cannot be read, and compares the
+file with nothing for an install from git. The Studio security page said that a request without the token is a 401: a
+request to Studio's API is, and the page itself and its script files are served without the token; six other places
+said that a route sits behind the same guard as every route of Studio, where the guard is on `/api/`. The Studio page
+said that a second `halo studio` reuses the running instance: it reuses what answers on the port that
+`~/.halo/studio.json` names. SECURITY.md said that three things listen on the network: four do, the pool's controller
+among them, and that page and three others did not say that a model server's key, prompts and replies travel there as
+plain HTTP. SECURITY.md said that an approval of a `.mcp.json` entry is keyed by the entry's hash: an approval by name
+is not. Its table said that session transcripts follow your umask: on Linux and macOS Halo makes those files 0600 and
+their folders 0700. The engines page said that every server Halo manages gets a key of its own: llama-server, mlx and
+the speech servers get none.
+
+The other entries for the pages say what 3.6.0.46 changes, or add a limit. The changes are in five areas: rules and
+how Halo reads a shell line (a new part page, `docs/ARCHITECTURE-shell.md`, which is not in this list: no sentence of
+it stood before), the git Halo runs by itself and worktrees, commands and skills, packs, plugins, settings and MCP
+servers, and search, downloads and Studio's pages. SECURITY.md has a new section, "3.6.0.46: the security pass", with
+a line for each thing the release closes. The limits page has a new heading, Security: its limits are the first
+review's ten low findings that 3.6.0.46 does not fix, and what the fixes leave open or cost in ordinary use. Each
+added limit has its entry here, with the place of the line it was added after.
+
+### The pages
+
+- **`SECURITY.md:7-10`**
+  - Was: "or use the repository's private vulnerability reporting (Security tab) when it is enabled."
+  - Now: "or use the repository's private vulnerability reporting (Security tab, "Report a vulnerability"; it is on
+    since 2026-12-28)."
+  - The evidence: The repository's own setting, read through GitHub's API: private vulnerability reporting was off
+    until 2026-12-28 and is on since that day. The sentence said less than a reader needs: whether the channel exists.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:15-17`**
+  - Was: "Versions before 3.4.1.2 have known security problems that are fixed in 3.4.1.2 and later: update with `halo
+    update` (`halo --version` says which you run)."
+  - Now: "Versions before 3.6.0.46 have known security problems that are fixed in 3.6.0.46 ("3.6.0.46: the security
+    pass" below names them): update with `halo update` (`halo --version` says which you run)."
+  - The evidence: A security review of tag `v3.6.0.45` (2026-12-28: eight reviewers, each material finding read a
+    second time by a reader told to refute it from the code) confirmed faults that every version from 3.4.1.2 to
+    3.6.0.45 has; 3.6.0.46 fixes them, each with a test that fails on 3.6.0.45's code.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:25`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "A repository's own git config that names a program (`core.fsmonitor`
+    set to one, a diff or filter driver; `git lfs install --local` writes one), or a `post-index-change` hook in its
+    hooks folder: since 3.6.0.46 no git command there counts as one that only reads, so it is asked in default and
+    acceptEdits and refused in plan and dontAsk, and an allow rule such as `Bash(git status:*)` allows it outside
+    plan. A key git uses only to reach a remote (`core.sshCommand`, `credential.helper`) counts for `git ls-remote`
+    and for `git remote show` without `-n` there, and in a partial clone for every git command. What this leaves open
+    is in [KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    repositories made by writing `.git/config` (`halo_harness/perm_gitconfig.py` `_runs`, `_hook_runs`, `_partial`;
+    `halo_harness/permissions.py` `_git_runs_repo_program`, `_git_remote_contacts`): a local filter driver,
+    `core.fsmonitor` set to a program, `core.pager`, `core.alternateRefsCommand` or a `.git/hooks/post-index-change`
+    file make `git status` ask in default and acceptEdits and deny in plan and dontAsk; `core.fsmonitor` = `2` and
+    `true` do not; `core.sshCommand` and `credential.helper` make `git ls-remote origin` and `git remote show origin`
+    ask/deny and leave `git status`, `git diff`, `git log`, `git remote`, `git remote -v` and `git remote show -n
+    origin` allowed, except with `remote.origin.promisor`; the tag allowed every one. Pinned by
+    `tests/test_security_round7_git.py` and `tests/test_review3_c4.py`; no git process was run by the probes. On
+    Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`SECURITY.md:26-27`**
+  - Was: "Edited `.mcp.json` entries after approval (approvals are keyed by the entry's hash and the project folder it
+    was approved in)"
+  - Now: "Edited `.mcp.json` entries after an approval given in Halo (those are keyed by the entry's hash and the
+    project folder it was approved in; an approval by name is not, see the next section)"
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); only Halo's own record (`~/.halo/mcp-approvals.json`) is keyed by the entry's content and its folder;
+    a name in `enabledMcpjsonServers`, or `enableAllProjectMcpServers`, approves before any hash is compared
+    (`halo_harness/mcp/manager.py`). A probe of that code on 2026-12-28: an entry approved in Halo went back to
+    waiting after its command was changed, and an entry approved by name stayed approved with the changed command. No
+    real server was started.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:30`**
+  - Was: "untrusted folder, as are a project team template's `mode` and allow rules)."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 an untrusted folder's `enabledPlugins` may only switch a
+    plugin off: its `true` entries and its list form are dropped."
+  - The evidence: 3.6.0.46: `halo_harness/config/settings.py` drops `enabledPlugins` from an untrusted project or
+    local layer and keeps only its `false` entries (`_TRUST_GATED_TOP_KEYS`, `_plugin_offs`); `halo doctor --mcp deep`
+    now reads the folder's trust as a session does (`halo_harness/doctor.py`, `halo_harness/mcp/doctor_deep.py`). A
+    probe of `resolve_settings` on 2026-12-28 with made-up settings showed it. Not run on Linux or macOS.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:30`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "A project folder's own git config when Halo runs git by itself
+    (3.6.0.46): the session's environment block and project details, the shadow around each Bash command, a worktree
+    for `-w` or `isolation: worktree`, `/review`, a workflow's check for changes, an outcome's line counts and the
+    branch in the terminal's status bar; Halo turns off `core.fsmonitor`, `log.showSignature` and git's transports for
+    that git, so it fetches nothing (a filter program your own git config names, such as Git LFS, still runs); in a
+    folder you have not trusted it also runs none of the filters and diff converters (`textconv`) that the folder's
+    own git config names, nor those of its submodules (the ones its index records, listed in `.gitmodules` or not),
+    nor the hooks in its `.git/hooks` or in a hooks folder its config chose; a trusted folder keeps them, and so does
+    a worktree that `git worktree add` made of a trusted repository; Try it's throwaway copy (an agent's or a
+    workflow's) is made the same way in a folder you have not trusted, and with plain git in one you trusted; the
+    update check runs `git ls-remote` in an empty folder of Halo's own (`~/.halo/run/git-empty`), outside any
+    repository; less of this applies with an older git."
+  - The evidence: 3.6.0.46 adds `halo_harness/git_own.py`; the environment block (`agent/prompt.py`), the shadow
+    (`shadow.py`), `worktree.py`, `agent/subagent.py`, `review/target.py` and `review/fix.py`,
+    `remote/session_identity.py`, `workflows/square_run.py`, `outcomes/evidence.py` and the status bar (`tui/app.py`)
+    take their git argv and environment from it, Try it (`crew/trial_run.py`) does in a folder that is not trusted,
+    and `update.py` runs the ls-remote in `<halo home>/run/git-empty`. Pinned by `tests/test_security_round6b.py`,
+    `tests/test_security_round7_owngit.py`, `tests/test_security_round7_submodules.py`,
+    `tests/test_security_round7_worktree.py` and `tests/test_update.py`. Run on Windows with git 2.45.1; not run on
+    macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`SECURITY.md:44-45`**
+  - Was: "A pack you grant `studio-script`, `studio-routes`, `doctor`, `services`, `hooks` or `cli:<verb>`: its code
+    runs with your power (inside Studio's page as Studio, or inside halo with your rights and Halo's keys)."
+  - Now: "A pack you grant `studio-script`, `studio-routes`, `doctor`, `services`, `hooks`, `setup-check` (3.6.0.46)
+    or `cli:<verb>`: its code runs with your power (inside Studio's page as Studio, or inside halo with your rights
+    and Halo's keys)."
+  - The evidence: 3.6.0.46 adds `setup-check` to the grants that run a pack's code and need the explicit yes for a
+    pack Halo does not ship (`halo_harness/packs/grants.py` `POWER`, `WHAT`); pinned by
+    `tests/test_setup_packs_api.py`. The line after it ("one line, and a pack Halo does not ship gets one only on your
+    explicit yes") stays as it is and holds for the new grant.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:46`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- A `.mcp.json` entry that is approved by name: a name in
+    `enabledMcpjsonServers`, or `enableAllProjectMcpServers` (in the folder's own entry in `~/.claude.json`, or in a
+    settings file in a trusted folder), approves whatever command the entry of that name holds, also after the entry
+    was edited, for example by a `git pull`. To be asked again after every change, take the name off that list and
+    approve the server in Halo (`/mcp`)."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); only Halo's own record (`~/.halo/mcp-approvals.json`) is keyed by the entry's content and its folder;
+    a name in `enabledMcpjsonServers`, or `enableAllProjectMcpServers`, approves before any hash is compared
+    (`halo_harness/mcp/manager.py`). A probe of that code on 2026-12-28: an entry approved in Halo went back to
+    waiting after its command was changed, and an entry approved by name stayed approved with the changed command. No
+    real server was started.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:46`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- A fetch of an address on this computer or on your network:
+    WebFetch and the Browser tool check an address's scheme, not where it leads
+    ([docs/KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); WebFetch checks the scheme and offline mode before it connects and has no check of the address
+    (`halo_harness/tools/webfetch.py`). Not run against such an address.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:46`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- A release that was replaced at its source: an install or an update
+    from git is compared with no checksum and no signature, Halo's tags are not signed, and the tool that builds the
+    package is not pinned ([docs/KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `halo update` reads only the list of a release's files (`halo_harness/update.py` `tag_checksums`),
+    the installers have no such step, `git cat-file -p v3.6.0.45` shows a tag with no signature, and `pyproject.toml`
+    asks for `setuptools>=68` with no pin.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:70-71`**
+  - Was: "Studio listens on this machine only (loopback). Three things listen on the network, and each only after you
+    start it:"
+  - Now: "Studio listens on this machine only (loopback). Four things listen on the network, and each only after you
+    start it:"
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); the pool's controller (`halo local serve --pool <model>`, the Pool page's Warm) starts llama-server
+    on this machine's LAN address (`halo_harness/local_pool/launch.py`), which the list did not count; docs/POOL.md
+    said so already.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:84-85`**
+  - Was: "4. **`halo local serve --runtime <engine> --lan`** serves one model on every address, behind a key Halo
+    makes; without `--lan` it serves loopback only."
+  - Now: Added after it, nothing removed: "The key, the prompts and the replies travel as plain HTTP, and so does the
+    host's list that hands the key to paired peers when `halo host` runs without TLS: someone who can watch this
+    network's traffic can read them and then use the server. A trusted network only. 5. **The pool's controller**
+    (`halo local serve --pool <model>`, the Pool page's Warm) runs llama-server on this machine's LAN address, behind
+    a key Halo makes at each Warm; `halo pool stop` stops it. Its key, prompts and replies travel as plain HTTP too. A
+    llama.cpp, MLX or FreeToken server that Halo starts without `--lan` (`halo local serve`, a model served from the
+    Local page) listens on this machine only and has no key: other programs and other accounts on this machine can
+    send it prompts, and so can a web page in your browser where the browser lets pages reach this machine's own
+    addresses. What such a page can read back depends on the server's build and was not checked. Stop the server when
+    you are not using it (`halo local stop <id>`)."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); the servers Halo binds to the network are given `http://` addresses
+    (`halo_harness/local_pool/launch.py`, `halo_harness/engines/launch.py`, `halo_harness/engines/peer.py`), and a
+    host without the optional `cryptography` package, or with `--no-tls`, sends its list of servers signed and not
+    encrypted; llama-server, mlx_lm.server and FreeToken get no key argument when they are started for this machine
+    only (`halo_harness/providers/local_server_cmd.py`, `halo_harness/providers/local_runtime.py`,
+    `halo_harness/engines/descriptors.py`). Nothing was run: no traffic was watched, and no page was pointed at such a
+    server.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:112`**
+  - Was: "| Session transcripts, edit snapshots, logs | `~/.halo/sessions/`, `bridge.log` | currently follow your
+    umask (often group/world readable); tightening is tracked in the review |"
+  - Now: "| Session transcripts, edit snapshots, logs | `~/.halo/sessions/`, `bridge.log` | your account, root. Linux
+    and macOS: Halo makes these files 0600 and their folders 0700; each `halo` start and each `halo -p` run sets
+    `~/.halo` to 0700, the first one also takes other accounts' access from everything already in it, and `halo
+    doctor` does that again. Windows: they keep your profile folder's permissions | and, as a new row after it: | A
+    kept job's environment, provider keys included (Windows only, and only when Halo runs inside a job object that
+    keeps its children: `halo --bg`, `halo host serve`, a server started with `--keep`) |
+    `%TEMP%\halo-kept-*\spec.json`, for the seconds the start takes; the helper deletes it when it has read it. One
+    left by a Halo that was ended during the start is removed by the next such start once it is ten minutes old |
+    whoever can read your temp folder: by default your account and administrators |"
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); the row said less than the code does (`halo_harness/privateio.py` `tighten_state_tree`, called at
+    each terminal start, each print-mode run and by `halo doctor`; `halo_harness/agent/log.py`), and the table had no
+    row for the file a kept start writes on Windows (`halo_harness/closing.py` `start_outside_job`: the job's whole
+    environment goes into `spec.json` in a new folder of the temp folder, the helper renames and deletes it, and
+    folders older than ten minutes are removed by the next such start). Neither was run for this entry.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`SECURITY.md:126`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "A review of v3.6.0.45 (2026-12-28), with GitHub's code scanning
+    switched on that day, found 7 high and 8 medium faults and 21 low ones. Each high and medium finding of a reviewer
+    was confirmed by a second reader who was told to refute it; one medium fault is a code scanning alert, read in the
+    code. 3.6.0.46 fixes the fifteen and eleven of the low ones; the other ten low ones are written down on
+    [docs/KNOWN-LIMITS.md](KNOWN-LIMITS.md#security). A second review then tried to get past the joined fixes: for six
+    areas by running attempts against the code, for three (which git commands count as ones that only read, the git
+    Halo runs by itself, and the approval of a project's MCP servers) by reading the code only. It found ways around
+    several of the fixes and like faults beside them. What of that is fixed is in the lines below; what is left is on
+    the limits page. The fixes made after that second review were not reviewed again: each came with a test written
+    before it. Reading their results, and comparing Halo's decisions for made-up Bash lines with 3.6.0.45's, led to
+    more fixes of the same kind, each with a test written before it and none reviewed again: what an allow rule covers
+    in a Bash line, where a Bash command writes when Halo cannot place the target, and `git remote -v` before a
+    subcommand. After those came, in the same way: what an allow rule covers in a PowerShell line, the rule the ask
+    card saves, which commands of a PowerShell line a deny, ask, Read or Edit rule meets, and a method call in a
+    PowerShell command's arguments. The PowerShell readings were held against the parser of Windows PowerShell 5.1
+    only. On this version's code the comparison covers 60,134 made-up Bash texts (three seeds), each holding one
+    `touch` and decided nine times by both versions: under a deny rule `Bash(touch:*)`, under no rule and under an
+    allow rule `Bash(echo:*)`, in `default`, `plan` and `auto`. 219 of the texts are decided more loosely than in
+    3.6.0.45 in at least one of the nine, and 24,937 others more strictly; run in bash 5.2 on Windows (Git Bash) and
+    on Linux, none of the 219 ran its `touch`. A list of everyday lines (219 Bash, 64 PowerShell) is decided as in
+    3.6.0.45 except four of the PowerShell lines, each a pipeline under an allow rule for its first command only. Each
+    line is what 3.6.0.46 does; what 3.6.0.45 did is in [CHANGELOG.md](../CHANGELOG.md). A line ends with the test
+    modules that hold it, where it names any."
+  - The evidence: Each line says what the code of 3.6.0.46 does and was checked against that code on 2026-12-29: by
+    the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
+    `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
+    joined fixes; their records are kept private.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`SECURITY.md:126`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**Rules, and how Halo reads a shell line.** A Bash line is cut into
+    its commands as bash cuts it: a stray `{`, a `{` inside a word, a `$'..'` quote or an apostrophe in a `#` comment
+    no longer hides the commands after it, and a command word split by a backslash and a line break, or written right
+    after a backquote, meets deny and ask rules as the command bash runs (`tests/test_security_round7_reader.py`). A
+    PowerShell command word written with PowerShell's escape character or with quotes inside it (``R`emove-Item``,
+    `G"et"-Content`, `r'm'`) is read as PowerShell reads it, and a command in a double-quoted string's `$( )`, or
+    behind curly quotes or a comment, is held against the same deny, ask, Read and Edit rules
+    (`tests/test_security_round7_powershell.py`). `git ls-remote --upload-pack` and `--exec`, `git grep
+    --open-files-in-pager` abbreviated or as `O` in a word of short flags, and `git stash list` or `show` with
+    `--output=`, `--ext-diff` or `-O` no longer count as commands that only read
+    (`tests/test_security_round7_git.py`). `git reflog expire`, `delete` and `drop`, and `gh auth status -t` and
+    `--show-token`, no longer count as commands that only read (`tests/test_security_round7_git.py`). A path in a Bash
+    command is read as the shell opens it: `~name/x`, and on Windows Git Bash's `/c/x`, `/cygdrive/c/x`,
+    `/proc/cygdrive/c/x`, `/proc/self/root/c/x`, `/tmp/../c/x` and a `..` climb that reaches Git Bash's own `/`;
+    `~-/x`, `~1/x` and a reader's relative word after a `cd` Halo cannot follow meet every Read rule, a glob Halo
+    cannot list as bash does is held by the folder before its pattern, and a `//c/x/**` rule is one for `C:/x/**`
+    (`tests/test_security_round7_paths.py`). A Browser open, read or screenshot of a `file:` address is also decided
+    as a Read of that file, the stricter answer winning (on Windows after its `%` escapes are decoded; one Halo cannot
+    place as a path of this computer is refused by any Read deny rule and asked about under a Read ask rule); another
+    scheme than http, https and `file:` is decided as a change; a `domain:` rule matches http and https addresses
+    only, none with a `\` in its host part (`tests/test_browser_tool.py`, `tests/test_security_round7_paths.py`). No
+    git command counts as one that only reads in a repository whose own config names a program or includes another
+    file, or whose hooks folder holds `post-index-change`, nor after a `cd` Halo cannot follow, after `BROWSER=`,
+    `GH_CONFIG_DIR=`, `XDG_CONFIG_HOME=` and four other such words (gh commands too), or with a `$'..'` quote (gh and
+    find too); `git ls-remote` and `git remote show` without `-n` do not where the config sets a key git uses only to
+    reach a remote, and in a partial clone no git command does; in acceptEdits an edit under `.git`, and a `cp`, `mv`,
+    `rm`, `touch`, `mkdir` or `rmdir` into it, is asked (`tests/test_security_round7_git.py`,
+    `tests/test_review3_c4.py`). An allow rule allows a Bash line only when every command of it is allowed by an allow
+    rule or only reads: the commands inside `$( )`, backquotes and `<( )`, in the text of an unquoted here-document
+    and on the line after a here-document's end word too; a bare `Bash` rule, `auto` and `bypassPermissions` decide as
+    before (`tests/test_security_round7_reader.py`, `tests/test_security_round4.py`). A deny or ask rule meets a
+    command after a `case` pattern's `)` inside `$( )` and one on the lines after an array that opens a here-document
+    (`tests/test_security_round7_reader.py`). A Bash write target that still holds a `$VAR` Halo cannot resolve, a `$(
+    )` or a backquote meets every Edit deny rule and, for a workflow run's command consent, every Edit ask rule; a
+    write target with glob characters is expanded, and each file it names is held against your Edit rules
+    (`tests/test_security_round7_paths.py`). `git remote -v` or `--verbose` followed by a subcommand is read as that
+    subcommand: `git remote -v set-url`, `add`, `remove`, `rename`, `prune` and `update` do not count as commands that
+    only read (`tests/test_security_round7_git.py`). An allow rule allows a PowerShell line only when every command of
+    it is allowed by an allow rule or is an expression that runs no command: each statement and pipeline element, and
+    the commands inside `( )`, `$( )`, `@( )`, a script block and a double-quoted string's `$( )`; a line Halo cannot
+    read for this is asked. An exact rule that names the whole line and a bare `PowerShell` rule allow as in 3.6.0.45;
+    a rule with a `*` of its own is held against each command (`tests/test_security_round7_powershell.py`). A deny or
+    ask rule on a PowerShell command, and the Read and Edit path rules, meet each command PowerShell runs as a
+    statement of its own (after a keyword's block or condition, a lone carriage return, a line with `--%`) and the
+    command an assignment, a hashtable entry, a `foreach` or a `return`, `throw` or `exit` runs
+    (`tests/test_security_round7_powershell.py`). An allow rule for a PowerShell command does not cover a method call
+    in the command's arguments: such a line is asked (`tests/test_security_round7_powershell.py`). The ask card's
+    "Yes, always" saves a rule for every command of the line that needs one, and for a PowerShell line that cmdlet
+    rules cannot cover one exact rule where the card can save it; an exact rule for a whole Bash line of one command
+    allows it as in 3.6.0.45 (`tests/test_security_round7_reader.py`, `tests/test_security_round7_powershell.py`)."
+  - The evidence: Each line says what the code of 3.6.0.46 does and was checked against that code on 2026-12-29: by
+    the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
+    `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
+    joined fixes; their records are kept private.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`SECURITY.md:126`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**The git Halo runs by itself, and worktrees.** The update check's
+    `git ls-remote` runs in an empty folder of Halo's own with GIT_CEILING_DIRECTORIES at its parent, so the working
+    folder's git config no longer applies to it (`tests/test_update.py`). Halo's own git in the project folder
+    (environment block, Bash shadow, worktrees for `-w` and `isolation: worktree`, /review, a session's project
+    details, a workflow's change check, outcome line counts, the status bar's branch) runs with `core.fsmonitor`,
+    `log.showSignature` and git's transports off; in a folder you have not trusted it also runs none of the folder's
+    own filters, diff converters or hooks (`tests/test_security_round6b.py`). Try it's throwaway copy, in a folder you
+    have not trusted, is made and removed with the same git as Halo's other worktrees, so the folder's fsmonitor,
+    filters and `post-checkout` hook do not run (`tests/test_security_round7_owngit.py`). Halo's own git takes a
+    folder's submodules from its index's gitlinks, not only from `.gitmodules`; past 64 submodules or after a failed
+    read its status and diff go into none of them, a diff gets `--submodule=short` where a converter is named, and
+    when the folder's own config cannot be read the call is not made (`tests/test_security_round7_submodules.py`). A
+    folder counts as a worktree of a trusted repository (for the settings' MCP name list and for Halo's own git) only
+    when its record sits in that repository's `.git/worktrees` and names its `.git` file; a record the folder carries
+    itself, or a `.git` that is a link, does not count (`tests/test_security_round7_worktree.py`). The MCP deep dive
+    (`halo doctor --mcp deep`, `/mcp` D and A) builds its probe with the folder's trust, so a `.mcp.json` server's
+    `headersHelper` is not run in a folder you have not trusted (`tests/test_security_round7_worktree.py`)."
+  - The evidence: Each line says what the code of 3.6.0.46 does and was checked against that code on 2026-12-29: by
+    the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
+    `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
+    joined fixes; their records are kept private.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`SECURITY.md:126`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**Commands and skills.** A typed `/command` or `/skill` is expanded
+    once: a `` !`cmd` `` in what its own pre-run commands printed, or in an MCP prompt's text, goes to the model as
+    text and is not run. A project's `.claude/commands` command or a plugin's, in a folder you have not trusted, gets
+    no grant from its `allowed-tools`, and its pre-run commands are decided like any Bash call; your own
+    `~/.claude/commands` keep theirs. The model's `Skill` call to an untrusted skill shows every pre-run command on
+    its card, read-only ones too, in default, acceptEdits and plan mode, and dontAsk refuses it; the commands are
+    found before any `${CLAUDE_...}` value is filled in. A running pack's skills and prompt commands get the `Bash`,
+    `BashOutput`, `PowerShell` and `TaskStop` entries of their `allowed-tools` only while the pack holds the `bash`
+    grant, and in a folder you have not trusted none of their entries. A project's skill that is a link to one of
+    yours counts as the project's, and a skill of a parent folder's `.claude/skills` needs that folder trusted too
+    (`tests/test_security_round7_skills.py`). A `${CLAUDE_...}` value holding anything but letters, digits, spaces and
+    `_ . / : @ % + = , ~ -` is not filled into a pre-run command, which then does not run; a plugin's folder path like
+    that reaches a shell hook through `CLAUDE_PLUGIN_ROOT`, not its command text
+    (`tests/test_security_round7_skills.py`)."
+  - The evidence: Each line says what the code of 3.6.0.46 does and was checked against that code on 2026-12-29: by
+    the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
+    `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
+    joined fixes; their records are kept private.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`SECURITY.md:126`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**Packs, plugins, settings and MCP servers.** A Setup check of a
+    pack Halo does not ship runs its program only once you grant `setup-check` (naming it, or the explicit yes of
+    `--grant-all`); before, enabling the pack was enough. A repo's `.halo/packs/<id>` is not used in place of a pack
+    of yours that you enabled; doctor names the repo's copy as not used. In a folder you have not trusted, the repo's
+    `enabledPlugins` may only switch a plugin off (its `true` entries and its list form are dropped), and `halo doctor
+    --mcp deep` and `halo worktree rm` read the folder's trust as a session does
+    (`tests/test_security_round7_settings.py`). A Claude Code plugin's or a pack's MCP server reached by a url expands
+    `${VAR}` without the provider keys Halo knows and without the variables named in Halo's key file. `halo mcp list`
+    and `halo mcp get` show secret values in a stdio server's args, camelCase and `/flag` spellings and a url's query
+    and fragment values included, as `<redacted>` (`tests/test_security_round7_settings.py`). A settings file's
+    `enabledMcpjsonServers` and `enableAllProjectMcpServers` approve a project's `.mcp.json` server only in a folder
+    you have trusted or in a git worktree of a trusted repository; `halo mcp list`, `get`, `test` and `fix`, `halo
+    doctor --mcp deep` and `D` and `A` in `/mcp` read the folder's trust and start no server that waits for approval
+    (`tests/test_security_round6g.py`). `halo mcp add` creates a new `~/.claude.json` readable by its owner only on
+    Linux and macOS; an existing file keeps its mode (`tests/test_security_round6f.py`). `halo recall` reads a
+    folder's settings with the folder's trust, as a session does: in a folder you have not trusted, the
+    `autoMemoryDirectory` of its `.claude/settings.local.json` is not taken
+    (`tests/test_security_round7_settings.py`)."
+  - The evidence: Each line says what the code of 3.6.0.46 does and was checked against that code on 2026-12-29: by
+    the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
+    `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
+    joined fixes; their records are kept private.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`SECURITY.md:126`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**Search, downloads and Studio's pages.** Grep's built-in search
+    reads a file only when its real place, after links and Windows junctions, is the searched folder or a working
+    folder, and ripgrep is started with `--no-follow`, so a `--follow` in your ripgrep config does not apply
+    (`tests/test_tools_glob_grep.py`, `tests/test_security_round7_fetch.py`). Studio's page route answers 404 before
+    any lookup for a file name with a backslash, a colon or a NUL, and a pack's Setup note named as another drive or a
+    share is shown empty without being looked up (`tests/test_studio_dist.py`, `tests/test_setup_packs_api.py`). The
+    `halo mcp login` error for a token answer without an `access_token` gives only the answer's `error`,
+    `error_description` and key names, not the answer itself (`tests/test_mcp_oauth.py`). On a Python without
+    tarfile's `filter=`, each member of a llama.cpp archive is checked before it is written, and on every Python a
+    hard link to a symlink fails the unpack: a member that would end up outside the runtime folder, a name with a root
+    or a drive, or anything other than a file, a folder or a link fails too (`tests/test_local_runtime_fetch.py`,
+    `tests/test_security_round7_fetch.py`). The Linux ripgrep download and the llama.cpp runtime download stay in
+    their own temporary folder whatever the release asset's name says, and the download check takes only a sha256 or
+    sha512 digest (`tests/test_security_round7_fetch.py`). The Linux ripgrep install keeps the download only when it
+    matches the sha256 GitHub lists for that file, and removes an `rg` that does not run
+    (`tests/test_security_round6f.py`)."
+  - The evidence: Each line says what the code of 3.6.0.46 does and was checked against that code on 2026-12-29: by
+    the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
+    `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
+    joined fixes; their records are kept private.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/ARCHITECTURE-permissions.md:21-22`**
+  - Was: "After your deny and ask rules (as for every call, below), `auto` and `bypassPermissions` allow it, `plan`
+    refuses it (an allow rule of yours does not change that), an allow rule of yours allows it, and else it is
+    "Everything else" in the table below: asked in `default` and `acceptEdits`, refused in `dontAsk`."
+  - Now: "After your deny and ask rules (as for every call, below), `auto` and `bypassPermissions` allow it, `plan`
+    refuses it (an allow rule of yours does not change that), an allow rule of yours allows it (since 3.6.0.46 a line
+    of more than one command only when each of its commands is allowed by an allow rule of yours or is an expression
+    that runs no command: [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#what-an-allow-rule-covers)), and else it is
+    "Everything else" in the table below: asked in `default` and `acceptEdits`, refused in `dontAsk`."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: under `PowerShell(Get-ChildItem:*)` alone, `Get-ChildItem -Recurse -Filter *.py` is
+    allowed in default, acceptEdits and dontAsk at both, and `Get-ChildItem | Remove-Item -Recurse` is asked in
+    default and acceptEdits and refused in dontAsk (the tag allowed it) and allowed once `PowerShell(Remove-Item:*)`
+    is there too; `plan` refuses and `auto` and `bypassPermissions` allow both lines at both
+    (`halo_harness/permissions.py` `_decide_powershell`, `powershell_allow_matches`; `halo_harness/perm_ps_allow.py`).
+    Pinned by `tests/test_security_round7_powershell.py`. On Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/ARCHITECTURE-permissions.md:22`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**How Halo reads a shell line (3.6.0.46).**
+    [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md) says what Halo reads in a Bash or PowerShell line for your rules,
+    its commands and its paths, what an allow rule covers there, and which git and gh commands count as ones that only
+    read. Since 3.6.0.46, in `acceptEdits` an Edit, Write or NotebookEdit under a `.git` folder, and a `cp`, `mv`,
+    `rm`, `touch`, `mkdir` or `rmdir` into one, is asked."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45`
+    (`halo_harness/permissions.py` `_in_git_folder`): in acceptEdits an Edit of `.git/config`, a Write and a
+    NotebookEdit under `.git`, and `cp`, `mv`, `rm`, `touch`, `mkdir` and `rmdir` into `.git` are asked (the tag
+    allowed them); `mkdir x` stays allowed. The rest of what the paragraph names is on the new part page
+    `docs/ARCHITECTURE-shell.md`. On Windows only; not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/ARCHITECTURE-permissions.md:99-100`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**Grep and links (3.6.0.46).** Grep is rated by the folder it
+    searches. Its built-in search (used when `rg` is not on PATH) reads a file it finds there only when the file's
+    real place, links and Windows junctions followed, is that folder or a working folder: a file link or a junction
+    that leads elsewhere is skipped, with no card and no denial, and one that stays inside is searched. Before
+    3.6.0.46 it read what such a link or junction led to, wherever that was. To search a file outside, give its path,
+    or the link's, as Grep's `path`: that is a read outside the working folders. With `rg` on PATH ripgrep does the
+    walk; that, and what Glob still lists, is in [KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)."
+  - The evidence: Read in `halo_harness/tools/grep_tool.py` (`_iter_files`, `_real_inside`; the ripgrep branch passes
+    `--no-follow` since round two and no `--no-config`) and run: on Windows (Python 3.11, no `rg`) a file link and a
+    junction out of the project were skipped and a file link and a junction inside were searched; on Windows with
+    ripgrep 15.0.0 on PATH and a ripgrep config holding `--follow`, no linked file came back, inside or out. Pinned by
+    `tests/test_tools_glob_grep.py` and `tests/test_security_round7_fetch.py`. Not run on macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/ARCHITECTURE-permissions.md:131-133`**
+  - Was: "Rule grammar (`parse_rule`) matches Claude Code's own exactly: `Tool` (bare, the whole tool),
+    `Tool(content)` (exact/prefix/glob string, or a `path` value for a path-taking tool, or `domain:` for WebFetch),
+    `Bash(cmd:*)`-style glob content with real shell-segment-aware matching (a read-only allowlist recognizes common
+    git/gh read subcommands so `git status`/`git log`/etc. never need an explicit rule),
+    `mcp__server`/`mcp__server__tool`/`mcp__server__*`, `Agent(subagent_type)`, `Skill(name)`, and a deny/ask-only
+    `Tool(param:value)` form."
+  - Now: "Rule grammar (`parse_rule`) matches Claude Code's own exactly: `Tool` (bare, the whole tool),
+    `Tool(content)` (exact/prefix/glob string, or a `path` value for a path-taking tool, or `domain:` for WebFetch),
+    `Bash(cmd:*)`-style glob content with real shell-segment-aware matching (a read-only allowlist recognizes common
+    git/gh read subcommands so `git status`/`git log`/etc. need no explicit rule, except, since 3.6.0.46, in the cases
+    [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read) names),
+    `mcp__server`/`mcp__server__tool`/`mcp__server__*`, `Agent(subagent_type)`, `Skill(name)`, and a deny/ask-only
+    `Tool(param:value)` form."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `c4bb2a92` and at tag `v3.6.0.45` in
+    scratch repositories (`halo_harness/permissions.py` `_git_runs_repo_program`, `halo_harness/perm_gitconfig.py`):
+    with a local filter driver, as `git lfs install --local` writes, `git status` is asked in default and allowed with
+    `Bash(git status:*)` outside plan; the tag allowed it with no rule. Pinned by `tests/test_review3_c4.py` and
+    `tests/test_security_round7_git.py`, not run for this entry. On Windows only; not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/ARCHITECTURE.md:53`**
+  - Was: "| [Architecture: permissions, hooks and MCP](ARCHITECTURE-permissions.md) | you change permission rules and
+    modes, the hooks protocol, or how MCP servers start and cache | What these rules decide, and what they do not ·
+    Permissions: grammar, modes, and what "auto" means here · Hooks protocol · MCP: scopes, lazy start, cache, plugin
+    servers |"
+  - Now: Added after it, nothing removed: "| [Architecture: how Halo reads a shell line](ARCHITECTURE-shell.md) | you
+    change how Halo reads a Bash or PowerShell line for your rules, its paths, or its git and gh reads | The commands
+    of a Bash line · Paths in a Bash command · A PowerShell command's name · The git and gh commands that only read |"
+  - The evidence: `tests/test_docs_map.py` requires every `ARCHITECTURE-*.md` part in `docs/ARCHITECTURE.md`'s table;
+    the row's middle column is the part's own opening line. The entry page goes to 58 lines (at most 80).
+    test_docs_map 4/4 on a scratch copy of the trial pages with these entries and the new page.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/COMMANDS-health.md:291-293`**
+  - Was: "(`--no-verify` skips the check; an unreadable release fails open with a warning, never blocking an
+    explicitly requested update on a network blip)."
+  - Now: "(`--no-verify` skips the check; when the release cannot be read, offline or rate-limited, nothing is
+    installed). The file itself is compared with nothing for an install from git
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); since 3.3.11.0 `halo update` installs nothing when the release's files cannot be read and says so
+    (`halo_harness/update_cli.py`: "nothing installed; try again, or `halo update --no-verify` installs without the
+    check"); the page still gave the behaviour from before that version.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/COMMANDS-local-servers.md:54-55`**
+  - Was: "`--lan` binds every address behind Halo's key, for peers through `halo host`."
+  - Now: Added after it, nothing removed: "The key and every request travel as plain HTTP: a trusted network only."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); an engine started with `--lan` is given an `http://` address (`halo_harness/engines/launch.py`,
+    `halo_harness/engines/peer.py`). No traffic was watched.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/COMMANDS-main-io.md:164-166`**
+  - Was: "Open, read, screenshot and close are decided as WebFetch is for the same address (a rule
+    `Browser(domain:example.com)` works as `WebFetch(domain:example.com)` does); click, type, key, scroll, back and js
+    ask in the default mode."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 an open, read or screenshot of a `file:` address is also
+    decided as a Read of that file, and the stricter answer wins: plan mode asks about one outside the working
+    folders, a Read deny rule refuses it and a Read ask rule asks, `auto` included. On Windows Halo decodes the
+    address's `%` escapes before it reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one
+    path of this computer (a host other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`,
+    or `%2F` or `%5C` in its path) is refused by any Read deny rule, asked about under a Read ask rule, and else
+    decided as a Read outside the working folders. An open, read or screenshot of an address with another scheme than
+    http, https or `file:` (`javascript:`, `data:`; `about:blank` is a web address) is decided as a change, which plan
+    mode refuses, and a `domain:` rule matches http and https addresses only, and none with a `\` in its host part."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `c4bb2a92` and at tag `v3.6.0.45`, with
+    Read deny and ask rules and with none (`halo_harness/permissions.py` `browser_address_kind`,
+    `domain_rule_matches`, `_unplaced_read`, the Browser branch of `decide`); pinned by `tests/test_browser_tool.py`
+    and `tests/test_security_round7_paths.py`, not run for this entry. No browser was started. On Windows only; not
+    run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/COMMANDS-main-io.md:172`**
+  - Was: "`halo doctor`'s row `browser` names the browser Halo will use."
+  - Now: Added after it, nothing removed: "As root on Linux or macOS Halo starts that browser with `--no-sandbox`
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `halo_harness/browser_cdp.py` adds `--no-sandbox` to the browser's command line when Halo's user id
+    is 0. Not run as root.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/COMMANDS-main-misc.md:259`**
+  - Was: "(see `halo worktree`, below) -- `rm` it yourself, or with `halo worktree rm`."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46, in a folder you have not trusted, `git worktree add` runs
+    none of the folder's own hooks (its `post-checkout`) and filters: a file under such a filter is checked out as the
+    commit stores it; a worktree that `git worktree add` made of a trusted repository counts as trusted here; that git
+    fetches nothing: in a partial clone whose last commit has files not on this computer yet, no worktree is made."
+  - The evidence: `halo_harness/worktree.py` `_git` (used by `--worktree` and a sub-agent's `isolation: worktree`
+    through `create_worktree`) takes its argv from `git_own.command(..., filters=True)`; `git_own.folder` reads a
+    worktree whose record sits in a trusted repository's `.git/worktrees` as trusted. Pinned by
+    `tests/test_security_round6b.py` and `tests/test_security_round7_worktree.py`. Run on Windows with git 2.45.1; not
+    run on macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/COMMANDS-mcp.md:68-69`**
+  - Was: "Prints one server's Scope/Status/Type/Command-or-URL/Instructions/Error/Tool count. Exit 1, `No MCP server
+    found with name: <name>`, if unconfigured."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 `mcp list` and `mcp get` show these parts of a stdio
+    server's args as `<redacted>`: the value after a flag whose name ends in a secret word (`--token X`,
+    `--api-key=X`, `--accessToken X`, `--auth`, `--pat`, `--password`, `--pass`, `--cookie`, also written `/token X`),
+    the value of an `-e NAME=value` or `--env NAME=value` pair, each value in the query or the fragment of a url in an
+    arg (`https://host/mcp?key=<redacted>`, the names kept), the value (8 characters or more) of an environment
+    variable of Halo's whose name ends in such a word, and the key shapes Halo's redaction knows. An arg that holds
+    none of these prints as written, for example a value after `-t`, `-k`, `--port`, `--token-file`, `--tokenizer` or
+    `--max-tokens`."
+  - The evidence: 3.6.0.46 adds `shown_args` (`halo_harness/mcp_cli.py`), used by `format_mcp_list_line` and
+    `_cmd_get`; round two splits a camelCase name, adds `pass` and `cookie` to `_SECRET_WORDS`, reads a one-part
+    `/name` as a flag and masks a url's query and fragment values (`_URL_TAIL`). Pinned by
+    `tests/test_security_round7_settings.py`. A probe of `shown_args` on 2026-12-29 with made-up args showed each
+    case; `halo mcp list` was not run against a real server.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/COMMANDS-mcp.md:107-108`**
+  - Was: "Forgets every approval halo recorded for a server currently listed in this directory's `.mcp.json` -- it
+    goes back to `⏸ Pending approval` and halo asks again next time."
+  - Now: Added after it, nothing removed: "An entry approved by a name in `enabledMcpjsonServers`, or by
+    `enableAllProjectMcpServers`, is not in that store: it stays approved after a reset; take the name off that list
+    (or turn the switch off) to be asked again."
+  - The evidence: Read in 3.6.0.46's joined commit: `reset_project_approvals` (`halo_harness/mcp_setup.py`) forgets
+    only Halo's own records in `~/.halo/mcp-approvals.json`. `halo_harness/mcp/manager.py` approves an entry whose
+    name is in `enabledMcpjsonServers`, or every entry under `enableAllProjectMcpServers`, whatever that store holds.
+    Since 3.6.0.46, in a folder you have not trusted, only the folder's own entry in `~/.claude.json` counts. Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/COMMANDS-mcp.md:158-159`**
+  - Was: "against any specific vendor's real endpoints, and no vendor is named here or in the code."
+  - Now: Added after it, nothing removed: "When the token endpoint answers `halo mcp login` without an `access_token`,
+    the error line names the answer's `error` and `error_description` (200 characters of each at most) and the names
+    of its keys, and no other value (3.6.0.46; before, it showed the whole answer, a refresh token in it included)."
+  - The evidence: Read in `halo_harness/mcp/oauth.py` (`_answer_shape`, used by `run_authorization_flow` and
+    `refresh_tokens`) and run: an answer holding `error`, `error_description` and `refresh_token` gave
+    `error=invalid_grant; error_description=code expired; keys: error, error_description, refresh_token`. Pinned by
+    `tests/test_mcp_oauth.py`. A refresh's error line is not shown to the person (`halo_harness/mcp/manager.py` names
+    `halo mcp login` instead), so the page names login only.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/COMMANDS-studio.md:17-18`**
+  - Was: "A second `halo studio` while one runs reuses it (prints the URL, opens the browser) unless `--port` asks for
+    another; `halo update` stops it before installing."
+  - Now: Added after it, nothing removed: "Halo takes a Studio to be running when something answers on the port
+    `~/.halo/studio.json` names: after a Studio that ended without closing, another program can be what answers
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in the code at tag `v3.6.0.45` and in 3.6.0.46's joined commit, where it did not change:
+    `existing_url` in `halo_harness/studio/launch.py`, which `halo studio` (`halo_harness/studio/server.py`), `--edit`
+    (`halo_harness/studio/edit_open.py`) and `halo init` (`halo_harness/init_cli.py`) use, checks only that the port
+    `studio.json` names answers. Not run: no other program was put on a dead Studio's port.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/CONFIG.md:62-63`**
+  - Was: "for the normalized cwd (this harness's own trust store -- written by a future trust-prompt flow, not yet
+    interactive)."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 an untrusted layer's `enabledPlugins` may only switch
+    plugins off: its `false` entries are laid over what the layers below it set, and its `true` entries and its list
+    form are dropped. Since 3.6.0.46 `halo worktree rm` reads these layers with the trust of the folder it runs in, as
+    a session does: in a folder you have not trusted, neither the folder's own `WorktreeRemoved` hook nor that of a
+    plugin only its settings switch on runs (before, both ran). Since 3.6.0.46 `halo recall` reads them so too: in a
+    folder you have not trusted, the `autoMemoryDirectory` of the folder's `.claude/settings.local.json` is not taken
+    (before, it was)."
+  - The evidence: 3.6.0.46 adds `enabledPlugins` to the keys an untrusted project or local layer loses and lays that
+    layer's `false` entries back over the lower layers' value (`halo_harness/config/settings.py`
+    `_TRUST_GATED_TOP_KEYS`, `_plugin_offs`); round two has `halo_harness/worktree_cli.py` `_fire_worktree_removed`
+    call `resolve_settings(cwd, trusted=is_trusted(cwd, load_claude_json()))`, and round three has
+    `halo_harness/recall.py` `_memory_sources` do the same. Pinned by `tests/test_security_round7_settings.py` (an
+    untrusted repo's own hook and its plugin's hook stay off; a trusted repo's run; recall's sources). For recall, run
+    in scratch homes at 3.6.0.46's joined code and at tag `v3.6.0.45`: an untrusted folder's
+    `.claude/settings.local.json` that names another folder as `autoMemoryDirectory` puts that folder's topic file
+    among recall's sources at the tag and not at the joined code; a trusted folder's, and your own user settings', do
+    at both. On Windows.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/CONFIG.md:191-192`**
+  - Was: "a server there needs first-time approval (`enabledMcpjsonServers`/`enableAllProjectMcpServers` in
+    `~/.claude.json` or user settings, or a print-mode run in a trusted folder,"
+  - Now: "a server there needs first-time approval (`enabledMcpjsonServers`/`enableAllProjectMcpServers` in the
+    folder's own entry in `~/.claude.json`, or, in a trusted folder or a git worktree of a trusted repo only, in a
+    settings file (yours, a `--settings` file, managed policy), or a print-mode run in a trusted folder,"
+  - The evidence: 3.6.0.46 changes this (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/doctor.py`, `halo_harness/mcp/doctor_deep.py`, `halo_harness/controller.py`,
+    `halo_harness/config/claude_json.py`). Its tests (`tests/test_security_round6g.py`) fail on 3.6.0.45's code, where
+    an entry in a folder that was not trusted was approved by a name in the user's settings and then started by a
+    session, by `halo mcp list`, `get` and `test`, by `halo doctor --mcp deep` and by `/mcp`'s diagnose keys. A second
+    reviewer ran 34 set-ups against the first fix and found four ways still open; they are closed and tested. Run on
+    Windows and Linux with made-up entries whose programs do not exist: no real server was started. Not run on macOS.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/CONFIG.md:196-197`**
+  - Was: "A repo's own settings cannot approve its servers, and `-p` in an untrusted folder does not auto-approve
+    them."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 the two settings keys approve nothing in a folder you have
+    not trusted, so a cloned repo cannot borrow a server name you listed. An entry there outranks a server of the same
+    name that you added yourself: while it waits for approval, yours does not connect in that folder."
+  - The evidence: 3.6.0.46 changes this (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/doctor.py`, `halo_harness/mcp/doctor_deep.py`, `halo_harness/controller.py`,
+    `halo_harness/config/claude_json.py`). Its tests (`tests/test_security_round6g.py`) fail on 3.6.0.45's code, where
+    an entry in a folder that was not trusted was approved by a name in the user's settings and then started by a
+    session, by `halo mcp list`, `get` and `test`, by `halo doctor --mcp deep` and by `/mcp`'s diagnose keys. A second
+    reviewer ran 34 set-ups against the first fix and found four ways still open; they are closed and tested. Run on
+    Windows and Linux with made-up entries whose programs do not exist: no real server was started. Not run on macOS.
+    The same-name case was one of the 34 set-ups: on 3.6.0.45 the folder's entry ran in place of the user's own
+    server; on 3.6.0.46 it waits, and the user's own does not connect there either.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/CONFIG.md:199-200`**
+  - Was: "invalid. `${VAR}` in an entry expands from the environment minus the harness's own provider keys."
+  - Now: Added after it, nothing removed: "A git worktree of a trusted repo counts for
+    `enabledMcpjsonServers`/`enableAllProjectMcpServers` in a settings file only when its record sits in that repo's
+    `.git/worktrees` (where `git worktree add` writes it) and names the worktree's `.git` file (3.6.0.46); a folder
+    that carries such a record itself, or whose `.git` is a link, does not count as one, nor does a submodule's
+    folder."
+  - The evidence: `halo_harness/config/claude_json.py` `linked_worktree_main` returns the main repo only when the
+    `.git` file is not a link, the record's `gitdir` names that `.git` file and the record's folder is
+    `<common>/worktrees`; `mcp/manager.py` drops the settings' two keys in an untrusted folder unless
+    `worktree_of_trusted_repo`. Pinned by `tests/test_security_round7_worktree.py`. Not run on macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/CONFIG.md:204-205`**
+  - Was: "servers) and `hooks/hooks.json` (hooks), with `${CLAUDE_PLUGIN_ROOT}` expanded to that plugin's own install
+    directory."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 a server of a plugin, of a pack or of `--plugin-dir` that is
+    reached by a url (`http`, `sse`, `ws`) expands `${VAR}` in its url and headers without the provider keys Halo
+    knows and without any variable named in Halo's key file (`~/.config/halo/env`): such a `${VAR}` stays as written,
+    and `halo mcp list` prints a note that it is unset. To give such a server a token, export it in your shell under a
+    name that is neither a provider key nor in that file. A plugin's or a pack's server that Halo starts as a program
+    (stdio) expands `${VAR}` from the whole environment Halo runs with, as before."
+  - The evidence: 3.6.0.46: `halo_harness/config/plugins.py` `_discover_one_plugin_root_mcp_servers` expands a server
+    that is not stdio from `tool_child_env` (`halo_harness/providers/config.py`: the environment minus the fixed
+    provider-key list and every name the key file holds), and a stdio one from the whole environment; an unset
+    `${VAR}` is left as written with a notice (`halo_harness/mcp/manager.py` `expand_string`), which `halo mcp list`
+    prints as a `Note:` line (`halo_harness/mcp_cli.py`). A probe of that function on 2026-12-28 with a made-up plugin
+    and key file showed it; no server was started and `halo mcp list` was not run end to end.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/EXTENSION_API.md:154`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "# 3.6.0.46: setup-check, which a Setup check block asks for by
+    itself (3.6.0.45 does not install a pack listing it)"
+  - The evidence: 3.6.0.46 adds `setup-check` to the names `permissions:` takes (`halo_harness/packs/manifest.py`
+    `PERMISSIONS`, `halo_harness/packs/schema/pack.schema.json`) and has each check block ask for it
+    (`halo_harness/packs/grants.py` `implied`). On 3.6.0.45's code a pack that lists it fails its manifest check and
+    is not installed (`halo_harness/packs/install.py`); a probe on 2026-12-28 showed it. Versions before 3.6.0.45 were
+    not tried.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/EXTENSION_API.md:285-286`**
+  - Was: "says what is missing. `HALO_PACK_ID` is the pack's id from its record, also for a linked pack in a folder of
+    another name."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 `bash` also decides the `Bash`, `BashOutput`, `PowerShell`
+    and `TaskStop` entries of the `allowed-tools:` of a pack's skills and prompt commands (a `run:` command's prompt
+    form too): without it they are not granted; `halo pack doctor` does not name `bash` for them: list it in
+    `permissions:` yourself, since Halo refuses a grant the pack does not request."
+  - The evidence: Read `halo_harness/tools/skill_gate.py` (`judge`, `_bash`), `halo_harness/commands/custom.py`
+    (`_discover_dir`: a `run:` command with no bash grant takes `_make_run` with its path),
+    `halo_harness/packs/manifest.py` (`needed`: no entry for a skill's or a command's `allowed-tools`) and
+    `halo_harness/packs/grants.py` (`_not_requested`). Pinned by `tests/test_skill_untrusted.py` and
+    `tests/test_security_round7_skills.py`. Not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/EXTENSION_API.md:1074`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**The grant** (3.6.0.46): a check runs the pack's program with your
+    rights; it can read what you can, Halo's key file included. A pack Halo does not ship runs its checks only once
+    you grant it `setup-check` (`halo pack enable <id> --grant setup-check`; `--grant-all` gives it only on the
+    explicit yes of [PACKS.md](PACKS.md), "Grants"). Each check block asks for that grant by itself, so leave it out
+    of `permissions:`: 3.6.0.45 does not install a pack that lists it. Until it is granted, `halo pack enable` and
+    `halo pack doctor` name that command, the block still shows in Setup, and running it answers `pack:<id>:<block>:
+    does not run until granted (halo pack enable <id> --grant setup-check)` and runs nothing. A pack Halo ships runs
+    its checks as before: it is one whose folder, or the folder its record says it was installed from, is Halo's own
+    `halo_harness/templates/packs/<id>`."
+  - The evidence: 3.6.0.46 adds the grant (`halo_harness/checks/pack.py` `_may_run`, `need_line`;
+    `halo_harness/packs/grants.py` `implied`, `shipped`, `POWER`; `halo_harness/studio/setup_packs_api.py`
+    `_run_check`; `halo_harness/studio/setup_check_api.py`), pinned by `tests/test_setup_packs_api.py` and
+    `tests/test_pack_first_run.py`. A probe on 2026-12-28 enabled the fixture pack `tests/fixtures/packs/setup-blocks`
+    in a scratch home on both trees, and installed a copy that lists `setup-check`: 3.6.0.45 refused it. Not run in a
+    browser; not run on Linux or macOS.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/GUEST.md:305-306`**
+  - Was: "in mode `read_only` its only tools are Read, Grep and Glob, held to the session's project folder whatever
+    the path or pattern (a read anywhere else, a Glob pattern with `..` that climbs out included, is a recorded
+    denial)."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 Grep's built-in search skips a file whose real place,
+    through a link or a Windows junction, is outside the folder it searches and the working folders; before, it read
+    it
+    ([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#permissions-grammar-modes-and-what-auto-means-here))."
+  - The evidence: Read in `halo_harness/tools/grep_tool.py` (`_iter_files`: the searched folder and the engine's
+    working folders are the roots) and run on Windows and on Linux without `rg`: a file link out was skipped, and on
+    Windows a junction out too. Pinned by `tests/test_tools_glob_grep.py`. A hand-out worker itself was not run for
+    this sentence; not run on macOS.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/HANDBOOK.md:435-437`**
+  - Was: "An allow rule matches exactly as before and auto mode with no rules still allows."
+  - Now: "Since 3.6.0.46 an allow rule allows a Bash or PowerShell line only when every command in it, the ones inside
+    `$( )` too, is allowed by an allow rule; a Bash command that only reads needs none
+    ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#what-an-allow-rule-covers)). Auto mode with no rules still allows."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: under `Bash(echo:*)` alone, `echo $(touch x)` and ``echo `touch x` `` are asked in
+    default and acceptEdits and refused in dontAsk (the tag allowed them); with `Bash(touch:*)` added the first is
+    allowed, and `echo "$(pwd)"` is allowed under `Bash(echo:*)` alone; under `PowerShell(Write-Output:*)` alone,
+    `Write-Output $(New-Item x)` is asked in default and acceptEdits and refused in dontAsk (the tag allowed it), and
+    allowed once `PowerShell(New-Item:*)` is there too; with no rules `auto` allows each
+    (`halo_harness/permissions.py` `_allow_covers`, `powershell_allow_matches`; `halo_harness/perm_ps_allow.py`).
+    Pinned by `tests/test_security_round7_reader.py` and `tests/test_security_round7_powershell.py`. On Windows; the
+    tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/INSTALL.md:109-110`**
+  - Was: "It saves the installer to your temp folder and runs that file in a new Windows PowerShell; an option goes at
+    the line's end (`... -File $env:TEMP\install-halo.ps1 -Yes`)."
+  - Now: Added after it, nothing removed: "When the download fails (no network, a proxy), the part after `;` still
+    runs an `install-halo.ps1` that is already in your temp folder, such as the one an earlier run saved: delete
+    `%TEMP%\install-halo.ps1` before you type the line again after a failure."
+  - The evidence: Typed on 2026-12-28 in Windows PowerShell 5.1 with the line's shape and an address where nothing
+    answers: `irm` printed that it could not connect, and the file already at that place ran. The real installer and
+    the real address were not used for it, and the case of an antivirus that removes the download was not run.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/INSTALL.md:213-214`**
+  - Was: "**Going back to an older release:** `halo update --to v<version>` installs that release (its checksums are
+    read first, Halo's other programs of this install are stopped, and the version that answers is checked)."
+  - Now: "**Going back to an older release:** `halo update --to v<version>` installs that release (Halo first checks
+    that the release has a `checksums.txt` file, without comparing that file with what it installs; Halo's other
+    programs of this install are stopped, and the version that answers is checked)."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); before `halo update` installs a release tag it reads the list of files attached to that release on
+    GitHub and refuses when none is named `checksums.txt` (`halo_harness/update_cli.py`, `halo_harness/update.py`
+    `tag_checksums`); for an install from git the file is not fetched and nothing is compared with it.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:209-210`**
+  - Was: "As before it fires in Bash on a path without such an ending (`/usr/bin/python3`), in PowerShell in any case,
+    and through a wrapper (`env`, `timeout`, `xargs`), a `bash -c` or `eval` string, a PowerShell script block,
+    `Start-Process` with the bare name, and from PowerShell through `cmd /c` and `powershell -Command`."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 it also fires in PowerShell on the name written with
+    PowerShell's escape character or with quotes inside it, read as PowerShell reads it (``R`emove-Item x``, ``r`m
+    x``, ``& "R`emove-Item" x``, `R"emove"-Item x`, `r'm' x`), and on a command in a double-quoted string's `$( )`
+    (`Write-Output "$(Remove-Item x)"`); an allow rule does not match such a spelling, so it gets the mode's answer
+    (asked in `default`). It also fires, since 3.6.0.46, on a command that PowerShell runs as a statement of its own
+    with no separator before it (`if ($x) { 'a' } Remove-Item y`, a command after a lone carriage return), on the
+    command an assignment runs (`$r = Remove-Item y`), on the one a `foreach` reads from and on the one `return`,
+    `throw` or `exit` is given ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#a-powershell-commands-name)). Halo knows
+    PowerShell's keywords from a fixed list: after the block of a keyword that a module adds (a DSC resource inside a
+    `configuration`) it does not read a statement of its own, and whether PowerShell runs one there was not tried."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` with
+    `PowerShell(Remove-Item:*)` as a deny, an ask and an allow rule (`halo_harness/perm_ps.py` `unescape_head`,
+    `_join_quoted_word`, `string_bodies`; `halo_harness/perm_ps_allow.py` `statements`; `halo_harness/permissions.py`
+    `ps_candidates`). Under the deny rule each spelling, and each of `if ($x) { 'a' } Remove-Item y`, `Get-ChildItem`
+    then a carriage return then `Remove-Item y`, `$r = Remove-Item y`, `foreach ($i in Remove-Item y) { }`, `return
+    Remove-Item y`, `throw Remove-Item y` and `exit Remove-Item y`, is denied in every mode (the tag: asked in
+    default, allowed in auto). Under the ask rule each of those seven is asked in default and in auto (the tag:
+    allowed in auto). Under the allow rule the spellings get the mode's answer. `configuration C { File f { }
+    Remove-Item y }` gets the mode's answer under the deny rule at both. That PowerShell lists the `Remove-Item` of
+    each of the seven as a command was asked of Windows PowerShell 5.1's parser (`Parser.ParseInput`, nothing run); it
+    does not parse the `File` line with no resource module loaded, and PowerShell 7 was not tried. Tests of these
+    shapes are in `tests/test_security_round7_powershell.py`, `tests/test_permissions_powershell.py` and
+    `tests/test_review3_a3.py`, which passed on Windows and on Linux (WSL) at the joined code. PowerShell itself was
+    not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:755-756`**
+  - Was: "Only a release tag (`v` and digits) gets the checksums read and the version check;"
+  - Now: "Only a release tag (`v` and digits) gets the check that its release has a `checksums.txt` file, and the
+    version check;"
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `halo update` reads only the list of files attached to the release and refuses when none is named
+    `checksums.txt` (`halo_harness/update_cli.py`, `halo_harness/update.py`).
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A Studio that ended without closing** (killed, crashed, or the
+    computer restarted) leaves `~/.halo/studio.json` behind. The next `halo studio`, `halo studio --edit` or `halo
+    studio --stop` then checks only that something answers on the port that file names, not that it is the Studio the
+    file describes. If another program holds that port by then, Halo opens your browser on that program's page and
+    hands it the old Studio's key, which no longer works. That page can read what earlier Studio pages saved in this
+    browser for that address (prompts you sent among it), and it can look like Studio. After a crash or a restart,
+    delete `~/.halo/studio.json` before you run `halo studio`, and type no key into a Studio page you did not expect."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `existing_url` and `stop` in `halo_harness/studio/launch.py` check only that the recorded port
+    answers; the page keeps sent prompts in the browser's storage for its address
+    (`halo_harness/studio/ui/src/routes/session/promptDraft.ts`). Not run.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Studio's page itself is served without its key** to any program
+    on this computer, from any account: it names the newest live session's id and the running packs' sections. No
+    request that reads or changes anything else passes without the key
+    ([STUDIO-security.md](STUDIO-security.md#security-model))."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `halo_harness/studio/server.py` `_static` asks for no token; every `/api/` route does. Not run.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **WebFetch and the Browser tool reach every address this computer
+    reaches**: this computer itself (localhost), your local network and, on a cloud machine, the address that serves
+    the machine's own metadata. Halo checks an address's scheme, not where it leads. In plan mode these reads run
+    without asking, so a model that follows instructions in a page or a file it read can fetch such a page and pass
+    what it got to another site in a second fetch's address. To be asked first, add ask rules (`WebFetch(domain:*)`
+    and `Browser(domain:*)` ask about every address), or stay in the default mode, where every fetch asks and the card
+    shows the address."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); WebFetch checks the scheme and offline mode before it connects and has no check of the address
+    (`halo_harness/tools/webfetch.py`); the mode table allows a web read in plan mode (`halo_harness/permissions.py`).
+    Not run against a metadata address.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Halo run as root on Linux or macOS** (a root shell, a
+    container): the Browser tool starts the browser with `--no-sandbox`, because Chrome does not start as root without
+    it. A page that breaks out of that browser's page process then runs as root, with nothing of the browser's in its
+    way. Run Halo as an ordinary user when the model will open web pages, or deny its web reads with a rule
+    (`Browser(domain:*)`)."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `halo_harness/browser_cdp.py` adds `--no-sandbox` when Halo's user id is 0. Not run as root.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A model server Halo starts for this machine only has no key**
+    (llama.cpp's server, MLX's and FreeToken's, started without `--lan`). Other programs and other accounts on this
+    machine can send it prompts, and so can a web page in your browser where the browser lets pages reach this
+    machine's own addresses; what such a page can read back depends on the server's build and was not checked. Stop
+    the server when you are not using it (`halo local stop <id>`)."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); no key argument is given to llama-server, mlx_lm.server or FreeToken when they are started for this
+    machine only (`halo_harness/providers/local_server_cmd.py`, `halo_harness/providers/local_runtime.py`,
+    `halo_harness/engines/descriptors.py`). Not run.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A model server on the network sends its key in the clear.**
+    `halo local serve --runtime <engine> --lan` and the pool's controller speak plain HTTP: someone who can watch that
+    network's traffic can read the key, the prompts and the replies, and with the key can use the server. A trusted
+    network only."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); both are given `http://` addresses (`halo_harness/engines/launch.py`,
+    `halo_harness/local_pool/launch.py`). No traffic was watched.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Nothing compares an install from git with a checksum or a
+    signature.** Halo's release tags are not signed. Before it installs a release tag, `halo update` checks that the
+    release on GitHub has a `checksums.txt` file; for an install from git, which is what the installers make, that
+    file is compared with nothing, and the installers do not check even that it is there. Someone who took over Halo's
+    GitHub account could move a tag. To install a release you chose, give its tag (`--ref <tag>`, `-Ref <tag>` on
+    Windows, `halo update --to <tag>`) and check that the commit the installer prints is the one you expect."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `halo_harness/update_cli.py` and `halo_harness/update.py` read only the list of the release's files;
+    `scripts/install-halo.sh` and `scripts/install-halo.ps1` have no such step; `git cat-file -p v3.6.0.45` shows a
+    tag with no signature.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **On Windows the install line runs the saved file even when its
+    download failed.** When `irm` cannot fetch the installer (no network, a proxy), the part after `;` still runs an
+    `install-halo.ps1` that is already in your temp folder, such as the one an earlier run saved. Delete
+    `%TEMP%\install-halo.ps1` before you type the line again after a failure. Typed in Windows PowerShell 5.1 against
+    an address where nothing answers: the file already there ran."
+  - The evidence: Typed on 2026-12-28 in Windows PowerShell 5.1 with the line's shape and an address where nothing
+    answers: `irm` printed that it could not connect, and the file already at that place ran. The real installer and
+    the real address were not used for it.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **The tool that builds Halo's package is not pinned.** An install
+    or an update from git fetches setuptools (68 or later, normally the newest) from PyPI to build Halo.
+    `requirements.lock` pins Halo's other packages by version and does not name setuptools; an install uses it as a
+    constraints file, so the hashes it holds are not compared."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `pyproject.toml` asks for `setuptools>=68`, `requirements.lock` has no setuptools line, and neither
+    the installers nor `halo update` pass a constraint for the build step.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A project's MCP server that is approved by name stays approved
+    when its entry changes.** A name in `enabledMcpjsonServers`, or `enableAllProjectMcpServers` (in the folder's own
+    entry in `~/.claude.json`, or in a settings file in a trusted folder), approves whatever command the `.mcp.json`
+    entry of that name holds, also after a `git pull` changed it. Halo's own approval (`/mcp`) is for one exact entry
+    and asks again after an edit: take the name off the list and approve the server in Halo to be asked after every
+    change."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); only Halo's own record (`~/.halo/mcp-approvals.json`) is keyed by the entry's content and its folder;
+    a name in `enabledMcpjsonServers`, or `enableAllProjectMcpServers`, approves before any hash is compared
+    (`halo_harness/mcp/manager.py`). A probe of that code on 2026-12-28: an entry approved in Halo went back to
+    waiting after its command was changed, and an entry approved by name stayed approved with the changed command. No
+    real server was started.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Halo decides a Bash command in the session's folder and the
+    `cd`s of that same command, not in a folder an earlier Bash call moved to.** The Bash tool keeps its folder from
+    one call to the next. After an allowed `cd ~`, a later `cat .ssh/id_rsa` is read as a file of the project, so a
+    Read rule on `~/.ssh` does not refuse it; after an allowed `cd` into another repository, a `git status` is judged
+    by the config of the session folder's repository, not of the one git runs in. A plain `cd` is allowed in every
+    mode; an ask rule `Bash(cd:*)` asks about each."
+  - The evidence: Read in the code at the joined commit `f008f13a`: the engine's folder is set once
+    (`halo_harness/permissions.py` `PermissionEngine.__init__`) and never from the Bash tool's kept folder
+    (`halo_harness/tools/bash.py` keeps it in `bash_state`); the decisions were run through `PermissionEngine.decide`.
+    No session was run for it.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A `cd` inside a `#` comment after a `;` still moves the folder
+    Halo reads the next commands in.** Halo cuts a line at a `;` inside a comment, so `cd ~; ls # ; cd <project>` with
+    `cat .ssh/id_rsa` on the next line is read as a `cat` in the project, while bash runs it in your home: a Read rule
+    on `~/.ssh` does not refuse it."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `f008f13a` and at tag `v3.6.0.45` with a
+    deny rule `Read(~/.ssh/**)`: allowed on both, while `cd ~; cat .ssh/id_rsa` is denied
+    (`halo_harness/permissions.py` `_bash_cwd_walk`). Bash was not run for it.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **On Windows Halo does not know where Git Bash's own folders
+    are.** Git Bash's `/` is Git's install folder and its `/tmp` is your temp folder. Halo reads a path written from
+    them (`/tmp/x`, `/usr/x`, `/etc/x`) as that folder of the current drive (`C:/tmp/x`), so a Read or Edit rule on
+    the real folder does not see it. Since 3.6.0.46 a `cd` to one of them leaves the folder unknown
+    ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#paths-in-a-bash-command)), but a `cd` whose `..` climb goes on with
+    `c/` (`cd ../../c/Users` from a folder right in your temp folder) is read from the drive, so the relative words
+    after it are read in another folder than the one Git Bash is in."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `c4bb2a92` and at tag `v3.6.0.45` on
+    Windows (`halo_harness/perm_shell.py` `bash_mount_path`, `bash_climb_leaves_drive`, `bash_mount_drive_path`;
+    `halo_harness/permissions.py` `_cd_destination`): `cat /tmp/zzq/k`, `/usr/zzq/k` and `/etc/zzq/k` are denied by
+    `Read(C:/tmp/zzq/**)` and the like; `cat /tmp/<lab>/secret/k.txt` and a write there are not refused by a rule on
+    the real temp folder; after `cd /`, `cd /tmp`, `cd /usr/bin` or a `cd` past the drive's root a relative `cat`
+    meets the Read deny rule; `cd <climb>/c/<lab> && cat secret/k.txt` is allowed under a deny on `<lab>/secret`,
+    while `cat <climb>/c/<lab>/secret/k.txt` is denied. Pinned by `tests/test_security_round7_paths.py`, not run for
+    this entry. Git Bash was not run for this entry.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Halo does not read a file that a repository's git config
+    includes** (`include.path`, `includeIf.<...>.path`). Such a repository counts as one whose config names a program,
+    even when the included file names none: every git command in it is asked about in default and acceptEdits and
+    refused in plan and dontAsk. An allow rule of yours (`Bash(git status:*)`) allows it again, except in plan."
+  - The evidence: Read in the code at the joined commit `f008f13a` (`halo_harness/perm_gitconfig.py` `_runs`: a `path`
+    key of `include` or `includeif` counts as a program) and run through `PermissionEngine.decide` in a scratch
+    repository made with `git config --local include.path ../other.cfg` (the included file does not exist).
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A `gh` command is decided without the repository's git config.**
+    `gh pr status` and `gh pr view` count as commands that only read in a repository whose own config names a program
+    or whose hooks folder holds `post-index-change`, where `git status` does not. Whether gh runs git there, and
+    whether that git starts the program, was not checked."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `c4bb2a92`: `gh pr view 1` in a scratch
+    repository whose config sets `core.fsmonitor` to a program, and `gh pr status` in one with
+    `.git/hooks/post-index-change`, are allowed in every mode, while `git status` there is asked in default and
+    refused in plan and dontAsk (`halo_harness/permissions.py` `_git_runs_repo_program` looks at git segments only).
+    gh was not run. On Windows only; not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A Read rule is held against the files of the readers Halo knows,
+    not of every program.** A file given to `source` or `.`, to `curl -d @<file>`, `curl -T` or `wget --post-file=`,
+    or to `scp`, `rsync` or `zip` is not checked against your Read rules: under `Read(.env)`, `source .env` is asked
+    in `default` and allowed in `auto`, as in 3.6.0.45."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `c4bb2a92` and at tag `v3.6.0.45` with
+    `Read(.env)`: `source .env`, `. .env`, `curl -d @.env`, `curl -T .env`, `wget --post-file=.env`, `scp .env host:`,
+    `rsync .env host:` and `zip a.zip .env` are asked in default and acceptEdits, refused in plan and dontAsk and
+    allowed in auto on both, while `cat .env` and `cp .env x` are denied (`halo_harness/permissions.py`
+    `_BASH_FILE_READERS`, `halo_harness/permissions_bash_io.py`). On Windows only; not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A bash glob option set earlier in the same command is not
+    read.** After `shopt -s dotglob` Halo lists a glob's files as if the option were off: under `Read(.hid/**)`, with
+    a `k.txt` in `.hid` and in a visible folder, `shopt -s dotglob; cat */k.txt` is asked in `default` (for the
+    `shopt`) and allowed in `auto`. The same for what a command writes or removes: under `Edit(.env)`, with a `.env`
+    in `build`, `shopt -s dotglob; rm build/*` is asked in `default` and allowed in `auto`, though `build/*` then
+    names `build/.env`. Checked for `dotglob` only."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` with
+    `Read(.hid/**)` in a project holding `vis/k.txt` and `.hid/k.txt`: `shopt -s dotglob; cat */k.txt` is asked in
+    default and acceptEdits, refused in plan and dontAsk and allowed in auto on both, while `cat .hid/k.txt` is
+    denied; and with `Edit(.env)` in a project holding `build/.env`: `shopt -s dotglob; rm build/*` is asked in
+    default and acceptEdits and allowed in auto on both, while `rm build/.env` is denied
+    (`halo_harness/permissions.py` `_bash_glob`, `_bash_write_deny_hit`). In Git Bash 5.2 on Windows `shopt -s
+    dotglob; echo build/*` printed `build/.env` among the names in a scratch folder; the `rm` was not run. `globstar`,
+    `nocaseglob` and `GLOBIGNORE` were not tried. On Windows only; not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **On Windows Halo does not read a `file:` address with a host
+    other than `localhost` as a path.** It cannot place `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an
+    address with `%2F` or `%5C` in its path or with more slashes than `file:///`: any Read deny rule refuses such an
+    address, whatever its path, a Read ask rule asks about it (`auto` included), and with neither it is decided as a
+    Read outside the working folders. `file://localhost/c$/x` is read as a folder `c$` of the current drive, so no
+    Read rule for the share's files sees it. Whether Windows or a browser opens these as the share was not checked."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `c4bb2a92` on Windows with deny rules
+    `Read(<outside folder>/secret/**)` and `Read(.env)`, an ask rule, and none (`halo_harness/permissions.py`
+    `browser_address_kind` returns no path for a host other than localhost, `%2F`/`%5C` or extra slashes;
+    `_unplaced_read`). Pinned by `tests/test_security_round7_paths.py`, not run for this entry. No browser was
+    started, and whether Windows or a browser opens these addresses as the share was not checked.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A Browser read or screenshot is decided on the address Halo
+    noted at the end of an earlier Browser call.** A page that has moved itself to a `file:` address since then, or
+    that shows one in a frame, is not decided as a Read of that file. Read in the code; no browser was started for
+    it."
+  - The evidence: Read in the code at the joined commit `c4bb2a92`: `halo_harness/permissions.py` `browser_address`
+    takes, for a call other than open, the address `halo_harness/tools/browser.py` noted in `page_answer` at the end
+    of the last open, read, click, type, key, scroll, back or js call (a screenshot does not note one), and
+    `browser_address_kind` reads only that address. No browser was started.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Halo's own git downloads nothing in a partial clone** (3.6.0.46;
+    a clone made with `--filter=blob:none`): a file whose content is not on this computer yet is not fetched for it.
+    `/review` of a target that needs one ends with `git diff failed:` and git's reason, and an outcome counts no added
+    or removed lines. When the last commit has such files (a clone made with `--no-checkout` too), `-w` and a
+    sub-agent's `isolation: worktree` get no worktree and run in the folder itself, and Try it, in a folder you have
+    not trusted, runs in an empty throwaway folder whose words say the project is not a git repo. Run `git checkout`
+    or the same `git diff` yourself once (your git downloads the files), then try again."
+  - The evidence: `halo_harness/git_own.py` sets every listed `protocol.<name>.allow` to never and
+    `GIT_NO_LAZY_FETCH=1`; `worktree.py`, `crew/trial_run.py` (in a folder that is not trusted) and
+    `outcomes/evidence.py` take their git from it, and `throwaway` falls back to an empty folder when `git worktree
+    add` fails. Runs on 2026-12-28 and 2026-12-29 (git 2.45.1, Windows) in blob:none clones; not run on Linux or
+    macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **In a folder you have not trusted, Halo's own git skips the
+    folder's filters** (3.6.0.46: the ones its own git config names; Git LFS from your own git config still runs). An
+    outcome then counts a filtered file's lines as they are on disk (after `git lfs install --local` in that folder:
+    against the LFS pointer the commit holds), and `/rewind` keeps no content from before a Bash command for a file
+    under such a filter. A folder you trust keeps its filters, and so does a worktree that `git worktree add` made of
+    it."
+  - The evidence: `halo_harness/git_own.py` empties the folder's own filter drivers for an untrusted folder and reads
+    a worktree whose record sits in a trusted repository's `.git/worktrees` as trusted; `halo_harness/shadow.py`
+    `git_head_before` returns no before for a path `check-attr` gives one of them. Runs on 2026-12-28 (git 2.45.1,
+    git-lfs 3.5.1, Windows) by the first drafter; pinned by `tests/test_security_round6b.py` and
+    `tests/test_security_round7_worktree.py` (`test_b3_git_own_real_worktree_of_trusted_repo_keeps_filters`).
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Halo's own git stays out of submodules whose config it cannot
+    read** (3.6.0.46, in a folder you have not trusted). With more than 64 checked-out submodules (nested ones
+    counted), or when reading one's git config fails or takes too long, its git status and diff there go into none of
+    them: a submodule with edited or new files is then not listed in the session's git status, around a Bash command
+    or in a workflow's check for changes (one whose commit moved still is). When it cannot read the folder's own git
+    config, it runs no git status or diff there: the session's environment block has no git status, and `/review` ends
+    with `git diff failed: the folder's git config could not be read in time`."
+  - The evidence: `halo_harness/git_own.py`: `_submodule_dirs` stops past `_MAX_SUBMODULES` (64) or on a failed read,
+    and `command` then adds `--ignore-submodules=dirty` to status and diff and `submodule.recurse=false`; a failed
+    read of the folder's own config raises `Unread`, which `agent/prompt.py` reads as no git and `review/target.py`
+    turns into that message. Pinned by `tests/test_security_round7_submodules.py`; the failures are simulated there,
+    and no real input that makes the folder's own read fail was found.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **With an older git, less of this applies.** Before git 2.31, the
+    filters a folder's own config names are not emptied for Halo's own git (git does not read the setting Halo passes
+    them in). Before git 2.26, Halo cannot tell a hooks folder your global config chose from the folder's, so in a
+    folder you have not trusted Halo's own worktree calls run no hooks at all. Before git 2.44, a partial clone's
+    missing file can still be fetched when the folder's config allows a transport of its own (`protocol.<name>.allow`)
+    and a `git-remote-<name>` program is installed. `git --version` says which git you have."
+  - The evidence: Read in `halo_harness/git_own.py`: the filters are emptied through GIT_CONFIG_COUNT (read by git
+    2.31 and later), the hooks folder's scope through `git config --show-scope` (2.26 and later; older git falls back
+    to `--local`, and the hooks folder is then always replaced), and the lazy fetch is stopped by GIT_NO_LAZY_FETCH
+    (2.44 and later) beside `protocol.allow=never` and seven named protocols. A run on 2026-12-28 with git 2.45.1
+    showed that a folder's own `protocol.foo.allow=always` overrides `-c protocol.allow=never` (git then looked for
+    `git-remote-foo`). Not run with a git older than 2.45.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **The coach pack's `git remote get-url origin` runs as plain git**
+    in the project folder, without your asking, when it records which project a run belongs to. In a folder whose
+    config names an fsmonitor program, a filter and a diff converter, and whose `.git/hooks` holds a `post-checkout`
+    hook, it started none of them."
+  - The evidence: The coach pack's `engine/coach_experience.py` `_remote` (for `project_of`) calls git directly; the
+    terminal's status bar and a sub-agent's worktree branch now go through `halo_harness/git_own.py`
+    (`tests/test_security_round7_owngit.py`). The command was run with plain git on 2026-12-29 (git 2.45.1, Windows)
+    in such a folder with an origin set; the marker stayed empty. Not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Orchestra and `halo audit` run plain git** in the project
+    folder, on your own command: their git obeys the folder's own git config in every folder, as a git command you
+    typed does. In a folder you have not trusted, Orchestra's `git worktree add` runs the folder's filters and
+    `post-checkout` hook."
+  - The evidence: `halo_harness/orchestra/gitops.py` builds `["git", ...]` for its worktree add, merge, commit and
+    show; `halo_harness/privacy_scan.py` and `privacy_commits.py` (`halo audit`) run `["git", *args]`. Read only; no
+    Orchestra run was made.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A project's or a plugin's command or skill that you type
+    yourself runs its read-only pre-run commands with no card.** In a folder you have not trusted, a typed `/name`
+    gets nothing from its `allowed-tools`, but a `` !`cmd` `` line that your rules and mode allow without asking still
+    runs before the text is sent, for example `` !`cat notes.txt` `` in every mode (and one that writes in the folder
+    in acceptEdits, auto and bypassPermissions), and what it prints goes to the model. The model's `Skill` call for
+    the same skill is asked first in default, acceptEdits and plan mode. Read a cloned project's `.claude/commands/`
+    or `.claude/skills/` file before you type its name."
+  - The evidence: Read `halo_harness/tools/skill_gate.py` (`for_slash` returns the engine's decide, no card) and
+    `halo_harness/commands/registry.py` (`run_preexec_commands`: an ask is a refusal, an allow runs); a probe on
+    2026-12-28 typed an untrusted project's skill and command with `cat notes.txt` and `touch made.txt` spans in all
+    six modes. Run on Windows only.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **The model's `Skill` call to a pack's skill grants its other
+    `allowed-tools:` entries without the pack's grants.** In a folder you have trusted, an entry such as `Write` or
+    `WebFetch` is allowed for the rest of the turn also when the pack holds no `home-write` or `network` grant; since
+    3.6.0.46 only `Bash`, `BashOutput`, `PowerShell` and `TaskStop` wait for its `bash` grant. Read an enabled pack's
+    `skills/` before you use it in a trusted folder."
+  - The evidence: `halo_harness/tools/skill_gate.py` `judge` drops only the bash grant's tools for a pack without
+    `bash`, and `halo_harness/tools/skill.py` registers every kept entry as a session allow rule until the next user
+    message. Left open by decision in 3.6.0.46. Read only; the second fixer's probe showed `Write` allowed for such a
+    pack.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A plugin's or a pack's hook with `"shell": "powershell"` gets
+    `${CLAUDE_PLUGIN_ROOT}` in its `command` as the folder's path is written, whatever that path holds.** Since
+    3.6.0.46 any other command hook reads a path with a character but letters, digits, spaces and `_ . / : @ % + = , ~
+    -` from the `CLAUDE_PLUGIN_ROOT` variable instead. Keep a plugin with PowerShell hooks, and a `--plugin-dir`,
+    under a path of those characters."
+  - The evidence: `halo_harness/packs/interpreter.py` `expand_hook`: the `powershell` branch replaces the placeholder
+    with `str(root)`; the other branch fills a plain root quoted and puts `$(cygpath -m "$CLAUDE_PLUGIN_ROOT")`
+    (Windows) or `${CLAUDE_PLUGIN_ROOT%%}` in for any other root. Pinned for the shell branch by
+    `tests/test_security_round7_skills.py` (M1). The PowerShell branch was read, not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **`halo mcp list` and `halo mcp get` still print a secret in some
+    args.** A value after `-t`, or after another flag whose name does not end in a word such as `token`, `key`,
+    `secret`, `password`, `pass`, `cookie`, `auth` or `pat`, prints as written unless it has a key shape Halo's
+    redaction knows or holds the value (8 characters or more) of a variable of the environment Halo runs with whose
+    name ends in such a word (a settings file's `env` block does not count). Give a server its token in the entry's
+    `env`, which neither command prints."
+  - The evidence: `shown_args` in `halo_harness/mcp_cli.py` reads a flag's name (camelCase split since round two); a
+    one-letter flag or a name without a secret word passes its value through unless `redact.sanitize_text` or the
+    value of a secret-named variable of `os.environ` (`_secret_values`) matches it. `_cmd_get` and
+    `format_mcp_list_line` print a stdio server's command and args, never its `env`. A probe of `shown_args` on
+    2026-12-29; not run against a real server.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A plugin's or a pack's MCP server that Halo starts as a program
+    (stdio) expands `${VAR}` from the whole environment Halo runs with**, provider keys included:
+    `${OPENROUTER_API_KEY}` in its `args` or `env` is put in with the key. Since 3.6.0.46 only a server reached by a
+    url expands without them. Such a program runs as you and can read Halo's key file in any case; enable only plugins
+    and packs you would give your keys."
+  - The evidence: `halo_harness/config/plugins.py` `_discover_one_plugin_root_mcp_servers` passes the whole
+    environment to `expand_config` for a stdio server and the stripped one only for the others; a project's
+    `.mcp.json` entry expands from the stripped one (`halo_harness/mcp_setup.py`, finding 19). A probe on 2026-12-28
+    with a made-up plugin: its stdio args got the made-up provider key. No server was started.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **`halo pack enable <id> --grant-all` asks only about the grants
+    that run a pack's code with your power.** For a pack Halo does not ship it prints and asks about `studio-script`,
+    `studio-routes`, `doctor`, `services`, `hooks`, `setup-check` and `cli:<verb>`; its `mcp:<server>` grants come
+    with no question of their own, and a granted MCP server that Halo starts as a program runs with your rights. Name
+    each grant (`--grant NAME`) to choose."
+  - The evidence: `halo_harness/packs/grants.py` `enable`: with `grant_all` only `power_lines` (`is_power`: `POWER`
+    and `cli:<verb>`) needs the `confirm` of `halo_harness/packs/cli_ask.py` `grant_yes`; every requested grant is
+    then given. Left open by decision in 3.6.0.46. Read only, not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **`halo pack test <id>` runs a pack's Setup checks without the
+    `setup-check` grant.** It is a command for a pack's author; Studio's Setup and Check pages still wait for the
+    grant (3.6.0.46). Run it only on a pack whose programs you would run yourself."
+  - The evidence: `halo_harness/packs/test_run_proc.py` `setup` calls `halo_harness/checks/pack.py` `run_block` for
+    each check block, which does not read the grant; Studio's Setup routes and Check job ask `may_run` / `waiting`
+    first (`halo_harness/studio/setup_packs_api.py`, `halo_harness/studio/setup_check_api.py`). Left open by decision.
+    Read only, not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Glob still lists the names of files that a link leads to outside
+    the working folders.** A Glob over a project lists a file link that leads out of it and, on Windows, the files
+    under a junction that leads out: their paths, not their contents (seen in runs on Windows and Linux). Grep's
+    built-in search skips them since 3.6.0.46; it does not enter a folder link that is not a junction, wherever it
+    leads, as before. With `rg` on PATH Grep leaves the walk to ripgrep, which Halo starts without `--follow`: in a
+    run on Linux ripgrep skipped every file link and folder link it met, inside ones too, and how ripgrep on Windows
+    treats a junction was not run. A Read deny rule for the folder the link leads to (`Read(//<folder>/**)`) keeps
+    those files out of Glob's answer."
+  - The evidence: `halo_harness/tools/glob_tool.py` was not changed in 3.6.0.46; `halo_harness/tools/grep_tool.py`
+    passes `--no-follow` to ripgrep since round two. Run on Windows (Python 3.11): Glob `**/*.txt` listed a file link
+    out and a file under a junction out; Grep with ripgrep 15.0.0 and a `--follow` config returned no linked file. The
+    Linux runs (Glob, and ripgrep 16.0.0 without a config) are the first drafter's. Not run on macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **On a Python without tarfile's `filter=` (3.10.0 to 3.10.11,
+    3.11.0 to 3.11.3) Halo's own check unpacks a llama.cpp archive.** Since 3.6.0.46 it checks each member before it
+    is written into `~/.halo/runtimes/<tag>/`: a member or a link that would end outside that folder, a name with a
+    root or a drive, a hard link to a symlink, and anything but a file, a folder or a link fail the unpack, and what
+    was written before the failing member stays there (`halo local runtime remove <tag>` deletes it). Unlike the
+    `data` filter of a newer Python, it keeps a file's mode as the archive gives it, a set-user-id bit included, and
+    when Halo runs as root also the owner the archive names. Python 3.10.12, 3.11.4 and later use the `data` filter;
+    since 3.6.0.46 a hard link to a symlink fails the unpack there too."
+  - The evidence: Read in `halo_harness/providers/local_runtime_fetch.py` (`unpack_archive`, `_members_kept_inside`,
+    and round two's `_refuse_hard_link_to_symlink` and `_data_filter_no_hard_link_to_symlink`) and in CPython
+    3.10.11's, 3.11.3's and 3.11.4's `tarfile.py` (the first drafter). Run on Windows on 2026-12-29 with CPython
+    3.11.3 (no `tarfile.data_filter`) and 3.11.7 (with it): a hard link to a symlink failed with `is a hard link to a
+    symlink`, a hard link to a file unpacked. Pinned by `tests/test_local_runtime_fetch.py` and
+    `tests/test_security_round7_fetch.py`. Not run on Linux or macOS, and not against a real llama.cpp release; the
+    mode and the owner were not seen in a run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Under an allow rule, a command inside `$( )`, backquotes or `<(
+    )` needs a rule of its own unless Halo reads it as one that only reads (since 3.6.0.46).** `date` and `sort` are
+    not read so, and neither is `git branch --show-current`. Under `Bash(mkdir:*)`, `Bash(tar:*)`, `Bash(echo:*)`,
+    `Bash(cat:*)` or `Bash(diff:*)` alone, `mkdir -p "backup/$(date +%F)"`, `tar czf "logs-$(date +%F).tgz" logs/`,
+    `echo "$(date)"`, `echo "Branch: $(git branch --show-current)"`, `cat > notes.txt <<EOF` with a `$(date +%F)` in
+    its body, and `diff <(sort a.txt) <(sort b.txt)` are asked in `default` and refused in `dontAsk`; 3.6.0.45 allowed
+    them."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: each of the six lines under the one allow rule named for it is asked in default and
+    acceptEdits and refused in dontAsk, and was allowed at the tag; `mkdir -p "backup/$(date +%F)"` is allowed once
+    `Bash(date:*)` is there too (`halo_harness/permissions.py` `_allow_covers`, `is_read_only_bash_segment`). On
+    Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Two shapes are asked under allow rules that name their commands
+    (since 3.6.0.46).** A group inside a substitution: `echo $( { touch x; } )` is asked under `Bash(echo:*)` and
+    `Bash(touch:*)` (a group on its own, `{ echo a; touch x; }`, was asked in 3.6.0.45 too). And a here-document
+    inside `$( )` whose body has a line that starts with its end word and goes on with a `)` (`EOF)`): bash 5.2 ends
+    the body at such a line and runs what follows it, so Halo reads the line as one that never closes. For the first,
+    the ask card saves a rule named after the brace beside the two others (`Bash(echo:*), Bash({:*), Bash(touch:*)`):
+    under the three that line is allowed, and the same line with another command in the group is asked."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: `echo $( { touch x; } )` under `Bash(echo:*)` and `Bash(touch:*)` is asked in default
+    (the tag allowed it); `{ echo a; touch x; }` and `(echo a; touch x)` under the same two rules are asked in default
+    at both; the card's suggestion for the first is `Bash(echo:*), Bash({:*), Bash(touch:*)`, under which it is
+    allowed and `echo $( { mkdir y; } )` is asked. The here-document shape is pinned by
+    `tests/test_security_round7_reader.py` (seven texts, each asked under `Bash(echo:*)`); run in Git Bash 5.2.26 on
+    Windows and in bash 5.2.21 on Linux (WSL), bash made the marker file of each of the seven, and of none of three
+    texts whose line does not end the body. On Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Under an Edit path deny rule, a shell write to a target Halo
+    cannot place is refused (since 3.6.0.46).** With any such rule, `Edit(.env)` for one, `echo x > $LOG`, `echo x >>
+    logs/$(date +%F).log`, ``cat x.txt > `mktemp` `` and a loop's `cp "$f" "$f.bak"` are refused in every mode, `auto`
+    and `bypassPermissions` too: the target may be any path. Write the path out (`echo x > logs/today.log`) to have it
+    read. A `$` inside single quotes is read the same way, though bash takes it as text: `echo x > '$HOME'/notes.txt`
+    is refused too. Under an Edit path ask rule, a workflow run's command consent lets no such command run
+    ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032))."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started with `Edit(.env)` as a deny rule: the five lines are denied in default, acceptEdits,
+    dontAsk, plan, auto and bypassPermissions (the tag: asked in default and acceptEdits, allowed in auto); `echo x >
+    out.txt`, `echo x > /tmp/out.$$` and `echo x > "$HOME/notes.txt"` are decided as at the tag; with no Edit path
+    rule `echo x > $LOG` is decided as at the tag (`halo_harness/permissions.py` `_bash_write_deny_hit`). With
+    `Edit(protected/**)` as an ask rule and a live grant, `halo_harness/crew/run_consent.py` `lift` leaves `echo
+    checked >> $F` asked at the joined code and allowed it at the tag. Pinned by
+    `tests/test_security_round7_paths.py`. On Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **An Edit rule for the files below a folder does not hold when the
+    folder itself is removed or moved.** Under `Edit(build/**)` as a deny rule, `rm build/key.txt` is refused, and `rm
+    -rf build` and `mv build old` are decided as with no rule: asked in `default`, allowed in `acceptEdits` and
+    `auto`. The same for `Remove-Item -Recurse build` and `Move-Item build old` in PowerShell (asked in `default` and
+    `acceptEdits`, allowed in `auto`), and as in 3.6.0.45. Halo holds the words of a command against the rule, not the
+    files below a folder it names."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started with `Edit(build/**)` as a deny rule in a project holding `build/key.txt`: the decisions
+    are the ones the line gives, the same at the tag (`halo_harness/permissions.py` `_bash_write_deny_hit`,
+    `halo_harness/permissions_ps.py` `write_hit`). On Windows only; not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **An Edit ask rule does not ask about a shell write.** Under
+    `Edit(.env)` as an ask rule, the Edit and Write tools are asked about in every mode but `dontAsk` (refused) and
+    `bypassPermissions` (allowed). `echo x > .env` in Bash and `Set-Content .env x` in PowerShell are decided as with
+    no rule: allowed in `auto`, and `echo x > .env` in `default` by an allow rule `Bash(echo:*)`. An Edit deny rule
+    does refuse them, and a Read ask rule does ask about a shell reader (`cat .env`). As in 3.6.0.45. A workflow run's
+    command consent does hold the rule: it lets no command run that writes where the rule points
+    ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032))."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started with `Edit(.env)` as an ask rule: the Edit and Write tools on `.env` are asked in
+    default, acceptEdits, plan and auto, refused in dontAsk and allowed in bypassPermissions; `echo x > .env` and
+    `Set-Content .env x` are asked in default, refused in dontAsk and allowed in auto, as with no rule, and `echo x >
+    .env` under `Bash(echo:*)` is allowed in default; with `Edit(.env)` as a deny rule `echo x > .env` is denied in
+    every mode; with `Read(.env)` as an ask rule `cat .env` is asked in default, acceptEdits, plan and auto. The same
+    at the tag (`halo_harness/permissions.py`: the Bash and PowerShell branches hold a write against deny rules only).
+    With `Edit(protected/**)` as an ask rule and a live grant, `halo_harness/crew/run_consent.py` `lift` leaves `echo
+    checked >> protected/ledger.txt` and `Add-Content protected/ledger.txt checked` asked, at both. On Windows only;
+    not run on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **Under PowerShell allow rules, a line of two or more commands
+    needs a rule for each of them, and some statements no cmdlet rule covers (since 3.6.0.46).** Under
+    `PowerShell(Get-ChildItem:*)` alone, `Get-ChildItem -Recurse | Select-String "TODO"` and `Get-ChildItem (Join-Path
+    $PWD 'src')` are asked in `default` and refused in `dontAsk`; 3.6.0.45 allowed them. A method call, an assignment,
+    a redirection or a .NET call written as a statement of its own is asked whatever cmdlet rules you have:
+    `ForEach-Object { $_.Name.ToUpper() }`, `ForEach-Object { $total += $_.Length }`, `ForEach-Object {
+    [math]::Round($_.Length / 1kb) }` and `Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-7) }` after a
+    `Get-ChildItem |`. An exact rule for the whole line allows such a line. A method call in a command's arguments is
+    asked in the same way (`Write-Output $x.Delete()`, `git commit -m $msg.Trim()`), and so is a variable, a string or
+    a group followed by a member's name and `(` in the middle of a word (`Write-Output --opt=$x.M(1)`), which
+    PowerShell reads as text. A rule with a `*` of its own (a pattern) is held against each command of the line too:
+    `PowerShell(Get-ChildItem * | Measure-Object)` no longer allows `Get-ChildItem a.txt | Measure-Object`, which
+    3.6.0.45 allowed. As before, `PowerShell(Get-ChildItem:*)` does not match a line whose first command name is
+    followed straight by `;` (`Get-ChildItem;Remove-Item x`)."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: under `PowerShell(Get-ChildItem:*)` alone the two lines are asked in default and
+    acceptEdits and refused in dontAsk (the tag allowed them) and allowed once `PowerShell(Select-String:*)` or
+    `PowerShell(Join-Path:*)` is there too; `Get-ChildItem *.txt | ForEach-Object { $_.Name.ToUpper() }`,
+    `Get-ChildItem | ForEach-Object { $total += $_.Length }` and the `[math]::Round` line under
+    `PowerShell(Get-ChildItem:*)` and `PowerShell(ForEach-Object:*)`, and the `AddDays` line under rules for
+    `Get-ChildItem`, `Where-Object` and `Get-Date`, are asked in default; the first is allowed under the exact rule
+    `PowerShell(Get-ChildItem \*.txt | ForEach-Object { $_.Name.ToUpper\(\) })` at both, and under the same rule
+    written with a plain `*` it is asked at the joined code and allowed at the tag; `Get-ChildItem a.txt |
+    Measure-Object` under `PowerShell(Get-ChildItem * | Measure-Object)` is asked in default at the joined code and
+    allowed at the tag, and `Get-ChildItem a.txt -Recurse` under `PowerShell(Get-ChildItem * -Recurse)` is allowed at
+    both; `Get-ChildItem;Remove-Item x` under `PowerShell(Get-ChildItem:*)` is asked at both
+    (`halo_harness/perm_ps_allow.py`; `halo_harness/permissions.py` `powershell_allow_matches`). Pinned by
+    `tests/test_security_round7_powershell.py`. On Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A PowerShell line Halo cannot read for the allow check is asked,
+    whatever cmdlet rules you have (since 3.6.0.46).** For example a line with an unclosed quote, comment, group or
+    block, and one nested deeper than 16; the line `git --% status ; Remove-Item x`, which PowerShell reads as one
+    `git` command with the rest as its text; and, in a line of more than one command, a backtick or a quote inside a
+    command word, and a call through `&` or `.` on a variable or through `&` on a string. 3.6.0.45 allowed each of
+    these under the same rules. An exact rule that names the whole line and a bare `PowerShell` rule allow such a
+    line, as before. Halo's reading of a PowerShell line was checked against the parser of Windows PowerShell 5.1;
+    PowerShell 7 was not tried."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started, each under an allow rule for every cmdlet the line names: `Get-ChildItem |
+    Select-String "TODO` (a quote left open), `Get-ChildItem | ForEach-Object { $_.FullName` (a block), `Get-ChildItem
+    . ; Get-Date <# open` (a comment), `Get-ChildItem (Join-Path $PWD 'src'` (a group), `Write-Output` with `Get-Date`
+    inside 17 pairs of parentheses (allowed inside 16), ``Get-ChildItem | R`emove-Item x``, `Get-ChildItem . ; & $x`,
+    `Get-ChildItem . ; & "x.exe"` and `Get-ChildItem . ; . $x` are asked in default; the tag allowed each under those
+    rules. `Write-Output 'abc` (one command, its quote left open) under `PowerShell(Write-Output:*)` is asked in
+    default (the tag allowed it) and allowed at both under the exact rule `PowerShell(Write-Output 'abc)` and under a
+    bare `PowerShell` rule; `& $cmd x` alone under `PowerShell(&:*)` is allowed at both; `git --% status ; Remove-Item
+    x` under `PowerShell(git:*)`, alone or with `PowerShell(Remove-Item:*)`, is asked in default (the tag allowed it)
+    and allowed at both under the exact rule for its whole text and under a bare `PowerShell` rule, `git --% status`
+    under `PowerShell(git:*)` is allowed at both, and Windows PowerShell 5.1's parser reads one command, `git`, in
+    each (`halo_harness/perm_ps_allow.py` `read`, `DEPTH`). How PowerShell reads a line was asked of Windows
+    PowerShell 5.1's own parser (`Parser.ParseInput`, nothing run) for the lines of this round; PowerShell 7 was not
+    installed and not tried. On Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **The ask card cannot save a rule for every line.** Its answer is
+    cut at `, ` into one rule each. For a PowerShell line that only an exact rule covers and that holds a `, ` or a
+    line break, the card shows cmdlet rules, and the line is asked again the next time (`Get-ChildItem | Select-Object
+    Name, @{Name='KB'; Expression={...}}` with a `[math]::Round(...)` in the braces); an exact rule you write into the
+    settings file yourself allows it. Where such a line has a method call in a command's arguments (`Get-ChildItem |
+    ForEach-Object { Write-Output $_.Name.Split(', ') }`), the card shows only the rule for the line's first command."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: for `Get-ChildItem | ForEach-Object { Write-Output $_.Name.Split(', ') }` the
+    decision's suggested rule is `PowerShell(Get-ChildItem:*)`, and under that rule the line is asked in default. Run
+    through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch folders, no shell
+    started: for `Get-ChildItem | Select-Object Name, @{Name='KB'; Expression={[math]::Round($_.Length / 1kb, 2)}}`
+    the decision's suggested rule is `PowerShell(Get-ChildItem:*), PowerShell(Select-Object:*)` and under those two
+    rules the line is asked in default; for `Get-ChildItem |` + a line break + `ForEach-Object { $_.Name.ToUpper() }`
+    it is `PowerShell(Get-ChildItem:*), PowerShell(ForEach-Object:*)`, asked likewise; the first line under one exact
+    rule for its whole text (its `(` and `)` escaped) is allowed in default at both (`halo_harness/permissions.py`
+    `suggest_rule`; the answer is cut at `, ` in `halo_harness/tui/app.py` `resolve_permission_decision` and
+    `halo_harness/remote/base.py` `answer_permission`, read in the code). The card itself was not clicked for this
+    entry. On Windows only.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A PowerShell line Halo cannot read as PowerShell does is held
+    against deny, ask, Read and Edit rules in rougher pieces (since 3.6.0.46).** That is, for example, a line with an
+    unclosed quote, bracket, block or comment, or with nesting deeper than 16. The pieces are the text after each `)`
+    and `}` that closes at the top level (the first 256 of them, each cut at its line's end and at 1,024 characters)
+    and each line of the command. A cmdlet's name at the start of such a piece is refused or asked about even where
+    PowerShell would not run it: `git commit -m @'`, a line `Remove-Item is fixed`, then `'@ ; Write-Output 'oops` is
+    refused under a deny rule `PowerShell(Remove-Item:*)`, where 3.6.0.45 allowed it in `auto`; PowerShell itself does
+    not parse that line. Past those limits the line is read without these pieces."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: the three-line `git commit` text with the open quote at its end is denied in every mode
+    under a deny rule `PowerShell(Remove-Item:*)` (the tag: asked in default, allowed in auto), and the same
+    here-string in a line with no open quote is decided as at the tag (`halo_harness/perm_ps_allow.py` `statements`,
+    `_coarse`, `_TAILS`, `_TAIL`, `DEPTH`). That PowerShell does not parse the line was asked of Windows PowerShell
+    5.1's parser (`Parser.ParseInput`, nothing run). The limits 256 and 1,024 were read in the code, not run to. On
+    Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/KNOWN-LIMITS.md:824-825`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "- **A permission decision on a very large PowerShell line takes
+    longer than in 3.6.0.45.** Measured on one Windows PC with three deny rules in `auto`: a 400-line script of 37,000
+    characters took 0.4 s to decide in 3.6.0.45 and 0.75 s in 3.6.0.46; a made-up line of 200 groups nested 20 deep
+    (8,400 characters) took 13 s and 23 s. An everyday line (23 lines of up to 111 characters were timed) took about
+    0.7 ms in 3.6.0.45 and takes about 1.4 ms."
+  - The evidence: Timed on 2026-12-29 on the PC with `PermissionEngine.decide` in `auto` under deny rules
+    `PowerShell(Remove-Item:*)`, `Read(.env)` and `Edit(.env)`, once each, at tag `v3.6.0.45` and at 3.6.0.46's joined
+    code: 0.415 s and 0.745 s for the script, 13.5 s and 23.4 s for the nested line. The 23 everyday lines, 20 times
+    each, in three runs: 0.60 to 0.68 ms a decision at the tag and 1.34 to 1.45 ms at the joined code, timed while
+    other jobs ran on the PC. On Windows only; not timed on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/MODELS-engines.md:64-65`**
+  - Was: "Every managed server (an engine, llama-server, mlx, the speech servers) gets a tool child's environment:
+    Halo's provider keys left out, its own key added."
+  - Now: "The key and every request travel as plain HTTP: a trusted network only. Every managed server (an engine,
+    llama-server, mlx, the speech servers) gets a tool child's environment, with Halo's provider keys left out. Strata
+    and TensorFold also get their own key, and FreeToken gets it only with `--lan`; llama-server and mlx as `halo
+    local serve` or the Local page start them, and the speech servers, get no key
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in 3.6.0.46's joined commit, unchanged since the tag: `_start` in
+    `halo_harness/engines/launch.py` gives an engine an `http://` address and adds a key only where
+    `halo_harness/engines/descriptors.py` names one (Strata's key variable, TensorFold's key file, FreeToken's
+    variable only with `--lan`). llama-server and mlx_lm.server (`halo_harness/providers/local_server.py`,
+    `halo_harness/providers/local_runtime.py`) and the speech servers (`halo_harness/voice/launch.py`) are started
+    with `child_env()` and no key argument. Not run, and no traffic was watched.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/ORCHESTRA.md:1056`**
+  - Was: "The routes sit under `/api/orchestra/` behind the same loopback, origin and token guard as every Studio
+    route."
+  - Now: "The routes sit under `/api/orchestra/` behind the same loopback, origin and token guard as the rest of
+    `/api/`."
+  - The evidence: Read in 3.6.0.46's joined commit, unchanged since the tag: every `/api/` request goes through
+    `_guard` in `halo_harness/studio/server.py` (a loopback caller, Studio's own Host and Origin, the launch token).
+    `/api/events` takes the token in the query, and a pack's bundle module takes a key derived from it. The page and
+    its script files (`_static`) ask for no token, so "every Studio route" said more than the code does. Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/PACKS.md:339-340`**
+  - Was: "A repo's pack with the same id as one of yours is the one used (doctor says so)."
+  - Now: "A repo's pack with the same id as one of yours is the one used (doctor says so), unless yours is enabled:
+    since 3.6.0.46 yours stays the one used, and doctor names the repo's copy as not used. To use the repo's copy
+    instead, run `halo pack disable <id>`, then `halo pack enable <id>` in that repo (disable clears the grants you
+    gave yours)."
+  - The evidence: 3.6.0.46 changes `halo_harness/packs/discover.py` `discover`: a home pack whose state record is
+    enabled and names its folder stays the one used, and the repo's folder goes into its `shadowed` list, which
+    `halo_harness/packs/doctor.py` reports as "is not used". Pinned by `tests/test_packs_conflicts.py`. A probe on
+    2026-12-28 in a scratch home showed it, and that after `halo pack disable` the repo's copy is used and `halo pack
+    enable` enables it. Not run on Linux or macOS.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/PACKS.md:725`**
+  - Was: "A pack asks for what its contributions need: `mcp:<server>` for each MCP server (and `network` for one
+    reached by a url), `hooks` for its hooks, `bash`, `network` and `home-write` for its own code and its agents'
+    `tools.needs` (a 1.x pack's bios'), `hooks` for a policy hook (3.3.10.0 R1), and `services` for a program the
+    supervisor keeps running (3.3.13.0 R3)."
+  - Now: "A pack asks for what its contributions need: `mcp:<server>` for each MCP server (and `network` for one
+    reached by a url), `hooks` for its hooks, `bash`, `network` and `home-write` for its own code and its agents'
+    `tools.needs` (a 1.x pack's bios'), `hooks` for a policy hook (3.3.10.0 R1), `services` for a program the
+    supervisor keeps running (3.3.13.0 R3), and `setup-check` for its Setup checks (3.6.0.46: only a pack Halo does
+    not ship needs it; each check block asks for it by itself)."
+  - The evidence: 3.6.0.46: `halo_harness/packs/grants.py` `implied` adds `setup-check` for each Setup check block of
+    a pack Halo does not ship, whether or not `permissions:` lists it, and none for a shipped pack. Pinned by
+    `tests/test_setup_packs_api.py` and `tests/test_pack_first_run.py` (a shipped pack does not request it). Not run
+    on Linux or macOS.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/PACKS.md:728-729`**
+  - Was: "Grants add up across `enable` calls and live in state.json; `disable` clears them."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 `bash` is also what a pack's skills and prompt commands need
+    for the `Bash`, `BashOutput`, `PowerShell` and `TaskStop` entries of their `allowed-tools:`; until the pack holds
+    it those entries are not granted (its other entries are), the item's pre-run `` !`cmd` `` lines are decided as
+    those of a folder you have not trusted, and one line names the pack; `halo pack grant <id> bash` gives it when the
+    pack requests it; an item with none of these four in its `allowed-tools:` is not affected; in a folder you have
+    not trusted, a pack's skills and commands get no entry at all from `allowed-tools:`, with `bash` or without."
+  - The evidence: Read `halo_harness/tools/skill_gate.py` (`judge`: the folder's trust first, then
+    `_pack_without_bash` and `_bash`, whose tools are `TABLE["bash"]` in `halo_harness/isolation/capabilities.py`) and
+    `halo_harness/packs/grants.py` (`grant`, `_not_requested`). Pinned by `tests/test_skill_untrusted.py` and
+    `tests/test_security_round7_skills.py` (items 1 and 3). Run on Windows only.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/PACKS.md:734`**
+  - Was: "`services` and `hooks` run its programs with your rights (they can read what you can, Halo's key file
+    included)."
+  - Now: "`services`, `hooks` and `setup-check` (3.6.0.46) run its programs with your rights (they can read what you
+    can, Halo's key file included)."
+  - The evidence: 3.6.0.46: `setup-check` is one of the grants that run a pack's code (`halo_harness/packs/grants.py`
+    `POWER`), and its line says "its Setup checks run as programs when you press Run, with your rights: they can read
+    what you can, Halo's key file included" (`WHAT`); the explicit yes the next sentence names applies to it. Pinned
+    by `tests/test_setup_packs_api.py`.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/POOL.md:196-197`**
+  - Was: "The controller's llama-server listens on its LAN address so peers can reach it, behind a key generated at
+    every Warm and handed only to paired peers."
+  - Now: "The controller's llama-server listens on its LAN address so peers can reach it, behind a key generated at
+    every Warm and handed only to paired peers; the key, the prompts and the replies travel as plain HTTP, so someone
+    who can watch this network's traffic can read them."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); the controller's address is built as `http://` (`halo_harness/local_pool/launch.py`). No traffic was
+    watched.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/README.md:179`**
+  - Was: "- [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md) (Architecture: permissions, hooks and MCP):
+    read this when you change permission rules and modes, the hooks protocol, or how MCP servers start and cache."
+  - Now: Added after it, nothing removed: "- [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md) (Architecture: how Halo
+    reads a shell line): read this when you change how Halo reads a Bash or PowerShell line for your rules, its paths,
+    or its git and gh reads."
+  - The evidence: `tests/test_docs_map.py` requires every doc under `docs/` in `docs/README.md` under one task
+    heading, its line ending in the doc's own 'Read this when' sentence; this line sits under the architecture entry
+    with the other parts. test_docs_map 4/4 on a scratch copy.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/REVIEW.md:37`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "Since 3.6.0.46 the `git` Halo runs for a review fetches nothing
+    (with an older git, see KNOWN-LIMITS.md); in a partial clone (`git clone --filter=blob:none`), a target that needs
+    files not on this computer yet ends with `git diff failed:` and git's reason, so run the same `git diff` yourself
+    once (your git downloads them) and review again; in a folder you have not trusted (a worktree of a trusted
+    repository counts as trusted), the diff is read without the diff converters (`textconv`) that the folder's own git
+    config names, so such a file shows its raw text, and when the folder or one of its submodules names one, a
+    submodule's changes show as `Subproject commit` lines; a pull request (`#123`) is read with `gh`, as before."
+  - The evidence: `halo_harness/review/target.py` `_git` takes its argv from `git_own.command` (git's transports off,
+    `GIT_NO_LAZY_FETCH=1`; `--no-textconv` and `--submodule=short` for a diff where an untrusted folder or its
+    submodule names a textconv driver); `_pr_target` runs `gh` directly. Pinned by `tests/test_security_round6b.py`
+    and `tests/test_security_round7_submodules.py` (`test_a_submodule_diff_runs_no_diff_converter_of_the_submodule`).
+    Run on Windows with git 2.45.1; no real pull request was reviewed.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/SLASH-COMMANDS-tui.md:296-299`**
+  - Was: "Inside a `` !`cmd` `` span the value goes in as the span's shell reads it (3.2.1.0 R5, the rule a plugin
+    hook's shell `command` has): forward slashes on Windows (Git Bash), quoted when it holds a space or another
+    character the shell reads, escaped inside the command's own `"..."` or `'...'`; the rest of the body gets the
+    value as it is."
+  - Now: "Inside a `` !`cmd` `` span the value goes in as the span's shell reads it (3.2.1.0 R5): forward slashes on
+    Windows (Git Bash), quoted when it holds a space. Since 3.6.0.46 a value with any character but letters, digits,
+    spaces and `_ . / : @ % + = , ~ -` (a folder named `O'Brien` or `notes (old)`) is not put into a span: the span is
+    not run and stops the skill with `pre-execution command not permitted`, naming the variable (your own skills too).
+    The rest of the body gets the value as it is."
+  - The evidence: 3.6.0.46 round two: `halo_harness/commands/registry.py` `_fill_span` raises `_UnfilledValue` for a
+    `${CLAUDE_...}` value in a span whose `shell_path` form holds another character, and `run_preexec_commands`
+    returns `pre-execution command not permitted: <span> (the value of ${NAME} holds a character other than ...)`; the
+    skill's text around the spans is filled as before. The values are the skill's folder, the session id, the project
+    folder and the effort (`halo_harness/commands/skills.py`, `halo_harness/tools/skill.py`). Pinned by
+    `tests/test_security_round7_skills.py`. Not run on Linux or macOS by me.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/SLASH-COMMANDS-tui.md:306-309`**
+  - Was: "frontmatter `allowed-tools: Bash(...)` entries are registered as temporary session allow rules first,
+    cleared again at the next user message. An unpermitted or nonzero-exit command **aborts the whole invocation**."
+  - Now: Added after it, nothing removed: "Those entries are registered only for your own commands and skills
+    (`~/.claude/commands`, `~/.claude/skills`, in any folder; since 3.6.0.46 a project's skill that links to one of
+    yours is the project's) and for a project's, a plugin's or an enabled pack's in a folder you have trusted (what
+    makes a folder trusted: CONFIG.md, under Trust; skills since 3.3.13.1, commands since 3.6.0.46; since 3.6.0.46 a
+    skill found in a parent folder's `.claude/skills` needs that parent folder trusted too); since 3.6.0.46 a pack's
+    `Bash`, `BashOutput`, `PowerShell` and `TaskStop` entries also need its `bash` grant; any other command or skill
+    gets none of them, its spans are decided like any Bash call, and when it declares `allowed-tools` its text ends
+    with a line saying why; the model's `Skill` call to such a skill with spans is asked, every span on the card
+    (since 3.6.0.46 a read-only one too), in default, acceptEdits and plan mode, dontAsk refuses it, auto and
+    bypassPermissions decide each span as a Bash call, and a span refused as a Bash call refuses the call in every
+    mode; your yes on the card runs those spans once; a typed `/name` has no card: a span your rules and mode allow
+    without asking runs (a read-only one such as `cat notes.txt`, in every mode), any other stops it with
+    `pre-execution command not permitted`; since 3.6.0.46 a typed `/name` is expanded once: a `` !`...` `` in a span's
+    output (a printed file) or in an MCP prompt's text goes to the model as text and is never run, and the spans are
+    the ones written in the body (with the typed arguments in), found before any `${CLAUDE_...}` value is filled in,
+    so a filled value does not make one."
+  - The evidence: Read `halo_harness/tools/skill_gate.py` (`judge`: `_found_inside` and `_inside` for his own skills,
+    `_holders` for the folder that holds the item's `.claude`, `_bash` with the bash grant's tools from
+    `halo_harness/isolation/capabilities.py`; `gate`, `for_slash`), `halo_harness/commands/custom.py`,
+    `halo_harness/commands/skills.py` and `halo_harness/commands/registry.py`; pinned by
+    `tests/test_skill_untrusted.py` and `tests/test_security_round7_skills.py`. A probe of `judge` on 2026-12-29 in a
+    scratch home: a project skill linking to his own skill kept nothing in an untrusted folder, a parent folder's
+    skill kept nothing until that folder was trusted. Run on Windows only.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-builder.md:34`**
+  - Was: "a git repo), removed when the run ends. Your working tree is never touched."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46, in a folder you have not trusted (a worktree of a trusted
+    repo counts as trusted), the copy is made and removed without the folder's own git filters, hooks (its
+    `post-checkout`) and `core.fsmonitor` program: a file under such a filter is copied as the commit stores it;
+    there, a partial clone whose last commit has files not on this computer yet gets the empty folder."
+  - The evidence: `halo_harness/crew/trial_run.py` `_git` (add, remove, prune) uses `git_own.command(...,
+    filters=True)` when `project_gate.trusted` is false, and `throwaway` falls back to an empty folder when the add
+    fails. Pinned by `tests/test_security_round7_owngit.py`
+    (`test_try_it_copy_runs_no_program_of_an_untrusted_folder`). Run on Windows with git 2.45.1; not run on macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-local-pool.md:86`**
+  - Was: "All under `local/` (studio/pool_api.py and, 3.3.8.0 R3, studio/pool_act_api.py; dispatched by
+    studio/local_api.py), the same guard as every Studio route; each answer carries `cli`, the `halo pool` line that
+    does the same:"
+  - Now: "All under `local/` (studio/pool_api.py and, 3.3.8.0 R3, studio/pool_act_api.py; dispatched by
+    studio/local_api.py), the same guard as the rest of `/api/`; each answer carries `cli`, the `halo pool` line that
+    does the same:"
+  - The evidence: Read in 3.6.0.46's joined commit, unchanged since the tag: every `/api/` request goes through
+    `_guard` in `halo_harness/studio/server.py`, and the page and its script files (`_static`) ask for no token, so
+    "every Studio route" said more than the code does. Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-local-routes.md:18-19`**
+  - Was: "Studio's API under `/api/local/` (`halo_harness/studio/local_api.py`), the same loopback / origin / token
+    guard as every Studio route; never a model call:"
+  - Now: "Studio's API under `/api/local/` (`halo_harness/studio/local_api.py`), the same loopback / origin / token
+    guard as the rest of `/api/`; never a model call:"
+  - The evidence: Read in 3.6.0.46's joined commit, unchanged since the tag: every `/api/` request goes through
+    `_guard` in `halo_harness/studio/server.py`, and the page and its script files (`_static`) ask for no token, so
+    "every Studio route" said more than the code does. Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-local-voice.md:70`**
+  - Was: "All under `local/` (studio/voice_api.py and studio/voice_act_api.py, dispatched by studio/local_api.py), the
+    same loopback / origin / token guard as every Studio route; never a model call -- the speech servers and the
+    session do the work."
+  - Now: "All under `local/` (studio/voice_api.py and studio/voice_act_api.py, dispatched by studio/local_api.py), the
+    same loopback / origin / token guard as the rest of `/api/`; never a model call -- the speech servers and the
+    session do the work."
+  - The evidence: Read in 3.6.0.46's joined commit, unchanged since the tag: every `/api/` request goes through
+    `_guard` in `halo_harness/studio/server.py`, and the page and its script files (`_static`) ask for no token, so
+    "every Studio route" said more than the code does. Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-security.md:27-28`**
+  - Was: "A request without it, or with a wrong one, is a 401 (by design; tested on stand-ins)."
+  - Now: "An API request without it, or with a wrong one, is a 401 (by design; tested on stand-ins). - **The page
+    itself is served without the token.** Any program on this computer, from any account, that connects to Studio's
+    port gets the page, and the page names the newest live session's id, the running packs' sections, whether a
+    provider is set up and the saved theme; a program that sends a browser's navigation headers also gets the salt of
+    the owner proof. None of these lets a request through without the token, and a page on another site is not given
+    the answer (read in the code; not run). On a computer other people also sign in to, stop Studio (`halo studio
+    --stop`) when you are not using it."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); the route that serves the page and its script files asks for a caller on this machine and Studio's
+    own Host name and for no token (`halo_harness/studio/server.py` `_static`), and writes those attributes into the
+    page (`halo_harness/studio/session_open.py`, `halo_harness/studio/owner_proof.py`); every `/api/` route asks for
+    the token. Not run.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/STUDIO-security.md:53`**
+  - Was: "It sits behind the same bearer-token guard as every other route, so only the page `halo studio` opened can
+    use it."
+  - Now: "It sits behind the same bearer-token guard as the rest of `/api/`, so only the page `halo studio` opened can
+    use it."
+  - The evidence: Read in 3.6.0.46's joined commit, unchanged since the tag: `POST /api/sessions/<sid>/command` goes
+    through `_guard` in `halo_harness/studio/server.py` like every `/api/` request, while the page and its script
+    files (`_static`) ask for no token (this section's entry for `docs/STUDIO-security.md:27-28` says so on this
+    page). Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-security.md:84-85`**
+  - Was: "with one line saying how to build the UI). The built bundle contains no `http://` or `https://` URL at all
+    (a CI test checks)."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 a file name in the address that holds a backslash, a colon
+    or a NUL (also written `%5C`, `%3A`, `%00`) is a 404 before the name is looked up on the disk (on Windows such a
+    name could point to a network share or a drive); a `..` is still held by the check that the file is one of the
+    built files."
+  - The evidence: Read in `halo_harness/studio/server.py` `_static`: the name is decoded (`unquote`), and one that
+    holds a backslash, a colon or a NUL is answered 404 before `resolve()`; every other name is still served only when
+    it resolves below `static/dist/`. Pinned by `tests/test_studio_dist.py` (not run for this entry).
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/STUDIO-session.md:160`**
+  - Was: "Studio serves it at `GET /api/sessions/<sid>/trace.md` (`text/markdown`), behind the same token as every
+    route."
+  - Now: "Studio serves it at `GET /api/sessions/<sid>/trace.md` (`text/markdown`), behind the same token as the rest
+    of `/api/`."
+  - The evidence: Read in 3.6.0.46's joined commit, unchanged since the tag: `GET /api/sessions/<sid>/trace.md` goes
+    through `_api` and `_guard` in `halo_harness/studio/server.py`, and the page itself (`_static`) asks for no token,
+    so "every route" said more than the code does. Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-setup.md:189`**
+  - Was: "a static `rg` (ripgrep's own release) in `~/.local/bin`,"
+  - Now: "a static `rg` (ripgrep's own release; since 3.6.0.46 kept only when the download matches the sha256 GitHub
+    lists for it) in `~/.local/bin`,"
+  - The evidence: 3.6.0.46 adds the check (`halo_harness/linux_fixes.py`). Its tests
+    (`tests/test_security_round6f.py`) feed a made-up release and archive: a wrong sha256, none at all, and an `rg`
+    that does not run each end with the package manager's line and leave no `rg` behind; a matching one installs. Not
+    run against ripgrep's real release on a Linux machine; its newest release (16.0.0) listed a sha256 for every Linux
+    file when GitHub was asked on 2026-12-28.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/STUDIO-setup.md:228`**
+  - Was: "job (on the Check page too, under **From packs**, unticked), a **note** has **Mark as read**, any block
+    **Skip**. Routes: `GET setup/packs`, `GET|POST setup/packs/<id>/<block>` and the state's `packs`
+    (`studio/setup_packs_api.py`); `?block=pack:<id>:<block>` opens one."
+  - Now: Added after it, nothing removed: "3.6.0.46: a check of a pack Halo does not ship runs only once you grant it
+    `setup-check` (`halo pack enable <id> --grant setup-check`). Until then its block, and its row under **From
+    packs**, still show; **Run this check**, or a Check run with that row ticked, answers with one line naming that
+    command and runs nothing."
+  - The evidence: 3.6.0.46: `halo_harness/studio/setup_packs_api.py` still lists the block (with a `needs` line) and
+    answers its POST with 422 and the line naming `halo pack enable <id> --grant setup-check`;
+    `halo_harness/studio/setup_check_api.py` answers a Check run that names it the same way before any job starts.
+    Studio's page draws the block and the From packs row from that list and shows the refusal's lines
+    (`halo_harness/studio/ui/src/routes/setup/PackBlocks.tsx`, `Check.tsx`, `checkStore.ts`, `packSetup.ts`). Pinned
+    by `tests/test_setup_packs_api.py`. Read only: not run in a browser.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/STUDIO-workflows.md:51`**
+  - Was: "are the workflow's, each spawned as a child. An ask is answered no and listed."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 the copy is made as an agent's is: in a folder you have not
+    trusted (a trusted repo's worktree counts as trusted), without the folder's own git filters, hooks and
+    `core.fsmonitor` program."
+  - The evidence: `halo_harness/crew/trial_flow.py` makes the copy with `crew/trial_run.py` `throwaway`, the same call
+    as an agent's Try it (`crew/trial.py`). Pinned by `tests/test_security_round7_owngit.py`.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-workflows.md:264`**
+  - Was: "A command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name
+    is not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and in one on
+    3.6.0.44's tag (`rc3644/SD`, its first run), such reads of an agent without consent were refused."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46 these are not read as ones that only read either: a git
+    command in a repository whose own config names a program (`git lfs install --local` writes one) or after a `cd`
+    Halo cannot follow (`cd "$X"`), and a `git`, `gh` or `find` command with a `$'..'` quote ([the whole
+    list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read))."
+  - The evidence: Run through `PermissionEngine.decide` at the joined commit `c4bb2a92` and at tag `v3.6.0.45`
+    (`halo_harness/permissions.py` `is_read_only_bash_segment`, `_git_runs_repo_program`;
+    `halo_harness/perm_gitconfig.py`): `git status` in a scratch repository with a local filter driver, `cd "$X" &&
+    git status`, `git log --format=$'%H\t%s'`, `find . -name $'*.py'` and `gh pr list --search $'x'` are asked in
+    default and refused in plan and dontAsk; the tag allowed each in every mode. Pinned by `tests/test_permissions.py`
+    and `tests/test_review3_c4.py`, not run for this entry. No workflow run was made for it. On Windows only; not run
+    on Linux or macOS.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO-workflows.md:292`**
+  - Was: "calls, so where nobody can answer those are refused."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46, while you have an ask rule for changes to a path, it also
+    lets no Bash command run that writes to a target Halo cannot place (`echo checked >> $F`); 3.6.0.45 let it run
+    ([more](ARCHITECTURE-shell.md#command-consent))."
+  - The evidence: Run through `PermissionEngine.decide` and then `halo_harness/crew/run_consent.py` `lift` with a live
+    grant, at 3.6.0.46's joined code and at tag `v3.6.0.45`, in acceptEdits with `Edit(protected/**)` as an ask rule:
+    `echo checked >> $F`, `echo checked >> "$DIR/ledger.txt"`, `echo checked >> $(echo protected)/ledger.txt`, ``echo
+    checked >> `echo protected`/ledger.txt``, `pytest -q 2>&1 | tee $LOG` and a loop's `cp "$f" "$f.bak"` stay asked
+    at the joined code and were allowed by consent at the tag; `echo checked >> protected/ledger.txt` and `Add-Content
+    protected/ledger.txt checked` stay asked at both; `if ($ok) { 'a' } Add-Content protected/ledger.txt checked` and
+    `$r = Add-Content protected/ledger.txt checked -PassThru` stay asked at the joined code and were allowed by
+    consent at the tag; `echo checked >> out.txt`, `python -m unittest > /tmp/out.$$`, `Add-Content $f checked` and
+    `python -m unittest | Out-File $env:TEMP\o.txt` are allowed by consent at both, and with no rule every one is
+    (`halo_harness/permissions.py` `_bash_write_deny_hit` with `action="ask"`). The Bash lines are pinned by
+    `tests/test_security_round7_paths.py`; no test pins the two PowerShell lines after a keyword's block or with
+    assigned output. No model and no workflow was run for this entry. On Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/STUDIO.md:25`**
+  - Was: "One Studio per machine (3.0.2.0): while it serves, `~/.halo/studio.json` holds its pid, port and token
+    (private), and a second `halo studio` reuses that instance (prints its URL, opens the browser) instead of starting
+    another."
+  - Now: "One Studio per machine (3.0.2.0): while it serves, `~/.halo/studio.json` holds its pid, port and token
+    (private), and a second `halo studio` reuses what answers on that port (prints its URL, opens the browser) instead
+    of starting another; after a Studio that ended without closing, another program can be what answers
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `existing_url` and `stop` in `halo_harness/studio/launch.py` check that something answers on the port
+    `studio.json` names, and not the process id and start time the file also records. Not run: no other program was
+    put on a dead Studio's port.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/TROUBLESHOOTING.md:62-63`**
+  - Was: "`halo init` offers to install a static binary into `~/.local/bin` straight from ripgrep's own GitHub
+    releases (Linux only);"
+  - Now: "`halo init` offers to install a static binary into `~/.local/bin` straight from ripgrep's own GitHub
+    releases (Linux only; since 3.6.0.46 it is kept only when the download matches the sha256 that GitHub lists for
+    it, and one that does not run is removed);"
+  - The evidence: 3.6.0.46 adds the check (`halo_harness/linux_fixes.py`). Its tests
+    (`tests/test_security_round6f.py`) feed a made-up release and archive: a wrong sha256, none at all, and an `rg`
+    that does not run each end with the package manager's line and leave no `rg` behind; a matching one installs. Not
+    run against ripgrep's real release on a Linux machine; its newest release (16.0.0) listed a sha256 for every Linux
+    file when GitHub was asked on 2026-12-28.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/TROUBLESHOOTING.md:218-221`**
+  - Was: "it's pending first-time approval; either add it to `enabledMcpjsonServers`/set `enableAllProjectMcpServers`
+    in settings, or approve it interactively (`/mcp` in the TUI). A `-p` run auto-approves a `.mcp.json` server
+    (there's no one to ask),"
+  - Now: "it's pending first-time approval; approve it interactively (`/mcp` in the TUI), or, in a folder you trusted,
+    add it to `enabledMcpjsonServers`/set `enableAllProjectMcpServers` in settings. In a folder you have not trusted
+    those settings approve nothing (since 3.6.0.46; what makes a folder trusted is in [CONFIG.md](CONFIG.md), under
+    **Trust**). A `-p` run in a trusted folder auto-approves a `.mcp.json` server (there's no one to ask),"
+  - The evidence: 3.6.0.46 changes this (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
+    `halo_harness/doctor.py`, `halo_harness/mcp/doctor_deep.py`, `halo_harness/controller.py`,
+    `halo_harness/config/claude_json.py`). Its tests (`tests/test_security_round6g.py`) fail on 3.6.0.45's code, where
+    an entry in a folder that was not trusted was approved by a name in the user's settings and then started by a
+    session, by `halo mcp list`, `get` and `test`, by `halo doctor --mcp deep` and by `/mcp`'s diagnose keys. A second
+    reviewer ran 34 set-ups against the first fix and found four ways still open; they are closed and tested. Run on
+    Windows and Linux with made-up entries whose programs do not exist: no real server was started. Not run on macOS.
+    The sentence about `-p` was already untrue on 3.6.0.45: a `-p` run approved such a server only in a trusted
+    folder, as docs/CONFIG.md said.
+  - Corrected 2026-12-28, in 3.6.0.46.
+- **`docs/TROUBLESHOOTING.md:253-254`**
+  - Was: "captured stdout/stderr is included (masked), so the exact crash/ stderr line that caused it is right there
+    in the evidence."
+  - Now: Added after it, nothing removed: "Since 3.6.0.46, in a folder you have not trusted, a `.mcp.json` server's
+    `headersHelper` is not run for it, as a session there does not (before, the deep dive ran it): only its static
+    headers are sent."
+  - The evidence: `halo_harness/mcp/doctor_deep.py` `diagnose` passes the folder's trust (the caller's, else
+    `is_trusted`) to `doctor_probe.probe_server`, whose `McpManager` skips a project-scope `headersHelper` when not
+    trusted (`mcp/manager.py`); at the tag the probe's manager was built trusted. Pinned by
+    `tests/test_security_round7_worktree.py` (`test_g2_probe_manager_gets_the_folder_trust`); no real deep dive was
+    run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/harness/INSTALL.md:270-271`**
+  - Was: "`requirements.lock` is a cross-platform (`uv pip compile --universal`) pin of every dependency, including
+    markers like `pywin32==312 ; sys_platform == 'win32'` -- safe to install on Linux (it correctly skips Windows-only
+    packages there)."
+  - Now: Added after it, nothing removed: "It does not name setuptools, the tool that builds Halo's package: an
+    install or an update from git fetches it (68 or later, normally the newest) from PyPI
+    ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
+  - The evidence: Read in 3.6.0.46's joined commit: `pyproject.toml` asks for `setuptools>=68` as its build tool, and
+    `requirements.lock` has no setuptools line, so the constraints that the installers (`scripts/install-halo.sh`,
+    `scripts/install-halo.ps1`) and `halo update` pass do not name it (as the limits page now says, under Security).
+    Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/harness/SECURITY-REVIEW-2.0.10.md:176-177`**
+  - Was: "Open (by the standing contract, below). 3.4.1.2: the step-by-step detail of an open item is kept out of this
+    public page; an explicit allow rule matches what it names, so allow only commands you would run with any
+    argument."
+  - Now: "Closed in 3.6.0.46: an allow rule allows a Bash line only when every command in it, the ones inside `$( )`
+    and backquotes too, is allowed by an allow rule or only reads
+    ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#what-an-allow-rule-covers)). Before 3.6.0.46 an explicit allow rule
+    matched what it names, and whatever stood inside its arguments ran with it."
+  - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
+    folders, no shell started: `ls $(touch x)` under `Bash(ls:*)` is asked in default and refused in dontAsk, and `ls
+    $(pwd)` is allowed; the tag allowed both (`halo_harness/permissions.py` `_allow_covers`). Pinned by
+    `tests/test_security_round4.py` (`test_f11_rejected_allow_side_is_unchanged`, whose name is kept and whose checks
+    now assert this) and `tests/test_security_round7_reader.py`. On Windows; the tests named ran on Linux too.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/harness/SECURITY-REVIEW-2.0.10.md:179`**
+  - Was: "Rejected by the standing contract (allow side): an explicit allow rule keeps matching exactly as before, and
+    no heuristic about which commands are dangerous is added. The deny side of the same shape (a user's deny or ask
+    rule seeing the body of `$(...)`, backticks, groups) is covered by 12 and was already in place for substitution
+    bodies (`test_f11_rejected_allow_side_is_unchanged`)."
+  - Now: "Rejected by the standing contract (allow side): in that round an explicit allow rule kept matching as
+    before, and no heuristic about which commands are dangerous was added; 3.6.0.46 changed what an allow rule covers
+    (above) and added no such heuristic. The deny side of the same shape (a user's deny or ask rule seeing the body of
+    `$(...)`, backticks, groups) is covered by 12 and was already in place for substitution bodies
+    (`test_f11_rejected_allow_side_is_unchanged`, which since 3.6.0.46 asserts that `ls $(touch x)` under `Bash(ls:*)`
+    is asked)."
+  - The evidence: The rule's own code names no command as dangerous: it holds every command of the line against the
+    allow rules and the list of commands that only read (`halo_harness/permissions.py` `_allow_covers`, read in
+    3.6.0.46's joined code). `tests/test_security_round4.py` `test_f11_rejected_allow_side_is_unchanged` asserts that
+    `ls $(touch x)` under `Bash(ls:*)` is asked and `ls $(pwd)` allowed; run on Windows and Linux.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`docs/harness/SECURITY-REVIEW-2.0.10.md:401`**
+  - Was: "(`halo update` already checks release checksums)"
+  - Now: "(`halo update` already checks that a release has its checksums file; it compares the file with nothing for
+    an install from git)"
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28); `halo update` reads only the list of files attached to the release (`halo_harness/update.py`
+    `tag_checksums`).
+  - Corrected 2026-12-28, in 3.6.0.46.
+
+### The released notes
+
+Each line below is unchanged in [CHANGELOG.md](../CHANGELOG.md), and in the packaged copy while its version is among
+the 12 newest; the correction is added under its paragraph.
+
+- **`CHANGELOG.md:779-781`** (3.6.0.39)
+  - Was, and stays: "That update still reads the release's checksums and its lock from the repository."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): it reads the release's list of files on GitHub and refuses when none
+    is named `checksums.txt`; it does not fetch that file or check what it installs against it. The lock is read from
+    the repository as said."
+  - The evidence: `halo_harness/update_cli.py` (the `--no-verify` block) and `halo_harness/update.py` `tag_checksums`
+    at tag `v3.6.0.39` (`git show v3.6.0.39:...`): `tag_checksums` returns the release's asset list from the GitHub
+    API and the caller only looks for an asset named `checksums.txt`; the same two functions read the same at
+    `v3.6.0.45`.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:900-910`** (3.6.0.39)
+  - Was, and stays: "Any other target is installed as when the commits differ: for a release tag (`v3.6.0.38`) the
+    release's checksums are read first, Halo's other programs of this install are stopped, and the updater checks that
+    the target's version answers (for a commit: that commit) and puts the old install back when it does not."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): what is read first is the release's list of files on GitHub: Halo
+    refuses when none is named `checksums.txt`, and it does not fetch that file or check what it installs against it."
+  - The evidence: `halo_harness/update_cli.py` and `halo_harness/update.py` `tag_checksums` at tag `v3.6.0.39`: only
+    the asset names are looked at; the archive comparison in `halo_harness/update_artifact.py` is of the build already
+    installed, and `--to` cannot aim an archive install in that version (the same section says so).
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:965-967`** (3.6.0.39)
+  - Was, and stays: "Only a release tag (`v` and digits) gets the checksums read and the version check, and only a
+    commit of 7 to 40 hex digits gets a commit check."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): a release tag gets the check that its release on GitHub has a file
+    named `checksums.txt`, not a reading of that file; nothing compares the file with what is installed."
+  - The evidence: `halo_harness/update_cli.py` (the target must be `v` and digits before `tag_checksums` is called)
+    and `halo_harness/update.py` `tag_checksums` at tag `v3.6.0.39`; unchanged at `v3.6.0.45`, where
+    docs/KNOWN-LIMITS.md's same sentence is corrected (this section's entry for `docs/KNOWN-LIMITS.md:755-756`).
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:1091-1098`** (3.6.0.39)
+  - Was, and stays: "`--check --to v3.6.0.38` ended `to apply: halo update --to v3.6.0.38` and exited 10; `--to <its
+    own tag>` said "already up to date"; `--to v3.6.0.38` installed 3.6.0.38; from the corrected code again, `--to
+    v3.6.0.37` installed 3.6.0.37; each with its target's lock, its checksums read from the public release."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): what was read from the public release was its list of files: Halo
+    checked that the list named a `checksums.txt` and did not fetch that file or check what it installed against it."
+  - The evidence: `halo_harness/update.py` `tag_checksums` at tag `v3.6.0.39` asks the GitHub API for the release and
+    returns its asset list; `halo_harness/update_cli.py` only looks for the name. The runs themselves were not
+    repeated.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:5847-5848`** (3.6.0.0)
+  - Was, and stays: "**SECURITY.md says what listens on your network** (`halo host serve`, `halo host rpc on`, `halo
+    local serve --lan`) instead of the gone fleet hub."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): a fourth thing listened on the network after you started it, and
+    SECURITY.md did not name it: the pool's controller (`halo local serve` with `--pool`, the Pool page's Warm) ran
+    llama-server on this machine's LAN address behind a key Halo made. Its key, prompts and replies, like those of
+    `halo local serve --lan`, travel as plain HTTP."
+  - The evidence: At tag `v3.6.0.0`: `halo_harness/local_pool/launch.py` binds `--host <LAN address>` (`addr()`),
+    passes the key with `--api-key-file`, and builds the address as `http://`; `halo_harness/local_hf_serve_cli.py`
+    has `--pool`; `SECURITY.md` at that tag says "Three things listen on the network". No traffic was watched.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:6480-6484`** (3.6.0.0)
+  - Was, and stays: "The release's checksum check stays on (`--no-verify` is the only way round it) and its refusal is
+    one line."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): that check is whether the release on GitHub has a file named
+    `checksums.txt`; Halo did not fetch that file or check what it installed against it. On the stable channel an
+    install made from a release archive also got a line comparing the archive it came from with its own release's
+    `checksums.txt`; that line stops nothing."
+  - The evidence: `halo_harness/update_cli.py` at tag `v3.6.0.0`: `tag_checksums` asset names only, refusal when none
+    is `checksums.txt`, nothing installed when the list cannot be read; `report_line(check_installed_artifact())` only
+    prints (`halo_harness/update_artifact.py`, which checks the installed build's own version).
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:11629`** (3.0.2.0)
+  - Was, and stays: "A `.mcp.json` server approval now holds only in the folder where you gave it."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): that holds for the approval Halo records itself, which is keyed by
+    the entry and its folder. A name in `enabledMcpjsonServers`, or `enableAllProjectMcpServers`, in your user
+    settings approved the `.mcp.json` entry of that name in every folder, also after the entry was edited. Since
+    3.6.0.46 a settings file approves only in a trusted folder or a git worktree of a trusted repo."
+  - The evidence: `halo_harness/mcp/manager.py` at tag `v3.0.2.0`: `approved = (name in enabled) or enable_all or
+    (print_mode and trusted) or our_approvals.get(mcp_approval_key(raw, cwd))`, where `enabled` and `enable_all` take
+    the settings layer's keys with no folder or hash; the same at `v3.6.0.45` (this section's entries for
+    `SECURITY.md:26-27` and `docs/CONFIG.md:191-192`). Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:11685`** (3.0.2.0)
+  - Was, and stays: "`halo update` works on the install the one-liner makes (a clone on a detached tag), and a
+    tag-pinned checkout is treated as the stable channel; a plain `halo update` on the stable channel moves to the
+    newest tag and checks that release's checksums asset."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): it checked only that the release on GitHub listed a file named
+    `checksums.txt`; nothing fetched that file or compared it with what was installed. When the list could not be read
+    it installed with a printed warning; since 3.3.11.0 it installs nothing then."
+  - The evidence: `halo_harness/update_cli.py` at tag `v3.0.2.0` (`target = args.to or stable_tag`, `tag_checksums`,
+    and an `elif assets is None` branch that prints and goes on); `halo_harness/update_artifact.py` does not exist at
+    that tag (it came in 3.0.2.2).
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:11773-11776`** (3.0.2.0)
+  - Was, and stays: "`halo studio` writes `~/.halo/studio.json` (pid, port, token; private) while it serves; a second
+    `halo studio` reuses the running one, and `halo studio --stop` ends it (`studio/launch.py`)."
+  - Added: "Correction (2026-12-29, in 3.6.0.46): a second `halo studio` checked only that something answered on the
+    port `studio.json` named, not that it was that Studio. After a Studio that ended without closing, another program
+    holding that port was what it reused: it printed that program's address with the old token and opened the browser
+    on it. 3.6.0.46 still does this (docs/KNOWN-LIMITS.md, Security)."
+  - The evidence: `halo_harness/studio/launch.py` `existing_url` and `port_answers` at tag `v3.0.2.0` (a TCP connect
+    to 127.0.0.1 and the port, then the URL with `#t=<token>`), called by `halo_harness/studio/server.py`, which
+    prints and opens it; the same check at `v3.6.0.45` (this section's entry for `docs/STUDIO.md:25`, and the limits
+    page under Security). Not run.
+  - Corrected 2026-12-29, in 3.6.0.46.
+- **`CHANGELOG.md:13452-13462`** (2.0.6)
+  - Was, and stays: "Signed releases (round 8)"
+  - Added: "Correction (2026-12-29, in 3.6.0.46): nothing is signed: the release tag is an annotated tag with no
+    signature, and `halo update` checks only that the release on GitHub lists a file named `checksums.txt`. Nothing in
+    Halo fetched that file or compared it with what it installed."
+  - The evidence: `scripts/release.py` at tag `v2.0.6` makes the tag with `git tag -a`, and `git cat-file -p v2.0.6`
+    shows no signature; `halo_harness/update.py` `tag_checksums` and `halo_harness/update_cli.py` at that tag look at
+    asset names only. The paragraph's "fails open" was true of 2.0.6 (an `elif assets is None` warning branch) and is
+    left as it stands.
+  - Corrected 2026-12-29, in 3.6.0.46.
+
+### This list itself
+
+One entry that 3.6.0.34 wrote in this list gave, as the corrected sentence, one that the security review of 3.6.0.45
+found to say more than the code does. The entry's words stay as they were; a dated line is added under it.
+
+- **`docs/CORRECTIONS.md:4753-4757`** (the 3.6.0.34 entry for `docs/STUDIO-security.md:26-27`, its corrected sentence)
+  - Was: "Now: "A request without it, or with a wrong one, is a 401 (by design; tested on stand-ins).""
+  - Now: those words stay, as the page read then; added under the entry: "Corrected again 2026-12-29, in 3.6.0.46: the
+    sentence still said more than the code. A request to Studio's API without the token, or with a wrong one, is a
+    401; the page itself and its script files are served without the token. The sentence now reads "An API request
+    without it, or with a wrong one, is a 401 (by design; tested on stand-ins).", and an item after it says what the
+    page names; see this list's 3.6.0.46 entry for `docs/STUDIO-security.md:27-28`."
+  - The evidence: Read in the code at tag `v3.6.0.45` by two readers, one after the other (a security review on
+    2026-12-28): `halo_harness/studio/server.py` sends every `/api/` request through its guard, and serves the page
+    and its script files without asking for the token.
+  - Corrected 2026-12-29, in 3.6.0.46.
+
 ## Corrected in 3.6.0.45 (2026-12-26)
 
 Every place is the file and line as of tag `v3.6.0.44`. The section has 84 entries for the pages, one for released
@@ -4755,6 +6705,11 @@ release found these sentences. Each entry is dated 2026-11-30 and was corrected 
   - Now: "A request without it, or with a wrong one, is a 401 (by design; tested on stand-ins)."
   - The evidence: tests with stand-ins only.
   - Corrected 2026-11-30, in 3.6.0.34.
+  - Corrected again 2026-12-29, in 3.6.0.46: the sentence still said more than the code. A request to Studio's API
+    without the token, or with a wrong one, is a 401; the page itself and its script files are served without the
+    token. The sentence now reads "An API request without it, or with a wrong one, is a 401 (by design; tested on
+    stand-ins).", and an item after it says what the page names; see this list's 3.6.0.46 entry for
+    `docs/STUDIO-security.md:27-28`.
 - **`docs/STUDIO-security.md:32-35`**
   - Was: "a missing or wrong token is a 403, and the loopback, Host and Origin checks are the same as for every other
     call. The token never leaves the machine and the response is `Cache-Control: no-store`."

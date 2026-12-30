@@ -32,6 +32,10 @@ A test request runs the agent **once, as the form holds it now** (saved or not),
 2. The run is `halo -p` as that agent (`--agents` with its definition, `--agent <name>`) in a **throwaway copy**: a
    detached git worktree of the project's last commit in a temp folder (an empty temp folder when the project is not
    a git repo), removed when the run ends. Your working tree is never touched.
+   Since 3.6.0.46, in a folder you have not trusted (a worktree of a trusted repo counts as trusted), the copy is
+   made and removed without the folder's own git filters, hooks (its `post-checkout`) and `core.fsmonitor`
+   program: a file under such a filter is copied as the commit stores it. There, a partial clone whose last
+   commit has files not on this computer yet gets the empty folder.
 3. Its **careful** mode is the run's permission mode. A print run cannot wait for you, so an ask is answered no and
    listed under the result ("asked: Bash ... answered no"); `own` runs it.
 4. **Stop** ends it. The result shows in the tab: the reply, the tools it used, its time and cost, where it ran.

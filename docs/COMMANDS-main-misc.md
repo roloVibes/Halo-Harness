@@ -257,6 +257,13 @@ worktree add` itself fails. The same mechanism backs a sub-agent's own
 `isolation: worktree` frontmatter key. Fires `WorktreeCreated`; the tree is
 left on disk when the session ends unless `worktree.remove_on_exit` is set
 (see `halo worktree`, below) -- `rm` it yourself, or with `halo worktree rm`.
+Since 3.6.0.46, in a folder you have not trusted, `git worktree add` runs
+none of the folder's own hooks (its `post-checkout`) and filters: a file
+under such a filter is checked out as the commit stores it. A worktree
+that `git worktree add` made of a trusted repository counts as trusted
+here. That git fetches nothing: in a partial clone whose last commit has
+files not on this computer yet, no worktree is made
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
 `--session-id`, `-c` and `-r` are checked before the worktree is created, so
 a bad value leaves nothing behind; a session resumed with `-c`/`-r` is copied
 into the worktree's own session directory.

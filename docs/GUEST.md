@@ -303,7 +303,11 @@ measure of the model alone, and it would hold your later sessions on that model 
 
 **What a worker may do**: in mode `none` it has no tools and answers from what it was sent; in mode `read_only` its
 only tools are Read, Grep and Glob, held to the session's project folder whatever the path or pattern (a read anywhere
-else, a Glob pattern with `..` that climbs out included, is a recorded denial). It runs in plan mode, and it is told
+else, a Glob pattern with `..` that climbs out included, is a recorded denial). Since 3.6.0.46 Grep's built-in search
+skips a file whose real place, through a link or a Windows junction, is outside the folder it searches and the working
+folders; before, it read it
+([ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#permissions-grammar-modes-and-what-auto-means-here)). It
+runs in plan mode, and it is told
 only what is true for it: it may read and search, it may not change files or run commands, and nobody approves a plan
 (plan mode's own words, which send a session to ExitPlanMode, read-only Bash and the web, are not sent to a worker).
 In both it runs **no** command, edits nothing, starts no sub-agent, no tool server and no `claude` (`--strict-mcp-config`

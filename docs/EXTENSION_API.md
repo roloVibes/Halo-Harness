@@ -152,6 +152,7 @@ config:
   schema: {properties: {style: {type: string, enum: [short, long]}}, additionalProperties: false}
   defaults: {style: short}
 permissions: ["mcp:lint", hooks]    # mcp:<server>, hooks, bash, network, home-write, studio-script, studio-routes, services; 3.4.0.0 B: cli:<verb>, doctor
+# 3.6.0.46: setup-check, which a Setup check block asks for by itself (3.6.0.45 does not install a pack listing it)
 migrations:
   - {from: 0.9.0, to: 1.0.0, note: the reviewer bio is now doc-review--reviewer}
   # 3.2.0.0 R7: settings renames packs.settings.<id> keys as the update runs
@@ -284,6 +285,10 @@ after 120 s). The body is what the command says when the program cannot start. T
 name it as "command <name> (run:)"); until it is granted the command keeps its prompt form and `halo pack doctor`
 says what is missing. `HALO_PACK_ID` is the pack's id from its record, also for a linked pack in a folder of another
 name.
+Since 3.6.0.46 `bash` also decides the `Bash`, `BashOutput`, `PowerShell` and `TaskStop` entries of the
+`allowed-tools:` of a pack's skills and prompt commands (a `run:` command's prompt form too): without it they are not
+granted ([PACKS.md](PACKS.md), "Grants"). `halo pack doctor` does not name `bash` for them: list it in `permissions:`
+yourself, since Halo refuses a grant the pack does not request.
 
 A skill's `SKILL.md` body follows the same rule for its own variables
 (3.2.1.0 R5): in a `` !`sh ${CLAUDE_SKILL_DIR}/scripts/x.sh` `` span the
@@ -1072,6 +1077,16 @@ pack's own manifest lines, its own settings for the form's keys and its own note
 key, the provider state or another pack's settings; the check runs with the environment a pack hook gets (Halo's
 provider keys taken out, `CLAUDE_PLUGIN_ROOT`, `CLAUDE_PROJECT_DIR`, `HALO_PACK_ID`, `HALO_SETUP_BLOCK` put in). With
 no pack contributing `setup`, Setup is as it was. `tests/fixtures/packs/setup-blocks/` is the example: one of each kind.
+
+**The grant** (3.6.0.46): a check runs the pack's program with your rights; it can read what you can, Halo's key file
+included. A pack Halo does not ship runs its checks only once you grant it `setup-check`
+(`halo pack enable <id> --grant setup-check`; `--grant-all` gives it only on the explicit yes of
+[PACKS.md](PACKS.md), "Grants"). Each check block asks for that grant by itself, so leave it out of `permissions:`:
+3.6.0.45 does not install a pack that lists it. Until it is granted, `halo pack enable` and
+`halo pack doctor` name that command, the block still shows in Setup, and running it answers
+`pack:<id>:<block>: does not run until granted (halo pack enable <id> --grant setup-check)` and runs nothing. A pack
+Halo ships runs its checks as before: it is one whose folder, or the folder its record says it was installed from, is
+Halo's own `halo_harness/templates/packs/<id>`.
 
 ## Themes
 

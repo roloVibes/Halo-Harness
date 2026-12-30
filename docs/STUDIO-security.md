@@ -24,8 +24,17 @@ Problems; a save that fails leaves the file untouched.
   loopback peer.
 - Every API call carries a per-launch token (the `#t=` fragment in the URL
   `halo studio` prints; the page keeps it in session storage and sends it as
-  a bearer header). A request without it, or with a wrong one, is a 401
-  (by design; tested on stand-ins).
+  a bearer header). An API request without it, or with a wrong one, is a
+  401 (by design; tested on stand-ins).
+- **The page itself is served without the token.** Any program on this
+  computer, from any account, that connects to Studio's port gets the page,
+  and the page names the newest live session's id, the running packs'
+  sections, whether a provider is set up and the saved theme; a program that
+  sends a browser's navigation headers also gets the salt of the owner
+  proof. None of these lets a request through without the token, and a page
+  on another site is not given the answer (read in the code; not run). On a
+  computer other people also sign in to, stop Studio (`halo studio --stop`)
+  when you are not using it.
 - A request carrying an `Origin` header that is not this server's own is a
   403, so a page on another site cannot drive Studio even with the port.
 - **One exception to the bearer header: `/api/events`.** A browser's
@@ -50,7 +59,7 @@ Problems; a save that fails leaves the file untouched.
   send it a prompt or interrupt it. The answers: `{ok, result}`, 404 for a
   session not in the registry, 422 for another `cmd`, and 502 with the
   socket's own error text (for example "no pending approval request"). It
-  sits behind the same bearer-token guard as every other route, so only the
+  sits behind the same bearer-token guard as the rest of `/api/`, so only the
   page `halo studio` opened can use it.
 - **The agent routes (3.0.5.0, `studio/live_agents_api.py`).** The session
   rows also carry `harness`, `project`, `parent` and `agents` (how many
@@ -83,6 +92,11 @@ Problems; a save that fails leaves the file untouched.
   with no inline styles or scripts (a checkout without a build answers `/`
   with one line saying how to build the UI). The built bundle contains no
   `http://` or `https://` URL at all (a CI test checks).
+  Since 3.6.0.46 a file name in the address that holds a backslash, a
+  colon or a NUL (also written `%5C`, `%3A`, `%00`) is a 404 before the
+  name is looked up on the disk (on Windows such a name could point to a
+  network share or a drive); a `..` is still held by the check that the
+  file is one of the built files.
 - Writes go only to `~/.halo` (and a project's `.halo/` when you choose that
   scope); shipped files under the package are never written or deleted.
 

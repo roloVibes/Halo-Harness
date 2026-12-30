@@ -193,8 +193,9 @@ only signed requests from its peers.
 llama.cpp's RPC is a proof of concept with no authentication and no encryption: **a trusted LAN only**. Each worker's
 rpc-server binds the LAN address its `halo host` serves on, never 0.0.0.0, and starts only behind that host's grants
 (the first answer on a host says the trusted-LAN line once). The controller's llama-server listens on its LAN address
-so peers can reach it, behind a key generated at every Warm and handed only to paired peers. Neither should ever be
-reachable past your router.
+so peers can reach it, behind a key generated at every Warm and handed only to paired peers; the key, the prompts
+and the replies travel as plain HTTP, so someone who can watch this network's traffic can read them. Neither should
+ever be reachable past your router.
 
 ## What the bench measures (3.3.8.0 R4)
 

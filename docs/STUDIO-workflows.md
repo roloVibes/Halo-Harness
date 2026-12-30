@@ -49,6 +49,8 @@ A test request runs **every step once, as the form holds it now** (saved or not)
 2. The run is its own process (`python -m halo_harness.crew.try_flow`) in a **throwaway copy** of the project (a
    detached git worktree of its last commit, removed after), as an agent's Try it: a print-mode session whose agents
    are the workflow's, each spawned as a child. An ask is answered no and listed.
+   Since 3.6.0.46 the copy is made as an agent's is: in a folder you have not trusted (a trusted repo's worktree
+   counts as trusted), without the folder's own git filters, hooks and `core.fsmonitor` program.
 3. As it runs: each step's state, the agents that ran with their time, cost and what they handed on, each repeat's
    check ("round 1: the check said no -- 1 test fails"), and how many rounds and why it stopped. **Stop** ends it.
 4. A run that ends while you are elsewhere is an **Attention** row ("Try it finished: workflow <name>"); open lands on
@@ -261,7 +263,11 @@ run); `halo workflows run` refuses the call before any hook. A Bash command that
 is not asked about: every mode allows it, so it runs without consent, and it can read files outside the run's folder. A
 command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is not read as
 one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`,
-its first run), such reads of an agent without consent were refused. Your rules still hold for a command that only
+its first run), such reads of an agent without consent were refused. Since 3.6.0.46 these are not read as ones that
+only read either: a git command in a repository whose own config names a program (`git lfs install --local` writes
+one) or after a `cd` Halo cannot follow (`cd "$X"`), and a `git`, `gh` or `find` command with a `$'..'` quote
+([the whole list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules still hold for a
+command that only
 reads (a deny or ask rule for the command, a Read rule for a path Halo can read in it). Nor is a TaskStop that names
 nothing running (3.6.0.43) or a background shell of the session (3.6.0.44) asked about in `halo workflows run`, or in a
 run from Studio's Run it whose settings hold no `PermissionRequest` hook for any tool: where its mode would ask, it
@@ -290,6 +296,8 @@ refuses or an enabled pack's policy refuses or asks about, a command sent to the
 the run), plan mode, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later
 run or main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write
 calls, so where nobody can answer those are refused.
+Since 3.6.0.46, while you have an ask rule for changes to a path, it also lets no Bash command run that writes to a
+target Halo cannot place (`echo checked >> $F`); 3.6.0.45 let it run ([more](ARCHITECTURE-shell.md#command-consent)).
 
 **Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
 refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Nor does a

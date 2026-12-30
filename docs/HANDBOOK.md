@@ -432,8 +432,12 @@ Windows, for a rule written in lower case, on the name in any case; in Bash a
 path without such an ending already fired (`/usr/bin/python3 x.py`). It does not fire where the name is not in
 the command as Halo reads it (a variable that holds the program, another name
 of it, a script or a tool that starts it):
-[KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs). An allow rule
-matches exactly as before and auto mode with no rules
+[KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs). Since 3.6.0.46 an
+allow rule allows a Bash or PowerShell line only when every command in it,
+the ones inside `$( )` too, is allowed by an allow rule; a Bash command that
+only reads needs none
+([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#what-an-allow-rule-covers)).
+Auto mode with no rules
 still allows. A rule that does not parse is reported (a line at startup,
 `/permissions`, `halo doctor`) instead of silently doing nothing.
 

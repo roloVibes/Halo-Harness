@@ -163,13 +163,23 @@ click, type, key, scroll, back, js, screenshot, close. After each action that ca
 with `Picture: <path>`, the page's picture in the session's attachments folder; `screenshot` gives the picture to
 the model. Open, read, screenshot and close are decided as WebFetch is for the same address (a rule
 `Browser(domain:example.com)` works as `WebFetch(domain:example.com)` does); click, type, key, scroll, back and js
-ask in the default mode. Halo looks for Google Chrome, Chromium, Microsoft Edge, then Brave, or the one
+ask in the default mode. Since 3.6.0.46 an open, read or screenshot of a `file:` address is also decided as a Read of
+that file, and the stricter answer wins: plan mode asks about one outside the working folders, a Read deny rule
+refuses it and a Read ask rule asks, `auto` included. On Windows Halo decodes the address's `%` escapes before it
+reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one path of this computer (a host
+other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`, or `%2F` or `%5C` in its path)
+is refused by any Read deny rule, asked about under a Read ask rule, and else decided as a Read outside the
+working folders. An open, read or screenshot of an address with another scheme than http, https or `file:`
+(`javascript:`, `data:`; `about:blank` is a web address) is decided as a change, which plan mode refuses, and a
+`domain:` rule matches http and https addresses only, and none with a `\` in its host part. Halo looks for Google
+Chrome, Chromium, Microsoft Edge, then Brave, or the one
 `HALO_CHROME` names; with none it says "No browser found: install Google Chrome, Chromium, Microsoft Edge or Brave,
 or set HALO_CHROME to a browser's path. Halo downloads none." The setting `browser.profile` picks Halo's own kept
 profile (the default) or a clean one per session; `browser.window` = `shown` (or `show: true` on open) opens it as
 a window you can watch and sign in to. A link that opens a new tab, a page's alert, confirm or prompt box, a page
 that never finishes loading and a download are each said at the start of the answer; a download lands in the
-session's attachments folder. `halo doctor`'s row `browser` names the browser Halo will use. The two flags below start
+session's attachments folder. `halo doctor`'s row `browser` names the browser Halo will use. As root on Linux or macOS
+Halo starts that browser with `--no-sandbox` ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). The two flags below start
 other products' browser servers.
 
 #### `--chrome`, `--no-chrome`

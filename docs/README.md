@@ -177,6 +177,7 @@ How Halo is built, tested and released, and the record of how it got here.
 - [ARCHITECTURE.md](ARCHITECTURE.md) (Architecture): read this when you want how Halo works inside: the session loop and every subsystem around it.
   - [ARCHITECTURE-session.md](ARCHITECTURE-session.md) (Architecture: the session loop): read this when you change how a request is built: the session log, pruning, providers, reasoning replay, the tool catalog and the repair layer.
   - [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md) (Architecture: permissions, hooks and MCP): read this when you change permission rules and modes, the hooks protocol, or how MCP servers start and cache.
+  - [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md) (Architecture: how Halo reads a shell line): read this when you change how Halo reads a Bash or PowerShell line for your rules, its paths, or its git and gh reads.
   - [ARCHITECTURE-runtime.md](ARCHITECTURE-runtime.md) (Architecture: steering, compaction, sub-agents and telemetry): read this when you change steering and interrupts, compaction, sub-agents and plan mode, or telemetry.
   - [ARCHITECTURE-tui.md](ARCHITECTURE-tui.md) (Architecture: the TUI event model): read this when you change how the TUI turns session events into widgets.
   - [ARCHITECTURE-modules.md](ARCHITECTURE-modules.md) (Architecture: the module map): read this when you look for the module behind a Studio, Orchestra or team feature.

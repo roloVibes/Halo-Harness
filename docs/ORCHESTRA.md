@@ -1053,7 +1053,7 @@ after `y/N` (`--yes`) ([COMMANDS-studio.md](COMMANDS-studio.md#halo-coach)).
 the Orchestra section before it went): a goal run going shows on the Map ("A goal run is going", Open) and its report is its own page (Goal run), as
 [STUDIO-orchestra.md](STUDIO-orchestra.md) describes. Its
 backend is `studio/orchestra_api.py`. The routes sit under `/api/orchestra/`
-behind the same loopback, origin and token guard as every Studio route.
+behind the same loopback, origin and token guard as the rest of `/api/`.
 
 | Route | Answer |
 |---|---|

@@ -157,7 +157,7 @@ file in the current folder (`--md FILE` names it, `--md -` prints it; see
 [`halo session export`](COMMANDS-sessions.md#halo-session-export)), and `/export`
 in the TUI writes it beside the session log (`~/.halo/sessions/<project-slug>/`) and says the path. Studio
 serves it at `GET /api/sessions/<sid>/trace.md` (`text/markdown`), behind
-the same token as every route.
+the same token as the rest of `/api/`.
 
 ## The Prompt panel (3.3.11.0 R1)
 

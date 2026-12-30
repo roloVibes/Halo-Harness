@@ -173,10 +173,12 @@ Fixed in round 3: https only; a host from a project file is named and retyped be
 ## C. Permission engine -- `permissions.py` (correctness of the user's rules)
 
 **11. An explicit Bash allow rule also allows command substitution inside its arguments** (high)
-Open (by the standing contract, below). 3.4.1.2: the step-by-step detail of an open item is kept out of this public
-page; an explicit allow rule matches what it names, so allow only commands you would run with any argument.
+Closed in 3.6.0.46: an allow rule allows a Bash line only when every command in it, the ones inside
+`$( )` and backquotes too, is allowed by an allow rule or only reads
+([ARCHITECTURE-shell.md](../ARCHITECTURE-shell.md#what-an-allow-rule-covers)). Before 3.6.0.46 an explicit allow rule
+matched what it names, and whatever stood inside its arguments ran with it.
 
-Rejected by the standing contract (allow side): an explicit allow rule keeps matching exactly as before, and no heuristic about which commands are dangerous is added. The deny side of the same shape (a user's deny or ask rule seeing the body of `$(...)`, backticks, groups) is covered by 12 and was already in place for substitution bodies (`test_f11_rejected_allow_side_is_unchanged`).
+Rejected by the standing contract (allow side): in that round an explicit allow rule kept matching as before, and no heuristic about which commands are dangerous was added; 3.6.0.46 changed what an allow rule covers (above) and added no such heuristic. The deny side of the same shape (a user's deny or ask rule seeing the body of `$(...)`, backticks, groups) is covered by 12 and was already in place for substitution bodies (`test_f11_rejected_allow_side_is_unchanged`, which since 3.6.0.46 asserts that `ls $(touch x)` under `Bash(ls:*)` is asked).
 
 **12. Deny and ask rules are skipped by shell compound keywords and some wrappers** (high)
 `permissions.py:397-480,574,600-632`. `split_bash_segments` splits on
@@ -398,7 +400,7 @@ raw host runs code on each installing machine. Fix: publish tagged releases
 with a SHA-256 file, make the one-liner fetch a tag and verify it, pin the
 uv installer version.
 
-Fixed in round 5: the scripts install the newest `vX.Y.Z` tag (`--ref` / `-Ref` overrides), print the tag and the commit, pin the uv bootstrap version and install with `--constraints requirements.lock`; the README one-liners fetch the script from a tag URL. Not done: signed tags or a checksums file for the script itself (`halo update` already checks release checksums) (`test_f26_*`).
+Fixed in round 5: the scripts install the newest `vX.Y.Z` tag (`--ref` / `-Ref` overrides), print the tag and the commit, pin the uv bootstrap version and install with `--constraints requirements.lock`; the README one-liners fetch the script from a tag URL. Not done: signed tags or a checksums file for the script itself (`halo update` already checks that a release has its checksums file; it compares the file with nothing for an install from git) (`test_f26_*`).
 
 **27. Dependencies resolve unpinned and are never audited** (low)
 `pyproject.toml` (`mcp>=2.2,<3`, `rich>=14,<16`, `pyyaml>=6,<7`; only textual

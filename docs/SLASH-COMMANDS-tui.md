@@ -293,10 +293,13 @@ Both share one body-expansion pipeline
    alike) -- substituted from the running session; a variable the caller
    can't supply (or whose value is empty) is left **unsubstituted** rather
    than silently becoming blank. Inside a `` !`cmd` `` span the value goes
-   in as the span's shell reads it (3.2.1.0 R5, the rule a plugin hook's
-   shell `command` has): forward slashes on Windows (Git Bash), quoted when
-   it holds a space or another character the shell reads, escaped inside
-   the command's own `"..."` or `'...'`; the rest of the body gets the
+   in as the span's shell reads it (3.2.1.0 R5): forward slashes on Windows
+   (Git Bash), quoted when it holds a space. Since 3.6.0.46 a value with
+   any character but letters, digits, spaces and `_ . / : @ % + = , ~ -`
+   (a folder named `O'Brien` or `notes (old)`) is not put into a span: the
+   span is not run and stops the skill with `pre-execution command not
+   permitted`, naming the variable (your own skills too). The rest of the
+   body gets the
    value as it is. A custom command's body (`commands/**/*.md`) gets none
    of these, and no body gets `${CLAUDE_PLUGIN_ROOT}`: both stay as written.
 3. **`` !`cmd` ``** -- runs `cmd` and splices its stdout in place, gated by
@@ -307,6 +310,31 @@ Both share one body-expansion pipeline
    temporary session allow rules first, cleared again at the next user
    message. An unpermitted or nonzero-exit command **aborts the whole
    invocation**.
+   Those entries are registered only for your own commands and skills
+   (`~/.claude/commands`, `~/.claude/skills`, in any folder; since 3.6.0.46
+   a project's skill that links to one of yours is the project's) and for
+   a project's, a plugin's or an enabled pack's in a folder you have
+   trusted (what makes a folder trusted: [CONFIG.md](CONFIG.md), under
+   **Trust**; skills since 3.3.13.1, commands since 3.6.0.46; since
+   3.6.0.46 a skill found in a parent folder's `.claude/skills` needs that
+   parent folder trusted too); since 3.6.0.46 a pack's `Bash`,
+   `BashOutput`, `PowerShell` and `TaskStop` entries also need its `bash`
+   grant ([PACKS.md](PACKS.md), "Grants"). Any other command or skill gets
+   none of them, its spans are decided like any Bash call, and when it
+   declares `allowed-tools` its text ends with a line saying why. The
+   model's `Skill` call to such a skill with spans is asked, every span on
+   the card (since 3.6.0.46 a read-only one too), in default, acceptEdits
+   and plan mode; dontAsk refuses it; auto and bypassPermissions decide
+   each span as a Bash call; a span refused as a Bash call refuses the
+   call in every mode. Your yes on the card runs those spans once. A typed
+   `/name` has no card: a span your rules and mode allow without asking
+   runs (a read-only one such as `cat notes.txt`, in every mode), any
+   other stops it with `pre-execution command not permitted`. Since
+   3.6.0.46 a typed `/name` is expanded once: a `` !`...` `` in a span's
+   output (a printed file) or in an MCP prompt's text goes to the model as
+   text and is not run; and the spans are the ones written in the body
+   (with the typed arguments in), found before any `${CLAUDE_...}` value
+   is filled in, so a filled value does not make one.
 
 A command/skill body may also reference `@path` (a local file) or
 `@server:resource` (an MCP resource) -- both are read and appended as a

@@ -52,7 +52,7 @@ owner's install line for this OS (exit 2); an engine whose own plan says its fir
 says the GB and the command you run yourself (exit 2). It is the server `<id>` for `halo local servers | log | stop`;
 the stop is the engine's own when it has one (a supervised engine), and removes the entry and its key file. The
 program is `huggingface.engine_bins.<id>` or the engine's own on PATH. `--lan` binds every address behind Halo's key,
-for peers through `halo host`.
+for peers through `halo host`. The key and every request travel as plain HTTP: a trusted network only.
 
 ### `halo local bench --host <engine id | its server's name> [--quick] [--yes] [--json]` (3.3.13.0)
 

@@ -61,6 +61,15 @@ the git root (or the filesystem root if not in a repo); `CLAUDE_CODE_SANDBOXED`
 is set to any non-empty value; or `~/.halo/trust.json` has an entry
 for the normalized cwd (this harness's own trust store -- written by a
 future trust-prompt flow, not yet interactive).
+Since 3.6.0.46 an untrusted layer's `enabledPlugins` may only switch
+plugins off: its `false` entries are laid over what the layers below it
+set, and its `true` entries and its list form are dropped. Since 3.6.0.46
+`halo worktree rm` reads these layers with the trust of the folder it runs
+in, as a session does: in a folder you have not trusted, neither the
+folder's own `WorktreeRemoved` hook nor that of a plugin only its settings
+switch on runs (before, both ran). Since 3.6.0.46 `halo recall` reads them
+so too: in a folder you have not trusted, the `autoMemoryDirectory` of the
+folder's `.claude/settings.local.json` is not taken (before, it was).
 
 ### Permissions and hooks
 
@@ -189,20 +198,43 @@ entirely.
   path in this harness ever writes this file.
 - **`.mcp.json`** (project-scope MCP servers): read from `<cwd>/.mcp.json`;
   a server there needs first-time approval (`enabledMcpjsonServers`/
-  `enableAllProjectMcpServers` in `~/.claude.json` or user settings, or a
+  `enableAllProjectMcpServers` in the folder's own entry in
+  `~/.claude.json`, or, in a trusted folder or a git worktree of a trusted
+  repo only, in a settings file (yours, a `--settings` file, managed
+  policy), or a
   print-mode run in a trusted folder, or a prior approval recorded in
   `~/.halo/mcp-approvals.json`, which holds for that exact entry in that
   one folder only) before it's ever started. A repo's own
   settings cannot approve its servers, and `-p` in an untrusted folder does
-  not auto-approve them. Server names cannot contain `__` (it separates the
+  not auto-approve them. Since 3.6.0.46 the two settings keys approve
+  nothing in a folder you have not trusted, so a cloned repo cannot borrow
+  a server name you listed. An entry there outranks a server of the same
+  name that you added yourself: while it waits for approval, yours does
+  not connect in that folder.
+  Server names cannot contain `__` (it separates the
   server and tool in `mcp__<server>__<tool>`); such an entry shows as
   invalid. `${VAR}` in an entry expands from the environment minus the
   harness's own provider keys.
+  A git worktree of a trusted repo counts for `enabledMcpjsonServers`/
+  `enableAllProjectMcpServers` in a settings file only when its record
+  sits in that repo's `.git/worktrees` (where `git worktree add` writes
+  it) and names the worktree's `.git` file (3.6.0.46). A folder that
+  carries such a record itself, or whose `.git` is a link, does not count
+  as one, nor does a submodule's folder.
 - **Plugins**: `~/.claude/plugins/installed_plugins.json` (both the V1
   single-dict and the real V2 per-scope-array manifest shapes), each
   enabled plugin's own `.mcp.json`/`.claude-plugin/plugin.json` (MCP
   servers) and `hooks/hooks.json` (hooks), with `${CLAUDE_PLUGIN_ROOT}`
   expanded to that plugin's own install directory.
+  Since 3.6.0.46 a server of a plugin, of a pack or of `--plugin-dir` that
+  is reached by a url (`http`, `sse`, `ws`) expands `${VAR}` in its url and
+  headers without the provider keys Halo knows and without any variable
+  named in Halo's key file (`~/.config/halo/env`): such a `${VAR}` stays as
+  written, and `halo mcp list` prints a note that it is unset. To give such
+  a server a token, export it in your shell under a name that is neither a
+  provider key nor in that file. A plugin's or a pack's server that Halo
+  starts as a program (stdio) expands `${VAR}` from the whole environment
+  Halo runs with, as before.
 
 ## halo's own files
 

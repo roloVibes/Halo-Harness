@@ -60,7 +60,9 @@ and [ARCHITECTURE.md](ARCHITECTURE.md) for how compaction/retries work.
 - **`rg` (ripgrep) not on PATH** -- `doctor` reports this as a `WARN`, not a
   failure: the Grep tool falls back to a slower pure-Python search engine
   automatically. `halo init` offers to install a static binary into
-  `~/.local/bin` straight from ripgrep's own GitHub releases (Linux only);
+  `~/.local/bin` straight from ripgrep's own GitHub releases (Linux only;
+  since 3.6.0.46 it is kept only when the download matches the sha256 that
+  GitHub lists for it, and one that does not run is removed);
   otherwise use your package manager (`doctor` names the one it detects on
   PATH).
 - **`Ctrl+E`/`/improve`'s `e` do nothing** -- `$VISUAL`/`$EDITOR` isn't set;
@@ -215,9 +217,12 @@ found:
   (`resync_from`); a plain reconnect of an already-known server does not
   pick up a config *edit* on its own.
 - **A `.mcp.json` (project-scope) server never connects, but `mcp list`
-  shows it configured** -- it's pending first-time approval; either add
-  it to `enabledMcpjsonServers`/set `enableAllProjectMcpServers` in
-  settings, or approve it interactively (`/mcp` in the TUI). A `-p` run
+  shows it configured** -- it's pending first-time approval; approve it
+  interactively (`/mcp` in the TUI), or, in a folder you trusted, add it
+  to `enabledMcpjsonServers`/set `enableAllProjectMcpServers` in
+  settings. In a folder you have not trusted those settings approve
+  nothing (since 3.6.0.46; what makes a folder trusted is in
+  [CONFIG.md](CONFIG.md), under **Trust**). A `-p` run in a trusted folder
   auto-approves a `.mcp.json` server (there's no one to ask), but `mcp
   list`/`mcp get` deliberately do **not** auto-approve just to run a health
   check.
@@ -252,6 +257,9 @@ values are always masked):
    (`tools_list`), distinct from a hard connect/handshake failure. All
    captured stdout/stderr is included (masked), so the exact crash/
    stderr line that caused it is right there in the evidence.
+   Since 3.6.0.46, in a folder you have not trusted, a `.mcp.json`
+   server's `headersHelper` is not run for it, as a session there does
+   not (before, the deep dive ran it): only its static headers are sent.
 4. **env_diff** -- the actual child environment this server would run
    with, diffed against your shell: `${VAR}` references the config
    itself names that aren't set anywhere, and PATH entries your shell

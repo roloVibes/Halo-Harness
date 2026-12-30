@@ -67,7 +67,7 @@ terminal loop's devices -- Talk uses the browser's.
 ## The routes
 
 All under `local/` (studio/voice_api.py and studio/voice_act_api.py, dispatched by studio/local_api.py), the same
-loopback / origin / token guard as every Studio route; never a model call -- the speech servers and the session do the
+loopback / origin / token guard as the rest of `/api/`; never a model call -- the speech servers and the session do the
 work. Each acting answer carries `cli`, the command that does the same.
 
 | Route | Answers |

@@ -288,9 +288,9 @@ checkout) against what's available upstream (cached 24h in
 source archive plus its `checksums.txt`, both attached to the GitHub
 release), and an update to a TAG verifies the target release has that
 checksums asset before installing -- a tag without one is refused as a
-broken or foreign release (`--no-verify` skips the check; an unreadable
-release fails open with a warning, never blocking an explicitly
-requested update on a network blip). On the stable channel the target is
+broken or foreign release (`--no-verify` skips the check; when the release cannot be read, offline or
+rate-limited, nothing is installed). The file itself is compared with nothing for an install from git
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). On the stable channel the target is
 the newest tag, so a plain `halo update` (no `--to`) is checked and
 installed at that tag; the check confirms the release carries a
 `checksums.txt`. On the stable channel the report also compares an install

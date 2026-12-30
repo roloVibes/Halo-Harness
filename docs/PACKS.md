@@ -337,7 +337,9 @@ schemas in its "contributes:" block.
 - `<repo>/.halo/packs/<id>/`: this repo's (`--project`). A repo's pack is the
   untrusted layer: its maps (a 1.x pack's lineups) lose `permissions.mode` and allow rules, the
   way a repo's own map does in a folder you have not trusted. A repo's
-  pack with the same id as one of yours is the one used (doctor says so).
+  pack with the same id as one of yours is the one used (doctor says so), unless yours is enabled: since 3.6.0.46
+  yours stays the one used, and doctor names the repo's copy as not used. To use the repo's copy instead, run
+  `halo pack disable <id>`, then `halo pack enable <id>` in that repo (disable clears the grants you gave yours).
 - `~/.halo/packs/state.json`: which packs are installed, from where, enabled
   or not and what you granted (private, 0600). What Halo reads of the packs
   is kept until a pack.yaml, a `*.yaml` / `*.md` in a pack's `crew/`, `agents/`,
@@ -722,16 +724,26 @@ signal-cli, never a Signal message).
 A pack asks for what its contributions need: `mcp:<server>` for each MCP
 server (and `network` for one reached by a url), `hooks` for its hooks,
 `bash`, `network` and `home-write` for its own code and its agents' `tools.needs` (a 1.x pack's bios'), `hooks` for a policy hook
-(3.3.10.0 R1), and `services` for a program the supervisor keeps running (3.3.13.0 R3). Nothing it asks for runs
+(3.3.10.0 R1), `services` for a program the supervisor keeps running (3.3.13.0 R3), and `setup-check` for its Setup
+checks (3.6.0.46: only a pack Halo does not ship needs it; each check block asks for it by itself). Nothing it asks
+for runs
 until you grant it: an ungranted MCP server does not start, ungranted hooks
 do not load, and doctor names each one with the command that grants it.
 Grants add up across `enable` calls and live in state.json; `disable`
 clears them.
+Since 3.6.0.46 `bash` is also what a pack's skills and prompt commands need for the `Bash`, `BashOutput`,
+`PowerShell` and `TaskStop` entries of their `allowed-tools:`. Until the pack holds it those entries are not granted
+(its other entries are), the item's pre-run `` !`cmd` `` lines are decided as those of a folder you have not trusted
+([SLASH-COMMANDS-tui.md](SLASH-COMMANDS-tui.md)), and one line names the pack; `halo pack grant <id> bash` gives it
+when the pack requests it. An item with none of these four in its `allowed-tools:` is not affected. In a folder you
+have not trusted, a pack's skills and commands get no entry at all from `allowed-tools:`, with `bash` or without
+([CONFIG.md](CONFIG.md), under **Trust**).
 
 What each grant gives is one line (`halo pack inspect`, the Pack Manager, `halo_harness/packs/grants.py`), said as it
 is (3.4.1.2): `studio-script` runs the pack's code INSIDE Studio's page with Studio's own power -- it can do what you
 can do in Studio, including starting sessions that run commands; `doctor`, `cli:<verb>` and `studio-routes` run the
-pack's Python inside halo with your rights and Halo's keys; `services` and `hooks` run its programs with your rights
+pack's Python inside halo with your rights and Halo's keys; `services`, `hooks` and `setup-check` (3.6.0.46) run its
+programs with your rights
 (they can read what you can, Halo's key file included). For a pack Halo does not ship, those grants need an explicit
 yes: `--grant NAME` names it; `--grant-all` prints each line and asks once in a terminal (refused without one unless
 `--yes`); the Pack Manager shows the lines and grants on Grant. Once any of them is given, `bash`, `network` and

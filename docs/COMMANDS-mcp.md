@@ -67,6 +67,16 @@ No MCP servers configured in this directory (see above for connectors/other scop
 ### `mcp get <name> [--cwd DIR]`
 Prints one server's Scope/Status/Type/Command-or-URL/Instructions/Error/Tool
 count. Exit 1, `No MCP server found with name: <name>`, if unconfigured.
+Since 3.6.0.46 `mcp list` and `mcp get` show these parts of a stdio server's
+args as `<redacted>`: the value after a flag whose name ends in a secret word
+(`--token X`, `--api-key=X`, `--accessToken X`, `--auth`, `--pat`,
+`--password`, `--pass`, `--cookie`, also written `/token X`), the value of an
+`-e NAME=value` or `--env NAME=value` pair, each value in the query or the
+fragment of a url in an arg (`https://host/mcp?key=<redacted>`, the names
+kept), the value (8 characters or more) of an environment variable of Halo's
+whose name ends in such a word, and the key shapes Halo's redaction knows. An
+arg that holds none of these prints as written, for example a value after
+`-t`, `-k`, `--port`, `--token-file`, `--tokenizer` or `--max-tokens`.
 
 ### `mcp add [-t stdio|sse|http] [-s local|user|project] [-e KEY=VALUE ...] [-H 'Key: Value' ...] <name> <commandOrUrl> [args...]`
 Writes a new server entry. `-s local` (default) -> `~/.claude.json`'s
@@ -106,6 +116,10 @@ Forgets every approval halo recorded for a server currently listed in this
 directory's `.mcp.json` -- it goes back to `⏸ Pending approval` and halo
 asks again next time. Halo's own approval store only ever tracks
 approvals (there is no separate "rejected" state to also reset).
+An entry approved by a name in `enabledMcpjsonServers`, or by
+`enableAllProjectMcpServers`, is not in that store: it stays approved
+after a reset; take the name off that list (or turn the switch off) to be
+asked again.
 
 ### `mcp serve [--cwd DIR] [--old-tools]`
 Starts Halo's one MCP server for another harness, over its input and output:
@@ -157,6 +171,11 @@ refresh posts to. Tested only against a local fake OAuth server
 (`tests/helpers/fake_oauth_server.py`); this flow has not been verified
 against any specific vendor's real endpoints, and no vendor is named here
 or in the code.
+When the token endpoint answers `halo mcp login` without an `access_token`,
+the error line names the answer's `error` and `error_description` (200
+characters of each at most) and the names of its keys, and no other value
+(3.6.0.46; before, it showed the whole answer, a refresh token in it
+included).
 
 ### `mcp fix <name> [--apply] [--cwd DIR]`
 Halo 2.0.2 round 4: the same diagnosis the `/mcp` dialog shows per row --
