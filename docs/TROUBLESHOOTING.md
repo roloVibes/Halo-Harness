@@ -247,11 +247,15 @@ the credential after it), what follows `Bearer`, and the value after a
 name in which `api_key` (also `apikey`, `api-key`), `token`, `secret`,
 `password` or `passwd` stands as a word of its own, with at most two
 more words after it (`access_token`, `client_secret`, `secret_key`),
-followed by `=` or `:`, with or without quotes. A value in quotes is
-masked up to its closing quote, any other up to the next white space. A
-secret in another shape (a bare key, for one) is printed as it stands.
-When a server does not connect, the step's line holds up to five of the
-last lines of that server's own log, masked the same way and no further:
+followed by `=` or `:`, with or without quotes (plain, or escaped as
+`\"`). After such a name, `Bearer`, `Basic`, `Digest` or `Token` goes
+with the credential after it. A value in quotes is masked up to its
+closing quote, spaces included, or up to the line's end where it does
+not close on that line (a backslash takes the next character with it);
+any other value is masked up to the next white space. A secret in
+another shape (a bare key, for one) is printed as it stands. When a
+server does not connect, the step's line holds up to five of the last
+lines of that server's own log, masked the same way and no further:
 
 1. **resolve** -- PATH lookup for the command (or the url's scheme/host/
    port shape for http/sse/ws); a Windows `.cmd`/`.bat`/`.ps1` shim is

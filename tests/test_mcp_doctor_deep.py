@@ -529,9 +529,14 @@ def test_cli_mcp_deep_unknown_name_reports_cleanly(ctx: Ctx):
 @test
 def test_mask_secrets_shapes(ctx: Ctx):
     """3.6.0.47: the shapes `mask_secrets` hides (a step's printed line, and through `scrub_error_text` an MCP error
-    text), among them three it let through up to 3.6.0.46: the credential after `Authorization: Bearer`, a name that
-    holds the word beside others, and a quoted name and value. A value in quotes goes up to its closing quote, any
-    other up to the next white space, and a long text a server could write is masked in linear time."""
+    text), among them shapes it let through up to 3.6.0.46: the credential after `Authorization: Bearer` or after a
+    name and a scheme word (`token: Bearer ...`), a name in which the word has `_` before it or another word after it,
+    and a name or a value in quotes, plain or escaped. A value in quotes goes to its closing quote (a backslash takes
+    the next character with it), any other up to the next white space. No value that 3.6.0.46's pattern hid is shown
+    now: that pattern stands here as data, and a grid of made-up texts is masked by both. A long text a server could
+    write is masked within a time bound (a bound, not a rate)."""
+    import itertools
+    import re
     import time
     from halo_harness.mcp.doctor_probe import mask_secrets
     from halo_harness.mcp.errtext import scrub_error_text
@@ -539,14 +544,18 @@ def test_mask_secrets_shapes(ctx: Ctx):
     hidden = [f"Authorization: Bearer {value}", f"authorization: Basic {value}", f"Authorization: {value}",
               f'"Authorization": "Bearer {value}"', f"access_token={value}", f"client_secret: {value}",
               f"refresh-token = {value}", f'{{"token": "{value}"}}', f"'password': '{value}'", f"X-Api-Key: {value}",
-              f"OPENAI_API_KEY={value}", f"token={value}", f"passwd: {value}", f"Bearer {value}", f"secret_key={value}"]
+              f"OPENAI_API_KEY={value}", f"token={value}", f"passwd: {value}", f"Bearer {value}", f"secret_key={value}",
+              f"access_token: Bearer {value}", f"token: Bearer {value}", f"client_secret: Basic {value}",
+              f"Authorization: Basic bearer {value}", f'password: ""{value}', f'token="x"{value}',
+              f'"password": "pa\\"{value}"', f'{{\\"token\\": \\"{value}\\"}}', f"token_type=Bearer {value}"]
     for text in hidden:
         for fn in (mask_secrets, scrub_error_text):
             out = fn(f"connect failed: {text} (after 3 tries)")
             ctx.check(f"{fn.__name__} hides the value in {text.replace(value, '<value>')!r}, "
                       f"got {out.replace(value, '<THE VALUE>')!r}",
                       value not in out and "***" in out and out.startswith("connect failed: "))
-    for text in ("tokens: 512 used", "max_tokens=4096", "KeyError: 'token'", "the author: someone", "no secrets here"):
+    for text in ("tokens: 512 used", "max_tokens=4096", "KeyError: 'token'", "the author: someone", "no secrets here",
+                 "token:"):
         ctx.check(f"a line without the shape stays as it is: {text!r}, got {mask_secrets(text)!r}", mask_secrets(text) == text)
     out = mask_secrets(f'{{"token": "{value}", "port": 8080}}')
     ctx.check(f"a quoted value's closing quote and what follows it stay, got {out!r}", out == '{"token": "***", "port": 8080}')
@@ -556,13 +565,78 @@ def test_mask_secrets_shapes(ctx: Ctx):
     out = mask_secrets('password=p"ass' + value + " and more")
     ctx.check(f"a value outside quotes is hidden up to the next white space, a quote inside it included, got "
               f"{out.replace(value, '<THE VALUE>')!r}", out == "password=*** and more")
+    out = mask_secrets(f"access_token: Bearer {value} (after 3 tries)")
+    ctx.check(f"after a name the scheme word goes with its credential and what follows stays, got "
+              f"{out.replace(value, '<THE VALUE>')!r}", out == "access_token: *** (after 3 tries)")
+    out = mask_secrets('{"error": "{\\"token\\": \\"' + value + '\\"}"}')
+    ctx.check("a value in escaped quotes is hidden up to the next plain quote, got "
+              f"{out.replace(value, '<THE VALUE>')!r}", out == '{"error": "{\\"token\\": \\"***"}')
+
+    released = re.compile(r"(?i)(authorization\s*:\s*)(\S+)"  # 3.6.0.46's pattern, as data (the same since 2.0.4)
+                          r"|(\b(?:api[_-]?key|token|secret|password|passwd)\b\s*[=:]\s*)(\S+)"
+                          r"|(\bbearer\s+)(\S+)")
+
+    def released_mask(text: str) -> str:
+        return released.sub(lambda m: next(m.group(i) for i in (1, 3, 5) if m.group(i)) + "***", text)
+
+    names = ("token", "access_token", "auth_token", "x_api_key", "api-key", "client_secret", "password", "token_type",
+             "refresh-token", "OPENAI_API_KEY", "Authorization", "Proxy-Authorization", "x-auth-token")
+    values = ("{v}", '"{v}"', "'{v}'", "Bearer {v}", "bearer {v}", "Basic {v}", "Token {v}", '"Bearer {v}"', '""{v}',
+              '"x"{v}', "'x'{v}", '"pa\\"{v}"', "Bearer\n{v}", "Bearer\t{v}", "Basic bearer {v}", '\\"{v}\\"', "x {v}",
+              '"x",{v}', "({v})")
+    afters = ("", " and more", ", port 8080", '"')
+    texts = [q + n + q + s + v.replace("{v}", value) + a for n, q, s, v, a in
+             itertools.product(names, ("", '"', "'", '\\"'), (":", "=", ": ", " = ", ":\n"), values, afters)]
+    texts += [b + v.replace("{v}", value) + a for b, v, a in
+              itertools.product(("", "error: "), ("Bearer {v}", "bearer   {v}", "Bearer\n{v}"), afters)]
+    before = [t for t in texts if value not in released_mask(t)]
+    now = [t for t in texts if value not in mask_secrets(t)]
+    shown = [t for t in before if value in mask_secrets(t)]
+    ctx.check(f"of {len(texts)} made-up texts, none whose value 3.6.0.46's pattern hid shows it now, got {len(shown)}: "
+              f"{[t.replace(value, '<value>') for t in shown[:3]]}", not shown)
+    ctx.check(f"the grid holds texts 3.6.0.46's pattern hid ({len(before)}) and more that are hidden now ({len(now)})",
+              0 < len(before) < len(now))
     for what, text in (("names joined by _", "a_" * 60000), ("the word joined by _", "token_" * 30000),
                        ("the word and blanks", ("token" + " " * 300) * 500), ("a quoted value begun", 'token="xx' * 20000),
-                       ("one long authorization value", "authorization: " + "a" * 150000)):
+                       ("one long authorization value", "authorization: " + "a" * 150000),
+                       ("a name and a scheme word", "token: bearer " * 12000),
+                       ("a quoted value of escaped backslashes", 'token: "' + "\\\\" * 80000)):
         t0 = time.monotonic()
         mask_secrets(text)
         took = time.monotonic() - t0
-        ctx.check(f"a text of {len(text)} characters ({what}) is masked in linear time, took {took:.2f} s", took < 20.0)
+        ctx.check(f"a text of {len(text)} characters ({what}) is masked within 20 s, took {took:.2f} s", took < 20.0)
+
+
+@test
+def test_an_address_with_an_odd_port_leaves_the_scrub_on(ctx: Ctx):
+    """3.6.0.47: `scrub_error_text` cuts every address in an MCP error text with `mask_url` and then masks the text by
+    shape; when anything in that raised, it gave the whole text back as it was. `mask_url` raised for an address whose
+    port is not a number from 0 to 65535 (reading the parsed address's port does), so an error text that held such an
+    address was kept unmasked: the address's query string, and every credential-shaped value beside it. Now such an
+    address reads `<url>` and the rest of the text is masked as any other. Red on v3.6.0.46: the values are shown."""
+    from halo_harness.mcp.doctor_probe import mask_url
+    from halo_harness.mcp.errtext import scrub_error_text
+    value = "s3cr3t-Value_0123456789"
+    for what, address in (("a port out of range", f"http://example.com:99999/sse?token={value}"),
+                          ("a port that is not a number", f"https://example.com:80a/sse?token={value}")):
+        try:
+            cut = mask_url(address)
+        except Exception as e:  # noqa: BLE001 -- the check says how it ended
+            cut = f"raised {type(e).__name__}"
+        ctx.check(f"mask_url gives `?` for an address with {what}, got {cut.replace(value, '<value>')!r}", cut == "?")
+        for beside, tail in (("nothing beside it", ""),
+                             ("a bearer credential beside it", f" and Authorization: Bearer {value}"),
+                             ("a named value beside it", f" (access_token={value})")):
+            out = scrub_error_text(f"ConnectError: could not reach '{address}'{tail}")
+            ctx.check(f"an error text with an address with {what} and {beside} is kept without the value, got "
+                      f"{out.replace(value, '<value>')!r}", value not in out and "'<url>'" in out)
+    ctx.check("an address with a port in range is cut as before",
+              mask_url(f"https://example.com:8443/sse?token={value}#frag") == "https://example.com:8443/sse")
+    ctx.check("an address with no port is cut as before",
+              mask_url(f"https://user:{value}@example.com/sse?token={value}") == "https://example.com/sse")
+    out = scrub_error_text(f"Client error '401 Unauthorized' for url 'https://example.com/sse?token={value}'")
+    ctx.check(f"an error text with an ordinary address is cut as before, got {out.replace(value, '<value>')!r}",
+              out == "Client error '401 Unauthorized' for url 'https://example.com/sse'")
 
 
 if __name__ == "__main__":

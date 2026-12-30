@@ -1029,8 +1029,9 @@ _T_PLACES = (
     ("docs/KNOWN-LIMITS.md", ("6", "20-25", "110-115", "115", "405-406", "469-474", "611-615", "630-633", "638-641",
                               "669-672", "727-728", "732-736", "746-748", "836-837", "847", "1102")),
     ("docs/PLANNER.md", ("136",)),
+    ("docs/REMOTE.md", ("60-62",)),
     ("docs/TROUBLESHOOTING.md", ("244-245", "257-259")),
-    ("CHANGELOG.md", ("14915-14916",)),
+    ("CHANGELOG.md", ("2531-2532", "6507-6509", "12903-12904", "14915-14916")),
 )
 # (file, words that stood in v3.6.0.46 ("\x00": none, the words are added), words now)
 _T_CORRECTED = (
@@ -1046,7 +1047,10 @@ _T_CORRECTED = (
      "was typed three times on record, each in a scratch home on the PC the releases are checked on"),
     ("docs/KNOWN-LIMITS.md", "was seen in one real run of this release's code, `pre3645/B`",
      "was seen first in one real run of 3.6.0.45's code before its tag, `pre3645/B`"),
-    ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.47's changes: both."),
+    ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.47's changes: each of the four fixes."),
+    ("docs/KNOWN-LIMITS.md", "the real run that showed the token unhidden was made on 3.6.0.46's tag",
+     "The three real runs on record that showed the token unhidden were made on the tags of 3.6.0.43, 3.6.0.45 and "
+     "3.6.0.46"),
     ("docs/KNOWN-LIMITS.md", "You decide's case is tested on stand-ins, not yet in a real run.",
      "You decide's case is tested on stand-ins, and was not seen in those runs."),
     ("docs/KNOWN-LIMITS.md", "in each of the nine real runs on record", "in each of the thirteen real runs on record"),
@@ -1060,11 +1064,21 @@ _T_CORRECTED = (
      "Typed on that PC in Windows PowerShell 5.1, it installed from nothing three times"),
     ("docs/KNOWN-LIMITS.md", "a file git ignores, and every change made outside a git repo.",
      "a file under a filter that the folder's own git config names"),
+    ("docs/KNOWN-LIMITS.md", "**Halo hides its own secrets in a tool's output by their exact text",
+     "**Halo hides the secret values of five kinds of its own files in a tool's output, by their exact text, and in "
+     "five tools only.**"),
     ("docs/KNOWN-LIMITS.md", "\x00",
-     "**Halo hides its own secrets in a tool's output by their exact text, and in five tools only.**"),
+     "Other files that hold a secret are not among the five kinds and are shown as they stand"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "**The mask on an MCP error text goes by shape.**"),
+    ("docs/KNOWN-LIMITS.md", "\x00",
+     "What a stdio server itself writes to its error output is kept in that server's log"),
     ("docs/PLANNER.md", "A You decide answer that fills it has not been seen in a real run.",
      "A You decide answer that fills it was not seen in the seven."),
     ("docs/CONFIG.md", "the host steward's key -- still read", "since 3.6.0.47, the live-session list"),
+    ("docs/CONFIG.md", "still read, with their secret values shown as `[hidden]` in the output of",
+     "each of their secret values of 8 characters or more that the output holds as it stands reads `[hidden]`"),
+    ("docs/REMOTE.md", "The token is never logged or printed by `halo remote sessions`",
+     "a command that prints that file prints the token"),
 )
 
 
@@ -1072,10 +1086,13 @@ _T_CORRECTED = (
 def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
     """3.6.0.47 (gate line M1 on v3.6.0.46): a reading of 3.6.0.46's tag found sentences of the limits page that
     count real runs and stopped before the checks made on 3.6.0.45's and 3.6.0.46's tags, or said "this release" of
-    an older one, and the troubleshooting page saying more than the code of what the MCP deep dive masks; a real run
-    on that tag showed the live-session list's control token unhidden in a command's output. The notes say the two
-    fixes; each corrected place has its entry in docs/CORRECTIONS.md's 3.6.0.47 section (newest first), and one dated
-    correction line stands under a released note. Red on v3.6.0.46: no 3.6.0.47 section, and the old words stood."""
+    an older one, and the troubleshooting page saying more than the code of what the MCP deep dive masks; three real
+    runs, the last on that tag, showed the live-session list's control token unhidden in a command's output. A reading
+    of this version's own pages before its release found more: sentences that named one of those three runs, a remote
+    page and three released notes that said more than the record, and limits the notes gave and the limits page did
+    not. The notes say the four fixes; each corrected place has its entry in docs/CORRECTIONS.md's 3.6.0.47 section
+    (newest first), and a dated correction line stands under each of four released notes. Red on v3.6.0.46: no
+    3.6.0.47 section, and the old words stood."""
     def norm(s: str) -> str:
         return " ".join(s.split())
     log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -1088,11 +1105,15 @@ def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
     ctx.check("it says how to go back, and that it writes nothing new",
               "Going back: `halo update --to v3.6.0.46` goes back from this version." in norm(sec)
               and "This version writes no new file or record kind." in norm(sec))
-    ctx.check("it names both fixes, and that neither is run for real",
+    ctx.check("it names the fixes, and that none is run for real",
               "`~/.halo/run/sessions.json`" in sec and "`Authorization: Bearer <credential>`" in norm(sec)
-              and "Neither of this version's two fixes is run for real" in norm(sec))
+              and "nested too deep to be read as JSON" in norm(sec) and "a port that is not a number" in norm(sec)
+              and "None of this version's fixes is run for real" in norm(sec))
+    ctx.check("it names the three real runs that showed the token, and none of them alone",
+              all(run in sec for run in ("`rc3643/SD`", "`rc3645/SB_attempt2`", "`rc3646/SD`"))
+              and "In a real run on 3.6.0.46's tag" not in norm(sec))
     added = [x for x in log[older:].splitlines() if "Correction (2026-12-30, in 3.6.0.47):" in x]
-    ctx.check(f"one correction line of 3.6.0.47 stands under a released note, got {len(added)}", len(added) == 1)
+    ctx.check(f"four correction lines of 3.6.0.47 stand under released notes, got {len(added)}", len(added) == 4)
     for line in added:
         ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
                   line.startswith("  Correction (") and len(line) <= 118)
@@ -1108,7 +1129,7 @@ def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
     for sub in ("### The pages", "### The released notes"):
         ctx.check(f"it has {sub!r}", sub in new)
     places = [f"`{rel}:{line}`" for rel, lines in _T_PLACES for line in lines]
-    ctx.check(f"the table names its places, got {len(places)}", len(places) == 21)
+    ctx.check(f"the table names its places, got {len(places)}", len(places) == 25)
     for place in places:
         ctx.check(f"{place} has its entry in the 3.6.0.47 section", f"**{place}**" in new)
     ctx.check("each entry ends with its date and 3.6.0.47",

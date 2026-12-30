@@ -122,9 +122,13 @@ for this release:
   driven by a script: ten commands carried the mark, the ten its step lines counted), and then in real runs with
   consent on 3.6.0.45's tag (`rc3645`), of 3.6.0.46's code before its tag (`pre3646`, `pre3646c`) and on 3.6.0.46's
   tag (`rc3646`), from a terminal and from Studio;
-- of 3.6.0.47's changes: both. That the live-session list's control token reads `[hidden]` in a tool's output, and
-  what the mask on an MCP error text hides, are tested on stand-ins (a list and error texts the tests write); the
-  real run that showed the token unhidden was made on 3.6.0.46's tag (under Security, below);
+- of 3.6.0.47's changes: each of the four fixes. That the live-session list's control token reads `[hidden]` in a
+  tool's output, that a listed file nested too deep to be read as JSON leaves the hiding on, what the mask on an MCP
+  error text hides, and that an error text with an address whose port is not a number is masked, are tested on
+  stand-ins (files and error texts the tests write); the new words of Studio's Settings line for
+  `tools.show_halo_secrets` were not looked at in a running Studio. The three real runs on record that showed the
+  token unhidden were made on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46 (`rc3643/SD`, `rc3645/SB_attempt2`,
+  `rc3646/SD`; under Security, below);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -871,8 +875,9 @@ What two security reviews found and 3.6.0.46 does not close, and what its fixes 
 first ten lines are what a review of 3.6.0.45 (2026-12-28) found and this version does not fix: each was read in the
 code, and none was run as an attack unless its line says so. The lines after them come from a second review, made of
 the fixes, and from the work on the fixes: what a fix leaves open, and what it costs in ordinary use. What 3.6.0.46
-does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass". The last line is 3.6.0.47's: where
-Halo's hiding of its own secrets in a tool's output stops.
+does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass". The last two lines are 3.6.0.47's:
+where Halo's hiding of the secrets of its own files in a tool's output stops, and what the mask on an MCP error text
+lets through.
 
 - **A Studio that ended without closing** (killed, crashed, or the computer restarted) leaves `~/.halo/studio.json`
   behind. The next `halo studio`, `halo studio --edit` or `halo studio --stop` then checks only that something
@@ -1128,15 +1133,30 @@ Halo's hiding of its own secrets in a tool's output stops.
   with three deny rules in `auto`: a 400-line script of 37,000 characters took 0.4 s to decide in 3.6.0.45 and 0.75 s
   in 3.6.0.46; a made-up line of 200 groups nested 20 deep (8,400 characters) took 13 s and 23 s. An everyday line (23
   lines of up to 111 characters were timed) took about 0.7 ms in 3.6.0.45 and takes about 1.4 ms.
-- **Halo hides its own secrets in a tool's output by their exact text, and in five tools only.** The secret values of
-  the Studio info file, the provider key file, MCP OAuth tokens, the host steward's key and, since 3.6.0.47, the
-  live-session list (`run/sessions.json` in Halo's folder; on Windows it holds each live session's control token)
-  read `[hidden]` in the output of Read, Grep, Bash, BashOutput and PowerShell where that output holds a value as it
-  stands, 8 characters or more. A command that prints a value in another form (encoded, or cut in pieces) shows it,
-  and the output of any other tool is not searched. Up to 3.6.0.46 the live-session list was not one of those files:
-  in a real run on 3.6.0.46's tag an agent printed it with `cat` and its session's control token came back as it
-  stands, while two values of the Studio info file came back hidden in the same run (`rc3646/SD`: from Studio,
-  without consent, on Windows, on one cloud model, driven by a script).
+- **Halo hides the secret values of five kinds of its own files in a tool's output, by their exact text, and in five
+  tools only.** The secret values of the Studio info file, the provider key file, MCP OAuth tokens, the host steward's
+  key and, since 3.6.0.47, the live-session list (`run/sessions.json` in Halo's folder; on Windows it holds each live
+  session's control token) read `[hidden]` in the output of Read, Grep, Bash, BashOutput and PowerShell where that
+  output holds a value as it stands, 8 characters or more. A command that prints a value in another form (encoded, or
+  cut in pieces) shows it, and the output of any other tool is not searched. A listed file nested too deep to be read
+  as JSON (about 1,000 levels on Python 3.11, about 10,000 on Python 3.12) is read as plain text, and the values
+  inside it are then not found one by one. Other files that hold a secret are not among the five kinds and are shown
+  as they stand: [SECURITY.md](../SECURITY.md) lists where keys live ("Where keys live and who can read them"), among
+  them the host pair keys (`fleet/keys/` on a peer, `host/peers.json` on a host); a host's TLS key (`host/key.pem`)
+  and `halo proxy`'s server token (`token`), each in Halo's folder, are two more. Up to 3.6.0.46 the live-session list
+  was not one of the five: in three real runs on record, on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46 (`rc3643/SD`,
+  `rc3645/SB_attempt2`, `rc3646/SD`: each from Studio, without consent, on Windows, driven by a script), an agent
+  printed it with `cat` and its session's control token came back as it stands; in the run on 3.6.0.46's tag two
+  values of the Studio info file came back hidden.
+- **The mask on an MCP error text goes by shape.** Before Halo keeps an MCP connect or transport error it cuts each
+  address in the text to its scheme, host, port and path and masks the text by shape: that text is what `/mcp`, `halo
+  mcp list` and `halo mcp get` show of a server that is down, what Halo itself writes into that server's log, and a
+  bug report's line for the server. The printed lines of `halo doctor --mcp deep`, which also go to the model that
+  proposes a fix, are masked by the same shapes ([TROUBLESHOOTING.md](TROUBLESHOOTING.md) gives them). A secret in a
+  shape the mask does not know (a bare key, for one) is printed as it stands. What a stdio server itself writes to its
+  error output is kept in that server's log (`~/.halo/mcp/<server>.log`) as the server wrote it, whatever its shape:
+  `L` in `/mcp` shows it so, and the deep dive shows up to five of the log's last lines, masked. Tested on stand-ins
+  (error texts the tests write); no real error text with a credential in it is on record.
 
 ## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
 

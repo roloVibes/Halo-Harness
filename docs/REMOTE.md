@@ -57,9 +57,14 @@ sessions the registry holds.
 | Windows | loopback TCP `127.0.0.1:<port>` (OS-assigned) | a random 16-byte hex token; the first line of a connection must be `{"token": "..."}` within 5 seconds or the connection is closed. Connections still in that handshake sit in a separate pool of 16 (the oldest is closed for a new one) and only authenticated ones count against the 32 slots; at most 16 connections hold an event feed |
 
 Nothing ever listens on a non-loopback address (`halo host serve` is a separate
-listener on its own port that speaks only its own signed protocol: [HOST.md](HOST.md)). The token is never logged or
-printed by `halo remote sessions`; on Windows it is stored in the registry
-entry (a 0600 file in your own state directory).
+listener on its own port that speaks only its own signed protocol: [HOST.md](HOST.md)).
+Halo's control socket does not write the token to a log (read in the code), and `halo remote sessions` does not print
+it. On Windows it is stored in the registry entry (a row of `~/.halo/run/sessions.json`, a 0600 file in your own state
+directory), and a command that prints that file prints the token: in three real runs on record (on the tags of
+3.6.0.43, 3.6.0.45 and 3.6.0.46) an agent's `cat` of it put the token into the command's output and so into that
+agent's session log. Since 3.6.0.47 the token reads `[hidden]` in the output of Read, Grep, Bash, BashOutput and
+PowerShell where that output holds it as it stands (tested on stand-ins); printed in another form it is shown
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
 
 An endpoint is written as `unix:<path>` or `tcp:127.0.0.1:<port>`.
 

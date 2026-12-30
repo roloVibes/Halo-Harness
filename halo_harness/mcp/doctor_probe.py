@@ -5,9 +5,10 @@ spawn + run the real stdio/http/sse handshake with a timeout (reusing
 `mcp.manager`'s own proven connect machinery, never a second JSON-RPC
 client), a bare TCP/TLS pre-check for http/sse/ws, diff the child
 environment against the user's shell, and check the config entry's shape.
-Every step returns one `ProbeStep` with its own evidence text, MASKED (no
-key-shaped value ever appears) -- `doctor_deep.py` is the orchestrator that
-strings these into one evidence block per server and hands it to a model.
+Every step returns one `ProbeStep` with its own evidence text, whose printed
+line is MASKED BY SHAPE (`mask_secrets`, below: a value in a shape it does
+not know is shown) -- `doctor_deep.py` is the orchestrator that strings
+these into one evidence block per server and hands it to a model.
 
 No safety/refusal language, no new hard dependency (stdlib `socket`/`ssl`/
 `subprocess` only); every probe here is bounded by a timeout and never
@@ -29,55 +30,87 @@ from urllib.parse import urlparse
 # ---- secret masking ---------------------------------------------------------
 # A second, free-text-oriented cousin of `manager._looks_like_credential`
 # (which only ever judges a bare VAR NAME) -- this one scrubs a VALUE found
-# in captured stdout/stderr/evidence text, so a server whose crash message
-# happened to echo back a key/token/header never lands in a printed
-# evidence block, a persisted diagnosis record, or a model prompt.
+# in captured stdout/stderr/evidence text BY ITS SHAPE (the two patterns
+# below), before that text is printed in an evidence block or put in a
+# model prompt. A key/token/header a server echoes back in another shape
+# (a bare key, for one) passes as it stands.
 
-# 3.6.0.47: up to 3.6.0.46 `Authorization: Bearer <credential>` lost its scheme word and KEPT the credential (the
-# first branch took one word), and a name that holds one of the words beside others (`access_token`, `client_secret`)
-# or stands in quotes (`"token": "..."`) was not read as this shape. Now the scheme word goes with its credential, a
-# `_` or `-` may stand before the word and up to two more words after it, and quotes may stand around the name and
-# the value. A value in quotes is taken up to its closing quote (spaces included); any other value is taken up to the
-# next white space, as before. Every repeat is bounded or runs over its own characters once: the time stays linear in
-# the text's length (an error text is a server's to write, and can be long).
-_VALUE = r"""(?:(?<=")[^"\n]*|(?<=')[^'\n]*|%s\S+)"""
+# 3.6.0.46's pattern, as released (the same since 2.0.4). It is kept and still applied: `mask_secrets` replaces every
+# value it takes and every value the pattern below it takes, so no value 3.6.0.46 masked is shown now.
+_RELEASED_VALUE_RE = re.compile(
+    r"(?i)(authorization\s*:\s*)(\S+)"
+    r"|(\b(?:api[_-]?key|token|secret|password|passwd)\b\s*[=:]\s*)(\S+)"
+    r"|(\bbearer\s+)(\S+)"
+)
+# 3.6.0.47: of `Authorization: Bearer <credential>` the released pattern takes the scheme word and KEEPS the
+# credential (its first branch takes one word). It reads a name only where one of its words ends the name with no
+# letter, digit or `_` before it (`token=`, `refresh-token =`, `X-Api-Key:`): not `access_token=`, `OPENAI_API_KEY=`
+# or `secret_key=`, and not a name or a value in quotes (`"token": "..."`). The pattern below adds those. After
+# `authorization` one scheme word goes with the credential after it; after a name, one of `bearer`, `basic`, `digest`,
+# `token` does. Before the word anything but one of `A-Z`, `a-z`, `0-9` may stand, and up to two more words joined by
+# `_` or `-` after it. A quote, plain or escaped (`\"`), may stand after the name and before the value. A value in
+# quotes is taken to its closing quote, a backslash taking the next character with it; where text follows that quote
+# with no white space and none of `,;}])` between, it is taken too, up to the next white space. Any other value is
+# taken up to the next white space, as before. Every repeat is bounded or runs over its own characters once (an error
+# text is a server's to write, and can be long): on made-up texts of up to 2,800,000 characters the time doubled with
+# the length. The tests hold a time bound on long texts, not a rate.
+_QUOTED = r"""(?<=%(q)s)[^%(q)s\\\n]*(?:\\.[^%(q)s\\\n]*)*(?:%(q)s(?![\s,;}\])]|$)\S*)?"""
+_VALUE = "(?:" + _QUOTED % {"q": '"'} + "|" + _QUOTED % {"q": "'"} + r"|%s\S+)"
+_QUOTE = r"""(?:\\*["'])?"""
 _SECRET_VALUE_RE = re.compile(
-    r"""(?i)(authorization["']?\s*[:=]\s*["']?)(""" + _VALUE % r"(?:[A-Za-z][A-Za-z0-9_-]*[ \t]+)?" + r""")"""
-    r"""|((?<![A-Za-z0-9])(?:api[_-]?key|token|secret|password|passwd)(?:[_-][A-Za-z0-9]+){0,2}"""
-    r"""["']?\s*[=:]\s*["']?)(""" + _VALUE % "" + r""")"""
-    r"""|(\bbearer\s+)(\S+)"""
+    r"(?i)(authorization" + _QUOTE + r"\s*[:=]\s*" + _QUOTE + ")(" + _VALUE % r"(?:[A-Za-z][A-Za-z0-9_-]*[ \t]+)?" + ")"
+    r"|((?<![A-Za-z0-9])(?:api[_-]?key|token|secret|password|passwd)(?:[_-][A-Za-z0-9]+){0,2}" + _QUOTE
+    + r"\s*[=:]\s*" + _QUOTE + ")(" + _VALUE % r"(?:(?:bearer|basic|digest|token)\s+)?" + ")"
+    r"|(\bbearer\s+)(\S+)"
 )
 
 
 def mask_secrets(text: Optional[str]) -> str:
-    """Best-effort redaction of credential-SHAPED substrings in free text
-    (never raises; `None`/empty -> `""`)."""
+    """Best-effort redaction of credential-SHAPED substrings in a text (`None`/empty -> `""`): every value the
+    released pattern takes and every value 3.6.0.47's pattern takes is replaced by `***`; values that overlap, touch
+    or have only white space between them become one `***`."""
     if not text:
         return ""
-
-    def _sub(m: "re.Match") -> str:
-        for i in (1, 3, 5):
-            if m.group(i):
-                return m.group(i) + "***"
-        return m.group(0)
-
-    return _SECRET_VALUE_RE.sub(_sub, text)
+    spans = []
+    for rx in (_RELEASED_VALUE_RE, _SECRET_VALUE_RE):
+        for m in rx.finditer(text):
+            for i in (2, 4, 6):
+                if m.group(i) is not None:
+                    spans.append(m.span(i))
+                    break
+    if not spans:
+        return text
+    spans.sort()
+    out, pos, (a, b) = [], 0, spans[0]
+    for c, d in spans[1:]:
+        if c <= b or not text[b:c].strip():  # they overlap or touch, or only white space lies between them
+            b = max(b, d)
+            continue
+        out += [text[pos:a], "***"]
+        pos, a, b = b, c, d
+    out += [text[pos:a], "***", text[b:]]
+    return "".join(out)
 
 
 def mask_url(url: Optional[str]) -> str:
     """scheme://host:port/path only -- drops userinfo, query string and
     fragment outright (never shown, not even masked) since those are the
-    most likely place a token rides along on a remote MCP server's url."""
+    most likely place a token rides along on a remote MCP server's url.
+    An address that cannot be read as one gives `?`. 3.6.0.47: a port that is not a number from 0 to 65535 is such
+    an address (reading the parsed address's port raises `ValueError`); up to 3.6.0.46 that error left this function,
+    and `scrub_error_text`, which calls it for every address in an error text, then gave its whole text back
+    unmasked."""
     if not url:
         return "?"
     try:
         p = urlparse(url)
+        host, port = p.hostname, p.port
     except ValueError:
         return "?"
-    if not p.hostname:
+    if not host:
         return "?"
-    port = f":{p.port}" if p.port else ""
-    return f"{p.scheme}://{p.hostname}{port}{p.path or ''}"
+    shown_port = f":{port}" if port else ""
+    return f"{p.scheme}://{host}{shown_port}{p.path or ''}"
 
 
 # ---- ProbeStep / ProbeResult -------------------------------------------------

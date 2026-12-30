@@ -49,12 +49,13 @@ def _live_sessions(state: Path) -> "list[Path]":
     """3.6.0.47: the live-session list (remote/registry.py registry_path, named here without that call, which makes
     the folder) while a row of it holds a control token: on Windows each row does, on Linux and macOS none does, and
     there the file is not one of the secret files. An agent of a real run printed it with `cat` and its session's
-    token came back unhidden."""
+    token came back unhidden. A list that cannot be read as one is not one of them, whatever the reason: this runs
+    for every tool call, and an error from it would leave every other file's values unhidden (`guarded`, below)."""
     p = state / "run" / "sessions.json"
     try:
         rows = json.loads(p.read_text(encoding="utf-8", errors="replace")).get("sessions")
         return [p] if any(isinstance(r, dict) and r.get("token") for r in rows or []) else []
-    except (OSError, ValueError, AttributeError, TypeError):
+    except Exception:  # noqa: BLE001 -- a RecursionError among them (a deeply nested file)
         return []
 
 
@@ -79,7 +80,7 @@ def _values(path: Path) -> "list[str]":
             elif isinstance(d, str) and named:
                 out.append(d)
         return out
-    except ValueError:
+    except (ValueError, RecursionError):  # 3.6.0.47: a deeply nested file is read as text, like any that is not JSON
         pass
     pairs = re.findall(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", text, re.M)
     every = in_a_worker()  # 3.6.0.32 C2 (check C2-1): in a hand-out worker every value of the file, whatever its name

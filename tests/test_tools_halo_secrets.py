@@ -10,7 +10,9 @@ show (halo_harness/tools/halo_secrets.py, through tools/registry.py dispatch). A
 5. `halo config set tools.show_halo_secrets true`: Read, Grep and Bash show them again;
 6. 3.6.0.47: the live-session list (`run/sessions.json`, remote/registry.py) is one of them while a row of it holds a
    control-socket token: the token is hidden in what Read, Grep and Bash show, the row's other fields stay, the
-   setting shows it again, and a hand-out worker is refused the file; a list whose rows hold no token is not one.
+   setting shows it again, and a hand-out worker is refused the file; a list whose rows hold no token is not one;
+7. 3.6.0.47: a file nested so deep that reading it as JSON ends in a RecursionError (the live-session list, or one
+   of the listed files) does not turn the hiding off for the others.
 Run: python -m tests.test_tools_halo_secrets
 """
 from __future__ import annotations
@@ -195,6 +197,50 @@ def test_the_live_session_list(ctx: Ctx):
         h.config({"tools": {"show_halo_secrets": True}})
         r = _run("Read", {"file_path": str(p)}, h.repo)
         ctx.check(f"with the setting on Read shows the token, got {r.content!r}", not r.is_error and SESSION_TOKEN in str(r.content))
+
+
+@test
+def test_a_deeply_nested_file_leaves_the_hiding_on(ctx: Ctx):
+    """3.6.0.47 (found by the review of this version's own change): the list of files is read for every tool call,
+    and an error from the hiding's check lets the output pass as it is (`guarded`). Reading a file nested 100,000
+    deep as JSON ends in a RecursionError. Such a live-session list is not one of the files and breaks nothing; such
+    a file among the listed ones (an MCP OAuth token file here) is read as plain text. In both cases the Studio
+    token still reads `[hidden]`. Up to 3.6.0.46 the second case let every value through."""
+    from halo_harness.mcp.oauth import token_path
+    from halo_harness.remote import registry
+    from halo_harness.tools import halo_secrets
+    nested = "[" * 100000 + "]" * 100000
+    try:
+        json.loads(nested)
+        raises = "nothing"
+    except (RecursionError, ValueError) as e:
+        raises = type(e).__name__
+
+    def studio_hidden(r) -> bool:
+        text = str(r.content)
+        return not r.is_error and TOKEN not in text and SALT not in text and "[hidden]" in text
+
+    with ConfigHome() as h:
+        files = _seed(h)
+        p = registry.registry_path()
+        p.write_text(nested, encoding="utf-8")
+        try:
+            listed, err = halo_secrets.secret_files(), None
+        except Exception as e:  # noqa: BLE001 -- a RecursionError is what this test is about
+            listed, err = [], e
+        ctx.check(f"a live-session list nested 100,000 deep (reading it as JSON raises {raises} here) does not make "
+                  f"the list of files raise, got {type(err).__name__ if err else None}", err is None)
+        ctx.check(f"it is not one of the files and the others still are, got {[x.name for x in listed]}",
+                  not any(x.name == "sessions.json" for x in listed)
+                  and files["studio"].resolve() in {x.resolve() for x in listed})
+        r = _run("Read", {"file_path": str(files["studio"])}, h.repo)
+        ctx.check(f"with it in place the Studio token and salt still read [hidden], got {str(r.content)[:160]!r}",
+                  studio_hidden(r))
+        p.unlink()
+        token_path("nested-server").write_text(nested, encoding="utf-8")
+        r = _run("Read", {"file_path": str(files["studio"])}, h.repo)
+        ctx.check(f"with a file nested like that among the MCP OAuth tokens they still read [hidden], got "
+                  f"{str(r.content)[:160]!r}", studio_hidden(r))
 
 
 if __name__ == "__main__":
