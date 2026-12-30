@@ -808,7 +808,8 @@ _Z_CORRECTED = (
     ("docs/INSTALL.md", "-c \"irm https://raw.githubusercontent.com", "-OutFile $env:TEMP\\install-halo.ps1; "
      "powershell -ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1"),
     ("docs/INSTALL.md", "\x00", "Up to 3.6.0.44 this page gave another line, which piped the installer into `iex`"),
-    ("docs/KNOWN-LIMITS.md", "on Linux on the six releases above", "on Linux on the seven releases above"),
+    # 3.6.0.47 corrected this sentence again (two more tags on record): its words of 3.6.0.45 stand no more either
+    ("docs/KNOWN-LIMITS.md", "on Linux on the six releases above", "on Linux on the nine releases above"),
     ("docs/KNOWN-LIMITS.md", "\x00", "**On Windows, Microsoft Defender can stop the install line the pages gave up to "
      "3.6.0.44**"),
     ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.45's changes: both on this release's tag."),
@@ -1021,6 +1022,97 @@ def test_the_security_pass_of_3_6_0_46_has_its_notes_and_its_entries(ctx: Ctx):
     again = [x for x in corr[below:].split(" - ") if x.startswith("Corrected again 2026-12-29, in 3.6.0.46:")]
     ctx.check(f"1 entry of an earlier section has a dated line of 3.6.0.46 under it, got {len(again)}",
               len(again) == 1)
+
+
+_T_PLACES = (
+    ("docs/CONFIG.md", ("302",)),
+    ("docs/KNOWN-LIMITS.md", ("6", "20-25", "110-115", "115", "405-406", "469-474", "611-615", "630-633", "638-641",
+                              "669-672", "727-728", "732-736", "746-748", "836-837", "847", "1102")),
+    ("docs/PLANNER.md", ("136",)),
+    ("docs/TROUBLESHOOTING.md", ("244-245", "257-259")),
+    ("CHANGELOG.md", ("14915-14916",)),
+)
+# (file, words that stood in v3.6.0.46 ("\x00": none, the words are added), words now)
+_T_CORRECTED = (
+    ("docs/TROUBLESHOOTING.md", "(never a raw secret value -- env/header values are always masked)",
+     "A secret in another shape (a bare key, for one) is printed as it stands."),
+    ("docs/TROUBLESHOOTING.md", "All captured stdout/stderr is included (masked)",
+     "up to five of the last lines of its own log are included"),
+    ("docs/KNOWN-LIMITS.md", "\x00",
+     "A sentence of this page that names or counts real runs counts up to the release it names, and no further."),
+    ("docs/KNOWN-LIMITS.md", "typed in such a scratch home before this release's tag, installed 3.6.0.44",
+     "installed 3.6.0.44 before 3.6.0.45's tag, 3.6.0.45 on its tag and 3.6.0.46 on its tag"),
+    ("docs/KNOWN-LIMITS.md", "was typed once, in a scratch home on the PC the releases are checked on",
+     "was typed three times on record, each in a scratch home on the PC the releases are checked on"),
+    ("docs/KNOWN-LIMITS.md", "was seen in one real run of this release's code, `pre3645/B`",
+     "was seen first in one real run of 3.6.0.45's code before its tag, `pre3645/B`"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.47's changes: both."),
+    ("docs/KNOWN-LIMITS.md", "You decide's case is tested on stand-ins, not yet in a real run.",
+     "You decide's case is tested on stand-ins, and was not seen in those runs."),
+    ("docs/KNOWN-LIMITS.md", "in each of the nine real runs on record", "in each of the thirteen real runs on record"),
+    ("docs/KNOWN-LIMITS.md", "in six real hand-outs", "in eight real hand-outs"),
+    ("docs/KNOWN-LIMITS.md", "in each of the six sweeps on record", "in each of the eight sweeps on record"),
+    ("docs/KNOWN-LIMITS.md", "in the six hand-out sittings on record", "in the eight hand-out sittings on record"),
+    ("docs/KNOWN-LIMITS.md", "in each of the six hand-out sittings on record",
+     "in each of the eight hand-out sittings on record"),
+    ("docs/KNOWN-LIMITS.md", "on Linux on the seven releases above", "on Linux on the nine releases above"),
+    ("docs/KNOWN-LIMITS.md", "Typed on that PC in Windows PowerShell 5.1 before this release's tag",
+     "Typed on that PC in Windows PowerShell 5.1, it installed from nothing three times"),
+    ("docs/KNOWN-LIMITS.md", "a file git ignores, and every change made outside a git repo.",
+     "a file under a filter that the folder's own git config names"),
+    ("docs/KNOWN-LIMITS.md", "\x00",
+     "**Halo hides its own secrets in a tool's output by their exact text, and in five tools only.**"),
+    ("docs/PLANNER.md", "A You decide answer that fills it has not been seen in a real run.",
+     "A You decide answer that fills it was not seen in the seven."),
+    ("docs/CONFIG.md", "the host steward's key -- still read", "since 3.6.0.47, the live-session list"),
+)
+
+
+@test
+def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
+    """3.6.0.47 (gate line M1 on v3.6.0.46): a reading of 3.6.0.46's tag found sentences of the limits page that
+    count real runs and stopped before the checks made on 3.6.0.45's and 3.6.0.46's tags, or said "this release" of
+    an older one, and the troubleshooting page saying more than the code of what the MCP deep dive masks; a real run
+    on that tag showed the live-session list's control token unhidden in a command's output. The notes say the two
+    fixes; each corrected place has its entry in docs/CORRECTIONS.md's 3.6.0.47 section (newest first), and one dated
+    correction line stands under a released note. Red on v3.6.0.46: no 3.6.0.47 section, and the old words stood."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.47]"), log.find("## [3.6.0.46]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.47 section (unreleased, or dated by its release) above 3.6.0.46", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Fixed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    ctx.check("it says how to go back, and that it writes nothing new",
+              "Going back: `halo update --to v3.6.0.46` goes back from this version." in norm(sec)
+              and "This version writes no new file or record kind." in norm(sec))
+    ctx.check("it names both fixes, and that neither is run for real",
+              "`~/.halo/run/sessions.json`" in sec and "`Authorization: Bearer <credential>`" in norm(sec)
+              and "Neither of this version's two fixes is run for real" in norm(sec))
+    added = [x for x in log[older:].splitlines() if "Correction (2026-12-30, in 3.6.0.47):" in x]
+    ctx.check(f"one correction line of 3.6.0.47 stands under a released note, got {len(added)}", len(added) == 1)
+    for line in added:
+        ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
+                  line.startswith("  Correction (") and len(line) <= 118)
+    for rel, was, now in _T_CORRECTED:
+        page = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was[:40]!r} stands no more, and it says {now[:50]!r}", was not in page and now in page)
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.47 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = corr.find("## Corrected in 3.6.0.46 (2026-12-28)")
+    new = corr[head.start():below] if head and 0 <= head.start() < below else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.47 section, newest first", bool(new))
+    for sub in ("### The pages", "### The released notes"):
+        ctx.check(f"it has {sub!r}", sub in new)
+    places = [f"`{rel}:{line}`" for rel, lines in _T_PLACES for line in lines]
+    ctx.check(f"the table names its places, got {len(places)}", len(places) == 21)
+    for place in places:
+        ctx.check(f"{place} has its entry in the 3.6.0.47 section", f"**{place}**" in new)
+    ctx.check("each entry ends with its date and 3.6.0.47",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.47\.", new)) == len(places))
 
 
 if __name__ == "__main__":

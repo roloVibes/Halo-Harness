@@ -10,6 +10,315 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.47 (2026-12-30)
+
+Every place is the file and line as of tag `v3.6.0.46`. The section has 20 entries for the pages and one for released
+notes. Twelve of the page entries are sentences that count or name real runs. A reading of the pages at tag
+`v3.6.0.46` (2026-12-30), or the look for like places made after it, found each saying less than the record held, or
+saying "this release" of an older one: the installer's runs from nothing, the item for 3.6.0.45's changes, Run it's
+form, a hand-out's load times, the sweep that prints twice, the `"step": "thinking"` of an ended job, the plugin's
+version, and the planner's "Who it is for". Ten of them now count the checks made on 3.6.0.46's tag (2026-12-30)
+and name it; the planner's two say which plans they count. One entry is a limit that 3.6.0.46 gave under
+Security and not in the list it belongs to (what `/rewind` cannot put back), and one is a new paragraph at the head
+of the limits page that says how to read a sentence that stops at an earlier release. Two are the troubleshooting
+page's sentences on what `halo doctor --mcp deep` masks and puts in its evidence, which said more than the code does.
+Four say what 3.6.0.47 changes: the live-session list among the files whose secrets Halo hides in a tool's output,
+and where that hiding stops.
+
+### The pages
+
+- **`docs/CONFIG.md:302`**
+  - Was: "the Studio info file (`studio.json`: its token and owner salt), the provider key file, MCP OAuth tokens, the
+    host steward's key -- still read, with their secret values shown as `[hidden]`"
+  - Now: "the Studio info file (`studio.json`: its token and owner salt), the provider key file, MCP OAuth tokens, the
+    host steward's key and, since 3.6.0.47, the live-session list (`run/sessions.json`: on Windows each live session's
+    control token) -- still read, with their secret values shown as `[hidden]`"
+  - The evidence: What 3.6.0.47 changes: `halo_harness/tools/halo_secrets.py` `secret_files` names the live-session
+    list while a row of it holds a token. Held by `tests/test_tools_halo_secrets.py` `test_the_live_session_list`, six
+    of whose checks fail with 3.6.0.46's list of files.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:6`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "A sentence of this page that names or counts real runs counts up to
+    the release it names, and no further. The checks made on 3.6.0.45's tag (2026-12-27) and on 3.6.0.46's tag
+    (2026-12-30) are counted in a sentence only where it names those tags or their records (`rc3645`, `rc3646`); a
+    sentence that stops at an earlier release says nothing of what those checks showed."
+  - The evidence: A reading of the pages at tag `v3.6.0.46` (2026-12-30: five readers, each followed by a second
+    reader told to find what the first missed) found sentences of this page that count real runs and stop before the
+    checks made on 3.6.0.45's and 3.6.0.46's tags. Those it found to say less than the record held are corrected in
+    this section; others, true as written, name runs up to an earlier release and are left as they stand, and this
+    paragraph says how to read them.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:20-25`**
+  - Was: "(run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, 3.6.0.42's tag, 3.6.0.43's tag and
+    3.6.0.44's tag, and on Windows on 3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, twice there, each in a scratch home
+    on an existing account, with Python and Git already on its PATH; on 3.6.0.44's tag the Windows line documented
+    then was stopped by Microsoft Defender and installed nothing, and the line documented since 3.6.0.45, typed in
+    such a scratch home before this release's tag, installed 3.6.0.44 ("Installing and systems", below); never on
+    macOS);"
+  - Now: "(run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, and on the tags of 3.6.0.42, 3.6.0.43,
+    3.6.0.44, 3.6.0.45 and 3.6.0.46, and on Windows on 3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, twice there, each
+    in a scratch home on an existing account, with Python and Git already on its PATH; on 3.6.0.44's tag the Windows
+    line documented then was stopped by Microsoft Defender and installed nothing, and the line documented since
+    3.6.0.45, typed in such a scratch home, installed 3.6.0.44 before 3.6.0.45's tag, 3.6.0.45 on its tag and 3.6.0.46
+    on its tag ("Installing and systems", below); never on macOS);"
+  - The evidence: `rc3645/install_linux_12a` and `rc3646/install_linux_12a`: the installer's line typed by a script on
+    the Linux VM in a home that holds no Halo, exit code 0, and `halo --version` printed 3.6.0.45 and 3.6.0.46 at
+    their tags. `rc3645/sitting_2026-12-27/W` and `rc3646/sitting_2026-12-30/W`: the Windows line the pages give since
+    3.6.0.45, typed by a script in Windows PowerShell 5.1 in a scratch home; `halo --version` printed each tag's
+    version. The sentence stopped at 3.6.0.44's tag, and its "before this release's tag" was written of 3.6.0.45's.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:110-115`**
+  - Was: "of 3.6.0.45's changes: both on this release's tag. Before the tag, the Windows install line the pages give
+    since 3.6.0.45 was typed once, in a scratch home on the PC the releases are checked on, and installed 3.6.0.44
+    ("Installing and systems", below); and the mark on each command that ran under a run's consent (`allowed_by:
+    consent` on the command's result line in its agent's session log; tested on stand-ins) was seen in one real run of
+    this release's code, `pre3645/B`: from a terminal, on Windows, on one cloud model, driven by a script, ten
+    commands carried the mark, the ten its step lines counted;"
+  - Now: "of 3.6.0.45's changes: both on this release's tag. Up to the checks on 3.6.0.46's tag (2026-12-30), the
+    Windows install line the pages give since 3.6.0.45 was typed three times on record, each in a scratch home on the
+    PC the releases are checked on: before 3.6.0.45's tag, where it installed 3.6.0.44, on 3.6.0.45's tag
+    (`rc3645/sitting_2026-12-27/W`) and on 3.6.0.46's tag (`rc3646/sitting_2026-12-30/W`), where it installed that
+    tag's version ("Installing and systems", below); and the mark on each command that ran under a run's consent
+    (`allowed_by: consent` on the command's result line in its agent's session log; tested on stand-ins) was seen
+    first in one real run of 3.6.0.45's code before its tag, `pre3645/B` (from a terminal, on Windows, on one cloud
+    model, driven by a script: ten commands carried the mark, the ten its step lines counted), and then in real runs
+    with consent on 3.6.0.45's tag (`rc3645`), of 3.6.0.46's code before its tag (`pre3646`, `pre3646c`) and on
+    3.6.0.46's tag (`rc3646`), from a terminal and from Studio;"
+  - The evidence: The sentence was written for 3.6.0.45 and stood unchanged in 3.6.0.46, where "the tag" and "this
+    release's code" read as 3.6.0.46's. The line was typed on 3.6.0.45's tag (`rc3645/sitting_2026-12-27/W`: `halo
+    --version` printed 3.6.0.45) before 3.6.0.46's tag was made, and on 3.6.0.46's tag after it. A search for the
+    mark's text finds it in 5 session logs of `pre3645`, 101 of `rc3645`, 70 of `pre3646`, 58 of `pre3646c` and 103 of
+    `rc3646`, in folders of runs from a terminal and of runs from Studio.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:115`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "of 3.6.0.47's changes: both. That the live-session list's control
+    token reads `[hidden]` in a tool's output, and what the mask on an MCP error text hides, are tested on stand-ins
+    (a list and error texts the tests write); the real run that showed the token unhidden was made on 3.6.0.46's tag
+    (under Security, below);"
+  - The evidence: What 3.6.0.47 changes (this section's entries for `docs/CONFIG.md:302` and
+    `docs/TROUBLESHOOTING.md:244-245`): both are held by tests on stand-ins (`tests/test_tools_halo_secrets.py`,
+    `tests/test_mcp_doctor_deep.py`), and no real run of this version's code is on record.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:405-406`**
+  - Was: "A pick and your own words filled it in real runs of the planner on 3.6.0.43's tag and on 3.6.0.44's tag
+    (driven by a script); You decide's case is tested on stand-ins, not yet in a real run."
+  - Now: "A pick and your own words filled it in real runs of the planner on 3.6.0.43's tag and on 3.6.0.44's tag
+    (driven by a script; real plans made on other code, or in the checks on later tags, are not counted here); You
+    decide's case is tested on stand-ins, and was not seen in those runs."
+  - The evidence: The sentence's "not yet in a real run" spoke of every real run, and what was read for it are the
+    plans on 3.6.0.43's and 3.6.0.44's tags. Real plans of 3.6.0.44's code before its tag (`pre3644`, `pre3644b`,
+    `pre3644c`) and of the checks on 3.6.0.45's and 3.6.0.46's tags (`rc3645`, `rc3646`) are on record and were not
+    read for it. It now says which runs it counts.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:469-474`**
+  - Was: "The first was seen in each of the nine real runs on record in which a script pressed Run it in the page with
+    both ticks set: on an installed 3.6.0.40 and 3.6.0.42, in three runs on 3.6.0.43's tag, in three runs of
+    3.6.0.44's code before its tag, and in the gate's Part 4 on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/A`). The
+    second was seen in six of them: on the installed 3.6.0.42, in the second of the three on 3.6.0.43's tag, in the
+    three of 3.6.0.44's code before its tag and in the gate's Part 4; in the other three the field stood inside its
+    panel. In the gate's Part 4 the ticks and what the page sent were right. It is not fixed in this release."
+  - Now: "The first was seen in each of the thirteen real runs on record, up to the checks on 3.6.0.46's tag
+    (2026-12-30), in which a script pressed Run it in the page with both ticks set: on an installed 3.6.0.40 and
+    3.6.0.42, in three runs on 3.6.0.43's tag, in three runs of 3.6.0.44's code before its tag, in the gate's Part 4
+    on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/A`), in three runs on 3.6.0.45's tag (`rc3645/sitting_2026-12-27/A`,
+    `A_attempt2` and `A_attempt3`) and in one on 3.6.0.46's tag (`rc3646/sitting_2026-12-30/A`). The second was seen
+    in nine of them: on the installed 3.6.0.42, in the second of the three on 3.6.0.43's tag, in the three of
+    3.6.0.44's code before its tag, in the gate's Part 4 on 3.6.0.44's tag, in the second and third of the three on
+    3.6.0.45's tag and in the one on 3.6.0.46's tag; in the other four the field stood inside its panel. In the gate's
+    Part 4 on 3.6.0.44's tag the ticks and what the page sent were right. It is not fixed in this release."
+  - The evidence: The saved pictures of the form (`p4_12_the_run_it_form_ticked.png`) and the page's saved text in the
+    four later runs, `rc3645/sitting_2026-12-27/A`, `A_attempt2`, `A_attempt3` and `rc3646/sitting_2026-12-30/A`,
+    looked at on 2026-12-30: the two sentences run together in all four; the field reaches past its panel's right edge
+    in `A_attempt2`, `A_attempt3` and `rc3646`'s `A`, and stands inside it in `rc3645`'s `A`. Thirteen such pictures
+    are on record.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:611-615`**
+  - Was: "**In every hand-out whose record keeps the worker's calls, the server took a load time for both of them**:
+    in six real hand-outs (two on an installed 3.6.0.40, one each on an installed 3.6.0.42 and 3.6.0.43, and two on an
+    installed 3.6.0.44, at its tag and before 3.6.0.45's tag; on Windows, one local model on one card that was not
+    loaded when the job started, Claude Code driven by a script) the worker made two calls, and Halo's traffic record
+    gives the server's own load time for each: 11 to 14 s, both at the same window (81,920)."
+  - Now: "**In every hand-out whose record keeps the worker's calls, the server took a load time for both of them**:
+    in eight real hand-outs, up to the checks on 3.6.0.46's tag (two on an installed 3.6.0.40, one each on an
+    installed 3.6.0.42 and 3.6.0.43, two on an installed 3.6.0.44, at its tag and before 3.6.0.45's tag, and one each
+    on an installed 3.6.0.45 and 3.6.0.46 at their tags, `rc3645/sitting_2026-12-27/H` and
+    `rc3646/sitting_2026-12-30/H`; on Windows, one local model on one card that was not loaded when the job started,
+    Claude Code driven by a script) the worker made two calls, and Halo's traffic record gives the server's own load
+    time for each: 11 to 14 s, both at the same window (81,920)."
+  - The evidence: `rc3645/sitting_2026-12-27/H` and `rc3646/sitting_2026-12-30/H`: in each the worker made two calls,
+    and Halo's traffic record gives the server's load time for both (11.4 s and 12.3 s; 12.7 s and 12.8 s), each at
+    window 81,920.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:630-633`**
+  - Was: "Seen in each of the six sweeps on record that measured windows, each started by a script: two on 3.6.0.30
+    (on two other models), one on an installed 3.6.0.40, one with `--again` on an installed 3.6.0.43, and with
+    `--again` in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`) and on an installed 3.6.0.44, before
+    3.6.0.45's tag (`pre3645/sitting_2026-12-26/S`); the last four on one Qwen 4 model. It is not fixed in this
+    release."
+  - Now: "Seen in each of the eight sweeps on record, up to the checks on 3.6.0.46's tag, that measured windows, each
+    started by a script: two on 3.6.0.30 (on two other models), one on an installed 3.6.0.40, one with `--again` on an
+    installed 3.6.0.43, and with `--again` in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`), on an
+    installed 3.6.0.44 before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/S`), on 3.6.0.45's tag
+    (`rc3645/sitting_2026-12-27/S`) and on 3.6.0.46's tag (`rc3646/sitting_2026-12-30/S`); the last six on one Qwen 4
+    model. It is not fixed in this release."
+  - The evidence: `rc3645/sitting_2026-12-27/S` and `rc3646/sitting_2026-12-30/S`: `halo local bench --sweep` with
+    `--again` on one Qwen 4 model printed the windows and the pick, then the same once more in order of size.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:638-641`**
+  - Was: "in the six hand-out sittings on record from 2026-12-23 on, Claude Code driven by a script, on an installed
+    3.6.0.40 (twice; in the first the Stop was not pressed, and the job meant for it ended done), 3.6.0.42 and
+    3.6.0.43, in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before
+    3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`);"
+  - Now: "in the eight hand-out sittings on record from 2026-12-23 up to the checks on 3.6.0.46's tag, Claude Code
+    driven by a script, on an installed 3.6.0.40 (twice; in the first the Stop was not pressed, and the job meant for
+    it ended done), 3.6.0.42 and 3.6.0.43, in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`), on an
+    installed 3.6.0.44 before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`), and on an installed 3.6.0.45 and
+    3.6.0.46 at their tags (`rc3645/sitting_2026-12-27/H`, `rc3646/sitting_2026-12-30/H`);"
+  - The evidence: `rc3645/sitting_2026-12-27/H` and `rc3646/sitting_2026-12-30/H`: `job_result.json` says `"state":
+    "done"` and `job_stopped.json` says `"state": "stopped"`, each with `"step": "thinking"`.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:669-672`**
+  - Was: "It said `Version: 3.6.0.35` in each of the six hand-out sittings on record from 2026-12-23 on: on an
+    installed 3.6.0.40 (twice), 3.6.0.42 and 3.6.0.43, and on an installed 3.6.0.44 in the gate on its tag
+    (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`); the hand-outs through
+    the plugin ran in each. It is not fixed in this release."
+  - Now: "It said `Version: 3.6.0.35` in each of the eight hand-out sittings on record from 2026-12-23 up to the
+    checks on 3.6.0.46's tag: on an installed 3.6.0.40 (twice), 3.6.0.42 and 3.6.0.43, on an installed 3.6.0.44 in the
+    gate on its tag (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`), and on
+    an installed 3.6.0.45 and 3.6.0.46 at their tags (`rc3645/sitting_2026-12-27/H`, `rc3646/sitting_2026-12-30/H`);
+    the hand-outs through the plugin ran in each. It is not fixed in this release."
+  - The evidence: `50_typed_plugin_seen_elsewhere.txt` in `rc3645/sitting_2026-12-27/H` and
+    `rc3646/sitting_2026-12-30/H`: `halo-guest@halo-local`, `Version: 3.6.0.35`, on an installed 3.6.0.45 and
+    3.6.0.46.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:727-728`**
+  - Was: "a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, 3.6.0.42's tag,
+    3.6.0.43's tag and 3.6.0.44's tag;"
+  - Now: "a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, and on the tags of
+    3.6.0.42, 3.6.0.43, 3.6.0.44, 3.6.0.45 and 3.6.0.46;"
+  - The evidence: `rc3645/install_linux_12a`, `rc3645/hard_end_linux_13c`, `rc3646/install_linux_12a` and
+    `rc3646/hard_end_linux_13c`, on the Linux VM, each driven by a script, as on 3.6.0.44's tag.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:732-736`**
+  - Was: "**The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the
+    seven releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag and twice on 3.6.0.43's tag, and once more, of
+    3.6.0.44 before 3.6.0.45's tag, with the line the pages give since 3.6.0.45 (each in a scratch home on an existing
+    account, with Python and Git already on its PATH); on 3.6.0.44's tag the Windows line documented then installed
+    nothing (the next item); never on macOS, and not on this release."
+  - Now: "**The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the
+    nine releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag and twice on 3.6.0.43's tag, and three times more
+    with the line the pages give since 3.6.0.45: of 3.6.0.44 before 3.6.0.45's tag, of 3.6.0.45 on its tag and of
+    3.6.0.46 on its tag (each in a scratch home on an existing account, with Python and Git already on its PATH); on
+    3.6.0.44's tag the Windows line documented then installed nothing (the next item); never on macOS, and not on this
+    release."
+  - The evidence: The Linux list above it now names nine releases (this section's entry for that sentence);
+    `rc3645/sitting_2026-12-27/W` and `rc3646/sitting_2026-12-30/W` for the two Windows installs on those tags.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:746-748`**
+  - Was: "Typed on that PC in Windows PowerShell 5.1 before this release's tag, it installed 3.6.0.44 from nothing
+    once (a scratch home on an existing account, with Python and Git already on its PATH). It is not run on another
+    PC, with another antivirus or in PowerShell 7."
+  - Now: "Typed on that PC in Windows PowerShell 5.1, it installed from nothing three times up to the checks on
+    3.6.0.46's tag: 3.6.0.44 before 3.6.0.45's tag, 3.6.0.45 on its tag and 3.6.0.46 on its tag (each in a scratch
+    home on an existing account, with Python and Git already on its PATH). It is not run on another PC, with another
+    antivirus or in PowerShell 7."
+  - The evidence: `rc3645/sitting_2026-12-27/W` and `rc3646/sitting_2026-12-30/W`: `halo --version` printed 3.6.0.45
+    and 3.6.0.46 at their tags, each after the line was typed by a script in Windows PowerShell 5.1 in a scratch home.
+    The sentence's "before this release's tag" was written of 3.6.0.45's.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:836-837`**
+  - Was: "a file the command deleted or renamed, a file git ignores, and every change made outside a git repo. A file
+    the command made is deleted again, and a tracked file that was clean before it comes back as its last commit holds
+    it."
+  - Now: "a file the command deleted or renamed, a file git ignores, every change made outside a git repo and, since
+    3.6.0.46, in a folder you have not trusted, a file under a filter that the folder's own git config names (under
+    Security, below). A file the command made is deleted again, and any other tracked file that was clean before it
+    comes back as its last commit holds it."
+  - The evidence: `halo_harness/shadow.py` `git_head_before` at tag `v3.6.0.46`: where `git_own.folder_filter_of`
+    names a filter of the folder's own git config for the file, no content from before the command is kept, and
+    `git_own.folder_filters` gives no name in a folder you trust. 3.6.0.46 gave the limit under Security and not in
+    this list. Read in the code, not run.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:847`**
+  - Was: "does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass"."
+  - Now: "does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass". The last line is 3.6.0.47's:
+    where Halo's hiding of its own secrets in a tool's output stops."
+  - The evidence: What 3.6.0.47 adds under this heading (this section's entry for the limit added at the heading's
+    end).
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/KNOWN-LIMITS.md:1102`**
+  - Was: the page had no line for this.
+  - Now: added after this line, nothing removed: "**Halo hides its own secrets in a tool's output by their exact text,
+    and in five tools only.** The secret values of the Studio info file, the provider key file, MCP OAuth tokens, the
+    host steward's key and, since 3.6.0.47, the live-session list (`run/sessions.json` in Halo's folder; on Windows it
+    holds each live session's control token) read `[hidden]` in the output of Read, Grep, Bash, BashOutput and
+    PowerShell where that output holds a value as it stands, 8 characters or more. A command that prints a value in
+    another form (encoded, or cut in pieces) shows it, and the output of any other tool is not searched. Up to
+    3.6.0.46 the live-session list was not one of those files: in a real run on 3.6.0.46's tag an agent printed it
+    with `cat` and its session's control token came back as it stands, while two values of the Studio info file came
+    back hidden in the same run (`rc3646/SD`: from Studio, without consent, on Windows, on one cloud model, driven by
+    a script)."
+  - The evidence: `halo_harness/tools/halo_secrets.py`: `mask` replaces each secret value of the listed files, 8
+    characters or more, where the output holds it as it stands, and `guarded` does so for Read, Grep, Bash, BashOutput
+    and PowerShell (read in the code; `tests/test_tools_halo_secrets.py`). The real run: in one agent's session log of
+    `rc3646/SD`'s first run, `cat` of the live-session list came back with its row's token, and `cat` of the Studio
+    info file came back with the line "(Halo hid 2 secret value(s) of its own files in this output; ...)". That a
+    value printed in another form is shown is read in the code, not run.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/PLANNER.md:136`**
+  - Was: "A You decide answer that fills it has not been seen in a real run."
+  - Now: "Those seven are all this sentence counts: other real plans are on record and not counted here, among them
+    three of 3.6.0.44's code before its tag and those of the checks on 3.6.0.45's and 3.6.0.46's tags. A You decide
+    answer that fills it was not seen in the seven."
+  - The evidence: As for the limits page's sentence on it (this section's entry): what was read for this sentence are
+    the seven plans it names; the other real plans on record were not read for it.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/TROUBLESHOOTING.md:244-245`**
+  - Was: "printed with its own evidence (never a raw secret value -- env/header values are always masked):"
+  - Now: "printed with its own evidence. Each step's printed line is masked by shape: what follows `Authorization:` (a
+    scheme word such as `Bearer` and the credential after it), what follows `Bearer`, and the value after a name that
+    holds `api_key` (also `apikey`, `api-key`), `token`, `secret`, `password` or `passwd` as a word of its own
+    (`access_token`, `client_secret`), followed by `=` or `:`, with or without quotes. A secret in another shape (a
+    bare key, for one) is printed as it stands. When a server does not connect, the step's line holds up to five of
+    the last lines of that server's own log, masked the same way and no further:"
+  - The evidence: `halo_harness/mcp/doctor_probe.py` at tag `v3.6.0.46`: a step's line is printed through
+    `mask_secrets`, which replaces what one pattern matches and nothing else. Run on that code, `Authorization: Bearer
+    <value>` came back as `Authorization: *** <value>`, and `access_token=<value>`, `client_secret: <value>` and
+    `{"token": "<value>"}` came back as they stood (`tests/test_mcp_doctor_deep.py` `test_mask_secrets_shapes`: 16 of
+    its checks fail with 3.6.0.46's pattern). 3.6.0.47 closes those shapes, and the sentence gives the pattern as it
+    is now; a bare key still passes. The config entry that goes to the model is masked apart from this
+    (`halo_harness/mcp/doctor_deep.py` `config_entry_for_prompt`), and the page's later sentence on it is unchanged.
+  - Corrected 2026-12-30, in 3.6.0.47.
+- **`docs/TROUBLESHOOTING.md:257-259`**
+  - Was: "All captured stdout/stderr is included (masked), so the exact crash/stderr line that caused it is right
+    there in the evidence."
+  - Now: "When the server does not connect, up to five of the last lines of its own log are included (masked as said
+    above): a stdio server's stderr and Halo's own connect and transport error lines go to that log, so a crash's last
+    lines are in the evidence and earlier ones are not."
+  - The evidence: `halo_harness/mcp/doctor_probe.py` `handshake_steps` at tag `v3.6.0.46`: for a server that is not
+    connected the step's detail is the error text and, after `log tail: `, the last five of the last eight lines of
+    the server's own log, blank ones left out; nothing else of the server's output is in the evidence. The same lines
+    stand at tag `v2.0.4`. Read in the code.
+  - Corrected 2026-12-30, in 3.6.0.47.
+
+### The released notes
+
+One released note said more than the code did. Its words stay as they were released; a dated line is added under it.
+
+- **`CHANGELOG.md:14915-14916`** (2.0.4)
+  - Was, and stays: "order, each step bounded by a timeout and recorded with its own evidence (masked -- no key-shaped
+    value ever printed)"
+  - Added: "Correction (2026-12-30, in 3.6.0.47): the mask went by shape, not by key. It replaced one word after
+    `Authorization:`, what followed `Bearer`, and the value after `api_key`, `token`, `secret`, `password` or `passwd`
+    with `=` or `:`. Of `Authorization: Bearer <credential>` it replaced the word `Bearer` and printed the credential;
+    a name such as `access_token`, a quoted name and value, and a bare key were printed as they stood. 3.6.0.47 closes
+    the first three; a bare key in a server's error text or log is still printed (docs/TROUBLESHOOTING.md)."
+  - The evidence: `halo_harness/mcp/doctor_probe.py` `_SECRET_VALUE_RE` at tag `v2.0.4`, the same pattern as at tag
+    `v3.6.0.46`; run on 3.6.0.46's code (this section's entry for `docs/TROUBLESHOOTING.md:244-245`).
+  - Corrected 2026-12-30, in 3.6.0.47.
+
 ## Corrected in 3.6.0.46 (2026-12-28)
 
 Every place is the file and line as of tag `v3.6.0.45`. The section has 131 entries for the pages, ten for released

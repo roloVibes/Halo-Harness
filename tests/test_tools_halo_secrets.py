@@ -7,12 +7,16 @@ show (halo_harness/tools/halo_secrets.py, through tools/registry.py dispatch). A
    file reads as before;
 3. Grep with one as its path, and a Grep over the state folder, show the lines with each secret value hidden;
 4. Bash: `cat` of the Studio file prints its port, the token and the salt hidden, and one line saying so;
-5. `halo config set tools.show_halo_secrets true`: Read, Grep and Bash show them again.
+5. `halo config set tools.show_halo_secrets true`: Read, Grep and Bash show them again;
+6. 3.6.0.47: the live-session list (`run/sessions.json`, remote/registry.py) is one of them while a row of it holds a
+   control-socket token: the token is hidden in what Read, Grep and Bash show, the row's other fields stay, the
+   setting shows it again, and a hand-out worker is refused the file; a list whose rows hold no token is not one.
 Run: python -m tests.test_tools_halo_secrets
 """
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -109,6 +113,88 @@ def test_the_setting_shows_them(ctx: Ctx):
         if shutil.which("bash") or sys.platform == "win32":
             r = _run("Bash", {"command": f"cat '{files['steward'].as_posix()}'"}, h.repo)
             ctx.check(f"Bash shows it, got {r.content!r}", STEWARD in str(r.content) and "[hidden]" not in str(r.content))
+
+
+SESSION_TOKEN, SESSION_ID = "0f1e2d3c4b5a69788796a5b4c3d2e1f0", "5e55" * 8
+
+
+class _Env:
+    """os.environ entries set for a test and put back exactly as found."""
+
+    def __init__(self, **values):
+        self.values = values
+        self.saved = {k: os.environ.get(k) for k in values}
+
+    def __enter__(self):
+        os.environ.update(self.values)
+        return self
+
+    def __exit__(self, *exc):
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def _seed_registry(h, token=SESSION_TOKEN) -> Path:
+    """The live-session list as remote/registry.py writes it for one session: on Windows a row with its `token`, on
+    Linux and macOS (`token=None`) a row without one."""
+    from halo_harness.remote import registry
+    p = registry.registry_path()
+    row = registry.make_entry(session_id=SESSION_ID, cwd=h.repo, endpoint="127.0.0.1:50999", pid=4242,
+                              token=token, title="a session's title", mode="default")
+    p.write_text(json.dumps({"version": 1, "sessions": [row]}, indent=2, sort_keys=True), encoding="utf-8")
+    return p
+
+
+@test
+def test_the_live_session_list(ctx: Ctx):
+    """3.6.0.47 (found in a real run: an agent printed `run/sessions.json` with `cat` and its session's control token
+    came back as it is): the list is one of Halo's own secret files."""
+    from halo_harness.tools.halo_secrets import SETTING, secret_files
+    with ConfigHome() as h:
+        ctx.check(f"with no live-session list the file is not on the list, got {[str(x) for x in secret_files()]}",
+                  not any(x.name == "sessions.json" for x in secret_files()))
+        p = _seed_registry(h, token=None)
+        r = _run("Read", {"file_path": str(p)}, h.repo)
+        ctx.check(f"a list whose rows hold no token (Linux, macOS) is not on the list and reads as it is, got "
+                  f"{[str(x) for x in secret_files()]} and {r.content!r}",
+                  not any(x.name == "sessions.json" for x in secret_files()) and not r.is_error
+                  and "[hidden]" not in str(r.content) and SESSION_ID in str(r.content))
+        for junk in ("", "not json", "[1, 2]", '{"sessions": "x"}', '{"sessions": [1, null, "token"]}'):
+            p.write_text(junk, encoding="utf-8")
+            ctx.check(f"a list that cannot be read as one ({junk!r}) is not on the list and breaks nothing",
+                      not any(x.name == "sessions.json" for x in secret_files()))
+        p = _seed_registry(h)
+        listed = {x.resolve() for x in secret_files()}
+        ctx.check(f"the file remote/registry.py writes is on the list, got {sorted(map(str, listed))}", p.resolve() in listed)
+        calls = [("Read", {"file_path": str(p)}), ("Grep", {"pattern": "token", "path": str(p), "output_mode": "content"})]
+        if shutil.which("bash") or sys.platform == "win32":
+            calls.append(("Bash", {"command": f"cat '{p.as_posix()}'"}))
+        for tool, args in calls:
+            r = _run(tool, args, h.repo)
+            text = str(r.content)
+            ctx.check(f"{tool} shows the row with its token hidden and one line naming the setting, got {text!r}",
+                      not r.is_error and SESSION_TOKEN not in text and "[hidden]" in text
+                      and "Halo hid 1 secret value(s)" in text and SETTING in text)
+            if tool != "Grep":
+                ctx.check(f"{tool} still shows the row's other fields (its id, its endpoint, its title), got {text!r}",
+                          SESSION_ID in text and "127.0.0.1:50999" in text and "a session's title" in text)
+        r = _run("Bash", {"command": f"echo the token is {SESSION_TOKEN}"}, h.repo) if len(calls) == 3 else None
+        ctx.check(f"the value is hidden wherever a tool's output holds it, got {r.content if r else None!r}",
+                  r is None or (SESSION_TOKEN not in str(r.content) and "[hidden]" in str(r.content)))
+        from halo_harness.guest import WORKER_MARK
+        from halo_harness.tools.halo_secrets import WORKER_DENIED, worker_refusal
+        ctx.check("outside a hand-out worker nothing is refused", worker_refusal("Read", p) is None)
+        with _Env(**{WORKER_MARK: "1"}):
+            got = [worker_refusal("Read", p), worker_refusal("Grep", p), worker_refusal("Grep", p.parent),
+                   worker_refusal("Read", h.repo / "another.txt")]
+        ctx.check(f"a hand-out worker is refused a Read of the list, a Grep of it and a Grep of its folder, and no "
+                  f"other file, got {got}", got == [WORKER_DENIED, WORKER_DENIED, WORKER_DENIED, None])
+        h.config({"tools": {"show_halo_secrets": True}})
+        r = _run("Read", {"file_path": str(p)}, h.repo)
+        ctx.check(f"with the setting on Read shows the token, got {r.content!r}", not r.is_error and SESSION_TOKEN in str(r.content))
 
 
 if __name__ == "__main__":

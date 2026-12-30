@@ -241,8 +241,15 @@ found:
 Halo 2.0.4 round 6: when the ordinary repair actions above don't fix a
 server, this runs a deeper, evidenced diagnosis and asks a model for ONE
 concrete fix. Per server, in order, each step bounded by a timeout and
-printed with its own evidence (never a raw secret value -- env/header
-values are always masked):
+printed with its own evidence. Each step's printed line is masked by
+shape: what follows `Authorization:` (a scheme word such as `Bearer` and
+the credential after it), what follows `Bearer`, and the value after a
+name that holds `api_key` (also `apikey`, `api-key`), `token`, `secret`,
+`password` or `passwd` as a word of its own (`access_token`,
+`client_secret`), followed by `=` or `:`, with or without quotes. A
+secret in another shape (a bare key, for one) is printed as it stands.
+When a server does not connect, the step's line holds up to five of the
+last lines of that server's own log, masked the same way and no further:
 
 1. **resolve** -- PATH lookup for the command (or the url's scheme/host/
    port shape for http/sse/ws); a Windows `.cmd`/`.bat`/`.ps1` shim is
@@ -254,9 +261,11 @@ values are always masked):
 3. **handshake** -- the real connect (stdio spawn, or http/sse/ws),
    `initialize`, then `tools/list`, each its own evidence; a tools/list
    failure after a clean `initialize` is reported as its OWN step
-   (`tools_list`), distinct from a hard connect/handshake failure. All
-   captured stdout/stderr is included (masked), so the exact crash/
-   stderr line that caused it is right there in the evidence.
+   (`tools_list`), distinct from a hard connect/handshake failure. When
+   the server does not connect, up to five of the last lines of its own
+   log are included (masked as said above): a stdio server's stderr and
+   Halo's own connect and transport error lines go to that log, so a
+   crash's last lines are in the evidence and earlier ones are not.
    Since 3.6.0.46, in a folder you have not trusted, a `.mcp.json`
    server's `headersHelper` is not run for it, as a session there does
    not (before, the deep dive ran it): only its static headers are sent.

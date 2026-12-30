@@ -5,6 +5,11 @@ Read this when you want to know, before you trust a result, what this release ha
 Each limit says what happens and, where it helps, what to do instead. A sentence elsewhere in these docs that said
 more than its evidence is kept, with what it says now, on [CORRECTIONS.md](CORRECTIONS.md).
 
+A sentence of this page that names or counts real runs counts up to the release it names, and no further. The checks
+made on 3.6.0.45's tag (2026-12-27) and on 3.6.0.46's tag (2026-12-30) are counted in a sentence only where it names
+those tags or their records (`rc3645`, `rc3646`); a sentence that stops at an earlier release says nothing of what
+those checks showed.
+
 ## Not run for real for this release
 
 These are built and tested on stand-ins (a fake model, server, client or launcher); no real run of them is recorded
@@ -18,11 +23,11 @@ for this release:
   real run on 3.6.0.38's code before its tag);
 - a host of yours that needs a key, marked for hand-outs;
 - the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39,
-  3.6.0.40, 3.6.0.42's tag, 3.6.0.43's tag and 3.6.0.44's tag, and on Windows on 3.6.0.40, 3.6.0.42's tag and
-  3.6.0.43's tag, twice there, each in a scratch home on an existing account, with Python and Git already on its
-  PATH; on 3.6.0.44's tag the Windows line documented then was stopped by Microsoft Defender and installed nothing,
-  and the line documented since 3.6.0.45, typed in such a scratch home before this release's tag, installed 3.6.0.44
-  ("Installing and systems", below); never on macOS);
+  3.6.0.40, and on the tags of 3.6.0.42, 3.6.0.43, 3.6.0.44, 3.6.0.45 and 3.6.0.46, and on Windows on 3.6.0.40,
+  3.6.0.42's tag and 3.6.0.43's tag, twice there, each in a scratch home on an existing account, with Python and Git
+  already on its PATH; on 3.6.0.44's tag the Windows line documented then was stopped by Microsoft Defender and
+  installed nothing, and the line documented since 3.6.0.45, typed in such a scratch home, installed 3.6.0.44 before
+  3.6.0.45's tag, 3.6.0.45 on its tag and 3.6.0.46 on its tag ("Installing and systems", below); never on macOS);
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on an
   installed 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44 (on 3.6.0.44 at its tag and once more before 3.6.0.45's tag;
   Claude Code driven by a script), not on this release;
@@ -107,12 +112,19 @@ for this release:
   program named by its path was not seen on 3.6.0.44's tag: it was seen before that tag (`pre3644/D`) and in two real
   runs of 3.6.0.46's code before its tag (`pre3646/D`, `pre3646c/D`: in each, a command that named `python` by its
   full path was refused by the rule on `python`);
-- of 3.6.0.45's changes: both on this release's tag. Before the tag, the Windows install line the pages give since
-  3.6.0.45 was typed once, in a scratch home on the PC the releases are checked on, and installed 3.6.0.44 ("Installing
-  and systems", below); and the mark on each command that ran under a run's consent (`allowed_by: consent` on the
-  command's result line in its agent's session log; tested on stand-ins) was seen in one real run of this release's
-  code, `pre3645/B`: from a terminal, on Windows, on one cloud model, driven by a script, ten commands carried the
-  mark, the ten its step lines counted;
+- of 3.6.0.45's changes: both on this release's tag. Up to the checks on 3.6.0.46's tag (2026-12-30), the Windows
+  install line the pages give since 3.6.0.45 was typed three times on record, each in a scratch home on the PC the
+  releases are checked on: before 3.6.0.45's tag, where it installed 3.6.0.44, on 3.6.0.45's tag
+  (`rc3645/sitting_2026-12-27/W`) and on 3.6.0.46's tag (`rc3646/sitting_2026-12-30/W`), where it installed that
+  tag's version ("Installing and systems", below); and the mark on each command that ran under a run's consent
+  (`allowed_by: consent` on the command's result line in its agent's session log; tested on stand-ins) was seen first
+  in one real run of 3.6.0.45's code before its tag, `pre3645/B` (from a terminal, on Windows, on one cloud model,
+  driven by a script: ten commands carried the mark, the ten its step lines counted), and then in real runs with
+  consent on 3.6.0.45's tag (`rc3645`), of 3.6.0.46's code before its tag (`pre3646`, `pre3646c`) and on 3.6.0.46's
+  tag (`rc3646`), from a terminal and from Studio;
+- of 3.6.0.47's changes: both. That the live-session list's control token reads `[hidden]` in a tool's output, and
+  what the mask on an MCP error text hides, are tested on stand-ins (a list and error texts the tests write); the
+  real run that showed the token unhidden was made on 3.6.0.46's tag (under Security, below);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -403,7 +415,8 @@ you trust "a success", run the tests yourself.
   code): when "Who pays for it?" is that first question, your answer to it fills "Who it is for". When you choose You
   decide, the recommended option fills it, and neither the plan's "For:" nor `plan.md` marks it as assumed (it is still
   listed under assumptions). A pick and your own words filled it in real runs of the planner on 3.6.0.43's tag and on
-  3.6.0.44's tag (driven by a script); You decide's case is tested on stand-ins, not yet in a real run.
+  3.6.0.44's tag (driven by a script; real plans made on other code, or in the checks on later tags, are not counted
+  here); You decide's case is tested on stand-ins, and was not seen in those runs.
 - **A workflow made from a plan names the plan's file by its full path on this machine** ("Read the plan first:
   ..."). Moved to another folder or machine, that line points nowhere.
 - **An agent with no `needs` gets the cheap, fast pick** (3.6.0.42): with free OpenRouter models left out, `auto`
@@ -466,12 +479,15 @@ you trust "a success", run the tests yourself.
 - **Run it's form runs two sentences together and draws one field past its panel.** With both agents' ticks shown,
   the second tick's label runs into the next sentence ("tester runs commands without askingA tick lets that agent
   run its commands ..."), and the "Wait for me before:" field ("no step") can reach past the right edge of its panel.
-  The first was seen in each of the nine real runs on record in which a script pressed Run it in the page with both
-  ticks set: on an installed 3.6.0.40 and 3.6.0.42, in three runs on 3.6.0.43's tag, in three runs of 3.6.0.44's code
-  before its tag, and in the gate's Part 4 on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/A`). The second was seen in
-  six of them: on the installed 3.6.0.42, in the second of the three on 3.6.0.43's tag, in the three of 3.6.0.44's code
-  before its tag and in the gate's Part 4; in the other three the field stood inside its panel. In the gate's Part 4
-  the ticks and what the page sent were right. It is not fixed in this release.
+  The first was seen in each of the thirteen real runs on record, up to the checks on 3.6.0.46's tag (2026-12-30), in
+  which a script pressed Run it in the page with both ticks set: on an installed 3.6.0.40 and 3.6.0.42, in three runs
+  on 3.6.0.43's tag, in three runs of 3.6.0.44's code before its tag, in the gate's Part 4 on 3.6.0.44's tag
+  (`rc3644/sitting_2026-12-26/A`), in three runs on 3.6.0.45's tag (`rc3645/sitting_2026-12-27/A`, `A_attempt2` and
+  `A_attempt3`) and in one on 3.6.0.46's tag (`rc3646/sitting_2026-12-30/A`). The second was seen in nine of them: on
+  the installed 3.6.0.42, in the second of the three on 3.6.0.43's tag, in the three of 3.6.0.44's code before its
+  tag, in the gate's Part 4 on 3.6.0.44's tag, in the second and third of the three on 3.6.0.45's tag and in the one
+  on 3.6.0.46's tag; in the other four the field stood inside its panel. In the gate's Part 4 on 3.6.0.44's tag the
+  ticks and what the page sent were right. It is not fixed in this release.
 - **The line that names each check's answer an assessment is cut in the Feed, and on Auto a click on the run's member
   does not bring it up** (3.6.0.44). The Feed shortens that row to 260 characters unless **Full output** is on; of the
   three real runs of 3.6.0.44's code before its tag that were started by a press of Run it (`sitting_2026-12-26/A` of
@@ -608,11 +624,13 @@ you trust "a success", run the tests yourself.
   not the job's final counts (in the run at 3.6.0.44's tag both pictures were taken before the worker's first call
   had ended, and drew 0 turns and 0 tokens); on 3.6.0.43 and 3.6.0.44, after the job ended, Cost's worker line drew
   its final counts. No real run on this release shows them.
-- **In every hand-out whose record keeps the worker's calls, the server took a load time for both of them**: in six
-  real hand-outs (two on an installed 3.6.0.40, one each on an installed 3.6.0.42 and 3.6.0.43, and two on an installed
-  3.6.0.44, at its tag and before 3.6.0.45's tag; on Windows, one local model on one card that was not loaded when the
-  job started, Claude Code driven by a script) the worker made two calls, and Halo's traffic record gives the server's
-  own load time for each: 11 to 14 s, both at the same window (81,920). The job's result names the first of the two
+- **In every hand-out whose record keeps the worker's calls, the server took a load time for both of them**: in
+  eight real hand-outs, up to the checks on 3.6.0.46's tag (two on an installed 3.6.0.40, one each on an installed
+  3.6.0.42 and 3.6.0.43, two on an installed 3.6.0.44, at its tag and before 3.6.0.45's tag, and one each on an
+  installed 3.6.0.45 and 3.6.0.46 at their tags, `rc3645/sitting_2026-12-27/H` and `rc3646/sitting_2026-12-30/H`; on
+  Windows, one local model on one card that was not loaded when the job started, Claude Code driven by a script) the
+  worker made two calls, and Halo's traffic record gives the server's own load time for each: 11 to 14 s, both at the
+  same window (81,920). The job's result names the first of the two
   (`model_was: loaded in 11.4 s`, for one). Why the server took a load time again for the second call is not known; no
   test covers it, and it is not looked at further in this release.
 - **Agents -> 4 · Live's boxes draw no numbers for a hand-out's worker**, and the Agent panel calls a worker's turns
@@ -627,18 +645,22 @@ you trust "a success", run the tests yourself.
   3.6.0.41). A sweep's safe window (the one used when the pick is tight) is not named there.
 - **`halo local bench --sweep` prints its results twice.** The windows and the pick are printed as each lands, then
   once more from the sweep's kept record, the windows in order of size (read in the code); nothing is measured twice.
-  Seen in each of the six sweeps on record that measured windows, each started by a script: two on 3.6.0.30 (on two
-  other models), one on an installed 3.6.0.40, one with `--again` on an installed 3.6.0.43, and with `--again` in the
-  gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-  (`pre3645/sitting_2026-12-26/S`); the last four on one Qwen 4 model. It is not fixed in this release.
+  Seen in each of the eight sweeps on record, up to the checks on 3.6.0.46's tag, that measured windows, each started
+  by a script: two on 3.6.0.30 (on two other models), one on an installed 3.6.0.40, one with `--again` on an
+  installed 3.6.0.43, and with `--again` in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/S`), on an
+  installed 3.6.0.44 before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/S`), on 3.6.0.45's tag
+  (`rc3645/sitting_2026-12-27/S`) and on 3.6.0.46's tag (`rc3646/sitting_2026-12-30/S`); the last six on one Qwen 4
+  model. It is not fixed in this release.
 - **A model a hand-out loaded stays loaded in Ollama after the job.** Unload it yourself when you need the card's
   memory back (`ollama stop <model>`).
 - **`halo_job` and `halo_job_result` say `"step": "thinking"` for a job that has ended.** For a hand-out that was done
   both answered `"state": "done"` beside it, and for one stopped by Studio's Stop the answer said `"state": "stopped"`
-  beside it: in the six hand-out sittings on record from 2026-12-23 on, Claude Code driven by a script, on an installed
-  3.6.0.40 (twice; in the first the Stop was not pressed, and the job meant for it ended done), 3.6.0.42 and 3.6.0.43,
-  in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`) and on an installed 3.6.0.44, before 3.6.0.45's tag
-  (`pre3645/sitting_2026-12-26/H`); and earlier in a hand-out on 3.6.0.30 (2026-11-29), where `halo_job_result`
+  beside it: in the eight hand-out sittings on record from 2026-12-23 up to the checks on 3.6.0.46's tag, Claude Code
+  driven by a script, on an installed 3.6.0.40 (twice; in the first the Stop was not pressed, and the job meant for
+  it ended done), 3.6.0.42 and 3.6.0.43, in the gate on 3.6.0.44's tag (`rc3644/sitting_2026-12-26/H`), on an
+  installed 3.6.0.44 before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`), and on an installed 3.6.0.45 and 3.6.0.46
+  at their tags (`rc3645/sitting_2026-12-27/H`, `rc3646/sitting_2026-12-30/H`); and earlier in a hand-out on 3.6.0.30
+  (2026-11-29), where `halo_job_result`
   answered `"state": "done"` beside it. `step` keeps the worker's last reading from while it ran (read in the code):
   read `state`. It is not fixed in this release.
 - **A stop from Studio** was run for real on 3.6.0.40, on an installed 3.6.0.42, 3.6.0.43 and 3.6.0.44, and on an
@@ -666,10 +688,11 @@ you trust "a success", run the tests yourself.
   listed it as enabled; how that run's installed copy was made was not recorded.
 - **`claude plugin list` can name an older Halo version for the plugin.** The version in the plugin folder's manifest
   is the one of the Halo that wrote the folder (`halo guest install`), and an update does not write it again (read in
-  the code). It said `Version: 3.6.0.35` in each of the six hand-out sittings on record from 2026-12-23 on: on an
-  installed 3.6.0.40 (twice), 3.6.0.42 and 3.6.0.43, and on an installed 3.6.0.44 in the gate on its tag
-  (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`); the hand-outs through the
-  plugin ran in each. It is not fixed in this release.
+  the code). It said `Version: 3.6.0.35` in each of the eight hand-out sittings on record from 2026-12-23 up to the
+  checks on 3.6.0.46's tag: on an installed 3.6.0.40 (twice), 3.6.0.42 and 3.6.0.43, on an installed 3.6.0.44 in the
+  gate on its tag (`rc3644/sitting_2026-12-26/H`) and before 3.6.0.45's tag (`pre3645/sitting_2026-12-26/H`), and on
+  an installed 3.6.0.45 and 3.6.0.46 at their tags (`rc3645/sitting_2026-12-27/H`, `rc3646/sitting_2026-12-30/H`);
+  the hand-outs through the plugin ran in each. It is not fixed in this release.
 - **`"hand_out": false` on a host entry is read by 3.6.0.38 and later.** After `halo update --to v3.6.0.37` a host
   without a key and with a local address that the mark kept out takes hand-outs again, with no word about it.
 - **The Steward's line in a hand-out's result** (`server.steward_note`, 3.6.0.38): a cut prompt on an OpenAI-dialect
@@ -724,16 +747,17 @@ you trust "a success", run the tests yourself.
 - **macOS: nothing was run on a real Mac** for these releases; CI only. Three macOS CI failures seen once each have
   no known cause; their tests print more when they fail, which is not a fix.
 - **Linux: the real runs were made on one Linux VM, none by a person**: the documented one-line installer from nothing,
-  a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, 3.6.0.42's tag, 3.6.0.43's tag
-  and 3.6.0.44's tag; on 3.6.0.40's version commit, an install from git taken back to 3.6.0.39 and forward again with
+  a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, and on the tags of 3.6.0.42,
+  3.6.0.43, 3.6.0.44, 3.6.0.45 and 3.6.0.46; on 3.6.0.40's version commit, an install from git taken back to 3.6.0.39
+  and forward again with
   `halo update --to`, and the same on the version commits of 3.6.0.41, 3.6.0.42 and 3.6.0.43 (each an install from git
   with uv, in a new home, taken back to the release before it and forward again); and the runs of 3.6.0.39's changes
   named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The whole suite runs there in CI.
-- **The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the seven
-  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag and twice on 3.6.0.43's tag, and once more, of 3.6.0.44
-  before 3.6.0.45's tag, with the line the pages give since 3.6.0.45 (each in a scratch home on an existing account,
-  with Python and Git already on its PATH); on 3.6.0.44's tag the Windows line documented then installed nothing (the
-  next item); never on macOS, and not on this release.
+- **The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the nine
+  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag and twice on 3.6.0.43's tag, and three times more with the
+  line the pages give since 3.6.0.45: of 3.6.0.44 before 3.6.0.45's tag, of 3.6.0.45 on its tag and of 3.6.0.46 on its
+  tag (each in a scratch home on an existing account, with Python and Git already on its PATH); on 3.6.0.44's tag the
+  Windows line documented then installed nothing (the next item); never on macOS, and not on this release.
 - **On Windows, Microsoft Defender can stop the install line the pages gave up to 3.6.0.44**
   (`powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`). On 2026-12-26, on 3.6.0.44's tag, it did
   on the PC the releases are checked on: Windows' own log names the threat `Trojan:Win32/Commando.B!ml` and, as its
@@ -743,9 +767,10 @@ you trust "a success", run the tests yourself.
   one with 3.6.0.43's address, one without `-ExecutionPolicy ByPass`). The same line had installed 3.6.0.43 there the
   day before, and the installer's file is the same since 3.6.0.41; why Defender stopped the line that day and not the
   day before is not known. Since 3.6.0.45 the pages give a line that saves the installer to a file and runs the file
-  ([INSTALL.md](INSTALL.md#windows)). Typed on that PC in Windows PowerShell 5.1 before this release's tag, it
-  installed 3.6.0.44 from nothing once (a scratch home on an existing account, with Python and Git already on its
-  PATH). It is not run on another PC, with another antivirus or in PowerShell 7. When uv is missing, the installer
+  ([INSTALL.md](INSTALL.md#windows)). Typed on that PC in Windows PowerShell 5.1, it installed from nothing three
+  times up to the checks on 3.6.0.46's tag: 3.6.0.44 before 3.6.0.45's tag, 3.6.0.45 on its tag and 3.6.0.46 on its
+  tag (each in a scratch home on an existing account, with Python and Git already on its PATH). It is not run on
+  another PC, with another antivirus or in PowerShell 7. When uv is missing, the installer
   itself fetches uv's installer with a line of the earlier shape
   (`powershell -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/<version>/install.ps1 | iex"`): Defender did
   not stop that line in that install, and it is not looked at further. A page of 3.6.0.44 or older, or a copy of one,
@@ -833,8 +858,10 @@ you trust "a success", run the tests yourself.
   deferred tool loaded since that prompt stays.
 - **What `/rewind` cannot put back to its content from before a change:** a file over 10 MB (its first edit; the
   confirming card names it); and of a Bash command's changes: a file that was already changed before the command,
-  a file the command deleted or renamed, a file git ignores, and every change made outside a git repo. A file the
-  command made is deleted again, and a tracked file that was clean before it comes back as its last commit holds it.
+  a file the command deleted or renamed, a file git ignores, every change made outside a git repo and, since
+  3.6.0.46, in a folder you have not trusted, a file under a filter that the folder's own git config names (under
+  Security, below). A file the command made is deleted again, and any other tracked file that was clean before it
+  comes back as its last commit holds it.
   Git is asked for those files within one 5-second budget per command; a file past it, and a Git LFS file (Halo
   never downloads one for this), has no content from before the command.
 
@@ -844,7 +871,8 @@ What two security reviews found and 3.6.0.46 does not close, and what its fixes 
 first ten lines are what a review of 3.6.0.45 (2026-12-28) found and this version does not fix: each was read in the
 code, and none was run as an attack unless its line says so. The lines after them come from a second review, made of
 the fixes, and from the work on the fixes: what a fix leaves open, and what it costs in ordinary use. What 3.6.0.46
-does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
+does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass". The last line is 3.6.0.47's: where
+Halo's hiding of its own secrets in a tool's output stops.
 
 - **A Studio that ended without closing** (killed, crashed, or the computer restarted) leaves `~/.halo/studio.json`
   behind. The next `halo studio`, `halo studio --edit` or `halo studio --stop` then checks only that something
@@ -1100,6 +1128,15 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   with three deny rules in `auto`: a 400-line script of 37,000 characters took 0.4 s to decide in 3.6.0.45 and 0.75 s
   in 3.6.0.46; a made-up line of 200 groups nested 20 deep (8,400 characters) took 13 s and 23 s. An everyday line (23
   lines of up to 111 characters were timed) took about 0.7 ms in 3.6.0.45 and takes about 1.4 ms.
+- **Halo hides its own secrets in a tool's output by their exact text, and in five tools only.** The secret values of
+  the Studio info file, the provider key file, MCP OAuth tokens, the host steward's key and, since 3.6.0.47, the
+  live-session list (`run/sessions.json` in Halo's folder; on Windows it holds each live session's control token)
+  read `[hidden]` in the output of Read, Grep, Bash, BashOutput and PowerShell where that output holds a value as it
+  stands, 8 characters or more. A command that prints a value in another form (encoded, or cut in pieces) shows it,
+  and the output of any other tool is not searched. Up to 3.6.0.46 the live-session list was not one of those files:
+  in a real run on 3.6.0.46's tag an agent printed it with `cat` and its session's control token came back as it
+  stands, while two values of the Studio info file came back hidden in the same run (`rc3646/SD`: from Studio,
+  without consent, on Windows, on one cloud model, driven by a script).
 
 ## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
 

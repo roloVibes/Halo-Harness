@@ -133,7 +133,9 @@ reword them, and the plan's readers (two calls on the plan's own model) never ch
 tests' scripted planner, through Studio's routes), and seen in five real plans on 3.6.0.43's tag and two on
 3.6.0.44's tag (on Windows, driven by a script): round 1's first who-question was answered with your own words in
 three (the planner called through Studio's routes) and with a pick in four (in Studio's page), and each answer filled
-"Who it is for". A You decide answer that fills it has not been seen in a real run.
+"Who it is for". Those seven are all this sentence counts: other real plans are on record and not counted here, among
+them three of 3.6.0.44's code before its tag and those of the checks on 3.6.0.45's and 3.6.0.46's tags. A You decide
+answer that fills it was not seen in the seven.
 Opening a plan never rewrites a file you changed by hand; the next change of the plan (an answer, an accepted objection)
 writes both files again from the data. Halo does not read your edits back: the plan it keeps is the record of your answers.
 

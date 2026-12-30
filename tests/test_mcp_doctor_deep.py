@@ -526,6 +526,30 @@ def test_cli_mcp_deep_unknown_name_reports_cleanly(ctx: Ctx):
     ctx.check(f"an unknown name fails cleanly (never a crash), got {rc}", rc == 1)
 
 
+@test
+def test_mask_secrets_shapes(ctx: Ctx):
+    """3.6.0.47: the shapes `mask_secrets` hides (a step's printed line, and through `scrub_error_text` an MCP error
+    text), among them three it let through up to 3.6.0.46: the credential after `Authorization: Bearer`, a name that
+    holds the word beside others, and a quoted name and value."""
+    from halo_harness.mcp.doctor_probe import mask_secrets
+    from halo_harness.mcp.errtext import scrub_error_text
+    value = "s3cr3t-Value_0123456789"
+    hidden = [f"Authorization: Bearer {value}", f"authorization: Basic {value}", f"Authorization: {value}",
+              f'"Authorization": "Bearer {value}"', f"access_token={value}", f"client_secret: {value}",
+              f"refresh-token = {value}", f'{{"token": "{value}"}}', f"'password': '{value}'", f"X-Api-Key: {value}",
+              f"OPENAI_API_KEY={value}", f"token={value}", f"passwd: {value}", f"Bearer {value}", f"secret_key={value}"]
+    for text in hidden:
+        for fn in (mask_secrets, scrub_error_text):
+            out = fn(f"connect failed: {text} (after 3 tries)")
+            ctx.check(f"{fn.__name__} hides the value in {text.replace(value, '<value>')!r}, "
+                      f"got {out.replace(value, '<THE VALUE>')!r}",
+                      value not in out and "***" in out and out.startswith("connect failed: "))
+    for text in ("tokens: 512 used", "max_tokens=4096", "KeyError: 'token'", "the author: someone", "no secrets here"):
+        ctx.check(f"a line without the shape stays as it is: {text!r}, got {mask_secrets(text)!r}", mask_secrets(text) == text)
+    out = mask_secrets(f'{{"token": "{value}", "port": 8080}}')
+    ctx.check(f"a quoted value's closing quote and what follows it stay, got {out!r}", out == '{"token": "***", "port": 8080}')
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

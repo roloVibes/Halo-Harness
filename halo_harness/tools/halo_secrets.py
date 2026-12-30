@@ -6,6 +6,7 @@ The files, each named by the code that writes it with the private-file helper:
     the provider keys  config/paths.py env_file_path (and its legacy path): API keys and refresh tokens
     MCP OAuth tokens   mcp/oauth.py oauth_dir: one <server>.json each
     steward.key        host/duty.py: the host steward's signing key
+    run/sessions.json  remote/registry.py registry_path (3.6.0.47), while a row holds a control-socket token (Windows)
 
     secret_files() -> [Path]                  the files above that exist now (an MCP OAuth folder: each file in it)
     guarded(tool, name, input, ctx) -> ToolResult
@@ -36,12 +37,25 @@ def secret_files() -> "list[Path]":
     from halo_harness.mcp.oauth import oauth_dir
     from halo_harness.studio.server import studio_info_path
     state = bridge_home()
-    out = [studio_info_path(state), env_file_path(), legacy_env_file_path(), _key_path(state)]
+    out = [studio_info_path(state), env_file_path(), legacy_env_file_path(), _key_path(state), *_live_sessions(state)]
     try:
         out += sorted(oauth_dir().glob("*.json"))
     except OSError:
         pass
     return [p for p in out if p.is_file()]
+
+
+def _live_sessions(state: Path) -> "list[Path]":
+    """3.6.0.47: the live-session list (remote/registry.py registry_path, named here without that call, which makes
+    the folder) while a row of it holds a control token: on Windows each row does, on Linux and macOS none does, and
+    there the file is not one of the secret files. An agent of a real run printed it with `cat` and its session's
+    token came back unhidden."""
+    p = state / "run" / "sessions.json"
+    try:
+        rows = json.loads(p.read_text(encoding="utf-8", errors="replace")).get("sessions")
+        return [p] if any(isinstance(r, dict) and r.get("token") for r in rows or []) else []
+    except (OSError, ValueError, AttributeError, TypeError):
+        return []
 
 
 KEYISH = re.compile(r"(token|salt|secret|key|password|auth|cred)", re.I)

@@ -33,10 +33,15 @@ from urllib.parse import urlparse
 # happened to echo back a key/token/header never lands in a printed
 # evidence block, a persisted diagnosis record, or a model prompt.
 
+# 3.6.0.47: up to 3.6.0.46 `Authorization: Bearer <credential>` lost its scheme word and KEPT the credential (the
+# first branch took one word), and a name that holds one of the words beside others (`access_token`, `client_secret`)
+# or stands in quotes (`"token": "..."`) was not read as this shape. Now the scheme word goes with its credential,
+# the name may carry other words joined by `_` or `-`, and quotes may stand around the name and the value.
 _SECRET_VALUE_RE = re.compile(
-    r"(?i)(authorization\s*:\s*)(\S+)"
-    r"|(\b(?:api[_-]?key|token|secret|password|passwd)\b\s*[=:]\s*)(\S+)"
-    r"|(\bbearer\s+)(\S+)"
+    r"""(?i)(authorization["']?\s*[:=]\s*["']?)((?:[A-Za-z][A-Za-z0-9_-]*[ \t]+)?[^\s"']+)"""
+    r"""|((?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|token|secret|password|passwd)(?:[_-][A-Za-z0-9]+)*"""
+    r"""["']?\s*[=:]\s*["']?)([^\s"']+)"""
+    r"""|(\bbearer\s+)([^\s"']+)"""
 )
 
 
