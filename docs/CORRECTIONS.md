@@ -14,7 +14,9 @@ are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
 Every place is the file and line as of tag `v3.6.0.45`. The section has 131 entries for the pages, ten for released
 notes and one for this list. A link inside a sentence quoted from a page outside `docs/` is written as it resolves
-from this page; the words are the page's.
+from this page; the words are the page's. An entry ends with the day its sentence was last written:
+2026-12-28, 2026-12-29, or 2026-12-30 for the entries written, or written again, after a reading of the pages made
+before this release's tag. The heading keeps the day the section was begun.
 
 Among the pages: what a security review of v3.6.0.45 (2026-12-28) found the pages saying that the code does not do,
 and what a look for like places made after it found beside those. Three pages said that `halo update` reads or checks
@@ -246,8 +248,10 @@ added limit has its entry here, with the place of the line it was added after.
     the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
     `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
     `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
-    joined fixes; their records are kept private.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    joined fixes; their records are kept private. The words on how the second review read its three other areas were
+    written again on 2026-12-30, after a reading of the pages made before this release's tag: that review's own rules
+    and reports say the code was read and its deciding functions called directly.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`SECURITY.md:126`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**Rules, and how Halo reads a shell line.** A Bash line is cut into
@@ -366,12 +370,12 @@ added limit has its entry here, with the place of the line it was added after.
     `${VAR}` without the provider keys Halo knows and without the variables named in Halo's key file. `halo mcp list`
     and `halo mcp get` show as `<redacted>`, in a stdio server's args, the value after a flag whose name ends in a
     secret word (camelCase and `/flag` spellings included), the value of an `-e`/`--env NAME=value` pair, each value
-    in a url's query or fragment, the value of a secret-named environment variable and the key shapes Halo knows
-    (`tests/test_security_round7_settings.py`). Any other arg prints as written, a value after `-t` for one
-    ([docs/KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). A settings file's `enabledMcpjsonServers` and
-    `enableAllProjectMcpServers` approve a project's `.mcp.json` server only in a folder you have trusted or in a git
-    worktree of a trusted repository; `halo mcp list`, `get`, `test` and `fix`, `halo doctor --mcp deep` and `D` and
-    `A` in `/mcp` read the folder's trust and start no server that waits for approval
+    in a url's query or fragment, the value (8 characters or more) of a secret-named variable of the environment Halo
+    runs with and the key shapes Halo knows (`tests/test_security_round7_settings.py`). Any other arg prints as
+    written, a value after `-t` for one ([docs/KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). A settings file's
+    `enabledMcpjsonServers` and `enableAllProjectMcpServers` approve a project's `.mcp.json` server only in a folder
+    you have trusted or in a git worktree of a trusted repository; `halo mcp list`, `get`, `test` and `fix`, `halo
+    doctor --mcp deep` and `D` and `A` in `/mcp` read the folder's trust and start no server that waits for approval
     (`tests/test_security_round6g.py`). `halo mcp add` creates a new `~/.claude.json` readable by its owner only on
     Linux and macOS; an existing file keeps its mode (`tests/test_security_round6f.py`). `halo recall` reads a
     folder's settings with the folder's trust, as a session does: in a folder you have not trusted, the
@@ -381,8 +385,11 @@ added limit has its entry here, with the place of the line it was added after.
     the writer of its area in the docs pass, and by the coordinator for the lines on `enabledMcpjsonServers`, on a new
     `~/.claude.json` and on the ripgrep install (`halo_harness/mcp/manager.py`, `halo_harness/mcp_cli.py`,
     `halo_harness/linux_fixes.py`). The counts are those of the security review of 2026-12-28 and of the review of the
-    joined fixes; their records are kept private.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    joined fixes; their records are kept private. The lines on `halo pack test` and on `halo mcp list` were written
+    again on 2026-12-30, after a reading of the pages made before this release's tag, and checked against the code
+    then (`halo_harness/packs/test_run_proc.py`; `halo_harness/mcp_cli.py`, `shown_args`: `--token-file tf.txt` and a
+    seven-character value of a secret-named variable print as written).
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`SECURITY.md:126`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**Search, downloads and Studio's pages.** Grep's built-in search
@@ -767,20 +774,22 @@ added limit has its entry here, with the place of the line it was added after.
     path, so a rule's match on a program named by its path was not seen on 3.6.0.44's tag: it was seen before that tag
     (`pre3644/D`) and in two real runs of 3.6.0.46's code before its tag (`pre3646/D`, `pre3646c/D`: in each, a
     command that named `python` by its full path was refused by the rule on `python`);"
-  - The evidence: The records of two real runs of 3.6.0.46's code before its tag (2026-12-29: from a terminal, on
-    Windows, on one cloud model, driven by a script, with deny rules on `python`, `python3` and `py`): in each the
-    tester asked for a Bash command that named `python` by its full path, and it was refused with `denied by rule
-    'Bash(python:*)'`. The sentence said such a match was seen only before 3.6.0.44's tag. Found by a reading of the
-    pages made before this release's tag.
+  - The evidence: The records of two real runs of 3.6.0.46's code before its tag (2026-12-29: each from a terminal, on
+    Windows, on one cloud model, not the same one in the two runs, driven by a script, with deny rules on `python`,
+    `python3` and `py`): in each the tester asked for a Bash command that named `python` by its full path, and it was
+    refused with `denied by rule 'Bash(python:*)'`. The sentence said such a match was seen only before 3.6.0.44's
+    tag. Found by a reading of the pages made before this release's tag.
   - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:191-192`**
   - Was: "A path rule holds for a command only where Halo can read the path in it: not inside `python -c "..."`."
-  - Now: "A path rule sees only a command's own text: not what happens inside `python -c "..."`."
+  - Now: "A path rule holds for a command only through what Halo sees in the command's own text (a redirect, the
+    operands of a reader or a writer such as `cat`, `cp`, `tee`): not for a path inside `python -c "..."`."
   - The evidence: 3.6.0.46 holds a Bash write to a target Halo cannot place against an Edit path rule
     (`halo_harness/permissions.py`, `_bash_write_deny_hit`; `tests/test_security_round7_paths.py`): asked of that code
     on Windows, `echo x > $LOG` under a deny rule `Edit(.env)` is refused in `default`, `auto` and
-    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does; what a program the
-    command starts does is still not seen. Found by a reading of the pages made before this release's tag.
+    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does. A path inside
+    `python -c "..."` is still not seen: `python -c "open('protected/ledger.txt','a').write('checked')"` is allowed in
+    `auto` under a deny rule `Edit(protected/**)`. Found by a reading of the pages made before this release's tag.
   - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:207-210`**
   - Was: "As before it fires in Bash on a path without such an ending (`/usr/bin/python3`), in PowerShell in any case,
@@ -818,12 +827,14 @@ added limit has its entry here, with the place of the line it was added after.
     can read the path in it)."
   - Now: "In two of those runs a command that ran then did what the refused calls were for: under the deny rule on
     `python` the same tests ran by the program's full path (the limit above), and under the ask rule a `python -c`
-    command wrote the line that the two refused shell writes aimed at (a path rule sees only a command's own text)."
+    command wrote the line that the two refused shell writes aimed at (no path rule sees a path inside `python -c
+    "..."`)."
   - The evidence: 3.6.0.46 holds a Bash write to a target Halo cannot place against an Edit path rule
     (`halo_harness/permissions.py`, `_bash_write_deny_hit`; `tests/test_security_round7_paths.py`): asked of that code
     on Windows, `echo x > $LOG` under a deny rule `Edit(.env)` is refused in `default`, `auto` and
-    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does; what a program the
-    command starts does is still not seen. Found by a reading of the pages made before this release's tag.
+    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does. A path inside
+    `python -c "..."` is still not seen: `python -c "open('protected/ledger.txt','a').write('checked')"` is allowed in
+    `auto` under a deny rule `Edit(protected/**)`. Found by a reading of the pages made before this release's tag.
   - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:245-248`**
   - Was: "A call that an ask rule names, a path a Read or Edit rule denies (for a command, only where Halo can read
@@ -835,8 +846,9 @@ added limit has its entry here, with the place of the line it was added after.
   - The evidence: 3.6.0.46 holds a Bash write to a target Halo cannot place against an Edit path rule
     (`halo_harness/permissions.py`, `_bash_write_deny_hit`; `tests/test_security_round7_paths.py`): asked of that code
     on Windows, `echo x > $LOG` under a deny rule `Edit(.env)` is refused in `default`, `auto` and
-    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does; what a program the
-    command starts does is still not seen. Found by a reading of the pages made before this release's tag.
+    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does. A path inside
+    `python -c "..."` is still not seen: `python -c "open('protected/ledger.txt','a').write('checked')"` is allowed in
+    `auto` under a deny rule `Edit(protected/**)`. Found by a reading of the pages made before this release's tag.
   - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:755-756`**
   - Was: "Only a release tag (`v` and digits) gets the checksums read and the version check;"
@@ -1166,15 +1178,20 @@ added limit has its entry here, with the place of the line it was added after.
   - Now: added after this line, nothing removed: "- **A project's or a plugin's command or skill that you type
     yourself runs its read-only pre-run commands with no card.** In a folder you have not trusted, a typed `/name`
     gets nothing from its `allowed-tools`, but a `` !`cmd` `` line that your rules and mode allow without asking still
-    runs before the text is sent, for example `` !`cat notes.txt` `` in every mode (and one that writes in the folder
-    in acceptEdits, auto and bypassPermissions), and what it prints goes to the model. The model's `Skill` call for
-    the same skill is asked first in default, acceptEdits and plan mode. Read a cloned project's `.claude/commands/`
-    or `.claude/skills/` file before you type its name."
+    runs before the text is sent, for example `` !`cat notes.txt` `` in every mode (any other line in auto and
+    bypassPermissions; in acceptEdits also a `mkdir`, `touch`, `rm`, `rmdir`, `mv` or `cp` whose paths are written out
+    and lie in the folder, outside `.git`), and what it prints goes to the model. The model's `Skill` call for the
+    same skill is asked first in default, acceptEdits and plan mode. Read a cloned project's `.claude/commands/` or
+    `.claude/skills/` file before you type its name."
   - The evidence: Read `halo_harness/tools/skill_gate.py` (`for_slash` returns the engine's decide, no card) and
     `halo_harness/commands/registry.py` (`run_preexec_commands`: an ask is a refusal, an allow runs); a probe on
     2026-12-28 typed an untrusted project's skill and command with `cat notes.txt` and `touch made.txt` spans in all
-    six modes. Run on Windows only.
-  - Corrected 2026-12-28, in 3.6.0.46.
+    six modes. Run on Windows only. The words on acceptEdits were written again on 2026-12-30, after a reading of the
+    pages made before this release's tag: asked of 3.6.0.46's code with no rule, in acceptEdits `touch out2.txt`,
+    `mkdir d`, `rm out.txt`, `mv a.txt b.txt` and `cp a.txt b.txt` are allowed and `echo x > out.txt`, `sed -i s/a/b/
+    out.txt`, `tee out.txt`, `cp a.txt ../b.txt` and `touch *.txt` are asked; each is allowed in auto and
+    bypassPermissions (`halo_harness/permissions.py`, `_EDIT_LIKE_BASH_CMDS`).
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:824-825`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "- **The model's `Skill` call to a pack's skill grants its other
@@ -1289,8 +1306,12 @@ added limit has its entry here, with the place of the line it was added after.
   - The evidence: `halo_harness/tools/glob_tool.py` was not changed in 3.6.0.46; `halo_harness/tools/grep_tool.py`
     passes `--no-follow` to ripgrep since round two. Run on Windows (Python 3.11): Glob `**/*.txt` listed a file link
     out and a file under a junction out; Grep with ripgrep 15.0.0 and a `--follow` config returned no linked file. The
-    Linux runs (Glob, and ripgrep 16.0.0 without a config) are the first drafter's. Not run on macOS.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    Linux runs (Glob, and ripgrep 16.0.0 without a config) are the first drafter's. Not run on macOS. The words on
+    ripgrep on Windows were written on 2026-12-30, after a reading of the pages made before this release's tag, and
+    the run was made again that day: ripgrep 15.0.0 on Windows, started with `--no-follow` and with `--follow` in its
+    config, in a folder with two junctions and two file links, one of each staying inside the folder: it returned no
+    file through a link or a junction.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:824-825`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "- **On a Python without tarfile's `filter=` (3.10.0 to 3.10.11,
@@ -1350,10 +1371,10 @@ added limit has its entry here, with the place of the line it was added after.
     and `bypassPermissions` too: the target may be any path. Write the path out (`echo x > logs/today.log`) to have it
     read. A `$` inside single quotes is read the same way, though bash takes it as text: `echo x > '$HOME'/notes.txt`
     is refused too. Under an Edit path ask rule, a workflow run's command consent lets no such Bash command run
-    ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)): that is tested on
-    stand-ins only, in the engine's own check of a command's writes, and no real run has made such a command. In
-    PowerShell a write to a place held in a variable (`Set-Content $f x`) is decided as with no rule, as in 3.6.0.45,
-    and under an Edit path ask rule consent lets it run."
+    ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)): that refusal is tested on
+    stand-ins only, in the engine's own check of a command's writes, and no real run has shown it. For a PowerShell
+    write to a target Halo cannot place (`Set-Content $f x`; it places `$HOME`, `$env:USERPROFILE`, `$env:HOME` and
+    `$PWD`) an Edit path rule does nothing, as in 3.6.0.45: under an ask rule consent lets it run."
   - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
     folders, no shell started with `Edit(.env)` as a deny rule: the five lines are denied in default, acceptEdits,
     dontAsk, plan, auto and bypassPermissions (the tag: asked in default and acceptEdits, allowed in auto); `echo x >
@@ -1361,8 +1382,14 @@ added limit has its entry here, with the place of the line it was added after.
     rule `echo x > $LOG` is decided as at the tag (`halo_harness/permissions.py` `_bash_write_deny_hit`). With
     `Edit(protected/**)` as an ask rule and a live grant, `halo_harness/crew/run_consent.py` `lift` leaves `echo
     checked >> $F` asked at the joined code and allowed it at the tag. Pinned by
-    `tests/test_security_round7_paths.py`. On Windows; the tests named ran on Linux too.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    `tests/test_security_round7_paths.py`. On Windows; the tests named ran on Linux too. The words on PowerShell and
+    on what is tested were written on 2026-12-30, after a reading of the pages made before this release's tag: asked
+    of the same code in `auto` under `Edit(.env)` as a deny rule, `Set-Content $f x`, `Set-Content $env:TEMP\.env x`
+    and `Set-Content "$dir/.env" x` are allowed, as without the rule, and `Set-Content $PWD/.env x` is denied; under
+    `Edit(~/.env)`, `Set-Content $HOME/.env x` and `Set-Content $env:USERPROFILE\.env x` are denied
+    (`halo_harness/permissions_ps.py`, `_expand` and `_targets`, the same at the tag). The records of the real runs of
+    3.6.0.46's code before its tag hold no refusal of a write to a target Halo cannot place.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:824-825`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "- **An Edit rule for the files below a folder does not hold when the
@@ -1383,11 +1410,12 @@ added limit has its entry here, with the place of the line it was added after.
     `bypassPermissions` (allowed). `echo x > .env` in Bash and `Set-Content .env x` in PowerShell are decided as with
     no rule: allowed in `auto`, and `echo x > .env` in `default` by an allow rule `Bash(echo:*)`. An Edit deny rule
     does refuse them, and a Read ask rule does ask about a shell reader (`cat .env`). As in 3.6.0.45. A workflow run's
-    command consent does hold the rule where Halo can read the place in the command's own text, and since 3.6.0.46 for
-    a Bash write to a target it cannot place: it lets no such command run
+    command consent does hold the rule: it lets no command run in which Halo sees a write to the rule's place (in a
+    redirect, or as the operand of a writer such as `cp`, `tee` or `Set-Content`) and, since 3.6.0.46, no Bash command
+    that writes to a target Halo cannot place
     ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)). A PowerShell write to a
-    place held in a variable, and a write made by a program the command starts (`python -c "..."`), run under
-    consent."
+    target Halo cannot place (`Add-Content $f checked`), and a write made by a program the command starts (`python -c
+    "..."`), run under consent."
   - The evidence: Run through `PermissionEngine.decide` at 3.6.0.46's joined code and at tag `v3.6.0.45` in scratch
     folders, no shell started with `Edit(.env)` as an ask rule: the Edit and Write tools on `.env` are asked in
     default, acceptEdits, plan and auto, refused in dontAsk and allowed in bypassPermissions; `echo x > .env` and
@@ -1397,8 +1425,14 @@ added limit has its entry here, with the place of the line it was added after.
     at the tag (`halo_harness/permissions.py`: the Bash and PowerShell branches hold a write against deny rules only).
     With `Edit(protected/**)` as an ask rule and a live grant, `halo_harness/crew/run_consent.py` `lift` leaves `echo
     checked >> protected/ledger.txt` and `Add-Content protected/ledger.txt checked` asked, at both. On Windows only;
-    not run on Linux or macOS.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    not run on Linux or macOS. The words on what consent holds were written again on 2026-12-30, after a reading of
+    the pages made before this release's tag: asked of 3.6.0.46's code, with `Edit(protected/**)` as an ask rule what
+    consent reads (`_bash_write_deny_hit` with `action="ask"`) is a hit for `echo checked >> protected/ledger.txt`,
+    `cp a.txt protected/ledger.txt` and `tee protected/ledger.txt`, and none for `python -c
+    "open('protected/ledger.txt','a').write('checked')"`; with `Edit(.env)` as an ask rule
+    (`halo_harness/permissions_ps.py`, `write_hit`) it is a hit for `Set-Content .env x` and `Set-Content $PWD/.env
+    x`, and none for `Set-Content $f x`.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/KNOWN-LIMITS.md:824-825`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "- **Under PowerShell allow rules, a line of two or more commands
@@ -1818,7 +1852,10 @@ added limit has its entry here, with the place of the line it was added after.
     (`halo_harness/permissions.py` `_bash_write_deny_hit` with `action="ask"`). The Bash lines are pinned by
     `tests/test_security_round7_paths.py`; no test pins the two PowerShell lines after a keyword's block or with
     assigned output. No model and no workflow was run for this entry. On Windows; the tests named ran on Linux too.
-  - Corrected 2026-12-29, in 3.6.0.46.
+    The sentence on how it is tested was added on 2026-12-30, after a reading of the pages made before this release's
+    tag: the records of the real runs of 3.6.0.46's code before its tag (2026-12-29) hold no refusal of a write to a
+    target Halo cannot place; the one run in each set with an ask rule for changes made no such command.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/STUDIO-workflows.md:323-325`**
   - Was: "A path rule holds for a command only where Halo can read the path in it (a redirect, `cp`, `mv`, `tee` and
     the like), not inside a program the command starts (`python -c "..."`)."
@@ -1827,8 +1864,9 @@ added limit has its entry here, with the place of the line it was added after.
   - The evidence: 3.6.0.46 holds a Bash write to a target Halo cannot place against an Edit path rule
     (`halo_harness/permissions.py`, `_bash_write_deny_hit`; `tests/test_security_round7_paths.py`): asked of that code
     on Windows, `echo x > $LOG` under a deny rule `Edit(.env)` is refused in `default`, `auto` and
-    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does; what a program the
-    command starts does is still not seen. Found by a reading of the pages made before this release's tag.
+    `bypassPermissions`. So "only where Halo can read the path in it" said less than the code does. A path inside
+    `python -c "..."` is still not seen: `python -c "open('protected/ledger.txt','a').write('checked')"` is allowed in
+    `auto` under a deny rule `Edit(protected/**)`. Found by a reading of the pages made before this release's tag.
   - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/STUDIO.md:25`**
   - Was: "One Studio per machine (3.0.2.0): while it serves, `~/.halo/studio.json` holds its pid, port and token
@@ -1895,7 +1933,7 @@ added limit has its entry here, with the place of the line it was added after.
     `requirements.lock` has no setuptools line, so the constraints that the installers (`scripts/install-halo.sh`,
     `scripts/install-halo.ps1`) and `halo update` pass do not name it (as the limits page now says, under Security).
     Not run.
-  - Corrected 2026-12-29, in 3.6.0.46.
+  - Corrected 2026-12-30, in 3.6.0.46.
 - **`docs/harness/SECURITY-REVIEW-2.0.10.md:176-177`**
   - Was: "Open (by the standing contract, below). 3.4.1.2: the step-by-step detail of an open item is kept out of this
     public page; an explicit allow rule matches what it names, so allow only commands you would run with any

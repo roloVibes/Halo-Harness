@@ -190,8 +190,9 @@ you trust "a success", run the tests yourself.
   that lists the refused changes and is not a success, though the work may be done. For a workflow that edits files,
   run it in a home whose mode lets changes run.
 - **A consented command can do what a command can do.** It can change files (an agent that may not edit can still
-  write a file with a command), and it can reach outside the folder it runs in. A path rule sees only a command's own
-  text: not what happens inside `python -c "..."`. Allow commands only for a run you would let run
+  write a file with a command), and it can reach outside the folder it runs in. A path rule holds for a command only
+  through what Halo sees in the command's own text (a redirect, the operands of a reader or a writer such as `cat`,
+  `cp`, `tee`): not for a path inside `python -c "..."`. Allow commands only for a run you would let run
   them. Rules, modes and consent are not a sandbox: [what they decide, and what they do not](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 - **The mark on a command that ran under consent is kept in its agent's session log only** (3.6.0.45). The result line
   of such a command there carries `allowed_by: consent`. The receipt keeps its count per step, and nothing else in Halo
@@ -251,7 +252,7 @@ you trust "a success", run the tests yourself.
   And all five again on 3.6.0.43's tag (on Windows, on one cloud model), each refused call listed. In two of those runs
   a command that ran then did what the refused calls were for: under the deny rule on `python` the same tests ran by
   the program's full path (the limit above), and under the ask rule a `python -c` command wrote the line that the two
-  refused shell writes aimed at (a path rule sees only a command's own text). All five
+  refused shell writes aimed at (no path rule sees a path inside `python -c "..."`). All five
   were seen again on 3.6.0.44's tag (`rc3644` C, D, E, K and N, from a terminal: on Windows, on one cloud model), each
   refused call listed as blocking; there, in D the tests ran as `pytest` after the refused `python` commands, and in E
   the coder made its refused change with a `python` command that its consent let run, as the coder of `rc3644/SE` did
@@ -966,8 +967,9 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
 - **A project's or a plugin's command or skill that you type yourself runs its read-only pre-run commands with no
   card.** In a folder you have not trusted, a typed `/name` gets nothing from its `allowed-tools`, but a
   `` !`cmd` `` line that your rules and mode allow without asking still runs before the text is sent, for example
-  `` !`cat notes.txt` `` in every mode (and one that writes in the folder in acceptEdits, auto and
-  bypassPermissions), and what it prints goes to the model. The model's `Skill` call for the same skill is asked
+  `` !`cat notes.txt` `` in every mode (any other line in auto and bypassPermissions; in acceptEdits also a `mkdir`,
+  `touch`, `rm`, `rmdir`, `mv` or `cp` whose paths are written out and lie in the folder, outside `.git`), and what
+  it prints goes to the model. The model's `Skill` call for the same skill is asked
   first in default, acceptEdits and plan mode. Read a cloned project's `.claude/commands/` or `.claude/skills/` file
   before you type its name.
 - **The model's `Skill` call to a pack's skill grants its other `allowed-tools:` entries without the pack's
@@ -1037,10 +1039,10 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   path. Write the path out (`echo x > logs/today.log`) to have it read. A `$` inside single quotes is read the same
   way, though bash takes it as text: `echo x > '$HOME'/notes.txt` is refused too. Under an Edit path ask rule, a
   workflow run's command consent lets no such Bash command run
-  ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)): that is tested on stand-ins
-  only, in the engine's own check of a command's writes, and no real run has made such a command. In PowerShell a
-  write to a place held in a variable (`Set-Content $f x`) is decided as with no rule, as in 3.6.0.45, and under an
-  Edit path ask rule consent lets it run.
+  ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)): that refusal is tested on
+  stand-ins only, in the engine's own check of a command's writes, and no real run has shown it. For a PowerShell
+  write to a target Halo cannot place (`Set-Content $f x`; it places `$HOME`, `$env:USERPROFILE`, `$env:HOME` and
+  `$PWD`) an Edit path rule does nothing, as in 3.6.0.45: under an ask rule consent lets it run.
 - **An Edit rule for the files below a folder does not hold when the folder itself is removed or moved.** Under
   `Edit(build/**)` as a deny rule, `rm build/key.txt` is refused, and `rm -rf build` and `mv build old` are decided as
   with no rule: asked in `default`, allowed in `acceptEdits` and `auto`. The same for `Remove-Item -Recurse build` and
@@ -1050,11 +1052,12 @@ does close is in [SECURITY.md](../SECURITY.md), "3.6.0.46: the security pass".
   are asked about in every mode but `dontAsk` (refused) and `bypassPermissions` (allowed). `echo x > .env` in Bash and
   `Set-Content .env x` in PowerShell are decided as with no rule: allowed in `auto`, and `echo x > .env` in `default`
   by an allow rule `Bash(echo:*)`. An Edit deny rule does refuse them, and a Read ask rule does ask about a shell
-  reader (`cat .env`). As in 3.6.0.45. A workflow run's command consent does hold the rule where Halo can read the
-  place in the command's own text, and since 3.6.0.46 for a Bash write to a target it cannot place: it lets no such
-  command run ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)). A PowerShell
-  write to a place held in a variable, and a write made by a program the command starts (`python -c "..."`), run
-  under consent.
+  reader (`cat .env`). As in 3.6.0.45. A workflow run's command consent does hold the rule: it lets no command run
+  in which Halo sees a write to the rule's place (in a redirect, or as the operand of a writer such as `cp`, `tee` or
+  `Set-Content`) and, since 3.6.0.46, no Bash command that writes to a target Halo cannot place
+  ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)). A PowerShell write to a
+  target Halo cannot place (`Add-Content $f checked`), and a write made by a program the command starts
+  (`python -c "..."`), run under consent.
 - **Under PowerShell allow rules, a line of two or more commands needs a rule for each of them, and some statements no
   cmdlet rule covers (since 3.6.0.46).** Under `PowerShell(Get-ChildItem:*)` alone,
   `Get-ChildItem -Recurse | Select-String "TODO"` and `Get-ChildItem (Join-Path $PWD 'src')` are asked in `default`

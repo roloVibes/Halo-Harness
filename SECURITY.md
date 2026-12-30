@@ -321,9 +321,9 @@ modules that hold it, where it names any.
   and without the variables named in Halo's key file.
 - `halo mcp list` and `halo mcp get` show as `<redacted>`, in a stdio server's args, the value after a flag whose
   name ends in a secret word (camelCase and `/flag` spellings included), the value of an `-e`/`--env NAME=value`
-  pair, each value in a url's query or fragment, the value of a secret-named environment variable and the key shapes
-  Halo knows (`tests/test_security_round7_settings.py`). Any other arg prints as written, a value after `-t` for one
-  ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security)).
+  pair, each value in a url's query or fragment, the value (8 characters or more) of a secret-named variable of the
+  environment Halo runs with and the key shapes Halo knows (`tests/test_security_round7_settings.py`). Any other
+  arg prints as written, a value after `-t` for one ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security)).
 - A settings file's `enabledMcpjsonServers` and `enableAllProjectMcpServers` approve a project's `.mcp.json` server
   only in a folder you have trusted or in a git worktree of a trusted repository; `halo mcp list`, `get`, `test` and
   `fix`, `halo doctor --mcp deep` and `D` and `A` in `/mcp` read the folder's trust and start no server that waits for

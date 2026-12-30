@@ -176,8 +176,8 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   `${VAR}` without the provider keys Halo knows and without any variable named in Halo's key file.
 - `halo mcp list` and `halo mcp get` printed a stdio server's args as written, tokens included. Now the value after a
   flag whose name ends in a secret word (camelCase such as `--accessToken`, and `/token`, included), the value of an
-  `-e`/`--env NAME=value` pair, each value in a url's query or fragment, the value of a secret-named environment
-  variable and the key shapes Halo knows show as `<redacted>`.
+  `-e`/`--env NAME=value` pair, each value in a url's query or fragment, the value (8 characters or more) of a
+  secret-named variable of the environment Halo runs with and the key shapes Halo knows show as `<redacted>`.
 - A settings file's `enabledMcpjsonServers` or `enableAllProjectMcpServers` approved a project's `.mcp.json` server by
   name in any folder, so a cloned repo's entry that carried a name you had listed was approved with no question. Now
   the two keys approve only in a folder you have trusted or in a git worktree of a trusted repository; the folder's
@@ -339,8 +339,9 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 
 - A project's or a plugin's prompt command with `allowed-tools`, in a folder you have not trusted: in 3.6.0.45 its
   Bash rules were granted and its pre-run commands ran; now each pre-run command is decided like any Bash call: one
-  your rules and mode allow without asking still runs (a read-only one in every mode, one that writes in the folder
-  in acceptEdits, auto and bypassPermissions), any other stops the command with
+  your rules and mode allow without asking still runs (a read-only one in every mode; any other in auto and
+  bypassPermissions; in acceptEdits also a `mkdir`, `touch`, `rm`, `rmdir`, `mv` or `cp` whose paths are written
+  out and lie in the folder, outside `.git`), any other stops the command with
   `pre-execution command not permitted`, and a last line says its allowed-tools are not granted. Trust the folder if
   you mean to use it (docs/CONFIG.md, under Trust), or use your own copy in `~/.claude/commands`.
 - The model's `Skill` call to a skill from a folder you have not trusted whose pre-run commands are read-only (e.g.
@@ -397,10 +398,11 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   `${...}` text stays as written, the server does not get the token, and `halo mcp list` prints a note that it is
   unset. Export the token in your shell under a name that is neither a provider key nor in that file.
 - `halo mcp list` and `halo mcp get`: in a stdio server's args, the value after a flag whose name ends in a secret
-  word, an `-e`/`--env` pair's value, the value of a secret-named environment variable and the key shapes Halo knows
-  now show as `<redacted>` (a value after `-t` or after another flag still prints: Known limits, below), and so does
-  every value in the query or fragment of a url in an arg, an ordinary one too (`?transport=<redacted>`); the
-  parameter names stay, and every other arg prints as before.
+  word, an `-e`/`--env` pair's value, the value (8 characters or more) of a secret-named variable of the environment
+  Halo runs with and the key shapes Halo knows now show as `<redacted>` (a value after `-t`, or after another flag
+  whose name does not end in a secret word, still prints: Known limits, below), and so does every value in the
+  query or fragment of a url in an arg, an ordinary one too (`?transport=<redacted>`); the parameter names stay,
+  and every other arg prints as before.
 - A project's `.mcp.json` server whose name is in your settings' `enabledMcpjsonServers`, or any with
   `enableAllProjectMcpServers` set there, in a folder you have not trusted: in 3.6.0.45 the settings approved it; now
   it waits for approval. Approve it in Halo (`/mcp`), or trust the folder. An entry there outranks a server of the
@@ -484,8 +486,8 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 - A group inside a substitution (`echo $( { touch x; } )`), and a here-document inside `$( )` with a body line that
   starts with its end word and goes on with a `)`, are asked under allow rules that name their commands.
 - Under an Edit path deny rule a Bash write to a target Halo cannot place (`echo x > $LOG`) is refused in every mode;
-  a `$` inside single quotes is read the same way. A PowerShell write to a place held in a variable is decided as with
-  no rule, as before.
+  a `$` inside single quotes is read the same way. For a PowerShell write to a target Halo cannot place
+  (`Set-Content $f x`) an Edit path rule does nothing, as before.
 - An Edit rule for the files below a folder does not hold when the folder itself is removed or moved (`rm -rf build`
   under `Edit(build/**)`).
 - An Edit ask rule does not ask about a shell write (`echo x > .env`); an Edit deny rule refuses it.
@@ -497,7 +499,8 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   against deny, ask, Read and Edit rules in rougher pieces: a cmdlet's name at the start of a line of it can be
   refused where PowerShell would not run it.
 - Halo knows PowerShell's keywords from a fixed list: a statement after the block of a keyword that a module adds (a
-  DSC resource inside a `configuration`) is not read as a statement of its own. That shape was not tried.
+  DSC resource inside a `configuration`) is not read as a statement of its own. That shape was not tried. On the
+  limits page this one stands under Workflows and their runs, in the limit on a rule that names a program.
 - A permission decision on a very large PowerShell line takes longer than in 3.6.0.45.
 - The ask card cannot save an exact rule that holds a `, ` or a line break; a PowerShell line that needs one is asked
   again each time.
@@ -538,9 +541,9 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
 
 #### Packs, plugins, settings and MCP servers
 
-- `halo mcp list` and `halo mcp get` still print a value after `-t` or after another flag whose name has no secret
-  word in it, unless it has a key shape Halo knows or is the value of a secret-named variable of the environment Halo
-  runs with (a settings file's `env` block does not count).
+- `halo mcp list` and `halo mcp get` still print a value after `-t` or after another flag whose name does not end in
+  a secret word (`--token-file` for one), unless it has a key shape Halo knows or is the value (8 characters or
+  more) of a secret-named variable of the environment Halo runs with (a settings file's `env` block does not count).
 - A plugin's or a pack's MCP server that Halo starts as a program (stdio) still expands `${VAR}` from the whole
   environment Halo runs with, provider keys included.
 - `halo pack enable <id> --grant-all` asks only about the grants that run a pack's code with your power; a pack's
