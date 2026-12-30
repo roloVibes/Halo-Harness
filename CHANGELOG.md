@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.46] - unreleased
+## [3.6.0.46] - 2026-12-30
 
 This version fixes the 7 high and 8 medium faults that a security review of 3.6.0.45 found, and eleven of its 21 low
 ones. What that review, and a second one that tried to get past the fixes, found and this version does not close is on
