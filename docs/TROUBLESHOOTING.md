@@ -244,9 +244,11 @@ concrete fix. Per server, in order, each step bounded by a timeout and
 printed with its own evidence. Each step's printed line is masked by
 shape: what follows `Authorization:` (a scheme word such as `Bearer` and
 the credential after it), what follows `Bearer`, and the value after a
-name that holds `api_key` (also `apikey`, `api-key`), `token`, `secret`,
-`password` or `passwd` as a word of its own (`access_token`,
-`client_secret`), followed by `=` or `:`, with or without quotes. A
+name in which `api_key` (also `apikey`, `api-key`), `token`, `secret`,
+`password` or `passwd` stands as a word of its own, with at most two
+more words after it (`access_token`, `client_secret`, `secret_key`),
+followed by `=` or `:`, with or without quotes. A value in quotes is
+masked up to its closing quote, any other up to the next white space. A
 secret in another shape (a bare key, for one) is printed as it stands.
 When a server does not connect, the step's line holds up to five of the
 last lines of that server's own log, masked the same way and no further:

@@ -278,17 +278,18 @@ and where that hiding stops.
 - **`docs/TROUBLESHOOTING.md:244-245`**
   - Was: "printed with its own evidence (never a raw secret value -- env/header values are always masked):"
   - Now: "printed with its own evidence. Each step's printed line is masked by shape: what follows `Authorization:` (a
-    scheme word such as `Bearer` and the credential after it), what follows `Bearer`, and the value after a name that
-    holds `api_key` (also `apikey`, `api-key`), `token`, `secret`, `password` or `passwd` as a word of its own
-    (`access_token`, `client_secret`), followed by `=` or `:`, with or without quotes. A secret in another shape (a
-    bare key, for one) is printed as it stands. When a server does not connect, the step's line holds up to five of
-    the last lines of that server's own log, masked the same way and no further:"
+    scheme word such as `Bearer` and the credential after it), what follows `Bearer`, and the value after a name in
+    which `api_key` (also `apikey`, `api-key`), `token`, `secret`, `password` or `passwd` stands as a word of its own,
+    with at most two more words after it (`access_token`, `client_secret`, `secret_key`), followed by `=` or `:`, with
+    or without quotes. A value in quotes is masked up to its closing quote, any other up to the next white space. A
+    secret in another shape (a bare key, for one) is printed as it stands. When a server does not connect, the step's
+    line holds up to five of the last lines of that server's own log, masked the same way and no further:"
   - The evidence: `halo_harness/mcp/doctor_probe.py` at tag `v3.6.0.46`: a step's line is printed through
     `mask_secrets`, which replaces what one pattern matches and nothing else. Run on that code, `Authorization: Bearer
     <value>` came back as `Authorization: *** <value>`, and `access_token=<value>`, `client_secret: <value>` and
-    `{"token": "<value>"}` came back as they stood (`tests/test_mcp_doctor_deep.py` `test_mask_secrets_shapes`: 16 of
-    its checks fail with 3.6.0.46's pattern). 3.6.0.47 closes those shapes, and the sentence gives the pattern as it
-    is now; a bare key still passes. The config entry that goes to the model is masked apart from this
+    `{"token": "<value>"}` came back as they stood (`tests/test_mcp_doctor_deep.py` `test_mask_secrets_shapes`: 18 of
+    its 43 checks fail with 3.6.0.46's pattern). 3.6.0.47 closes those shapes, and the sentence gives the pattern as
+    it is now; a bare key still passes. The config entry that goes to the model is masked apart from this
     (`halo_harness/mcp/doctor_deep.py` `config_entry_for_prompt`), and the page's later sentence on it is unchanged.
   - Corrected 2026-12-30, in 3.6.0.47.
 - **`docs/TROUBLESHOOTING.md:257-259`**

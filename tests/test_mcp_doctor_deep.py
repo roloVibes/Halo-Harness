@@ -530,7 +530,9 @@ def test_cli_mcp_deep_unknown_name_reports_cleanly(ctx: Ctx):
 def test_mask_secrets_shapes(ctx: Ctx):
     """3.6.0.47: the shapes `mask_secrets` hides (a step's printed line, and through `scrub_error_text` an MCP error
     text), among them three it let through up to 3.6.0.46: the credential after `Authorization: Bearer`, a name that
-    holds the word beside others, and a quoted name and value."""
+    holds the word beside others, and a quoted name and value. A value in quotes goes up to its closing quote, any
+    other up to the next white space, and a long text a server could write is masked in linear time."""
+    import time
     from halo_harness.mcp.doctor_probe import mask_secrets
     from halo_harness.mcp.errtext import scrub_error_text
     value = "s3cr3t-Value_0123456789"
@@ -548,6 +550,19 @@ def test_mask_secrets_shapes(ctx: Ctx):
         ctx.check(f"a line without the shape stays as it is: {text!r}, got {mask_secrets(text)!r}", mask_secrets(text) == text)
     out = mask_secrets(f'{{"token": "{value}", "port": 8080}}')
     ctx.check(f"a quoted value's closing quote and what follows it stay, got {out!r}", out == '{"token": "***", "port": 8080}')
+    out = mask_secrets("'password': 'my pass word' and more")
+    ctx.check(f"a value in quotes is hidden up to its closing quote, spaces included, got {out!r}",
+              out == "'password': '***' and more")
+    out = mask_secrets('password=p"ass' + value + " and more")
+    ctx.check(f"a value outside quotes is hidden up to the next white space, a quote inside it included, got "
+              f"{out.replace(value, '<THE VALUE>')!r}", out == "password=*** and more")
+    for what, text in (("names joined by _", "a_" * 60000), ("the word joined by _", "token_" * 30000),
+                       ("the word and blanks", ("token" + " " * 300) * 500), ("a quoted value begun", 'token="xx' * 20000),
+                       ("one long authorization value", "authorization: " + "a" * 150000)):
+        t0 = time.monotonic()
+        mask_secrets(text)
+        took = time.monotonic() - t0
+        ctx.check(f"a text of {len(text)} characters ({what}) is masked in linear time, took {took:.2f} s", took < 20.0)
 
 
 if __name__ == "__main__":

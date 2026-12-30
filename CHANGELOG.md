@@ -45,17 +45,18 @@ version writes no new file or record kind.
   the limits page, under Security.
 - **The mask on an MCP server's error text hides the credential after `Authorization: Bearer`, and two more shapes.**
   One pattern masks credential-shaped text in an MCP connect or transport error (what `/mcp`, `halo mcp list` and
-  `halo mcp get` show of a server that is down, what goes into that server's own log and into a bug report) and in
-  the printed lines of `halo doctor --mcp deep`, which also go to the model that proposes a fix. Up to 3.6.0.46 it
-  took one word after `Authorization:`, so of `Authorization: Bearer <credential>` it replaced `Bearer` and left the
+  `halo mcp get` show of a server that is down, what goes into that server's own log and into a bug report) and in the
+  printed lines of `halo doctor --mcp deep`, which also go to the model that proposes a fix. Up to 3.6.0.46 it took
+  one word after `Authorization:`, so of `Authorization: Bearer <credential>` it replaced `Bearer` and left the
   credential. It did not read a name that holds `token`, `secret` or `api_key` beside other words (`access_token=...`,
   `client_secret: ...`, `OPENAI_API_KEY=...`), nor a quoted name and value (`"token": "..."`). This was found by
   reading the code for a sentence of the troubleshooting page; no real error text with a credential in it is on
-  record. Now the scheme word goes with its credential, the name may carry other words joined by `_` or `-`, and
-  quotes may stand around the name and the value (`halo_harness/mcp/doctor_probe.py`). Text such as `tokens: 512`
-  or `max_tokens=4096` is left as it is. `tests/test_mcp_doctor_deep.py` holds the shapes (16 of the new test's
-  checks fail with 3.6.0.46's pattern). A learned fix's failure signature is made from the unmasked text and does
-  not change.
+  record. Now the scheme word goes with its credential, a `_` or `-` may stand before the word and up to two more
+  words after it, quotes may stand around the name and the value, and a value in quotes is masked up to its closing
+  quote (`halo_harness/mcp/doctor_probe.py`). Text such as `tokens: 512` or `max_tokens=4096` is left as it is.
+  `tests/test_mcp_doctor_deep.py` holds the shapes (18 of the new test's 43 checks fail with 3.6.0.46's pattern), and
+  that a long text, which a server can write, is masked in time that grows with its length and no faster. A learned
+  fix's failure signature is made from the unmasked text and does not change.
 
 ### Docs
 

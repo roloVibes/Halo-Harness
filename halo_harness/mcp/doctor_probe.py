@@ -35,13 +35,17 @@ from urllib.parse import urlparse
 
 # 3.6.0.47: up to 3.6.0.46 `Authorization: Bearer <credential>` lost its scheme word and KEPT the credential (the
 # first branch took one word), and a name that holds one of the words beside others (`access_token`, `client_secret`)
-# or stands in quotes (`"token": "..."`) was not read as this shape. Now the scheme word goes with its credential,
-# the name may carry other words joined by `_` or `-`, and quotes may stand around the name and the value.
+# or stands in quotes (`"token": "..."`) was not read as this shape. Now the scheme word goes with its credential, a
+# `_` or `-` may stand before the word and up to two more words after it, and quotes may stand around the name and
+# the value. A value in quotes is taken up to its closing quote (spaces included); any other value is taken up to the
+# next white space, as before. Every repeat is bounded or runs over its own characters once: the time stays linear in
+# the text's length (an error text is a server's to write, and can be long).
+_VALUE = r"""(?:(?<=")[^"\n]*|(?<=')[^'\n]*|%s\S+)"""
 _SECRET_VALUE_RE = re.compile(
-    r"""(?i)(authorization["']?\s*[:=]\s*["']?)((?:[A-Za-z][A-Za-z0-9_-]*[ \t]+)?[^\s"']+)"""
-    r"""|((?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|token|secret|password|passwd)(?:[_-][A-Za-z0-9]+)*"""
-    r"""["']?\s*[=:]\s*["']?)([^\s"']+)"""
-    r"""|(\bbearer\s+)([^\s"']+)"""
+    r"""(?i)(authorization["']?\s*[:=]\s*["']?)(""" + _VALUE % r"(?:[A-Za-z][A-Za-z0-9_-]*[ \t]+)?" + r""")"""
+    r"""|((?<![A-Za-z0-9])(?:api[_-]?key|token|secret|password|passwd)(?:[_-][A-Za-z0-9]+){0,2}"""
+    r"""["']?\s*[=:]\s*["']?)(""" + _VALUE % "" + r""")"""
+    r"""|(\bbearer\s+)(\S+)"""
 )
 
 
