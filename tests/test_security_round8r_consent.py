@@ -187,6 +187,31 @@ def test_consent_does_not_lift_a_rule_of_the_persons_own(ctx: Ctx):
 
 
 @test
+def test_a_write_halo_cannot_place_meets_an_edit_ask_rule_in_every_mode(ctx: Ctx):
+    """3.6.0.48: under an ask rule for changes to a path (`Edit(.env)`), a Bash write whose target Halo cannot place
+    (`echo x > $LOG`, a `$( )`, a backquote, a relative target after a `cd` Halo cannot follow) may be a write to that
+    path, so it is asked about in default, acceptEdits, plan and auto and refused in dontAsk; bypassPermissions allows
+    it. Up to 3.6.0.47 the ask rule counted for such a target only against a workflow run's command consent:
+    `echo x > $LOG` got the mode's answer (allowed in auto, refused in plan). Consent does not lift the ask: the rule
+    is the person's. With no rule nothing changed."""
+    lab = _lab()
+    want = {"default": "ask", "acceptEdits": "ask", "plan": "ask", "dontAsk": "deny", "auto": "ask",
+            "bypassPermissions": "allow"}
+    with _home(lab["home"]):
+        for cmd in ("echo x > $LOG", "echo x > $(echo a)", "echo x > `echo a`", "cd $X && echo x > n.txt"):
+            for mode, action in want.items():
+                eng = _eng(mode, lab)
+                eng.ask_rules.append(_rule("Edit(.env)", lab["work"], "ask"))
+                d = eng.decide("Bash", {"command": cmd})
+                ctx.check(f"{mode}: {cmd!r} under an ask rule Edit(.env) is {action}, got {d.action}", d.action == action)
+                if d.action == "ask":
+                    got = lift(_session(eng), "Bash", {"command": cmd}, None, d)
+                    ctx.check(f"{mode}: consent does not lift it, got {got.action}", got.action == "ask")
+            d = _eng("auto", lab).decide("Bash", {"command": cmd})
+            ctx.check(f"auto, no rule: {cmd!r} is allowed as before, got {d.action}", d.action == "allow")
+
+
+@test
 def test_a_grant_that_has_ended_lifts_nothing(ctx: Ctx):
     lab = _lab()
     with _home(lab["home"]):

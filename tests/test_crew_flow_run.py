@@ -1244,7 +1244,9 @@ def test_a_session_whose_mode_refuses_commands_says_consent_takes_no_effect(ctx:
     mode's ban and dontAsk's deny are no asks), so the line before step 1 says so instead of "coder may run commands
     without asking"; each refused command says the session's mode refused it, not "a rule refuses it" (no rule of the
     person's matched). Red on 011a2f82: "Consent for this run: coder may run commands without asking." and "a rule
-    refuses it". Wrong build caught: a line that states consent as if it took effect."""
+    refuses it". Wrong build caught: a line that states consent as if it took effect. 3.6.0.48: plan asks about one
+    kind of command since this version (a Bash command that only reads outside the working folders) and consent
+    answers that ask, so at plan the line says that and no longer "none takes effect" (the test below)."""
     from tests.helpers.crew_rig import CrewRig
     for mode in ("plan", "dontAsk"):
         with CrewRig() as rig:
@@ -1254,14 +1256,61 @@ def test_a_session_whose_mode_refuses_commands_says_consent_takes_no_effect(ctx:
                                            "--allow-commands", "coder")
             first = out.splitlines()[0] if out else ""
             ctx.check(f"{mode}: the line, got {first!r}",
-                      first == f"Consent for this run: none takes effect: your session's mode ({mode}) never asks "
-                      "about a command that consent could answer, and consent answers only a mode's ask (a Bash "
-                      "command that only reads, in the working folders, needs no consent in any mode).")
+                      first == (PLAN_CONSENT_LINE if mode == "plan" else
+                                "Consent for this run: none takes effect: your session's mode (dontAsk) never asks "
+                                "about a command that consent could answer, and consent answers only a mode's ask (a "
+                                "Bash command that only reads, in the working folders, needs no consent in any mode)."))
             ctx.check(f"{mode}: nothing made, both refused by the mode, exit 3; got {rc} {sorted(p.name for p in rig.proj.iterdir())}\n{out[:1200]}",
                       rc == 3 and not (rig.proj / "coder.txt").exists() and not (rig.proj / "tester.txt").exists()
                       and "  refused (blocking): round 1, coder, Bash: your session's mode refuses it" in out
                       and "  refused (blocking): round 1, tester, Bash: your session's mode refuses it" in out
                       and "a rule refuses it" not in out)
+
+
+PLAN_CONSENT_LINE = (
+    "Consent for this run: in your session's mode (plan) coder may run one kind of command without "
+    "asking, a Bash command that only reads outside the working folders: plan never asks about another "
+    "command that consent could answer, and consent answers only a mode's ask (a Bash command that only "
+    "reads, in the working folders, needs no consent in any mode).")
+LOOK_OUT = ("Bash", {"command": "ls ..", "description": "look outside"})
+
+
+@test
+def test_in_a_plan_session_the_line_says_the_one_ask_consent_answers_there(ctx: Ctx):
+    """3.6.0.48: since this version plan asks about a Bash command that only reads outside the working folders, and a
+    run's command consent answers that ask as it answers every ask a mode makes for a command. In a session at
+    `plan`, `--allow-commands coder`: the coder's `ls ..` runs and is counted under consent, the tester's (no
+    consent) is refused because nobody could be asked, and the line before step 1 says what consent answers there.
+    At `dontAsk` nothing changed: the mode refuses both and the line says that none takes effect. Without consent a
+    run at `plan` prints no line about consent, and each such read is refused because nobody could be asked. Red
+    before the fix: at plan the line said "none takes effect" above a step that counted a command under consent."""
+    from tests.helpers.crew_rig import CrewRig
+    with CrewRig() as rig:
+        mode_home(rig, "plan")
+        rc, out, err, seen = run_plans(rig, TWO, {"coder": [LOOK_OUT], "tester": [LOOK_OUT]}, "--allow-commands", "coder")
+        first = out.splitlines()[0] if out else ""
+        ctx.check(f"plan: the line, got {first!r}", first == PLAN_CONSENT_LINE)
+        ctx.check(f"plan: the coder's read ran under consent, the tester's was refused unasked, exit 3; got {rc}\n{out[:1200]}",
+                  rc == 3 and "step 1 Build: ran to its end · coder · task: no check · commands that ran: 1 (1 under consent)" in out
+                  and "  refused (blocking): round 1, tester, Bash: nobody could be asked" in out
+                  and "none takes effect" not in out)
+    with CrewRig() as rig:
+        mode_home(rig, "plan")
+        rc, out, err, seen = run_plans(rig, TWO, {"coder": [LOOK_OUT], "tester": [LOOK_OUT]})
+        ctx.check(f"plan, no consent: no line about consent, both reads refused unasked, exit 3; got {rc}\n{out[:1200]}",
+                  rc == 3 and "Consent for this run" not in out and "under consent" not in out
+                  and "  refused (blocking): round 1, coder, Bash: nobody could be asked" in out
+                  and "  refused (blocking): round 1, tester, Bash: nobody could be asked" in out)
+    with CrewRig() as rig:
+        mode_home(rig, "dontAsk")
+        rc, out, err, seen = run_plans(rig, TWO, {"coder": [LOOK_OUT], "tester": [LOOK_OUT]}, "--allow-commands", "coder")
+        first = out.splitlines()[0] if out else ""
+        ctx.check(f"dontAsk: the line still says none takes effect, got {first!r}",
+                  first.startswith("Consent for this run: none takes effect: your session's mode (dontAsk) never asks"))
+        ctx.check(f"dontAsk: the mode refuses both reads, nothing under consent, exit 3; got {rc}\n{out[:1200]}",
+                  rc == 3 and "under consent" not in out
+                  and "  refused (blocking): round 1, coder, Bash: your session's mode refuses it" in out
+                  and "  refused (blocking): round 1, tester, Bash: your session's mode refuses it" in out)
 
 
 @test

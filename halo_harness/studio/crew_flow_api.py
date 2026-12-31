@@ -181,7 +181,9 @@ def asks_of(wf: dict, resolve, session_mode: str = "default") -> list:
     """R ruling 6: the ticks Run it's form offers, in step order: the agents of `wf` that have a command tool and whose
     commands this run would ask about, by the run's own rule (crew/run_consent.asking: the agent's careful mode under
     the session's, so an agent with careful "own" asks too in a home at default). None in a home whose mode refuses
-    commands without asking (plan, dontAsk): consent has no effect there."""
+    commands without asking (plan, dontAsk): at dontAsk consent has no effect, and at plan it answers one ask only
+    (3.6.0.48: a Bash command that only reads outside the working folders), which `halo workflows run
+    --allow-commands` gives and this form does not offer (docs/KNOWN-LIMITS.md)."""
     from halo_harness.crew.run_consent import asking, has_commands
     names = agents_of(wf)  # P8: the agent a check is asked of too
     agents = {n: resolve(n) or {} for n in names}

@@ -633,8 +633,12 @@ def test_item7_server_added_by_halo_harness_mcp_add_is_listed_by_real_claude(ctx
         ctx.check(f"byte-shape parity: an explicit empty env {{}} is written like the real binary does, got {entry}",
                   entry.get("env") == {})
         listing = _run_claude(["mcp", "list"], config_dir=config_dir, cwd=empty_cwd)
+        # 3.6.0.48: a newer Claude Code does not start a server from a folder it was not told to trust: it lists the
+        # entry with "Not checked (folder not trusted ...)" where an older one said "Connected". What this test
+        # holds is that the real binary reads the entry Halo wrote, and either answer shows that.
+        seen = listing.stdout or ""
         ctx.check(f"the real `claude mcp list` sees it too, got {listing.stdout!r}",
-                  "rc-test2" in (listing.stdout or "") and "Connected" in (listing.stdout or ""))
+                  "rc-test2" in seen and ("Connected" in seen or "Not checked" in seen))
 
 
 @test

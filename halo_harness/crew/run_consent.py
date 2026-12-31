@@ -170,13 +170,23 @@ def asking(wf: dict, agents: dict, session_mode: str, consented) -> "list[str]":
     return out
 
 
-REFUSING_MODES = ("plan", "dontAsk")  # a session's mode whose refusal of a command is no ask: consent lifts nothing
+# a session's mode whose refusal of a command is no ask: consent lifts nothing there, but (3.6.0.48) the one ask plan
+# makes for a command, the ask about a Bash line that only reads outside the working folders
+REFUSING_MODES = ("plan", "dontAsk")
 
 
 def line(consented, asks, session_mode: str = "") -> str:
     """The one plain line before the first step: who has consent for this run, whose asks will be refused; in a session
-    whose own mode refuses commands (plan, dontAsk), that consent takes no effect (R2-M4)."""
+    whose own mode refuses commands (plan, dontAsk), that consent takes no effect (R2-M4). 3.6.0.48: plan asks about
+    one kind of command now (a Bash command that only reads outside the working folders: `read_outside` in the mode
+    table) and `lift` answers that ask like any other, so at plan the line says that; "none takes effect" stood above
+    a step that counted a command under consent."""
     consented, asks = list(consented or ()), list(asks or ())
+    if consented and session_mode == "plan":
+        return (f"Consent for this run: in your session's mode (plan) {_and(consented)} may run one kind of command "
+                "without asking, a Bash command that only reads outside the working folders: plan never asks about "
+                "another command that consent could answer, and consent answers only a mode's ask (a Bash command "
+                "that only reads, in the working folders, needs no consent in any mode).")
     if consented and session_mode in REFUSING_MODES:
         return (f"Consent for this run: none takes effect: your session's mode ({session_mode}) never asks about a "
                 "command that consent could answer, and consent answers only a mode's ask (a Bash command that only "
