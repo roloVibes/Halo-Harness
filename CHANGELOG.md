@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.48] - unreleased
+## [3.6.0.48] - 2026-12-31
 
 This version closes the security items that were still open on record after 3.6.0.47, where a bounded change closes
 one; what it leaves open is on the limits page, under Security. Before any change, the open items of that part of the
