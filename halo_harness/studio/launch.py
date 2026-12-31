@@ -72,10 +72,30 @@ def url_from_info(info: dict, mode: Optional[str] = None, edit: Optional[str] = 
     return f"http://127.0.0.1:{info['port']}/{query}" + (f"#t={token}" if token else "")
 
 
+def _is_recorded_studio(info: dict) -> bool:
+    """3.6.0.48: the process studio.json names still runs and is the one recorded (`pid` + `pstart`): a port that
+    answers is not proof, since a Studio that ended without closing leaves the file and another program may hold the
+    port now. Nothing is opened, focused or sent with the token to a port this does not prove. A recorded start time
+    must be READ now and match: one that cannot be read (on Windows a service's or another account's process that
+    took the pid) is not proof."""
+    from halo_harness.children import pid_running, provably_same
+    pid = info.get("pid")
+    if not isinstance(pid, int) or not pid_running(pid):
+        return False
+    recorded = info.get("pstart")
+    if recorded:
+        return provably_same(pid, str(recorded), tries=3)
+    return pid_is_studio(pid, info)  # no `pstart`: its command line
+
+
 def existing_url(state_dir: Path, mode: Optional[str] = None, edit: Optional[str] = None) -> str:
-    """The running instance's URL (with `mode`, or the edit target, in the query), or ''."""
+    """The running instance's URL (with `mode`, or the edit target, in the query), or ''. 3.6.0.48: '' (and the
+    file cleared) when the recorded process is gone or is another one, whatever answers on the port."""
     info = read_info(state_dir)
     if not info or not port_answers(info["port"]):
+        return ""
+    if not _is_recorded_studio(info):
+        _clear_info(state_dir)
         return ""
     return url_from_info(info, mode, edit)
 
@@ -98,7 +118,7 @@ def own_url(state_dir: Path, mode: Optional[str] = None, edit: Optional[str] = N
     """The running Studio's URL only when this process started it ('' otherwise): a launch never attaches to a
     server it did not start (3.6.0.0 R10, closing.py)."""
     info = read_info(state_dir)
-    if not owned_by_me(info) or not port_answers(info["port"]):
+    if not owned_by_me(info) or not port_answers(info["port"]) or not _is_recorded_studio(info):
         return ""
     return url_from_info(info, mode, edit)
 
@@ -276,7 +296,7 @@ def api_call(state_dir: Path, method: str, path: str, body: Optional[dict] = Non
     reads `GET /api/live` and sends commands through it): `(status, body)`, or None when none answers."""
     import http.client
     info = read_info(state_dir)
-    if not info:
+    if not info or not _is_recorded_studio(info):  # 3.6.0.48: the token goes only to the Studio studio.json proves
         return None
     conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=timeout)
     try:
@@ -357,7 +377,8 @@ def stop(state_dir: Path) -> "tuple[bool, str]":
     if not info or not info.get("pid"):
         return False, "no Studio is running (no studio.json)"
     pid = int(info["pid"])
-    if port_answers(info["port"]) and _ask_shutdown(info):
+    # 3.6.0.48: the token and the owner proof are posted only to a Studio this pid is proven to be (pid_is_studio)
+    if port_answers(info["port"]) and _is_recorded_studio(dict(info, pid=pid)) and _ask_shutdown(info):
         _clear_info(state_dir)
         from halo_harness.children import unregister
         unregister(pid, state_dir=state_dir)

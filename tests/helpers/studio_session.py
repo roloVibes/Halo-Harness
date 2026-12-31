@@ -20,6 +20,7 @@ The last stdout line is a JSON object of what it saw (exit 2: no Chrome).
 No model is called."""
 from __future__ import annotations
 
+import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path
@@ -238,6 +239,7 @@ def focus(c, rig) -> dict:
     import json
     import time
     from halo_harness.privateio import write_private_atomic
+    from halo_harness.children import start_time  # 3.6.0.48: studio.json names the serving process (this one)
     from halo_harness.studio import launch
     from halo_harness.studio.edit_open import describe, open_edit
     from halo_harness.studio.events import bridge_for
@@ -246,7 +248,7 @@ def focus(c, rig) -> dict:
     out: dict = {}
     opened: list = []
     launch._open = lambda u: opened.append(u) or True  # a focused page needs no new tab; record any
-    write_private_atomic(studio_info_path(rig.state), json.dumps({"pid": 0, "port": rig.server.server_address[1], "token": rig.server.token,
+    write_private_atomic(studio_info_path(rig.state), json.dumps({"pid": os.getpid(), "pstart": start_time(os.getpid()), "port": rig.server.server_address[1], "token": rig.server.token,
                                                                  "owner_salt": rig.server.owner_salt}))
     boot_go(c, url(rig, "mode=agents&focus=1"))
     c.wait(f"{TAB}.startsWith('Agents')", 30)

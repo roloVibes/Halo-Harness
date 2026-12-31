@@ -133,7 +133,7 @@ def _start(d: dict, prefix: list, src: str, v, fields: dict, *, keep, lan, state
     keyed = start.get("key") or {}
     # 3.3.14.0 R2 (REVIEW #22, LOCAL-2): the child gets a tool child's environment plus its own key, nothing more
     env = child_env(drop={A.key_env(engine), str(keyed.get("env") or "").format(**fields)})
-    if keyed.get("env") and (lan or not keyed.get("lan_only")):
+    if keyed.get("env"):  # 3.6.0.48 D2 (L902): on loopback too (the entry's api_key_env: Halo's client sends it)
         env[keyed["env"].format(**fields)] = A.key(engine, make=True) or ""
     if keyed.get("file"):
         write_key(A.key_file(engine, state_dir), A.key(engine, make=True) or "")

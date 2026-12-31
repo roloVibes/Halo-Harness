@@ -14,6 +14,10 @@ file on disk (providers/local_server.py runs it), and where each of its numbers 
     llama_argv(prefix, *, path, model, port, flags) -> [...]   llama-server -m <path> --alias <model> -c <window>
         -ngl <ngl> -np <parallel> --port <p> --host 127.0.0.1 [--cache-type-k/v <kv>] [--flash-attn on] [-n <n>]
     mlx_argv(prefix, *, path, port) -> [...]                   python -m mlx_lm.server --model <path> --port <p>
+    loopback_key(state_dir, sid) -> (path, key)   3.6.0.48 D2 (L902): a fresh key for one llama-server Halo starts, in
+        a private (0600) file it reads (--api-key-file); the registry row names the file (`key_file`)
+    key_for_url(url, state_dir=None) -> key | None   the key of the loopback server Halo started on that url's port
+        (its registry row's key_file; an engine's: Halo's key for it), for Halo's own clients; None for every other url (nothing is sent elsewhere)
 """
 
 from __future__ import annotations
@@ -145,9 +149,13 @@ def plan_flags(path, fmt: str, *, model: str = "", window: Optional[int] = None,
             "layers": layers, "trained": trained, "host": host or None, "sources": src, "notes": notes}
 
 
-def llama_argv(prefix: list, *, path, model: str, port: int, flags: dict) -> list:
+def llama_argv(prefix: list, *, path, model: str, port: int, flags: dict, key_file=None, key: Optional[str] = None) -> list:
     argv = list(prefix) + ["-m", str(path), "--alias", model, "-c", str(flags["window"]), "-ngl", str(flags["ngl"]),
                            "-np", str(flags["parallel"]), "--port", str(port), "--host", "127.0.0.1"]
+    if key_file is not None:  # 3.6.0.48 D2 (L902): the key in a private file; `key` only for a build without the flag
+        argv += ["--api-key-file", str(key_file)]
+    elif key:
+        argv += ["--api-key", key]
     if flags.get("kv_type"):
         argv += ["--cache-type-k", flags["kv_type"], "--cache-type-v", flags["kv_type"]]
     if flags.get("flash_attn"):
@@ -161,6 +169,49 @@ def mlx_argv(prefix: list, *, path, port: int) -> list:
     return list(prefix) + ["--model", str(path), "--port", str(port)]
 
 
+def loopback_key(state_dir, sid: str) -> "tuple[Path, str]":
+    """3.6.0.48 D2 (L902): a fresh key for the llama-server `sid` Halo starts on this machine, in a private (0600) file
+    under <state>/local/servers that it reads with --api-key-file (one key, one line). Other accounts, and a browser
+    page that reaches loopback, are refused by the server without it."""
+    import secrets
+    from halo_harness.privateio import write_private_atomic
+    key = secrets.token_urlsafe(24)
+    path = Path(state_dir) / "local" / "servers" / f"{sid}.key"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_private_atomic(path, key + "\n")
+    return path, key
+
+
+def key_for_url(url: str, state_dir=None) -> Optional[str]:
+    """3.6.0.48 D2 (L902): the key of the loopback server Halo started on `url`'s port, read from its registry row's
+    key_file; None for any other url, a row with no key file, or a file that cannot be read."""
+    import urllib.parse
+    try:
+        u = urllib.parse.urlparse(str(url or ""))
+        host, port = (u.hostname or "").lower(), u.port
+    except ValueError:
+        return None
+    if host not in ("127.0.0.1", "localhost", "::1") or not port:
+        return None
+    try:
+        from halo_harness.providers.local_runtime import load_registry
+        if state_dir is None:
+            from halo_harness.config.paths import bridge_home
+            state_dir = bridge_home()
+        from halo_harness.engines.descriptors import get as engine, is_engine
+        row = next((e for e in load_registry(state_dir) if isinstance(e, dict) and e.get("port") == port
+                    and (e.get("key_file") or is_engine(e.get("kind")))), None)
+        if row is None:
+            return None
+        if not row.get("key_file"):  # an engine Halo started: its key is Halo's for that engine (engines/adapter.key)
+            from halo_harness.engines.adapter import key
+            return key(row["kind"]) if (engine(row["kind"]).get("start") or {}).get("key") else None
+        with open(row["key_file"], encoding="utf-8") as f:
+            return f.readline().strip() or None
+    except Exception:
+        return None
+
+
 def runtime_of(fmt: str, asked: Optional[str] = None) -> str:
     a = (asked or "").strip().lower()
     if a in ("mlx", "mlx_lm", "mlx-lm"):
@@ -172,7 +223,7 @@ def runtime_of(fmt: str, asked: Optional[str] = None) -> str:
 
 # Process and loopback helpers providers/local_server.py uses.
 
-def get(url: str, timeout: float = 2.0):
+def get(url: str, timeout: float = 2.0, *, keyed: bool = True):
     """(status, parsed JSON or text) of one loopback GET through providers/http.open_upstream; (0, why) when nothing
     answers."""
     import http.client
@@ -184,7 +235,9 @@ def get(url: str, timeout: float = 2.0):
         conn = open_upstream(u.hostname or "127.0.0.1", u.port or 80, u.scheme == "https", connect_timeout=max(1, int(timeout)))
         if conn.sock:
             conn.sock.settimeout(timeout)
-        conn.request("GET", u.path or "/", headers={"Accept-Encoding": "identity"})
+        key = key_for_url(url) if keyed else None  # 3.6.0.48 D2 (L902): a server Halo started is sent its own key
+        conn.request("GET", u.path or "/", headers={"Accept-Encoding": "identity",
+                                                    **({"Authorization": f"Bearer {key}"} if key else {})})
         resp = conn.getresponse()
         code, body = resp.status, resp.read().decode("utf-8", "replace")
     except (UpstreamConnectError, OSError, http.client.HTTPException, ValueError) as e:
@@ -253,4 +306,4 @@ def halt(pid: int, grace: float = STOP_GRACE_S, *, start: Optional[str]) -> str:
     return f"killed after {grace:.0f} s"
 
 
-__all__ = ["binary", "get", "halt", "llama_argv", "mlx_argv", "plan_flags", "runtime_of", "tail_lines", "this_machine_card"]
+__all__ = ["binary", "get", "halt", "key_for_url", "llama_argv", "loopback_key", "mlx_argv", "plan_flags", "runtime_of", "tail_lines", "this_machine_card"]

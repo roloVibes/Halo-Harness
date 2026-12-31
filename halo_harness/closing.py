@@ -1160,7 +1160,7 @@ def _polite(entry: dict, state_dir) -> None:
             info = launch.read_info(Path(state_dir) if state_dir else _home())
             # 3.6.0.0 fx: or it is this halo's own although its pid differs (Windows: a venv's python.exe is a
             # launcher, the ledger can hold its pid while studio.json holds the Studio's)
-            if info and (info.get("pid") == entry.get("pid") or launch.owned_by_me(info)):
+            if info and (info.get("pid") == entry.get("pid") or launch.owned_by_me(info)) and launch._is_recorded_studio(info):
                 threading.Thread(target=_on_the_way_out(launch._ask_shutdown), args=(info,), daemon=True).start()
                 return
         elif entry.get("source") == "local-servers" and entry.get("model"):

@@ -16,6 +16,7 @@ TIER = "full"  # a TUI pilot (Textual run_test): the full tier
 import asyncio
 import io
 import json
+import os
 import socket
 import sys
 from contextlib import redirect_stdout
@@ -55,16 +56,22 @@ def test_launch_finds_a_running_studio_and_stop_reports_none(ctx: Ctx):
     ctx.check(f"--stop with nothing running says so and exits 1, got {code} {buf.getvalue()!r}", code == 1 and "no Studio" in buf.getvalue())
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
-    srv.listen(1)
+    srv.listen(8)  # 3.6.0.48: two connects below (none is accepted)
     port = srv.getsockname()[1]
+    from halo_harness.children import start_time
     try:
+        # 3.6.0.48: the URL is given only when studio.json's pid is the Studio (here: this process, its start time
+        # recorded); pid 1 is no Studio, so a port that answers for it is someone else's (test_security_round8d1)
         info.write_text(json.dumps({"pid": 1, "port": port, "token": "abc"}), encoding="utf-8")
+        ctx.check("a live port whose recorded pid is not a Studio gives no URL", existing_url(state, "agents") == "")
+        ctx.check("and that stale studio.json is cleared", not info.exists())
+        info.write_text(json.dumps({"pid": os.getpid(), "pstart": start_time(os.getpid()), "port": port, "token": "abc"}), encoding="utf-8")
         url = existing_url(state, "agents")
         ctx.check(f"a live port gives the URL with the mode and token, got {url!r}", url == f"http://127.0.0.1:{port}/?mode=agents#t=abc")
         ctx.check("read_info reads it", read_info(state)["port"] == port)
     finally:
         srv.close()
-        info.unlink()
+        info.unlink(missing_ok=True)
     info.write_text(json.dumps({"pid": 1, "port": port, "token": "abc"}), encoding="utf-8")
     ctx.check("a dead port gives no URL", existing_url(state) == "")
     info.unlink()

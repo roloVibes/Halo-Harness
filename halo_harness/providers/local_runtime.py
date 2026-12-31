@@ -78,6 +78,7 @@ class ManagedServer:
     owner_start: "Optional[str]" = None  # bg_run.process_start_time(owner_pid) at creation
     proc_start: "Optional[str]" = None  # bg_run.process_start_time(pid) at creation
     cmdline: list = field(default_factory=list)
+    key_file: "Optional[str]" = None  # 3.6.0.48 D2 (L902): a llama-server's key file (local_server_cmd.key_for_url)
     # Written `False` right after the child spawns (so a halo that dies
     # mid-load still leaves a record the next stop / exit sweep can act on)
     # and flipped to `True` once `/v1/models` answers.
@@ -286,7 +287,7 @@ def find_free_port() -> int:
 
 
 def llama_server_argv(binary_argv: list, *, model_path, port: int, context_length: Optional[int] = None,
-                       model: Optional[str] = None) -> list:
+                       model: Optional[str] = None, key_file=None) -> list:
     """Brief item 3's own exact flags: `-m <file> -c <fit> -ngl 99 -fa on
     --port <p> --host 127.0.0.1`. `-c` is omitted (llama-server's own
     documented default, "0, meaning load from the model" -- LOCAL-MODELS-
@@ -308,6 +309,8 @@ def llama_server_argv(binary_argv: list, *, model_path, port: int, context_lengt
     if context_length:
         argv += ["-c", str(context_length)]
     argv += ["-ngl", "99", "-fa", "on", "--port", str(port), "--host", "127.0.0.1"]
+    if key_file is not None:  # 3.6.0.48 D2 (L902): the key in a private file (local_server_cmd.loopback_key)
+        argv += ["--api-key-file", str(key_file)]
     return argv
 
 
@@ -446,9 +449,12 @@ def start_managed_server(*, model: str, runtime: str, binary_argv: list, model_p
         from halo_harness.config.paths import bridge_home
         state_dir = bridge_home()
     port = port if port is not None else find_free_port()
+    key_file = None
     if runtime == "llama-server":
+        from halo_harness.providers.local_server_cmd import loopback_key
+        key_file, _key = loopback_key(state_dir, f"llama-{port}")  # 3.6.0.48 D2 (L902): a key for this machine's server
         argv = llama_server_argv(binary_argv, model_path=model_path, port=port, context_length=context_length,
-                                  model=model)
+                                  model=model, key_file=key_file)
         if model_size_bytes is None:
             try:
                 model_size_bytes = Path(model_path).stat().st_size
@@ -487,7 +493,8 @@ def start_managed_server(*, model: str, runtime: str, binary_argv: list, model_p
     entry = ManagedServer(model=model, runtime=runtime, pid=proc.pid, port=port, base_url=base_url,
                            started=datetime.now(timezone.utc).isoformat(), keep=bool(keep),
                            owner_pid=owner_pid, owner_start=owner_start,
-                           proc_start=read_start(proc.pid), cmdline=list(argv), ready=False)
+                           proc_start=read_start(proc.pid), cmdline=list(argv), ready=False,
+                           key_file=str(key_file) if key_file is not None else None)
     # Recorded before the (possibly multi-minute) readiness wait: a halo that
     # dies while the model loads still leaves a row `halo local stop` and the
     # next sweep can act on, instead of an invisible orphan on a loopback port.

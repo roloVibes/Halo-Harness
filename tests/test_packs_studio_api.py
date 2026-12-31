@@ -75,8 +75,13 @@ def test_the_page_names_the_pack_sections_up_front(ctx: Ctx):
         ctx.check("no state_dir given (an older caller): the attribute is left out", PACK_ATTR not in boot_html(page, "").decode("utf-8"))
         status, raw, _h = s.raw("/", auth=False)
         served = raw.decode("utf-8", "replace")
-        ctx.check(f"the served shell (the committed dist) carries it, got {status} {served[:160]!r}",
-                  status == 200 and PACK_ATTR in served and 'id="root"' in served)
+        # 3.6.0.48 (L889): the unkeyed shell names no pack section; the keyed `GET /api/boot` does (the page puts it on
+        # <html data-pack-sections> before its first paint: ui/src/lib/boot.ts loadBoot)
+        ctx.check(f"the served shell (the committed dist) does not carry it, got {status} {served[:160]!r}",
+                  status == 200 and PACK_ATTR not in served and "doc-review--docs" not in served and 'id="root"' in served)
+        status, boot, _h = s.call("GET", "boot")
+        ctx.check(f"the keyed boot answer has the same sections, got {status} {boot}",
+                  status == 200 and isinstance(boot, dict) and boot.get("pack_sections") == heads)
 
 
 @test

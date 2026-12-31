@@ -58,7 +58,8 @@ def post_serve(req):
     flags = plan_flags(raw["path"], raw["kind"], model=raw["model"], window=window)
     line = serve_cli(raw["path"], runtime, window, port, keep)
     preview = (mlx_argv(["python -m mlx_lm.server"], path=raw["path"], port=port or 0) if runtime == "mlx"
-               else llama_argv(["llama-server"], path=raw["path"], model=raw["model"], port=port or 0, flags=flags))
+               else llama_argv(["llama-server"], path=raw["path"], model=raw["model"], port=port or 0, flags=flags,
+                               key_file="<key file>"))  # 3.6.0.48: the preview names the key option the start uses
     about = {"runtime": runtime, "model": raw["model"], "flags": {k: flags[k] for k in ("window", "ngl", "parallel", "kv_type", "flash_attn", "num_predict")},
              "sources": flags["sources"], "notes": flags["notes"], "host": flags["host"], "layers": flags["layers"],
              "trained": flags["trained"], "argv": [("<port>" if a == "0" and preview[i - 1] == "--port" else a) for i, a in enumerate(preview)],

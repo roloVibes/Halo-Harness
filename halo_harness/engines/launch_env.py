@@ -78,7 +78,7 @@ def key_refused(url: str, wait_s: float = 10.0) -> "tuple[bool, str]":
     from halo_harness.providers.local_server_cmd import get as http_get
     end = time.monotonic() + max(0.0, wait_s)
     while True:
-        code, _body = http_get(str(url).rstrip("/") + "/models", timeout=2.0)
+        code, _body = http_get(str(url).rstrip("/") + "/models", timeout=2.0, keyed=False)  # the check: no key sent
         if code in (200, 401, 403) or time.monotonic() >= end:
             break
         time.sleep(0.2)

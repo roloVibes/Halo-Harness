@@ -33,7 +33,7 @@ FREETOKEN = {
     "requires": "Linux x86_64, an NVIDIA driver r580+ (CUDA 13) and nvcc on PATH (the CUDA 13 toolkit); under WSL2 "
                 "CUDA pinned memory is capped near half of RAM",
     "backends": ("cuda",), "os": ("linux",), "arch": ("x86_64", "amd64"), "first_wait_s": 1800.0,
-    "start": {"model": "dir", "wait_s": 120.0, "key": {"env": "FREETOKEN_API_KEY", "lan_only": True},
+    "start": {"model": "dir", "wait_s": 120.0, "key": {"env": "FREETOKEN_API_KEY"},
               "argv": ["serve", "--model", "{path}", "--served-model-name", "{name}", "--host", "{host}", "--port",
                        "{port}", "--moe-collect-stats"]},
     "log": {"stamp": r"^\[(\d{4}-\d\d-\d\d)\|(\d\d:\d\d:\d\d)[^\]]*\]\s*(?:\w+\s+)?", "patterns": [

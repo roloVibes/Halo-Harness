@@ -730,6 +730,52 @@ def _plain_connection(host: str, port: int, per_address: float, loopback: bool) 
     return conn
 
 
+_LOCAL_PINNED: set = set()  # 3.6.0.48 D2 (O616): host names whose connections must land on a local address
+
+
+class NotLocalPeerError(ConnectionError):
+    """3.6.0.48 D2 (O616): a pinned host's connection reached an address that is not loopback, private or link-local;
+    it was closed before a byte was sent."""
+
+
+def pin_local(hostname: "str | None") -> None:
+    """3.6.0.48 D2 (O616): from now on in this process, every connection to `hostname` goes direct (never through a
+    proxy) and must land on a loopback, private or link-local address, checked on the socket's peer before a byte is
+    sent, each reconnect too (a hand-out worker's keyed host, model.own_local_why: its name was local when checked;
+    a lookup that answers otherwise later, DNS rebinding, gets no key and no prompt)."""
+    h = (hostname or "").strip().lower().rstrip(".")
+    if h:
+        _LOCAL_PINNED.add(h)
+
+
+def _peer_is_local(sock) -> bool:
+    try:
+        ip = ipaddress.ip_address(str(sock.getpeername()[0]).split("%", 1)[0])
+    except (OSError, ValueError, TypeError, IndexError, AttributeError):
+        return False
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    if getattr(ip, "teredo", None):  # 3.6.0.48: a Teredo address (2001::/32) is a tunnel to a public IPv4 machine
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local
+
+
+def _land_local(conn, host: str) -> None:
+    """`conn`'s socket opener, for a pinned host: the socket is kept only when its peer is local (pin_local)."""
+    create = conn._create_connection
+
+    def checked(address, *a, **kw):
+        sock = create(address, *a, **kw)
+        if not _peer_is_local(sock):
+            try:
+                sock.close()
+            except OSError:
+                pass
+            raise NotLocalPeerError(f"{host}: its address is not local now: the connection was closed before anything "
+                                    "was sent")
+        return sock
+    conn._create_connection = checked
+
+
 def open_upstream(host: str, port: int, tls: bool, connect_timeout: int = DEFAULT_CONNECT_TIMEOUT_S,
                    on_connect=None) -> http.client.HTTPConnection | http.client.HTTPSConnection:
     """Open HTTP(S) connection to upstream, respecting proxy and TLS
@@ -756,7 +802,8 @@ def open_upstream(host: str, port: int, tls: bool, connect_timeout: int = DEFAUL
     passthrough request this harness makes) all funnel through, so offline
     enforcement lives here exactly once."""
     _check_offline_allowed(host)
-    proxy_url = pick_proxy(host, tls)
+    pinned = str(host or "").strip().lower().rstrip(".") in _LOCAL_PINNED  # 3.6.0.48 D2 (O616): direct, a local peer
+    proxy_url = None if pinned else pick_proxy(host, tls)
     # Halo 2.0.3 fix pass C-1 (review finding 2): defense in depth -- the
     # real socket peer whenever a proxy IS used is the PROXY host, never
     # `host` itself, so offline mode must gate that too. `pick_proxy`
@@ -808,6 +855,8 @@ def open_upstream(host: str, port: int, tls: bool, connect_timeout: int = DEFAUL
             loopback = _short_loopback_bound() and _is_loopback_connect_host(host)
             per_address = min(connect_timeout, LOOPBACK_CONNECT_S) if loopback else connect_timeout
             conn = _plain_connection(host, port, per_address, loopback)
+        if pinned:
+            _land_local(conn, host)
 
     # Connect with timeout, then set idle timeout. Bounded (hotfix 2): a
     # hung/black-holed DNS resolution is capped at connect_timeout wall-clock
@@ -820,6 +869,8 @@ def open_upstream(host: str, port: int, tls: bool, connect_timeout: int = DEFAUL
         # jf-connect: a real request; the short bound timed out (Windows had not refused yet): once more with the
         # caller's own bound, so a briefly busy local server connects and a dead port is refused (~2 s there)
         conn = _plain_connection(host, port, connect_timeout, loopback)
+        if pinned:
+            _land_local(conn, host)
         _bounded_connect(conn, connect_timeout, host, loopback=loopback, retried=True)
     conn.timeout = connect_timeout  # a later automatic reconnect of this conn keeps the caller's bound, as before
     if conn.sock:

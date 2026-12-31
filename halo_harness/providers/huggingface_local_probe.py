@@ -147,6 +147,9 @@ def _probe_get(base_url: str, path_suffix: str, *, api_key: Optional[str], timeo
     tls = parsed.scheme == "https"
     path = parsed.path.rstrip("/") + path_suffix
     headers = {"Accept-Encoding": "identity"}
+    if not api_key:  # 3.6.0.48 D2 (L902): a server Halo started on loopback is sent its own key, no other one
+        from halo_harness.providers.local_server_cmd import key_for_url
+        api_key = key_for_url(base_url)
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     conn = None

@@ -275,9 +275,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
             ctype += "; charset=utf-8"
         body, csp = cand.read_bytes(), SHELL_CSP
-        if cand.name == "index.html":  # 3.1.4.0 R2: the page learns this harness's newest live session first
-            from halo_harness.studio.session_open import boot_html
-            body = boot_html(body, cwd=self.server.cwd, state_dir=self.server.state_dir)  # 3.2.1.0 R1: + the pack sections
+        if cand.name == "index.html":  # 3.6.0.48 (L889): the newest live session and the pack sections are GET boot's (keyed)
             from halo_harness.studio.setup_check_state import boot_attrs
             body = boot_attrs(body, self.server.state_dir)  # 3.3.0.0 R3: no provider set up yet: the page opens on Setup
             # (3.3.3.0 R1: until Setup's Done was pressed)

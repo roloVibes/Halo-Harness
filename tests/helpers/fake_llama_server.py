@@ -14,6 +14,7 @@ layers to GPU`, `llama_kv_cache: CUDA0 KV buffer size`, `main: server is listeni
 FAKE_LLAMA_LOAD_S (env) is how long it "loads" (default 0.3); FAKE_LLAMA_EXIT=1 makes it exit at once with an
 error, the way a bad argument does. 3.3.8.0 R4: `--api-key-file` / `--api-key` and POST /v1/chat/completions with
 llama-server's `timings` and the slot's print_timing lines (tests/helpers/fake_llama_chat.py).
+3.6.0.48 D2: with a key, a GET other than /health and /v1/models without it gets 401, as llama-server's does.
 """
 from __future__ import annotations
 
@@ -78,6 +79,10 @@ def main(argv: list) -> int:
 
         def do_GET(self):  # noqa: N802
             say(f"srv  log_server_r: request: GET {self.path} 127.0.0.1 {200 if ready.is_set() else 503}")
+            # 3.6.0.48 D2: llama-server with a key leaves only these open (its public endpoints); the rest need it
+            if key and self.path.rstrip("/") not in ("/health", "/v1/health", "/models", "/v1/models", "/api/tags") \
+                    and (self.headers.get("Authorization") or "") != f"Bearer {key}":
+                return self._json(401, {"error": {"code": 401, "message": "Invalid API Key", "type": "authentication_error"}})
             if not ready.is_set() and self.path != "/props":
                 return self._json(503, {"error": {"code": 503, "message": "Loading model", "type": "unavailable_error"}})
             if self.path == "/health":

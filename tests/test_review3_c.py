@@ -128,10 +128,13 @@ def test_item113_stop_asks_a_live_studio_to_shut_down(ctx: Ctx):
     srv = start_server(port=0, cwd=state.parent / "proj", state_dir=state)
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
-    bystander = _sleeper()  # the recorded pid belongs to someone else: only the HTTP path may end the Studio
+    bystander = _sleeper()  # an unrelated process: never touched
+    from halo_harness.children import start_time
     try:
-        studio_info_path(state).write_text(json.dumps({"pid": bystander.pid, "port": srv.server_address[1], "token": srv.token,
-                                                   "owner_salt": srv.owner_salt}), encoding="utf-8")  # 3.4.1.2: as `halo studio` writes it
+        # 3.6.0.48: the recorded pid is the serving process (this one), as `halo studio` writes it: the token goes only to
+        # a proven Studio (tests/test_security_round8d1.py), and only the HTTP path may end it (no signal to this pid)
+        studio_info_path(state).write_text(json.dumps({"pid": os.getpid(), "pstart": start_time(os.getpid()), "port": srv.server_address[1],
+                                                   "token": srv.token, "owner_salt": srv.owner_salt}), encoding="utf-8")
         ok, note = stop(state)
         thread.join(timeout=10)
         ctx.check(f"stop reports a stop, got {ok} {note!r}", ok is True and note.startswith("stopped Studio"))

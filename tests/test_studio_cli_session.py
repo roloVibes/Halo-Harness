@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -39,6 +40,7 @@ def _studio(live: bool = True):
     """A fresh home (tests/helpers/session_rig.py), a session of it registered live when `live`, and a running Studio over it."""
     from halo_harness.controller import Controller
     from halo_harness.privateio import write_private_atomic
+    from halo_harness.children import start_time  # 3.6.0.48: studio.json names the serving process (this one)
     from halo_harness.providers.config import default_state_dir
     from halo_harness.remote import runtime
     from halo_harness.studio.server import start_server, studio_info_path
@@ -54,7 +56,7 @@ def _studio(live: bool = True):
         state.mkdir(parents=True, exist_ok=True)
         srv = start_server(port=0, cwd=rig.cwd, state_dir=state)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        write_private_atomic(studio_info_path(state), json.dumps({"pid": 0, "port": srv.server_address[1], "token": srv.token, "owner_salt": srv.owner_salt}))
+        write_private_atomic(studio_info_path(state), json.dumps({"pid": os.getpid(), "pstart": start_time(os.getpid()), "port": srv.server_address[1], "token": srv.token, "owner_salt": srv.owner_salt}))
         try:
             yield SimpleNamespace(rig=rig, state=state, srv=srv, act=act)
         finally:
@@ -104,13 +106,33 @@ def test_the_section_target_and_its_url(ctx: Ctx):
     ctx.check(f"and its URL comes back, got {got!r}", got.endswith(f"session={SID}#t=t"))
 
 
+def _boot(srv, token: "str | None"):
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/api/boot",
+                                 headers={"Authorization": f"Bearer {token}"} if token else {})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+
+
 @test
 def test_the_page_carries_the_newest_live_session(ctx: Ctx):
+    """3.6.0.48 (L889): the newest live session is the keyed `GET /api/boot`'s, never the unkeyed page's (the page
+    puts it on <html data-live-session> once it has the key: ui/src/lib/boot.ts loadBoot)."""
     with _studio(live=True) as h:
         page = _page(h.srv)
-        ctx.check(f"a session is live here: the page names it, got {page[:160]!r}", f'data-live-session="{h.act.session_id}"' in page and 'id="root"' in page)
+        ctx.check(f"a session is live here: the unkeyed page does not name it, got {page[:160]!r}",
+                  h.act.session_id not in page and "data-live-session" not in page and 'id="root"' in page)
+        status, body = _boot(h.srv, h.srv.token)
+        ctx.check(f"the keyed boot answer names it, got {status} {body}", status == 200 and body.get("live_session") == h.act.session_id)
+        status, body = _boot(h.srv, None)
+        ctx.check(f"without the key the boot answer is refused, got {status} {body}", status == 401 and not body.get("live_session"))
     with _studio(live=False) as h:
-        ctx.check("nothing live: the mark is empty", 'data-live-session=""' in _page(h.srv))
+        status, body = _boot(h.srv, h.srv.token)
+        ctx.check(f"nothing live: the boot answer names none, got {status} {body}", status == 200 and body.get("live_session") == "")
 
 
 @test

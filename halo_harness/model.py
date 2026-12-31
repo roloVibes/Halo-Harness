@@ -111,7 +111,13 @@ def own_local_why(ref: "ModelRef", env: Optional[dict] = None) -> str:
             return KEYED_NOT_MARKED
         if not all(_in_env_file(e["api_key_env"]) for e in named if isinstance(e.get("api_key_env"), str)):
             return KEY_NOT_IN_FILE  # a worker reads the key from Halo's env file only: it could not log in there
-        return "" if resolves_local(hostname) else NOT_LOCAL
+        if not resolves_local(hostname):
+            return NOT_LOCAL
+        import os
+        if os.environ.get("HALO_HAND_OUT_WORKER") == "1":  # 3.6.0.48 D2 (O616): guest.WORKER_MARK
+            from halo_harness.providers.http import pin_local
+            pin_local(hostname)  # its connections too must land on a local address (no later lookup decides)
+        return ""
     return "" if is_local_host(hostname, offline_ok=bool(getattr(host, "offline_ok", False))) else NOT_LOCAL
 
 
@@ -156,6 +162,8 @@ def resolves_local(hostname: Optional[str]) -> bool:
         except ValueError:
             return False
         ip = getattr(ip, "ipv4_mapped", None) or ip
+        if getattr(ip, "teredo", None):  # 3.6.0.48: a Teredo address (2001::/32) tunnels to a public IPv4 machine
+            return False
         if not (ip.is_loopback or ip.is_private or ip.is_link_local):
             return False
     return True

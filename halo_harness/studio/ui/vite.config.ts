@@ -26,6 +26,9 @@ function toStudio(): ProxyOptions {
 export default defineConfig({
   base: "./",
   plugins: [react(), noRemoteUrls()],
+  // 3.6.0.48 (L889): lib/boot.ts awaits the keyed GET boot at its top level, before the stores read it; the target
+  // stays the default, only this one feature is let through (every browser Studio supports has it)
+  esbuild: { supported: { "top-level-await": true } },
   build: {
     outDir: "../static/dist",
     emptyOutDir: true,

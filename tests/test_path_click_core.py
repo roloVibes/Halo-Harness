@@ -676,6 +676,123 @@ def test_a_file_name_is_no_web_link_in_a_reply_parser(ctx: Ctx):
     ctx.check("a mail address stays a mailto link", links("a@example.com") == ["mailto:a@example.com"])
 
 
+# -- 3.6.0.48 (batch D1, O569): a link or a mapped drive that leads to another machine --------------------------------
+
+def _symlink_or_skip(dest: str, link: Path, is_dir: bool = False) -> None:
+    try:
+        os.symlink(dest, link, target_is_directory=is_dir)
+    except (OSError, NotImplementedError) as e:  # Windows without the symlink right (no developer mode, no admin)
+        raise SkipTest(f"this account cannot make a symbolic link here: {type(e).__name__}")
+
+
+class _NoStat:
+    """Records every os.stat (what Path.exists, is_dir and is_file call); os.lstat and os.readlink stay as they are."""
+    def __init__(self):
+        self.calls: list = []
+        self._real = os.stat
+
+    def __enter__(self):
+        def stat(path, *a, **k):
+            self.calls.append(str(path))
+            return self._real(path, *a, **k)
+        os.stat = stat
+        return self
+
+    def __exit__(self, *exc):
+        os.stat = self._real
+
+
+@test
+def test_a_link_whose_target_is_a_network_path_is_never_looked_through(ctx: Ctx):
+    from halo_harness import reveal
+    root = Path(tempfile.mkdtemp(prefix="halo-reveal-link-"))
+    share = "\\\\gpu-box\\share\\x" if sys.platform.startswith("win") else "//gpu-box/share/x"
+    link = root / "to-share"
+    _symlink_or_skip(share, link, is_dir=True)
+    with _NoStat() as seen:
+        got = reveal.target(str(link))
+        got_file = reveal.target(str(link / "report.txt"))
+        got_in = reveal.target_in("to-share/report.txt", root)
+        looked = reveal.target_in("to-share", root)
+    ctx.check(f"the link itself is refused, got {got}", got is None)
+    ctx.check(f"a file under it is refused, got {got_file}", got_file is None)
+    ctx.check(f"a short name through it is refused, got {got_in} {looked}", got_in is None and looked is None)
+    ctx.check(f"nothing was stat()ed through the link, got {seen.calls}", not any("to-share" in c for c in seen.calls))
+
+
+@test
+def test_a_link_into_net_is_refused_off_windows(ctx: Ctx):
+    if sys.platform.startswith("win"):
+        raise SkipTest("the automounter's /net is not a Windows path")
+    from halo_harness import reveal
+    root = Path(tempfile.mkdtemp(prefix="halo-reveal-net-"))
+    _symlink_or_skip("/net/gpu-box/x", root / "to-net", is_dir=True)
+    _symlink_or_skip("../" * 12 + "net/gpu-box", root / "up-to-net", is_dir=True)  # relative: climbs to / then net
+    _symlink_or_skip(str(root / "to-net"), root / "hop", is_dir=True)  # a link to the link
+    with _NoStat() as seen:
+        got = [reveal.target(str(root / n / "y")) for n in ("to-net", "up-to-net", "hop")]
+    ctx.check(f"each is refused, got {got}", got == [None, None, None])
+    ctx.check(f"nothing was stat()ed through them, got {seen.calls}", not any(str(root) in c for c in seen.calls))
+
+
+@test
+def test_an_ordinary_link_inside_this_machine_is_still_shown(ctx: Ctx):
+    from halo_harness import reveal
+    root = Path(tempfile.mkdtemp(prefix="halo-reveal-local-"))
+    real = root / "real"
+    real.mkdir()
+    (real / "a.txt").write_text("x", encoding="utf-8")
+    if sys.platform.startswith("win"):  # a junction needs no special right on Windows
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(root / "link"), str(real)], capture_output=True)
+        if r.returncode != 0:
+            raise SkipTest("mklink /J failed")
+    else:
+        os.symlink("real", root / "link", target_is_directory=True)  # relative, as most links are
+    got = reveal.target(str(root / "link" / "a.txt"))
+    ctx.check(f"a file through a local link is shown, got {got}", got is not None and got.name == "a.txt")
+    ctx.check("and by its short name in the folder", reveal.target_in("link/a.txt", root) is not None)
+    ctx.check("a plain path is shown as before", reveal.target(str(real / "a.txt")) is not None)
+
+
+@test
+def test_the_link_text_forms_are_read_without_a_look(ctx: Ctx):
+    """What a link's stored text (os.readlink) says, read on every system: Windows' `\\?\` forms included."""
+    from halo_harness import reveal
+    cases = {
+        "\\\\?\\C:\\Users\\x": ("path", "C:\\Users\\x"),
+        "\\??\\D:\\y": ("path", "D:\\y"),
+        "\\\\?\\UNC\\gpu-box\\share": ("net", ""),
+        "\\??\\UNC\\gpu-box\\share": ("net", ""),
+        "\\\\?\\Volume{0a1b2c3d-0000-0000-0000-000000000000}\\": ("volume", ""),
+        "\\\\gpu-box\\share": ("net", ""),
+        "//gpu-box/share": ("net", ""),
+        "real": ("path", "real"),
+    }
+    for text, want in cases.items():
+        got = reveal._link_text(text)
+        ctx.check(f"{text!r} reads as {want}, got {got}", got == want)
+
+
+@test
+def test_a_drive_mapped_to_another_machine_is_never_looked_at(ctx: Ctx):
+    """Windows: a drive whose type is DRIVE_REMOTE (a mapped share) is refused before any look; the drive type is
+    injected here, so the rule runs on every system."""
+    from halo_harness import reveal
+    asked: list = []
+    real = reveal._drive_type
+    reveal._drive_type = lambda root: asked.append(root) or (4 if root.upper() == "Z:\\" else 3)
+    saved = reveal._windows
+    reveal._windows = lambda: True
+    try:
+        ctx.check("a mapped drive is remote", reveal._remote_drive("Z:\\reports\\a.txt") is True)
+        ctx.check("a local drive is not", reveal._remote_drive("C:\\reports\\a.txt") is False)
+        ctx.check("a path with no drive letter is not asked about", reveal._remote_drive("/tmp/x") is False)
+    finally:
+        reveal._drive_type = real
+        reveal._windows = saved
+    ctx.check(f"each drive was asked by its root, got {asked}", asked == ["Z:\\", "C:\\"])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

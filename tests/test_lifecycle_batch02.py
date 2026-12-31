@@ -519,16 +519,33 @@ def test_closing_asks_its_own_studio_to_stop_when_the_ledger_holds_the_launchers
     from halo_harness.studio import launch
     with _Home() as h:
         me, mstart = closing.me()
-        (h.state / "studio.json").write_text(json.dumps({"pid": 4_000_003, "port": 9, "owner_pid": me,
-                                                          "owner_start": mstart}))
-        asked: list = []
-        signalled: list = []
-        with mock.patch.object(launch, "_ask_shutdown", lambda info: asked.append(info["pid"]) or True), \
-                mock.patch.object(closing, "_signal_tree", lambda pid, hard: signalled.append((pid, hard))):
-            closing._polite({"pid": 4_000_004, "what": "studio"}, h.state)
-            time.sleep(0.3)
-        ctx.check(f"the Studio studio.json names (this halo's own) is asked to stop, got {asked}", asked == [4_000_003])
-        ctx.check(f"the launcher is not signalled before that, got {signalled}", not signalled)
+        # 3.6.0.48: the Studio studio.json names must be running and be the process recorded (its `pstart`) before
+        # its token and owner proof are posted (test_security_round8d1); a sleeper stands for it here
+        studio = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            from halo_harness.children import start_time
+            spid = studio.pid
+            (h.state / "studio.json").write_text(json.dumps({"pid": spid, "pstart": start_time(spid), "port": 9,
+                                                              "owner_pid": me, "owner_start": mstart}))
+            asked: list = []
+            signalled: list = []
+            with mock.patch.object(launch, "_ask_shutdown", lambda info: asked.append(info["pid"]) or True), \
+                    mock.patch.object(closing, "_signal_tree", lambda pid, hard: signalled.append((pid, hard))):
+                closing._polite({"pid": 4_000_004, "what": "studio"}, h.state)
+                time.sleep(0.3)
+            ctx.check(f"the Studio studio.json names (this halo's own) is asked to stop, got {asked}", asked == [spid])
+            ctx.check(f"the launcher is not signalled before that, got {signalled}", not signalled)
+            (h.state / "studio.json").write_text(json.dumps({"pid": 4_000_003, "port": 9, "owner_pid": me,
+                                                              "owner_start": mstart}))
+            asked.clear()
+            with mock.patch.object(launch, "_ask_shutdown", lambda info: asked.append(info["pid"]) or True), \
+                    mock.patch.object(closing, "_signal_tree", lambda pid, hard: signalled.append((pid, hard))):
+                closing._polite({"pid": 4_000_004, "what": "studio"}, h.state)
+                time.sleep(0.3)
+            ctx.check(f"a studio.json whose pid does not run is never posted to, got {asked}", asked == [])
+        finally:
+            studio.kill()
+            studio.wait()
 
 
 def _venv_python(tmp: Path) -> Path:

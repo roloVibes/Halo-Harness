@@ -98,6 +98,8 @@ def test_serve_hosts_models_status_log(ctx: Ctx):
         ctx.check(f"dry: the flags and their sources, got {s} {dry.get('flags')} {dry.get('sources', {}).get('window')}",
                   s == 200 and dry["flags"]["window"] == 40960 and dry["flags"]["ngl"] == 37 and "box" in dry["sources"]["window"]
                   and "-ngl" in dry["argv"] and dry["cli"] == f"halo local serve {path}" and dry["ref"] == "hf:local/Tiny-1B-Q4_K_M")
+        ctx.check(f"3.6.0.48: the preview names the key option the start uses, and no key, got {dry.get('argv')}",
+                  dry["argv"][dry["argv"].index("--api-key-file") + 1] == "<key file>" and "--api-key" not in dry["argv"])
         s, srv = h.api("POST", "local/hf/serve", {"path": path})
         ctx.check(f"started and ready, got {s} {srv.get('say')}", s == 200 and srv["ready"] and srv["stop_cli"] == f"halo local stop {srv['id']}")
         listed = h.api("GET", "local/servers")[1]["servers"]

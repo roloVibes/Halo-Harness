@@ -89,6 +89,16 @@ def resolve_local_server(name: Optional[str], env: Optional[dict] = None, *,
         return ResolvedLocalServer(name=manual.name, base_url=manual.url, api_key=manual.api_key)
     if name:
         return None  # a NAMED ref that isn't configured must fail plainly, never fall back to auto-detect
+    found = _found_local_server(model, env=env, state_dir=state_dir)
+    if found is None or found.api_key:
+        return found
+    from halo_harness.providers.local_server_cmd import key_for_url  # 3.6.0.48 D2 (L902): a server Halo started
+    return ResolvedLocalServer(name=found.name, base_url=found.base_url,
+                               api_key=key_for_url(found.base_url, state_dir=state_dir))
+
+
+def _found_local_server(model, *, env, state_dir) -> Optional[ResolvedLocalServer]:
+    """resolve_local_server's chain past a configured entry (the registry, then the auto-detect, then the newest row)."""
     if model:
         from_registry = _registry_server_for_model(model, state_dir=state_dir)
         if from_registry is not None:
@@ -167,7 +177,9 @@ def resolve_managed_server_by_model(model_id: str, *, state_dir=None) -> Optiona
         state_dir = bridge_home()
     for entry in load_registry(state_dir):
         if entry.get("model") == model_id:
-            return ResolvedLocalServer(name=model_id, base_url=entry.get("base_url"), api_key=None)
+            from halo_harness.providers.local_server_cmd import key_for_url  # 3.6.0.48 D2 (L902): its own key
+            return ResolvedLocalServer(name=model_id, base_url=entry.get("base_url"),
+                                       api_key=key_for_url(entry.get("base_url"), state_dir=state_dir))
     return None
 
 

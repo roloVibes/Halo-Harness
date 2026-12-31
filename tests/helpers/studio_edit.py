@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import os
 import sys
 import threading
 import time
@@ -83,13 +84,14 @@ class EditDriver(Driver):
     def session(self, c):
         from capture_studio import seeded_home
         from halo_harness.privateio import write_private_atomic
+        from halo_harness.children import start_time  # 3.6.0.48: studio.json names the serving process (this one)
         from halo_harness.studio.server import start_server, studio_info_path, url_for
         state = seeded_home()
         proj = state.parent / "project"
         proj.mkdir(exist_ok=True)
         srv = start_server(port=0, cwd=proj, state_dir=state)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        write_private_atomic(studio_info_path(state), json.dumps({"pid": 0, "port": srv.server_address[1], "token": srv.token, "owner_salt": srv.owner_salt}))
+        write_private_atomic(studio_info_path(state), json.dumps({"pid": os.getpid(), "pstart": start_time(os.getpid()), "port": srv.server_address[1], "token": srv.token, "owner_salt": srv.owner_salt}))
         try:
             if self.argv[:1] == ["focus"]:
                 yield ((focus, (c, url_for(srv, "agents").replace("?mode=agents", "?mode=agents&tour=off"), state, srv)),)

@@ -60,7 +60,10 @@ def _post(url: str, body: dict):
                              connect_timeout=10)
         if conn.sock:
             conn.sock.settimeout(TIMEOUT_S)
-        conn.request("POST", u.path, body=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
+        from halo_harness.providers.local_server_cmd import key_for_url  # 3.6.0.48 D2 (L902): a server Halo started
+        key = key_for_url(url)
+        conn.request("POST", u.path, body=json.dumps(body).encode("utf-8"), headers={
+            "Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})})
         resp = conn.getresponse()
         got = json.loads(resp.read().decode("utf-8", "replace") or "{}")
         if resp.status != 200:

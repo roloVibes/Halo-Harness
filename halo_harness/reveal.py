@@ -19,8 +19,9 @@ through a shell; for Explorer, which splits its own command line at commas, alwa
 taken by their full paths only. A path is text a model may have written: only a path of something that exists on this
 machine is shown, and a network path (two leading slashes of either kind, mixed or not, or the automounter's
 `/net/<host>`, as the text or as the folder) is refused BEFORE anything looks at it (asking whether it exists would
-already reach out to the machine it names). The rule reads the TEXT: a link or a mapped drive on the disk that leads
-to another machine is followed like any folder. No path and no file name is ever logged or put into a reason this
+already reach out to the machine it names). 3.6.0.48: the path is then walked part by part as the system walks it,
+each link or junction READ (os.lstat, os.readlink: never followed), and one whose text is such a path stops it, as
+does (Windows) a drive mapped to another machine; nothing past the walk is looked at before it passes. No path and no file name is ever logged or put into a reason this
 module answers.
 """
 from __future__ import annotations
@@ -105,6 +106,88 @@ def _network(text: str) -> bool:
         return True
 
 
+MAX_HOPS = 40  # links followed in one walk (the system's own bound is about as many)
+_REPARSE_LINKS = (0xA000000C, 0xA0000003)  # Windows: a symbolic link, a junction (mount point)
+_DRIVE_REMOTE = 4  # GetDriveTypeW: a drive mapped to a share on another machine
+
+
+def _link_text(dest: str) -> "tuple[str, str]":
+    """What a link's stored text (os.readlink: read, never followed) names, on the text alone: ("net", "") for a network
+    path, ("volume", "") for Windows' own name of a local volume (`\\\\?\\Volume{...}\\`, a folder a volume is
+    mounted on), else ("path", the text with Windows' `\\\\?\\` / `\\??\\` prefix taken off a drive path)."""
+    if dest[:4] in ("\\\\?\\", "\\??\\", "//?/"):
+        rest = dest[4:]
+        if re.match(r"[A-Za-z]:([\\/]|$)", rest):
+            return "path", rest
+        if re.match(r"Volume\{[0-9A-Fa-f-]+\}([\\/]|$)", rest):
+            return "volume", ""
+        return "net", ""  # `UNC\\host\\share`, a device: never touched
+    return ("net", "") if _network(dest) else ("path", dest)
+
+
+def _drive_type(root: str) -> int:
+    import ctypes
+    return int(ctypes.windll.kernel32.GetDriveTypeW(root))  # type: ignore[attr-defined]
+
+
+def _remote_drive(text: str) -> bool:
+    """Windows: `text` is on a drive letter mapped to another machine (GetDriveTypeW reads this machine's own table:
+    it reaches no other machine). False off Windows and for a path with no drive letter."""
+    if not _windows():
+        return False
+    m = re.match(r"([A-Za-z]:)", text)
+    if not m:
+        return False
+    try:
+        return _drive_type(m.group(1).upper() + "\\") == _DRIVE_REMOTE
+    except Exception:
+        return False
+
+
+def _is_link(st) -> bool:
+    import stat as _stat
+    return _stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) in _REPARSE_LINKS
+
+
+def _leads_away(path: str) -> bool:
+    """Whether the walk the system makes through the full path `path` reaches another machine: a link or a junction on
+    the way whose stored text is a network path or the automounter's `/net` (each hop read with os.lstat and
+    os.readlink, which never follow it), or (Windows) a drive mapped to a share. A part that is not there ends the
+    walk (the look that follows says it is missing). More than MAX_HOPS links: refused too."""
+    text, hops = path, 0
+    while True:
+        if _network(text) or _remote_drive(text):
+            return True
+        parts = Path(text).parts
+        if not parts:
+            return False
+        cur = Path(parts[0])
+        for i in range(1, len(parts)):
+            cur = cur / parts[i]
+            try:
+                st = os.lstat(cur)
+            except (OSError, ValueError):
+                return False
+            if not _is_link(st):
+                continue
+            try:
+                kind, dest = _link_text(os.readlink(cur))
+            except (OSError, ValueError):
+                continue  # a reparse point that names no path (an app's alias): the system reads it, not as a link
+            if kind == "net":
+                return True
+            if kind == "volume":  # a local volume mounted on this folder: the walk cannot spell the rest
+                return False
+            hops += 1
+            if hops > MAX_HOPS:
+                return True
+            dest = dest if os.path.isabs(dest) else os.path.join(os.path.dirname(str(cur)), dest)
+            text = os.path.join(dest, *parts[i + 1:])
+            break
+        else:
+            return False
+
+
 def target(path) -> Optional[Path]:
     """The existing full path `path` names (`~` expanded), else None: relative, missing, empty, a network path."""
     text = _clean(path)
@@ -117,7 +200,7 @@ def target(path) -> Optional[Path]:
         if _network(expanded):  # a home folder on a network share: the same rule
             return None
         p = Path(expanded)
-        if not p.is_absolute() or not p.exists():
+        if not p.is_absolute() or _leads_away(str(p)) or not p.exists():  # 3.6.0.48: links and mapped drives too
             return None
     except (OSError, ValueError):
         return None
@@ -156,6 +239,8 @@ def target_in(text, base) -> Optional[Path]:
         folder = Path(b)
         p = folder / t
         if _network(str(p)):  # the folder and the name TOGETHER (a session in `/`, the name `net/<host>/x`)
+            return None
+        if _leads_away(str(p)):  # 3.6.0.48: a link on the way, or the folder's drive, that leads to another machine
             return None
         if not folder.is_dir():
             return None

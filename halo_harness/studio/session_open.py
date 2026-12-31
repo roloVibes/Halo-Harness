@@ -21,7 +21,9 @@ none), so the page can land on Session before its stores load
 (ui/src/lib/store.ts `initialSection`); 3.2.1.0 R1: and, when a pack with
 Studio sections runs, `data-pack-sections` (`[{id, pack, title}]`, JSON) so
 a saved pack section is the first paint (its frame says "loading the
-pack's section" until `GET pack/registry` answers). `cli_target` is `halo studio
+pack's section" until `GET pack/registry` answers). 3.6.0.48 (L889): the served index.html no longer carries
+either: `boot_data` is the keyed `GET /api/boot` the page reads before its first paint (ui/src/lib/boot.ts), and
+puts on <html> itself; `boot_html` stays the attributes' one spelling. `cli_target` is `halo studio
 --session [<id>]`, `section_target` the TUI's `/studio [<section>]`.
 3.3.11.0 R1: `prompt` (`halo studio --session <id> --prompt`) opens Session's
 Prompt panel with the keyboard in it: `&prompt=1` in the URL, `prompt: true`
@@ -132,6 +134,22 @@ def boot_html(page: bytes, sid: Optional[str] = None, *, cwd=None, state_dir=Non
         text += pack_sections_attr(cwd, state_dir)
     attr = text.encode("utf-8")
     return page.replace(b"<html", b"<html" + attr, 1) if b"<html" in page else page
+
+
+def boot_data(cwd=None, state_dir=None) -> dict:
+    """3.6.0.48 (L889): what the page learns about this harness before its first paint -- the newest live session and
+    the running packs' sections -- from the keyed `GET /api/boot`, never from the unkeyed index.html
+    (ui/src/lib/boot.ts loadBoot puts them on <html> as `data-live-session` / `data-pack-sections`)."""
+    try:
+        from halo_harness.packs.studio_registry import section_heads
+        heads = section_heads(cwd=cwd, state_dir=state_dir)
+    except Exception:  # a pack that cannot be read never stops the page
+        heads = []
+    return {"live_session": newest_live(), "pack_sections": heads or []}
+
+
+def get_boot(req):
+    return 200, boot_data(req.cwd, req.state_dir)
 
 
 def cli_target(asked: str, prompt: bool = False) -> "tuple[SectionTarget, str]":

@@ -92,6 +92,8 @@ from .doctor_config_api import ROUTES as _DOCTOR_CONFIG_ROUTES  # noqa: E402  (3
 ROUTES[len(ROUTES):] = _DOCTOR_CONFIG_ROUTES
 from .files_api import ROUTES as _FILES_ROUTES  # noqa: E402  (3.6.0.36: files/reveal, a clicked path's folder)
 ROUTES[len(ROUTES):] = _FILES_ROUTES
+from .session_open import get_boot as _get_boot  # noqa: E402  (3.6.0.48: GET boot, the page's first-paint data, keyed)
+ROUTES.append(("GET", r"^boot$", _get_boot))
 
 _PREFIXES = (("media", "halo_harness.studio.media_api", "dispatch_media"),
              ("sessions", "halo_harness.studio.sessions_api", "dispatch_sessions"),

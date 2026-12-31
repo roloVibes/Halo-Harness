@@ -69,6 +69,7 @@ def start(model_path, *, runtime: str, port: int = 0, window: int, ngl: int, par
     from halo_harness.children import read_start  # 3.6.0.1: read again while unreadable
     from halo_harness.providers import local_runtime as R
     from halo_harness.providers import local_server_cmd as C
+    from halo_harness.local_pool.launch import _no_key_file  # 3.6.0.48 D2: the pool's reading of a refused flag
     if state_dir is None:
         from halo_harness.config.paths import bridge_home
         state_dir = bridge_home()
@@ -87,34 +88,34 @@ def start(model_path, *, runtime: str, port: int = 0, window: int, ngl: int, par
     flags = {"window": int(window), "ngl": int(ngl), "parallel": int(parallel or 1), "kv_type": kv_type,
              "flash_attn": bool(flash_attn), "num_predict": num_predict}
     info.flags = flags
+    # 3.6.0.48 D2 (L902): a llama-server on loopback gets a fresh key in a private file (mlx_lm.server has no key option)
+    key_file, key = C.loopback_key(state_dir, sid) if runtime != "mlx" else (None, None)
     info.argv = (C.mlx_argv(prefix, path=path, port=port) if runtime == "mlx"
-                 else C.llama_argv(prefix, path=path, model=model, port=port, flags=flags))
+                 else C.llama_argv(prefix, path=path, model=model, port=port, flags=flags, key_file=key_file))
     log = Path(log_dir or servers_dir(state_dir)) / f"{sid}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     info.log = str(log)
-    with open(log, "ab") as out:
-        out.write(f"--- halo starts: {' '.join(info.argv)}\n".encode("utf-8"))
-        out.flush()
-        try:  # 3.3.14.0 R2 (REVIEW #22): a tool child's environment, Halo's provider keys left out
-            from halo_harness.engines.launch_env import child_env
-            from halo_harness.closing import server_kw  # 3.6.0.0 R10: --keep, home-tied, or this halo's own child
-            proc = subprocess.Popen(info.argv, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                    **server_kw(bool(keep), child_env()))
-        except OSError as e:
-            info.ok, info.say = False, f"{runtime} did not start: {e}"
-            return info
-    R._register_popen(proc)
-    info.pid = proc.pid
-    from halo_harness.closing import server_owner  # 3.6.0.0 R10: a home-tied server's owner is its home watch
-    owner_pid, owner_start = server_owner(proc, bool(keep), state_dir)
-    entry = {"model": model, "runtime": FMT.get(runtime, runtime), "pid": proc.pid, "port": port,
-             "base_url": f"{info.url}/v1", "started": datetime.now(timezone.utc).isoformat(), "keep": bool(keep),
-             "owner_pid": owner_pid, "owner_start": owner_start, "proc_start": read_start(proc.pid),
-             "cmdline": list(info.argv), "ready": False, "id": sid, "kind": runtime, "model_path": str(path),
-             "flags": flags, "sources": info.sources, "log": str(log), "halo": True,
-             "launcher_pid": os.getpid(), "home_tied": owner_pid != os.getpid()}  # 3.6.0.0 R10: its home watch owns it
-    with R._registry_lock(state_dir):  # keyed by id: two servers of one model are two rows
-        R.save_registry(state_dir, [e for e in R.load_registry(state_dir) if e.get("id") != sid and e.get("port") != port] + [entry])
+    proc = _spawn(info.argv, info, log, keep, runtime)
+    if proc is None:
+        return info
+
+    def enter(proc):
+        R._register_popen(proc)
+        info.pid = proc.pid
+        from halo_harness.closing import server_owner  # 3.6.0.0 R10: a home-tied server's owner is its home watch
+        owner_pid, owner_start = server_owner(proc, bool(keep), state_dir)
+        entry = {"model": model, "runtime": FMT.get(runtime, runtime), "pid": proc.pid, "port": port,
+                 "base_url": f"{info.url}/v1", "started": datetime.now(timezone.utc).isoformat(), "keep": bool(keep),
+                 "owner_pid": owner_pid, "owner_start": owner_start, "proc_start": read_start(proc.pid),
+                 "cmdline": list(info.argv), "ready": False, "id": sid, "kind": runtime, "model_path": str(path),
+                 "flags": flags, "sources": info.sources, "log": str(log), "halo": True,
+                 "launcher_pid": os.getpid(), "home_tied": owner_pid != os.getpid()}  # 3.6.0.0 R10: its home watch owns it
+        if key_file is not None:
+            entry["key_file"] = str(key_file)  # 3.6.0.48 D2 (L902): where Halo's own clients read it (key_for_url)
+        with R._registry_lock(state_dir):  # keyed by id: two servers of one model are two rows
+            R.save_registry(state_dir, [e for e in R.load_registry(state_dir) if e.get("id") != sid and e.get("port") != port] + [entry])
+
+    enter(proc)
     size = path.stat().st_size if path.is_file() else None
     cap = wait_s if wait_s is not None else R._startup_timeout_for_size(size)
     end = time.monotonic() + cap
@@ -126,6 +127,15 @@ def start(model_path, *, runtime: str, port: int = 0, window: int, ngl: int, par
         if proc.poll() is not None:
             R.drop_registry_entries(state_dir, [(model, proc.pid)])
             R._forget_popen(proc.pid)
+            if key_file is not None and "key" not in info.sources and _no_key_file(log):
+                # 3.6.0.48 D2: a build without --api-key-file: once more with --api-key, said (the pool's way)
+                real = C.llama_argv(prefix, path=path, model=model, port=port, flags=flags, key=key)
+                info.argv, info.sources["key"] = _redact(real), KEY_ARGV
+                proc = _spawn(real, info, log, keep, runtime)
+                if proc is None:
+                    return info
+                enter(proc)
+                continue
             info.ok = False
             info.say = f"{runtime} exited ({proc.returncode}) before it answered /health: " + " | ".join(C.tail_lines(log, 6))
             return info
@@ -135,7 +145,33 @@ def start(model_path, *, runtime: str, port: int = 0, window: int, ngl: int, par
     _mark(state_dir, sid, ready=info.ready)
     info.say = (f"serving {model} on {info.url} -- use it as hf:local/{model}" if info.ready else
                 f"still loading after {cap:.0f} s: it goes on in the background (halo local log {sid} shows its progress)")
+    if info.sources.get("key") == KEY_ARGV:
+        info.say += f" ({KEY_ARGV})"
     return info
+
+
+KEY_ARGV = ("this llama-server does not know --api-key-file: started again with --api-key, so its key is on its command "
+            "line (the process list shows it to local users); a newer build reads the file")
+
+
+def _redact(argv: list) -> list:
+    return [("***" if i and argv[i - 1] == "--api-key" else x) for i, x in enumerate(argv)]
+
+
+def _spawn(argv: list, info: ServerInfo, log: Path, keep: bool, runtime: str):
+    """The server's process for `argv`, its output to `log` (a key on the command line written as ***); None, said in
+    `info`, when it did not start."""
+    with open(log, "ab") as out:
+        out.write(f"--- halo starts: {' '.join(_redact(argv))}\n".encode("utf-8"))
+        out.flush()
+        try:  # 3.3.14.0 R2 (REVIEW #22): a tool child's environment, Halo's provider keys left out
+            from halo_harness.engines.launch_env import child_env
+            from halo_harness.closing import server_kw  # 3.6.0.0 R10: --keep, home-tied, or this halo's own child
+            return subprocess.Popen(argv, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                    **server_kw(bool(keep), child_env()))
+        except OSError as e:
+            info.ok, info.say = False, f"{runtime} did not start: {e}"
+            return None
 
 
 def _mark(state_dir, sid: str, **fields) -> None:
