@@ -156,13 +156,16 @@ def test_f10_read_deny_gates_bash_readers(ctx: Ctx):
     # against the cwd IN EFFECT, so a rule anchored at sub/.env fires on
     # `cd sub; cat .env` -- while `cd ~; cat .env` reads a DIFFERENT file
     # than the project-anchored rule describes (allowed -- correct
-    # semantics, the rule is about tmp/.env, not ~/.env).
+    # semantics, the rule is about tmp/.env, not ~/.env). 3.6.0.48 Q12: ~/.env is outside the working folders, so
+    # default asks about it as the Read tool would (the mode's ask, not the rule's deny).
     deny2 = [P.parse_rule("Read(sub/.env)", source="user", base_dir=tmp)]
     engine2 = P.PermissionEngine(mode="default", cwd=tmp, deny_rules=deny2)
     ctx.check("cd sub; cat .env denied (live-cwd aware)",
               engine2.decide("Bash", {"command": "cd sub && cat .env"}).action == "deny")
-    ctx.check("cd ~; cat .env allowed (different file than the rule names)",
-              engine.decide("Bash", {"command": "cd ~; cat .env"}).action == "allow")
+    d_home = engine.decide("Bash", {"command": "cd ~; cat .env"})
+    ctx.check(f"cd ~; cat .env is not denied by the rule (a different file than it names); default asks, as for a "
+              f"read outside the working folders, got {d_home.action} ({d_home.reason[:60]})",
+              d_home.action == "ask" and d_home.matched_rule is None and "read_outside" in d_home.reason)
     ctx.check("Read .env denied", engine.decide("Read", {"file_path": str(tmp / ".env")}).action == "deny")
     engine_auto = P.PermissionEngine(mode="auto", cwd=tmp, deny_rules=deny)
     ctx.check("auto: deny rule still denies cat .env",

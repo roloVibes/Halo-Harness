@@ -29,6 +29,7 @@ import json
 import os
 import re
 import shlex
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -547,14 +548,21 @@ _FUNC_NAME_RE = re.compile(r"^[A-Za-z_][\w.:-]*$")
 
 
 def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
-                heredocs: bool = False) -> "tuple[list, bool, bool]":
+                heredocs: bool = False, comment_born: Optional[list] = None,
+                seps: Optional[list] = None) -> "tuple[list, bool, bool]":
     """split_bash_segments' scanner: (segments, unclosed, saw_ansi).
     `groups=False` (deny/ask candidates only) also cuts inside every
     `( )`/`{ }`/`$( )`. `unclosed`: a quote, backquote, group or `${` is
     still open at the end. `saw_ansi`: an unquoted `$'..'` was read.
     `heredocs=True` (round three, allow rules only): a here-document in a `$( )` of a double-quoted word is read as
-    bash reads it (perm_scan.close_paren)."""
+    bash reads it (perm_scan.close_paren).
+    `comment_born` (3.6.0.48 L934): when a list is given, it gets one flag per returned segment: True for a segment
+    that begins inside a `#` comment (the split cuts a comment at `;`/`&`/`|` too, so that deny rules fail closed).
+    `seps` (3.6.0.48, FIX2-A): when a list is given, it gets the separator that ends each returned segment (`;`,
+    `&&`, `||`, `|`, `|&`, `&`, `;;`, a newline; "" for the last)."""
     segments, buf = [], []
+    born, born_next = [], [False]
+    sep_list, sep_next = [], [""]
     i, n = 0, len(command)
     stack: list = []  # open groups, innermost last: [kind, outer word, outer word_cmd]
     in_single = in_double = in_ansi = in_comment = False
@@ -565,6 +573,10 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
     def _flush():
         segments.append("".join(buf))
         buf.clear()
+        born.append(born_next[0])
+        born_next[0] = in_comment  # 3.6.0.48 L934: the next segment begins inside the comment
+        sep_list.append(sep_next[0])
+        sep_next[0] = ""
 
     def _w(text):  # text that belongs to the word in progress
         nonlocal cmd_pos, word_cmd, last_cmd_name
@@ -679,6 +691,7 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
                 buf.append("\n" + command[k:end])
                 k = end
             pending_bodies.clear()
+            sep_next[0] = "\n"
             _flush()
             i = k
             continue
@@ -737,7 +750,7 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
             last_cmd_name = False
             prev = command[i - 1] if i > 0 else ""
             nxt = command[i + 1] if i + 1 < n else ""
-            if c == "&" and (prev in (">", "<") or nxt == ">") or c in "<>":
+            if c == "&" and (prev in (">", "<") or nxt == ">") or c in "<>" or (c == "|" and prev == ">"):
                 cmd_pos = False  # part of a redirection (2>&1, &>file, ...), not a separator
                 buf.append(c); i += 1; continue
             cmd_pos = True  # also after a `)` that closes nothing: a `case` pattern's
@@ -748,6 +761,7 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
             if stack:
                 buf.append(command[i:i + step])
             else:
+                sep_next[0] = command[i:i + step]
                 _flush()
             i += step
             continue
@@ -756,6 +770,10 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
     unclosed = unclosed or bool(stack) or in_single or in_double or in_ansi
     if buf:
         _flush()
+    if comment_born is not None:
+        comment_born.extend(f for s, f in zip(segments, born) if s.strip())
+    if seps is not None:
+        seps.extend(f for s, f in zip(segments, sep_list) if s.strip())
     return [s.strip() for s in segments if s.strip()], unclosed, saw_ansi
 
 
@@ -1481,7 +1499,74 @@ def _extra_deny_candidates(seg: str, _depth: int = 0) -> list:
             for part in [payload] + subs + groups:
                 for sub in split_bash_segments(part, opener_scan=True) or [part]:
                     forms.extend(_extra_deny_candidates(sub, _depth + 1))
+        cmd_texts, ps_texts = _other_shell_payloads(stripped)  # 3.6.0.48 (A3, O243)
+        for text in cmd_texts:
+            for sub in split_bash_segments(text, opener_scan=True) or [text]:
+                forms.extend(_extra_deny_candidates(sub, _depth + 1))
+        for text in ps_texts:
+            for cand in dict.fromkeys(ps_candidates(text)):
+                forms.extend(_extra_deny_candidates(cand, _depth + 1))
     return [f for f in forms if f]
+
+
+def _other_shell_payloads(seg: str) -> "tuple[list, list]":
+    """3.6.0.48 (A3, O243): (the texts a Bash segment hands to cmd.exe, the texts it hands to PowerShell): the body
+    of `cmd /c|/k|/r ...` (Git Bash's `cmd //c ...` too) with its cmd pieces, and the `-Command`/`-c` string of
+    `powershell`/`pwsh`, as the PowerShell side reads them (perm_ps.payloads). Deny and ask candidates only."""
+    tokens = _deny_tokens(seg)
+    head = tokens[0].replace("\\", "/").rsplit("/", 1)[-1].lower() if tokens else ""
+    if head in _pa._CMD:
+        # 3.6.0.48 (FIX2-A): `/c` glued to its text (`cmd /cpython`) is cmd's switch too
+        text = re.sub(r"(?<=\s)//?([ckrCKR])(?=[^\s:])", r"/\1 ", seg.strip(), count=1)
+        texts = _pa.payloads(re.sub(r"(?<=\s)//([ckrCKR])(?=\s|$)", r"/\1", text))
+        return list(dict.fromkeys(texts + [_cmd_as_read(t) for t in texts])), []
+    if head in _pa._NESTED:
+        return [], list(dict.fromkeys(_pa.payloads(seg.strip()) + _ps_command_texts(seg)))
+    return [], []
+
+
+def _cmd_as_read(text: str) -> str:
+    """3.6.0.48 (FIX2-A, O243): a piece of a `cmd /c` string as cmd reads it: `^` (its escape) off, `\\` a folder
+    separator (`C:\\x\\python.exe` names python), a leading `@` (echo off) and cmd's own `call` off."""
+    text = re.sub(r"\^(.)", r"\1", text).replace("\\", "/").strip()
+    for _ in range(4):
+        text = text.lstrip("@").strip()
+        m = re.match(r"(?i)call\s+", text)
+        if m is None:
+            break
+        text = text[m.end():]
+    return text
+
+
+# 3.6.0.48 (FIX2-A, O243): powershell's / pwsh's switches that take a value (any unique prefix is accepted)
+_PS_VALUE_SWITCHES = ("executionpolicy", "ep", "windowstyle", "version", "psconsolefile", "inputformat",
+                      "outputformat", "of", "configurationname", "configurationfile", "workingdirectory", "wd",
+                      "settingsfile", "custompipename", "encodedarguments", "ea")
+
+
+def _ps_command_texts(seg: str) -> list:
+    """3.6.0.48 (FIX2-A, O243): the command text powershell / pwsh runs, as it reads its own switches: `-Command` by
+    any unique prefix (`-Com`), with `/` for `-` (Git Bash's `//c` reaches it as `/c`), and the words after the
+    switches when no switch names them (Windows PowerShell's default is -Command). [] for -File and
+    -EncodedCommand (the caller's opaque test reads them)."""
+    toks = _pa._tokens(_pa.clean_head(seg))
+    i = 1
+    while i < len(toks):
+        t = toks[i]
+        name = re.sub(r"^(?://?|--?)", "", t).lower() if re.match(r"^(?://?|--?)[A-Za-z]", t) else ""
+        if not name:
+            return [_pa._unquote(" ".join(toks[i:]))] if i < len(toks) else []
+        name = name.split(":", 1)[0]
+        if name in ("c", "cmd", "command") or (len(name) >= 3 and "command".startswith(name)):
+            return [_pa._unquote(" ".join(toks[i + 1:]))] if i + 1 < len(toks) else []
+        if name in ("f", "file", "e", "ec", "enc") or "encodedcommand".startswith(name) and len(name) >= 2 \
+                or (len(name) >= 2 and "file".startswith(name)):
+            return []
+        if ":" not in t and any(v.startswith(name) for v in _PS_VALUE_SWITCHES):
+            i += 2
+            continue
+        i += 1
+    return []
 
 
 # =============================================================================
@@ -1650,6 +1735,9 @@ class Decision:
     # 3.6.0.32 R: True only for an ask the mode table made (no rule matched: the agent's own careful mode asked), so
     # crew/run_consent.py can tell it from an explicit ask rule; every other decision leaves it False.
     mode_ask: bool = False
+    # 3.6.0.48 Q12: the mode-table row of a mode's ask ("read_outside" for a read outside the working folders, which
+    # crew/run_consent.lift leaves as it is); "" for every other decision.
+    category: str = ""
 
 
 def _str_field(tool_input, key: str) -> str:
@@ -2025,6 +2113,10 @@ class PermissionEngine:
         self.ask_rules = list(ask_rules or [])
         self.allow_rules = list(allow_rules or [])
         self._parent_engine = _clamp.ref(parent)  # 3.4.1.2 (ENGINE-5): a sub-agent's engine reads its parent's mode
+        # 3.6.0.48 (A3, O829): the helpers' engines, which a deny or ask rule added to this session reaches too
+        self._child_engines = weakref.WeakSet()
+        if parent is not None and isinstance(getattr(parent, "_child_engines", None), weakref.WeakSet):
+            parent._child_engines.add(self)
         self.mode = mode
         self.cwd = Path(cwd)
         self.extra_dirs = [Path(d) for d in (extra_dirs or [])]
@@ -2040,6 +2132,9 @@ class PermissionEngine:
         # Read is allowed under it in every mode (the model re-reads output a tool it ran produced; the path is
         # random per session, so no rule could allow it).
         self.tool_results_dir: Optional[Path] = None
+        # 3.6.0.48 L929: the folder the session's persistent shell is in, set by agent/policy_gate around the decision
+        # of a model's Bash call (an earlier call's `cd` moved it); None: the walk starts in `cwd`
+        self.bash_cwd = None
         # H4 scope C: a Skill tool's `allowed-tools` grant, live in
         # `allow_rules` (so every existing match path just works) but
         # marked here so `clear_temporary_allow_rules` (agent/loop.py's
@@ -2089,7 +2184,18 @@ class PermissionEngine:
                 self._temp_allow_start = len(self.allow_rules)
             self._temp_allow_rules.append(rule)  # finding 11: identity, not just index
         target.append(rule)
+        if action in ("deny", "ask"):
+            self._reach_helpers(rule, action)
         return True
+
+    def _reach_helpers(self, rule: "Rule", action: str) -> None:
+        """3.6.0.48 (A3, O829): a deny or ask rule added to the running session holds for the helpers already
+        running (their engines copied the rules once, at their start) and theirs; an allow rule stays this one's."""
+        for child in list(self._child_engines):
+            rules = child.deny_rules if action == "deny" else child.ask_rules
+            if not any(r is rule for r in rules):
+                rules.append(rule)
+                child._reach_helpers(rule, action)
 
     def add_session_allow_rule(self, rule_text: str, *, temporary: bool = False) -> bool:
         """Teach THIS session one more allow rule (U2's `allow_session` /
@@ -2261,11 +2367,14 @@ class PermissionEngine:
         # finding 15: searchers, stream editors and copiers read the file too
         "grep", "egrep", "fgrep", "rg", "ag", "sed", "awk", "gawk", "mawk", "cp", "tar",
         "sort", "uniq", "cut", "paste", "diff", "cmp", "jq", "bat", "base64", "sha1sum", "sha512sum",
+        # 3.6.0.48 (FIX2-A, L951): the read-only list's verbs that print a file
+        "fold", "fmt", "expand", "unexpand", "pr", "column", "tsort", "comm",
     })
     # readers whose first non-option word is a pattern / script, not a path
     _BASH_PATTERN_FIRST = frozenset({"grep", "egrep", "fgrep", "rg", "ag", "sed", "awk", "gawk", "mawk", "jq"})
     _REDIRECT_IN_RE = re.compile(r"(?<![<>&])<(?![<(&>])\s*(\S+)")
-    _REDIRECT_OUT_RE = re.compile(r"(?<![>&])>>?\s*(\S+)")  # > file, >> file, 1> file, 2> file, &> file
+    # > file, >> file, 1> file, 2> file, &> file, &>> file, >| file, >& file (3.6.0.48 FIX2-A: the last three)
+    _REDIRECT_OUT_RE = re.compile(r"(?<![>&])&?>>?(?:\||&(?![\d-]))?\s*(\S+)")
     # finding 54 (3.3.11.0 security review M2): redirect-OUT targets
     # checked against Edit/Write path deny rules (line mirrors _REDIRECT_IN_RE)
     _PATTERN_LONG = ("--regexp", "--expression")
@@ -2381,8 +2490,9 @@ class PermissionEngine:
         rules = self.deny_rules if action == "deny" else self.ask_rules
         if not any(r.kind == "path" and r.tool == "Read" for r in rules):
             return None
-        for seg, cwd in self._bash_read_units(command, self.cwd, pieces_cwd=self._NO_CWD_GUESS):
-            hit = self._bash_unit_read_hit(seg, cwd, rules, action)
+        glob_opts = _ps.sets_glob_options(command)  # 3.6.0.48 (A2, L955)
+        for seg, cwd in self._bash_read_units(command, self._bash_start(), pieces_cwd=self._NO_CWD_GUESS):
+            hit = self._bash_unit_read_hit(seg, cwd, rules, action, glob_opts)
             if hit is not None:
                 return hit
         return None
@@ -2391,13 +2501,16 @@ class PermissionEngine:
         """finding 54 (3.3.11.0 M2): a redirect-OUT target (> file, &> file, >> file) is gated by Edit/Write path
         deny rules like a redirect-IN target by Read rules; 3.4.1.2 (ENGINE-4) adds what cp, mv, install, ln, tee,
         rm, unlink, shred, truncate and dd write or remove (permissions_bash_io.write_targets)."""
-        rules = self.deny_rules if action == "deny" else self.ask_rules  # "ask": crew/run_consent.lift only
+        rules = self.deny_rules if action == "deny" else self.ask_rules  # "ask": _decide_bash and run_consent.lift
         if not any(r.kind == "path" and r.tool == "Edit" for r in rules):
             return None
-        for seg, cwd in self._bash_read_units(command, self.cwd, pieces_cwd=self._NO_CWD_GUESS):
+        glob_opts = _ps.sets_glob_options(command)  # 3.6.0.48 (A2, L955)
+        for seg, cwd in self._bash_read_units(command, self._bash_start(), pieces_cwd=self._NO_CWD_GUESS):
             guess = cwd is not self._NO_CWD_GUESS
             cwd = cwd if guess else None
+            trees = set(_bash_io.removed_trees(_deny_tokens(seg)))  # 3.6.0.48 (A3, L1081): `rm -r` / `mv` folders
             for m in self._REDIRECT_OUT_RE.findall(seg) + _bash_io.write_targets(_deny_tokens(seg)):
+                walk = m in trees
                 m = m.strip("'\"").strip()  # r3: and the quotes inside a word (`"$HOME"/x`), as bash removes them
                 m = m.replace('"', "") if ("$" in m or "`" in m) else m
                 m = re.sub(r"\$[$?!#]", "0", m)  # r3: `$$`, `$?`, `$!`, `$#` expand to digits only (`/tmp/out.$$`)
@@ -2420,38 +2533,82 @@ class PermissionEngine:
                         targets, unsure = [tok], None
                         if any(ch in tok for ch in "*?[") or _ps.glob_unread_by_python(tok):
                             targets, unsure = self._bash_glob(tok if rooted else str(cwd / tok))  # r3: as a reader's
+                            if glob_opts:  # 3.6.0.48 (A2, L955): `shopt -s dotglob` ... in the line
+                                unsure = _ps.bash_glob_for_python(tok if rooted else str(cwd / tok))
                         for t in targets:
                             target = Path(t) if (Path(t).is_absolute() or rooted) else (cwd / t)
                             hit = self._path_rule_hit(rules, "Edit", {"file_path": str(target)}, None, action=action)
+                            if hit is None and walk:
+                                hit = self._tree_write_hit(rules, target, action)
                             if hit is not None:
                                 return hit
                         if unsure is not None:
-                            hit = self._folder_rule_hit(rules, unsure, action, tool="Edit", dots=False)
+                            hit = self._folder_rule_hit(rules, unsure, action, tool="Edit", dots=glob_opts,
+                                                        walks=glob_opts)
                             if hit is not None:
                                 return hit
+        return None
+
+    def _tree_write_hit(self, rules: list, target: Path, action: str) -> Optional[Rule]:
+        """3.6.0.48 (A3, L1081): a folder a recursive `rm` or a `mv` takes away: the first Edit path rule that names
+        a file or folder in it (bounded walk, a cheap name match first; past 100000 entries, a rule that may name something below it), or None.
+        A link (or a junction) is taken away itself, not what it points to; a folder that is not there holds nothing."""
+        try:
+            if target.is_symlink() or getattr(os.path, "isjunction", lambda _p: False)(str(target)) \
+                    or not target.is_dir():
+                return None
+        except OSError:
+            return None
+        tools = _applicable_path_rule_source_tools("Edit", action)
+        regexes = [path_rule_regex(r.value, r.base_dir or self.cwd, any_depth=True)[0]
+                   for r in rules if r.kind == "path" and r.tool in tools and not r.negated]
+        top = str(target)
+        top_posix = _abs_posix(target)
+        seen = 0
+        for root, dirs, files in os.walk(top):
+            rel = os.path.relpath(root, top).replace("\\", "/")
+            here = top_posix if rel == "." else f"{top_posix.rstrip('/')}/{rel}"
+            for name in dirs + files:
+                seen += 1
+                if seen > 100000:
+                    return self._folder_rule_hit(rules, top, action, walks=True, tool="Edit")
+                posix = f"{here.rstrip('/')}/{name}"
+                forms = [posix, _win_normalize_posix(posix)] if _IS_WINDOWS else [posix]
+                if not any(rx.match(f) for rx in regexes for f in forms):
+                    continue  # the cheap reading first; a possible hit is decided by the full check (negations)
+                hit = self._path_rule_hit(rules, "Edit", {"file_path": os.path.join(root, name)}, None, action=action)
+                if hit is not None:
+                    return hit
         return None
 
     @staticmethod
     def _bash_drive_readings(tok: str, cwd: "Optional[Path]") -> list:
         """3.6.0.46 perms:P4: the word as Git Bash opens it when its `..` climbs past the drive's root, and (r2, M1)
-        beside it the drive path a climb that goes on with `c/`, `cygdrive/c/` or `proc/` may be."""
+        beside it the drive path a climb that goes on with `c/`, `cygdrive/c/` or `proc/` may be. 3.6.0.48 (A2): and
+        the real folder of a word in Git Bash's own folders (`/tmp/x` is %TEMP%/x) or of a climb from a cwd there."""
+        real = [d for d in (_ps.bash_mount_real_path(tok),) if d]
         if cwd is None:
-            return [tok]
-        return [_ps.bash_relative_drive_path(tok, cwd) or tok] + [
-            d for d in (_ps.bash_mount_drive_path(tok, cwd),) if d]
+            return [tok] + real
+        out = [_ps.bash_relative_drive_path(tok, cwd) or tok] + [
+            d for d in (_ps.bash_mount_drive_path(tok, cwd),) if d] + real
+        rel = _ps.bash_mount_relative_path(tok, cwd)
+        if rel is not None and not _ps.same_path(rel, cwd / out[0]):
+            out.append(rel)
+        return out
 
     @staticmethod
     def _first_path_rule(rules: list, tool: str) -> Optional[Rule]:
         """3.6.0.46 perms:P4 (r2): the rule a word the engine cannot place is held to: the first `tool` path rule."""
         return next((r for r in rules if r.kind == "path" and r.tool == tool and not r.negated), None)
 
-    def _bash_unit_read_hit(self, seg: str, cwd: "Optional[Path]", rules: list, action: str) -> Optional[Rule]:
+    def _bash_unit_read_hit(self, seg: str, cwd: "Optional[Path]", rules: list, action: str,
+                            glob_opts: bool = False) -> Optional[Rule]:
         guess = cwd is not self._NO_CWD_GUESS  # a P1 piece: its relative words are not read
         cwd = cwd if guess else None
         tokens = _deny_tokens(seg)
         words = [m.strip("'\"") for m in self._REDIRECT_IN_RE.findall(seg)]
-        walks = False
-        head = tokens[0].replace("\\", "/").rsplit("/", 1)[-1] if tokens else ""
+        walks = _bash_io.source_walks(tokens)  # 3.6.0.48 (A2): scp -r / rsync -a / zip -r send a folder's files
+        head = _bash_io._head(tokens)  # 3.6.0.48 (FIX2-A): `cat.exe` on Windows too
         words += _bash_io.read_sources(tokens)  # 3.4.1.2 (ENGINE-4): mv's / ln's sources, dd if=, truncate -r
         if tokens:
             if head in self._BASH_FILE_READERS:
@@ -2484,6 +2641,8 @@ class PermissionEngine:
                     targets, unsure = [tok], None
                     if any(ch in tok for ch in "*?[") or _ps.glob_unread_by_python(tok):
                         targets, unsure = self._bash_glob(tok if rooted else str(cwd / tok))
+                        if glob_opts:  # 3.6.0.48 (A2, L955): `shopt -s dotglob` ... in the line: any file below
+                            unsure = _ps.bash_glob_for_python(tok if rooted else str(cwd / tok))
                     for t in targets:
                         target = Path(t) if (Path(t).is_absolute() or rooted) else (cwd / t)
                         hit = self._path_rule_hit(rules, "Read", {"file_path": str(target)}, None, action=action)
@@ -2491,7 +2650,8 @@ class PermissionEngine:
                             hit = self._dir_rule_hit(rules, target, action, skip_hidden=skip_hidden)
                         if hit is not None:
                             return hit
-                    hit = self._folder_rule_hit(rules, unsure, action, walks=walks) if unsure is not None else None
+                    hit = self._folder_rule_hit(rules, unsure, action, walks=walks or glob_opts) \
+                        if unsure is not None else None
                     if hit is not None:
                         return hit
         return None
@@ -2631,6 +2791,10 @@ class PermissionEngine:
             read_ask = self._bash_read_deny_hit(command, action="ask")
             if read_ask is not None:
                 return self._resolve_ask("Bash", tool_input, None, read_ask)
+            # 3.6.0.48 (A3, L1086): and Edit ASK path rules the same treatment as Edit deny ones for its writes
+            write_ask = self._bash_write_deny_hit(command, action="ask")
+            if write_ask is not None:
+                return self._resolve_ask("Bash", tool_input, None, write_ask)
 
         if self.mode in ("auto", "bypassPermissions"):
             return Decision("allow", "mode allows (no deny/ask rule matched)", source="mode")
@@ -2645,6 +2809,10 @@ class PermissionEngine:
             # consulted too late, after the allow hit).
             if self.mode == "plan" and (git_runs or not _bash_command_all_segments_readonly(command)):
                 return Decision("deny", plan_mode_refusal("this Bash command"), source="mode")
+            # 3.6.0.48 Q12: a command the read-only list passed (no rule of the person's names it) that reads outside
+            # the working folders is decided as the Read tool's read there
+            if not allow_bare and self._bash_reads_outside(command, allow_patterned):
+                return self._mode_table_decision("Bash", tool_input, None, category="read_outside")
             return Decision("allow", "allowed by an explicit Bash rule", source="rules")
 
         return self._mode_table_decision("Bash", tool_input, None)
@@ -2746,7 +2914,7 @@ class PermissionEngine:
         if tool_name == "Bash":
             command = _str_field(tool_input, "command")
             if _bash_command_all_segments_readonly(command) and not self._git_runs_repo_program(command):
-                return "readonly_bash"
+                return "read_outside" if self._bash_reads_outside(command) else "readonly_bash"  # 3.6.0.48 Q12
             if self._bash_is_edit_like_in_workdir(command):
                 return "edit_write_in_workdir"
             return "other"
@@ -2793,7 +2961,8 @@ class PermissionEngine:
         (perm_gitconfig), or where the engine cannot tell which repository it is (an unknown cwd)."""
         # 3.6.0.48 (FIX2-B): no early return on the raw text: `g''h`, `'g'h`, `g\h` are `gh` to the shell and here
         from halo_harness.perm_gitconfig import repo_config_runs_program
-        units = [(seg, cwd) for seg, cwd in self._bash_read_units(command, self.cwd) if _is_git_segment(seg, ("git", "gh"))]
+        units = [(seg, cwd) for seg, cwd in self._bash_read_units(command, self._bash_start())
+                 if _is_git_segment(seg, ("git", "gh"))]
         known = {seg for seg, cwd in units if cwd is not None}
         for seg, cwd in units:
             tokens = _tokenize_loose(seg)
@@ -2839,11 +3008,14 @@ class PermissionEngine:
         # and a climb past the drive's root goes on to them: where the shell is then is unknown
         if _ps.bash_mount_path(dest) or _ps.bash_climb_leaves_drive(dest, cur):
             return None
+        bash_reading = _ps.bash_mount_relative_path(dest, cur) if cur is not None else None
         if cur is not None:  # 3.6.0.46 perms:P4: Git Bash's `..` climbs past the drive's root
             dest = _ps.bash_relative_drive_path(dest, cur) or dest
         p = Path(dest)
         if p.is_absolute():
             return p
+        if bash_reading is not None and not _ps.same_path(bash_reading, cur / p):
+            return None  # 3.6.0.48 (A2, M1): from %TEMP% (`/tmp/x`) Git Bash's `../../c/y` is `C:/y`: unknown
         return (cur / p) if cur is not None else None
 
     def _bash_cwd_walk(self, command: str, start: "Optional[Path]", _depth: int = 0) -> "tuple[list, Optional[Path]]":
@@ -2855,22 +3027,389 @@ class PermissionEngine:
         not. Callers treat None as unknown -- never as the project cwd."""
         pairs: list = []
         cur = start
-        for seg in split_bash_segments(command, opener_scan=True):
+        born: list = []  # 3.6.0.48 L934: which segments begin inside a `#` comment
+        seps: list = []  # 3.6.0.48 (FIX2-A): the separator after each segment
+        segments = _split_bash(command, opener_scan=True, comment_born=born, seps=seps)[0]
+        heads = [self._walk_tokens(seg) for seg in segments]
+        # 3.6.0.48 (FIX2-A, L934): a `cd` bash may not run, or runs in a subshell, does not move the shell for sure:
+        # after `false && cd X`, an `if`/`case`/loop body's `cd` or a list sent to the background with `&`, the shell
+        # is where it was or (when the two may differ) not known; a pipeline's `cd` moves nothing (its last stage's
+        # may, with `shopt -s lastpipe`: not known)
+        compounds: list = []  # open if/case/loop: [closer, cwd at its start, a `cd` in it]
+        list_start, pending, prev_sep = cur, None, ""
+        for k, (seg, in_comment) in enumerate(zip(segments, born)):
+            sep = seps[k] if k < len(seps) else ""
+            if prev_sep in ("", ";", "\n", "&", ";;", ";&", ";;&"):  # a new and-or list
+                if pending is not None:
+                    cur = cur if (cur is not None and _ps.same_path(cur, pending)) else None
+                pending, list_start = None, cur
+            elif prev_sep == "||" and pending is not None:
+                cur = None  # it runs where the `cd` before may not have run
+            prev_sep = sep
+            tokens = heads[k]
+            opener = tokens[0] if tokens else ""
+            while tokens and (_ENV_ASSIGN_ANY_RE.match(tokens[0]) or tokens[0] in _ps.CONTROL_WORDS
+                              or tokens[0] in ("for", "select", "case")):
+                tokens = self._walk_skip_compound_head(tokens)
+            closer = tokens[0] if tokens else ""
+            if opener in self._WALK_OPENERS and not in_comment:
+                compounds.append([self._WALK_OPENERS[opener], cur, False])
+                if opener in ("while", "until", "for", "select") and self._walk_loop_moves(heads, k):
+                    cur = None  # a loop's `cd`: its body runs again where the last pass left it
+            elif compounds and not in_comment and (opener in ("else", "elif") or (
+                    compounds[-1][0] == "esac" and tokens and tokens[0].endswith(")"))):
+                cur = compounds[-1][1]  # another branch: it runs where the compound began
+                tokens = tokens[1:] if opener not in ("else", "elif") else tokens
             pairs.append((seg, cur))
-            tokens = _tokenize_loose(seg)
-            while tokens and (_ENV_ASSIGN_ANY_RE.match(tokens[0]) or tokens[0] in _ps.CONTROL_WORDS):
-                tokens.pop(0)
+            if tokens and compounds and closer == compounds[-1][0] and not in_comment:
+                _closer, entry, moved = compounds.pop()
+                cur = None if moved else entry
+                list_start = entry
+                tokens = []
+            while tokens and tokens[0] in ("builtin", "command") and tokens[1:2] and \
+                    not tokens[1].startswith(("-v", "-V")):  # 3.6.0.48 (FIX2-A, Q12): `builtin cd X` is `cd X`
+                tokens = tokens[2:] if tokens[1] == "-p" else tokens[1:]
             if not tokens:
-                continue
-            if tokens[0] in ("cd", "pushd"):
-                cur = self._cd_destination(tokens[1:], cur, pushd=tokens[0] == "pushd")
-            elif tokens[0] == "popd":
-                cur = None
-            elif seg.lstrip().startswith("{") and _depth < 4:
-                groups = _scan.span_bodies(seg, nested=False)[1]
-                if groups:
-                    cur = self._bash_cwd_walk(groups[0], cur, _depth + 1)[1]
+                pass
+            elif in_comment and (tokens[0] in ("cd", "pushd", "popd") or seg.lstrip().startswith("{")):
+                cur = None  # 3.6.0.48 L934: bash does not run a comment's `cd`: where the shell is is not known
+            elif tokens[0] in ("cd", "pushd", "popd") or (seg.lstrip().startswith("{") and _depth < 4):
+                before = cur
+                if tokens[0] in ("cd", "pushd"):
+                    after = self._cd_destination(tokens[1:], cur, pushd=tokens[0] == "pushd")
+                elif tokens[0] == "popd":
+                    after = None
+                else:
+                    groups = _scan.span_bodies(seg, nested=False)[1]
+                    after = self._bash_cwd_walk(groups[0], cur, _depth + 1)[1] if groups else cur
+                piped = sep in ("|", "|&") or (k > 0 and seps[k - 1] in ("|", "|&"))
+                for c in compounds:
+                    c[2] = True
+                if piped:
+                    cur = before if sep in ("|", "|&") else None
+                elif k > 0 and seps[k - 1] in ("&&", "||") and not compounds:
+                    pending = before if pending is None else pending
+                    cur = after
+                else:
+                    cur = after
+            if sep == "&":  # the list ran in the background: the shell is where the list began
+                cur, pending = list_start, None
+        if pending is not None and _depth > 0:
+            cur = cur if (cur is not None and _ps.same_path(cur, pending)) else None
         return pairs, cur
+
+    # 3.6.0.48 (FIX2-A, L934): the compound commands whose body may not run (or runs more than once), and their end
+    _WALK_OPENERS = {"if": "fi", "while": "done", "until": "done", "for": "done", "select": "done", "case": "esac"}
+
+    @staticmethod
+    def _walk_tokens(seg: str) -> list:
+        return _tokenize_loose(seg)
+
+    @staticmethod
+    def _walk_skip_compound_head(tokens: list) -> list:
+        """The words of a segment once a leading control word is off: `then cd X` -> `cd X`; `for i in a b` and
+        `case x in` are their whole heads (`case x in p) cd X` -> `cd X`, a pattern's `p)` off too)."""
+        if tokens[0] in ("for", "select"):
+            return []
+        if tokens[0] == "case":
+            rest = tokens[tokens.index("in") + 1:] if "in" in tokens else []
+            return rest[1:] if rest and rest[0].endswith(")") else rest
+        return tokens[1:]
+
+    def _walk_loop_moves(self, heads: list, k: int) -> bool:
+        """True when a `cd`/`pushd`/`popd` is in the body of the loop that segment `k` opens."""
+        depth = 0
+        for tokens in heads[k:]:
+            words = [t for t in tokens if not _ENV_ASSIGN_ANY_RE.match(t)]
+            first = words[0] if words else ""
+            if first in self._WALK_OPENERS:
+                depth += 1
+            if any(w in ("cd", "pushd", "popd") for w in words):
+                return True
+            if first in ("done", "fi", "esac"):
+                depth -= 1
+                if depth <= 0:
+                    return False
+        return False
+
+    def _bash_start(self) -> Path:
+        """3.6.0.48 L929: the folder a Bash line starts in: the persistent shell's (`bash_cwd`), as tools/bash.py
+        starts the call there; the session's folder when none is set or it no longer exists (tools/bash.py falls back
+        to it then)."""
+        if self.bash_cwd:
+            try:
+                live = Path(self.bash_cwd)
+                if live.is_dir():
+                    return live
+            except (OSError, ValueError, TypeError):
+                pass
+        return self.cwd
+
+    # 3.6.0.48 Q12: the verbs of the read-only list that read the files or folders their operands name (the rest of
+    # the list reads none: echo, pwd, which, basename, dirname, tr, df, cd ...); the ones of them that read the folder
+    # the shell is in when they name none (a recursive grep too); and the short options whose value is a separate word
+    _RO_PATH_VERBS = frozenset({
+        "ls", "cat", "head", "tail", "wc", "stat", "grep", "egrep", "fgrep", "diff", "du", "strings", "hexdump", "od",
+        "nl", "cut", "column", "tac", "rev", "cmp", "realpath", "readlink", "sha256sum", "sha1sum", "md5sum", "paste",
+        "fold", "expand", "unexpand", "fmt", "comm", "tsort", "pr", "find", "git"})
+    _RO_CWD_VERBS = frozenset({"ls", "du", "find", "git"})
+    _RO_VALUE_OPTS = {
+        "grep": {"-A", "-B", "-C", "-m", "-d", "-D"}, "egrep": {"-A", "-B", "-C", "-m", "-d", "-D"},
+        "fgrep": {"-A", "-B", "-C", "-m", "-d", "-D"}, "head": {"-n", "-c"}, "tail": {"-n", "-c"},
+        "cut": {"-d", "-f", "-c", "-b"}, "du": {"-d", "-B", "-t"}, "ls": {"-I", "-w", "-T"}, "stat": {"-c"},
+        "paste": {"-d"}, "column": {"-s", "-c", "-t"}, "fold": {"-w"}, "fmt": {"-w"}, "od": {"-A", "-t", "-j", "-N"},
+        "hexdump": {"-n", "-s", "-e"}, "strings": {"-n", "-t"}, "diff": {"-U", "-C"}, "nl": {"-w", "-s", "-b"}}
+
+    def _ro_path_words(self, tokens: list) -> list:
+        """3.6.0.48 Q12: the path words of one read-only command (`tokens`, wrappers off): its operands, `.` for one
+        that reads the shell's folder when it names none, [] for a verb that reads no file."""
+        head = tokens[0].lower()
+        head = _EXE_EXT_RE.sub("", head) if os.name == "nt" else head
+        if head not in self._RO_PATH_VERBS:
+            return []
+        values = self._RO_VALUE_OPTS.get(head, ())
+        args, skip = [], False
+        for t in tokens[1:]:
+            if not skip and t in values:
+                skip = True
+                continue
+            skip = False
+            args.append(t)
+        if head == "find":  # its start folders: the words before the first expression word
+            words, i = [], 0
+            while i < len(args) and re.fullmatch(r"-[HLP]+|-O\d*|-D", args[i]):
+                i += 2 if args[i] == "-D" else 1
+            i += 1 if args[i:i + 1] == ["--"] else 0  # 3.6.0.48 (FIX2-A): `find -- X` (GNU find's start folders)
+            for a in args[i:]:
+                if a.startswith(("-", "(", "!", ")", ",")):
+                    break
+                words.append(a)
+            return words or ["."]
+        if head == "git":  # the repository of the folder it runs in; `git diff --no-index a b` reads a and b too
+            return ["."] + ([a for a in args[1:] if not a.startswith("-")]
+                            if args[:1] == ["diff"] and "--no-index" in args else []) + self._git_path_options(args)
+        words = [w for w in self._bash_reader_paths(head, args) if w != "-"]
+        if not words and (head in self._RO_CWD_VERBS or self._reader_walks_dirs(head, args)):
+            words = ["."]
+        return words
+
+    @staticmethod
+    def _git_path_options(args: list) -> list:
+        """3.6.0.48 (FIX2-A, Q12): the files and folders git's options name: the global `-C DIR`, `--git-dir`,
+        `--work-tree`, and `git config`'s `-f FILE` / `--file FILE` (it prints values from any file)."""
+        out, i, sub = [], 0, ""
+        while i < len(args):
+            a = args[i]
+            if not sub and not a.startswith("-"):
+                sub = a
+            elif not sub and a in ("-C", "--git-dir", "--work-tree") and i + 1 < len(args):
+                out.append(args[i + 1])
+                i += 1
+            elif not sub and a.startswith(("--git-dir=", "--work-tree=")):
+                out.append(a.split("=", 1)[1])
+            elif not sub and a in ("-c", "--namespace", "--exec-path", "--config-env"):
+                i += 1
+            elif sub == "config" and a in ("-f", "--file", "--blob") and i + 1 < len(args):
+                out += [args[i + 1]] if a != "--blob" else []
+                i += 1
+            elif sub == "config" and a.startswith("--file="):
+                out.append(a.split("=", 1)[1])
+            elif sub == "config" and a.startswith("-f") and len(a) > 2 and not a.startswith("--"):
+                out.append(a[2:])
+            i += 1
+        return out
+
+    def _ro_fragments(self, command: str, cwd, depth: int = 0):
+        """3.6.0.48 Q12: (command, cwd in effect) for every segment of `command` and of the `$( )`, backquote and
+        group bodies in it, to the allow side's depth (`_allow_covers`): each command the read-only list may pass."""
+        for seg, seg_cwd in self._bash_cwd_walk(command, cwd)[0]:
+            yield seg, seg_cwd
+            if depth < _ALLOW_DEPTH:
+                subs, groups = _scan.span_bodies(seg, nested=False, commands_only=True)
+                for body in subs + groups:
+                    yield from self._ro_fragments(body, seg_cwd, depth + 1)
+
+    def _read_inside(self, target: Path) -> bool:
+        """3.6.0.48 Q12: a path a Bash read may name without a question, as the Read tool reads it: in a working
+        folder, in this session's tool-results folder, the plan file in plan mode, or one a Read allow rule of the
+        person's covers (a folder: itself, or what is in it)."""
+        if self._in_working_dirs(target):
+            return True
+        try:
+            if self.tool_results_dir is not None and target.resolve().is_relative_to(self.tool_results_dir.resolve()):
+                return True
+            if self.mode == "plan" and self.plan_file is not None and target.resolve() == self.plan_file.resolve():
+                return True
+            probes = [target] + ([target / "*"] if target.is_dir() else [])
+        except (OSError, ValueError):
+            probes = [target]
+        for p in probes:
+            ti = {"file_path": str(p)}
+            if self._path_rule_hit(self.allow_rules, "Read", ti, None, action="allow") is not None or \
+                    self._match_any(self.allow_rules, "Read", ti, None, action="allow") is not None:
+                return True
+        return False
+
+    def _bash_outside_reads(self, command: str, rules=(), any_reader: bool = False) -> "Optional[list]":
+        """3.6.0.48 Q12: the paths outside the working folders (`_read_inside`) that the commands of `command` the
+        read-only list passes read -- [] when there are none; None when one of them names a word Halo cannot place
+        (a `$VAR` other than `~`/`$HOME`/`$PWD`, an unknown `~user`, a relative word after a `cd` Halo cannot follow,
+        one of Git Bash's own folders, a glob that climbs with `..`) and no bare Read allow rule covers it. A command
+        one of the person's own Bash allow `rules` names is left to that rule. A program that opens files by itself
+        (`python -c`, a script) is not read for paths. `any_reader` (3.6.0.48 FIX2-A, for crew/run_consent): the
+        commands that are not on the read-only list but read the files they name (`cat x > y`, `sed`, `cp`) too."""
+        out: list = []
+        unplaced = False
+        git_runs = None
+        for frag, cwd in self._ro_fragments(command, self._bash_start()):
+            normalized = strip_wrappers_and_env(frag)
+            text = frag if is_read_only_bash_segment(frag) else normalized
+            if not is_read_only_bash_segment(text) and not (any_reader and self._reader_head(normalized)):
+                continue
+            if any(r.kind in ("exact", "prefix", "glob") and _pattern_matches_text(r.kind, r.value, normalized)
+                   for r in rules):
+                continue
+            if _is_git_segment(frag):
+                git_runs = self._git_runs_repo_program(command) if git_runs is None else git_runs
+                if git_runs:  # it needs a rule of the person's anyway (perms:P5)
+                    continue
+            try:
+                tokens = shlex.split(text, posix=True)
+            except ValueError:
+                unplaced = True
+                continue
+            if tokens and self._xargs_feeds(frag, tokens[0]) and not self._xargs_input_placed(command, frag, cwd):
+                unplaced = True  # 3.6.0.48 (FIX2-A): `... | xargs cat` reads words from its input: not placed
+                continue
+            path_words = self._ro_path_words(tokens) if tokens else []
+            if any_reader and tokens and not path_words:
+                head = _bash_io._head(tokens)
+                path_words = [w for w in self._bash_reader_paths(head, tokens[1:]) + _bash_io.read_sources(tokens)
+                              if w != "-" and not re.match(r"^\d*[<>&|]", w)] \
+                    if head in self._BASH_FILE_READERS or _bash_io.read_sources(tokens) else []
+            for raw in path_words:
+                raw = _ps.expand_pwd_token(_ps.expand_home_token(raw), cwd)
+                for tok in _words.brace_expand(raw):
+                    tok = _ps.expand_home_token(tok)
+                    if "$" in tok or "`" in tok or tok.startswith("~"):
+                        unplaced = True
+                        continue
+                    for reading in self._bash_drive_readings(tok, cwd):
+                        rooted = Path(reading).is_absolute() or reading.startswith(("/", "\\"))
+                        network = os.name == "nt" and reading.replace("\\", "/").startswith("//")  # never opened here
+                        if (not rooted and cwd is None) or (rooted and _ps.bash_mount_path(reading)) or network:
+                            unplaced = True
+                            continue
+                        full = reading if rooted else str(cwd / reading)
+                        if any(ch in reading for ch in "*?[") or _ps.glob_unread_by_python(reading):
+                            folder = _ps.glob_literal_folder(full)
+                            if ".." in full.replace("\\", "/")[len(folder):].split("/"):
+                                unplaced = True
+                                continue
+                            full = folder or "/"
+                        target = Path(full)
+                        if not self._read_inside(target) and target not in out:
+                            out.append(target)
+        if unplaced and not any(r.tool == "Read" and r.kind == "bare" for r in self.allow_rules):
+            return None
+        return out
+
+    def _reader_head(self, text: str) -> bool:
+        """3.6.0.48 (FIX2-A): True when `text`'s command reads the files it names (a reader, or one whose sources
+        permissions_bash_io reads)."""
+        try:
+            tokens = shlex.split(text, posix=True)
+        except ValueError:
+            return True
+        return bool(tokens) and (_bash_io._head(tokens) in self._BASH_FILE_READERS | self._RO_PATH_VERBS
+                                 or bool(_bash_io.read_sources(tokens)))
+
+    def _xargs_feeds(self, frag: str, verb: str) -> bool:
+        """3.6.0.48 (FIX2-A, Q12): True when `xargs` runs `verb`, a verb that reads the files its words name, in
+        `frag` (`xargs cat`, `xargs -0 grep x`): the words come from its input, which Halo does not read."""
+        head = _EXE_EXT_RE.sub("", verb.lower()) if os.name == "nt" else verb.lower()
+        if head not in self._RO_PATH_VERBS:
+            return False
+        for t in _tokenize_loose(frag):
+            if t == verb:
+                return False
+            if t.replace("\\", "/").rsplit("/", 1)[-1] in ("xargs", "xargs.exe"):
+                return True
+        return False
+
+    _XARGS_FIND_PRINTS = frozenset({"-printf", "-fprintf", "-ls", "-fls", "-fprint", "-fprint0", "-exec", "-execdir",
+                                    "-ok", "-okdir"})
+
+    _XARGS_GREP_SHORT = frozenset("lLrRiIwxEFGPsHhnoZzav")  # grep's value-less short options (no -c, -e, -f, -m ...)
+    _XARGS_GREP_LONG = frozenset({
+        "--files-with-matches", "--files-without-match", "--recursive", "--dereference-recursive", "--ignore-case",
+        "--no-messages", "--word-regexp", "--line-regexp", "--extended-regexp", "--fixed-strings", "--perl-regexp",
+        "--basic-regexp", "--null", "--text", "--invert-match"})
+
+    def _grep_lists_files(self, tokens: list) -> bool:
+        """3.6.0.48 (Q12): True when this grep prints only the names of files it read (`-l`, `-L`) and every option
+        of it is a value-less one from the lists above (or `--include=`, `--exclude=`, `--exclude-dir=`), so that
+        no option's value can stand for the listing option (`grep -e -l x` prints lines, not names)."""
+        lists = False
+        for t in tokens[1:]:
+            if t == "--":
+                break
+            if not t.startswith("-") or t == "-":
+                continue
+            if t.startswith("--"):
+                if t not in self._XARGS_GREP_LONG and not t.startswith(("--include=", "--exclude=", "--exclude-dir=")):
+                    return False
+                lists = lists or t in ("--files-with-matches", "--files-without-match")
+            elif not set(t[1:]) <= self._XARGS_GREP_SHORT:
+                return False
+            else:
+                lists = lists or "l" in t[1:] or "L" in t[1:]
+        return lists
+
+    def _xargs_input_placed(self, command: str, frag: str, cwd) -> bool:
+        """3.6.0.48 (FIX2-A, Q12): True when every `xargs` fragment `frag` of `command` reads the output of the stage
+        before it in a pipeline that prints only paths below folders in the working folders: `find <inside>` (no
+        -printf, -ls, -exec), `git ls-files` (no --format), `ls <inside>`, or a grep that lists the files it read
+        (`grep -rl x <inside>`: `_grep_lists_files`). Anything else: False."""
+        if cwd is None:
+            return False
+        seps: list = []
+        segs = _split_bash(command, opener_scan=True, seps=seps)[0]
+        where = [i for i, seg in enumerate(segs) if seg == frag]
+        if not where:
+            return False
+        for k in where:
+            if k == 0 or seps[k - 1] != "|":
+                return False
+            try:
+                tokens = shlex.split(strip_wrappers_and_env(segs[k - 1]), posix=True)
+            except ValueError:
+                return False
+            head = _EXE_EXT_RE.sub("", tokens[0].lower()) if tokens else ""
+            if head == "find":
+                if any(t in self._XARGS_FIND_PRINTS for t in tokens):
+                    return False
+            elif head == "git":
+                if tokens[1:2] != ["ls-files"] or any(t.startswith("--format") for t in tokens):
+                    return False
+            elif head in ("grep", "egrep", "fgrep"):
+                if not self._grep_lists_files(tokens):
+                    return False
+            elif head != "ls":
+                return False
+            for w in self._ro_path_words(tokens):
+                if any(ch in w for ch in "$`~") or ".." in w.replace("\\", "/").split("/"):
+                    return False
+                target = Path(w) if (Path(w).is_absolute() or w.startswith(("/", "\\"))) else Path(cwd) / w
+                if (os.name == "nt" and w.startswith(("/", "\\"))) or not self._read_inside(target):
+                    return False
+        return True
+
+    def _bash_reads_outside(self, command: str, rules=(), any_reader: bool = False) -> bool:
+        """3.6.0.48 Q12: True when a command of `command` the read-only list passes reads, or may read, outside the
+        working folders (`_bash_outside_reads`)."""
+        found = self._bash_outside_reads(command, rules, any_reader)
+        return found is None or bool(found)
 
     def _bash_is_edit_like_in_workdir(self, command: str) -> bool:
         # finding 7 / review item 2: judge every segment against the cwd IN
@@ -2878,7 +3417,7 @@ class PermissionEngine:
         # `cd -P ~` re-bases every later relative path -- `cd; rm -rf .ssh`
         # deletes ~/.ssh). An unknown cwd (cd $VAR, cd -, popd) fails the
         # whole check -- outside, never silently the project cwd.
-        pairs, final = self._bash_cwd_walk(command, self.cwd)
+        pairs, final = self._bash_cwd_walk(command, self._bash_start())
         if not pairs or final is None:
             return False
         for seg, cur in pairs:
@@ -3042,11 +3581,11 @@ class PermissionEngine:
                 reason = f"mode {self.mode!r} would ask for this {tool_name} call ({category})"
                 denial = {"tool_name": tool_name, "tool_input": tool_input, "reason": reason, "suggested_rule": suggestion}
                 return Decision("deny", reason + " -- no interactive prompt in print mode", source="mode",
-                                 suggested_rule=suggestion, permission_denial=denial, mode_ask=True)
+                                 suggested_rule=suggestion, permission_denial=denial, mode_ask=True, category=category)
             reason = f"mode {self.mode!r} {action}s {category} calls (no explicit rule matched)"
             if category == "read_outside" and tool_name in ("Read", "Glob", "Grep"):
                 reason += self._link_note(tool_name, tool_input, tool)  # 3.6.0.48 (E-M3)
-            return Decision(action, reason, source="mode", suggested_rule=suggestion, mode_ask=True)
+            return Decision(action, reason, source="mode", suggested_rule=suggestion, mode_ask=True, category=category)
         reason = f"mode {self.mode!r} {action}s {category} calls (no explicit rule matched)"
         return Decision(action, reason, source="mode")
 
@@ -3237,6 +3776,19 @@ class PermissionEngine:
             # every command the allow rule wants a rule for (`_allow_covers`), so "always allow" covers the line.
             targets: list = []
             _allow_wants(command, not self._git_runs_repo_program(command), 0, targets)
+            outside = self._bash_outside_reads(command) if not targets else None
+            if outside:  # 3.6.0.48 Q12: a read outside: a Read rule for each folder it reads, as the Read tool's card
+                folders = []
+                for t in outside:
+                    try:
+                        value = self._suggest_abs_path_value(t if t.is_dir() else t.parent)
+                    except (OSError, ValueError):
+                        continue
+                    rule = f"Read({_escape_rule_content(value + ('**' if value.endswith('/') else '/**'))})"
+                    if rule not in folders:
+                        folders.append(rule)
+                if folders:
+                    return ", ".join(folders)
             if not targets:
                 targets = (split_bash_segments(command) or [command])[:1]
             suggestions: list = []

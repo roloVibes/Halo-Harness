@@ -71,9 +71,10 @@ def lift(session, name: str, tool_input, tool, decision):
     grant = getattr(session, "_run_consent", None)
     if (grant is None or not grant.live() or name not in COMMAND_TOOLS or not getattr(decision, "mode_ask", False)
             or getattr(decision, "matched_rule", None) is not None
+            or getattr(decision, "category", "") == "read_outside"  # 3.6.0.48 Q12: consent never lifts a read outside
             or (isinstance(tool_input, dict) and tool_input.get("run_in_background"))):  # R2-S1: nothing that outlives the run
         return decision
-    if _writes_where_an_ask_rule_points(session, name, tool_input):
+    if _writes_where_an_ask_rule_points(session, name, tool_input) or _reads_outside(session, name, tool_input):
         return decision
     from halo_harness.permissions import Decision
     return Decision("allow", f"you let {grant.agent} run commands without asking, for this run only", source="consent")
@@ -93,6 +94,22 @@ def _writes_where_an_ask_rule_points(session, name: str, tool_input) -> bool:
             return engine._bash_write_deny_hit(command, action="ask") is not None  # noqa: SLF001
         from halo_harness import permissions_ps
         return permissions_ps.write_hit(engine, command, action="ask") is not None
+    except Exception:
+        return True
+
+
+def _reads_outside(session, name: str, tool_input) -> bool:
+    """3.6.0.48 (FIX2-A, Q12): True when a Bash line one of whose commands is no read-only one (its ask is the mode's
+    `other` row) also reads, or may read, a file outside the working folders (`touch n && cat /x/k`): consent never
+    lifts a read outside. Cannot tell: True."""
+    if name != "Bash":
+        return False
+    engine = getattr(session, "permission_engine", None)
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if engine is None or not isinstance(command, str):
+        return True
+    try:
+        return engine._bash_reads_outside(command, any_reader=True)  # noqa: SLF001
     except Exception:
         return True
 
@@ -171,8 +188,8 @@ def line(consented, asks, session_mode: str = "") -> str:
     consented, asks = list(consented or ()), list(asks or ())
     if consented and session_mode in REFUSING_MODES:
         return (f"Consent for this run: none takes effect: your session's mode ({session_mode}) never asks about a "
-                "command, and consent answers only a mode's ask (a Bash command that only reads needs no consent in "
-                "any mode).")
+                "command that consent could answer, and consent answers only a mode's ask (a Bash command that only "
+                "reads, in the working folders, needs no consent in any mode).")
     if not consented and not asks:
         return ""
     head = (f"Consent for this run: {_and(consented)} may run commands without asking." if consented

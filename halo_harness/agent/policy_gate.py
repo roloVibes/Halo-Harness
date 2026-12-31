@@ -15,6 +15,7 @@ pack armed, `decide` is exactly the one `permission_engine.decide` call it repla
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 
@@ -148,13 +149,32 @@ def _engine(session, engine, name, tool_input, tool):
     stands over a consented command as over any allowed call. 3.6.0.43: a TaskStop that names nothing running, where
     nobody could answer its mode's ask, is allowed here (`_stops_nothing`), and the same stands over it. 3.6.0.44: so
     is one that names a background shell of the session (`_stops_a_shell`)."""
-    d = engine.decide(name, tool_input, tool=tool)
-    if getattr(session, "_run_consent", None) is not None:
-        from halo_harness.crew.run_consent import lift
-        d = lift(session, name, tool_input, tool, d)
+    with shell_folder(session, engine, name):
+        d = engine.decide(name, tool_input, tool=tool)
+        if getattr(session, "_run_consent", None) is not None:
+            from halo_harness.crew.run_consent import lift
+            d = lift(session, name, tool_input, tool, d)
     if name == "TaskStop":
         d = _stops_a_shell(session, tool_input, _stops_nothing(session, tool_input, d))
     return d
+
+
+@contextlib.contextmanager
+def shell_folder(session, engine, name):
+    """3.6.0.48 L929: while a model's Bash call is decided, the engine walks the line from the folder the session's
+    persistent shell is in (tools/bash.py runs the call there: an earlier call's `cd` moved it), not from the
+    session's own folder; the engine is left as it was afterwards."""
+    state = getattr(session, "_bash_state", None) if name == "Bash" else None
+    live = state.get("cwd") if isinstance(state, dict) else None
+    if live is None or not hasattr(engine, "bash_cwd"):
+        yield
+        return
+    held = engine.bash_cwd
+    engine.bash_cwd = live
+    try:
+        yield
+    finally:
+        engine.bash_cwd = held
 
 
 STOPS_NOTHING = "this TaskStop names nothing running, and nobody could be asked: the tool answers it with its own error"

@@ -285,15 +285,20 @@ def test_finding_15_permission_rule_tracks_its_own_layer_base_dir(ctx: Ctx):
     proj = _isolated_project("proj15")
     os.environ["BRIDGE_TEST_HOME"] = str(home)
     (home / ".claude").mkdir(parents=True, exist_ok=True)
+    # 3.6.0.48 (O834): the user layer's `/path` form is the one read against ~/.claude, as in Claude Code; a plain
+    # `path` there is relative to the folder Halo runs in (no origin: build_rules_from_settings uses the cwd)
     (home / ".claude" / "settings.json").write_text(
-        json.dumps({"permissions": {"allow": ["Read(user-notes.txt)"]}}), encoding="utf-8")
+        json.dumps({"permissions": {"allow": ["Read(/user-notes.txt)", "Read(plain-notes.txt)"]}}), encoding="utf-8")
     (proj / ".claude" / "settings.json").write_text(
         json.dumps({"permissions": {"allow": ["Read(project-notes.txt)"]}}), encoding="utf-8")
 
     settings = resolve_settings(proj)
-    ctx.check("both rules present in the merged allow list",
-              set(settings.permissions_allow) == {"Read(user-notes.txt)", "Read(project-notes.txt)"})
-    user_base = settings.permission_rule_base_dir("allow", "Read(user-notes.txt)")
+    ctx.check("the rules present in the merged allow list",
+              set(settings.permissions_allow) == {"Read(/user-notes.txt)", "Read(plain-notes.txt)",
+                                                  "Read(project-notes.txt)"})
+    ctx.check("a plain path of the user layer has no origin (the cwd)",
+              settings.permission_rule_base_dir("allow", "Read(plain-notes.txt)") is None)
+    user_base = settings.permission_rule_base_dir("allow", "Read(/user-notes.txt)")
     proj_base = settings.permission_rule_base_dir("allow", "Read(project-notes.txt)")
     ctx.check(f"the user-sourced rule's base_dir is ~/.claude, got {user_base}",
               user_base is not None and Path(user_base).resolve() == (home / ".claude").resolve())
@@ -306,7 +311,8 @@ def test_finding_15_permission_rule_tracks_its_own_layer_base_dir(ctx: Ctx):
     _deny, _ask, allow_rules = build_rules_from_settings(settings, cwd=proj)
     by_value = {r.value: r for r in allow_rules}
     ctx.check("both parsed Rules carry their OWN source base_dir, not always cwd",
-              by_value["user-notes.txt"].base_dir.resolve() == (home / ".claude").resolve()
+              by_value["/user-notes.txt"].base_dir.resolve() == (home / ".claude").resolve()
+              and by_value["plain-notes.txt"].base_dir.resolve() == proj.resolve()
               and by_value["project-notes.txt"].base_dir.resolve() == proj.resolve())
 
 

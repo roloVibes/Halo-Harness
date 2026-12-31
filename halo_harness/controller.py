@@ -517,7 +517,7 @@ class Controller:
     def add_ask_rule(self, rule: str) -> Optional[Path]:
         """3.6.0.37 P14 (the card's "Yes, but always ask"): the running session learns `rule` as an ask rule now,
         then it is written to `<cwd>/.claude/settings.local.json`'s `permissions.ask` (the file "Yes, always" writes;
-        raises `SettingsWriteRefused` as that does). A helper already running keeps the rules it started with."""
+        raises `SettingsWriteRefused` as that does). 3.6.0.48 (O829): a helper already running learns it too."""
         if not rule:
             return None
         self.session.permission_engine.add_session_rule(rule, "ask")

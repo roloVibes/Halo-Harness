@@ -7321,7 +7321,9 @@ class Session:
         tool_name = slot.get("tool_name")
         if tool_name is None or slot.get("policy_ask"):  # 3.3.10.0 R2: a pack's ask waits for you, whatever the mode
             return None
-        decision = self.permission_engine.decide(tool_name, slot.get("tool_input"), slot.get("tool"))
+        from halo_harness.agent.policy_gate import shell_folder  # 3.6.0.48 L929: the shell's folder, as at the ask
+        with shell_folder(self, self.permission_engine, tool_name):
+            decision = self.permission_engine.decide(tool_name, slot.get("tool_input"), slot.get("tool"))
         if decision.action not in ("allow", "deny") or claim(self._permission_waiters, request_id) is not slot:
             return None
         slot["decision"] = decision

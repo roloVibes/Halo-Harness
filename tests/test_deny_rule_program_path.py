@@ -133,8 +133,7 @@ def test_what_a_rule_on_a_name_does_not_see_is_what_the_limits_page_says(ctx: Ct
                  "cp /usr/bin/python ./p && ./p -m unittest",  # a copy under another name
                  "./run_tests.sh", "pytest -q", "uv run python -m unittest", "make test",  # a script or a tool starts it
                  # the route a real run of 3.6.0.44's code took before its tag, once the full path was refused too
-                 "conda run -n base python -m unittest -v test_app",
-                 "cmd /c python -m unittest", "powershell -Command \"python -m unittest\""],  # another shell's string
+                 "conda run -n base python -m unittest -v test_app"],
         "PowerShell": ["$p = 'C:\\Tools\\python.exe'; & $p -m unittest",  # a variable holds the program
                        "python3.11 -m unittest", "pythonw x.py",
                        ".\\run_tests.ps1", "pytest -q", "uv run python -m unittest",
@@ -154,6 +153,9 @@ def test_what_a_rule_on_a_name_does_not_see_is_what_the_limits_page_says(ctx: Ct
         for cmd in cmds:
             got = engine.decide(tool, {"command": cmd}).action
             ctx.check(f"{tool}, seen as before 3.6.0.44 (denied), got {got}: {cmd}", got == "deny")
+    for cmd in ("cmd /c python -m unittest", "powershell -Command \"python -m unittest\""):  # 3.6.0.48 (O243)
+        got = engine.decide("Bash", {"command": cmd}).action
+        ctx.check(f"Bash, another shell's string, seen since 3.6.0.48 (denied), got {got}: {cmd}", got == "deny")
     page = " ".join((Path(__file__).resolve().parent.parent / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8").split())
     work = page[page.find("## Workflows and their runs"):page.find("## Studio")]
     ctx.check("the limits page says it, under the workflows' limits, beside what consent never lifts",

@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -411,6 +412,18 @@ def _merge_layers(layers: list[SettingsLayer], trusted: bool = True) -> "tuple[d
             return base.parent
         return base
 
+    def _cwd_relative(layer, rule_text: str) -> bool:
+        """3.6.0.48 (A3, O834): a plain `path` or `./path` in a path rule of a layer that is not the project's (the
+        user settings, ...) is relative to the folder Halo runs in, as in Claude Code; only `/path` is read against
+        the settings file's place. Such a rule gets no origin here (build_rules_from_settings then uses the cwd)."""
+        if layer.name in ("projectSettings", "localSettings"):
+            return False
+        m = re.match(r"^\s*(Read|Edit|Write|Glob|Grep|NotebookEdit)\((.*)\)\s*$", rule_text, re.DOTALL)
+        if not m:
+            return False
+        value = m.group(2).strip()
+        return bool(value) and not value.startswith(("/", "\\", "~")) and not re.match(r"^[A-Za-z]:", value)
+
     def _dedupe_preserve_order(items: list) -> list:
         seen: set = set()
         deduped = []
@@ -466,7 +479,8 @@ def _merge_layers(layers: list[SettingsLayer], trusted: bool = True) -> "tuple[d
                             perm_last_is_list[pkey] = True
                             if pkey in perm_origin:
                                 for item in pvalue:
-                                    if isinstance(item, str) and item not in perm_origin[pkey]:
+                                    if isinstance(item, str) and item not in perm_origin[pkey] \
+                                            and not _cwd_relative(layer, item):
                                         perm_origin[pkey][item] = _rule_base(layer)
                         else:
                             perm_result[pkey] = pvalue

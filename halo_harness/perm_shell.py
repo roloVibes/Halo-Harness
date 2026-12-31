@@ -300,6 +300,120 @@ def bash_mount_drive_path(token: str, cwd, windows: "bool | None" = None) -> "st
     return _msys_drive("/" + climb[2])
 
 
+_MSYS_ROOT_ONLY = re.compile(r"^/proc/(?:self|\d+)/root(?=/|$)")
+_MSYS_VIRTUAL = re.compile(r"^/(?:dev|proc)(?:/|$)")
+_GIT_ROOT_SEEN: dict = {}
+
+
+def _git_root(root=None) -> "str | None":
+    """Git's install folder: the one the Bash tool's bash.exe (config.paths.git_bash(), which only looks at files)
+    sits in, `<root>/usr/bin/bash.exe` or `<root>/bin/bash.exe`; None when there is none."""
+    if root is not None:
+        return str(root)
+    key = tuple(os.environ.get(k) for k in ("CLAUDE_CODE_GIT_BASH_PATH", "ProgramFiles", "LOCALAPPDATA", "PATH"))
+    if key in _GIT_ROOT_SEEN:
+        return _GIT_ROOT_SEEN[key]
+    try:
+        from halo_harness.config.paths import git_bash
+        bash = git_bash()
+    except Exception:  # noqa: BLE001 -- no Git: no mapping
+        bash = None
+    p = None
+    if bash is not None:
+        p = os.path.dirname(str(bash))
+        for name in ("bin", "usr"):
+            if os.path.basename(p).lower() == name:
+                p = os.path.dirname(p)
+    if p is not None:  # one entry, for the environment of the last decision; no Git found is looked for again
+        _GIT_ROOT_SEEN.clear()
+        _GIT_ROOT_SEEN[key] = p
+    return p
+
+
+def _user_temp(temp=None) -> "str | None":
+    """The folder Git Bash mounts as `/tmp` (Git for Windows' fstab: `none /tmp usertemp`): the user's %TEMP%."""
+    if temp is not None:
+        return str(temp)
+    return os.environ.get("TEMP") or os.environ.get("TMP") or None
+
+
+def bash_mount_real_path(token: str, windows: "bool | None" = None, *, root=None, temp=None) -> "str | None":
+    """3.6.0.48 (A2, L937): on Windows, the real folder Git Bash opens for a word in one of its own folders: `/tmp/x`
+    is `%TEMP%/x`, `/bin/x` is `<Git>/usr/bin/x`, and `/`, `/usr`, `/etc`, `/mingw64` are below Git's install folder.
+    None for `/dev` and `/proc` (not files), for a drive or network word, for any other word, and elsewhere. Mounts a
+    user adds to Git's `/etc/fstab` are not read."""
+    if not bash_mount_path(token, windows):
+        return None
+    p = posixpath.normpath("/" + token.replace("\\", "/").lstrip("/"))
+    for _ in range(8):
+        m = _MSYS_ROOT_ONLY.match(p)
+        if m is None:
+            break
+        p = p[m.end():] or "/"
+    if _MSYS_VIRTUAL.match(p):
+        return None
+    parts = [x for x in p.split("/") if x]
+    if [x.lower() for x in parts[:1]] == ["tmp"]:  # 3.6.0.48 (FIX2-A): Git Bash opens `/TMP`, `/Tmp` as `/tmp` too
+        base, rest = _user_temp(temp), parts[1:]
+    else:
+        base, rest = _git_root(root), (["usr"] + parts if parts[:1] == ["bin"] else parts)
+    if not base:
+        return None
+    base = base.replace("\\", "/").rstrip("/")
+    return "/".join([base] + rest)
+
+
+def _bash_view(cwd, root, temp) -> "str | None":
+    """Git Bash's own name of a Windows folder under %TEMP% (`/tmp/...`) or Git's install folder (`/...`); None for
+    a folder elsewhere (Git Bash names it `/c/...`, the drive)."""
+    native = posixpath.normpath(str(cwd).replace("\\", "/"))
+    c = native.lower()
+    for base, prefix in ((_user_temp(temp), "/tmp"), (_git_root(root), "")):
+        if not base:
+            continue
+        for b in {posixpath.normpath(str(base).replace("\\", "/")),
+                  posixpath.normpath(os.path.realpath(base).replace("\\", "/"))}:
+            b = b.lower().rstrip("/")
+            if c == b or c.startswith(b + "/"):
+                rel = native[len(b):].strip("/")
+                return (prefix + "/" + rel).rstrip("/") or "/"
+    return None
+
+
+def bash_mount_relative_path(token: str, cwd, windows: "bool | None" = None, *, root=None,
+                             temp=None) -> "str | None":
+    """3.6.0.48 (A2, M1): on Windows, the real path a relative word names in Git Bash from a cwd under one of its own
+    folders: from `%TEMP%/proj` (`/tmp/proj` there) `../../c/x` is `C:/x`, and from Git's install folder (`/`) `c/x`
+    is `C:/x`, not a folder of the Windows reading. That path; None for a rooted word, a cwd elsewhere (Git Bash
+    names it `/c/...`, so the Windows reading is its reading), and elsewhere."""
+    if not (os.name == "nt" if windows is None else windows) or cwd is None:
+        return None
+    rel = token.replace("\\", "/")
+    if rel.startswith("/") or re.match(r"^[A-Za-z]:", rel):
+        return None
+    view = _bash_view(cwd, root, temp)
+    if view is None:
+        return None
+    p = posixpath.normpath(view.rstrip("/") + "/" + rel)
+    return _msys_drive(p) or bash_mount_real_path(p, True, root=root, temp=temp)
+
+
+def same_path(a, b) -> bool:
+    """The two paths once `.`, `..`, slashes and (on Windows) case are normalised, without touching the disk."""
+    return os.path.normcase(os.path.normpath(str(a))) == os.path.normcase(os.path.normpath(str(b)))
+
+
+_GLOB_OPTIONS = re.compile(r"\bshopt\b|\bGLOBIGNORE\b|\bBASHOPTS\b|"
+                           r"(?:^|\s)[-+]O\s*(?:dotglob|globstar|nocaseglob|extglob|nullglob)")
+
+
+def sets_glob_options(command: str) -> bool:
+    """3.6.0.48 (A2, L955): True when a line may change how bash globs (`shopt`, `GLOBIGNORE`, `bash -O dotglob`,
+    a new bash's `BASHOPTS`): `*` may then name dot files, `**` walk, a case differ. Any mention counts (it fails
+    closed), also spelled with quotes or backslashes inside (`sh''opt`, `sh\\opt`: bash runs them as `shopt`)."""
+    return bool(_GLOB_OPTIONS.search(command) or _GLOB_OPTIONS.search(re.sub(r"[\\'\"]", "", command)))
+
+
 _GLOB_PY_UNREAD = re.compile(r"\[[:=.]|[?*+@!]\(")  # `[[:alpha:]]`, `[[=a=]]`, extglob `@(x)`, `!(x)`
 _GLOB_FIRST = re.compile(r"[*?\[]|[+@!]\(")
 
