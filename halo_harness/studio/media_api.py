@@ -71,9 +71,8 @@ def _probe(url: str, cwd) -> dict:
     except Exception as e:  # a reply that is not the expected shape
         out["error"] = f"{type(e).__name__}: {e}"
     entry = registered_entry(cwd)
-    out["registered"] = None if entry is None else {
-        "command": entry.get("command"), "args": list(entry.get("args") or []),
-        "url": str((entry.get("env") or {}).get("COMFY_URL") or "") or None}
+    from halo_harness.media.setup_cli import shown_entry
+    out["registered"] = None if entry is None else shown_entry(entry)  # 3.6.0.48: masked as `halo mcp list` masks
     out["checked"] = time.time()
     return out
 

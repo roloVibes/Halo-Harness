@@ -66,10 +66,15 @@ def open_errlog(server_name: str, max_bytes: int = _ROTATE_MAX_BYTES):
     steady-state behaviour (a long-lived server's log never grows
     unbounded across repeated `mcp list`/session runs) at a coarser, much
     simpler granularity."""
+    # 3.6.0.48: created private (0700 folders, a 0600 file; an older log is brought to 0600), as every other file
+    # under ~/.halo is -- it holds a stdio server's own stderr as the server wrote it.
+    from halo_harness.privateio import _chmod, private_mkdir, private_opener
     path = errlog_path(server_name)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    private_mkdir(path.parent)
     _rotate_if_oversized(path, max_bytes)
-    return open(path, "a", encoding="utf-8", errors="replace")
+    f = open(path, "a", encoding="utf-8", errors="replace", opener=private_opener)
+    _chmod(path, 0o600)
+    return f
 
 
 def build_env(server_env: Optional[dict], effective_env: dict, cwd: Path) -> dict:

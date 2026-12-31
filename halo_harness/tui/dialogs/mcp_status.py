@@ -411,7 +411,14 @@ class McpStatus(ModalScreen):
             self._set_hint("claude.ai connectors keep no per-server log here -- see claude's own logs.")
             return
         from halo_harness.mcp.manager import tail_server_log
-        lines = tail_server_log(name)
+        known = None  # 3.6.0.48: the values Halo put into this server's config are masked in the tail too
+        try:
+            if self._resolve_config is not None:
+                from halo_harness.mcp.errtext import config_secret_values
+                known = config_secret_values(self._resolve_config(name))
+        except Exception:  # noqa: BLE001
+            known = None
+        lines = tail_server_log(name, known=known)
         self.app.push_screen(McpLogViewer(name, lines))
 
     # ---- e: $EDITOR at the entry's line, or an inline form -------------

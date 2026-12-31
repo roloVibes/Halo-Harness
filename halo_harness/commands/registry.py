@@ -175,7 +175,9 @@ def _make_mcp_prompt_run(mcp_manager, server: str, prompt_name: str, arg_names: 
         try:
             result = mcp_manager.get_prompt(server, prompt_name, arguments)
         except Exception as e:
-            return f"[could not load MCP prompt {server}:{prompt_name}: {type(e).__name__}: {e}]"
+            from halo_harness.mcp.errtext import scrub_for_manager  # 3.6.0.48: the error text scrubbed
+            return (f"[could not load MCP prompt {server}:{prompt_name}: "
+                    f"{scrub_for_manager(mcp_manager, f'{type(e).__name__}: {e}', server)}]")
         texts = []
         for message in getattr(result, "messages", None) or []:
             content = getattr(message, "content", None)

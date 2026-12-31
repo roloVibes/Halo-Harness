@@ -464,7 +464,10 @@ class McpTool(Tool):
         except McpAborted:
             return ToolResult(f"MCP tool {self.name!r} call interrupted.", is_error=True)
         except Exception as e:  # a hung/failed/disconnected server must never crash the loop
-            return ToolResult(f"MCP tool {self.name!r} call failed: {type(e).__name__}: {e}", is_error=True)
+            from halo_harness.mcp.errtext import scrub_for_manager  # 3.6.0.48: the error text scrubbed
+            return ToolResult(f"MCP tool {self.name!r} call failed: "
+                              f"{scrub_for_manager(self.manager, f'{type(e).__name__}: {e}', self.server_name)}",
+                              is_error=True)
 
         blocks = convert_content_blocks(getattr(result, "content", None) or [], vision=self.vision, audio=self.audio)
         blocks = content_with_structured_fallback(blocks, getattr(result, "structured_content", None))
@@ -507,7 +510,9 @@ class ListMcpResourcesTool(Tool):
         try:
             pairs = manager.resources()
         except Exception as e:
-            return ToolResult(f"Failed to list resources: {type(e).__name__}: {e}", is_error=True)
+            from halo_harness.mcp.errtext import scrub_for_manager  # 3.6.0.48: the error text scrubbed
+            return ToolResult(f"Failed to list resources: {scrub_for_manager(manager, f'{type(e).__name__}: {e}')}",
+                              is_error=True)
         items = []
         for server, resource in pairs:
             if server_filter and server != server_filter:
@@ -544,7 +549,9 @@ class ReadMcpResourceTool(Tool):
         try:
             result = manager.read_resource(server, uri)
         except Exception as e:
-            return ToolResult(f"Failed to read resource {uri!r} from {server!r}: {type(e).__name__}: {e}", is_error=True)
+            from halo_harness.mcp.errtext import scrub_for_manager  # 3.6.0.48: the error text scrubbed
+            return ToolResult(f"Failed to read resource {uri!r} from {server!r}: "
+                              f"{scrub_for_manager(manager, f'{type(e).__name__}: {e}', server)}", is_error=True)
         parts = []
         for c in getattr(result, "contents", None) or []:
             text = getattr(c, "text", None)

@@ -288,10 +288,11 @@ def test_a_live_session_list_that_cannot_be_read_as_one(ctx: Ctx):
             ctx.check(f"with a list with {what} in place the Studio token and salt still read [hidden], got "
                       f"{str(r.content)[:120]!r}", not r.is_error and TOKEN not in str(r.content)
                       and SALT not in str(r.content) and "[hidden]" in str(r.content))
-        p.write_text(forms[0][1], encoding="utf-8")
-        out, n = halo_secrets.mask(f"the token is {SESSION_TOKEN}")
-        ctx.check(f"the token of a list that is not JSON is not found by itself (the limit the pages name), got {n} "
-                  f"hidden", n == 0 and SESSION_TOKEN in out)
+        for what, text in forms[:3]:  # 3.6.0.48 (L1136c): rewritten; up to 3.6.0.47 the token was NOT found by itself
+            p.write_text(text, encoding="utf-8")
+            out, n = halo_secrets.mask(f"the token is {SESSION_TOKEN}")
+            ctx.check(f"the token of a list with {what} (not JSON) is found by itself, got {n} hidden", n == 1
+                      and SESSION_TOKEN not in out)
         p.write_text(forms[3][1], encoding="utf-8")
         out, n = halo_secrets.mask(f"the token is {SESSION_TOKEN}")
         ctx.check(f"the token of a list that is JSON of another shape is found by itself, got {n} hidden", n == 1
@@ -304,6 +305,133 @@ def test_a_live_session_list_that_cannot_be_read_as_one(ctx: Ctx):
             p.write_text(text, encoding="utf-8")
             ctx.check(f"a list with {what} and no `\"token\"` in it is not one of the files",
                       not any(x.name == "sessions.json" for x in halo_secrets.secret_files()))
+
+
+class _Tool:
+    """A stand-in tool whose run gives back `content` as it is (an MCP server's file read, a fetch, a sub-agent)."""
+
+    def __init__(self, content):
+        self.content = content
+
+    def run(self, input, ctx):
+        from halo_harness.tools.base import ToolResult
+        return ToolResult(content=self.content)
+
+
+@test
+def test_every_tools_output_is_searched(ctx: Ctx):
+    """3.6.0.48 (L1136b): up to 3.6.0.47 only the output of Read, Grep, Bash, BashOutput and PowerShell was searched;
+    an MCP server's file read, WebFetch, a notebook read or a sub-agent's result showed the values as they stand.
+    Every tool's text is searched now, the text blocks of a list of blocks too; other blocks are left as they are."""
+    from halo_harness.tools.halo_secrets import SETTING, guarded
+    with ConfigHome() as h:
+        _seed(h)
+        for name in ("mcp__fs__read_file", "WebFetch", "NotebookRead", "Agent"):
+            r = guarded(_Tool(f"the file says token={TOKEN} and {KEY}"), name, {}, None)
+            ctx.check(f"{name}'s text has both values hidden and one line naming the setting, got {r.content!r}",
+                      TOKEN not in r.content and KEY not in r.content and r.content.count("[hidden]") == 2
+                      and "Halo hid 2 secret value(s)" in r.content and SETTING in r.content)
+        image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}
+        blocks = [{"type": "text", "text": f"one {TOKEN}"}, image, {"type": "text", "text": f"two {STEWARD}"}]
+        r = guarded(_Tool(blocks), "mcp__fs__read_file", {}, None)
+        texts = " ".join(b.get("text", "") for b in r.content if isinstance(b, dict))
+        ctx.check(f"a list of blocks: each text block's values hidden, one line naming the setting, the image kept, got "
+                  f"{r.content!r}", isinstance(r.content, list) and TOKEN not in texts and STEWARD not in texts
+                  and texts.count("[hidden]") == 2 and "Halo hid 2 secret value(s)" in texts and image in r.content)
+        r = guarded(_Tool("nothing secret here"), "mcp__fs__read_file", {}, None)
+        ctx.check(f"a text with no value is left as it is, got {r.content!r}", r.content == "nothing secret here")
+        h.config({"tools": {"show_halo_secrets": True}})
+        r = guarded(_Tool([{"type": "text", "text": TOKEN}]), "mcp__fs__read_file", {}, None)
+        ctx.check(f"with the setting on the values show, got {r.content!r}", r.content == [{"type": "text", "text": TOKEN}])
+
+
+PEM_LINES = ["MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg" + "Ab" * 4, "Zz09Yy18Xx27Ww36Vv45Uu54Tt63Ss72Rr81Qq90Pp" + "Cd" * 3,
+             "hRANCAAQ" + "Ef" * 6]
+
+
+@test
+def test_halos_other_secret_files(ctx: Ctx):
+    """3.6.0.48 (L1136d): the host's pair records and TLS key, a peer's pair keys, the hub's pair records, `halo
+    proxy`'s server token and launch files, the engine and pool key files are among Halo's own secret files; a key
+    in PEM form gives each body line as a value, so a part of it printed (`head -3`) is hidden too."""
+    from halo_harness.host import state as S
+    from halo_harness.tools import halo_secrets
+    hexkey, ptok, poolkey, ekey = "a1b2c3d4" * 8, "Pr0xyT0ken_" + "q" * 20, "pool-key-" + "7" * 12, "eng-key-" + "5" * 12
+    member = {"version": 1, "members": {"h1": {"id": "h1", "name": "box", "key_hex": "c0ffee00" * 8}}}
+    with ConfigHome() as h:
+        st = h.state
+        files = {
+            "a peer's pair key": (st / "fleet" / "keys" / "abc.key", hexkey + "\n", hexkey),
+            "the host's pair records": (S.host_dir(st) / "peers.json", json.dumps(member), "c0ffee00" * 8),
+            "the hub's pair records": (st / "fleet" / "hub" / "members.json", json.dumps(member), "c0ffee00" * 8),
+            "the proxy's token": (st / "token", ptok, ptok),
+            "a proxy launch file": (st / "launch-4242.json", json.dumps({"env": {"ANTHROPIC_AUTH_TOKEN": ptok}}), ptok),
+            "an engine key file": (st / "local" / "servers" / "vllm.key", f"halo: {ekey}\n", ekey),
+            "the pool key": (st / "pool" / "api-key", poolkey + "\n", poolkey),
+        }
+        pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(PEM_LINES) + "\n-----END PRIVATE KEY-----\n"
+        for where in (S.host_dir(st), st / "fleet" / "hub"):
+            files[f"a TLS key in {where.name}"] = (where / "key.pem", pem, PEM_LINES[1])
+        for p, text, _ in files.values():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+        (st / "fleet" / "keys" / "not-a-file.key").mkdir()
+        listed = {x.resolve() for x in halo_secrets.secret_files()}
+        for what, (p, text, value) in files.items():
+            ctx.check(f"{what} ({p.name}) is one of the files", p.resolve() in listed)
+            out, n = halo_secrets.mask(f"printed: {value}")
+            ctx.check(f"{what}: its value is hidden where an output holds it, got {n}", n >= 1 and value not in out)
+        ctx.check("a folder named like a key file is not one of the files",
+                  not any(x.name == "not-a-file.key" for x in listed))
+        out, n = halo_secrets.mask("\n".join(["-----BEGIN PRIVATE KEY-----"] + PEM_LINES[:2]))
+        ctx.check(f"the first lines of a PEM key printed alone are hidden, got {out!r}",
+                  n == 2 and not any(x in out for x in PEM_LINES[:2]))
+        r = _run("Read", {"file_path": str(S.host_dir(st) / "key.pem"), "limit": 2}, h.repo)
+        ctx.check(f"a Read of its first two lines hides the body line, got {r.content!r}", PEM_LINES[0] not in str(r.content))
+
+
+@test
+def test_values_of_a_file_that_is_not_json(ctx: Ctx):
+    """3.6.0.48 (L1136c): a Studio info file or an MCP OAuth token file that cannot be read as JSON (a byte-order mark
+    before it, a comma too many, nesting too deep) gave only its whole text as one value; its values are found one by
+    one now: a byte-order mark is skipped, and each quoted value under a quoted key-like name is one."""
+    from halo_harness.mcp.oauth import token_path
+    from halo_harness.studio.server import studio_info_path
+    from halo_harness.tools import halo_secrets
+    good = json.dumps({"pid": 4242, "port": 51234, "token": TOKEN, "salt": SALT})
+    forms = (("a byte-order mark before it", "﻿" + good), ("a comma too many", good[:-1] + ",}"),
+             ("a field nested 100,000 deep", good[:-1] + ', "x": ' + "[" * 100000 + "]" * 100000 + "}"))
+    with ConfigHome() as h:
+        p = studio_info_path(h.state)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        for what, text in forms:
+            p.write_text(text, encoding="utf-8")
+            out, n = halo_secrets.mask(f"token {TOKEN} salt {SALT} port 51234")
+            ctx.check(f"a Studio info file with {what}: the token and the salt are found one by one, got {out!r}",
+                      n == 2 and TOKEN not in out and SALT not in out and "51234" in out)
+        p.unlink()
+        o = token_path("docs-server")
+        o.parent.mkdir(parents=True, exist_ok=True)
+        o.write_text('{"access_token": "' + OAUTH + '", "refresh_token": "esc\\"aped-' + "r" * 10 + '",}', encoding="utf-8")
+        out, n = halo_secrets.mask(f"{OAUTH} and esc\\\"aped-{'r' * 10}")
+        ctx.check(f"an MCP OAuth token file with a comma too many: its access token is found, got {out!r}",
+                  OAUTH not in out and n >= 1)
+
+
+@test
+def test_what_one_call_costs(ctx: Ctx):
+    """3.6.0.48: the list is read for every tool call that gives text back; with every kind of file in place one
+    check of a short output stays small (measured and printed; the bound is loose, for a slow runner)."""
+    import time
+    from halo_harness.tools.halo_secrets import guarded
+    with ConfigHome() as h:
+        _seed(h)
+        t0 = time.perf_counter()
+        for _ in range(50):
+            guarded(_Tool("a short output"), "mcp__fs__read_file", {}, None)
+        ms = (time.perf_counter() - t0) * 1000 / 50
+        print(f"    one guarded call with the seeded files: {ms:.2f} ms")
+        ctx.check(f"one call costs under 50 ms, got {ms:.2f} ms", ms < 50)
 
 
 if __name__ == "__main__":

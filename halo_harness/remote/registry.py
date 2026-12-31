@@ -7,9 +7,14 @@ plus `kind` (tui | print | orchestra-worker | mission-worker) and, since
 `project` (`{root, repo, branch, dirty}`) and `parent` (the session that
 spawned it, or None); an entry written before those keys existed still
 loads (`public_entry` fills them in). On Windows only, `token` (the loopback
-socket's token; the file is 0600 and lives in the user's own state dir, so
-it is exactly as private as the home directory). `token_env` is None this
-round (reserved for a token handed over through the environment).
+socket's token). Windows has no mode bits, so there the file is as private
+as its folder's inherited permissions make it (privateio.py); on Linux and
+macOS the file is 0600 in a 0700 folder and holds no token. Any program
+running as the user can read it, the session's own agent tools included;
+tools/halo_secrets.py hides the token in what Halo's tools show (since
+3.6.0.47; in every tool's text since 3.6.0.48) and refuses a hand-out
+worker's Read or Grep of it, which hides and is not isolation. `token_env`
+is always None (make_entry); a listing drops it and nothing uses it.
 
 Written atomically (temp file + `os.replace` through
 `privateio.write_private_atomic`) under the `filelock.py` best-effort lock,

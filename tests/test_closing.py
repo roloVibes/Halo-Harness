@@ -2008,8 +2008,8 @@ def test_a_tool_server_start_refused_after_close_names_its_program_in_the_trace(
         ctx.check(f"the start is refused, got {refused!r}", refused is not None)
         lines = [ln for ln in (trace.read_text(encoding="utf-8").splitlines() if trace.exists() else [])
                  if "refused" in ln]
-        ctx.check(f"one trace line names the program, got {lines}",
-                  len(lines) == 1 and "example-server --serve" in lines[0] and "a program" not in lines[0])
+        ctx.check(f"one trace line names the program and not its arguments (3.6.0.48, alert 28: rewritten; it named the first argument too), got {lines}",
+                  len(lines) == 1 and "refused after close: example-server" in lines[0] and "--serve" not in lines[0] and "a program" not in lines[0])
     finally:
         closing._STATE.update(saved)
         if saved_trace is None:

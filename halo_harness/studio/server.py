@@ -124,6 +124,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     # -- plumbing ---------------------------------------------------------------
     def _send(self, status: int, body: bytes, ctype: str, extra: dict | None = None) -> None:
+        if any("\r" in str(x) or "\n" in str(x) for kv in [("", ctype), *(extra or {}).items()] for x in kv):
+            # 3.6.0.48 (code scanning alerts 23, 24): a header name or value that holds CR or LF (a granted pack's own
+            # content type or header) never reaches the wire: the answer is a 500 with none of those headers
+            status, ctype, extra = 500, "application/json; charset=utf-8", None
+            body = json.dumps({"error": "a header of this answer holds a line break"}).encode("utf-8")
         self._last_status = status  # 3.6.0.0 R14: the timings line's status
         self.send_response(status)
         self.send_header("Content-Type", ctype)

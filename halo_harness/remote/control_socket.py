@@ -9,9 +9,14 @@ Transport:
   socket is `<short per-user folder>/<hash>.ctl` and `run/<id>.ctl` is a
   0600 file naming it (3.6.0.0 R12); the registry carries the real endpoint.
 * Windows: loopback TCP (127.0.0.1, an OS-assigned port) plus a random
-  16-byte hex token; a connection's first line must be `{"token": "..."}`
-  within 5 s or it is closed. Nothing ever listens on a non-loopback
-  address, and the token is never logged.
+  token (16 random bytes, 32 hex characters); a connection's first line
+  must be `{"token": "..."}` within 5 s or it is closed. Nothing listens on
+  a non-loopback address. The token is written to no log, but it is kept in
+  plain text in this session's row of `run/sessions.json`
+  (remote/registry.py), which every program running as the user can read,
+  the session's own agent tools included; Halo hides its value in what its
+  tools show and refuses a hand-out worker's Read or Grep of the file
+  (tools/halo_secrets.py, since 3.6.0.47), which hides and is not isolation.
 
 Many clients may connect; `subscribe` is per connection. Each connection has
 its own reader thread; a subscribed connection also gets a writer thread

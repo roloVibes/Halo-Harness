@@ -59,11 +59,15 @@ def status_label(entry: dict) -> str:
     return _STATUS_LABELS.get(entry.get("state"), "✗ Connection error")
 
 
-def _shown_url(url) -> str:
+def _shown_url(url, env=None) -> str:
     """finding 19: the expanded url of a remote server can carry a token
-    (`?token=${PAT}`); lists show scheme://host:port/path only."""
+    (`?token=${PAT}`); lists show scheme://host:port/path only. 3.6.0.48 (alert 43): a secret-named variable's
+    value carried in the path (`https://h/${MY_TOKEN}/mcp`) reads `<redacted>`, as it does in an arg."""
     from halo_harness.mcp.doctor_probe import mask_url
-    return mask_url(url)
+    shown = mask_url(url)
+    for v in _secret_values(env):
+        shown = shown.replace(v, "<redacted>")
+    return shown
 
 
 #: The last word of a flag's or a variable's name that says its value is a secret (`--api-key`, `--access-key`,
@@ -93,36 +97,72 @@ def _secret_values(env=None) -> "list[str]":
     return sorted(vals, key=len, reverse=True)
 
 
+#: A url's path (`https://h/<key>/mcp`): each segment that looks random shown as `<redacted>` (3.6.0.48).
+_URL_PATH = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#]*)(/[^\s?#]*)")
+
+
+def _url_path_masked(m) -> str:
+    from halo_harness.redact import looks_random
+    return m.group(1) + "/".join("<redacted>" if looks_random(s) else s for s in m.group(2).split("/"))
+
+
 def shown_args(args, env=None) -> "list[str]":
-    """3.6.0.46 (code scan alert 43): a stdio server's args come with `${VAR}` expanded, so any expanded value of a
-    secret-named variable, the value after a flag whose name ends in a secret word (`--token X`, `--access-key=X`),
-    an `-e`/`--env` pair's value (`-e NAME=v`, `--env=NAME=v`) and every secret shape `redact.sanitize_text` knows
-    are shown as `<redacted>`; every other arg as it is."""
-    from halo_harness.redact import sanitize_text
+    """3.6.0.46 (code scan alert 43): any value of a secret-named variable (the whole arg, or the part after its
+    first `=`, at any length; inside a longer arg from 8 characters), the value after a flag whose name ends in a
+    secret word (`--token X` whatever X starts with, `--access-key=X`), an `-e`/`--env` pair's value (`-e NAME=v`,
+    `--env=NAME=v`), every secret shape `redact.sanitize_text` knows, a url's query values, and (3.6.0.48) a whole
+    arg, the part after `=` or a url path segment that `redact.looks_random` are shown as `<redacted>`; every other
+    arg as it is. Callers pass the args AS WRITTEN (before `${VAR}` expansion) where they have them."""
+    from halo_harness.redact import looks_random, sanitize_text
     secrets = _secret_values(env)
+    exact = {str(v) for k, v in (os.environ if env is None else env).items() if _secret_name(k) and str(v)}
     flag_of = lambda a: (a.lstrip("-") if a.startswith("-") and a.lstrip("-") else  # noqa: E731
                          a[1:] if re.match(r"/[A-Za-z][\w-]*(=|$)", a) else "")  # a Windows-style `/token`
+    hidden = lambda v: v in exact or ("://" not in v and looks_random(v))  # noqa: E731
     out: "list[str]" = []
     prev = ""
     for a in (str(x) for x in args):
         name, eq, value = flag_of(a).partition("=")
-        if prev and not a.startswith("-") and (_secret_name(prev) or (prev in ("e", "env") and "=" in a)):
-            shown = a.split("=", 1)[0] + "=<redacted>" if prev in ("e", "env") else "<redacted>"
+        head, sep, tail = a.partition("=")
+        if prev and _secret_name(prev):  # 3.6.0.48: also a value that starts with `-`
+            out.append("<redacted>")
+            prev = ""
+            continue
+        if prev in ("e", "env") and not a.startswith("-") and "=" in a:
+            shown = a.split("=", 1)[0] + "=<redacted>"
         elif eq and value and name in ("e", "env") and "=" in value:
             shown = f"{a[:len(a) - len(value)]}{value.split('=', 1)[0]}=<redacted>"
         elif eq and value and _secret_name(name):
             shown = f"{a[:len(a) - len(value)]}<redacted>"
+        elif sep and tail and hidden(tail):
+            shown = f"{head}=<redacted>"
+        elif hidden(a):
+            shown = "<redacted>"
         else:
             shown = a
             for v in secrets:
                 shown = shown.replace(v, "<redacted>")
-            shown = _URL_TAIL.sub(_url_tail_masked, sanitize_text(shown))
+            shown = _URL_TAIL.sub(_url_tail_masked, _URL_PATH.sub(_url_path_masked, sanitize_text(shown)))
         out.append(shown)
         prev = "" if eq else name
     return out
 
 
-def format_mcp_list_line(entry: dict) -> str:
+def _written(entry: dict) -> "tuple[str, list]":
+    """3.6.0.48 (alert 43): the command and args as the entry wrote them (manager.status() keeps them from before
+    `${VAR}` expansion); an entry without them shows what it has."""
+    command = entry.get("command_as_written") if "args_as_written" in entry else entry.get("command")
+    args = entry.get("args_as_written") if "args_as_written" in entry else entry.get("args")
+    return command or "", list(args or [])
+
+
+def shown_command(entry: dict, env=None) -> str:
+    """The command as written, through the same mask as an arg; `?` when there is none."""
+    command = _written(entry)[0]
+    return shown_args([command], env)[0] if command else "?"
+
+
+def format_mcp_list_line(entry: dict, env=None) -> str:
     """`${name}: ${url} (SSE|HTTP) - ${status}` or `${name}: ${command}
     ${args} - ${status}` (binary-facts sec.9, verbatim); W4b connectors
     bridge: `type == "connector"` is halo's own addition (a claude.ai
@@ -137,19 +177,18 @@ def format_mcp_list_line(entry: dict) -> str:
     label = status_label(entry)
     if entry.get("type") == "connector":
         who = entry.get("connector_name") or name
-        where = entry.get("host") or entry.get("url") or "?"
+        where = entry.get("host") or (_shown_url(entry.get("url"), env) if entry.get("url") else "?")  # 3.6.0.48: cut
         return f"claude.ai connector (via claude) {who}: {where} - {label}"
     if entry.get("type") in ("http", "sse"):
-        url = _shown_url(entry.get("url"))
+        url = _shown_url(entry.get("url"), env)
         kind = "SSE" if entry.get("type") == "sse" else "HTTP"
         line = f"{name}: {url} ({kind}) - {label}"
     else:
-        command = entry.get("command") or "?"
-        args = entry.get("args") or []
-        args_str = " ".join(shown_args(args))
+        command = shown_command(entry, env)  # 3.6.0.48: as written, masked
+        args_str = " ".join(shown_args(_written(entry)[1], env))
         cmdline = f"{command} {args_str}".strip()
         line = f"{name}: {cmdline} - {label}"
-    reason = failure_reason(entry)
+    reason = failure_reason(entry, env)
     when = last_error_at_text(entry.get("last_error_at"))
     if reason and when:
         return f"{line} ({reason}; last failed {when})"
@@ -168,7 +207,7 @@ def last_error_at_text(last_error_at) -> Optional[str]:
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(last_error_at))
 
 
-def failure_reason(entry: dict) -> str:
+def failure_reason(entry: dict, env=None) -> str:
     """WHY a `failed`/`needs_auth`/`disabled` server is in that state, for
     `/mcp`, `halo mcp list` and doctor (gap-list brief: "show WHY a server
     failed (command not found on PATH, connection refused on host:port,
@@ -184,16 +223,21 @@ def failure_reason(entry: dict) -> str:
         return ""
     low = error.lower()
     if "filenotfounderror" in low or "no such file or directory" in low or "winerror 2" in low:
-        command = entry.get("command") or "?"
-        return f"command not found on PATH: {command}"
+        return f"command not found on PATH: {shown_command(entry, env)}"  # 3.6.0.48: as written, masked
     if "connectionrefusederror" in low or "connection refused" in low:
         url = entry.get("url") or ""
         from urllib.parse import urlparse
-        parsed = urlparse(url) if url else None
-        hostport = f"{parsed.hostname}:{parsed.port}" if parsed and parsed.hostname and parsed.port else _shown_url(url)
+        try:  # 3.6.0.48: a bad bracketed host or port gives the cut address, never a traceback
+            parsed = urlparse(url) if url else None
+            host, port = (parsed.hostname, parsed.port) if parsed else (None, None)
+        except ValueError:
+            host = port = None
+        if host and ":" in host:
+            host = f"[{host}]"
+        hostport = f"{host}:{port}" if host and port else _shown_url(url)
         return f"connection refused on {hostport}"
     from halo_harness.mcp.errtext import scrub_error_text
-    return scrub_error_text(error)[:200]
+    return scrub_error_text(error, known=_secret_values(env))[:200]  # 3.6.0.48 (D-M3): secret variables' values
 
 
 def install_hint(entry: dict) -> Optional[str]:
@@ -231,7 +275,7 @@ def install_hint(entry: dict) -> Optional[str]:
         return "install pip: python -m ensurepip --upgrade"
     if base in ("python", "python3"):
         return "install Python: https://www.python.org/downloads/"
-    return f"install {command!r} and make sure it's on PATH"
+    return f"install {shown_command(entry)!r} and make sure it's on PATH"  # 3.6.0.48: as written, masked
 
 
 def fix_line_for(entry: dict) -> Optional[str]:
@@ -260,7 +304,7 @@ def fix_line_for(entry: dict) -> Optional[str]:
         return None
     reason = failure_reason(entry).lower()
     if reason.startswith("command not found on path"):
-        return install_hint(entry) or f"install {entry.get('command')!r} and ensure it's on PATH"
+        return install_hint(entry) or f"install {shown_command(entry)!r} and ensure it's on PATH"
     if reason.startswith("connection refused"):
         return "check the server is running, or press `e` in /mcp to fix its url"
     if entry.get("type") in ("http", "sse"):
@@ -467,7 +511,7 @@ def _cmd_list(rest: list) -> int:
             print("No MCP servers configured in this directory (see above for connectors/other scopes).")
             return 0
         for entry in sorted(statuses, key=lambda e: e.get("name", "")):
-            print(format_mcp_list_line(entry))
+            print(format_mcp_list_line(entry, getattr(settings, "effective_env", None)))
         return 0
     finally:
         manager.close_all()
@@ -504,15 +548,19 @@ def _cmd_get(rest: list) -> int:
         print(f"  Scope: {entry.get('scope')}")
         print(f"  Status: {status_label(entry)}")
         print(f"  Type: {entry.get('type')}")
+        env = getattr(settings, "effective_env", None)  # 3.6.0.48: as written, masked
         if entry.get("type") == "stdio":
-            print(f"  Command: {entry.get('command')}")
-            print(f"  Args: {' '.join(shown_args(entry.get('args') or []))}")
+            print(f"  Command: {shown_command(entry, env)}")
+            print(f"  Args: {' '.join(shown_args(_written(entry)[1], env))}")
         else:
             print(f"  URL: {_shown_url(entry.get('url'))}")
         if entry.get("instructions"):
             print(f"  Instructions: {entry['instructions']}")
         if entry.get("error"):
-            print(f"  Error: {entry['error']}")
+            error = str(entry["error"])
+            for v in _secret_values(env):  # 3.6.0.48 (D-M3): the values of secret-named variables
+                error = error.replace(v, "***")
+            print(f"  Error: {error}")
             when = last_error_at_text(entry.get("last_error_at"))
             if when:
                 print(f"  Last failed: {when}")
@@ -803,7 +851,10 @@ def _cmd_add(rest: list) -> int:
     except (OSError, ValueError) as e:
         print(f"halo mcp add: {e}", file=sys.stderr)
         return 1
-    cmdline = f"{command_or_url} {' '.join(extra_args)}".strip()
+    if opts["transport"] in ("sse", "http"):  # 3.6.0.48: the echo is masked as `mcp list` masks it
+        cmdline = " ".join([_shown_url(command_or_url), *shown_args(extra_args)]).strip()
+    else:
+        cmdline = " ".join(shown_args([command_or_url, *extra_args])).strip()
     print(f"Added {opts['transport']} MCP server {name!r} ({opts['scope']} scope) to {dest}: {cmdline}")
     return 0
 
@@ -1083,7 +1134,7 @@ def _cmd_fix(rest: list) -> int:
     try:
         entry = next(e for e in manager.status() if e.get("name") == args.name)
         print(f"{args.name}: {status_label(entry)}")
-        reason = failure_reason(entry)
+        reason = failure_reason(entry, getattr(settings, "effective_env", None))
         if reason:
             print(f"  reason: {reason}")
         fix = fix_line_for(entry)

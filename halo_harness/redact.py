@@ -239,6 +239,33 @@ _PEM_KEY_RE = re.compile(
 _HEX_RUN_RE = re.compile(r"\b[0-9a-fA-F]{32,}\b")
 _BASE64_RUN_RE = re.compile(r"\b[A-Za-z0-9+/]{40,}={0,2}\b")
 
+# 3.6.0.48 (C1): one display rule for "this value looks random" -- a path segment of an address, an argument (or
+# the part after its first `=`). A display mask refuses nothing, so it may be broad: it also hides a UUID or a
+# commit id. Package names, paths, ports and versions stay shown: a name of lower case words, digits and `-`, `_`,
+# `.` (`server-postgres-v2.1.0`, a model's dated name) does not look random at any length.
+_RANDOM_WORD_RE = re.compile(r"[A-Za-z0-9_.+=~-]{20,}")
+_UUID_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                      r"(?![0-9A-Za-z])")
+
+
+def looks_random(value: object) -> bool:
+    """True when `value` is (a) 20 or more characters of `[A-Za-z0-9_.+=~-]` (so none of `/ \\ : @`) that hold a
+    lower case letter, an upper case letter AND a digit; or (b) holds a UUID, a hex run of 32 or more or a base64
+    run of 40 or more (the two shapes `redact_for_bugreport` hides; a base64 run counts only when it holds a lower
+    case letter, an upper case letter and a digit, so that a long plain path such as
+    `/usr/local/lib/node_modules/server/dist` stays shown). A key made only of lower case letters, digits and
+    `-`, `_`, `.` that is none of the shapes in (b) is NOT caught: such a value cannot be told from a package's or a
+    model's name. Never raises."""
+    if not isinstance(value, str) or len(value) < 20:
+        return False
+    if _RANDOM_WORD_RE.fullmatch(value) and any(c.islower() for c in value) and any(c.isupper() for c in value) \
+            and any(c.isdigit() for c in value):
+        return True
+    if _UUID_RE.search(value) or _HEX_RUN_RE.search(value):
+        return True
+    return any(any(c.islower() for c in r) and any(c.isupper() for c in r) and any(c.isdigit() for c in r)
+               for r in (m.group(0) for m in _BASE64_RUN_RE.finditer(value)))
+
 
 def sanitize_text(text: str) -> str:
     """Redact every recognized secret shape in `text` -- shell `export

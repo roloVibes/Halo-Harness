@@ -123,11 +123,12 @@ def tool_timeout_s(server_timeout_ms: Optional[float]) -> float:
 # transport (stdio, http, sse), so `L` in `/mcp` and `halo mcp fix` have one
 # place to look regardless of why a server is down.
 
-def _scrubbed_error(text: str) -> str:
+def _scrubbed_error(text: str, cfg=None) -> str:
     """Connect/transport error text with every url cut to scheme://host/path
-    (the expanded url can carry a real token) -- see mcp/errtext.py."""
-    from halo_harness.mcp.errtext import scrub_error_text
-    return scrub_error_text(text)
+    (the expanded url can carry a real token) -- see mcp/errtext.py. 3.6.0.48: given the server's config, the
+    values Halo put into it (headers, credential env values, the url's userinfo and query) are masked too."""
+    from halo_harness.mcp.errtext import config_secret_values, scrub_error_text
+    return scrub_error_text(text, known=config_secret_values(cfg) if cfg is not None else None)
 
 
 def _append_server_log(name: str, message: str) -> None:
@@ -154,7 +155,7 @@ def server_log_path(name: str) -> Path:
     return stdio_mod.errlog_path(name)
 
 
-def tail_server_log(name: str, max_lines: int = 60) -> "list[str]":
+def tail_server_log(name: str, max_lines: int = 60, known=None) -> "list[str]":
     """`L` (`/mcp`) / `halo mcp fix`'s own tail -- the last `max_lines` of
     this server's log (stdio stderr + connect/transport errors, see
     `_append_server_log` above); `[]` when there is no log yet (never
@@ -164,7 +165,12 @@ def tail_server_log(name: str, max_lines: int = 60) -> "list[str]":
     except OSError:
         return []
     lines = text.splitlines()
-    return lines[-max_lines:] if max_lines > 0 else lines
+    lines = lines[-max_lines:] if max_lines > 0 else lines
+    # 3.6.0.48: what is SHOWN of the log (`L` in /mcp, the deep dive) passes the same scrub as every other MCP
+    # error text; the file itself keeps a stdio server's own stderr as the server wrote it (an OS-level redirect).
+    # `known=`: the values Halo put into the server's config (`errtext.config_secret_values`), masked too
+    from halo_harness.mcp.errtext import scrub_error_text
+    return [scrub_error_text(ln, known=known) if ln else ln for ln in lines]
 
 
 # ---- reconnect backoff (round4 brief item 2) -------------------------------
@@ -309,6 +315,10 @@ class McpServerConfig:
     plugin: Optional[str] = None
     disabled_reason: Optional[str] = None
     pending_approval: bool = False
+    # 3.6.0.48 (code scan alert 43): the command and args as the entry wrote them, before `${VAR}` expansion, for
+    # display only (`halo mcp list`/`get`/`fix`, `/mcp`); set by `expand_config`, never compared.
+    command_as_written: Optional[str] = field(default=None, compare=False, repr=False)
+    args_as_written: Optional[list] = field(default=None, compare=False, repr=False)
 
 
 def parse_server(name: str, raw, *, scope: str, source_path: Optional[str] = None) -> Optional[McpServerConfig]:
@@ -416,7 +426,10 @@ def expand_config(config: McpServerConfig, env: dict) -> "tuple[McpServerConfig,
     env_block = {k: expand_string(v, env, warnings=warnings) for k, v in config.env.items()}
     url = expand_string(config.url, env, warnings=warnings) if config.url else config.url
     headers = {k: expand_string(v, env, warnings=warnings) for k, v in config.headers.items()}
-    new_cfg = dataclass_replace_config(config, command=command, args=args, env=env_block, url=url, headers=headers)
+    new_cfg = dataclass_replace_config(
+        config, command=command, args=args, env=env_block, url=url, headers=headers,
+        command_as_written=config.command if config.args_as_written is None else config.command_as_written,
+        args_as_written=list(config.args) if config.args_as_written is None else config.args_as_written)
     return new_cfg, warnings
 
 
@@ -1006,7 +1019,8 @@ class McpServerHandle:
                 )
                 headers = merged_headers(headers, helper_headers)
             except Exception as e:  # headersHelper failure -> static headers, never fatal
-                log.debug("mcp %s: headersHelper failed (%s) -- using static headers only", self.config.name, e)
+                log.debug("mcp %s: headersHelper failed (%s) -- using static headers only", self.config.name,
+                          _scrubbed_error(str(e), self.config))
         elif self.config.headers_helper:
             log.debug("mcp %s: headersHelper skipped -- untrusted project", self.config.name)
         # finding 13 (W6a): `halo mcp login <name>` saved tokens that
@@ -1142,7 +1156,7 @@ class McpServerHandle:
                 # speak Streamable HTTP -- this branch is only ever reached
                 # after that already failed.
                 log.debug("mcp %s: streamable-http connect failed (%s), retrying as sse",
-                          self.config.name, http_exc)
+                          self.config.name, _scrubbed_error(str(http_exc), self.config))
                 try:
                     return await self._with_initialize(http_sse_mod.connect_sse)(
                         url=self.config.url, headers=headers, connect_timeout=connect_timeout)
@@ -1270,8 +1284,9 @@ class McpServerHandle:
             # failed -- "! Connected . tools fetch failed" in mcp_cli.py's
             # status vocabulary, not a hard "failed" state.
             self.tools_fetch_failed = True
-            self.tools_fetch_failed_error = f"{type(e).__name__}: {e}"
-            log.debug("mcp %s: tools/list failed after a clean initialize: %s", self.config.name, e)
+            self.tools_fetch_failed_error = _scrubbed_error(f"{type(e).__name__}: {e}", self.config)
+            log.debug("mcp %s: tools/list failed after a clean initialize: %s", self.config.name,
+                      self.tools_fetch_failed_error)
 
     async def _lifecycle_task(self, connect_future: "concurrent.futures.Future") -> None:
         """The ONE task that owns this connection's cancel-scope-sensitive
@@ -1355,7 +1370,7 @@ class McpServerHandle:
             self._loop.wait_future_abortable(connect_future, timeout=mcp_timeout_s() * 2 + 4, abort=abort)
         except Exception as e:
             self.state = "needs_auth" if http_sse_mod.looks_like_auth_required(e) else "failed"
-            self.error = _scrubbed_error(f"{type(e).__name__}: {e}")
+            self.error = _scrubbed_error(f"{type(e).__name__}: {e}", self.config)
             self.last_error_at = time.time()
             _append_server_log(self.config.name, f"connect failed ({self.state}): {self.error}")
             return
@@ -1371,7 +1386,7 @@ class McpServerHandle:
         `finally: await self._stack.aclose()` once `close()`/process exit
         eventually runs; clearing it here too would leak the subprocess."""
         self.state = "failed"
-        self.error = _scrubbed_error(f"{type(exc).__name__}: {exc} (connection lost)")
+        self.error = _scrubbed_error(f"{type(exc).__name__}: {exc} (connection lost)", self.config)
         self.last_error_at = time.time()
         self._session = None
         _append_server_log(self.config.name, f"connection lost: {self.error}")
@@ -1470,7 +1485,7 @@ class McpServerHandle:
             if _looks_like_dead_transport(e):
                 self._mark_dead(e)
             return {"ok": False, "elapsed_s": time.monotonic() - t0, "tool_count": 0,
-                     "error": f"{type(e).__name__}: {e}"}
+                     "error": _scrubbed_error(f"{type(e).__name__}: {e}", self.config)}
 
     def list_resources(self) -> list:
         if self._session is None:
@@ -1765,7 +1780,7 @@ class McpManager:
                 h.state = "connected"
             except Exception as e:
                 h.state = "needs_auth" if http_sse_mod.looks_like_auth_required(e) else "failed"
-                h.error = _scrubbed_error(f"{type(e).__name__}: {e}")
+                h.error = _scrubbed_error(f"{type(e).__name__}: {e}", h.config)
                 # review item 141: the parallel path logs like start() does.
                 _append_server_log(h.config.name, f"connect failed ({h.state}): {h.error}")
                 # round6 brief deliverable 1: this path (start_all()/
@@ -1822,7 +1837,8 @@ class McpManager:
             for h in targets:
                 if h.state == "connecting":
                     h.state = "failed"
-                    h.error = _scrubbed_error(f"startup exceeded MCP_TIMEOUT ({overall:.1f}s): {type(e).__name__}: {e}")
+                    h.error = _scrubbed_error(f"startup exceeded MCP_TIMEOUT ({overall:.1f}s): {type(e).__name__}: {e}",
+                                              h.config)
                     h.last_error_at = time.time()
                     _append_server_log(h.config.name, f"connect failed ({h.state}): {h.error}")
 
@@ -2019,6 +2035,9 @@ class McpManager:
         for name, h in self.handles.items():
             out.append({
                 "name": name, "type": h.config.type, "command": h.config.command, "args": h.config.args,
+                "command_as_written": (h.config.command if h.config.args_as_written is None
+                                       else h.config.command_as_written),
+                "args_as_written": h.config.args if h.config.args_as_written is None else h.config.args_as_written,
                 "url": h.config.url, "state": h.state, "error": h.error,
                 # round6 brief deliverable 1: when `.error` happened (epoch
                 # seconds, `None` iff there's no error) -- a server that

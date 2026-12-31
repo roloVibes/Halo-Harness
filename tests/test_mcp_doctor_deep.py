@@ -630,7 +630,7 @@ def test_an_address_with_an_odd_port_leaves_the_scrub_on(ctx: Ctx):
                              ("a named value beside it", f" (access_token={value})")):
             out = scrub_error_text(f"ConnectError: could not reach '{address}'{tail}")
             ctx.check(f"an error text with an address with {what} and {beside} is kept without the value, got "
-                      f"{out.replace(value, '<value>')!r}", value not in out and "'<url>'" in out)
+                      f"{out.replace(value, '<value>')!r}", value not in out and "://<url>'" in out)  # 3.6.0.48: `scheme://<url>`
     ctx.check("an address with a port in range is cut as before",
               mask_url(f"https://example.com:8443/sse?token={value}#frag") == "https://example.com:8443/sse")
     ctx.check("an address with no port is cut as before",
@@ -642,14 +642,11 @@ def test_an_address_with_an_odd_port_leaves_the_scrub_on(ctx: Ctx):
 
 @test
 def test_where_the_cut_of_an_address_stops(ctx: Ctx):
-    """3.6.0.47 (the limits docs/KNOWN-LIMITS.md gives under Security, held here so that the page and the code change
-    together; written down after a second reading of this version's change found the page saying that each address
-    in the text is cut): `scrub_error_text` cuts an address that begins
-    `http://`, `https://`, `ws://` or `wss://` with no letter, digit or `_` right before it, and ends it at the first
-    white space, quote, `<`, `>`, `)` or `]`. An address of another scheme is not cut. What follows such a character
-    inside a path or a query string stays in the text: a named value there is still masked by shape, the rest of a
-    value that the character cut in two is not. An address with a host in square brackets ends at that host's `]`.
-    Two addresses with a comma between them are read as one. None of this is new in 3.6.0.47."""
+    """3.6.0.48 (rewritten: up to 3.6.0.47 this test held the limits docs/KNOWN-LIMITS.md gave under Security, which
+    batch C1 closed): `scrub_error_text` cuts an address of any scheme, with anything right before it; it runs to
+    the next white space, so a `)`, `]`, `<`, `>` or quote inside a query string is part of the query that is
+    dropped; an address with a host in square brackets keeps them and is cut whole; two addresses with a comma
+    between them are cut one by one. What is still open: a value that raw white space cut in two."""
     from halo_harness.mcp.errtext import scrub_error_text
     value = "s3cr3t-Value_0123456789"
     for what, text, want in (
@@ -657,22 +654,24 @@ def test_where_the_cut_of_an_address_stops(ctx: Ctx):
              f"for url 'https://user:{value}@example.com:8443/sse?sig={value}#frag'", "for url 'https://example.com:8443/sse'"),
             ("a ws address is cut the same way",
              f"could not reach wss://example.com/socket?sig={value}", "could not reach wss://example.com/socket"),
-            ("an address of another scheme is not cut",
-             f"ConnectError: redis://default:{value}@example.com:6379/0", f"ConnectError: redis://default:{value}@example.com:6379/0"),
-            ("an address right after a letter, a digit or `_` is not cut",
-             f"x_http://example.com/sse?sig={value}", f"x_http://example.com/sse?sig={value}"),
-            ("what follows a `)` in a query string stays, cut from its name",
-             f"for url http://example.com/sse?token=abc){value}", f"for url http://example.com/sse){value}"),
-            ("a named value after a `)` is still masked by shape",
-             f"for url http://example.com/a?b=(1)&token={value}", "for url http://example.com/a)&token=***"),
-            ("what follows a `]` in a path stays",
-             f"for url http://example.com/a[1]?sig={value}", f"for url http://example.com/a[1]?sig={value}"),
-            ("an address with a host in square brackets ends at that host's `]`",
-             f"for url 'http://[::1]:8080/sse?sig={value}'", f"for url '<url>]:8080/sse?sig={value}'"),
-            ("after such a host a named value is still masked by shape",
-             f"for url http://[::1]:8080/sse?token={value} (refused)", "for url <url>]:8080/sse?token=*** (refused)"),
-            ("two addresses with a comma between them are read as one",
-             f"tried http://example.com/a,https://user:{value}@example.com/b", f"tried http://example.com/a,https://user:{value}@example.com/b")):
+            ("an address of another scheme is cut",
+             f"ConnectError: redis://default:{value}@example.com:6379/0", "ConnectError: redis://example.com:6379/0"),
+            ("an address right after a letter, a digit or `_` is cut",
+             f"x_http://example.com/sse?sig={value}", "x_http://example.com/sse"),
+            ("what follows a `)` in a query string is dropped with the query",
+             f"for url http://example.com/sse?token=abc){value}", "for url http://example.com/sse"),
+            ("a named value after a `)` is dropped with the query",
+             f"for url http://example.com/a?b=(1)&token={value}", "for url http://example.com/a"),
+            ("a `]` in a path stays in the path, the query is dropped",
+             f"for url http://example.com/a[1]?sig={value}", "for url http://example.com/a[1]"),
+            ("an address with a host in square brackets is cut whole",
+             f"for url 'http://[::1]:8080/sse?sig={value}'", "for url 'http://[::1]:8080/sse'"),
+            ("after such a host the query is dropped",
+             f"for url http://[::1]:8080/sse?token={value} (refused)", "for url http://[::1]:8080/sse (refused)"),
+            ("two addresses with a comma between them are cut one by one",
+             f"tried http://example.com/a,https://user:{value}@example.com/b", "tried http://example.com/a,https://example.com/b"),
+            ("a value that white space cut in two keeps its second part (still open)",
+             f"for url http://example.com/a?sig=ab {value}", f"for url http://example.com/a {value}")):
         out = scrub_error_text(text)
         ctx.check(f"{what}: {text.replace(value, '<value>')!r} gives {want.replace(value, '<value>')!r}, got "
                   f"{out.replace(value, '<value>')!r}", out == want)

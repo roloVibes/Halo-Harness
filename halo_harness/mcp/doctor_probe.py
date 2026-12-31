@@ -103,18 +103,25 @@ def mask_url(url: Optional[str]) -> str:
     An address that cannot be read as one gives `?`. 3.6.0.47: a port that is given and is not a number from 0 to
     65535 makes such an address (reading the parsed address's port raises `ValueError`; an empty port,
     `http://host:/a`, reads as none); up to 3.6.0.46 that error left this function, and `scrub_error_text`, which
-    calls it for every address its pattern finds in an error text, then gave its whole text back unmasked."""
+    calls it for every address its pattern finds in an error text, then gave its whole text back unmasked.
+    3.6.0.48: any scheme; a host that holds `:` (IPv6) keeps its square brackets; a path segment that looks random
+    (`redact.looks_random`: a key carried in the path, `https://h/mcp/<key>/sse`) reads `<redacted>`; nothing
+    raises (anything that goes wrong gives `?`). A `file:` address has no host: its path is shown, cut the same way
+    (no query, no fragment), as the versions before showed it."""
     if not url:
         return "?"
     try:
-        p = urlparse(url)
+        from halo_harness.redact import looks_random
+        p = urlparse(str(url))
         host, port = p.hostname, p.port
-    except ValueError:
+        path = "/".join("<redacted>" if looks_random(seg) else seg for seg in (p.path or "").split("/"))
+        if not host:
+            return f"file://{path}" if p.scheme.lower() == "file" and path else "?"
+        shown_host = f"[{host}]" if ":" in host else host
+        shown_port = f":{port}" if port else ""
+        return f"{p.scheme}://{shown_host}{shown_port}{path}"
+    except Exception:
         return "?"
-    if not host:
-        return "?"
-    shown_port = f":{port}" if port else ""
-    return f"{p.scheme}://{host}{shown_port}{p.path or ''}"
 
 
 # ---- ProbeStep / ProbeResult -------------------------------------------------
@@ -128,7 +135,9 @@ class ProbeStep:
 
     def line(self) -> str:
         tag = "OK" if self.ok else "FAIL"
-        return f"[{tag}] {self.name} ({self.elapsed_s:.2f}s): {mask_secrets(self.detail)}"
+        # 3.6.0.48: the whole scrub (every address cut, as everywhere else), not the shape mask alone
+        from halo_harness.mcp.errtext import scrub_error_text
+        return f"[{tag}] {self.name} ({self.elapsed_s:.2f}s): {scrub_error_text(self.detail)}"
 
 
 @dataclass
@@ -237,8 +246,12 @@ def resolve_url_step(cfg) -> ProbeStep:
     url = (cfg.url or "").strip()
     if not url:
         return ProbeStep("resolve_url", False, 0.0, f"no url configured for a {cfg.type} server")
-    p = urlparse(url)
-    if not p.scheme or not p.hostname:
+    try:
+        p = urlparse(url)
+        parsed_ok = bool(p.scheme and p.hostname) and (p.port or 0) >= 0
+    except ValueError:  # 3.6.0.48: a bad bracketed host or a port that is not a number from 0 to 65535
+        parsed_ok = False
+    if not parsed_ok:
         return ProbeStep("resolve_url", False, 0.0, f"could not parse a scheme/host out of {mask_url(url)}")
     return ProbeStep("resolve_url", True, 0.0, f"parsed: {mask_url(url)}")
 
@@ -247,12 +260,16 @@ def resolve_url_step(cfg) -> ProbeStep:
 
 def port_and_tls_step(cfg, *, timeout_s: float = 3.0) -> ProbeStep:
     url = cfg.url or ""
-    p = urlparse(url)
-    host = p.hostname
+    try:  # 3.6.0.48: a bad bracketed host or a bad port gives this step's failure, not a traceback
+        p = urlparse(url)
+        host = p.hostname
+        port = p.port
+    except ValueError:
+        host = port = None
     if not host:
         return ProbeStep("port_tls", False, 0.0, f"could not parse a host out of {mask_url(url)}")
     default_port = 443 if p.scheme in ("https", "wss") else 80
-    port = p.port or default_port
+    port = port or default_port
     t0 = time.monotonic()
     try:
         with socket.create_connection((host, port), timeout=timeout_s) as sock:
@@ -327,7 +344,8 @@ def handshake_steps(name: str, cfg, *, tool_env: dict, cwd, abort=None,
     step_name = "spawn" if reason.lower().startswith("command not found on path") else "handshake"
     detail_bits = [snapshot["error"] or f"state={state}"]
     try:
-        tail = [ln for ln in tail_server_log(name, max_lines=8) if ln.strip()]
+        from halo_harness.mcp.errtext import config_secret_values  # 3.6.0.48: the configured values too
+        tail = [ln for ln in tail_server_log(name, max_lines=8, known=config_secret_values(cfg)) if ln.strip()]
     except Exception:
         tail = []
     if tail:

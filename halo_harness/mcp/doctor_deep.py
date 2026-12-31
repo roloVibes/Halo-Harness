@@ -134,21 +134,25 @@ def _masked_args(args) -> list:
     """Every arg that follows a credential-shaped flag (`--api-key X`), is
     the value of `--flag=X` / `NAME=X` with a credential-shaped name, or
     itself looks like a secret value, is blanked (review item 143)."""
+    from halo_harness.redact import looks_random
     out: list = []
     blank_next = False
     for raw in args or []:
         a = str(raw)
-        if blank_next and not a.startswith("-"):
+        if blank_next:  # 3.6.0.48: also a value that starts with `-`
             out.append("***")
             blank_next = False
             continue
-        blank_next = False
         name, sep, _value = a.partition("=")
         if sep and name and _credential_flag(name):
             out.append(f"{name}=***")
         elif not sep and a.startswith("-") and _credential_flag(a):
             out.append(a)
             blank_next = True
+        elif sep and _value and "://" not in _value and looks_random(_value):  # 3.6.0.48: the display rule
+            out.append(f"{name}=***")
+        elif "://" not in a and looks_random(a):
+            out.append("***")
         else:
             out.append(_value_shape_mask(a))
     return out
@@ -165,7 +169,7 @@ def config_entry_for_prompt(cfg) -> dict:
     headers = {k: "***" for k in (cfg.headers or {})}
     out = {"type": cfg.type, "scope": cfg.scope}
     if cfg.type == "stdio":
-        out["command"] = cfg.command
+        out["command"] = _masked_args([cfg.command])[0] if cfg.command else cfg.command  # 3.6.0.48: masked
         out["args"] = _masked_args(cfg.args)
         out["env"] = env
         if cfg.cwd:

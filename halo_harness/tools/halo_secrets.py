@@ -7,11 +7,16 @@ The files, each named by the code that writes it with the private-file helper:
     MCP OAuth tokens   mcp/oauth.py oauth_dir: one <server>.json each
     steward.key        host/duty.py: the host steward's signing key
     run/sessions.json  remote/registry.py registry_path (3.6.0.47), while a row holds a control-socket token (Windows)
+    3.6.0.48 (L1136d): host/peers.json and fleet/hub/members.json (host/state.py, peers/pairing.py: pair keys),
+    host/key.pem and fleet/hub/key.pem (peers/tls.py), fleet/keys/*.key (peers/store.py), token and launch-*.json
+    (providers/config.py ensure_token, bridge.py: `halo proxy`), local/servers/*.key (engines/adapter.py key_file)
+    and pool/api-key (local_pool/launch.py key_path)
 
-    secret_files() -> [Path]                  the files above that exist now (an MCP OAuth folder: each file in it)
+    secret_files() -> [Path]                  the files above that exist now (a folder: each file of its pattern)
     guarded(tool, name, input, ctx) -> ToolResult
-        every tool call goes through it (tools/registry.py dispatch): the output of Read, Grep, Bash, BashOutput and
-        PowerShell has each secret value those files hold replaced by [hidden], with one line saying so and naming
+        every tool call goes through it (tools/registry.py dispatch): the text output of every tool (3.6.0.48, L1136b;
+        up to 3.6.0.47 Read, Grep, Bash, BashOutput and PowerShell only), and each text block of a list of blocks,
+        has each secret value those files hold replaced by [hidden], with one line saying so and naming
         the setting that shows them: `halo config set tools.show_halo_secrets true`. Nothing is refused: a file
         still reads (its names, its port, its shape), only the secret values are hidden.
     worker_refusal(tool, target) -> str | None
@@ -27,7 +32,6 @@ from pathlib import Path
 
 SETTING = "tools.show_halo_secrets"
 HOW = f"to look anyway: halo config set {SETTING} true"
-MASKED = ("Read", "Grep", "Bash", "BashOutput", "PowerShell")
 HIDDEN = "[hidden]"
 
 
@@ -36,12 +40,24 @@ def secret_files() -> "list[Path]":
     from halo_harness.host.duty import _key_path
     from halo_harness.mcp.oauth import oauth_dir
     from halo_harness.studio.server import studio_info_path
+    from halo_harness.host.state import PEERS_FILE, host_dir
+    from halo_harness.local_pool.launch import key_path as pool_key_path
+    from halo_harness.peers.pairing import hub_dir
+    from halo_harness.peers.store import keys_dir
+    from halo_harness.peers.tls import KEY as TLS_KEY
+    from halo_harness.providers.local_server import servers_dir
     state = bridge_home()
-    out = [studio_info_path(state), env_file_path(), legacy_env_file_path(), _key_path(state), *_live_sessions(state)]
-    try:
-        out += sorted(oauth_dir().glob("*.json"))
-    except OSError:
-        pass
+    out = [studio_info_path(state), env_file_path(), legacy_env_file_path(), _key_path(state), *_live_sessions(state),
+           # 3.6.0.48 (L1136d): the host's pair records and TLS key, the hub's, `halo proxy`'s server token
+           # (providers/config.py ensure_token) and the pool's key file
+           host_dir(state) / PEERS_FILE, host_dir(state) / TLS_KEY, hub_dir(state) / "members.json",
+           hub_dir(state) / TLS_KEY, state / "token", pool_key_path(state)]
+    for folder, pattern in ((oauth_dir(), "*.json"), (keys_dir(state), "*.key"), (state, "launch-*.json"),
+                            (servers_dir(state), "*.key")):  # a peer's pair keys, bridge.py's launch files, engine keys
+        try:
+            out += sorted(folder.glob(pattern))
+        except OSError:
+            pass
     return [p for p in out if p.is_file()]
 
 
@@ -53,8 +69,8 @@ def _live_sessions(state: Path) -> "list[Path]":
     something else than an object at its top, a bare list of rows for one) is one of the files while its text holds
     `"token"`, and `_values` then reads it as it reads any listed file; without that word it is not one. A list that
     is read and has no row with a token is not one either, whatever else it holds. No error leaves this function:
-    `secret_files` runs for every call of Read, Grep, Bash, BashOutput and PowerShell that gives text back (unless
-    the setting shows the values), and for a hand-out worker's Read and Grep and its Browser call on a `file:`
+    `secret_files` runs for every tool call that gives text back (unless the setting shows the values; up to
+    3.6.0.47 for Read, Grep, Bash, BashOutput and PowerShell only), and for a hand-out worker's Read and Grep and its Browser call on a `file:`
     address, and an error from it would leave every other file's values unhidden (`guarded`, below)."""
     p = state / "run" / "sessions.json"
     try:
@@ -69,13 +85,15 @@ def _live_sessions(state: Path) -> "list[Path]":
 
 
 KEYISH = re.compile(r"(token|salt|secret|key|password|auth|cred)", re.I)
+QUOTED = re.compile(r'"([^"\\\n]{1,200})"\s*:\s*"((?:[^"\\\n]|\\.){1,4096})"')
+PEM_BODY = re.compile(r"^[A-Za-z0-9+/=]{8,}$")
 
 
 def _values(path: Path) -> "list[str]":
     """The secret values in one file: a JSON file's strings under a token / salt / secret / key name, an env file's
     values under such a name, a key file's text (a port, a path or a model name is not a secret and stays)."""
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_text(encoding="utf-8-sig", errors="replace")  # 3.6.0.48 (L1136c): a byte-order mark skipped
     except OSError:
         return []
     try:
@@ -91,9 +109,26 @@ def _values(path: Path) -> "list[str]":
         return out
     except (ValueError, RecursionError):  # 3.6.0.47: a deeply nested file is read as text, like any that is not JSON
         pass
+    # 3.6.0.48 (L1136c): a file that is meant as JSON and cannot be read as JSON (a comma too many, nesting too deep)
+    # still gives each quoted value under a quoted key-like name
+    quoted = []
+    for k, v in QUOTED.findall(text):
+        if KEYISH.search(k):
+            quoted.append(v)
+            try:
+                quoted.append(json.loads(f'"{v}"'))  # the value as a tool that reads the JSON gives it
+            except ValueError:
+                pass
     pairs = re.findall(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", text, re.M)
     every = in_a_worker()  # 3.6.0.32 C2 (check C2-1): in a hand-out worker every value of the file, whatever its name
-    return [v.strip().strip("'\"") for k, v in pairs if every or KEYISH.search(k)] if pairs else [text.strip()]
+    if pairs:
+        return quoted + [v.strip().strip("'\"") for k, v in pairs if every or KEYISH.search(k)]
+    if "-----BEGIN" in text:  # 3.6.0.48 (L1136d): a PEM key gives each body line, so a part of it printed is hidden
+        lines = [ln.strip() for ln in text.splitlines() if PEM_BODY.match(ln.strip())]
+    else:  # a one-line key file (`<key>`, or `halo: <key>` as engines/launch_env.py writes one): its last word too
+        words = text.split()
+        lines = words[-1:] if text.strip() and "\n" not in text.strip() and text.lstrip()[:1] not in "{[" else []
+    return quoted + lines + [text.strip()]
 
 
 def in_a_worker() -> bool:
@@ -120,9 +155,14 @@ def worker_refusal(tool_name: str, target) -> "str | None":
     return None
 
 
-def mask(text: str) -> "tuple[str, int]":
+def _hidden_values() -> "list[str]":
+    """Every secret value (8 characters or more) of Halo's files, the longest first."""
+    return sorted({v for f in secret_files() for v in _values(f) if len(v) >= 8}, key=len, reverse=True)
+
+
+def mask(text: str, vals: "list[str] | None" = None) -> "tuple[str, int]":
     """`text` with every secret value (8 characters or more) of Halo's files replaced; the count replaced."""
-    vals = sorted({v for f in secret_files() for v in _values(f) if len(v) >= 8}, key=len, reverse=True)
+    vals = _hidden_values() if vals is None else vals
     n = 0
     for v in vals:
         if v in text:
@@ -146,10 +186,26 @@ def guarded(tool, name: str, input: dict, ctx):
     the result as it is."""
     result = tool.run(input, ctx)
     try:
-        if name in MASKED and isinstance(result.content, str) and result.content and not _shown():
-            text, n = mask(result.content)
-            if n:
-                result.content = text + f"\n(Halo hid {n} secret value(s) of its own files in this output; {HOW})"
+        content, note = result.content, "\n(Halo hid {} secret value(s) of its own files in this output; " + HOW + ")"
+        # 3.6.0.48 (L1136b): every tool's text, and each text block of a list of blocks (an MCP server's answer)
+        is_text = lambda b: isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)  # noqa: E731
+        if (isinstance(content, str) and content or isinstance(content, list) and any(map(is_text, content))) \
+                and not _shown():
+            vals = _hidden_values()
+            if isinstance(content, str):
+                text, n = mask(content, vals)
+                if n:
+                    result.content = text + note.format(n)
+            else:
+                blocks, n, last = list(content), 0, None
+                for i, b in enumerate(blocks):
+                    if is_text(b):
+                        text, k = mask(b["text"], vals)
+                        if k:
+                            blocks[i], n, last = {**b, "text": text}, n + k, i
+                if n:
+                    blocks[last] = {**blocks[last], "text": blocks[last]["text"] + note.format(n)}
+                    result.content = blocks
     except Exception:  # noqa: BLE001 -- the guard never breaks a tool
         pass
     return result

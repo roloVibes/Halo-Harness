@@ -78,7 +78,8 @@ def mcp_probe(name: str, entry: dict, cwd=None, env: Optional[dict] = None) -> d
     try:
         h.start()
     except Exception as e:
-        err = f"{type(e).__name__}: {e}"
+        from halo_harness.mcp.manager import _scrubbed_error  # 3.6.0.48: scrubbed where it is made
+        err = _scrubbed_error(f"{type(e).__name__}: {e}", getattr(h, "config", None))
     finally:
         tools = [str(getattr(t, "name", None) or (t.get("name") if isinstance(t, dict) else "") or "")
                  for t in getattr(h, "tools", None) or []]

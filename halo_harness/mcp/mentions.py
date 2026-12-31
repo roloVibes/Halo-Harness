@@ -219,7 +219,9 @@ def read_server_resource_snapshots(text: str, *, mcp_manager, permission_engine=
         try:
             result = mcp_manager.read_resource(server, uri)
         except Exception as e:
-            out.append((label, f"[could not read this MCP resource: {type(e).__name__}: {e}]"))
+            from halo_harness.mcp.errtext import scrub_for_manager  # 3.6.0.48: the error text scrubbed
+            out.append((label, "[could not read this MCP resource: "
+                               f"{scrub_for_manager(mcp_manager, f'{type(e).__name__}: {e}', server)}]"))
             continue
         text_out = _resource_result_text(result)
         if text_out is None:

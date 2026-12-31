@@ -72,8 +72,9 @@ def cmd_export(argv: list) -> int:
     output_text = "\n".join(json.dumps(n, ensure_ascii=False) for n in nodes) + "\n"
 
     if args.output:
-        try:
-            Path(args.output).write_text(output_text, encoding="utf-8")
+        try:  # 3.6.0.48 (code scanning alert 31): a file this creates is 0600 (POSIX), as the session log it copies
+            from halo_harness.privateio import private_write_text
+            private_write_text(Path(args.output), output_text)
         except OSError as e:
             print(f"halo export: could not write {args.output}: {e}", file=sys.stderr)
             return 1

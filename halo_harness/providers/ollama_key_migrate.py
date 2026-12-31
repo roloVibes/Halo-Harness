@@ -35,7 +35,24 @@ def _plan(entry: dict) -> Optional[str]:
     if isinstance(have, str) and have:
         return "" if os.environ.get(have) == entry["api_key"] else None
     from halo_harness.init_providers import _secret_env_var_name
-    return _secret_env_var_name("OLLAMA", str(entry.get("name") or entry.get("url") or "default"))
+    return _secret_env_var_name("OLLAMA", str(entry.get("name") or _shown_url(entry.get("url")) or "default"))
+
+
+def _shown_url(url) -> str:
+    """3.6.0.48 (code scanning alert 48): an entry with no name is named by its url as `mcp.doctor_probe.mask_url`
+    shows it (scheme://host:port/path: no userinfo, no query), in the line printed and in the variable's name; an
+    address that cannot be read as one (a port over 65535, a bad bracket) is named as written less everything between
+    `://` and its last `@`, and less everything from the first `?` or `#` after that."""
+    if not url:
+        return ""
+    from halo_harness.mcp.doctor_probe import mask_url
+    shown = mask_url(url)
+    if shown != "?":
+        return shown
+    text = str(url)
+    scheme, sep, rest = text.partition("://") if "://" in text else ("", "", text)
+    rest = rest.rpartition("@")[2]  # first: a password may hold `/`, `?` or `#`
+    return f"{scheme}{sep}{rest.split('#', 1)[0].split('?', 1)[0]}"
 
 
 def migrate(raw_hosts, *, say: Optional[Callable[[str], None]] = None):
@@ -63,7 +80,7 @@ def migrate(raw_hosts, *, say: Optional[Callable[[str], None]] = None):
                 os.environ[name] = value
                 moved["api_key_env"] = name
             out.append(moved)
-            host = entry.get("name") or entry.get("url")
+            host = entry.get("name") or _shown_url(entry.get("url")) or None
             lines.append(f"halo: ollama.hosts {host!r} kept its api_key as a value in config.json; moved it to "
                          f"{name} in {path} (config.json now names it: api_key_env)" if name else
                          f"halo: ollama.hosts {host!r} held a copy of the key {entry['api_key_env']} already names; "
@@ -84,7 +101,7 @@ def key_findings(data, row: dict, finding: Callable) -> list:
     out = []
     for i, entry in enumerate(hosts if isinstance(hosts, list) else []):
         if isinstance(entry, dict) and looks_like_key(entry.get("api_key")):
-            host = entry.get("name") or entry.get("url") or f"#{i}"
+            host = entry.get("name") or _shown_url(entry.get("url")) or f"#{i}"
             out.append(finding("key-value", "warns", row, f"ollama.hosts {host!r}: api_key holds a key value in "
                                "config.json (the contract is an env-var name in api_key_env)",
                                key=f"ollama.hosts[{i}].api_key",

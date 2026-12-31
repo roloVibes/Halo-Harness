@@ -135,6 +135,26 @@ def test_doctor_config_names_a_key_value(ctx: Ctx):
                   any(f["check"] == "key-value" for f in found) and FAKE not in json.dumps(found, default=str))
 
 
+@test
+def test_an_entry_with_no_name_is_shown_by_its_masked_url(ctx: Ctx):
+    """3.6.0.48 (code scanning alert 48): the line about an entry with no `name` named it by its url as written, so a
+    url's userinfo or `?key=` was printed; it is shown as scheme://host:port/path now."""
+    from halo_harness.providers.ollama_key_migrate import migrate
+    pw, q = "pw-" + "u" * 10, "q-" + "v" * 10
+    url = f"http://someone:{pw}@192.0.2.31:11434/api?key={q}"
+    with _Scratch([{"url": url, "api_key": FAKE}]):
+        said: list = []
+        migrate([{"url": url, "api_key": FAKE}], say=said.append)
+        text = "\n".join(said)
+        ctx.check(f"one line names the host by its masked url, no userinfo, no query, got {text!r}",
+                  said and "http://192.0.2.31:11434/api" in text and pw not in text and q not in text
+                  and "someone" not in text and FAKE not in text)
+    from halo_harness.providers.ollama_key_migrate import key_findings
+    rows = key_findings({"ollama": {"hosts": [{"url": url, "api_key": FAKE}]}}, {}, lambda *a, **k: a[3])
+    ctx.check(f"`halo doctor --config` names it the same way, got {rows!r}", len(rows) == 1
+              and "http://192.0.2.31:11434/api" in rows[0] and pw not in rows[0] and q not in rows[0])
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

@@ -24,6 +24,7 @@ import secrets
 import threading
 import time
 import webbrowser
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Callable, Optional
@@ -32,6 +33,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 from halo_harness.config.paths import bridge_home
+from halo_harness.mcp.errtext import scrub_error_text  # 3.6.0.48: every error line it makes
 from halo_harness.http_bind import HTTPServer  # 3.6.0.0: binds without a reverse name lookup
 
 DEFAULT_CALLBACK_TIMEOUT_S = 120.0
@@ -135,22 +137,35 @@ def discover_endpoints(server_url: str, oauth_cfg: dict, *,
     if auth_ep and token_ep:
         bad = _validated_endpoints(auth_ep, token_ep)
         return (None, None, bad) if bad else (auth_ep, token_ep, None)
-    parsed = urlparse(server_url or "")
+    from halo_harness.mcp.doctor_probe import mask_url
+    from halo_harness.mcp.errtext import scrub_error_text
+    # 3.6.0.48 (code scan alerts 44/46): the discovery address is built from the host and the port only, never the
+    # url's userinfo (`https://<token>@host/mcp`), and every address in these texts is shown through the cut; an
+    # address that cannot be read gives one masked line, never a traceback (`run_login` never raises).
+    try:
+        parsed = urlparse(server_url or "")
+        host, port = parsed.hostname, parsed.port
+    except ValueError:
+        return auth_ep, token_ep, f"could not read the server URL {mask_url(server_url)} to discover OAuth endpoints from"
     if not parsed.scheme or not parsed.netloc:
         return auth_ep, token_ep, "no server URL to discover OAuth endpoints from"
-    metadata_url = urljoin(f"{parsed.scheme}://{parsed.netloc}", "/.well-known/oauth-authorization-server")
+    if not host:
+        return auth_ep, token_ep, f"could not read the server URL {mask_url(server_url)} to discover OAuth endpoints from"
+    netloc = (f"[{host}]" if ":" in host else host) + (f":{port}" if port else "")
+    metadata_url = urljoin(f"{parsed.scheme}://{netloc}", "/.well-known/oauth-authorization-server")
     try:
         with urlopen(Request(metadata_url, headers={"Accept": "application/json"}), timeout=timeout) as resp:
             meta = json.loads(resp.read().decode("utf-8"))
-    except (URLError, HTTPError, ValueError, TimeoutError) as e:
-        return auth_ep, token_ep, f"could not discover OAuth endpoints at {metadata_url}: {type(e).__name__}: {e}"
+    except Exception as e:  # noqa: BLE001 -- URLError, HTTPError, http.client.InvalidURL, OverflowError, ...
+        return auth_ep, token_ep, (f"could not discover OAuth endpoints at {mask_url(metadata_url)}: "
+                                   f"{scrub_error_text(f'{type(e).__name__}: {e}')}")
     if not isinstance(meta, dict):
-        return auth_ep, token_ep, f"OAuth metadata at {metadata_url} is not a JSON object"
+        return auth_ep, token_ep, f"OAuth metadata at {mask_url(metadata_url)} is not a JSON object"
     auth_ep = auth_ep or meta.get("authorization_endpoint")
     token_ep = token_ep or meta.get("token_endpoint")
     bad = _validated_endpoints(auth_ep, token_ep)
     if bad:
-        return None, None, f"OAuth metadata at {metadata_url} rejected: {bad}"
+        return None, None, f"OAuth metadata at {mask_url(metadata_url)} rejected: {scrub_error_text(bad)}"
     return auth_ep, token_ep, None
 
 
@@ -219,14 +234,27 @@ def _serve_until_matched(httpd: HTTPServer, result: _CallbackResult, deadline: f
             return
 
 
+_KNOWN_ANSWER_KEYS = frozenset((
+    "access_token", "token_type", "expires_in", "expires_at", "refresh_token", "refresh_token_expires_in", "scope",
+    "id_token", "issued_token_type", "error", "error_description", "error_uri", "token_endpoint", "state",
+    "ok", "authed_user", "team", "enterprise", "bot_user_id", "app_id"))  # the nested answer of Slack's oauth.v2.access
+
+
 def _answer_shape(tokens: object) -> str:
     """3.6.0.46 (code scan alerts 44/46): what a token answer with no top-level access_token holds, for its error
     line -- its OAuth error fields and its key names, never a value (a nested or a refresh-only answer holds a token,
     and `halo mcp login` prints this line)."""
     if not isinstance(tokens, dict):
         return f"a JSON {type(tokens).__name__}, not an object"
-    said = [f"{k}={tokens[k][:200]}" for k in ("error", "error_description") if isinstance(tokens.get(k), str)]
-    return "; ".join(said + [f"keys: {', '.join(sorted(str(k) for k in tokens)) or 'none'}"])
+    from halo_harness.mcp.errtext import scrub_error_text
+    # 3.6.0.48 (EF-M4): a key is a server's to write and may itself be a token: only the key names of a token
+    # answer RFC 6749/7591/8693 and OpenID Connect use are named, the others counted; the error fields scrubbed.
+    said = [f"{k}={scrub_error_text(tokens[k][:200])}" for k in ("error", "error_description")
+            if isinstance(tokens.get(k), str)]
+    named = sorted(str(k) for k in tokens if isinstance(k, str) and k in _KNOWN_ANSWER_KEYS)
+    others = len(tokens) - len(named)
+    keys = ", ".join(named + ([f"{others} other key{'s' if others != 1 else ''}"] if others else [])) or "none"
+    return "; ".join(said + [f"keys: {keys}"])
 
 
 def run_authorization_flow(*, server_name: str, server_url: str, oauth_cfg: dict,
@@ -296,7 +324,7 @@ def run_authorization_flow(*, server_name: str, server_url: str, oauth_cfg: dict
             return None, "login cancelled"
         return None, f"timed out after {callback_timeout:.0f}s waiting for the browser redirect"
     if result.error:
-        return None, f"authorization failed: {result.error}"
+        return None, f"authorization failed: {scrub_error_text(result.error)}"
     if not result.code or result.state != state:
         return None, "no authorization code received, or the state did not match (possible CSRF)"
 
@@ -309,8 +337,8 @@ def run_authorization_flow(*, server_name: str, server_url: str, oauth_cfg: dict
                       headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
         with urlopen(req, timeout=15.0) as resp:
             tokens = json.loads(resp.read().decode("utf-8"))
-    except (URLError, HTTPError, ValueError, TimeoutError) as e:
-        return None, f"token exchange failed: {type(e).__name__}: {e}"
+    except (URLError, HTTPError, HTTPException, ValueError, TimeoutError) as e:
+        return None, f"token exchange failed: {scrub_error_text(f'{type(e).__name__}: {e}')}"
     if not isinstance(tokens, dict) or not tokens.get("access_token"):
         return None, f"token endpoint did not return an access_token: {_answer_shape(tokens)}"
     # finding 8: pin the endpoint the code was exchanged at; a refresh uses
@@ -352,8 +380,8 @@ def refresh_tokens(server_name: str, stored: dict, *, oauth_cfg: dict,
                       headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
         with urlopen(req, timeout=15.0) as resp:
             tokens = json.loads(resp.read().decode("utf-8"))
-    except (URLError, HTTPError, ValueError, TimeoutError) as e:
-        return None, f"token refresh failed: {type(e).__name__}: {e}"
+    except (URLError, HTTPError, HTTPException, ValueError, TimeoutError) as e:
+        return None, f"token refresh failed: {scrub_error_text(f'{type(e).__name__}: {e}')}"
     if not isinstance(tokens, dict) or not tokens.get("access_token"):
         return None, f"token endpoint did not return an access_token on refresh: {_answer_shape(tokens)}"
     # A refresh response commonly omits `refresh_token` (the old one stays

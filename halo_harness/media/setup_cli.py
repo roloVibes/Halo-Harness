@@ -41,6 +41,16 @@ def registered_entry(cwd: Optional[Path] = None) -> Optional[dict]:
         return None
 
 
+def shown_entry(entry: dict) -> dict:
+    """3.6.0.48: the registered entry's command, args and COMFY_URL for display, through `halo mcp list`'s masks
+    (a secret-named flag's value, secret shapes, random-looking values; the url cut to scheme://host:port/path)."""
+    from halo_harness.mcp_cli import _shown_url, shown_args
+    command = str(entry.get("command") or "")
+    url = str((entry.get("env") or {}).get("COMFY_URL") or "")
+    return {"command": shown_args([command])[0] if command else entry.get("command"),
+            "args": shown_args(list(entry.get("args") or [])), "url": _shown_url(url) if url else None}
+
+
 def _ask(question: str) -> bool:
     try:
         if not sys.stdin.isatty():
@@ -155,8 +165,9 @@ def doctor_lines(client: ComfyClient, *, cwd: Optional[Path] = None) -> "tuple[l
     else:
         reg_url = str((entry.get("env") or {}).get("COMFY_URL") or "(COMFY_URL unset: config or default)")
         same = "" if reg_url.rstrip("/") == client.url else f" (differs from {client.url})"
-        lines.append(f"  registered: mcpServers.{SERVER_NAME} -> {entry.get('command')} "
-                     f"{' '.join(map(str, entry.get('args') or []))}, COMFY_URL={reg_url}{same}")
+        shown = shown_entry(entry)  # 3.6.0.48: masked as `halo mcp list` masks an entry
+        lines.append(f"  registered: mcpServers.{SERVER_NAME} -> {shown['command']} "
+                     f"{' '.join(shown['args'])}, COMFY_URL={shown['url'] or reg_url}{same}")
     return lines, ok
 
 

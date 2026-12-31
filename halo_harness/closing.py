@@ -843,11 +843,12 @@ def before_spawn(kw: dict, what=None) -> dict:
     """A caller that built its own environment still passes this tree's marker (and owner) on. 3.6.0.18 L: once close()
     has begun, a spawn that is not kept is refused (an abandoned worker's program would outlive this halo), except on
     the thread that runs the way out; inside own_check() the child carries OWN_CHECK. 3.6.0.21 R5: the refusal is a
-    ClosingRefused, and with the close trace on one line names what was refused (`what`: its argv)."""
+    ClosingRefused, and with the close trace on one line names what was refused (`what`: its argv; 3.6.0.48, code
+    scanning alert 28: the line names its program only, never an argument)."""
     env = kw.get("env")
     if _STATE["closed"] and not getattr(_WAY_OUT, "mine", False) and not is_kept_env(env):
         argv = [what] if isinstance(what, (str, bytes, os.PathLike)) else list(what or [])
-        trace(f"refused after close: {' '.join(str(a) for a in argv[:2]) or 'a program'}"[:200])
+        trace(f"refused after close: {' '.join(str(a) for a in argv[:1]) or 'a program'}"[:200])
         raise ClosingRefused("halo is closing: nothing new is started")
     if isinstance(env, dict) and not isinstance(env, Unmarked) and MARKER not in env and os.environ.get(MARKER):
         env = dict(env)
