@@ -13,9 +13,10 @@ platform and the smallest steps that show it.
 
 The newest release is the supported one; fixes land there, not in older
 lines. Versions before 3.6.0.48 have known security problems that are fixed
-in 3.6.0.46 and 3.6.0.48 ("3.6.0.46: the security pass" and "3.6.0.48: the
-open security items" below name them): update with `halo update`
-(`halo --version` says which you run).
+in 3.6.0.46, 3.6.0.47 and 3.6.0.48 ("3.6.0.46: the security pass" and
+"3.6.0.48: the open security items" below, and the notes of 3.6.0.47 in
+[CHANGELOG.md](CHANGELOG.md), name them): update with `halo update` (`halo
+--version` says which you run).
 
 ## What Halo protects against
 
@@ -78,8 +79,10 @@ open security items" below name them): update with `halo update`
   the same way in a folder you have not trusted, and with plain git in one
   you trusted; since 3.6.0.48 so is Orchestra's git (its worktrees, merges
   and commits). `halo audit`'s git (3.6.0.48) runs with `core.fsmonitor`,
-  `log.showSignature` and git's transports off in every folder: in a
-  partial clone it scans only the files already on this computer. The
+  `log.showSignature` and the transports git names (`file`, `git`, `ssh`,
+  `http`, `https`, `ext`, `fd`) off in every folder (a transport a config
+  allows by another name is not denied for it): in a partial clone it scans
+  only the files already on this computer. The
   update check runs `git ls-remote` in an empty folder of Halo's own
   (`~/.halo/run/git-empty`), outside any repository. Less of this applies
   with an older git ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security)).
@@ -405,15 +408,19 @@ modules that hold it, where it names any.
 
 ## 3.6.0.48: the open security items
 
-After 3.6.0.47 every open item of the Security part of [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security) and of
-the two reviews of 3.6.0.45 was read against 3.6.0.47's code (266 items), and the 53 alerts GitHub's code scanning
-listed were read in the code (six read as real, 23 as false alarms, 18 in test code, six as how the thing is meant to
-work). 3.6.0.48 closes what a bounded change closes, each fix with a test written before it. A second pass then tried
-to get past the fixes by running attempts against the code (874 attempts, 64 ways through, 51 of them material: all 51
-are fixed, and three of the other 13), and one independent review of the joined fixes (nine reviewers, each told to
-show a finding by running it) listed 19 findings to fix before a release, 12 lesser ones and 14 notes. The 19 are
-fixed, one of them in part; the fixes made after that review were not reviewed again. What is left open, and what the
-fixes cost in ordinary use, is on the limits page.
+After 3.6.0.47 the open items of the Security part of [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security), of the
+security review of 3.6.0.45 and of the reviews of 3.6.0.46's fixes were read against 3.6.0.47's code, together with
+what other parts of that page and the records of earlier fixes had left open (266 items; a check of that list found
+eight more), and the 53 alerts GitHub's code scanning listed were read in the code (six read as real, 23 as false
+alarms, 18 in test code, six as how the thing is meant to work). 3.6.0.48 closes what a bounded change closes, each
+fix after a failing test for it was written, but for the Windows install line (typed by hand against a stand-in) and
+the fixes made after the reading of this version's notes and pages before its tag (their tests were written with
+them). A second pass then tried to get past the fixes by attempts against the code, most of them run (874 attempts, 64
+findings, 51 of them material: all 51 are fixed, three of the other 13, and two more in part), and one review of the
+joined fixes (nine reviewers that had not written the fixes, each told to show a finding by running it) listed 19
+findings to fix before a release, 12 lesser ones and 14 notes. The 19 are fixed, and ten of the 12 lesser ones; the
+fixes made after that review were not reviewed again. What is left open, and what the fixes cost in ordinary use, is
+on the limits page.
 
 Each line is what 3.6.0.48 does; what 3.6.0.47 did is in [CHANGELOG.md](CHANGELOG.md). A line ends with the test
 modules that hold it, where it names any. The tests work on stand-ins; what was not run for real is on the limits
@@ -424,10 +431,12 @@ page.
 - A Bash command that only reads and names a path outside the working folders, or one Halo cannot place (a `$VAR`, a
   relative word after a `cd` Halo cannot follow, a glob that climbs after its first wildcard, what `xargs` hands to a
   reader unless a listing of the working folders feeds it), gets the Read tool's row for a read outside: asked in
-  default, acceptEdits and plan, refused in dontAsk; a Read allow rule that covers the path allows it, and a workflow
-  run's command consent lifts it for the agents it names, as any ask a mode makes for a command
-  (`tests/test_security_round8a1.py`, `tests/test_security_round8a_break.py`, `tests/test_security_round8a4.py`,
-  `tests/test_security_round8r_reads.py`, `tests/test_security_round8r_consent.py`).
+  default, acceptEdits and plan (plan refuses, as before, a line it does not read as one that only reads: one fed by
+  `xargs`, one wrapped in `timeout`, one inside `$( )`; consent does not lift that), refused in dontAsk; a Read allow
+  rule that covers the path allows it, and a workflow run's command consent lifts it for the agents it names, as any
+  ask a mode makes for a command (`tests/test_security_round8a1.py`, `tests/test_security_round8a_break.py`,
+  `tests/test_security_round8a4.py`, `tests/test_security_round8r_reads.py`,
+  `tests/test_security_round8r_consent.py`).
 - Halo reads a Bash line from the folder the Bash tool's shell is in after an earlier call's `cd`, so Read rules hold
   there (`tests/test_security_round8a1.py`).
 - A `cd` in a `#` comment, in a pipeline or in a loop body leaves the folder unknown or unchanged, and one in a list
@@ -465,25 +474,30 @@ page.
   `tests/test_security_round8r_ps2.py`).
 - An escaped `\>` or `\<` before `|` or `&` is a word, and the command after the `|` or `&` meets your Bash rules
   (`tests/test_security_round8r_bash1.py`).
-- A plain `path` or `./path` in a path rule of your user settings is read in the folder Halo runs in, and `/path`
-  against `~/.claude`, following Claude Code's documented path forms (`tests/test_security_round8a3.py`,
-  `tests/test_settings.py`).
+- A plain `path` or `./path` in a path rule of your user settings, of a `--settings` file or of a managed settings
+  file is read in the folder Halo runs in, and `/path` against that settings file's folder (`~/.claude` for the user
+  settings; the other two read in the code, not run), following Claude Code's documented path forms
+  (`tests/test_security_round8a3.py`, `tests/test_settings.py`).
 - A deny or ask rule added to a running session (the card's `5`, a PermissionRequest hook's `addRules`) reaches the
   helpers already running and theirs (`tests/test_security_round8a3.py`).
+- A shell started with its options written together or with a long option that takes a word (`bash -eo pipefail -c
+  '...'`, `bash --rcfile FILE -c '...'`, zsh's `-oNAME` and `--emulate MODE`) hands its text to your rules as `bash -c
+  '...'` does (`tests/test_security_round8r_bash2.py`).
 
 **Rules, and how Halo reads a PowerShell line.**
 
 - A PowerShell write to a target Halo cannot place (a `$` word other than `$HOME`, `$env:USERPROFILE`, `$env:HOME` and
   `$PWD`, a group such as `(Join-Path $d .env)`, a splat `@p`) meets the first Edit rule: an Edit deny rule refuses
-  it, an Edit ask rule asks, and a workflow run's command consent does not lift that ask; a switch's own value
-  (`-Confirm:$false`) is no target (`tests/test_security_round8e1.py`, `tests/test_security_round8e_break.py`,
-  `tests/test_security_round8r_ps1.py`).
+  it, an Edit ask rule asks (refused in `dontAsk` and `plan`, allowed in `bypassPermissions`), and a workflow run's
+  command consent does not lift that ask; a switch's own value (`-Confirm:$false`) is no target
+  (`tests/test_security_round8e1.py`, `tests/test_security_round8e_break.py`, `tests/test_security_round8r_ps1.py`).
 - An Edit ask rule asks about a PowerShell write to its path (`Set-Content .env x`), refused in `dontAsk`; in `plan`
-  it is refused as before (`tests/test_security_round8e1.py`, `tests/test_security_round8e_break.py`).
+  it is refused as before, and in `bypassPermissions` it is allowed (`tests/test_security_round8e1.py`,
+  `tests/test_security_round8e_break.py`).
 - A folder that `Remove-Item`, `Move-Item`, `Rename-Item` or `[IO.Directory]::Delete` / `::Move` takes away is held
-  against Edit rules with every file and folder in it, up to 20,000 names, and a copy or move into a folder by the
-  name it lands under (`tests/test_security_round8e1.py`, `tests/test_security_round8e_break.py`,
-  `tests/test_security_round8r_ps1.py`).
+  against Edit rules with every file and folder in it (past 20,000 names, by the first Edit rule that may name
+  anything below it), and a copy or move into a folder by the name it lands under (`tests/test_security_round8e1.py`,
+  `tests/test_security_round8e_break.py`, `tests/test_security_round8r_ps1.py`).
 - After a PowerShell folder change Halo cannot follow (`Set-Location $d`, a group, a location piped in, no path word),
   a relative reader's or writer's word meets the first Read or Edit rule (`tests/test_security_round8e1.py`,
   `tests/test_security_round8e_break.py`).
@@ -501,23 +515,24 @@ page.
 - A PowerShell line past the rough reading's caps meets the first PowerShell deny or ask rule and the first Read and
   Edit rule, and one nested deeper than three shells meets the first PowerShell deny or ask rule
   (`tests/test_security_round8e2.py`, `tests/test_security_round8e_break.py`).
-- From Bash and from PowerShell, a rule on a program's name meets the program behind cmd's switches written together
-  (`cmd /q/c`) and behind cmd's own `if` and `for ... do` (`tests/test_security_round8r_ps2.py`).
+- From Bash and from PowerShell, a deny or ask rule on a program's name meets the program behind cmd's switches
+  written together (`cmd /q/c`) and behind cmd's own `if` and `for ... do` (`tests/test_security_round8r_ps2.py`).
 
 **git and gh, and the git Halo runs by itself.**
 
 - A gh command that only reads is decided with the repository's git config, as `git status` is; git and gh spelled
-  with quotes the shell removes count as the plain spelling (`tests/test_security_round8b1.py`,
-  `tests/test_security_round8b4.py`, `tests/test_security_round8b_break.py`).
+  with quotes the shell removes count as the plain spelling for that check (an allow rule for the plain spelling does
+  not match them) (`tests/test_security_round8b1.py`, `tests/test_security_round8b4.py`,
+  `tests/test_security_round8b_break.py`).
 - The permission side reads the config of a nested repository the index records without a `.gitmodules` entry, and a
   split index with the shared index it names; a repository whose index it cannot read counts as one whose config names
   a program (`tests/test_security_round8b1.py`, `tests/test_security_round8r_git.py`).
 - A Git LFS extension a repository's own config names counts as a program for the permission side, and Halo's own git
   in a folder you have not trusted runs no Git LFS where the folder names one (`tests/test_security_round8r_git.py`;
-  real git-lfs on Windows only).
-- `git cat-file --filters` counts the keys git uses only to reach a remote, a Git LFS custom transfer agent among
-  them; a gh command with `--web` or `-w` (not `gh run list -w`) is not one that only reads
-  (`tests/test_security_round8r_git.py`; gh not run).
+  real git-lfs on Windows; they skip where it is not installed).
+- `git cat-file --filters` (also shortened, as `--filt`) counts the keys git uses only to reach a remote, a Git LFS
+  custom transfer agent among them; a gh command with `--web` or `-w` (not `gh run list -w`) is not one that only
+  reads (`tests/test_security_round8r_git.py`; gh not run).
 - Halo's own git in a folder you have not trusted sets `GIT_LFS_SKIP_SMUDGE=1` for its calls that read or check out
   files (`tests/test_security_round8b1.py`; git-lfs not run).
 - Before git 2.31 (or an unreadable version) the settings Halo's own git turns off go on the command line too, and in
@@ -526,18 +541,23 @@ page.
 - Orchestra's git in a folder you have not trusted is Halo's own: no fsmonitor, filters, hooks, signing program or
   merge driver of the folder, and `--no-ext-diff` on every diff (`tests/test_security_round8b1.py`,
   `tests/test_security_round8b4.py`, `tests/test_security_round8b_break.py`, `tests/test_security_round8r_git.py`).
-- `halo audit`'s git runs with `core.fsmonitor`, `log.showSignature` and git's transports off in every folder, and in
-  a partial clone scans only the blobs on this computer (`tests/test_security_round8b1.py`).
+- `halo audit`'s git runs with `core.fsmonitor`, `log.showSignature` and the transports git names (`file`, `git`,
+  `ssh`, `http`, `https`, `ext`, `fd`) off in every folder (a transport a config allows by another name is not denied
+  for it), and in a partial clone scans only the blobs on this computer (`tests/test_security_round8b1.py`).
 
 **MCP servers, keys and settings.**
 
-- MCP error texts: every address of any scheme is cut to scheme://host:port/path, one by one, and the values Halo put
-  into the server's config and known key shapes read `***`; the tools/list errors of `halo mcp test` and of a server
-  that connects are scrubbed too, and a long run of letters is read once (`tests/test_security_round8c1.py`,
+- MCP error texts: every `scheme://` address, of any scheme, is cut to scheme://host:port/path, one by one, known key
+  shapes and, where the text is made with the server's config at hand, the values of 8 characters or more Halo put
+  into its headers, its credential-named or random-looking env values and its url's user, password, query and fragment
+  read `***`; the tools/list errors of `halo mcp test` and of a server that connects, and the error texts of an MCP
+  tool's call, of listing and reading resources, of loading an MCP prompt, of an `@`-mention of a resource and of
+  `halo mcp login`, are scrubbed too, and a long run of letters is read once (`tests/test_security_round8c1.py`,
   `tests/test_security_round8c4.py`, `tests/test_security_round8c_break.py`, `tests/test_mcp_doctor_deep.py`,
   `tests/test_security_round8r_mcp.py`).
-- `L` in `/mcp` and the deep dive show a server's log scrubbed, with the values written in its config masked; on Linux
-  and macOS the log file is created readable by its owner only (`tests/test_security_round8c1.py`,
+- `L` in `/mcp` and the deep dive show a server's log scrubbed, with the values of 8 characters or more in its
+  config's headers, credential-named or random-looking env values and url user, password, query and fragment masked;
+  on Linux and macOS the log file is created readable by its owner only (`tests/test_security_round8c1.py`,
   `tests/test_security_round8c4.py`).
 - `halo mcp login`'s OAuth discovery asks and names the server's host and port without the url's userinfo, in one
   line; a token answer's error names only the key names on a list Halo keeps and counts the others
@@ -547,17 +567,20 @@ page.
   random-looking arg or url path segment; a url path hides a secret-named variable's value of 8 characters or more, in
   `halo mcp list`, `get` and `/mcp` also one set only in a settings file's `env` block
   (`tests/test_security_round8c2.py`, `tests/test_security_round8c_break.py`, `tests/test_security_round8r_mcp.py`).
-- `halo mcp add`'s echo and `halo media`'s status mask an entry as `halo mcp list` does, and the deep dive's prompt
-  masks its command and a value starting with `-` after a credential flag (`tests/test_security_round8c2.py`).
-- A repo's own `.claude/settings.json` approves none of its `.mcp.json` servers, trusted or not;
-  `enableAllProjectMcpServers` and `enabledMcpjsonServers` count from your settings, a `--settings` value, managed
-  policy and, in a trusted folder, `.claude/settings.local.json`; only the JSON value `true` approves all; a name list
-  of another shape names nothing; an `.mcp.json` or `--mcp-config` value nested too deep is a notice
-  (`tests/test_security_round8r_mcp.py`, `tests/test_security_round8r_coord.py`, `tests/test_security_round3.py`).
+- `halo mcp add`'s echo and `halo media`'s status mask an entry with `halo mcp list`'s rules (a settings file's `env`
+  block not counted), and the deep dive's prompt masks its command and a value starting with `-` after a credential
+  flag (`tests/test_security_round8c2.py`).
+- A repo's own `.claude/settings.json` approves none of its `.mcp.json` servers, trusted or not; in a trusted folder
+  (or a git worktree of a trusted repository) `enableAllProjectMcpServers` and `enabledMcpjsonServers` count from your
+  settings, a `--settings` value, managed policy and `.claude/settings.local.json`, and in any folder from
+  `~/.claude.json`'s entry for that folder; only the JSON value `true` approves all; a name list of another shape
+  names nothing; an `.mcp.json` nested too deep is a notice, and a `--mcp-config`, `--settings` or `--agents` value
+  nested too deep stops the command with one line (`tests/test_security_round8r_mcp.py`,
+  `tests/test_security_round8r_coord.py`, `tests/test_security_round3.py`).
 - Halo's own secret values are now hidden in the text output of every tool its tool registry runs (up to 3.6.0.47:
   Read, Grep, Bash, BashOutput, PowerShell). More key files are listed: pair records and keys, TLS keys, `halo
-  proxy`'s token, engine and pool keys. Base64 lines of a PEM key, and quoted values in a file that is not JSON, are
-  found (`tests/test_tools_halo_secrets.py`).
+  proxy`'s token, engine and pool keys. Base64 lines of a PEM key, and quoted values under a key-like quoted name in a
+  listed file that cannot be read as JSON, are found (`tests/test_tools_halo_secrets.py`).
 - `halo export -o FILE` creates its file 0600 on Linux and macOS (`tests/test_security_round8c3.py`).
 - Studio answers 500 instead of sending a header that holds a line break (`tests/test_security_round8c3.py`).
 - An unnamed `ollama.hosts` entry's moved key is named by its address without userinfo, query and fragment, also when
@@ -610,7 +633,8 @@ page.
 **Studio, local model servers and hand-outs.**
 
 - `halo studio`, `--edit` and `--stop` use the Studio that `~/.halo/studio.json` names only when the recorded process
-  still runs and its start time, read now, matches. Otherwise the old key goes to no port
+  still runs and its start time, read now, matches; where the file holds no start time, the process's command line
+  must show `halo studio` instead (never on macOS). Otherwise the old key goes to no port
   (`halo_harness/studio/launch.py`; `tests/test_security_round8d1.py`, `tests/test_security_round8d_break.py`).
 - Studio's page, served without its key, no longer names the newest live session's id or the running packs' sections.
   The page gets them from the keyed `GET /api/boot` (`halo_harness/studio/session_open.py`,

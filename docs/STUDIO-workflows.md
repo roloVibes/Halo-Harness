@@ -260,13 +260,13 @@ An agent whose careful setting asks before commands cannot ask you during a run,
 about is refused where nobody can answer: where no `PermissionRequest` hook in your own settings answers it. In a run
 from Studio's Run it such a hook is asked first, and an allow or a deny from it decides the call (read in the code, not
 run); `halo workflows run` refuses the call before any hook. A Bash command that only reads (`git status`, `ls`,
-`cat`) in the working folders is not asked about: every mode allows it, so it runs without consent. Since 3.6.0.48 one
-that reads outside them (`ls ..`) is asked: refused without consent, run with it (3.6.0.47 ran it). A command with a
-redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is not read as one that only
-reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`, its first
-run), such reads of an agent without consent were refused. Since 3.6.0.46 these are not read as ones that only read
-either: a git command, and since 3.6.0.48 a gh command, in a repository whose own config names a program or after a
-`cd` Halo cannot follow (`cd "$X"`), and a `git`, `gh` or `find` command with a `$'..'` quote ([the whole
+`cat`) in the working folders is not asked about: every mode allows it (but `plan` refuses, as before, one wrapped in
+another command or fed by `xargs`, wherever it reads), so it runs without consent. Since 3.6.0.48 one that reads
+outside them (`ls ..`) is asked in `default`, `acceptEdits` and `plan`: refused without consent, run with it (3.6.0.47
+ran it). A command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is
+not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag
+(`rc3644/SD`, its first run), such reads of an agent without consent were refused. Since 3.6.0.46 some `git`, `gh` and
+`find` commands are not read as ones that only read either, and since 3.6.0.48 more `gh` commands ([the
 list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules still hold for a command that only
 reads (a deny or ask rule for the command, a Read rule for a path Halo can read in it). Nor is a TaskStop that names
 nothing running (3.6.0.43) or a background shell of the session (3.6.0.44) asked about in `halo workflows run`, or in a
@@ -321,7 +321,7 @@ rule on its name does not see. A command sent to the background was refused unde
 code before its tag, with an agent's `needs` not yet passed on (three times; sent again in the foreground, it ran). Of
 the rest, an agent's Write refused under consent was seen in a real run on 3.6.0.42's tag, beside its Edit, in a home
 at `default`. Every other item is tested on stand-ins only today (the tests' scripted model in a scratch home): a call
-an ask rule of yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, plan mode,
+an ask rule of yours names, a path a Read or Edit rule denies, your own PreToolUse hook, a pack's policy, plan's ban,
 `--restricted`, a tool the agent does not have, a helper and main. The mark on each command that ran under consent
 (3.6.0.45) is tested on stand-ins and was seen in one real run of 3.6.0.45's code before its tag (`pre3645/B`): a run
 from a terminal with consent for both agents, on Windows, on one cloud model, in which ten commands carried the mark,

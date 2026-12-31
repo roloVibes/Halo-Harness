@@ -25,12 +25,12 @@ for this release:
 - a host of yours that needs a key, marked for hand-outs;
 - the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39,
   3.6.0.40, and on the tags of 3.6.0.42, 3.6.0.43, 3.6.0.44, 3.6.0.45, 3.6.0.46 and 3.6.0.47, and on Windows on
-  3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, twice there, each in a scratch home on an existing account, with
-  Python and Git already on its PATH; on 3.6.0.44's tag the Windows line documented then was stopped by Microsoft
-  Defender and installed nothing; the line documented from 3.6.0.45 to 3.6.0.47, typed in such a scratch home,
-  installed 3.6.0.44 before 3.6.0.45's tag and 3.6.0.45, 3.6.0.46 and 3.6.0.47 each on its tag; and the line
-  documented since 3.6.0.48 installed 3.6.0.47 once, before 3.6.0.48's tag ("Installing and systems", below); never
-  on macOS);
+  3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, twice there, each in a scratch home on an existing account, with Python
+  and Git already on its PATH; on 3.6.0.44's tag the Windows line documented then was stopped by Microsoft Defender
+  and installed nothing; the line documented from 3.6.0.45 to 3.6.0.47, typed in such a scratch home, installed
+  3.6.0.44 before 3.6.0.45's tag and 3.6.0.45, 3.6.0.46 and 3.6.0.47 each on its tag; the line documented since
+  3.6.0.48 has no run counted here: it was typed once before 3.6.0.48's tag, in a rehearsal of that release's checks,
+  where it installed 3.6.0.47 ("Installing and systems", below); never on macOS);
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on an
   installed 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44 (on 3.6.0.44 at its tag and once more before 3.6.0.45's tag;
   Claude Code driven by a script), not on this release;
@@ -133,6 +133,12 @@ for this release:
   `tools.show_halo_secrets` were not looked at in a running Studio. The three real runs on record that showed the
   token unhidden were made on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46 (`rc3643/SD`, `rc3645/SB_attempt2`,
   `rc3646/SD`; under Security, below);
+- of 3.6.0.48's changes: each of them. What this version closes or changes ([SECURITY.md](../SECURITY.md), "3.6.0.48:
+  the open security items") is shown with tests on stand-ins, and some of it was not run for real at all: no
+  llama-server or FreeToken binary was started with its key, gh was not run, no browser was started on Windows and
+  PowerShell 7 was not run (under Security, below). The Windows install line the pages give since 3.6.0.48 was typed
+  once before 3.6.0.48's tag, in a rehearsal of that release's checks, and is not counted as a run here ("Installing
+  and systems", below);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -301,8 +307,9 @@ you trust "a success", run the tests yourself.
   the coder made its refused change with a `python` command that its consent let run, as the coder of `rc3644/SE` did
   after its one refused Edit (a run with consent for both agents, started through the route Studio's Run it calls). A
   call that an ask rule names, a path a Read or Edit rule denies (for a command, as far as Halo reads its own text),
-  a hook, a pack's policy, a command sent to the background, restricted mode, plan mode, a tool the agent does not
-  have, an agent's Write, a helper and main are tested on stand-ins. Of these, a command sent to the background was
+  a hook, a pack's policy, a command sent to the background, restricted mode, plan's ban (its refusal of a command
+  that writes or does not only read), a tool the agent does not have, an agent's Write, a helper and main are tested
+  on stand-ins. Of these, a command sent to the background was
   also refused under consent in a real run of 3.6.0.42's code before its tag, with an agent's `needs` not yet passed on
   (`pre3642/B`: three times; the agent sent the same command again in the foreground, and it ran). An agent's Write was
   also refused under consent in a real run on 3.6.0.42's tag, beside its Edit (`rc3642/E`). Consent never lifts a read
@@ -600,14 +607,15 @@ you trust "a success", run the tests yourself.
     ordinary folder or the session's own folder is there. On Linux and macOS the same holds for a path that steps
     up with `..` and then names a folder `net` (`../net/x.md`), and for a folder `net` right behind another name
     of the root (`/proc/<id>/root`, `/proc/<id>/cwd`; on macOS `/System/Volumes/Data`, `/Volumes/<name>`,
-    `/.vol/<numbers>`, `/.nofollow/`, `/.resolve/<flags>/`). Since 3.6.0.48 Halo also walks a full path one name at
-    a time and reads each link or Windows junction on the way without following it: a link whose target is on
-    another machine (or in `/net`), a Windows drive letter mapped to a share, or more than 40 links in one walk,
-    and the path is not looked at and not shown. Still looked at like any folder: a network share mounted on an
-    ordinary folder (`/mnt/<share>`, `/Volumes/<share>`: a mount, not a link), the rest of a path past a folder that
-    a volume is mounted on (Windows: the walk stops there), and a link changed after Halo's check. A folder you do
-    not trust is as risky to open in the file manager as to browse yourself (the file manager may draw previews and
-    icons).
+    `/.vol/<numbers>`, `/.nofollow/`, `/.resolve/<flags>/`). Since 3.6.0.48 Halo also walks a full path one name at a
+    time and reads each link or Windows junction on the way without following it: a link whose target is on another
+    machine (or in `/net`), a Windows drive letter mapped to a share, or more than 40 links in one walk, and the path
+    is not looked at and not shown. Still looked at like any folder: a network share mounted on an ordinary folder
+    (`/mnt/<share>`, `/Volumes/<share>`: a mount, not a link), the rest of a path past a folder that a volume is
+    mounted on (Windows: the walk stops there), and a link changed after Halo's check. No real mapped drive and no
+    share on a real machine was tried: the tests stand in for Windows' drive type, and their links name a made-up
+    machine. A folder you do not trust is as risky to open in the file manager as to browse yourself (the file manager
+    may draw previews and icons).
   - While a click's line shows in the terminal's status bar, the row's other parts give way as far as needed: in
     a narrow terminal the folder, the cost and the context meter leave the row and the model's name is
     shortened; the mode, a permission that waits, "needs you" and the live clock stay. The reason line is 142 to
@@ -795,11 +803,13 @@ you trust "a success", run the tests yourself.
   with uv, in a new home, taken back to the release before it and forward again); and the runs of 3.6.0.39's changes
   named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The whole suite runs there in CI.
 - **The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the ten
-  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag and twice on 3.6.0.43's tag, four times more with the
-  line the pages gave from 3.6.0.45 to 3.6.0.47 (of 3.6.0.44 before 3.6.0.45's tag, and of 3.6.0.45, 3.6.0.46 and
-  3.6.0.47 each on its tag) and once with the line the pages give since 3.6.0.48 (of 3.6.0.47, before 3.6.0.48's
-  tag), each in a scratch home on an existing account, with Python and Git already on its PATH; on 3.6.0.44's tag
-  the Windows line documented then installed nothing (the next item); never on macOS, and not on this release.
+  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag, twice on 3.6.0.43's tag and four times more with the line
+  the pages gave from 3.6.0.45 to 3.6.0.47 (of 3.6.0.44 before 3.6.0.45's tag, and of 3.6.0.45, 3.6.0.46 and 3.6.0.47
+  each on its tag), each in a scratch home on an existing account, with Python and Git already on its PATH; on
+  3.6.0.44's tag the Windows line documented then installed nothing (the next item); never on macOS, and not on this
+  release. The line the pages give since 3.6.0.48 was typed once before 3.6.0.48's tag, in a rehearsal of that
+  release's checks: it installed 3.6.0.47 in such a scratch home, what the install left behind was not judged, and it
+  is not counted as a run here.
 - **On Windows, Microsoft Defender can stop the install line the pages gave up to 3.6.0.44**
   (`powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`). On 2026-12-26, on 3.6.0.44's tag, it did
   on the PC the releases are checked on: Windows' own log names the threat `Trojan:Win32/Commando.B!ml` and, as its
@@ -809,12 +819,14 @@ you trust "a success", run the tests yourself.
   one with 3.6.0.43's address, one without `-ExecutionPolicy ByPass`). The same line had installed 3.6.0.43 there the
   day before, and the installer's file is the same since 3.6.0.41; why Defender stopped the line that day and not the
   day before is not known. Since 3.6.0.45 the pages give a line that saves the installer to a file and runs the file
-  ([INSTALL.md](INSTALL.md#windows)); since 3.6.0.48 the line runs the file only when its download succeeded. Typed
-  on that PC in Windows PowerShell 5.1, the line of 3.6.0.45 to 3.6.0.47 installed from nothing four times up to the
-  checks on 3.6.0.47's tag (3.6.0.44 before 3.6.0.45's tag, and 3.6.0.45, 3.6.0.46 and 3.6.0.47 each on its tag),
-  and the line of 3.6.0.48 installed 3.6.0.47 once, before 3.6.0.48's tag, with no detection in Windows' own
-  antivirus log for that run (each in a scratch home on an existing account, with Python and Git already on its
-  PATH). Neither is run on another PC, with another antivirus or in PowerShell 7. When uv is missing, the installer
+  ([INSTALL.md](INSTALL.md#windows)); since 3.6.0.48 the line runs the file only when its download succeeded. Typed on
+  that PC in Windows PowerShell 5.1, the line of 3.6.0.45 to 3.6.0.47 installed from nothing four times up to the
+  checks on 3.6.0.47's tag (3.6.0.44 before 3.6.0.45's tag, and 3.6.0.45, 3.6.0.46 and 3.6.0.47 each on its tag), each
+  in a scratch home on an existing account, with Python and Git already on its PATH. The line of 3.6.0.48 was typed
+  there once before 3.6.0.48's tag, in a rehearsal of that release's checks: it installed 3.6.0.47, with no detection
+  in Windows' own antivirus log for that span; what the install left behind was not judged, and the rehearsal is not
+  counted as a run on this page. Neither line is run on another PC, with another antivirus or in PowerShell 7. When uv
+  is missing, the installer
   itself fetches uv's installer with a line of the earlier shape
   (`powershell -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/<version>/install.ps1 | iex"`): Defender did
   not stop that line in that install, and it is not looked at further. A page of 3.6.0.44 or older, or a copy of one,
@@ -924,24 +936,25 @@ ten lines come from a review of 3.6.0.45 (2026-12-28): what it found and 3.6.0.4
 and none run as an attack unless its line says so. The lines after them come from a second review, made of 3.6.0.46's
 fixes, and from the work on those fixes: what a fix leaves open, and what it costs in ordinary use. Two lines are
 3.6.0.47's: where Halo's hiding of the secrets of its own files in a tool's output stops, and what the mask on an MCP
-error text lets through. The last eight lines are 3.6.0.48's, and that version reworded many of the lines before them
-and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md): "3.6.0.46: the security pass" and
-"3.6.0.48: the open security items".
+error text lets through. The last thirteen lines are 3.6.0.48's, and that version reworded many of the lines before
+them, joined two of them into one, split one in two and took one away. What the versions do close is in
+[SECURITY.md](../SECURITY.md): "3.6.0.46: the security pass" and "3.6.0.48: the open security items".
 
 - **A Studio that ended without closing** (killed, crashed, or the computer restarted) leaves `~/.halo/studio.json`
   behind. Since 3.6.0.48 `halo studio`, `halo studio --edit` and `halo studio --stop` use the Studio that file names
-  only when the process it records still runs and its start time, read now, equals the one the file holds (a file
-  with no start time, written before 3.2.2.0 or when none could be read: the process's command line must show a Halo
+  only when the process it records still runs and its start time, read now, equals the one the file holds (a file with
+  no start time, written before 3.2.2.0 or when none could be read: the process's command line must show a Halo
   Studio; on macOS such a file is never used). Otherwise Halo opens nothing on that port and sends the key nowhere:
   `halo studio` and `--edit` clear the file and start a new Studio, `--stop` clears it. Up to 3.6.0.47 Halo checked
-  only that something answered on the port. Still open: a process that got the same pid and the same start time
-  passes as the Studio. When Halo cannot read the start time of the process the file names at that moment (on a Mac,
-  `ps` can take longer than its time limit while a large model loads; on Windows, a service's or another account's
-  process may hold that pid now), `halo studio` treats that Studio as gone: it clears the file and starts a new
-  Studio, and if the first one still runs, `halo studio --stop` no longer finds it (it closes with the launch that
-  started it, or you end its process). `--stop` itself, when that start time cannot be read, clears the file,
-  ends nothing and answers "Studio (pid N) is still running after the stop"; for another program's process that
-  line is wrong, and nothing was sent to its port.
+  only that something answered on the port. Still open: a process that got the same pid and the same start time passes
+  as the Studio. When Halo cannot read the start time of the process the file names at that moment (on a Mac, `ps` can
+  take longer than its time limit while a large model loads; on Windows, a service's or another account's process may
+  hold that pid now), `halo studio` treats that Studio as gone: it clears the file and starts a new Studio, and if the
+  first one still runs, `halo studio --stop` no longer finds it (it closes with the launch that started it, or you end
+  its process). `--stop` itself, when that start time cannot be read, clears the file, ends nothing and answers
+  "Studio (pid N) is still running after the stop"; for another program's process that line is wrong, and nothing was
+  sent to its port. The unreadable start time was tested on Windows only, with a running process whose start time this
+  account cannot read; the `--stop` answer is read in the code. Not run on macOS.
 - **Studio's page itself is served without its key** to any program on this computer, from any account: it says
   whether a provider is set up and names the saved theme, and to a program that sends a browser's navigation headers
   it gives the owner proof's salt. Since 3.6.0.48 it no longer names the newest live session's id or the running
@@ -960,15 +973,17 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
 - **A model server Halo starts for this machine only, and its key.** Since 3.6.0.48 Halo starts llama.cpp's server
   (`halo local serve <path>`, the Local page's Serve, the terminal's `/local` view) with `--api-key-file` and a fresh
   key in a private file, `~/.halo/local/servers/llama-<port>.key`, and FreeToken with its key in `FREETOKEN_API_KEY`
-  (`HALO_SECRET_FREETOKEN_API_KEY` in Halo's env file); Halo's own calls to them send it. What each server then
-  refuses without the key is its build's: no real llama-server or FreeToken was run with it. Any program of your
-  account can read the key file and the env file. The key file stays after a stop; the next start on that port
-  writes a new key. A llama-server build that does not know `--api-key-file` is started again with `--api-key` (by
-  `halo local serve <path>`, the Local page and the terminal's `/local` view), and the answer says that its key is
-  then on its command line, which the process list shows to other local users. MLX's server (`mlx_lm.server`, on a
-  Mac) and the speech servers get no key: other programs and other accounts on this machine can send them requests,
-  and so can a web page in your browser where the browser lets pages reach this machine's own addresses. Stop a
-  server when you are not using it (`halo local stop <id>`).
+  (`HALO_SECRET_FREETOKEN_API_KEY` in Halo's env file); Halo's own calls to them send it, also through a
+  `huggingface.local_servers` entry with no key of its own and to `embeddings.base_url` while `embeddings.api_key` is
+  unset, but only where that url is a loopback address (`127.0.0.1`, `localhost`, `::1`) on the port of a server Halo
+  started. What each server then refuses without the key is its build's: no real llama-server or FreeToken was run
+  with it. Any program of your account can read the key file and the env file. The key file stays after a stop; the
+  next start on that port writes a new key. A llama-server build that does not know `--api-key-file` is started again
+  with `--api-key` (by `halo local serve <path>`, the Local page and the terminal's `/local` view), and the answer
+  says that its key is then on its command line, which the process list shows to other local users. MLX's server
+  (`mlx_lm.server`, on a Mac) and the speech servers get no key: other programs and other accounts on this machine can
+  send them requests, and so can a web page in your browser where the browser lets pages reach this machine's own
+  addresses. Stop a server when you are not using it (`halo local stop <id>`).
 - **A model server on the network sends its key in the clear.** `halo local serve --runtime <engine> --lan` and the
   pool's controller speak plain HTTP: someone who can watch that network's traffic can read the key, the prompts
   and the replies, and with the key can use the server. A trusted network only.
@@ -986,11 +1001,12 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   that file and the new one did not. A line you kept from an earlier page still does as before: delete
   `%TEMP%\install-halo.ps1` before you type it again after a failure. The new line does not look at what was
   downloaded: a file the address answered with is run as it is.
-- **Halo's package is built with a setuptools pinned by version, not by hash.** Since 3.6.0.48 an install or an
-  update from git fetches setuptools 84.0.0, the version `pyproject.toml` names and CI builds with, from PyPI to
-  build Halo; up to 3.6.0.47 it fetched 68 or later, normally the newest. `requirements.lock` pins Halo's other
-  packages by version and does not name setuptools; an install uses it as a constraints file, so the hashes it
-  holds are not compared.
+- **Halo's package is built with a setuptools pinned by version, not by hash.** Since 3.6.0.48 an install or an update
+  from git fetches setuptools 84.0.0, the version `pyproject.toml` names and CI builds with, from PyPI to build Halo;
+  up to 3.6.0.47 it fetched 68 or later, normally the newest. `requirements.lock` pins Halo's other packages by
+  version and does not name setuptools; an install uses it as a constraints file, so the hashes it holds are not
+  compared. The offline download for a box without PyPI (`tools/vendor_wheels.py`) takes that setuptools version and
+  the newest `wheel`, which is not pinned.
 - **A project's MCP server that is approved by name stays approved when its entry changes.** A name in
   `enabledMcpjsonServers`, or `enableAllProjectMcpServers` set to `true` (in the folder's own entry in
   `~/.claude.json`, or, in a trusted folder, in your settings, a `--settings` value, managed policy or the folder's
@@ -1011,27 +1027,27 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   `!cd` moved its shell to. A plain `cd` is allowed in every mode; an ask rule `Bash(cd:*)` asks about each.
 - **On Windows Halo knows Git Bash's own folders only as Git for Windows sets them up.** Git Bash's `/` is Git's
   install folder and its `/tmp` is your temp folder. Since 3.6.0.48 Halo holds a word written from them against your
-  Read and Edit rules both as that folder of the current drive (`C:/tmp/x`) and as the folder Git Bash opens:
-  `/tmp/x` (also `/TMP/x`) as `x` in the folder `TEMP` (else `TMP`) names in Halo's environment, `/usr/x`, `/etc/x`
-  and `/mingw64/x` below the install folder of the `bash.exe` the Bash tool runs, and `/bin/x` as its `usr/bin/x`;
-  `/dev` and `/proc` are not files. 3.6.0.47 read such a word only on the drive, so a Read or Edit rule on the real
-  folder did not see it. A `cd` to one of them leaves the folder unknown (3.6.0.46,
-  [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#paths-in-a-bash-command)), and since 3.6.0.48 so does a relative
-  `cd` from your temp folder or Git's install folder that Git Bash reads otherwise than Windows (`cd ../../c/Users`
-  from a folder right in your temp folder): the relative words after it meet every Read and Edit rule, where
-  3.6.0.47 read them in another folder than the one Git Bash is in. Not known: a mount added to Git's `/etc/fstab`,
-  a `/tmp` other than the folder `TEMP` names in Halo's environment (a Git Bash started while another Git Bash
-  program runs was seen to keep that program's `/tmp`, whatever `TEMP` it was started with; an MSYS2 bash), and a
-  session folder in your temp folder written with its short (8.3) name.
+  Read and Edit rules both as that folder of the current drive (`C:/tmp/x`) and as the folder Git Bash opens: `/tmp/x`
+  (also `/TMP/x`) as `x` in the folder `TEMP` (else `TMP`) names in Halo's environment, `/usr/x`, `/etc/x` and
+  `/mingw64/x` below the install folder of the `bash.exe` the Bash tool runs, and `/bin/x` as its `usr/bin/x`; `/dev`
+  and `/proc` are not files. 3.6.0.47 read such a word only on the drive, so a Read or Edit rule on the real folder
+  did not see it. A `cd` to one of them leaves the folder unknown (3.6.0.46,
+  [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#paths-in-a-bash-command)), and since 3.6.0.48 so does a relative `cd`
+  from your temp folder or Git's install folder that Git Bash reads otherwise than Windows (`cd ../../c/Users` from a
+  folder right in your temp folder): a relative word after it that a command reads meets your Read path rules and one
+  it writes meets your Edit path rules, where 3.6.0.47 read them in another folder than the one Git Bash is in. Not
+  known: a mount added to Git's `/etc/fstab`, a `/tmp` other than the folder `TEMP` names in Halo's environment (a Git
+  Bash started while another Git Bash program runs was seen to keep that program's `/tmp`, whatever `TEMP` it was
+  started with; an MSYS2 bash), and a session folder in your temp folder written with its short (8.3) name.
 - **Halo does not read a file that a repository's git config includes** (`include.path`, `includeIf.<...>.path`). Such
   a repository counts as one whose config names a program, even when the included file names none: every git command
   in it is asked about in default and acceptEdits and refused in plan and dontAsk. An allow rule of yours
   (`Bash(git status:*)`) allows it again, except in plan.
-- **Halo does not read gh's own config or its extensions.** Since 3.6.0.48 a gh command that only reads
-  (`gh pr view`) is decided with the repository's git config, as `git status` is
-  ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)), but gh's own config and
-  its extensions are not read. Whether gh runs git in the repository, and whether that git starts the program
-  the config names, was not checked: Halo counts it as if it did.
+- **Halo does not read gh's own config or its extensions.** Since 3.6.0.48 a gh command that only reads (`gh pr view`)
+  is decided with the repository's git config, as `git status` is
+  ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)), but gh's own config (its
+  aliases among it) and its extensions are not read. Whether gh runs git in the repository, and whether that git
+  starts the program the config names, was not checked: Halo counts it as if it did.
 - **A Read rule is held against the files of the commands Halo knows, not of every program.** Since 3.6.0.48 these
   include the file `source` or `.` runs, the local files `scp`, `rsync` and `zip` send (with `scp -r`, `rsync -r` or
   `-a` and `zip -r`, the files below a folder they name), the files curl sends or reads (`-d @<file>`, `--data`,
@@ -1051,14 +1067,14 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   `--key`, `wget --load-cookies`, `--certificate`, `--private-key`, `--ca-certificate`), `curl --data-raw` (it sends
   its text, not a file), `gzip -c`, `cksum`, `b2sum` and `sha224sum`.
 - **A bash glob option set outside the command is not read.** Since 3.6.0.48, in a line that mentions `shopt` (also
-  written `sh''opt` or `sh\opt`), `GLOBIGNORE`, `BASHOPTS` or `-O` with `dotglob`, `globstar`, `nocaseglob`,
-  `extglob` or `nullglob` (`bash -O dotglob -c ...`), Halo holds each glob word of a reader against every Read rule,
-  and of a writer against every Edit rule, that may name a file at or below the folder written before the glob, dot
-  files included: under `Read(.hid/**)`, with a `k.txt` in `.hid` and in a visible folder,
-  `shopt -s dotglob; cat */k.txt` is refused in every mode, where 3.6.0.47 asked in `default` (for the `shopt`) and
-  allowed in `auto`, and under `Edit(.env)`, with a `.env` in `build`, so is `shopt -s dotglob; rm build/*`. Such a
-  line can be refused where bash's glob names no file a rule names. An option set by a file the line sources, by
-  `BASH_ENV` or by a startup file is not read.
+  written `sh''opt` or `sh\opt`), `GLOBIGNORE`, `BASHOPTS` or `-O` with `dotglob`, `globstar`, `nocaseglob`, `extglob`
+  or `nullglob` (`bash -O dotglob -c ...`, also inside a cluster of short options: `bash -eO dotglob -c ...`), Halo
+  holds each glob word of a reader against every Read rule, and of a writer against every Edit rule, that may name a
+  file at or below the folder written before the glob, dot files included: under `Read(.hid/**)`, with a `k.txt` in
+  `.hid` and in a visible folder, `shopt -s dotglob; cat */k.txt` is refused in every mode, where 3.6.0.47 asked in
+  `default` (for the `shopt`) and allowed in `auto`, and under `Edit(.env)`, with a `.env` in `build`, so is `shopt -s
+  dotglob; rm build/*`. Such a line can be refused where bash's glob names no file a rule names. An option set by a
+  file the line sources, by `BASH_ENV` or by a startup file is not read.
 - **On Windows Halo does not read a `file:` address with a host other than `localhost` as a path.** It cannot place
   `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in its path or with more
   slashes than `file:///`: any Read deny rule refuses such an address, whatever its path, a Read ask rule asks
@@ -1129,9 +1145,10 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   `base` and `theirs`. In a partial clone there its git downloads nothing: when the last commit has files not on
   this computer, its `git worktree add` fails with git's reason. Programs an agent starts inside a worktree are
   not covered.
-- **`halo audit` does not scan a partial clone's files that are not on this computer** (3.6.0.48). Its git runs
-  with `core.fsmonitor`, `log.showSignature` and git's transports off in every folder: its scan of every blob the
-  clone's refs reach takes only the blobs the clone holds, and the report does not name the ones it left out.
+- **`halo audit` does not scan a partial clone's files that are not on this computer** (3.6.0.48). Its git runs with
+  `core.fsmonitor`, `log.showSignature` and the transports git names (`file`, `git`, `ssh`, `http`, `https`, `ext`,
+  `fd`) off in every folder (a transport a config allows by another name is not denied for it): its scan of every blob
+  the clone's refs reach takes only the blobs the clone holds, and the report does not name the ones it left out.
   Audit a full clone (made without `--filter`) to scan every file.
 - **A project's or a plugin's command or skill that you type yourself runs its read-only pre-run commands with no
   card.** In a folder you have not trusted, a typed `/name` gets nothing from its `allowed-tools`, but a
@@ -1150,9 +1167,11 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   path (any character but letters, digits, spaces, backslashes and `_ . / : @ % + = , ~ -`, such as the `(` of
   `C:/Program Files (x86)/...`) goes into the hook's `command` as `${env:CLAUDE_PLUGIN_ROOT}`, which PowerShell reads
   from the `CLAUDE_PLUGIN_ROOT` variable the hook gets; up to 3.6.0.47 the path was written into the command as it is.
-  PowerShell does not expand that text inside `'...'`, nor read it as a path at the very start of a statement (no `&`
-  before it), so such a hook finds no file and fails. Write `& "${CLAUDE_PLUGIN_ROOT}/..."`. This was tried in Windows
-  PowerShell 5.1 only, not in PowerShell 7 and not on macOS.
+  Inside `'...'` PowerShell does not expand that text, so such a hook finds no file; at the very start of a statement
+  (no `&` before it) PowerShell reads it as a value, not as a command, so the hook's script does not run. Either way
+  the hook fails. Write `& "${CLAUDE_PLUGIN_ROOT}/..."`. The `& ...` and `& "..."` forms were run in Windows
+  PowerShell 5.1 only, not in PowerShell 7 and not on macOS; the two forms that fail were worked out from PowerShell's
+  grammar and not run.
 - **`halo pack doctor` does not name `bash` for a pack whose skills or commands have `Bash` entries in their
   `allowed-tools:`.** Since 3.6.0.46 those entries wait for the pack's `bash` grant ([PACKS.md](PACKS.md), "Grants").
   A pack's author lists `bash` in `permissions:` by hand, since Halo refuses a grant the pack does not request.
@@ -1162,16 +1181,16 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   `<redacted>`. A value typed into the entry itself prints as written when none of those masks catches it. For one, a
   value after `-t` or after another flag whose name does not end in a word such as `token`, `key`, `secret`,
   `password`, `pass`, `cookie`, `auth` or `pat`, or with no flag before it, that does not look random by the rule
-  COMMANDS-mcp.md gives: for example one under 20 characters, one without a lower case letter, an upper case letter
-  or a digit, or one under 40 characters with a `/` or a `:` in it (`-t svcValue1`, `-p hunter2`). For two, a key
-  inside a path that is not a url (`/opt/<key>/run`, the command's own path too) when the path as a whole does not
-  look random by that rule. For three, a secret-named variable's value under 8 characters inside a longer arg. In
-  the fix line of `/mcp` and of `halo mcp fix`, and in `halo mcp add`'s confirmation line, a value set only in a
-  settings file's `env` block does not count as a secret-named variable's value (since 3.6.0.48 the rows of `/mcp`
-  and the url line of `halo mcp get` count it, as `halo mcp list` does). A remote entry's url is shown with its
-  `${VAR}` filled in, cut to scheme://host:port/path: a secret-named variable's value under 8 characters in its path,
-  or one spelled otherwise there (percent-encoded, say), prints. Give a server its token in the entry's `env`, which
-  none of these commands prints, or as a `${VAR}`.
+  COMMANDS-mcp.md gives: for example one under 20 characters, one without a lower case letter, an upper case letter or
+  a digit, or one under 40 characters with a `/` or a `:` in it (`-t svcValue1`, `-p hunter2`). For two, a key inside
+  a path that is not a url (`/opt/<key>/run`, the command's own path too) when the path as a whole does not look
+  random by that rule. For three, a secret-named variable's value under 8 characters inside a longer arg. In the fix
+  line of `/mcp` and of `halo mcp fix`, in `halo mcp add`'s confirmation line and in `halo media`'s status, a value
+  set only in a settings file's `env` block does not count as a secret-named variable's value (since 3.6.0.48 the rows
+  of `/mcp` and the url line of `halo mcp get` count it, as `halo mcp list` does). A remote entry's url is shown with
+  its `${VAR}` filled in, cut to scheme://host:port/path: a secret-named variable's value under 8 characters in its
+  path, or one spelled otherwise there (percent-encoded, say), prints. Give a server its token in the entry's `env`,
+  which none of these commands prints, or as a `${VAR}`.
 - **A plugin's or a pack's MCP server that Halo starts as a program (stdio) gets a provider key its own `env`
   block names.** Since 3.6.0.48 its `command` and `args` expand `${VAR}` without the provider keys Halo knows and
   without the variables named in Halo's key file, as a server reached by a url does: `${OPENROUTER_API_KEY}` there
@@ -1187,12 +1206,12 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
 - **After `halo pack update`, the "also requests" line does not name the `setup-check` that a new check block asks
   for.** `halo pack doctor` names it.
 - **Grep with `rg` on PATH leaves links to ripgrep.** Grep's built-in search skips a file link or a junction that
-  leads out of the working folders (since 3.6.0.46), and Glob leaves out a name reached through a link or a
-  junction that leads out (since 3.6.0.48, [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md)). Grep's
-  built-in search does not enter a folder link that is not a junction, wherever it leads, as before. With `rg` on
-  PATH Grep leaves the walk to ripgrep, which Halo starts with `--no-follow`: in a run on Linux ripgrep skipped
-  every file link and folder link it met, inside ones too, and in one on Windows (ripgrep 15.0.0) every file link
-  and junction it met, inside ones too.
+  leads out of the working folders (since 3.6.0.46), and Glob leaves out a name reached through a link or a junction
+  that leads out (since 3.6.0.48, [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md)). Grep's built-in search
+  does not enter a folder link that is not a junction, wherever it leads, as before. With `rg` on PATH Grep leaves the
+  walk to ripgrep, which Halo starts with `--no-follow`: in a run on Linux (ripgrep 14.1.1) it skipped every file link
+  and folder link it met, inside ones too, and in one on Windows (ripgrep 15.0.0) every file link and junction it met,
+  inside ones too.
 - **On a Python without tarfile's `filter=` (3.10.0 to 3.10.11, 3.11.0 to 3.11.3) Halo's own check unpacks a
   llama.cpp archive.** Since 3.6.0.46 it checks each member before it is written into `~/.halo/runtimes/<tag>/`: a
   member or a link that would end outside that folder, a name with a root or a drive, a hard link to a symlink, and
@@ -1325,17 +1344,19 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   that of Read, Grep, Bash, BashOutput and PowerShell only. A command that prints a value in another form (encoded, or
   cut in pieces) shows it. A block that is not text (an image, a resource) is not searched, and neither is text that
   is not such a tool's output: a hook's output; a file named with `@` in a prompt or given with `--file`, which Halo
-  reads itself; and in a session the Agent tool's result (the helper's answer), which the session's loop runs itself
-  (the output of the helper's own tools is searched). A file that is not on the list is shown as it stands: the signal
-  pack's data folder, for one, and every file that is not Halo's, such as an MCP server's key in `~/.claude.json` or a
-  settings file's `env` block. What Halo takes for a secret value: in a file it can read as JSON, each string under a
-  name that holds `token`, `salt`, `secret`, `key`, `password`, `auth` or `cred`, at any depth below that name; in a
-  file that is not JSON, each quoted value right under such a quoted name (since 3.6.0.48), and then the values of its
-  `NAME=value` lines under such a name (the provider key file; in a hand-out's worker, the value of every `NAME=value`
-  line) or, where it has no `NAME=value` line, each base64 line of 8 characters or more of a key in PEM form, so that
-  a part of the key printed is hidden (since 3.6.0.48), the last word of a one-line file that does not begin with `{`
-  or `[` (since 3.6.0.48) and its whole text. A PEM key with a body line that begins with a letter, holds no `+` or
-  `/` and ends in `=` reads as a `NAME=value` line, and then none of it is hidden. Since 3.6.0.48 a byte-order mark
+  reads itself; and in a session the Agent tool's result (the helper's answer), plan mode's answers and, in an
+  interactive session, the Builder's and AskUserQuestion's answers, which the session's loop makes itself (the output
+  of the helper's own tools is searched, and since 3.6.0.48 so are the error line Halo's tool registry writes when a
+  tool raises and the output of a helper contract's check command). A file that is not on the list is shown as it
+  stands: the signal pack's data folder, for one, and every file that is not Halo's, such as an MCP server's key in
+  `~/.claude.json` or a settings file's `env` block. What Halo takes for a secret value: in a file it can read as
+  JSON, each string under a name that holds `token`, `salt`, `secret`, `key`, `password`, `auth` or `cred`, at any
+  depth below that name; in a file that is not JSON, each quoted value right under such a quoted name (since
+  3.6.0.48), and then the values of its `NAME=value` lines under such a name (the provider key file; in a hand-out's
+  worker, the value of every `NAME=value` line); in a file that holds a key in PEM form (`-----BEGIN`), since 3.6.0.48
+  also each base64 line of 8 characters or more, whatever its padding, so that a whole line of the key printed is
+  hidden (a piece of a line is not), and the file's whole text; in a file with neither, the last word of a one-line
+  file that does not begin with `{` or `[` (since 3.6.0.48) and its whole text. Since 3.6.0.48 a byte-order mark
   before a file is skipped, and a file that is JSON after it is read as JSON. A file that cannot be read as JSON (a
   comma too many, or nesting too deep: at about 1,000 levels on Python 3.11 on Windows and about 10,000 on Python 3.12
   on Linux, where it was measured) gives no value by itself that stands under a name that is not key-like, even where
@@ -1343,8 +1364,8 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   list like that is one of the files while its text holds the word `"token"`. Up to 3.6.0.46 the live-session list was
   not one of the files: in three real runs on record, on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46 (`rc3643/SD`,
   `rc3645/SB_attempt2`, `rc3646/SD`: each from Studio, without consent, on Windows, driven by a script), an agent
-  printed it with `cat` and its session's control token came back as it stands; in each of the three runs two
-  values of the Studio info file, which the same agent printed, came back hidden.
+  printed it with `cat` and its session's control token came back as it stands; in each of the three runs two values
+  of the Studio info file, which the same agent printed, came back hidden.
 - **The mask on an MCP error text goes by shape and by the values Halo knows.** Before Halo keeps or shows an MCP
   connect, transport or `tools/list` error, it puts `***` for each value of 8 characters or more that Halo itself put
   into that server's config (its header values and the last word of each, its env values whose names read as a
@@ -1354,49 +1375,56 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   `<redacted>`; an address it cannot read as `scheme://<url>`), and masks credential-shaped text and bare keys of the
   shapes Halo's redaction knows. That text is what `/mcp`, `halo mcp list`, `get`, `test` and `fix` show of a server,
   what Halo writes into that server's log, a bug report's line for the server, and what the lines of `halo doctor
-  --mcp deep` show, which also go to the model that proposes a fix ([TROUBLESHOOTING.md](TROUBLESHOOTING.md));
-  `/mcp`, `halo mcp list`, `get` and `fix` also mask there the values (8 characters or more) of secret-named
-  variables. Up to 3.6.0.47 only `http`, `https`, `ws` and `wss` addresses were cut, a quote or a bracket ended an
-  address, two addresses with only a comma between them were read as one, and the `tools/list` error of `halo mcp
-  test` and of a server that connects was kept as it came. Still open: a secret Halo never held, in a shape the mask
-  does not know (a bare key a server makes up), is shown as it stands, and so is a key in a path segment that does
-  not look random; a header a `headersHelper` makes and a stored OAuth token are not among the values Halo knows, so
-  they are masked by shape only; when a quote or an opening bracket stands right before an address, what follows the
-  last matching quote or bracket of its run is kept, masked by shape only (`(https://example.com/a)b?c=1` keeps
-  `b?c=1`); a value that raw white space cut in two keeps the part after the white space; an address written another
-  way (`https:\/\/` in JSON, percent-encoded, or `//user:pw@host` with no scheme) is not cut; since 3.6.0.48 a
-  scheme is read as at most 32 characters, so in a longer run of letters glued to `https://` the head of the run
-  stays as text and the address from its last 32 characters before `://` on is cut. A value Halo put into the
-  server's headers or url query reads `***` secret or not: `MCP-Protocol-Version: 2025-06-18` gives `unsupported
-  protocol version ***`, and the value stands in the server's entry as written. What a stdio server
-  itself writes to its error output is kept in that server's log (`~/.halo/mcp/<server>.log`) as the server wrote
-  it, whatever its shape; since 3.6.0.48 Halo creates that file readable by you only on Linux and macOS and brings an
-  older one to that mode when it opens it; a `.log.1` copy of a log written before keeps the old log's mode until a
-  later rotation replaces it. `L` in `/mcp`, and the deep dive in its lines and the up to five last lines of the log
-  it shows, scrub it the same way, with the values of the server's config as its file writes them: a value Halo
-  filled in from a `${VAR}` is masked there by shape only. The cut, the known values, the log's tail, the deep dive's
-  line and the value cut in two by white space are tested on stand-ins, error texts the tests write
-  (`tests/test_security_round8c1.py`, `tests/test_security_round8c2.py`, `tests/test_security_round8c4.py`,
-  `tests/test_security_round8c_break.py`, `tests/test_mcp_doctor_deep.py`); `L` itself is not driven by a test, and
-  no real error text of an SDK or of httpx, none with a credential in it, is on record.
+  --mcp deep` show, which also go to the model that proposes a fix ([TROUBLESHOOTING.md](TROUBLESHOOTING.md)); `/mcp`,
+  `halo mcp list`, `get` and `fix` also mask there the values (8 characters or more) of secret-named variables. Up to
+  3.6.0.47 only `http`, `https`, `ws` and `wss` addresses were cut, a quote or a bracket ended an address, two
+  addresses with only a comma between them were read as one, and the `tools/list` error of `halo mcp test` and of a
+  server that connects was kept as it came, and so were the error texts of an MCP tool's call, of listing and reading
+  an MCP server's resources, of loading an MCP prompt, of an `@`-mention of an MCP resource and of `halo mcp login`'s
+  authorization, token exchange and token refresh; since 3.6.0.48 each of these is scrubbed as an MCP error text,
+  those of a tool, a resource, a prompt and an `@`-mention with that server's known values too, those of `halo mcp
+  login` by shape only. Still open: a secret Halo never held, in a shape the mask does not know (a bare key a server
+  makes up), is shown as it stands, and so is a key in a path segment that does not look random; a header a
+  `headersHelper` makes and a stored OAuth token are not among the values Halo knows, so they are masked by shape
+  only; when a quote or an opening bracket stands right before an address, what follows the last matching quote or
+  bracket of its run is kept, masked by shape only (`(https://example.com/a)b?c=1` keeps `b?c=1`); a value that raw
+  white space cut in two keeps the part after the white space; an address written another way (`https:\/\/` in JSON,
+  percent-encoded, or `//user:pw@host` with no scheme) is not cut; since 3.6.0.48 a scheme is read as at most 32
+  characters, so in a longer run of letters glued to `https://` the head of the run stays as text and the address from
+  its last 32 characters before `://` on is cut. A value Halo put into the server's headers or url query reads `***`
+  secret or not: `MCP-Protocol-Version: 2025-06-18` gives `unsupported protocol version ***`, and the value stands in
+  the server's entry as written. What a stdio server itself writes to its error output is kept in that server's log
+  (`~/.halo/mcp/<server>.log`) as the server wrote it, whatever its shape; since 3.6.0.48 Halo creates that file
+  readable by you only on Linux and macOS and brings an older one to that mode when it opens it; a `.log.1` copy of a
+  log written before keeps the old log's mode until a later rotation replaces it. `L` in `/mcp`, and the deep dive in
+  its lines and the up to five last lines of the log it shows, scrub it the same way, with the values of the server's
+  config as its file writes them: a value Halo filled in from a `${VAR}` is masked there by shape only. The cut, the
+  known values, the log's tail, the deep dive's line and the value cut in two by white space are tested on stand-ins,
+  error texts the tests write (`tests/test_security_round8c1.py`, `tests/test_security_round8c2.py`,
+  `tests/test_security_round8c4.py`, `tests/test_security_round8c_break.py`, `tests/test_mcp_doctor_deep.py`); `L`
+  itself is not driven by a test, and no real error text of an SDK or of httpx, none with a credential in it, is on
+  record.
 - **Halo reads only the paths that a Bash command that only reads names in its own text.** Since 3.6.0.48 such a
-  command that reads outside the working folders is asked about in `default`, `acceptEdits` and `plan` and refused in
-  `dontAsk` ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#reads-outside-the-working-folders-36048)). A program that
-  opens files by itself (`python -c`, `node -e`, a script, a build tool) is not read for paths: it gets the mode's
-  answer for any other command, and where that is an allow it reads anywhere. Nor are the files git opens on its own,
-  such as your global git config, nor a `git diff` word that holds a `$` without `--no-index` (`git diff $X a.txt`). A
-  command one of your own Bash allow rules names reads anywhere (`Bash(cat:*)` allows `cat /etc/x`). Halo places the
-  path a command names, following its links, not what a reader that walks folders (`grep -r`, `find`, `du`) finds
-  below it: a link below such a folder that leads out of the working folders, and a hard link, are read as inside. So
-  a walker that follows links (`grep -R`, `find -L`, `ls -RL`, `du -L`, `rg -L`, `tree -l`) started in the working
-  folders reads outside through such a link without a question; a Read deny rule on the outside folder still refuses
-  it. A glob is rated by the files it matches when Halo decides, up to 200: with more, by the first 200 and its
-  literal folder. What `xargs` hands to a reader after a listing of the working folders (`find . | xargs cat`) is
-  taken to be the paths the listing printed, but `xargs` splits a name at white space, so in a folder whose file or
-  folder names hold spaces such a line can read a path the listing did not print. `realpath` and `readlink` count as
-  reads, `df` does not. A command of an agent that holds a workflow run's command consent can read any file on the
-  machine that your account can read: consent lifts the ask for a read outside as it lifts any other ask a mode makes
-  for a command. Rules, modes and consent are not a sandbox.
+  command that reads outside the working folders is asked about in `default`, `acceptEdits` and `plan` (`plan`
+  refuses, as before, one fed by `xargs`, wrapped in another command or inside `$( )`) and refused in `dontAsk`
+  ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#reads-outside-the-working-folders-36048)). A program that opens files
+  by itself (`python -c`, `node -e`, a script, a build tool) is not read for paths: it gets the mode's answer for any
+  other command, and where that is an allow it reads anywhere. Nor are the files git opens on its own, such as your
+  global git config, nor a `git diff` word that holds a `$` without `--no-index` (`git diff $X a.txt`). A command one
+  of your own Bash allow rules names reads anywhere (`Bash(cat:*)` allows `cat /etc/x`). Halo places the path a
+  command names, following its links, not what a reader that walks folders (`grep -r`, `find`, `du`) finds below it: a
+  link below such a folder that leads out of the working folders, and a hard link, are read as inside. So a walker of
+  the read-only list that follows links (`grep -R`, `find -L`, `ls -RL`, `du -L`) started in the working folders reads
+  outside through such a link without a question; a Read deny rule on the outside folder still refuses it. `rg -L` and
+  `tree -l` are not on that list: they get the mode's answer for any other command, and where that allows them
+  (`auto`, `bypassPermissions`, an allow rule of yours outside `plan`) they read outside the same way. A glob is rated
+  by the files it matches when Halo decides, up to 200: with more, by the first 200 and its literal folder. What
+  `xargs` hands to a reader after a listing of the working folders (`find . | xargs cat`) is taken to be the paths the
+  listing printed, but `xargs` splits a name at white space, so in a folder whose file or folder names hold spaces
+  such a line can read a path the listing did not print. `realpath` and `readlink` count as reads, `df` does not. A
+  command of an agent that holds a workflow run's command consent can read any file on the machine that your account
+  can read: consent lifts the ask for a read outside as it lifts any other ask a mode makes for a command. Rules,
+  modes and consent are not a sandbox.
 - **On Windows a kept start's environment, provider keys included, stands in a file of the temp folder for the seconds
   the start takes.** That is `%TEMP%\halo-kept-*\spec.json` ([SECURITY.md](../SECURITY.md) says when, under "Where
   keys live and who can read them"). Halo sets no permissions of its own on it: its folder is made by Python's
@@ -1423,13 +1451,14 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   refused, as in 3.6.0.47. A rule on a program's name is held against another shell's text since 3.6.0.48, and past
   three nested shells a line meets the first of your PowerShell deny or ask rules, whatever program it names
   ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#a-powershell-commands-name)).
-- **The note on where a link leads is worked out from the path's words.** Since 3.6.0.48, when `default`, `plan`
-  or `acceptEdits` asks about a Read, Glob or Grep outside the working folders through a link or a junction, the
-  question's reason ends with `; <path> leads to <real place>`. Halo first takes the path's `.` and `..` parts away
-  by their words, not as the system reads them, and then follows the links that are left. So a path that climbs
-  back out of a link (`jdir/..`, where `jdir` links out) gets no note, though on Linux and macOS the system reads a
-  folder outside there; the question itself is decided on the folder the system reads. A refusal in print mode and
-  a question from an ask rule of yours carry no note. Read in the code; not run on Linux or macOS.
+- **The note on where a link leads is worked out from the path's words.** Since 3.6.0.48, when `default`, `plan` or
+  `acceptEdits` asks about a Read, Glob or Grep outside the working folders through a link or a junction, the
+  question's reason ends with `; <path> leads to <real place>`. Halo first takes the path's `.` and `..` parts away by
+  their words, not as the system reads them, and then follows the links that are left. So a path that climbs back out
+  of a link (`jdir/..`, where `jdir` links out) gets no note, though on Linux and macOS the system reads a folder
+  outside there; the question itself is decided on the folder the system reads. A refusal in print mode and a question
+  from an ask rule of yours carry no note (read in the code). The `jdir/..` case was tried on Linux and on Windows, in
+  an engine made for the try; not run on macOS.
 - **On Windows a Bash path written in Git Bash's own folders is not placed for the read-outside check.** Since
   3.6.0.48 `cat /tmp/proj/app.py` and `cd /tmp/proj && cat app.py` are asked about in `default`, `acceptEdits` and
   `plan` and refused in `dontAsk` and where nobody can answer, also when that folder is a working folder; the same
@@ -1445,12 +1474,65 @@ and took one away. What the versions do close is in [SECURITY.md](../SECURITY.md
   [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md). Write the cmdlet Halo reads (`Set-Content`, `Copy-Item`,
   `Out-File`) or add a deny rule on the cmdlet's name (`PowerShell(Invoke-WebRequest:*)`).
 - **In a session at `plan`, Studio's Run it form offers no consent, and a run without consent says nothing of it
-  before its first step.** Since 3.6.0.48 plan asks about a Bash command that only reads outside the working
-  folders, and a workflow run's command consent answers that ask. The form offers a tick only for an agent whose own
-  setting asks in `default` or `acceptEdits`, so in a session at `plan` it offers none: there only
-  `halo workflows run --allow-commands` gives consent. A run without consent prints no line about consent before its
-  first step in such a session; each such read of its agents is refused, and the run's receipt lists it with "nobody
-  could be asked".
+  before its first step.** Since 3.6.0.48 plan asks about a Bash command that only reads outside the working folders,
+  and a workflow run's command consent answers that ask. The form offers a tick only for an agent whose own setting
+  asks in `default` or `acceptEdits`, so in a session at `plan` it offers none: there consent is given with `halo
+  workflows run --allow-commands` or with the session's own `--workflow-allow-commands`
+  ([COMMANDS-main.md](COMMANDS-main.md)); the route the form calls takes the consent its caller sends, whatever the
+  session's mode. A run without consent prints no line about consent before its first step in such a session; each
+  such read of its agents is refused, and the run's receipt lists it with "nobody could be asked".
+- **More that 3.6.0.48 leaves as it is: reads outside the working folders.** The read-only list does not join a line
+  continued with a backslash, so `cd src && \` with `cat a.py` on the next line is asked about in `default`, as in
+  3.6.0.47. Halo lists a glob word with Python's glob, which does not match `.` or `..`, so `cat .[.]/x` is rated by
+  the folder the shell is in and allowed; bash 5.2 and later, with `globskipdots` on as it is by default, do not match
+  `..` either, but a bash before 5.2 does, and there such a line reads `../x` without a question (not run).
+- **More that 3.6.0.48 leaves as it is: rules on a PowerShell command's name.** A call on an expression built from
+  constants by `-join` or by a method (`& ("New","Item" -join "-") x`, `& ("New_Item".Replace("_","-")) x`) is not
+  matched to a rule on the name it builds: while you have a PowerShell deny or ask rule it is asked about (refused in
+  `dontAsk`, allowed in `bypassPermissions`), as `iex` is. An alias made in the line or before it (`Set-Alias zz
+  New-Item; zz x`) is not read: Halo reads a fixed list of PowerShell's own aliases (`ni x` meets
+  `PowerShell(New-Item:*)`), so under that rule as a deny rule `zz x` gets the mode's answer (allowed in `auto`).
+  Halo's reading of these PowerShell lines was compared with the parser of Windows PowerShell 5.1 only; PowerShell 7
+  and pwsh on Linux were not run.
+- **More that 3.6.0.48 leaves as it is: git and gh.** A repository whose index Halo cannot read (an unknown index
+  version, a cut index, a split index whose shared index is missing or is split itself) counts as one whose config
+  names a program: a git or gh command that only reads is asked about there in `default` and `acceptEdits` and refused
+  in `plan` and `dontAsk`. `gh ... --web=false` is read as `--web`, so it is asked about in `default` and
+  `acceptEdits` and refused in `plan` and `dontAsk`. Which of gh's short flags take a value (so that a `w` after one
+  of them in a cluster is not `-w`) is taken from gh's documented flags; gh was not run. The Git LFS extension tests
+  that need real git-lfs skip where git-lfs is not installed; before 3.6.0.48's tag they were run with it on one
+  Windows PC.
+- **More that 3.6.0.48 leaves as it is: MCP displays, exports, `ollama.hosts` names and the close trace.** The rule
+  that shows a random-looking value as `<redacted>` in `halo mcp list`, `get`, `fix`, `/mcp`, `halo mcp add`'s
+  confirmation line and `halo media`'s status ([COMMANDS-mcp.md](COMMANDS-mcp.md) gives it) also hides some ordinary
+  values: a UUID, a commit id, a name of 20 characters or more made of letters, digits and `_ . + = ~ -` with both
+  letter cases and a digit (`--name=Project_Alpha-Release-2`), and the arg after a secret-named switch that takes no
+  value (`--auth --port 8080` reads `--auth <redacted> 8080`); a name of lower case words, digits and `- _ .` with
+  none of those runs prints (`claude-3-5-sonnet-20241022`, `server-postgres-v2.1.0`). `halo session export --md FILE`
+  and the TUI's `/export` write their file with your umask's mode on Linux and macOS (0644 with umask 022); `halo
+  export -o` makes a file it creates 0600 there but keeps the mode of a file that already exists; on Windows Halo sets
+  no permissions on these files, so they have their folder's. An `ollama.hosts` variable that 3.6.0.47 or earlier
+  named after an entry's address keeps its name, a password in that address included: Halo renames none (rename it
+  yourself, in the env file and in `api_key_env`); two entries with no `name` at one address share one variable, and
+  it holds the key moved last. With the close trace on (`HALO_CLOSE_TRACE`), a refused start given as one command
+  string is written whole, its arguments included, on a line cut at 200 characters; one given as an argument list is
+  named by its first item only. In one of Halo's listed secret files that cannot be read as JSON, a value under a name
+  in single quotes (`'token': '...'`) is not found by itself: the file's whole text is the one value Halo takes from
+  it. None of these was run for real; not run on macOS.
+- **More that 3.6.0.48 leaves as it is: unpacking a zip, folder trust in three commands, temp names and uv.** A
+  llama.cpp `.zip` is unpacked into a new folder beside `~/.halo/runtimes/<tag>/` and moved in, and a folder whose
+  place there is a link or a junction fails the unpack; whether `runtimes/<tag>` itself, or `runtimes`, is a link is
+  not checked, so the files go where such a link leads, and what was moved before a failing folder stays.
+  `resolve_settings` and `mcp.manager.resolve_server_configs` read a folder as trusted when a caller does not name
+  `trusted=`; a test checks each `resolve_settings` call in Halo's package for it, not a caller outside the package
+  and not `resolve_server_configs`. `halo bugreport`, `halo doctor`'s MCP servers line and `halo mcp login` call
+  `resolve_server_configs` without `trusted=`; in a folder you have not trusted this changes nothing they show or do,
+  since the first two pass it no settings and the login does not look at whether a server is approved (read in the
+  code, not run). `~/.claude.json` and a project's `.mcp.json` are written through a temp name beside them that Halo
+  first removes and then creates anew; another program of your account that makes that name between the two steps
+  makes the write fail. When uv is missing, the installers run uv's own install script as they fetch it, at the
+  version they name (`curl ... | sh` in `scripts/install-halo.sh`, `irm ... | iex` in `scripts/install-halo.ps1`),
+  with no checksum of that script.
 
 ## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
 

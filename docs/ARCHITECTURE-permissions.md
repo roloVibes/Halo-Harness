@@ -11,10 +11,10 @@ deny), your hooks (`PreToolUse`) and an enabled pack's policy; for one workflow 
 (`--allow-commands`, or the ticks of Studio's Run it) answers in advance the ask a mode raises for a named agent's
 command, and nothing else ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
 For a shell command (Bash, PowerShell) Halo reads the command's own text: for Bash, whether it only reads (every mode
-allows such a command on paths in the working folders, and since 3.6.0.48 one that reads outside them gets its own row
-below; one with a redirect, `2>/dev/null` included, a `$(...)`, a backquote or a path before the program's name never
-counts as one, and in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`, its first run), such
-reads of an agent without consent were refused), and for both, the paths it can see there (a
+allows such a command on paths in the working folders, `plan` not every one, and since 3.6.0.48 one that reads outside
+them gets its own row below; one with a redirect, `2>/dev/null` included, a `$(...)`, a backquote or a path before the
+program's name never counts as one, and in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`,
+its first run), such reads of an agent without consent were refused), and for both, the paths it can see there (a
 redirect, the operands of a reader or a writer such as `cat`, `cp`, `mv`, `tee`, `rm`, `Get-Content`, `Set-Content`),
 which it holds against your Read and Edit path rules (`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`).
 Halo has no read-only list for PowerShell: a PowerShell command that only reads is decided as every other PowerShell
@@ -135,10 +135,10 @@ the call does and the way out:
 
 (`plan mode: this Bash command writes; ...` for Bash, the tool's own name
 for the rest -- `plan_mode_refusal` in permissions.py). After your rules,
-plan mode lets these reads through: Read/Glob/Grep and read-only Bash inside
-a working folder, the read tools above, WebFetch and WebSearch; it asks
-about a Read, Glob, Grep or read-only Bash command outside the working
-folders, as `default` does (refused where nobody can answer, as in print mode), and refuses a
+plan mode lets these reads through: Read/Glob/Grep and read-only Bash inside a working folder, the read tools
+above, WebFetch and WebSearch; it asks about a Read, Glob, Grep or read-only Bash command outside the working
+folders, as `default` does (refused where nobody can answer, as in print mode), refuses, as before, read-only
+Bash wrapped in another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads, and refuses a
 PowerShell command even when it only reads. The model is told when plan
 mode starts and ends, however it was switched (agent/mode_notice.py): the same note EnterPlanMode gives,
 with the plan file's path, before the next model call after Shift+Tab,

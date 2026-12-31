@@ -456,15 +456,17 @@ def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx
     a = limits.find("five cases were seen in real runs")
     bullet = limits[a:limits.find(" - **", a)] if a >= 0 else ""
     rest = bullet[bullet.find("A call that an ask rule names"):] if "A call that an ask rule names" in bullet else ""
+    # 3.6.0.48: "plan mode" reads "plan's ban" there (plan asks about one kind of command since then; its ban is what
+    # consent never lifts)
     ctx.check("the limits page names the rest as tested on stand-ins", "tested on stand-ins" in rest and all(
-        item in rest for item in ("a hook", "a pack's policy", "restricted mode", "plan mode",
+        item in rest for item in ("a hook", "a pack's policy", "restricted mode", "plan's ban",
                                   "a tool the agent does not have", "an agent's Write", "a helper and main")))
     b = flows.find("five items have been run for real")
     para = flows[b:flows.find("**A command can change files.**", b)] if b >= 0 else ""
     rest = para[para.find("Every other item is tested on stand-ins only today"):] if "Every other item" in para else ""
     ctx.check("Studio's workflows page names the rest as tested on stand-ins", all(
         item in rest for item in ("a call an ask rule of yours names", "your own PreToolUse hook", "a pack's policy",
-                                  "plan mode", "`--restricted`", "a tool the agent does not have", "a helper and main")))
+                                  "plan's ban", "`--restricted`", "a tool the agent does not have", "a helper and main")))
     # 3.6.0.43: an agent's Write refused under consent was seen in a real run on 3.6.0.42's tag; it is no longer among
     # the items tested on stand-ins only
     ran = para[:para.find("Every other item is tested on stand-ins only today")] if rest else ""
@@ -945,9 +947,10 @@ _S_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "gets the checksums read and",
      "gets the check that its release has a `checksums.txt` file"),
     ("SECURITY.md", "Three things listen on the network", "Four things listen on the network"),
-    # 3.6.0.48 moved the sentence on (it names both security sections now); 3.6.0.46's part of it is what stands here
+    # 3.6.0.48 moved the sentence on (it names both security sections and 3.6.0.47's notes now); 3.6.0.46's part of it
+    # is what stands here
     ("SECURITY.md", "Versions before 3.4.1.2 have known security problems",
-     "have known security problems that are fixed in 3.6.0.46 and 3.6.0.48 (\"3.6.0.46: the security pass\""),
+     "have known security problems that are fixed in 3.6.0.46, 3.6.0.47 and 3.6.0.48 (\"3.6.0.46: the security pass\""),
     ("SECURITY.md", "\x00", "## 3.6.0.46: the security pass"),
     ("SECURITY.md", "\x00",
      "A review of v3.6.0.45 (2026-12-28), with GitHub's code scanning switched on that day, found 7 high and 8 "
@@ -1152,13 +1155,14 @@ def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
 
 
 # 3.6.0.48 (the open security items): every place of its section of the corrections list, as (file, lines at
-# tag v3.6.0.47). One place holds eight entries: the limits added at the end of the limits page's Security part.
+# tag v3.6.0.47). One place holds thirteen entries: the limits added at the end of the limits page's Security
+# part.
 _U_PLACES = (
     ("README.md", ("142",)),
-    ("SECURITY.md", ("15-17", "34", "50-51", "56-59", "78-79", "80-83", "135-139", "164", "167", "242-245",
+    ("SECURITY.md", ("15-17", "34", "48-51", "56-59", "78-79", "80-83", "135-139", "164", "167", "242-245",
                      "248-250", "326-328", "329-331", "346-347")),
     ("docs/ARCHITECTURE-modules.md", ("55-57",)),
-    ("docs/ARCHITECTURE-permissions.md", ("13-16", "70", "77", "114-115", "131-134", "165-168", "172", "304-307")),
+    ("docs/ARCHITECTURE-permissions.md", ("13-16", "70", "77", "114-115", "130-135", "165-168", "172", "304-307")),
     ("docs/ARCHITECTURE-shell.md", ("95-96", "103-104", "104", "106-107", "116-117", "124-125", "147-148",
                                     "161-167", "171", "197-198")),
     ("docs/COMMANDS-health.md", ("271-280",)),
@@ -1172,48 +1176,52 @@ _U_PLACES = (
     ("docs/CREW-FORMATS.md", ("44",)),
     ("docs/EXTENSION_API.md", ("273", "314-315", "586-587")),
     ("docs/GUEST.md", ("257-258", "266-268")),
-    ("docs/HANDBOOK.md", ("437-439", "448-452")),
+    ("docs/HANDBOOK.md", ("435-439", "448-452")),
     ("docs/INSTALL.md", ("105", "108-113")),
-    ("docs/KNOWN-LIMITS.md", ("8-11", "25-30", "115-119", "237-245", "263", "266-268", "281-282", "574-577",
-                              "616-618", "754-756", "760-764", "773-777", "832-833", "834-839", "872", "874-880",
-                              "882-888", "889-891", "902-906", "916-920", "921-923", "924-928", "929-936",
-                              "937-942", "947-950", "951-954", "955-959", "964-965", "966-968", "976-977",
-                              "988-993", "997-999", "1012-1015", "1019-1025", "1026-1029", "1030-1033",
-                              "1042-1049", "1054-1057", "1078-1080", "1081-1085", "1086-1095", "1130-1131",
-                              "1136-1158", "1159-1181")),
+    ("docs/KNOWN-LIMITS.md", ("8-11", "25-30", "115-119", "125-131", "237-245", "262-263", "266-268", "277-278",
+                              "281-282", "574-577", "616-618", "754-756", "760-764", "773-777", "832-833",
+                              "834-839", "872", "874-880", "882-888", "889-891", "902-906", "916-920", "921-923",
+                              "924-928", "929-936", "937-942", "947-950", "951-954", "955-959", "964-965",
+                              "966-968", "976-977", "988-993", "997-999", "1012-1015", "1019-1025", "1026-1029",
+                              "1030-1033", "1042-1049", "1054-1057", "1078-1080", "1081-1085", "1086-1095",
+                              "1130-1131", "1136-1158", "1159-1181")),
     ("docs/LOCAL-MODELS.md", ("438-439", "450-451")),
     ("docs/MODELS-engines.md", ("65-68",)),
     ("docs/MODELS-huggingface.md", ("236-237",)),
     ("docs/PACKS.md", ("513-514", "537-539", "748-749")),
-    ("docs/PLANNER.md", ("188-190",)),
+    ("docs/PLANNER.md", ("188-191",)),
     ("docs/PRIVACY.md", ("89-90",)),
     ("docs/REMOTE.md", ("66-68",)),
-    ("docs/SLASH-COMMANDS-keys.md", ("142-143",)),
+    ("docs/SLASH-COMMANDS-keys.md", ("141-143",)),
     ("docs/SLASH-COMMANDS-session.md", ("297-301",)),
-    ("docs/SLASH-COMMANDS-tui.md", ("330-332",)),
+    ("docs/SLASH-COMMANDS-tui.md", ("329-332",)),
     ("docs/STUDIO-local.md", ("298-300",)),
     ("docs/STUDIO-packs.md", ("89-93", "105-107")),
     ("docs/STUDIO-security.md", ("31-34",)),
     ("docs/STUDIO-session.md", ("159-160",)),
-    ("docs/STUDIO-workflows.md", ("187-196", "262-271", "280-288", "296", "298-300", "309", "341-344")),
+    ("docs/STUDIO-workflows.md", ("187-196", "262-271", "280-288", "296", "298-300", "308-309", "324", "341-344")),
     ("docs/STUDIO.md", ("25",)),
     ("docs/TROUBLESHOOTING.md", ("221-223", "266-269")),
     ("docs/harness/INSTALL.md", ("169-171", "272-274")),
-    ("CHANGELOG.md", ("47-48", "2693-2694", "6673-6675", "12452", "15110")),
+    ("CHANGELOG.md", ("47-48", "228", "255-256", "288-290", "291-292", "350-351", "372-374", "393-396", "426-427",
+                      "430-431", "651", "656", "2334-2335", "2631-2632", "2693-2694", "3056-3057", "6529-6530",
+                      "6673-6675", "12390", "12391", "12393", "12417", "12452", "12965-12968", "12984",
+                      "13012-13013", "13024-13026", "15110")),
 )
-_U_ENTRIES = 144  # 139 for the pages, 5 for released notes
+_U_ENTRIES = 175  # 147 for the pages, 28 for released notes
 # (file, words that stood in v3.6.0.47 ("\x00": none, the words are added), words now)
 _U_CORRECTED = (
     ("SECURITY.md", "Versions before 3.6.0.46 have known security problems",
      "Versions before 3.6.0.48 have known security problems"),
     ("docs/KNOWN-LIMITS.md", "The last two lines are 3.6.0.47's",
-     "The last eight lines are 3.6.0.48's"),
+     "The last thirteen lines are 3.6.0.48's"),
     ("docs/KNOWN-LIMITS.md", "in the run on 3.6.0.46's tag two values of the Studio info file came back hidden",
      "in each of the three runs two values of the Studio info file, which the same agent printed, came "
      "back hidden"),
     ("docs/KNOWN-LIMITS.md", "\x00",
      "Since 3.6.0.48 such a command that reads outside the working folders is asked about in `default`, "
-     "`acceptEdits` and `plan` and refused in `dontAsk`"),
+     "`acceptEdits` and `plan` (`plan` refuses, as before, one fed by `xargs`, wrapped in another command "
+     "or inside `$( )`) and refused in `dontAsk`"),
     ("docs/KNOWN-LIMITS.md", "\x00",
      "In a session at `plan`, Studio's Run it form offers no consent"),
     ("docs/PACKS.md", "`halo pack grant <id> <name> [--off]` at once",
@@ -1234,8 +1242,8 @@ def test_the_open_security_items_of_3_6_0_48_have_their_notes_and_their_entries(
     joined result. The notes say what was fixed, what changed for ordinary use (a Bash command that only reads is
     asked about when it names a path outside the working folders) and what stays open; SECURITY.md has a section for
     what the release closes; each changed place of the pages has its entry in docs/CORRECTIONS.md's 3.6.0.48 section
-    (newest first), and a dated correction line stands under each of five places of released notes. Red on
-    v3.6.0.47: no 3.6.0.48 section, and the old words stood."""
+    (newest first), and a dated correction line stands under each place of released notes that the section names.
+    Red on v3.6.0.47: no 3.6.0.48 section, and the old words stood."""
     def norm(s: str) -> str:
         return " ".join(s.split())
     log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -1250,9 +1258,10 @@ def test_the_open_security_items_of_3_6_0_48_have_their_notes_and_their_entries(
               and "This version writes one new kind of file and one new field in a record" in norm(sec)
               and "`~/.halo/local/servers/llama-<port>.key`" in sec and "`key_file`" in sec)
     ctx.check("it gives the counts on record: the items read, the attempts to get past the fixes, the review",
-              "(266 items)" in norm(sec) and "874 attempts, 64 ways through, 51 of them material" in norm(sec)
+              "(266 items; a check of that list found eight more)" in norm(sec)
+              and "874 attempts, 64 findings, 51 of them material" in norm(sec)
               and "19 findings to fix before a release" in norm(sec)
-              and "the fixes made after that review were not reviewed again" in norm(sec))
+              and "The fixes made after that review were not reviewed again" in norm(sec))
     ctx.check("it says what changes most in ordinary use, and that consent lifts that ask by Halo's own choice",
               "is asked about in `default`, `acceptEdits` and `plan` and refused in `dontAsk`" in norm(sec)
               and "a workflow run's command consent lifts the ask for the agents it names" in norm(sec)
@@ -1261,7 +1270,8 @@ def test_the_open_security_items_of_3_6_0_48_have_their_notes_and_their_entries(
               "Nothing here is yet run on this release's tag" in norm(sec)
               and "no llama-server or FreeToken binary was started with its key" in norm(sec))
     added = [x for x in log[older:].splitlines() if re.search(r"Correction \(\d{4}-\d{2}-\d{2}, in 3\.6\.0\.48\):", x)]
-    ctx.check(f"five correction lines of 3.6.0.48 stand under released notes, got {len(added)}", len(added) == 5)
+    ctx.check(f"twenty-eight correction lines of 3.6.0.48 stand under released notes, got {len(added)}",
+              len(added) == 28)
     for line in added:
         ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
                   line.startswith("  Correction (") and len(line) <= 118)
@@ -1283,11 +1293,11 @@ def test_the_open_security_items_of_3_6_0_48_have_their_notes_and_their_entries(
     for sub in ("### The pages", "### The released notes"):
         ctx.check(f"it has {sub!r}", sub in new)
     places = [f"`{rel}:{line}`" for rel, lines in _U_PLACES for line in lines]
-    ctx.check(f"the table names its places, got {len(places)}", len(places) == 137)
+    ctx.check(f"the table names its places, got {len(places)}", len(places) == 163)
     for place in places:
         ctx.check(f"{place} has its entry in the 3.6.0.48 section", f"**{place}**" in new)
-    ctx.check("the eight added limits stand under the one place of the Security heading",
-              new.count("**`docs/KNOWN-LIMITS.md:872`**") == 8)
+    ctx.check("the thirteen added limits stand under the one place of the Security heading",
+              new.count("**`docs/KNOWN-LIMITS.md:872`**") == 13)
     ctx.check("each entry ends with its date and 3.6.0.48",
               len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.48\.", new)) == _U_ENTRIES)
 

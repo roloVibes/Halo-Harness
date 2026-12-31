@@ -510,13 +510,14 @@ inside your own `"..."` or `'...'`:
 
 The exec form (`args`, no shell) gets both paths as they are and is the same
 on every platform, so it stays the recommended one and the reference pack
-uses it; `shell: "powershell"` gets the plugin root as it is too, unless it
-holds a character PowerShell reads (anything but letters, digits, spaces,
-backslashes and `_ . / : @ % + = , ~ -`): since 3.6.0.48 such a root goes in
-as `${env:CLAUDE_PLUGIN_ROOT}`, which PowerShell reads from the variable, so a
-hook that puts the placeholder inside `'...'`, or at the very start of a
-statement without `&`, then finds no file and fails. The hook's
-`CLAUDE_PLUGIN_ROOT` environment variable holds the root as it is. Every process started
+uses it; `shell: "powershell"` gets the plugin root as it is too, unless it holds a
+character PowerShell reads (anything but letters, digits, spaces, backslashes and `_ . /
+: @ % + = , ~ -`): since 3.6.0.48 such a root goes in as `${env:CLAUDE_PLUGIN_ROOT}`,
+which PowerShell reads from the variable, so a hook that puts the placeholder inside
+`'...'` then finds no file, and one that puts it at the very start of a statement
+without `&` has it read as a value, not as a command: either hook fails (worked out from
+PowerShell's grammar, not run). The hook's `CLAUDE_PLUGIN_ROOT` environment variable
+holds the root as it is. Every process started
 from a pack's folder also gets `PYTHONPATH` with Halo's package root first, so a script run by
 another Python finds `halo_harness.ext` as well. A plain Claude-plugin folder
 (no pack.yaml) gets `${halo_python}` but not the PYTHONPATH.
@@ -755,8 +756,9 @@ programs with your rights
 (they can read what you can, Halo's key file included). For a pack Halo does not ship, those grants need an explicit
 yes: `--grant NAME` names it; `--grant-all` prints each line and asks once in a terminal (refused without one unless
 `--yes`); the Pack Manager shows the lines and grants on Grant. Since 3.6.0.48 an `mcp:<server>` grant needs the same
-yes ("its MCP server <server> starts as a program with your rights"); up to 3.6.0.47 `--grant-all` gave it with no
-question. Once any of them is given, `bash`, `network` and
+yes ("its MCP server <server> starts as a program with your rights", or, for a server its entry reaches by a url, "its
+MCP server <server> is reached at the url its entry names (Halo starts no program for it)"); up to 3.6.0.47
+`--grant-all` gave it with no question. Once any of them is given, `bash`, `network` and
 `home-write` fence nothing: the pack's code runs as you. A real fence for a page's script (a sandboxed frame) is the
 "Pack trust" item of the roadmap.
 

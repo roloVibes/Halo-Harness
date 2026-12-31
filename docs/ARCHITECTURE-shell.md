@@ -166,20 +166,21 @@ for a file below that folder does (under `Read(.env)`, `grep -rn foo *.md` with 
 ## Reads outside the working folders (3.6.0.48)
 
 Up to 3.6.0.47 every mode allowed a Bash command that only reads (`ls`, `cat`, `head`, `grep`, `find`, `git status`
-...) whatever path it named. Since 3.6.0.48 Halo reads the paths such a command names: the operands of `ls`, `cat`,
-`head`, `tail`, `wc`, `stat`, `grep`, `diff`, `du` and the other readers of the list (`realpath` and `readlink` too),
-`find`'s start folders (also after `--`), and for `git` the folder it runs in, the folders git's `-C`, `--git-dir` and
-`--work-tree` name, the file of `git config -f`, the operands of `git diff` (with or without `--no-index`; without it,
-not a word that holds a `$`) and the file `git blame --contents` names. `ls`, `du`, `find`, `git` and a recursive
-`grep` that name no path read the folder the shell is in. A command that reads no file (`echo`, `pwd`, `which`, `df`,
-`basename`) is decided as before. When a path is outside the working folders the line gets the row of a Read outside
-them: asked in `default`, `acceptEdits` and `plan`, refused in `dontAsk` and where nobody can answer (in `halo -p` as
-a recorded permission denial); `auto` and `bypassPermissions` allow it as before. In `default` this is what Claude
-Code does for most read-only commands on paths outside the working directories; the `acceptEdits` and `plan` answers
-are Halo's row for a read outside. So `cat /etc/os-release`, `ls ..`, `cd .. && ls`, `ls ~`, `cat ~/.gitconfig`,
-`du -sh ~`, `grep -r x /usr/include`, `find / -name x` and `git diff ../other/a.txt a.txt` are asked in `default`,
-where 3.6.0.47 allowed them; `ls`, `cat README.md`, `head -n 5 x.txt`, `grep -r x .`, `git status` and
-`diff a.txt /dev/null` in the project are allowed as before. A plain `cd` is allowed as before.
+...) whatever path it named, unless a Read deny rule of yours named that path (or, outside `bypassPermissions`, a Read
+ask rule). Since 3.6.0.48 Halo reads the paths such a command names: the operands of `ls`, `cat`, `head`, `tail`,
+`wc`, `stat`, `grep`, `diff`, `du` and the other readers of the list (`realpath` and `readlink` too), `find`'s start
+folders (also after `--`), and for `git` the folder it runs in, the folders git's `-C`, `--git-dir` and `--work-tree`
+name, the file of `git config -f`, the operands of `git diff` (with or without `--no-index`; without it, not a word
+that holds a `$`) and the file `git blame --contents` names. `ls`, `du`, `find`, `git` and a recursive `grep` that
+name no path read the folder the shell is in. A command that reads no file (`echo`, `pwd`, `which`, `df`, `basename`)
+is decided as before. When a path is outside the working folders the line gets the row of a Read outside them: asked
+in `default`, `acceptEdits` and `plan`, refused in `dontAsk` and where nobody can answer (in `halo -p` as a recorded
+permission denial); `auto` and `bypassPermissions` allow it as before. In `default` this is what Claude Code does for
+most read-only commands on paths outside the working directories; the `acceptEdits` and `plan` answers are Halo's row
+for a read outside. So `cat /etc/os-release`, `ls ..`, `cd .. && ls`, `ls ~`, `cat ~/.gitconfig`, `du -sh ~`, `grep -r
+x /usr/include`, `find / -name x` and `git diff ../other/a.txt a.txt` are asked in `default`, where 3.6.0.47 allowed
+them; `ls`, `cat README.md`, `head -n 5 x.txt`, `grep -r x .`, `git status` and `diff a.txt /dev/null` in the project
+are allowed as before. A plain `cd` is allowed as before.
 
 A path Halo cannot place counts as outside: a word that still holds a `$`, a backquote or a `~` once `~`, `$HOME` and
 `$PWD` are read (`cat $FOO/x`, `cat ~other/x`), a relative word in a folder Halo does not know
@@ -202,12 +203,13 @@ by their text `/dev/null`, `/dev/zero`, `/dev/random`, `/dev/urandom`, `/dev/std
 yours that covers the path (for a folder, the folder or what is in it) keeps the line allowed, also Halo's own choice;
 a bare `Read` allow rule covers a path Halo cannot place too. For a line whose commands only read, the card's "Yes,
 always" proposes a Read rule for each folder the line reads (`Read(//<folder>/**)`), which allows the line from then
-on; for a line with a path Halo cannot place it proposes `Bash(<command>:*)` as before, and for any other line
-(`npm test && cat /etc/x`, `echo $(cat /etc/x)`) a Bash rule for its other commands, which leaves the read outside
-asked. A command one of your Bash allow rules names is left to that rule (`Bash(cat:*)` allows `cat /etc/x`), and a
-bare `Bash` allow rule allows the line, as before. A wrapped command (`timeout 5 cat /etc/x`), one inside `$( )`
-(`echo $(cat /etc/x)`) and the commands of a line whose other commands an allow rule of yours covers
-(`npm test && cat /etc/x` under `Bash(npm:*)`) are read the same way.
+on; for a line with a path Halo cannot place it proposes `Bash(<command>:*)` as before, and for any other line (`npm
+test && cat /etc/x`, `echo $(cat /etc/x)`) a Bash rule for its other commands, which leaves the read outside asked. A
+command one of your Bash allow rules names is left to that rule (`Bash(cat:*)` allows `cat /etc/x`), and a bare `Bash`
+allow rule allows the line, as before. A wrapped command (`timeout 5 cat /etc/x`), one inside `$( )` (`echo $(cat
+/etc/x)`) and the commands of a line whose other commands an allow rule of yours covers (`npm test && cat /etc/x`
+under `Bash(npm:*)`) are read the same way, except in `plan`, which refuses them as before (it does not read them as
+commands that only read); consent does not lift that refusal.
 
 A workflow run's command consent lifts that ask for the agents it names, as it lifts every other ask a mode makes for
 a command: such an agent can run any program, and a program reads any file. Without consent, and for an agent the
@@ -239,26 +241,26 @@ cmdlet so also refuses a line that assigns the cmdlet's output (`$files = Get-Ch
 deeper than 16) is held against these rules in rougher pieces ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
 
 Since 3.6.0.48 a deny or ask rule on a name also meets, from PowerShell, the text of `bash -c '...'` (also `sh`,
-`zsh`, `dash` and `ksh`, named by a path or with `.exe`) and the command line `wsl` runs (after its options, `--` or a
-`~`), read as PowerShell reads it and as Halo reads a Bash line: under `PowerShell(python:*)`,
-`bash -c 'FOO=1 python x'`, `bash -c 'env python x'`, `wsl python x` and `wsl ~ python x` are refused, and
-`wsl --list` and `bash -c 'ls'` are decided as before. The same rules meet a call whose name is built from quoted text
-(`& ("New" + "-Item") x`, ``& ("Ne`w" + "-Item") x``, `& ("{0}-{1}" -f "New","Item") x`), also with a group or a
-variable right after it (`& ("New" + "-Item")(x)`, `& ("New" + "-Item")$x`), with a line break inside the group
-(`& ('New'+` on one line, `'-Item') x` on the next) and after an assignment (`$r = & ("New" + "-Item") x`); a command
-word with a bracket right after it (`New-Item(x)`, `&New-Item(x)`, `& 'New-Item'(x)`); a command after a resource
-block inside a `configuration` (`configuration C { File f { } Remove-Item x }`, also after an attribute such as
+`zsh`, `dash` and `ksh`, named by a path or with `.exe`) and the command line `wsl` runs (after its options, `--` or
+a `~`), read as PowerShell reads it and as Halo reads a Bash line: under `PowerShell(python:*)`, `bash -c 'FOO=1
+python x'`, `bash -c 'env python x'`, `wsl python x` and `wsl ~ python x` are refused, and `wsl --list` and `bash -c
+'ls'` are decided as before. The same rules meet a call whose name is built from quoted text (`& ("New" + "-Item")
+x`, ``& ("Ne`w" + "-Item") x``, `& ("{0}-{1}" -f "New","Item") x`), also with a group or a variable right after it
+(`& ("New" + "-Item")(x)`, `& ("New" + "-Item")$x`), with a line break inside the group (`& ('New'+` on one line,
+`'-Item') x` on the next) and after an assignment (`$r = & ("New" + "-Item") x`); a command word with a bracket right
+after it (`New-Item(x)`, `&New-Item(x)`, `& 'New-Item'(x)`); a command after a resource block inside a
+`configuration` (`configuration C { File f { } Remove-Item x }`, also after an attribute such as
 `[DscLocalConfigurationManager()]`); and a command on the line after a `#` that follows an assignment's `=`, an
 operator after it or a value (`$a=#'`, `$a=1+#'`, `$a=$b#'`, `[int]$x#'`), which PowerShell reads as the start of a
 comment. In a command's arguments (`Write-Output a#b`) a `#` is text, as in PowerShell. 3.6.0.47 gave each of these
-the mode's answer (allowed in `auto`). A call on another expression that holds no variable and no command
-(`& ("New","Item" -join "-") x`, `& ("New_Item".Replace("_","-")) x`) is asked about while you have any PowerShell
-deny or ask rule (refused in `dontAsk`), as `iex` is; 3.6.0.47 allowed it in `auto` and refused it in `plan`, where it
-is now asked. A name that exists only when the line runs (`& $n x`, `& (Get-Command New-I*) x`, `& "$p-Item" x`) is
-not read. Past three nested `cmd /c`, `powershell -Command` or `Start-Process` texts, a line meets the first of your
-PowerShell deny or ask rules, whatever program it names: under `PowerShell(New-Item:*)`,
-`cmd /c cmd /c cmd /c cmd /c dir` is refused, where 3.6.0.47 allowed it in `auto`. Halo's reading of these lines was
-compared with the parser of Windows PowerShell 5.1; PowerShell 7 was not tried.
+the mode's answer (allowed in `auto`). A call on another expression that holds no variable and no command (`&
+("New","Item" -join "-") x`, `& ("New_Item".Replace("_","-")) x`) is asked about while you have any PowerShell deny
+or ask rule (refused in `dontAsk`), as `iex` is; 3.6.0.47 allowed it in `auto` and refused it in `plan`, where it is
+now asked. A name that exists only when the line runs (`& $n x`, `& (Get-Command New-I*) x`, `& "$p-Item" x`) is not
+read. Past three nested `cmd /c`, `powershell -Command` or `Start-Process` texts, a line meets the first of your
+PowerShell deny or ask rules, whatever program it names: under `PowerShell(New-Item:*)`, `cmd /c cmd /c cmd /c cmd /c
+dir` is refused, where 3.6.0.47 allowed it in `auto`. Halo's reading of these lines was compared with the parser of
+Windows PowerShell 5.1; PowerShell 7 and pwsh on Linux were not tried.
 
 For Read and Edit rules, since 3.6.0.48 a PowerShell write to a target Halo cannot place (a `$` word other than
 `$HOME`, `$env:USERPROFILE`, `$env:HOME` and `$PWD`, a group such as `(Join-Path $d .env)`, a splat such as `@p`)
