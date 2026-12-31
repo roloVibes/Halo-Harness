@@ -135,10 +135,9 @@ for this release:
   `rc3646/SD`; under Security, below);
 - of 3.6.0.48's changes: each of them. What this version closes or changes ([SECURITY.md](../SECURITY.md), "3.6.0.48:
   the open security items") is shown with tests on stand-ins, and some of it was not run for real at all: no
-  llama-server or FreeToken binary was started with its key, gh was not run, no browser was started on Windows and
-  PowerShell 7 was not run (under Security, below). The Windows install line the pages give since 3.6.0.48 was typed
-  once before 3.6.0.48's tag, in a rehearsal of that release's checks, and is not counted as a run here ("Installing
-  and systems", below);
+  llama-server or FreeToken binary was started with its key, gh was not run and PowerShell 7 was not run (under
+  Security, below). The Windows install line the pages give since 3.6.0.48 was typed once before 3.6.0.48's tag, in a
+  rehearsal of that release's checks, and is not counted as a run here ("Installing and systems", below);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -993,14 +992,14 @@ them, joined two of them into one, split one in two and took one away. What the 
   not check even that it is there. Someone who took over Halo's GitHub account could move a tag. To install a
   release you chose, give its tag (`--ref <tag>`, `-Ref <tag>` on Windows, `halo update --to <tag>`) and check that
   the commit the installer prints is the one you expect.
-- **On Windows the install line of 3.6.0.45 to 3.6.0.47 ran the saved file even when its download failed.** When
-  `irm` could not fetch the installer (no network, a proxy), that line's part after `;` still ran an
-  `install-halo.ps1` that was already in your temp folder, such as the one an earlier run saved. Since 3.6.0.48 the
-  pages give a line that runs the file only when the download succeeded ([INSTALL.md](INSTALL.md#windows)): typed in
-  Windows PowerShell 5.1 against an address where nothing answers, with a file already there, the earlier line ran
-  that file and the new one did not. A line you kept from an earlier page still does as before: delete
-  `%TEMP%\install-halo.ps1` before you type it again after a failure. The new line does not look at what was
-  downloaded: a file the address answered with is run as it is.
+- **On Windows the install line of 3.6.0.45 to 3.6.0.47 ran the saved file even when its download failed.** When `irm`
+  could not fetch the installer (no network, a proxy), that line's part after `;` still ran an `install-halo.ps1` that
+  was already in your temp folder, such as the one an earlier run saved. Since 3.6.0.48 the pages give a line that
+  runs the file only when the download succeeded ([INSTALL.md](INSTALL.md#windows)): tried in Windows PowerShell 5.1
+  against an address where nothing answers, with a file already there, the earlier line ran that file and the new one
+  did not. A line you kept from an earlier page still does as before: delete `%TEMP%\install-halo.ps1` before you type
+  it again after a failure. The new line does not look at what was downloaded: a file the address answered with is run
+  as it is.
 - **Halo's package is built with a setuptools pinned by version, not by hash.** Since 3.6.0.48 an install or an update
   from git fetches setuptools 84.0.0, the version `pyproject.toml` names and CI builds with, from PyPI to build Halo;
   up to 3.6.0.47 it fetched 68 or later, normally the newest. `requirements.lock` pins Halo's other packages by
@@ -1083,21 +1082,21 @@ them, joined two of them into one, split one in two and took one away. What the 
   (`file://localhost/c$/x`, `file:///c$/x`, also with the `$` written `%24`); up to 3.6.0.47 Halo read it as a
   folder `c$` of the current drive, so no Read rule for the share's files saw it. Whether Windows or a browser
   opens these as the share, or as a folder `c$`, was not checked.
-- **The Browser checks the live page before it takes the page's text or picture, not after.** Since 3.6.0.48,
-  after a Browser action and before its answer, Halo reads the page's live address and the address of each frame
-  in it. When a `file:` address other than the one the call was decided on is a Read that is denied or would ask,
-  the answer is a refusal in place of the page ([COMMANDS-main-io.md](COMMANDS-main-io.md)); the action itself (an
-  open, a click, a script) has already run. For the text, the address it was taken from is checked again. Still
-  open: a page that moves after the check, for `screenshot`, for the `Picture:` that ends the answer of an action
-  that can change the page and for the list of controls (each is taken after it); a frame that moves after the
-  check; content a page pulls in by script without a frame; an image whose source is a `file:` address, which is
-  not a frame and is not checked (a screenshot shows it); and what the `js` action's script returns, which Halo
-  holds only to the same check of the address and the frames. An open of a `file:` address that the browser then
-  shows in another spelling (`file://localhost/c$/x` as `file:///c$/x`, or a bare Windows path such as `C:\x` as
-  `file:///C:/x`) is decided again by that spelling, so an approved open can end with the refusal that says
-  `open that address to be asked`; an open of the address the refusal names is decided on it. A page that frames
-  a Read-denied file and a page that went to one were run with a real Chrome on Linux only; the rest was read in
-  the code or tried with a stand-in browser. No browser was started for it on Windows. Not run on macOS.
+- **The Browser checks the live page before it takes the page's text or picture, not after.** Since 3.6.0.48, after a
+  Browser action and before its answer, Halo reads the page's live address and the address of each frame in it. When a
+  `file:` address other than the one the call was decided on is a Read that is denied or would ask, the answer is a
+  refusal in place of the page ([COMMANDS-main-io.md](COMMANDS-main-io.md)); the action itself (an open, a click, a
+  script) has already run. For the text, the address it was taken from is checked again. Still open: a page that moves
+  after the check, for `screenshot`, for the `Picture:` that ends the answer of an action that can change the page and
+  for the list of controls (each is taken after it); a frame that moves after the check; content a page pulls in by
+  script without a frame; an image whose source is a `file:` address, which is not a frame and is not checked (a
+  screenshot shows it); and what the `js` action's script returns, which Halo holds only to the same check of the
+  address and the frames. An open of a `file:` address that the browser then shows in another spelling
+  (`file://localhost/c$/x` as `file:///c$/x`, or a bare Windows path such as `C:\x` as `file:///C:/x`) is decided
+  again by that spelling, so an approved open can end with the refusal that says `open that address to be asked`; an
+  open of the address the refusal names is decided on it. A page that frames a Read-denied file and a page that went
+  to one are run with a real Chrome by one test; the rest was read in the code or tried with a stand-in browser. Not
+  run on macOS.
 - **Halo's own git downloads nothing in a partial clone** (3.6.0.46; a clone made with `--filter=blob:none`): a
   file whose content is not on this computer yet is not fetched for it. `/review` of a target that needs one ends
   with `git diff failed:` and git's reason, and an outcome counts no added or removed lines. When the last commit
@@ -1122,17 +1121,18 @@ them, joined two of them into one, split one in two and took one away. What the 
   commit moved still is). When it cannot read the folder's own git config, it runs no git status or diff there:
   the session's environment block has no git status, and `/review` ends with `git diff failed: the folder's git
   config could not be read in time`.
-- **With an older git, less of this applies.** Since 3.6.0.48, before git 2.31 (or when `git --version` cannot
-  be read), Halo also puts on the command line what it turns off for its own git in a folder you have not
-  trusted. On such a git, when a filter or merge driver the folder's own config names, or a transport a config
-  allows by name, holds `=` or a line break in its name, Halo's own git there that handles the folder's filters
-  is not run: it reports a failed git. Before git 2.26, Halo cannot tell a hooks folder your global config chose
-  from the folder's, so in a folder you have not trusted Halo's own worktree calls run no hooks at all. Since
-  3.6.0.48 Halo denies by name a transport that a config allows by name (`protocol.<name>.allow`), but only in a
-  folder you have not trusted and only for its git that handles the folder's filters: before git 2.44, for its
-  other git (`halo audit`'s, and every call in a folder you trust) a partial clone's missing file can still be
-  fetched when a `git-remote-<name>` program is installed. What Halo does before git 2.31 was tested with
-  versions fed to the code, not with an older git. `git --version` says which git you have.
+- **With an older git, less of this applies.** Since 3.6.0.48, before git 2.31 (or when `git --version` cannot be
+  read), Halo also puts on the command line what it turns off for its own git in a folder you have not trusted. On
+  such a git, when a filter or merge driver the folder's own config names, or a transport a config allows by name,
+  holds `=` or a line break in its name, Halo's own git there that handles the folder's filters is not run: it reports
+  a failed git. Before git 2.26, Halo cannot tell a hooks folder your global config chose from the folder's, so in a
+  folder you have not trusted Halo's own worktree calls run no hooks at all. Since 3.6.0.48 Halo denies by name a
+  transport that a config allows by a name other than the seven git itself names (`protocol.<name>.allow`; the seven
+  are `file`, `git`, `ssh`, `http`, `https`, `ext` and `fd`), but only in a folder you have not trusted and only for
+  its git that handles the folder's filters: before git 2.44, for its other git (`halo audit`'s, and every call in a
+  folder you trust) a partial clone's missing file can still be fetched when a `git-remote-<name>` program is
+  installed. What Halo does before git 2.31 was tested with versions fed to the code, not with an older git. `git
+  --version` says which git you have.
 - **The coach pack's `git remote get-url origin` runs as plain git** in the project folder, without your asking,
   when it records which project a run belongs to. In a folder whose config names an fsmonitor program, a filter
   and a diff converter, and whose `.git/hooks` holds a `post-checkout` hook, it started none of them.

@@ -17,9 +17,9 @@ code, together with what other parts of the limits page and the records of earli
 check of that list found eight more), and the 53 alerts that GitHub's code scanning listed were read in the code: six
 were read as real, 23 as false alarms, 18 are in test code and six are how the thing is meant to work. The code at the
 six real places is changed, and what is closed is in the lines below (Fixed), each fix made with a test written before
-it, but for two kinds: the new Windows install line, typed by hand against a stand-in (a test holds the line's form on
-the two pages), and the fixes made after the reading of this version's notes and pages before its tag, whose tests
-were written with them (each fails on the code before its fix).
+it, but for two kinds: the new Windows install line, tried by a script against a stand-in installer (a test holds the
+line's form on the two pages), and the fixes made after the reading of this version's notes and pages before its tag,
+whose tests were written with them (each fails on the code before its fix).
 
 A second pass then tried to get past the fixes by attempts against the code, most of them run: 874 attempts, 64
 findings, 51 of them material. All 51 are fixed, each after a failing test for it was written. Of the other 13, three
@@ -45,14 +45,14 @@ settings names a file in the folder Halo runs in; and a program other than Halo 
 or FreeToken that Halo started on this machine.
 
 The fixes are shown with tests (stand-ins). Nothing here is yet run on this release's tag, and some of it was not run
-for real at all: no llama-server or FreeToken binary was started with its key, gh was not run, no browser was started
-on Windows, PowerShell 7 was not run, and git-lfs itself ran only in tests, on one Windows PC before the tag (those
-tests skip where git-lfs is not installed; Known limits). The decisions for 2,388 Bash command texts kept from real
-workflow runs on record for 3.6.0.43 to 3.6.0.46 were replayed through this version's code, in `acceptEdits` with a
-run's consent, nothing run: 2,344 are decided as in 3.6.0.47, and the 44 others are lines that only read and name a
-path outside the working folders, allowed without a question before and now asked about and lifted by the consent. The
-pages are corrected or added to in 147 places, and twenty-eight places of released notes have a dated correction line
-under them; each has an entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
+for real at all: no llama-server or FreeToken binary was started with its key, gh was not run and PowerShell 7 was not
+run; git-lfs itself ran only in tests (they skip where git-lfs is not installed; Known limits). The decisions for
+2,388 Bash command texts kept from real workflow runs on record for 3.6.0.43 to 3.6.0.46 were replayed through this
+version's code, in `acceptEdits` with a run's consent, nothing run: 2,344 are decided as in 3.6.0.47, and the 44
+others are lines that only read and name a path outside the working folders, allowed without a question before and now
+asked about and lifted by the consent. The pages are corrected or added to in 147 places, and twenty-eight places of
+released notes have a dated correction line under them; each has an entry in
+[docs/CORRECTIONS.md](docs/CORRECTIONS.md) (Docs, below).
 
 Going back: `halo update --to v3.6.0.47` goes back from this version. It brings the faults above back. This version
 writes one new kind of file and one new field in a record: a llama-server that Halo starts on this machine gets a key
@@ -143,8 +143,8 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   '...'`, `bash --rcfile FILE -c '...'` or `bash --init-file FILE -c '...'`, so under a deny rule `Bash(python:*)`,
   `bash -eo pipefail -c 'python x.py'` ran in `auto` and `bypassPermissions`, and under a Read rule a `cat` inside
   such a text was not refused. Now Halo reads those forms, and zsh's `-oNAME` and `--emulate MODE`, and holds the text
-  against your rules as it does for `bash -c '...'` (tested on stand-ins; the 3.6.0.47 side tried by hand on that
-  version's code, decisions only).
+  against your rules as it does for `bash -c '...'` (tested on stand-ins; the 3.6.0.47 side tried on 2026-12-31 on
+  that version's code, in an engine made for the try, decisions only).
 
 #### Rules, and how Halo reads a PowerShell line
 
@@ -239,9 +239,10 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
 - On Linux and macOS the per-server MCP log `~/.halo/mcp/<server>.log` is created readable by you only, and an older
   one is brought to that mode when Halo opens it.
 - `halo mcp login`: when OAuth discovery fails it names the address it asked without the url's userinfo, in one line;
-  for a url Halo cannot read it says so in one line, with the url shown as `?`. A token answer without an access_token
-  now names only the key names on a list Halo keeps (those OAuth and OpenID Connect answers use, and a few more) and
-  counts the others.
+  for a url it cannot use it says so in one line: `could not read the server URL ? to discover OAuth endpoints from`
+  when the url cannot be parsed or names no host, and `no server URL to discover OAuth endpoints from` when it has no
+  scheme or nothing between `//` and its path. A token answer without an access_token now names only the key names on
+  a list Halo keeps (those OAuth and OpenID Connect answers use, and a few more) and counts the others.
 - `halo mcp list`, `get` and `/mcp` used to show a stdio server's command and args after `${VAR}` was filled in, and
   `halo mcp fix` its command, so a token from your shell or a settings file's env block could appear. Since 3.6.0.48
   they show the entry as written: `${GITHUB_TOKEN}` stays `${GITHUB_TOKEN}`.
@@ -394,10 +395,10 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   Bash's own folders such as `cat /etc/os-release` or `find / -name x`, a `Bash(<command>:*)` rule such as
   `Bash(cat:*)`), or add such a Read allow rule yourself, or use auto.
 - A read-only command wrapped or mixed with a command an allow rule covers (`timeout 5 cat /etc/x`, `echo $(cat
-  /etc/x)`, `npm test && cat /etc/x` under `Bash(npm:*)`): was allowed in default, acceptEdits and dontAsk (plan
-  refused it, as it still does, and consent does not lift that refusal); now asked in default and acceptEdits and
-  refused in dontAsk. What to do: a Read allow rule for the folder; the card's "Yes, always" proposes a Bash rule for
-  the other command, which does not allow the read outside.
+  /etc/x)` under `Bash(echo:*)`, `npm test && cat /etc/x` under `Bash(npm:*)`): was allowed in default, acceptEdits
+  and dontAsk (plan refused it, as it still does, and consent does not lift that refusal); now asked in default and
+  acceptEdits and refused in dontAsk. What to do: a Read allow rule for the folder; the card's "Yes, always" proposes
+  a Bash rule for the other command, which does not allow the read outside.
 - An `xargs` fed by something other than a listing of the working folders (`cat list.txt | xargs cat`, `git diff
   --name-only | xargs cat`, `find -L . | xargs cat`, `grep -Rl x . | xargs cat`): was allowed in default, acceptEdits
   and dontAsk; now asked in default and acceptEdits, refused in dontAsk (plan refused it before). `find . | xargs grep
@@ -482,9 +483,10 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   new rule.
 - Under a deny `Bash(python:*)`: `bash -eo pipefail -c 'python x.py'`, and the same with `-euo pipefail`, `-eO
   extglob`, `--rcfile FILE` or `--init-file FILE` before the `-c`. Old: asked in default, allowed in auto and
-  bypassPermissions. New: refused in every mode, as `bash -c 'python x.py'` is. With any Bash deny rule, such a line
-  whose text names nothing the rule names is now asked about in auto, as `bash -c '...'` is; with no Bash rule it is
-  allowed in auto as before.
+  bypassPermissions. New: refused in every mode, as `bash -c 'python x.py'` is. With that deny rule, such a line whose
+  text names nothing the rule names (`bash -eo pipefail -c 'ls'`) is now asked about in auto and in plan, as `bash -c
+  'ls'` is (3.6.0.47 allowed it in auto and refused it in plan); with no Bash rule it is decided as before in every
+  mode.
 
 #### Rules, and how Halo reads a PowerShell line
 
@@ -500,7 +502,7 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   because the `$` word is read as a target Halo cannot place. What to do: give a switch its value after a colon
   (`-Confirm:$false`) and write another value out (`-ErrorAction SilentlyContinue`).
 - Under an Edit ask rule, a PowerShell write to its path (`Set-Content .env x`). Old: allowed in `auto`, and allowed
-  in `default` by an allow rule `PowerShell(Set-Content:*)`. New: asked (refused in `dontAsk`, allowed in
+  in `default` by an allow rule `PowerShell(Set-Content:*)`. New: asked (refused in `dontAsk` and `plan`, allowed in
   `bypassPermissions`). What to do: answer the card, or remove the ask rule if you do not want to be asked.
 - Under any Read or Edit path rule, a relative PowerShell path after a folder change Halo cannot follow, including a
   bare `Push-Location` or `Set-Location` with no path (`Push-Location; Get-Content a.txt`). Old: checked in the old
@@ -638,7 +640,7 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
 - Browser on Windows, an approved open that the browser shows in another spelling (a bare path `C:\x` shown as
   `file:///C:/x` outside the working folders, or `file://localhost/c$/x` shown as `file:///c$/x`): old: answered after
   the approval. New: refused with `open that address to be asked` when that spelling's Read would ask. Open the
-  `file:` address the refusal names. Worked out from the code only: no browser was started on Windows.
+  `file:` address the refusal names. Worked out from the code only.
 - Browser on Windows, `file://localhost/c$/x` and `file:///c$/x`: old: a Read of `\c$\x` on the current drive. New: a
   read Halo cannot place. Any Read deny rule refuses it, a Read ask rule asks about it, and with neither it is decided
   as a Read outside the working folders.
@@ -708,9 +710,11 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   entries for the Windows install line, the installer's runs, the plan-session limit and the sentences that said more
   or less than the code or the record had one writer and no second reader then. Before the tag, 35 readers read these
   notes and every entry once more against the code and the records: that changed 68 of the entries and added eight,
-  changed or added 68 lines of these notes and put 23 more dated lines under released notes. It also found nine faults
-  in the code or its own texts, fixed before the tag (the largest: no rule was held against the text of a shell
-  started with its options written together).
+  changed or added 52 lines of these notes and 16 lines of SECURITY.md's new section, and put 23 more dated lines
+  under released notes. It also found nine faults in the code or its own texts, fixed before the tag (the largest: no
+  rule was held against the text of a shell started with its options written together). Eight more readers then read
+  every correction of that reading once more: 16 of their 17 findings led to a change of the texts, and what was
+  changed then was not read again before the tag.
 - Some entries correct a sentence that said more, or less, than the code or the record. The limits page said of one
   real run what the records of three hold: in each, two values of the Studio info file came back hidden. It said that
   where the cut of an MCP error text stops is tested on stand-ins, where a part of that had been tried by hand only.
@@ -845,10 +849,10 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   global config names still runs.
 - `gh ... --web=false` is read as `--web` (asked in default). The gh short flags that take a value come from gh's
   documented flags; gh was not run.
-- A transport a config allows by name is denied by that name only in a folder you have not trusted, and only for
-  Halo's git that handles the folder's filters. Before git 2.44, which reads no `GIT_NO_LAZY_FETCH`, for `halo audit`
-  and for every call in a trusted folder a partial clone's missing file can still be fetched when a
-  `git-remote-<name>` program is installed.
+- A transport a config allows by a name other than the seven git itself names (`file`, `git`, `ssh`, `http`, `https`,
+  `ext`, `fd`) is denied by that name only in a folder you have not trusted, and only for Halo's git that handles the
+  folder's filters. Before git 2.44, which reads no `GIT_NO_LAZY_FETCH`, for `halo audit` and for every call in a
+  trusted folder a partial clone's missing file can still be fetched when a `git-remote-<name>` program is installed.
 - Before git 2.31, in a folder you have not trusted, a filter, merge driver or allowed-transport name holding `=` or a
   line break makes Halo's own git there report a failure. No git older than 2.43 was run.
 - Orchestra in a trusted folder keeps the folder's filters, hooks, signing and merge drivers. Programs an agent starts

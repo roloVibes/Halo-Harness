@@ -17,8 +17,10 @@ quoted under an entry stands within those lines; where the change replaces more 
 than it. The section has 147 entries for the pages and twenty-eight for released notes. A link inside a quoted
 sentence is written as it resolves from this page, where the page's own would not: a link to a heading of the quoted
 page itself, and a link of a page outside `docs/`. The words are the page's. Where an entry quotes a long passage in
-part, `...` stands for words of the page that are left out, and the words between are the page's own. The place of an
-added limit is the line of the limits page's heading `## Security`: the limit stands at the end of that section.
+part, `...` stands for words of the page that are left out, and the words between are the page's own. Where an entry
+quotes the whole lines of its place, the first line may begin, and the last may end, inside a sentence of the page.
+The place of an added limit is the line of the limits page's heading `## Security`: the limit stands at the end of
+that section.
 
 Most entries say what 3.6.0.48 changes, or add or reword a limit. The changes are in eight areas: reads outside the
 working folders, how Halo reads a Bash line for your rules, how it reads a PowerShell line, git and gh with the git
@@ -41,8 +43,10 @@ what the first got wrong; after the fixes that followed the review of this versi
 eight areas again (33 entries changed, one taken out, 22 added). The 17 entries for the Windows install line, the
 installer's runs, the plan-session limit and the sentences that said more or less than the code or the record had one
 writer and no second reader then. Before the tag every entry was read once more against the code and the records (35
-readers): 68 entries were changed and eight added, and 23 dated lines were added under released notes. Where an
-entry's first draft gave a sentence in other words than the page's, the page's own words stand here.
+readers): 68 entries were changed and eight added, and 23 dated lines were added under released notes. Eight more
+readers then read every correction of that reading once more: 16 of their 17 findings led to a change of the texts,
+and what was changed then was not read again before the tag. Where an entry's first draft gave a sentence in other
+words than the page's, the page's own words stand here.
 
 ### The pages
 
@@ -53,17 +57,17 @@ entry's first draft gave a sentence in other words than the page's, the page's o
   - The evidence: The words before these on the line (`irm` and the installer's address at the release's own tag) are
     unchanged; a release writes its own tag into the address. Up to 3.6.0.47 the part after `;` ran whatever
     `install-halo.ps1` stood in the temp folder, also when the download had failed (the limits page says so under
-    Security since 3.6.0.46). Typed on 2026-12-30 in Windows PowerShell 5.1 against an address where nothing answers,
-    with a stand-in file already in a scratch temp folder: with the line of 3.6.0.45 to 3.6.0.47 the stand-in ran;
-    with the new line `irm` printed its error and the stand-in did not run. The new line was typed once with the real
-    installer before this release's tag, in a rehearsal of the release's checks (2026-12-30, by a script, in Windows
-    PowerShell 5.1, in a scratch home on an existing account on the PC the releases are checked on, with Python and
-    Git already on its PATH, against the released 3.6.0.47): the installer ended with exit code 0; a new PowerShell
-    found `halo` after the PATH line of the install page and it printed 3.6.0.47's version; Windows' own antivirus log
-    holds no detection for that run's span. That run's script was ended from outside before it judged what the install
-    left behind, so its record says nothing of that, and the pages do not count it as a run of the installer.
-    `tests/test_quickstart_docs.py` holds the line's shape on both pages. Not typed in PowerShell 7, on another PC or
-    with another antivirus. Not run on macOS (the line is Windows').
+    Security since 3.6.0.46). Tried by a script on 2026-12-30 in Windows PowerShell 5.1 against an address where
+    nothing answers, with a stand-in file already in a scratch temp folder: with the line of 3.6.0.45 to 3.6.0.47 the
+    stand-in ran; with the new line `irm` printed its error and the stand-in did not run. The new line was typed once
+    with the real installer before this release's tag, in a rehearsal of the release's checks (2026-12-30, by a
+    script, in Windows PowerShell 5.1, in a scratch home on an existing account on the PC the releases are checked on,
+    with Python and Git already on its PATH, against the released 3.6.0.47): the installer ended with exit code 0; a
+    new PowerShell found `halo` after the PATH line of the install page and it printed 3.6.0.47's version; Windows'
+    own antivirus log holds no detection for that run's span. That run's script was ended from outside before it
+    judged what the install left behind, so its record says nothing of that, and the pages do not count it as a run of
+    the installer. `tests/test_quickstart_docs.py` holds the line's shape on both pages. Not typed in PowerShell 7, on
+    another PC or with another antivirus. Not run on macOS (the line is Windows').
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`SECURITY.md:15-17`**
   - Was: "lines. Versions before 3.6.0.46 have known security problems that are fixed in 3.6.0.46 ("3.6.0.46: the
@@ -111,13 +115,13 @@ entry's first draft gave a sentence in other words than the page's, the page's o
   - Now: "hooks folder its config chose. Since 3.6.0.48 it there also gives every `git diff` `--no-ext-diff` (no
     `diff.external`, no `diff.<name>.command`), signs no commit or merge when the folder's own config names a signing
     program (`gpg.program` and the like), replaces a merge driver that config names with git's own text merge, and
-    denies by name a transport that a config allows by name (`protocol.<name>.allow`). A trusted folder keeps them,
-    and so does a worktree that `git worktree add` made of a trusted repository. Try it's throwaway copy (an agent's
-    or a workflow's) is made the same way in a folder you have not trusted, and with plain git in one you trusted;
-    since 3.6.0.48 so is Orchestra's git (its worktrees, merges and commits). `halo audit`'s git (3.6.0.48) runs with
-    `core.fsmonitor`, `log.showSignature` and the transports git names (`file`, `git`, `ssh`, `http`, `https`, `ext`,
-    `fd`) off in every folder (a transport a config allows by another name is not denied for it): in a partial clone
-    it scans only the files already on this computer. The"
+    denies by name a transport that a config allows by a name other than git's own seven (`protocol.<name>.allow`). A
+    trusted folder keeps them, and so does a worktree that `git worktree add` made of a trusted repository. Try it's
+    throwaway copy (an agent's or a workflow's) is made the same way in a folder you have not trusted, and with plain
+    git in one you trusted; since 3.6.0.48 so is Orchestra's git (its worktrees, merges and commits). `halo audit`'s
+    git (3.6.0.48) runs with `core.fsmonitor`, `log.showSignature` and the transports git names (`file`, `git`, `ssh`,
+    `http`, `https`, `ext`, `fd`) off in every folder (a transport a config allows by another name is not denied for
+    it): in a partial clone it scans only the files already on this computer. The"
   - The evidence: `halo_harness/git_own.py` `command` and `folder`, `halo_harness/orchestra/gitops.py` `git`,
     `halo_harness/privacy_scan.py`, `halo_harness/privacy_commits.py` (`tests/test_security_round8b1.py`,
     `tests/test_security_round8b4.py`, `tests/test_security_round8b_break.py`
@@ -584,8 +588,9 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     `tests/test_security_round8e1.py`, `tests/test_security_round8e2.py`, `tests/test_security_round8e_break.py` and
     `tests/test_security_round8r_ps2.py` (the built name with a group, a variable, a line break or an assignment; the
     `#` after a value; `Write-Output a#b`). How PowerShell reads the lines was asked of Windows PowerShell 5.1's
-    parser (`tests/test_security_round8e2.py` `test_powershell_runs_these_commands`, skipped where `powershell.exe` is
-    not found); PowerShell 7 and Linux pwsh were not run. Not run on macOS.
+    parser: a test puts nine lines to it (`tests/test_security_round8e2.py` `test_powershell_runs_these_commands`, on
+    Windows, skipped where `powershell.exe` is not found), and 30 lines of the kinds this paragraph names were put to
+    it on 2026-12-31 (parsed only, none was run); PowerShell 7 and Linux pwsh were not run. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`docs/ARCHITECTURE-shell.md:161-167`**
   - Was: "(`if ($ok) { 'a' } Add-Content protected/ledger.txt checked`), which 3.6.0.45 let run too. A write to
@@ -716,9 +721,8 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     `halo_harness/browser_cdp.py` (`frame_urls`) and `halo_harness/permissions.py` (`browser_address_kind`,
     `browser_file_read`); pinned by `tests/test_browser_tool.py`
     `test_a_read_or_screenshot_is_held_to_the_live_page_and_its_frames`, `tests/test_browser_tool_real.py` (a real
-    Chrome, Linux box only) and `tests/test_security_round7_paths.py`
-    `test_a_file_address_through_a_drive_share_name_is_a_read_halo_cannot_place`. No browser was started on Windows;
-    not run on macOS.
+    Chrome) and `tests/test_security_round7_paths.py`
+    `test_a_file_address_through_a_drive_share_name_is_a_read_halo_cannot_place`. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`docs/COMMANDS-mcp.md:70-81`**
   - Was: "Since 3.6.0.46 `mcp list` and `mcp get` show these parts of a stdio server's args as `<redacted>`: the value
@@ -875,9 +879,9 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     `resolve_server_configs` (`_names`, `is True`); pinned by `tests/test_security_round8r_mcp.py`
     (`test_repo_settings_do_not_approve_their_own_servers`, `test_the_named_layers_still_approve`,
     `test_only_true_enables_all`, `test_bad_shaped_name_lists_never_stop_the_build`). What 3.6.0.47 did (the
-    repository's own settings approved its servers, the string `"false"` approved them all, and a number in a name
-    list raised a TypeError) is what those tests show when they are run on that version's code (2026-12-31). Not run
-    on macOS.
+    repository's own settings approved its servers in a trusted folder, the string `"false"` approved them all, and a
+    number given in place of a name list raised a TypeError) is what those tests show when they are run on that
+    version's code (2026-12-31). Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`docs/CONFIG.md:235-237`**
   - Was: "A plugin's or a pack's server that Halo starts as a program (stdio) expands `${VAR}` from the whole
@@ -1082,14 +1086,14 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     this page gave from 3.6.0.45 to 3.6.0.47 had no such check: its part after `;` ran an `install-halo.ps1` that was
     already in your temp folder, such as the one an earlier run saved. The line does not look at what was downloaded:
     a file the address answered with is run as it is."
-  - The evidence: As for README.md:142: typed in Windows PowerShell 5.1 against an address where nothing answers, with
-    a stand-in file already in a scratch temp folder, the new line printed the error of `irm` and did not run the
-    stand-in, and the line of 3.6.0.45 to 3.6.0.47 ran it. Where an option goes is read from the line's own form
-    (PowerShell runs the words inside the braces as the command, so an option of the installer stands before the
-    closing brace); with a stand-in installer in a scratch temp folder, the line with `-Yes` before the closing brace
-    handed `-Yes` to the stand-in (typed by hand, 2026-12-30); the real installer was not run with an option. That the
-    line does not look at what was downloaded is read from the line: `$?` says only whether `irm` succeeded.
-    `tests/test_quickstart_docs.py` holds the words on where the line is typed and where an option goes.
+  - The evidence: As for README.md:142: tried by a script in Windows PowerShell 5.1 against an address where nothing
+    answers, with a stand-in file already in a scratch temp folder, the new line printed the error of `irm` and did
+    not run the stand-in, and the line of 3.6.0.45 to 3.6.0.47 ran it. Where an option goes is read from the line's
+    own form (PowerShell runs the words inside the braces as the command, so an option of the installer stands before
+    the closing brace); with a stand-in installer in a scratch temp folder, the line with `-Yes` before the closing
+    brace handed `-Yes` to the stand-in (tried by a script, 2026-12-30); the real installer was not run with an
+    option. That the line does not look at what was downloaded is read from the line: `$?` says only whether `irm`
+    succeeded. `tests/test_quickstart_docs.py` holds the words on where the line is typed and where an option goes.
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`docs/KNOWN-LIMITS.md:8-11`**
   - Was: "A sentence of this page that names or counts real runs counts up to the release it names, and no further.
@@ -1154,10 +1158,10 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     `rc3646/SD`; under Security, below);"
   - Now: Added after it, nothing removed: "- of 3.6.0.48's changes: each of them. What this version closes or changes
     ([SECURITY.md](../SECURITY.md), "3.6.0.48: the open security items") is shown with tests on stand-ins, and some of
-    it was not run for real at all: no llama-server or FreeToken binary was started with its key, gh was not run, no
-    browser was started on Windows and PowerShell 7 was not run (under Security, below). The Windows install line the
-    pages give since 3.6.0.48 was typed once before 3.6.0.48's tag, in a rehearsal of that release's checks, and is
-    not counted as a run here ("Installing and systems", below);"
+    it was not run for real at all: no llama-server or FreeToken binary was started with its key, gh was not run and
+    PowerShell 7 was not run (under Security, below). The Windows install line the pages give since 3.6.0.48 was typed
+    once before 3.6.0.48's tag, in a rehearsal of that release's checks, and is not counted as a run here ("Installing
+    and systems", below);"
   - The evidence: The list had an item for the changes of each version up to 3.6.0.47 and none for this version's.
     What was not run is what the notes of 3.6.0.48 say in CHANGELOG.md (the paragraph that begins "The fixes are shown
     with tests"); the install line: as for README.md:142. Not run on macOS.
@@ -1766,7 +1770,7 @@ entry's first draft gave a sentence in other words than the page's, the page's o
   - Now: "- **On Windows the install line of 3.6.0.45 to 3.6.0.47 ran the saved file even when its download failed.**
     When `irm` could not fetch the installer (no network, a proxy), that line's part after `;` still ran an
     `install-halo.ps1` that was already in your temp folder, such as the one an earlier run saved. Since 3.6.0.48 the
-    pages give a line that runs the file only when the download succeeded ([INSTALL.md](INSTALL.md#windows)): typed in
+    pages give a line that runs the file only when the download succeeded ([INSTALL.md](INSTALL.md#windows)): tried in
     Windows PowerShell 5.1 against an address where nothing answers, with a file already there, the earlier line ran
     that file and the new one did not. A line you kept from an earlier page still does as before: delete
     `%TEMP%\install-halo.ps1` before you type it again after a failure. The new line does not look at what was
@@ -1944,7 +1948,7 @@ entry's first draft gave a sentence in other words than the page's, the page's o
   - The evidence: Read in `halo_harness/permissions.py` `browser_address_kind` (the Windows branch); pinned by
     `tests/test_security_round7_paths.py`
     `test_a_file_address_through_a_drive_share_name_is_a_read_halo_cannot_place`. Which of the two readings a browser
-    opens was not checked; no browser was started on Windows. Not run on macOS (the branch is Windows only).
+    opens was not checked. Not run on macOS (the branch is Windows only).
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`docs/KNOWN-LIMITS.md:966-968`**
   - Was: "- **A Browser read or screenshot is decided on the address Halo noted at the end of an earlier Browser
@@ -1963,14 +1967,13 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     another spelling (`file://localhost/c$/x` as `file:///c$/x`, or a bare Windows path such as `C:\x` as
     `file:///C:/x`) is decided again by that spelling, so an approved open can end with the refusal that says `open
     that address to be asked`; an open of the address the refusal names is decided on it. A page that frames a
-    Read-denied file and a page that went to one were run with a real Chrome on Linux only; the rest was read in the
-    code or tried with a stand-in browser. No browser was started for it on Windows. Not run on macOS."
+    Read-denied file and a page that went to one are run with a real Chrome by one test; the rest was read in the code
+    or tried with a stand-in browser. Not run on macOS."
   - The evidence: Read in `halo_harness/tools/browser.py` (`live_refusal`, `page_answer`, `BrowserTool.run`),
     `halo_harness/browser_cdp.py` (`frame_urls`) and `halo_harness/permissions.py` (`browser_file_read`); pinned by
     `tests/test_browser_tool.py` `test_a_read_or_screenshot_is_held_to_the_live_page_and_its_frames` (a stand-in
     browser) and `tests/test_browser_tool_real.py`
-    `test_through_the_tool_a_file_frame_or_a_page_gone_to_a_denied_file_is_refused` (a real Chrome; that module runs
-    on Linux only). No browser was started on Windows; not run on macOS.
+    `test_through_the_tool_a_file_frame_or_a_page_gone_to_a_denied_file_is_refused` (a real Chrome). Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`docs/KNOWN-LIMITS.md:976-977`**
   - Was: "- **In a folder you have not trusted, Halo's own git skips the folder's filters** (3.6.0.46: the ones its
@@ -2006,11 +2009,12 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     allows by name, holds `=` or a line break in its name, Halo's own git there that handles the folder's filters is
     not run: it reports a failed git. Before git 2.26, Halo cannot tell a hooks folder your global config chose from
     the folder's, so in a folder you have not trusted Halo's own worktree calls run no hooks at all. Since 3.6.0.48
-    Halo denies by name a transport that a config allows by name (`protocol.<name>.allow`), but only in a folder you
-    have not trusted and only for its git that handles the folder's filters: before git 2.44, for its other git (`halo
-    audit`'s, and every call in a folder you trust) a partial clone's missing file can still be fetched when a
-    `git-remote-<name>` program is installed. What Halo does before git 2.31 was tested with versions fed to the code,
-    not with an older git. `git --version` says which git you have."
+    Halo denies by name a transport that a config allows by a name other than the seven git itself names
+    (`protocol.<name>.allow`; the seven are `file`, `git`, `ssh`, `http`, `https`, `ext` and `fd`), but only in a
+    folder you have not trusted and only for its git that handles the folder's filters: before git 2.44, for its other
+    git (`halo audit`'s, and every call in a folder you trust) a partial clone's missing file can still be fetched
+    when a `git-remote-<name>` program is installed. What Halo does before git 2.31 was tested with versions fed to
+    the code, not with an older git. `git --version` says which git you have."
   - The evidence: `halo_harness/git_own.py` `_git_version`, `folder` (`Folder.protocols`) and `command`
     (`tests/test_security_round8b1.py`: `test_old_git_gets_the_emptied_filters_on_the_command_line`,
     `test_old_git_and_a_name_minus_c_cannot_carry_starts_no_call`,
@@ -2426,8 +2430,8 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     `tests/test_security_round8r_mcp.py` `test_address_cut_is_linear_on_a_long_run`; the error texts of an MCP tool, a
     resource and a prompt by `tests/test_security_round8c1.py` `test_other_mcp_error_texts_are_scrubbed`; those of an
     `@`-mention and of `halo mcp login`'s authorization, token exchange and refresh are read in the code
-    (`halo_harness/mcp/mentions.py`, `halo_harness/mcp/oauth.py` `run_login`, `refresh`) and at tag `v3.6.0.47`, where
-    each held the error raw. The log's 0600 check (`tests/test_security_round8c1.py`
+    (`halo_harness/mcp/mentions.py`, `halo_harness/mcp/oauth.py` `run_authorization_flow`, `refresh_tokens`) and at
+    tag `v3.6.0.47`, where each held the error raw. The log's 0600 check (`tests/test_security_round8c1.py`
     `test_server_log_tail_scrubbed_and_file_private`) is skipped on Windows and was run on Linux; not run on macOS. No
     real SDK or httpx error text, no live server, and the TUI's `L` view itself were not run.
   - Corrected 2026-12-31, in 3.6.0.48.
@@ -2687,9 +2691,9 @@ entry's first draft gave a sentence in other words than the page's, the page's o
     the program's name is not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and
     in one on 3.6.0.44's tag (`rc3644/SD`, its first run), such reads of an agent without consent were refused. Since
     3.6.0.46 some `git`, `gh` and `find` commands are not read as ones that only read either, and since 3.6.0.48 more
-    `gh` commands ([the list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules still hold
-    for a command that only reads (a deny or ask rule for the command, a Read rule for a path Halo can read in it).
-    Nor is a TaskStop that names"
+    `git` and `gh` commands ([the list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules
+    still hold for a command that only reads (a deny or ask rule for the command, a Read rule for a path Halo can read
+    in it). Nor is a TaskStop that names"
   - The evidence: Read in `halo_harness/permissions.py` (`_decide_bash`, `read_outside` row) and
     `halo_harness/crew/run_consent.py` (`lift` allows a mode's ask for a command tool, `read_outside` included);
     pinned by `tests/test_security_round8r_consent.py` and `tests/test_security_round8a1.py`

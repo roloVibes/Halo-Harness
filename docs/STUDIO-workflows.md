@@ -266,7 +266,7 @@ outside them (`ls ..`) is asked in `default`, `acceptEdits` and `plan`: refused 
 ran it). A command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is
 not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag
 (`rc3644/SD`, its first run), such reads of an agent without consent were refused. Since 3.6.0.46 some `git`, `gh` and
-`find` commands are not read as ones that only read either, and since 3.6.0.48 more `gh` commands ([the
+`find` commands are not read as ones that only read either, and since 3.6.0.48 more `git` and `gh` commands ([the
 list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules still hold for a command that only
 reads (a deny or ask rule for the command, a Read rule for a path Halo can read in it). Nor is a TaskStop that names
 nothing running (3.6.0.43) or a background shell of the session (3.6.0.44) asked about in `halo workflows run`, or in a

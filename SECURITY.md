@@ -73,16 +73,17 @@ in 3.6.0.46, 3.6.0.47 and 3.6.0.48 ("3.6.0.46: the security pass" and
   signs no commit or merge when the folder's own config names a signing
   program (`gpg.program` and the like), replaces a merge driver that config
   names with git's own text merge, and denies by name a transport that a
-  config allows by name (`protocol.<name>.allow`). A trusted folder keeps
-  them, and so does a worktree that `git worktree add` made of a trusted
-  repository. Try it's throwaway copy (an agent's or a workflow's) is made
-  the same way in a folder you have not trusted, and with plain git in one
-  you trusted; since 3.6.0.48 so is Orchestra's git (its worktrees, merges
-  and commits). `halo audit`'s git (3.6.0.48) runs with `core.fsmonitor`,
-  `log.showSignature` and the transports git names (`file`, `git`, `ssh`,
-  `http`, `https`, `ext`, `fd`) off in every folder (a transport a config
-  allows by another name is not denied for it): in a partial clone it scans
-  only the files already on this computer. The
+  config allows by a name other than git's own seven
+  (`protocol.<name>.allow`). A trusted folder keeps them, and so does a
+  worktree that `git worktree add` made of a trusted repository. Try it's
+  throwaway copy (an agent's or a workflow's) is made the same way in a
+  folder you have not trusted, and with plain git in one you trusted; since
+  3.6.0.48 so is Orchestra's git (its worktrees, merges and commits). `halo
+  audit`'s git (3.6.0.48) runs with `core.fsmonitor`, `log.showSignature`
+  and the transports git names (`file`, `git`, `ssh`, `http`, `https`,
+  `ext`, `fd`) off in every folder (a transport a config allows by another
+  name is not denied for it): in a partial clone it scans only the files
+  already on this computer. The
   update check runs `git ls-remote` in an empty folder of Halo's own
   (`~/.halo/run/git-empty`), outside any repository. Less of this applies
   with an older git ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security)).
@@ -413,14 +414,14 @@ security review of 3.6.0.45 and of the reviews of 3.6.0.46's fixes were read aga
 what other parts of that page and the records of earlier fixes had left open (266 items; a check of that list found
 eight more), and the 53 alerts GitHub's code scanning listed were read in the code (six read as real, 23 as false
 alarms, 18 in test code, six as how the thing is meant to work). 3.6.0.48 closes what a bounded change closes, each
-fix after a failing test for it was written, but for the Windows install line (typed by hand against a stand-in) and
-the fixes made after the reading of this version's notes and pages before its tag (their tests were written with
-them). A second pass then tried to get past the fixes by attempts against the code, most of them run (874 attempts, 64
-findings, 51 of them material: all 51 are fixed, three of the other 13, and two more in part), and one review of the
-joined fixes (nine reviewers that had not written the fixes, each told to show a finding by running it) listed 19
-findings to fix before a release, 12 lesser ones and 14 notes. The 19 are fixed, and ten of the 12 lesser ones; the
-fixes made after that review were not reviewed again. What is left open, and what the fixes cost in ordinary use, is
-on the limits page.
+fix after a failing test for it was written, but for the Windows install line (tried by a script against a stand-in
+installer) and the fixes made after the reading of this version's notes and pages before its tag (their tests were
+written with them). A second pass then tried to get past the fixes by attempts against the code, most of them run (874
+attempts, 64 findings, 51 of them material: all 51 are fixed, three of the other 13, and two more in part), and one
+review of the joined fixes (nine reviewers that had not written the fixes, each told to show a finding by running it)
+listed 19 findings to fix before a release, 12 lesser ones and 14 notes. The 19 are fixed, and ten of the 12 lesser
+ones; the fixes made after that review were not reviewed again. What is left open, and what the fixes cost in ordinary
+use, is on the limits page.
 
 Each line is what 3.6.0.48 does; what 3.6.0.47 did is in [CHANGELOG.md](CHANGELOG.md). A line ends with the test
 modules that hold it, where it names any. The tests work on stand-ins; what was not run for real is on the limits
@@ -599,7 +600,7 @@ page.
 - Before a Browser call's answer gives a page's text or picture, the page's live address and each frame's `file:`
   address, other than the one the call was decided on, are decided as a Read of that file. A Read that is denied, or
   would ask, turns the answer into a refusal after the action has run (`tests/test_browser_tool.py`, and
-  `tests/test_browser_tool_real.py` with a real Chrome on Linux).
+  `tests/test_browser_tool_real.py` with a real Chrome).
 - On Windows a `file:` address with no host or `localhost` whose path starts with a drive's share name
   (`file://localhost/c$/x`) is one Halo cannot place: any Read deny rule refuses it and a Read ask rule asks about it
   (`tests/test_security_round7_paths.py`).
