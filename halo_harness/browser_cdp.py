@@ -1028,6 +1028,20 @@ class Browser:
                         "text: document.body ? document.body.innerText : ''})") or {}
         return {"title": str(got.get("title") or ""), "url": str(got.get("url") or ""), "text": str(got.get("text") or "")}
 
+    def frame_urls(self) -> "list[str]":
+        """3.6.0.48 (L966): the live address of the page and of every frame in it (Page.getFrameTree), for the Browser
+        tool to hold each to the Read rules before it answers the page's text or picture."""
+        out: list = []
+
+        def walk(node: dict) -> None:
+            f = node.get("frame") or {}
+            if f.get("url"):
+                out.append(str(f["url"]) + str(f.get("urlFragment") or ""))
+            for child in node.get("childFrames") or []:
+                walk(child)
+        walk(self.call("Page.getFrameTree").get("frameTree") or {})
+        return out
+
     def controls(self) -> "tuple[list, int]":
         got = self.eval(_LIST_JS) or {}
         return list(got.get("rows") or []), int(got.get("total") or 0)

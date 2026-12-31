@@ -8,9 +8,11 @@ skimming file names)."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from halo_harness.tools.base import Tool, ToolContext, ToolResult
+from halo_harness.tools.grep_tool import _real_inside
 
 DESCRIPTION = (
     "- Fast file pattern matching tool that works with any codebase size\n"
@@ -98,9 +100,30 @@ class GlobTool(Tool):
 
         matches = []
         # finding 15: files a Read deny rule names never appear in results.
-        reader = getattr(getattr(ctx, "permission_engine", None), "read_denied", None)
+        engine = getattr(ctx, "permission_engine", None)
+        reader = getattr(engine, "read_denied", None)
+        # 3.6.0.48 (E-M1): Glob is rated by its base or its pattern's root (pattern_root), as Grep is by its folder, so
+        # a match is listed only when its real place is that root, the base, or a working folder: a name reached
+        # through a file link or a folder link (an NTFS junction) out of them is skipped, as Grep skips it.
+        dirs_of = getattr(engine, "working_dirs", None)
+        roots = list(dirs_of()) if callable(dirs_of) else [ctx.cwd] + list(getattr(ctx, "extra_dirs", None) or [])
+        real_roots = []
+        for r in [base, pattern_root(base, pattern)] + roots:
+            try:
+                real_roots.append(os.path.normcase(str(Path(r).resolve())))
+            except (OSError, RuntimeError, ValueError):
+                pass
+        folder_inside: dict = {}  # a folder's real place is looked up once, not once per file in it
         for p in candidates:
             try:
+                if p.is_symlink():
+                    inside = _real_inside(p, real_roots)
+                else:
+                    inside = folder_inside.get(p.parent)
+                    if inside is None:
+                        inside = folder_inside[p.parent] = _real_inside(p.parent, real_roots)
+                if not inside:
+                    continue
                 if reader is not None and reader(p):
                     continue
                 if not p.is_file():

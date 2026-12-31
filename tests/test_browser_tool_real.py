@@ -91,6 +91,63 @@ def test_through_the_tool_a_real_page_is_read_pressed_typed_and_pictured(ctx: Ct
 
 
 @test
+def test_through_the_tool_a_file_frame_or_a_page_gone_to_a_denied_file_is_refused(ctx: Ctx):
+    """3.6.0.48 (L966): with a real browser, Browser.frame_urls reads the live page and its frames, and a read or a
+    screenshot of a page that frames a Read-denied file, or went to one by itself, is refused; the page that frames
+    nothing denied is read as before."""
+    from halo_harness import permissions as P
+    from halo_harness.browser_find import find_browser
+    from halo_harness.tools import browser as T
+    from halo_harness.tools.base import ToolContext
+    if find_browser() is None:
+        ctx.check("a browser on this machine", False)
+        return
+    top = Path(_scratch("browser-real-frame-")).resolve()
+    proj, secret = top / "proj", top / "secret"
+    proj.mkdir()
+    secret.mkdir()
+    (secret / "k.txt").write_text("TOPSECRET-FRAME\n", encoding="utf-8")
+    k_url = (secret / "k.txt").as_uri()
+    (proj / "framed.html").write_text(f"<!doctype html><title>Framed</title><body><p>outer</p>"
+                                      f"<iframe src=\"{k_url}\"></iframe></body>", encoding="utf-8")
+    (proj / "plain.html").write_text("<!doctype html><title>Plain</title><body><p>plain page</p></body>",
+                                     encoding="utf-8")
+    deny = [P.parse_rule(f"Read(//{secret.as_posix().lstrip('/')}/**)", source="user", base_dir=proj)]
+    sess = Path(_scratch("browser-real-sess-")) / f"sess-frame-{os.getpid()}"
+    sess.mkdir(parents=True)
+    c = ToolContext(cwd=proj, session_dir=sess, model_ref="ol:tiny:3b@lan",
+                    permission_engine=P.PermissionEngine(mode="auto", cwd=proj, deny_rules=deny))
+    tool = T.BrowserTool()
+    profile = None
+    with _Locked():
+        try:
+            out = tool.run({"action": "open", "url": (proj / "plain.html").as_uri()}, c)
+            b = T.browser_for(sess.name, start=False)
+            profile = b.profile if b else None
+            ctx.check(f"a plain file page in the project is read, got {out.content[:160]!r}",
+                      not out.is_error and "plain page" in out.content)
+            b.open((proj / "framed.html").as_uri())
+            urls = b.frame_urls()
+            ctx.check(f"frame_urls names the page and its frame, got {urls}",
+                      any(u.endswith("framed.html") for u in urls) and any(u.endswith("k.txt") for u in urls))
+            for action in ("read", "screenshot"):
+                r = tool.run({"action": action}, c)
+                ctx.check(f"{action} of a page that frames a denied file is refused, got {str(r.content)[:200]!r}",
+                          r.is_error and "denied by rule" in str(r.content))
+            b.open((proj / "plain.html").as_uri())
+            tool.run({"action": "read"}, c)
+            b.eval(f"location.href = {json.dumps(k_url)}")
+            time.sleep(1.0)
+            r = tool.run({"action": "read"}, c)
+            ctx.check(f"a page that went to a denied file by itself is refused, got {str(r.content)[:200]!r}",
+                      r.is_error and "TOPSECRET" not in str(r.content))
+        finally:
+            T.close_for(sess.name)
+    left = _gone(profile) if profile else ["no profile"]
+    ctx.check(f"nothing left, got {left}", not left)
+
+
+@test
 def test_through_the_tool_real_pages_answers_begin_with_what_happened(ctx: Ctx):
     """W batch 2 entry 1 through the TOOL: a new tab, a page's box, an endless load and a download each begin the
     answer with their line; the download lands in the session's attachments folder."""

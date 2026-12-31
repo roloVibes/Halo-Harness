@@ -456,6 +456,67 @@ def test_grep_still_searches_a_link_that_stays_in_the_project(ctx: Ctx):
 
 
 @test
+def test_glob_never_lists_names_through_a_link_out_of_the_project(ctx: Ctx):
+    """3.6.0.48 (E-M1 / KNOWN-LIMITS L1042): Glob is rated by its base folder (or its pattern's root), as Grep is, but
+    it listed the names of files a folder link (an NTFS junction on Windows, a folder symlink elsewhere) or a file
+    link reached OUTSIDE the working folders. A match whose real place is outside the searched root and the working
+    folders is skipped now, as Grep has skipped it since 3.6.0.46; a link into an extra working folder, or one that
+    stays in the project, is still listed."""
+    import os
+    top = Path(tempfile.mkdtemp(prefix="glob-junction-")).resolve()
+    proj, outside, extra = top / "proj", top / "outside", top / "extra"
+    (outside / "sub").mkdir(parents=True)
+    (proj / "nested").mkdir(parents=True)
+    extra.mkdir()
+    (outside / "secret.txt").write_text("x\n", encoding="utf-8")
+    (outside / "sub" / "deep.txt").write_text("x\n", encoding="utf-8")
+    (extra / "shared.txt").write_text("x\n", encoding="utf-8")
+    (proj / "real.md").write_text("x\n", encoding="utf-8")
+    (proj / "nested" / "inner.md").write_text("x\n", encoding="utf-8")
+    try:
+        _folder_link(proj / "jdir", outside / "sub")
+        _folder_link(proj / "nested" / "j2", outside)
+        _folder_link(proj / "xdir", extra)
+        _folder_link(proj / "selfj", proj / "nested")
+    except (OSError, NotImplementedError, ImportError) as e:
+        raise SkipTest(f"folder links cannot be made here: {e}")
+    try:
+        os.symlink(outside / "secret.txt", proj / "notes.md")
+        os.symlink(extra / "shared.txt", proj / "extra_link.txt")
+        os.symlink(proj / "real.md", proj / "real_link.md")
+        file_link = True
+    except (OSError, NotImplementedError):
+        file_link = False
+    for label, tctx in (("no engine", ToolContext(cwd=proj, extra_dirs=[extra])),
+                        ("an engine", ToolContext(cwd=proj, permission_engine=_Engine([proj, extra])))):
+        for args in ({"pattern": "**/*"}, {"pattern": "**/*", "path": "nested"}, {"pattern": "*/*"},
+                     {"pattern": "*/*/*"}):
+            r = GlobTool().run(args, tctx).content
+            ctx.check(f"{label}, {args}: no name from outside the project, got {r!r}",
+                      "deep.txt" not in r and "secret.txt" not in r)
+            if file_link:
+                ctx.check(f"{label}, {args}: the file link out is not listed, got {r!r}", "notes.md" not in r)
+        r = GlobTool().run({"pattern": "**/*"}, tctx).content
+        ctx.check(f"{label}: the project's own files are listed, got {r!r}", "real.md" in r and "inner.md" in r)
+        # a wildcard segment enters a folder link on every Python (`**` does not on 3.13+ for a symlink)
+        r = GlobTool().run({"pattern": "*/*"}, tctx).content
+        ctx.check(f"{label}: a link to a project folder is listed, got {r!r}",
+                  str(Path("selfj") / "inner.md") in r)
+        ctx.check(f"{label}: a folder link into an extra working folder is listed, got {r!r}",
+                  str(Path("xdir") / "shared.txt") in r)
+        if file_link:
+            r = GlobTool().run({"pattern": "*"}, tctx).content
+            ctx.check(f"{label}: file links into the project and an extra folder are listed, got {r!r}",
+                      "real_link.md" in r and "extra_link.txt" in r)
+        # A Glob whose own path is the link out is rated read_outside by its real place (asked about, as now): once
+        # allowed, it lists that folder.
+        r = GlobTool().run({"pattern": "*", "path": "jdir"}, tctx).content
+        ctx.check(f"{label}: a Glob whose path is the link lists it, got {r!r}", "deep.txt" in r)
+        r = GlobTool().run({"pattern": "jdir/*"}, tctx).content
+        ctx.check(f"{label}: a Glob whose pattern root is the link lists it, got {r!r}", "deep.txt" in r)
+
+
+@test
 def test_a_glob_patterns_root_holds_every_match_it_can_return(ctx: Ctx):
     """3.6.0.26 H (the review's finding 3a): `pattern_root(base, pattern)` is the folder every match lies in (what the
     permission engine rates a Glob by): a pattern with `..` reaches above `base`, and every file the tool returns for

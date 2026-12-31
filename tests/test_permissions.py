@@ -1344,6 +1344,44 @@ def test_a_glob_pattern_that_climbs_out_is_rated_as_a_read_outside(ctx: Ctx):
 
 
 @test
+def test_a_read_outside_card_names_the_place_a_link_leads_to(ctx: Ctx):
+    """3.6.0.48 (E-M3): a Grep, Glob or Read whose path is a link out of the project (`jdir` -> an outside folder) is
+    asked about as a read outside, but the card named only the in-project spelling. The ask's reason now also names
+    the real place it reads; the decision is unchanged, and a path with no link keeps the reason it had."""
+    import os
+    from halo_harness.tools.glob_tool import GlobTool
+    from halo_harness.tools.grep_tool import GrepTool
+    from halo_harness.tools.read import ReadTool
+    top = Path(tempfile.mkdtemp(prefix="card-link-")).resolve()
+    proj, outside = top / "proj", top / "outside"
+    proj.mkdir()
+    (outside / "sub").mkdir(parents=True)
+    (outside / "sub" / "k.txt").write_text("x\n", encoding="utf-8")
+    try:
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(proj / "jdir"))
+        else:
+            os.symlink(outside, proj / "jdir", target_is_directory=True)
+    except (OSError, NotImplementedError, ImportError) as e:
+        from tests.helpers.runner import SkipTest
+        raise SkipTest(f"folder links cannot be made here: {e}")
+    engine = P.PermissionEngine(mode="default", cwd=proj)
+    real = str((proj / "jdir").resolve())
+    for name, tool, args in (("Grep", GrepTool(), {"pattern": "x", "path": "jdir"}),
+                             ("Glob", GlobTool(), {"pattern": "*", "path": "jdir"}),
+                             ("Glob", GlobTool(), {"pattern": "jdir/sub/*"}),
+                             ("Read", ReadTool(), {"file_path": str(proj / "jdir" / "sub" / "k.txt")})):
+        d = engine.decide(name, args, tool)
+        ctx.check(f"{name} {args}: still an ask, got {d.action}", d.action == "ask")
+        ctx.check(f"{name} {args}: the reason names the real place {real}, got {d.reason!r}",
+                  real in d.reason and "(no explicit rule matched)" in d.reason)
+    d = engine.decide("Grep", {"pattern": "x", "path": str(outside)}, GrepTool())
+    ctx.check(f"a path with no link keeps its reason, got {d.reason!r}",
+              d.action == "ask" and d.reason == "mode 'default' asks read_outside calls (no explicit rule matched)")
+
+
+@test
 def test_git_bash_drive_spelling_is_read_as_its_drive(ctx: Ctx):
     """3.6.0.46 perms:P4: on Windows the Bash tool is Git Bash, which opens `/c/x` and `/cygdrive/c/x` as `C:/x`.
     The operands of a reader or a writer are held against the Read and Edit path rules in that spelling too. The

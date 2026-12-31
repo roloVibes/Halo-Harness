@@ -342,6 +342,90 @@ def test_a_file_address_is_decided_as_a_read_of_its_path(ctx: Ctx):
         ctx.check(f"plan: open {url} is still a web read, got {got}", got == "allow")
 
 
+class FramedBrowser(FakeBrowser):
+    """A stand-in whose page can go to another address by itself, and can hold frames (Page.getFrameTree)."""
+    frames: list = []
+
+    def frame_urls(self):
+        return [self.url] + list(FramedBrowser.frames)
+
+
+@test
+def test_a_read_or_screenshot_is_held_to_the_live_page_and_its_frames(ctx: Ctx):
+    """3.6.0.48 (L966 / A-path M4): Browser read and screenshot were decided on the address Halo noted at the end of
+    the previous call; a page that went to a `file:` address by itself since, or showed one in a frame, gave that
+    file's text or picture with no Read rule asked. Before a page's text or picture is answered, the live address and
+    every frame's address that is a `file:` address other than the one decided is decided as a Read of its path:
+    denied, or one that would ask, is refused (the refusal says to open the address). Web pages, frames that are not
+    files, and the file page the call was decided on are answered as before."""
+    from halo_harness import permissions as P
+    from halo_harness.tools import browser as T
+    from halo_harness.tools.base import ToolContext
+    root = Path(tempfile.mkdtemp(prefix="browser-live-")).resolve()
+    proj, secret, outside = root / "proj", root / "secret", root / "outside"
+    for d in (proj, secret, outside):
+        d.mkdir()
+    (proj / "page.html").write_text("<p>x</p>", encoding="utf-8")
+    (secret / "k.txt").write_text("k", encoding="utf-8")
+    (outside / "o.txt").write_text("o", encoding="utf-8")
+    secret_url, inside_url, outside_url = ((secret / "k.txt").as_uri(), (proj / "page.html").as_uri(),
+                                           (outside / "o.txt").as_uri())
+    deny = [P.parse_rule(f"Read(//{secret.as_posix().lstrip('/')}/**)", source="user", base_dir=proj)]
+
+    def run(mode, url, frames, actions=("read", "screenshot"), session="live"):
+        eng = P.PermissionEngine(mode=mode, cwd=proj, deny_rules=deny)
+        d = Path(tempfile.mkdtemp(prefix="browser-live-sess-")) / f"{session}-{os.getpid()}-{next(_N)}"
+        d.mkdir(parents=True)
+        c = ToolContext(cwd=proj, session_dir=d, permission_engine=eng)
+        tool = T.BrowserTool()
+        out = {}
+        with mock.patch("halo_harness.browser_cdp.Browser", FramedBrowser):
+            FramedBrowser.frames = []
+            tool.run({"action": "open", "url": "https://example.com/a"}, c)
+            b = FakeBrowser.made[-1]
+            b.url = url  # the page went there by itself
+            FramedBrowser.frames = list(frames)
+            for action in actions:
+                before = eng.decide("Browser", {"action": action}, tool).action
+                out[action] = (before, tool.run({"action": action}, c))
+            T.close_for(d.name)
+        return out
+
+    for mode in ("default", "plan", "auto", "dontAsk"):
+        for url, frames in ((secret_url, []), ("https://example.com/a", [secret_url]),
+                            ("https://example.com/a", ["about:srcdoc", secret_url.replace("file:///", "file://localhost/", 1)])):
+            for action, (before, r) in run(mode, url, frames).items():
+                ctx.check(f"{mode}: {action} with the page at {url} and frames {frames}: decided {before} on the noted"
+                          f" address, refused now, got {_text(r)[:160]!r}",
+                          r.is_error and "Hello" not in _text(r) and "Screenshot saved" not in _text(r)
+                          and "denied by rule" in _text(r))
+    for action, (before, r) in run("plan", outside_url, []).items():
+        ctx.check(f"plan: {action} of a page that went outside the folder (a read that would ask) is refused and "
+                  f"says to open it, got {_text(r)[:200]!r}",
+                  r.is_error and "Hello" not in _text(r) and "open" in _text(r) and outside_url in _text(r))
+    for mode in ("default", "plan", "auto"):
+        for url, frames in (("https://example.com/b", []), ("https://example.com/b", ["about:blank", "https://x.example/"]),
+                            (inside_url, []), ("https://example.com/b", [inside_url])):
+            for action, (before, r) in run(mode, url, frames).items():
+                ctx.check(f"{mode}: {action} at {url} with frames {frames} is answered as before, got {_text(r)[:160]!r}",
+                          not r.is_error)
+    # the file page the call itself was decided on is not asked again (an open approved on its card is answered)
+    eng = P.PermissionEngine(mode="default", cwd=proj, deny_rules=deny)
+    d = Path(tempfile.mkdtemp(prefix="browser-live-sess-")) / f"open-{os.getpid()}-{next(_N)}"
+    d.mkdir(parents=True)
+    c = ToolContext(cwd=proj, session_dir=d, permission_engine=eng)
+    tool = T.BrowserTool()
+    with mock.patch("halo_harness.browser_cdp.Browser", FramedBrowser):
+        FramedBrowser.frames = []
+        r = tool.run({"action": "open", "url": outside_url}, c)
+        ctx.check(f"default: an open of a file outside (asked and approved on its card) is answered, got "
+                  f"{_text(r)[:120]!r}", not r.is_error and "Hello" in _text(r))
+        r = tool.run({"action": "read"}, c)
+        ctx.check(f"and a read of that same page, got {_text(r)[:120]!r}", not r.is_error and "Hello" in _text(r))
+        T.close_for(d.name)
+    FramedBrowser.frames = []
+
+
 @test
 def test_a_file_address_with_no_slash_is_rooted_as_a_browser_roots_it(ctx: Ctx):
     """3.6.0.46 listeners:LF-1 (the breaker's round): the WHATWG parser a browser uses roots a `file:` path that has

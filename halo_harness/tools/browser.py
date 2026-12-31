@@ -16,6 +16,7 @@ WebFetch for the same address, the rest as a tool that changes something; `permi
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from pathlib import Path
@@ -127,13 +128,48 @@ def _notes(b) -> "list[str]":
     return out
 
 
-def page_answer(b, ctx: ToolContext, *, loaded: bool = True, said: str = "") -> str:
-    from halo_harness.browser_cdp import STILL_LOADING
+def live_refusal(ctx: ToolContext, decided: str, urls) -> str:
+    """3.6.0.48 (L966): a call is decided on the address noted before it (`decided`); the page may have gone to a
+    `file:` address by itself since, or show one in a frame. Each live address that is a `file:` address other than
+    the decided one is decided as a Read of its path; '' when none is denied or would ask, else the refusal."""
+    engine = getattr(ctx, "permission_engine", None)
+    check = getattr(engine, "browser_file_read", None)
+    if not callable(check):
+        return ""
+    from halo_harness.permissions import browser_address_kind
+
+    def place(u):
+        kind, local = browser_address_kind(u)
+        return (kind, os.path.normcase(local) if local else str(u).strip())
+    done = {place(decided)}
+    for u in urls:
+        if not u or place(u) in done:
+            continue
+        done.add(place(u))
+        try:
+            d = check(u)
+        except (ValueError, OSError) as e:
+            return f"Permission denied: could not resolve a path for this Browser call: {e}"
+        if d is None or d.action == "allow":
+            continue
+        if d.action == "deny":
+            return f"Permission denied: {d.reason} (the page shows {u})"
+        return (f"Permission denied: the page shows {u}, which was not asked about ({d.reason}); "
+                f"open that address to be asked")
+    return ""
+
+
+def page_answer(b, ctx: ToolContext, *, loaded: bool = True, said: str = "", decided: Optional[str] = None) -> str:
+    from halo_harness.browser_cdp import STILL_LOADING, BrowserError
     from halo_harness.tools.truncate import spill_and_truncate
     lines = _notes(b)
     if not loaded:
         lines.append(STILL_LOADING)
     pg = b.page()
+    if decided is not None:  # 3.6.0.48 (L966): the address the text was taken from, too
+        why = live_refusal(ctx, decided, [pg["url"]])
+        if why:
+            raise BrowserError(why)
     b.last_url = pg["url"]
     rows, total = b.controls()
     text = spill_and_truncate(pg["text"].strip(), cap=TEXT_CAP, session_dir=ctx.session_dir,
@@ -206,6 +242,8 @@ class BrowserTool(Tool):
                 return ToolResult(NOT_OPEN, is_error=True)
             from halo_harness.tools.screenshot import images_folder
             b = browser_for(key, show=bool(inp.get("show")) and action == "open", folder=images_folder(sid))
+            from halo_harness.permissions import browser_address
+            decided = browser_address(inp, self)  # what the permission engine decided this call on
             loaded, said = True, ""
             if action == "open":
                 loaded = b.open(str(inp.get("url") or ""))
@@ -224,9 +262,13 @@ class BrowserTool(Tool):
                 said = "Result: " + spill_and_truncate(b.js(str(inp.get("text") or "")), cap=TEXT_CAP, session_dir=None,
                                                        tool_use_id=None)
                 loaded = getattr(b, "loaded", True) is not False
-            elif action == "screenshot":
+            # 3.6.0.48 (L966): the live page and its frames, before its text or picture is taken
+            why = live_refusal(ctx, decided, b.frame_urls() if hasattr(b, "frame_urls") else [])
+            if why:
+                return ToolResult(why, is_error=True)
+            if action == "screenshot":
                 return self._screenshot(b, sid, ctx)
-            answer = page_answer(b, ctx, loaded=loaded, said=said)
+            answer = page_answer(b, ctx, loaded=loaded, said=said, decided=decided)
             self._page_url = _LAST["url"] = getattr(b, "last_url", "") or self._page_url
             if action in CHANGES:
                 answer += f"\nPicture: {save_picture(b, sid)}"

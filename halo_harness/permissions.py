@@ -1786,6 +1786,8 @@ def browser_address_kind(address: str, *, windows: Optional[bool] = None) -> "tu
         return "file", f"{drive.group(1).upper()}:\\" + (drive.group(2) or "").replace("/", "\\")
     if path.startswith("//"):
         return "file", None
+    if re.match(r"^/[A-Za-z]\$(?:/|$)", path):  # 3.6.0.48 (L960b): `/c$/x` is the share C:\x or a folder `c$`: unplaced
+        return "file", None
     return "file", path.replace("/", "\\")
 
 
@@ -2916,6 +2918,41 @@ class PermissionEngine:
             return Decision("allow", "mode allows (no deny/ask rule matched)", source="mode")
         return self._mode_table_decision("Read", {}, None, category="read_outside")
 
+    def browser_file_read(self, address: str) -> Optional[Decision]:
+        """3.6.0.46 LF-1: the Read decision of a `file:` address's path (None for any other address); a read Halo
+        cannot place meets every Read path rule. 3.6.0.48 (L966): the Browser tool also asks it for the live page and
+        its frames before it answers a page's text or picture."""
+        kind, local = browser_address_kind(address)
+        if kind != "file":
+            return None
+        if local is None:  # r2: a read Halo cannot place
+            return self._unplaced_read()
+        as_read = self._decide("Read", {"file_path": local}, None)
+        from halo_harness.tools.halo_secrets import worker_refusal
+        why = worker_refusal("Read", self._resolve_target_path(local))
+        return Decision("deny", why, source="worker") if why else as_read
+
+    def _link_note(self, tool_name: str, tool_input: dict, tool) -> str:
+        """3.6.0.48 (E-M3): a read outside is rated by the real place of its path (links and junctions followed), so
+        when that differs from the path as written the ask card says where it leads; '' when it does not."""
+        try:
+            if tool_name == "Read":
+                path_str = tool.permission_content(tool_input) if tool is not None else _str_field(tool_input, "file_path")
+                target = self._resolve_target_path(path_str)
+            else:
+                target = self._resolve_target_path(_str_field(tool_input, "path"))
+                pattern = _str_field(tool_input, "pattern") if tool_name == "Glob" else ""
+                if pattern:
+                    from halo_harness.tools.glob_tool import pattern_root
+                    target = pattern_root(target or self.cwd, pattern)
+            if target is None:
+                return ""
+            written = os.path.normpath(str(target))
+            real = str(Path(written).resolve())
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return ""
+        return "" if os.path.normcase(real) == os.path.normcase(written) else f"; {written} leads to {real}"
+
     def _mode_table_decision(self, tool_name: str, tool_input: dict, tool, *,
                              category: Optional[str] = None) -> Decision:
         if tool_name == "Read" and self.tool_results_dir is not None:
@@ -2989,6 +3026,8 @@ class PermissionEngine:
                 return Decision("deny", reason + " -- no interactive prompt in print mode", source="mode",
                                  suggested_rule=suggestion, permission_denial=denial, mode_ask=True)
             reason = f"mode {self.mode!r} {action}s {category} calls (no explicit rule matched)"
+            if category == "read_outside" and tool_name in ("Read", "Glob", "Grep"):
+                reason += self._link_note(tool_name, tool_input, tool)  # 3.6.0.48 (E-M3)
             return Decision(action, reason, source="mode", suggested_rule=suggestion, mode_ask=True)
         reason = f"mode {self.mode!r} {action}s {category} calls (no explicit rule matched)"
         return Decision(action, reason, source="mode")
@@ -3045,16 +3084,8 @@ class PermissionEngine:
                     decision = Decision("deny", why, source="worker")
             if decision.action != "deny" and tool_name == "Browser" and \
                     _str_field(ti, "action") in ("open", "read", "screenshot"):
-                kind, local = browser_address_kind(browser_address(ti, tool))
-                if kind == "file":  # 3.6.0.46 LF-1: a file: address is a Read of its path too; the stricter wins
-                    if local is None:  # r2: a read Halo cannot place
-                        as_read = self._unplaced_read()
-                    else:
-                        as_read = self._decide("Read", {"file_path": local}, None)
-                        from halo_harness.tools.halo_secrets import worker_refusal
-                        why = worker_refusal("Read", self._resolve_target_path(local))
-                        if why:
-                            as_read = Decision("deny", why, source="worker")
+                as_read = self.browser_file_read(browser_address(ti, tool))
+                if as_read is not None:  # 3.6.0.46 LF-1: a file: address is a Read of its path too; the stricter wins
                     if as_read.action == "deny" or (as_read.action == "ask" and decision.action == "allow"):
                         as_read.permission_denial = None
                         decision = as_read

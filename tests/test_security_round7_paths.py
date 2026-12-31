@@ -372,6 +372,35 @@ def test_a_file_address_is_read_as_the_local_path_a_browser_opens(ctx: Ctx):
     ctx.check(f"auto: and a Read ask rule, got {got}", got == "ask")
 
 
+@test
+def test_a_file_address_through_a_drive_share_name_is_a_read_halo_cannot_place(ctx: Ctx):
+    """3.6.0.48 (L960b / A-path M5): `file://localhost/c$/x` (and `file:///c$/x`, `$` encoded or not) was read as a
+    folder `c$` of the current drive (`\\c$\\x`), so no Read rule for the share's files (`C:\\x`) saw it. Which of the
+    two a browser opens is not checked, so it is a read Halo cannot place: it meets every Read deny rule, in every
+    mode. A rooted path with no share name (`file:///etc/x`) and a drive path are read as before."""
+    kind = P.browser_address_kind
+    for url in ("file://localhost/c$/Users/x/.env", "file:///c$/Users/x/.env", "file://LOCALHOST/C$/x",
+                "file:///c%24/x", "file://localhost/c$", "view-source:file://localhost/d$/x"):
+        got = kind(url, windows=True)
+        ctx.check(f"windows: {url} is a read Halo cannot place, got {got}", got == ("file", None))
+    for url, want in (("file:///etc/x", "\\etc\\x"), ("file://localhost/C:/x", "C:\\x"), ("file:///cc$/x", "\\cc$\\x"),
+                      ("file:///c$x/y", "\\c$x\\y")):
+        got = kind(url, windows=True)
+        ctx.check(f"windows: {url} -> {want} as before, got {got}", got == ("file", want))
+    if not WIN:
+        ctx.check("not Windows: read as before", kind("file://localhost/c$/x") == ("file", "/c$/x"))
+        return
+    lab = _lab()
+    work, w = lab["work"], lab["win"]
+    deny = [_rule(_abs_rule("Read", lab["root"] / "secret"), work)]
+    rest = w[3:]
+    for url in (f"file://localhost/{w[0].lower()}$/{rest}/secret/k.txt", f"file:///{w[0]}$/{rest}/secret/k.txt"):
+        for mode in READ_MODES:
+            got = _decide(mode, work, "", deny=deny, tool="Browser", ti={"action": "open", "url": url}).action
+            ctx.check(f"{mode}: open {url.replace(rest, '<rest>')} is denied by the Read rule, got {got}",
+                      got == "deny")
+
+
 # ---- M1 -----------------------------------------------------------------------------------------------------------
 
 @test
