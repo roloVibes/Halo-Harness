@@ -68,7 +68,7 @@ jobs:
       matrix:
         os: [linux, macos]
         shard: [0, 1, 2, 3]
-    timeout-minutes: 80
+    timeout-minutes: 95  # 3.6.0.48: was 80; the run_all step below has 55 (was 40), and shard 0's job adds two steps of 15
     env:
       PYTHONPATH: ${{ github.workspace }}
       BRIDGE_TEST_NO_BACKGROUND_NET: "1"
@@ -148,8 +148,11 @@ jobs:
       - name: tests/run_all.py (shard ${{ matrix.shard }}/4)
         id: run_all
         continue-on-error: true
-        timeout-minutes: 40  # 3.3.8.1: a quarter of the all-tiers run; 3.6.0.7: 40, not 30: a shard holds about 2,100 tests now, and on
-        # this release's gate a macOS runner twice reached only module 253 and 246 of 264 at 30 minutes (Linux: 23 minutes)
+        timeout-minutes: 55  # 3.3.8.1: a quarter of the all-tiers run; 3.6.0.7: 40, not 30: a shard holds about 2,100 tests now, and on
+        # this release's gate a macOS runner twice reached only module 253 and 246 of 264 at 30 minutes (Linux: 23 minutes).
+        # 3.6.0.48: 55, not 40: the release's new test modules moved the index-mod-4 split, and shard 2 now holds about
+        # 40 minutes of tests on a macOS runner (it took 30 at 3.6.0.47). Two runs passed with the step at 38 to 39
+        # minutes; two ended at the 40 with module 271 and 276 of 283 reached and no test failed (Linux: 28 minutes).
         run: set -o pipefail; python tests/run_all.py --shard ${{ matrix.shard }}/4 2>&1 | tee "$RUNNER_TEMP/run_all.log"
 
       - name: Chrome's version after the suites, and the system's kill lines on a failure (macOS)
@@ -234,7 +237,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [0, 1, 2, 3]
-    timeout-minutes: 95
+    timeout-minutes: 110  # 3.6.0.48: was 95; the run_all step below has 60 (was 45), and shard 0's job adds two steps of 20
     env:
       PYTHONPATH: ${{ github.workspace }}
       BRIDGE_TEST_NO_BACKGROUND_NET: "1"
@@ -303,7 +306,8 @@ jobs:
       - name: tests/run_all.py (shard ${{ matrix.shard }}/4)
         id: run_all
         continue-on-error: true
-        timeout-minutes: 45  # 3.3.8.1: a quarter of the 65-90-minute all-tiers run, with the Windows runner's margin
+        timeout-minutes: 60  # 3.3.8.1: a quarter of the 65-90-minute all-tiers run, with the Windows runner's margin;
+        # 3.6.0.48: 60, not 45: shard 2 took 39 of the 45 minutes (the same shift of the split as in the Linux job's step)
         run: set -o pipefail; python tests/run_all.py --shard ${{ matrix.shard }}/4 2>&1 | tee "$RUNNER_TEMP/run_all.log"
 
       - name: test_tui.py
