@@ -1783,13 +1783,13 @@ words than the page's, the page's own words stand here.
     version and does not name setuptools; an install uses it as a constraints file, so the hashes it holds are not
     compared."
   - Now: "- **Halo's package is built with a setuptools pinned by version, not by hash.** Since 3.6.0.48 an install or
-    an update from git fetches setuptools 84.0.0, the version `pyproject.toml` names and CI builds with, from PyPI to
+    an update from git fetches setuptools 84.1.0, the version `pyproject.toml` names and CI builds with, from PyPI to
     build Halo; up to 3.6.0.47 it fetched 68 or later, normally the newest. `requirements.lock` pins Halo's other
     packages by version and does not name setuptools; an install uses it as a constraints file, so the hashes it holds
     are not compared. The offline download for a box without PyPI (`tools/vendor_wheels.py`) takes that setuptools
     version and the newest `wheel`, which is not pinned."
   - The evidence: Read in 3.6.0.48's joined commit: `pyproject.toml` `[build-system] requires =
-    ["setuptools==84.0.0"]`, `requirements-ci.lock` holds `setuptools==84.0.0`, and CI installs that lock with
+    ["setuptools==84.1.0"]`, `requirements-ci.lock` holds `setuptools==84.1.0`, and CI installs that lock with
     `--require-hashes` and builds with `--no-build-isolation` (`.github/workflows`); `tests/test_security_round8b3.py`
     `test_sc5_build_backend_pinned_to_the_ci_lock` keeps the two in step. The constraints-only use of
     `requirements.lock` is not changed. `tools/vendor_wheels.py` `_BUILD_BACKEND_PACKAGES` adds `wheel` with no
@@ -2852,17 +2852,17 @@ words than the page's, the page's own words stand here.
     Linux/cp311/cp312/cp313 (Debian 13 and Kali rolling both ship 3.13 by default), so the work box never has to reach
     PyPI:"
   - Now: "pydantic-core and everything under them -- plus the build backend: the setuptools version `pyproject.toml`'s
-    `[build-system] requires` names, 84.0.0 since 3.6.0.48, and the newest wheel) for Linux/cp311/cp312/cp313 (Debian
+    `[build-system] requires` names, 84.1.0 since 3.6.0.48, and the newest wheel) for Linux/cp311/cp312/cp313 (Debian
     13 and Kali rolling both ship 3.13 by default), so the work box never has to reach PyPI:"
   - The evidence: Read `tools/vendor_wheels.py` (`_build_system_requires`, `_BUILD_BACKEND_PACKAGES`) and
-    `pyproject.toml` `[build-system] requires = ["setuptools==84.0.0"]`; `tests/test_security_round8r_links.py`
+    `pyproject.toml` `[build-system] requires = ["setuptools==84.1.0"]`; `tests/test_security_round8r_links.py`
     `test_vendor_wheels_downloads_the_build_backend_pyproject_requires` holds it. No download was run (no network).
   - Corrected 2026-12-31, in 3.6.0.48.
 - **`docs/harness/INSTALL.md:272-274`**
   - Was: "The lock does not name setuptools, the tool that builds Halo's package: an install or an update from git
     fetches it (68 or later, normally the newest) from PyPI ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
   - Now: "The lock does not name setuptools, the tool that builds Halo's package: an install or an update from git
-    fetches the version `pyproject.toml` names (84.0.0 since 3.6.0.48; up to 3.6.0.47, 68 or later, normally the
+    fetches the version `pyproject.toml` names (84.1.0 since 3.6.0.48; up to 3.6.0.47, 68 or later, normally the
     newest) from PyPI ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security))."
   - The evidence: Read `pyproject.toml` `[build-system]` and `requirements.lock` (no setuptools line) in 3.6.0.48's
     joined commit; `tests/test_security_round8b3.py` `test_sc5_build_backend_pinned_to_the_ci_lock`. No install was

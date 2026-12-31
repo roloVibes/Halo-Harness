@@ -338,7 +338,7 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   place is a link or junction fails the unpack (`unpack failed: '<name>' is a link or junction already in the
   destination`).
 - An install or an update from git built Halo with setuptools 68 or later, normally the newest. Since 3.6.0.48
-  `pyproject.toml` pins setuptools 84.0.0, the version CI builds with, and `tools/vendor_wheels.py` downloads that
+  `pyproject.toml` pins setuptools 84.1.0, the version CI builds with, and `tools/vendor_wheels.py` downloads that
   version for the offline work-box install.
 
 #### Studio, local model servers and hand-outs
@@ -932,7 +932,7 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
   not PowerShell 7.
 - A plugin's or a pack's stdio MCP server still gets a provider key its own `env` block names, and runs as you, able
   to read Halo's key file.
-- Halo's package is built with setuptools pinned by version (84.0.0), not by hash; `requirements.lock` is used as a
+- Halo's package is built with setuptools pinned by version (84.1.0), not by hash; `requirements.lock` is used as a
   constraints file only, so its hashes are not compared. The offline work-box download (`tools/vendor_wheels.py`)
   takes that setuptools version and the newest `wheel`, which is not pinned.
 - When uv is missing the installers still run uv's install script as fetched; that limit is unchanged.

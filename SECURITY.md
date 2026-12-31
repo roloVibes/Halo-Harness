@@ -627,7 +627,7 @@ page.
   `data` filter allows it (`tests/test_security_round8b3.py`, `tests/test_security_round8r_links.py`).
 - A llama.cpp `.zip` is unpacked into a new folder and moved into `~/.halo/runtimes/<tag>/`; a folder whose place
   there is a link or junction fails the unpack (`tests/test_security_round8b3.py`).
-- `pyproject.toml` pins the build backend to setuptools 84.0.0, the version CI builds with, and
+- `pyproject.toml` pins the build backend to setuptools 84.1.0, the version CI builds with, and
   `tools/vendor_wheels.py` downloads the version it names (`tests/test_security_round8b3.py`,
   `tests/test_security_round8r_links.py`).
 

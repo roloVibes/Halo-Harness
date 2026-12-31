@@ -168,7 +168,7 @@ all. `tools/vendor_wheels.py` pre-downloads every wheel `halo` needs
 (`requirements.lock`'s full pinned closure -- textual, rich, mcp,
 pydantic-core and everything under them -- plus the build backend: the
 setuptools version `pyproject.toml`'s `[build-system] requires` names,
-84.0.0 since 3.6.0.48, and the newest wheel) for Linux/cp311/cp312/cp313
+84.1.0 since 3.6.0.48, and the newest wheel) for Linux/cp311/cp312/cp313
 (Debian 13 and Kali rolling both ship 3.13 by default), so the work box
 never has to reach PyPI:
 
@@ -272,7 +272,7 @@ uv pip compile pyproject.toml --universal --generate-hashes -o requirements.lock
 `--python-version` is the oldest Python halo supports (`requires-python` in
 `pyproject.toml`): without it the lock fits only the Python that generated it.
 The lock does not name setuptools, the tool that builds Halo's package: an install
-or an update from git fetches the version `pyproject.toml` names (84.0.0 since
+or an update from git fetches the version `pyproject.toml` names (84.1.0 since
 3.6.0.48; up to 3.6.0.47, 68 or later, normally the newest) from PyPI
 ([KNOWN-LIMITS.md](../KNOWN-LIMITS.md#security)).
 

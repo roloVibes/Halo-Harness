@@ -1001,7 +1001,7 @@ them, joined two of them into one, split one in two and took one away. What the 
   it again after a failure. The new line does not look at what was downloaded: a file the address answered with is run
   as it is.
 - **Halo's package is built with a setuptools pinned by version, not by hash.** Since 3.6.0.48 an install or an update
-  from git fetches setuptools 84.0.0, the version `pyproject.toml` names and CI builds with, from PyPI to build Halo;
+  from git fetches setuptools 84.1.0, the version `pyproject.toml` names and CI builds with, from PyPI to build Halo;
   up to 3.6.0.47 it fetched 68 or later, normally the newest. `requirements.lock` pins Halo's other packages by
   version and does not name setuptools; an install uses it as a constraints file, so the hashes it holds are not
   compared. The offline download for a box without PyPI (`tools/vendor_wheels.py`) takes that setuptools version and

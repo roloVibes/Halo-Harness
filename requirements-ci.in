@@ -1,7 +1,8 @@
 # CI-only tools, hash-locked in requirements-ci.lock (regenerate with:
 #   uv pip compile requirements-ci.in --constraint requirements.lock --universal --generate-hashes -o requirements-ci.lock)
-# setuptools is the build backend for `pip install --no-build-isolation -e .`
-setuptools>=68
+# setuptools is the build backend for `pip install --no-build-isolation -e .`; 3.6.0.48: 84.1.0 or later, the first
+# version with the fix for GHSA-xmj3-9gf7-h52w (pyproject.toml's [build-system] pins the lock's version: move both)
+setuptools>=84.1.0
 pyflakes
 pip-audit==2.10.1
 # 3.4.1.0 R6: the optional [images] extra, so CI runs the image tests with Pillow (the no-Pillow path is tested by hiding it)
