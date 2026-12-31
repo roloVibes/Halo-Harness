@@ -138,8 +138,7 @@ def test_what_a_rule_on_a_name_does_not_see_is_what_the_limits_page_says(ctx: Ct
         "PowerShell": ["$p = 'C:\\Tools\\python.exe'; & $p -m unittest",  # a variable holds the program
                        "python3.11 -m unittest", "pythonw x.py",
                        ".\\run_tests.ps1", "pytest -q", "uv run python -m unittest",
-                       "conda run -n base python -m unittest -v test_app",
-                       "bash -c 'python -m unittest'", "wsl python3 -m unittest"],
+                       "conda run -n base python -m unittest -v test_app"],
     }
     for tool, cmds in not_seen.items():
         for cmd in cmds:
@@ -148,7 +147,9 @@ def test_what_a_rule_on_a_name_does_not_see_is_what_the_limits_page_says(ctx: Ct
     seen_before = {"Bash": ["/usr/bin/python3 x.py", "env python x.py", "timeout 5 python x.py", "xargs python",
                             "bash -c 'python x.py'", "eval 'python x.py'"],
                    "PowerShell": ["PYTHON -m unittest", "& { python -m unittest }", "Start-Process python -ArgumentList '-m'",
-                                  "cmd /c python -m unittest", "powershell -Command \"python -m unittest\""]}
+                                  "cmd /c python -m unittest", "powershell -Command \"python -m unittest\"",
+                                  # 3.6.0.48 (O244): another shell's constant text, read from PowerShell too
+                                  "bash -c 'python -m unittest'", "wsl python3 -m unittest"]}
     for tool, cmds in seen_before.items():
         for cmd in cmds:
             got = engine.decide(tool, {"command": cmd}).action

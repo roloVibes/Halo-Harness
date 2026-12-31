@@ -259,18 +259,25 @@ def ps_candidates(command: str, _depth: int = 0, _whole: bool = True) -> list:
             split.append(seg)
     for seg in split:  # 3.6.0.46 (perms:P6): also each with its command word unescaped
         segs += [seg] if _pa.unescape_head(seg) == seg else [seg, _pa.unescape_head(seg)]
+        # 3.6.0.48: a name built from constants (`& ("New" + "-Item") x`), and a command word a bracket follows with
+        # no space (`New-Item(x)`, `N"ew"-Item{x}`: PowerShell runs New-Item)
+        segs += [f for f in dict.fromkeys((_pa.const_head(seg), _pa.spaced_head(segs[-1]))) if f not in segs]
     for seg in segs:
         out.append(seg)
         cleaned = _pa.clean_head(seg)
         if cleaned != seg:
             out.append(cleaned)
         if _depth < 3:
-            for payload in _pa.payloads(seg) + _pa.start_process_targets(seg):
+            for payload in _pa.payloads(seg) + _pa.start_process_targets(seg) + _pa.shell_payloads(seg):  # O244
                 out.extend(ps_candidates(payload, _depth + 1))
+        elif _pa.payloads(seg) or _pa.start_process_targets(seg):  # 3.6.0.48: a text nested deeper than Halo reads
+            out.append(_ps_allow.CAPPED)  # (`cmd /c` four deep): the rules fail closed (a bash text: the Bash engine)
     if _depth < 3:
         found = _pa.bodies(command)  # round two (M7): also each `$( )` inside a double-quoted string
         for body in found + [b for b in _pa.string_bodies(command) if b not in found]:
             out.extend(ps_candidates(body, _depth + 1, not placed))
+    elif not placed and (_pa.bodies(command) or _pa.string_bodies(command)):  # 3.6.0.48: bodies of a text Halo cannot
+        out.append(_ps_allow.CAPPED)  # place, nested deeper than it reads
     alt = _pa.as_read(command)  # round two (M7): curly quotes read as quotes, comments as comments; never fewer
     if alt != command:
         out.extend(ps_candidates(alt, _depth, False))  # statements() reads curly quotes and comments itself
@@ -291,6 +298,14 @@ def powershell_deny_or_ask_matches(command: str, rules: list) -> Optional["Rule"
                 continue
             if any(_pattern_matches_text(rule.kind, rule.value, f, case_insensitive=True) for f in forms):
                 return rule
+    named = [r for r in rules if r.kind in ("exact", "prefix", "glob")]
+    for cand in dict.fromkeys(candidates) if named else ():  # second fixer (O244): another shell's text (`bash -c
+        for text in _pa.shell_payloads(cand):  # '...'`, `wsl ...`) is read as the Bash engine reads it, too
+            hit = bash_deny_or_ask_matches(text, named)
+            if hit is not None:
+                return hit
+    if named and _ps_allow.CAPPED in candidates:  # 3.6.0.48 (L1124b): past the coarse reading's caps, fail closed
+        return named[0]
     return None
 
 
@@ -2662,6 +2677,9 @@ class PermissionEngine:
             read_ask = _pw.read_hit(self, command, action="ask")
             if read_ask is not None:
                 return self._resolve_ask("PowerShell", tool_input, None, read_ask)
+            write_ask = _pw.write_hit(self, command, action="ask")  # 3.6.0.48 (L1086a): the person's Edit ask rule
+            if write_ask is not None and self.mode != "plan":  # plan's write ban stays first, as on the tag
+                return self._resolve_ask("PowerShell", tool_input, None, write_ask)
             ask_bare = [r for r in ps_rules(self.ask_rules) if r.kind == "bare"]
             if ask_bare:
                 return self._resolve_ask("PowerShell", tool_input, None, ask_bare[0])

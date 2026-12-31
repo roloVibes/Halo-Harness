@@ -33,6 +33,8 @@ _GOES_ON = re.compile(r"(?:else|elseif|catch|finally|while|until)(?![\w-])", re.
 _WIDE_KEYWORDS = _KEYWORDS | {"param", "node"}  # `Node n { }` is a keyword inside a `configuration`
 _LEAD = re.compile(r"\s*(?:\[[^\]]*\]\s*|:\w+\s+|(?:\$[\w:?]+|\x06)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=\s*)*"
                    r"([A-Za-z]+)(?=[\s\x02\x03\x05]|$)")  # `[int]$x = if (`, `:outer foreach (`, `[A()]param(`
+_ASSIGN_END = re.compile(r"\s*(?:\[[^\]]*\]\s*)*(?:\$[\w:?]+|\x06)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=")  # `$a +=`
+_DYN = re.compile(r"\s*[A-Za-z][\w-]*(?:\s+[^\s=;|&]+)?\s*")  # 3.6.0.48: `File f `, `Node $n ` in a configuration
 _TAILS, _TAIL = 256, 1024  # the coarse reading: at most this many texts after a closer, each this long at most
 _ASSIGNED = re.compile(r"(?:(?:\[[^\]]*\]\s*)*(?:\$\{[^}]*\}|\$[\w:?]+)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=(?!=)\s*)+"
                        r"(?=[A-Za-z_&.\\/])")  # an assignment whose value starts with a command word
@@ -103,9 +105,12 @@ def _texts(raw: str, pieces: list, out: list, hash: bool = False) -> None:
             _texts(raw, sub, out, kind == "hash")
 
 
+CAPPED = "\x00<past the coarse reading's caps>"  # 3.6.0.48: a text the reading did not take; the rules fail closed
+
+
 def _coarse(raw: str, s: str) -> list:
-    out, depth, i, n = [], 0, 0, len(s)
-    while i < n and len(out) < _TAILS:
+    out, depth, i, n, capped = [], 0, 0, len(s), False
+    while i < n:
         c, here = s[i], _pa.herestring_end(s, i)
         if here is not None:
             i = here
@@ -121,10 +126,15 @@ def _coarse(raw: str, s: str) -> list:
         elif c in ")}" and depth:
             depth -= 1
             if not depth:
+                if len(out) >= _TAILS:
+                    capped = True
+                    break
                 m = _EOL.search(s, i)
-                out.append(raw[i + 1:min(m.start() if m else n, i + 1 + _TAIL)])
+                end = m.start() if m else n
+                capped = capped or end > i + 1 + _TAIL
+                out.append(raw[i + 1:min(end, i + 1 + _TAIL)])
         i += 2 if c == "`" else 1
-    return [t for t in (x.strip() for x in out + _EOL.split(raw)) if t]
+    return [t for t in (x.strip() for x in out + _EOL.split(raw)) if t] + ([CAPPED] if capped else [])
 
 
 def nameable(word: str) -> bool:
@@ -132,9 +142,11 @@ def nameable(word: str) -> bool:
     return bool(re.fullmatch(r"[\w.\\/:~+-]+", word)) and not word.startswith("-")
 
 
-def _parse(s: str, i: int, closer, depth: int, wide: bool = False):
+def _parse(s: str, i: int, closer, depth: int, wide: bool = False, conf: bool = False):
     """`wide` (round five, the deny side's reading): a keyword's statement may also follow an assignment, a loop label
-    or an attribute, `param( )` is one too, and `--%` makes the rest text as PowerShell does; never in a pipe."""
+    or an attribute, `param( )` is one too, and `--%` makes the rest text as PowerShell does; never in a pipe.
+    `conf` (3.6.0.48, wide only): inside a `configuration` block, where a module's resource keyword
+    (`File f { }`) is a keyword too: any `<word> [<name>] { }` there ends its statement."""
     if depth > DEPTH:
         raise _Unplaced
     pieces, cur, n, after, piped = [], _Piece(i), len(s), False, False
@@ -185,7 +197,9 @@ def _parse(s: str, i: int, closer, depth: int, wide: bool = False):
             m = _EOL.search(s, i)
             cur.res.append(" ")
             i = m.start() if m else n
-        elif c == "#" and s[i - 1] in "'\")}],<>":
+        elif c == "#" and (s[i - 1] in "'\")}],<>" or s[i - 1] == "=" and _ASSIGN_END.fullmatch("".join(cur.res))
+                           or s[i - 1] in "+-*/%," and _ASSIGN_END.match("".join(cur.res))):  # `$a=1+#'`: fixer 2
+            # 3.6.0.48: after an assignment's `=` (`$a=#'`) PowerShell reads a comment; in an argument (`?a=#b`) not
             m = _EOL.search(s, i)  # a comment or not: when reading it as code could hide a command, it is not placed
             if _HIDES.search(s, i + 1, m.start() if m else n):
                 raise _Unplaced
@@ -221,13 +235,15 @@ def _parse(s: str, i: int, closer, depth: int, wide: bool = False):
             cur.res.append(_H if kind == "hash" else _G)
             i = j + 1
         elif c in "({":
-            sub, j = _parse(s, i + 1, ")" if c == "(" else "}", depth + 1, wide)
+            lead = "".join(cur.res)
+            dyn = wide and c == "{" and bool(re.match(r"\s*(?:\[[^\]]*\]\s*)*configuration\s", lead, re.I) or conf and _DYN.fullmatch(lead))
+            sub, j = _parse(s, i + 1, ")" if c == "(" else "}", depth + 1, wide, dyn)
             cur.subs.append(("code", sub))
             call = c == "(" and re.search(r"(?:\.|::)(?:\w+|[\x01\x02\x06]|\$\w+)$", "".join(cur.res[-64:]))
             cur.res.append(_B if c == "{" else (_M if call else _G))
             i = j + 1
             word = re.match(_LEAD if wide else r"\s*([A-Za-z]+)", "".join(cur.res))
-            after = bool(word) and word.group(1).lower() in (_WIDE_KEYWORDS if wide else _KEYWORDS) and \
+            after = (bool(word) and word.group(1).lower() in (_WIDE_KEYWORDS if wide else _KEYWORDS) or dyn) and \
                 not (wide and piped)  # after `|`, `foreach` and `if` are commands (ForEach-Object's alias, ...)
         elif c in ";\n\r" or s.startswith(("&&", "||"), i) or c == "|" or \
                 (c == "&" and s[i - 1:i] != ">" and "".join(cur.res).strip()):  # a background `&` ends a statement

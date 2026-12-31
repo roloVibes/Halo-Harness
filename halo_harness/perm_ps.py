@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 
+from halo_harness import perm_words as _wd
+
 _TOKEN_RE = re.compile(r'"[^"]*"|\'[^\']*\'|\S+')
 _NESTED = {"powershell", "powershell.exe", "pwsh", "pwsh.exe"}
 _CMD = {"cmd", "cmd.exe"}
@@ -142,9 +144,28 @@ def _join_quoted_word(seg: str, i: int):
         elif c.isalnum() or c in "-_.:\\/~*?":
             out.append(c)
             i += 1
+        elif quoted and c in "(){},;|&":  # 3.6.0.48: PowerShell ends the word there (`N"ew"-Item(x)` is New-Item)
+            break
         else:
             return None
     return ("".join(out), i) if quoted else None
+
+
+_SPACED_RE = re.compile(r"(\s*(?:&\s*|\.\s+)?[A-Za-z_][\w.\\/:~-]*)([({].*)", re.DOTALL)
+#: second fixer: a call on a quoted name a bracket follows (`& 'New-Item'(x)`, `&"New-Item"{x}`)
+_SPACED_Q = re.compile(r"(\s*[&.]\s*)('(?:[^']|'')*'|\"[^\"`$]*\")([({].*)", re.DOTALL)
+
+
+def spaced_head(segment: str) -> str:
+    """3.6.0.48: a bare command word with a `(` or `{` right after it, given a space there: PowerShell ends the word at
+    the bracket and runs the command with the group as its argument (`New-Item(x)` is `New-Item (x)`; also after a
+    call operator with no space, `&New-Item(x)`, and on a quoted name, `& 'New-Item'(x)`: second fixer). The segment
+    unchanged otherwise. Only ever adds a candidate."""
+    q = _SPACED_Q.fullmatch(segment)
+    if q:
+        return "& " + _lit_value(q.group(2)) + " " + q.group(3)
+    m = _SPACED_RE.fullmatch(segment)
+    return segment if not m else re.sub(r"^(\s*&)(?=\S)", r"\1 ", m.group(1)) + " " + m.group(2)
 
 
 _CURLY = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'",
@@ -182,7 +203,8 @@ def as_read(command: str) -> str:
             j = n if j < 0 else j + 2
             out.append(" " * (j - i))
             i = j
-        elif c == "#" and (not out or out[-1][-1:].isspace() or out[-1][-1:] in ";|&(){}"):
+        elif c == "#" and (not out or out[-1][-1:].isspace() or out[-1][-1:] in ";|&(){}=+-*/%,"):  # `$a=#'`: 3.6.0.48;
+            # `$a=1+#'`: second fixer (after an operator PowerShell reads a comment)
             j = s.find("\n", i)
             j = n if j < 0 else j
             out.append(" " * (j - i))
@@ -301,6 +323,102 @@ def payloads(segment: str) -> list:
     return out
 
 
+_WSL_VALUE = {"-d", "--distribution", "-u", "--user", "--cd", "--shell-type", "--distribution-id"}
+_WSL_RUN = {"-e", "--exec", "--"}
+
+
+def shell_payloads(segment: str) -> list:
+    """3.6.0.48 (O244): the command text another shell runs when PowerShell starts it: the `-c` string of
+    `sh|bash|zsh|dash|ksh [-opts] -c '...'` (also `.exe`, or named by its path), and the Linux command line of
+    `wsl [-d x] [-u x] [--cd x] [-e|--exec|--] ...`. Text as written: a variable in it is not followed. [] for
+    `wsl --list` and wsl's other own options, which run no command line."""
+    toks = _tokens(segment.strip().lstrip("&.{(").strip().rstrip("})").strip())
+    if not toks:
+        return []
+    head = _unquote(toks[0]).replace("\\", "/").rsplit("/", 1)[-1].lower()
+    head = head[:-4] if head.endswith(".exe") else head
+    if head in _wd._SHELLS:
+        body = _wd.shell_c_payload([head] + toks[1:])
+        return [_unquote(body)] if body else []
+    if head != "wsl":
+        return []
+    i = 2 if toks[1:2] == ["~"] else 1  # second fixer: `wsl ~ python x` runs python in the Linux home
+    while i < len(toks):
+        low = toks[i].lower()
+        if low in _WSL_RUN:
+            i += 1
+            break
+        if low in _WSL_VALUE:
+            i += 2
+        elif low == "--system":
+            i += 1
+        elif low.startswith("-"):
+            return []
+        else:
+            break
+    return [" ".join(toks[i:])] if toks[i:] else []
+
+
+_LIT = r"'(?:[^']|'')*'|\"(?:[^\"`$]|\"\"|`[^\r\n])*\""  # second fixer: "Ne`w" is the constant `New`
+_LIT_RE = re.compile(_LIT)
+_CONCAT_RE = re.compile(r"\s*(?:%s)(?:\s*\+\s*(?:%s))*\s*" % (_LIT, _LIT))
+_FORMAT_RE = re.compile(r"\s*(%s)\s*-f\s*((?:%s)(?:\s*,\s*(?:%s))*)\s*" % (_LIT, _LIT, _LIT), re.I)
+_CALL_GROUP = re.compile(r"[&.]\s*\$?\(")
+
+
+def _lit_value(tok: str) -> str:
+    q = tok[0]
+    if q == '"':  # a backtick escapes (`` `w `` is `w`, `` `t `` a tab), `""` is one quote
+        return re.sub(r'`(.)|""', lambda m: _PS_ESCAPES.get(m.group(1), m.group(1)) if m.group(1) else '"', tok[1:-1])
+    return tok[1:-1].replace(q + q, q)
+
+
+def _const_value(expr: str):
+    """The text of a constant string expression: literals joined by `+`, or a format string `-f` literals
+    (`"New" + "-Item"`, `'{0}-{1}' -f 'New','Item'`); None for any other expression."""
+    while expr.strip().startswith("(") and _code_end(expr.strip(), 1) == len(expr.strip()) - 1:
+        expr = expr.strip()[1:-1]
+    if _CONCAT_RE.fullmatch(expr):
+        return "".join(_lit_value(t) for t in _LIT_RE.findall(expr))
+    m = _FORMAT_RE.fullmatch(expr)
+    if not m:
+        return None
+    args = [_lit_value(t) for t in _LIT_RE.findall(m.group(2))]
+    fmt = _lit_value(m.group(1))
+    if any(int(k) >= len(args) for k in re.findall(r"\{(\d+)\}", fmt)):
+        return None
+    return re.sub(r"\{\{|\}\}|\{(\d+)\}", lambda x: args[int(x.group(1))] if x.group(1) else x.group(0)[0], fmt)
+
+
+def _call_group(segment: str):
+    """(the expression a call `& ( ... )` / `. $( ... )` names its command by, the text after the group), or None."""
+    seg = segment.strip()
+    m = _CALL_GROUP.match(seg)
+    if not m:
+        return None
+    j = _code_end(seg, m.end())
+    return (seg[m.end():j], seg[j + 1:]) if j < len(seg) else None
+
+
+def const_head(segment: str) -> str:
+    """3.6.0.48 (a name built from constants): `& ("New" + "-Item") x` -> `New-Item x`, as PowerShell runs it. The
+    segment unchanged when its call is not on such an expression (`& $name`, `& (Get-Command New-I*)`)."""
+    got = _call_group(segment)
+    name = _const_value(got[0]) if got else None
+    return segment if not name else name + got[1]
+
+
+def _constant_call(segment: str) -> bool:
+    """A call on a group that runs no command and reads no variable, but that const_head cannot work out
+    (`& ("New","Item" -join "-")`, `& ([char]78 + "ew-Item")`): its name is a constant Halo does not compute."""
+    got = _call_group(segment)
+    if not got or _const_value(got[0]):
+        return False
+    # second fixer: a method or property on a literal or a type (`"New_Item".Replace("_","-")`, `[string]::Concat`)
+    rest = re.sub(r"\[[\w.]+\]|-[A-Za-z]+|(?:\.|::)\w+", " ", _LIT_RE.sub(" ", got[0]))
+    return not re.search(r"[A-Za-z_$@{`'\"]", rest)
+
+
 def cmd_split(payload: str) -> list:
     """cmd.exe's own command separators in a `cmd /c` payload: unquoted
     `&`, `&&`, `||`, `|` (`^` escapes the next character)."""
@@ -375,7 +493,10 @@ def start_process_targets(segment: str) -> list:
 
 def is_opaque(segment: str) -> bool:
     """`iex`/`Invoke-Expression`, `powershell -EncodedCommand ...`: the
-    payload is a string (or base64) the matcher cannot scan."""
+    payload is a string (or base64) the matcher cannot scan. 3.6.0.48: also a call on a constant expression
+    const_head cannot work out."""
+    if _constant_call(segment):
+        return True
     toks = _tokens(clean_head(segment))
     if not toks:
         return False
