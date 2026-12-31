@@ -173,7 +173,16 @@ def download(*, out_dir: Path, python_tag: str, platform_tag: str, dry_run: bool
 # in `wheels/` too. Both are tiny, pure-Python, `py3-none-any` wheels --
 # one platform-generic download covers every Python/OS combination, so
 # these are fetched once, outside the per-cpXYZ/platform loop above.
-_BUILD_BACKEND_PACKAGES = ["setuptools>=68", "wheel"]
+# 3.6.0.48: the build backend is the exact version pyproject.toml's `[build-system] requires` names (SC-5 pins it), so
+# that the isolated build env of an offline `pip install --no-index --find-links=wheels -e .` finds that version.
+def _build_system_requires() -> "list[str]":
+    text = (REPO_DIR / "pyproject.toml").read_text(encoding="utf-8")
+    m = re.search(r"^\[build-system\]\s*\nrequires\s*=\s*\[([^\]]*)\]", text, re.M)
+    reqs = re.findall(r'"([^"]+)"', m.group(1)) if m else []
+    return reqs or ["setuptools>=68"]
+
+
+_BUILD_BACKEND_PACKAGES = _build_system_requires() + ["wheel"]
 
 
 def download_build_backend(*, out_dir: Path, dry_run: bool = False) -> int:

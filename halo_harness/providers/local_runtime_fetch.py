@@ -356,10 +356,13 @@ def _members_kept_inside(tf, dest_dir):
         yield m
 
 
-def _real_or_raise(path) -> str:
+def _real_or_raise(path, _again: bool = True) -> str:
     """os.path.realpath of `path`, but an OSError where a link on the way cannot be followed (the non-strict
     realpath then returns the rest unresolved, CVE-2025-4517). The part that does not exist yet holds no links: it is
-    joined as written."""
+    joined as written. A link whose target does not exist yet (a .so chain listed before its file) is allowed, as
+    tarfile's `data` filter allows a missing target: its target's place is checked once more the same way, so a loop
+    or a chain past PATH_MAX after it still raises. A volume where strict resolution is not supported at all
+    (Windows error 1 or 50) is read with the non-strict realpath, as before 3.6.0.48."""
     head, tail = str(path), []
     while not os.path.lexists(head):
         parent, name = os.path.split(head)
@@ -368,7 +371,17 @@ def _real_or_raise(path) -> str:
         if name:
             tail.append(name)
         head = parent
-    return os.path.normpath(os.path.join(os.path.realpath(head, strict=True), *reversed(tail)))
+    try:
+        real = os.path.realpath(head, strict=True)
+    except FileNotFoundError:
+        if not _again:
+            raise
+        return _real_or_raise(os.path.join(os.path.realpath(head), *reversed(tail)), _again=False)
+    except OSError as e:
+        if getattr(e, "winerror", None) not in (1, 50):
+            raise
+        real = os.path.realpath(head)
+    return os.path.normpath(os.path.join(real, *reversed(tail)))
 
 
 def _as_the_data_filter_sets(m):

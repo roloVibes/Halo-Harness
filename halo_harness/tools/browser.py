@@ -139,7 +139,10 @@ def live_refusal(ctx: ToolContext, decided: str, urls) -> str:
     from halo_harness.permissions import browser_address_kind
 
     def place(u):
-        kind, local = browser_address_kind(u)
+        try:
+            kind, local = browser_address_kind(u)
+        except ValueError:  # an address urlsplit cannot read (`file://[x/a`): decided by check() below
+            return ("unread", str(u).strip())
         return (kind, os.path.normcase(local) if local else str(u).strip())
     done = {place(decided)}
     for u in urls:

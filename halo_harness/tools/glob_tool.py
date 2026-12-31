@@ -122,6 +122,8 @@ class GlobTool(Tool):
                     inside = folder_inside.get(p.parent)
                     if inside is None:
                         inside = folder_inside[p.parent] = _real_inside(p.parent, real_roots)
+                    # a pattern with no wildcard names one file, and its root is that file: its own real place
+                    inside = inside or _real_inside(p, real_roots)
                 if not inside:
                     continue
                 if reader is not None and reader(p):
