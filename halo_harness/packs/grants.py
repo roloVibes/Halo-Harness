@@ -36,10 +36,23 @@ POWER = ("studio-script", "studio-routes", "doctor", "services", "hooks", "setup
 SHIPPED_ONLY = ("bash", "network", "home-write")  # fences: once any POWER grant is given they fence nothing
 
 
-def what(perm: str) -> str:
-    """The one line a grant's row says; `mcp:<server>` is that server starting, `cli:<verb>` the pack's Python."""
+def _by_url(pack, server: str) -> bool:
+    """The pack's MCP server `server` is one its entry reaches by a url (Halo starts no program for it)."""
+    try:
+        raw = MF.mcp_servers(getattr(pack, "root", None)).get(server)
+        return isinstance(raw, dict) and bool(raw.get("url")) and not raw.get("command")
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def what(perm: str, pack=None) -> str:
+    """The one line a grant's row says; `mcp:<server>` is that server starting, `cli:<verb>` the pack's Python.
+    3.6.0.48 (the pre-release reading): with the pack given, the line of a server its entry reaches by a url says
+    that (before, it too read "starts as a program with your rights", and Halo starts none for it)."""
     perm = str(perm)
     if perm.startswith("mcp:"):
+        if pack is not None and _by_url(pack, perm[4:]):
+            return f"its MCP server {perm[4:]} is reached at the url its entry names (Halo starts no program for it)"
         return f"its MCP server {perm[4:]} starts as a program with your rights"
     if perm.startswith("cli:"):
         return CLI_WHAT.format(verb=perm[4:])
@@ -90,7 +103,7 @@ def power_lines(pack, wanted, state_dir=None) -> "list[str]":
     """For a pack Halo does not ship: one line per POWER grant in `wanted`, what it gives ([] for a shipped pack)."""
     if shipped(pack, state_dir):
         return []
-    return [f"  {g}: {what(g)}" for g in wanted if is_power(g)]
+    return [f"  {g}: {what(g, pack)}" for g in wanted if is_power(g)]
 
 
 def needs(pack, state_dir=None, data=None) -> "list[tuple[str, str]]":

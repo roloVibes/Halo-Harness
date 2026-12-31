@@ -250,6 +250,23 @@ def test_4_a_mcp_config_value_nested_too_deep_is_a_notice(ctx: Ctx):
         ctx.check(f"and is said: {str(notice)[:80]!r}", servers == {} and isinstance(notice, str) and "nested too deep" in notice)
         ok, notice = M._load_mcp_config_arg('{"mcpServers": {"s": {"command": "x"}}}', h.root)
         ctx.check(f"an ordinary value still loads, got {ok!r} {notice!r}", ok == {"s": {"command": "x"}} and notice is None)
+        # the pre-release reading: the command line's own check of the flag runs before that loader, and raised
+        from argparse import Namespace
+        from halo_harness import cli as C
+        for flag in ("--mcp-config", "--settings", "--agents"):
+            for how, spec in (("inline", deep), ("a file", str(f))):
+                try:
+                    line, raised = C._json_or_file_problem(flag, spec, h.root), None
+                except RecursionError as e:  # the fault
+                    line, raised = "", e
+                ctx.check(f"{flag}, {how}: the flag's check says it in one line, got "
+                          f"{type(raised).__name__ if raised else line[:90]!r}",
+                          raised is None and line.startswith(flag + ": ") and line.endswith("not valid JSON (nested too deep)")
+                          and len(line) < 200)
+        args = Namespace(cwd=None, settings=None, mcp_config=[str(f)], agents=None)
+        ctx.check(f"the whole flag check names it, got {C._flag_file_problem(args)[:90]!r}",
+                  C._flag_file_problem(args).endswith("not valid JSON (nested too deep)"))
+        ctx.check("an ordinary value has no problem", C._json_or_file_problem("--mcp-config", '{"mcpServers": {}}', h.root) == "")
 
 
 if __name__ == "__main__":

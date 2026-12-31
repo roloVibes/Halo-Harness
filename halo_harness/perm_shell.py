@@ -403,8 +403,11 @@ def same_path(a, b) -> bool:
     return os.path.normcase(os.path.normpath(str(a))) == os.path.normcase(os.path.normpath(str(b)))
 
 
+# 3.6.0.48 (the pre-release reading): bash reads `O` inside a cluster of its short options too (`bash -eO dotglob`,
+# `-Oe dotglob`), each `O` taking one of the next words (`-OO extdebug dotglob`)
 _GLOB_OPTIONS = re.compile(r"\bshopt\b|\bGLOBIGNORE\b|\bBASHOPTS\b|"
-                           r"(?:^|\s)[-+]O\s*(?:dotglob|globstar|nocaseglob|extglob|nullglob)")
+                           r"(?:^|\s)[-+][A-Za-z]*O[A-Za-z]*(?:\s+[A-Za-z_]+){0,3}?\s*"
+                           r"(?:dotglob|globstar|nocaseglob|extglob|nullglob)")
 
 
 def sets_glob_options(command: str) -> bool:

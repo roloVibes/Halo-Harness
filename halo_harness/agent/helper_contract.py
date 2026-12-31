@@ -186,6 +186,7 @@ def run_check(child, command: str, *, agent_id: str) -> dict:
         return rec
     from halo_harness.hooks import env_file_path
     from halo_harness.tools.base import ToolContext
+    from halo_harness.tools.halo_secrets import hidden_text  # 3.6.0.48: this call does not pass the tool registry
     tool_input = {"command": command, "timeout": CHECK_TIMEOUT_MS}
     ctx = ToolContext(cwd=Path(child.cwd), abort=child.abort, bash_state={}, env=getattr(child, "tool_env", None),
                       tool_use_id=tool_use_id, env_file=env_file_path(child.log.session_id))
@@ -193,10 +194,10 @@ def run_check(child, command: str, *, agent_id: str) -> dict:
         tr = tool.run(tool_input, ctx)
     except Exception as e:
         log.debug("the contract's command could not run", exc_info=True)
-        rec.update(started=False, tail=f"{type(e).__name__}: {e}"[:H.CHECK_CHARS])
+        rec.update(started=False, tail=hidden_text(f"{type(e).__name__}: {e}")[:H.CHECK_CHARS])
         return rec
     text = tr.content if isinstance(tr.content, str) else str(tr.content)
-    rec.update(exit=exit_of({"text": text, "done": True, "is_error": tr.is_error}), tail=tail_of(text))
+    rec.update(exit=exit_of({"text": text, "done": True, "is_error": tr.is_error}), tail=tail_of(hidden_text(text)))
     # an error result without the Bash tool's note of a started command (aborted, timed out) and without an exit code
     # is a command it never launched (no shell found, a launch error): "Halo ran" is never said of it
     rec["started"] = (not tr.is_error or rec["exit"] is not None or any(n in text for n in STARTED_NOTES))

@@ -403,8 +403,7 @@ def shell_payloads(segment: str) -> list:
     head = _unquote(toks[0]).replace("\\", "/").rsplit("/", 1)[-1].lower()
     head = head[:-4] if head.endswith(".exe") else head
     if head in _wd._SHELLS:
-        body = _wd.shell_c_payload([head] + toks[1:])
-        return [_unquote(body)] if body else []
+        return [_unquote(body) for body in _wd.shell_c_payloads([head] + toks[1:])]  # also behind `-eo pipefail`
     if head != "wsl":
         return []
     i = 2 if toks[1:2] == ["~"] else 1  # second fixer: `wsl ~ python x` runs python in the Linux home

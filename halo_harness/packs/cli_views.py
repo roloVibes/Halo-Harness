@@ -87,7 +87,7 @@ def inspect_payload(pack, snap, *, cwd=None) -> dict:
     needed: "dict[str, list[str]]" = {}
     for perm, why in G.needs(pack, data=snap.state):
         needed.setdefault(perm, []).append(why)
-    perms = [{"name": p, "needed_by": needed.get(p, []), "granted": p in granted, "what": G.what(p)}
+    perms = [{"name": p, "needed_by": needed.get(p, []), "granted": p in granted, "what": G.what(p, pack)}
              for p in G.requested(pack, data=snap.state)]
     m = pack.manifest
     problems = [f"pack.yaml: {line}" for line in pack.problems] + list(snap.problems.get(pack.id, []))

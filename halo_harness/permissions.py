@@ -1032,9 +1032,7 @@ def _segment_payloads(seg: str) -> list:
     item 16). Literal text only, matched against the user's own rules."""
     out = list(_ps.payload_strings(seg))
     tokens = _deny_tokens(seg)
-    shell = _words.shell_c_payload(tokens)
-    if shell:
-        out.append(shell)
+    out += _words.shell_c_payloads(tokens)  # 3.6.0.48: also behind `-eo pipefail`, `--rcfile FILE` (perm_words)
     if len(tokens) > 1 and tokens[0] == "eval":
         out.append(" ".join(tokens[1:]))
     return out
@@ -1119,8 +1117,8 @@ def _is_opaque_reexec(command: str) -> bool:
         # opaque string; so is `exec`/`watch` reaching a shell through the
         # wrapper strip above (head is already the shell here).
         if head in ("sh", "bash", "zsh", "dash", "ksh"):
-            if any(re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", t) for t in tokens[1:3]):
-                return True
+            if any(re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", t) for t in tokens[1:3]) or _words.shell_c_payloads(tokens):
+                return True  # 3.6.0.48 (the pre-release reading): a `-c` behind `-eo pipefail` or `--rcfile FILE` too
             if any(t.startswith("<<") for t in tokens[1:]) or "-s" in tokens[1:2]:
                 return True
             if len(tokens) == 1:  # a bare shell reads its script from stdin
@@ -1170,6 +1168,18 @@ _RO_GIT_BARE = frozenset({
 })
 # 3.6.0.46 r2 (R1/R2): the read-only subcommands that contact no remote (ls-remote and remote do)
 _GIT_LOCAL_SUBS = (_RO_GIT_BARE - {"ls-remote"}) | {"config", "stash", "worktree", "branch", "tag"}
+
+
+def _is_junction(path) -> bool:
+    """3.6.0.48 (the pre-release reading): a Windows junction. `os.path.isjunction` is Python 3.12's; on 3.10 and
+    3.11 the reparse tag of the name itself says it (before, a junction read as the folder it points to there)."""
+    probe = getattr(os.path, "isjunction", None)
+    try:
+        if probe is not None:
+            return bool(probe(str(path)))
+        return getattr(os.lstat(str(path)), "st_reparse_tag", 0) == 0xA0000003  # IO_REPARSE_TAG_MOUNT_POINT
+    except OSError:
+        return False
 
 
 def _git_remote_contacts(rest: list) -> bool:
@@ -1825,7 +1835,7 @@ class Decision:
     # crew/run_consent.py can tell it from an explicit ask rule; every other decision leaves it False.
     mode_ask: bool = False
     # 3.6.0.48 Q12: the mode-table row of a mode's ask ("read_outside" for a read outside the working folders, which
-    # crew/run_consent.lift leaves as it is); "" for every other decision.
+    # crew/run_consent.lift lifts like any other ask a mode makes for a command); "" for every other decision.
     category: str = ""
 
 
@@ -2646,7 +2656,7 @@ class PermissionEngine:
         Review (bash-rules#2): `follow` (the word ends in `/`, as in `rm -rf link/`): a link is followed, as rm and mv
         follow it then, and the folder is walked under the link's name and under its real one."""
         try:
-            link = target.is_symlink() or getattr(os.path, "isjunction", lambda _p: False)(str(target))
+            link = target.is_symlink() or _is_junction(target)
             if (link and not follow) or not target.is_dir():
                 return None
         except OSError:
@@ -3105,8 +3115,11 @@ class PermissionEngine:
                 remote = False  # 3.6.0.48 B1: gh's own git reads the repo (branch, remotes); GitHub is gh's API
             elif sub == "remote":  # r3: `git remote [-v]` and `git remote show -n` list the config, contact nothing
                 remote = _git_remote_contacts(tokens[at + 2:])
-            elif "--filters" in tokens[at + 1:]:  # review own-git#1: `cat-file --filters` runs the user's git-lfs
-                remote = True  # smudge, which downloads a missing object through the folder's ssh, askpass, helper
+            elif any(len(t) >= 4 and "--filters".startswith(t) for t in tokens[at + 1:]):
+                # review own-git#1: `cat-file --filters` runs the user's git-lfs smudge, which downloads a missing
+                # object through the folder's ssh, askpass, helper. 3.6.0.48 (the pre-release reading): also cut
+                # short as git's parse-options takes it (`--filt`, `--filter`; `--f` alone git refuses as ambiguous)
+                remote = True
             if (cwd is None and seg not in known) or (cwd is not None and repo_config_runs_program(cwd, remote)):
                 return True
             if any(t.startswith("XDG_CONFIG_HOME=") for t in tokens[:at]):  # a user config the line names (r2 item 4)
@@ -3387,11 +3400,45 @@ class PermissionEngine:
             if sub == ["blame"]:
                 extra = [v for a, v in zip(rest, rest[1:]) if a == "--contents"] + \
                     [a.split("=", 1)[1] for a in rest if a.startswith("--contents=")]
+            if sub == ["ls-remote"]:  # 3.6.0.48 (the pre-release reading): a repository named as a folder is read
+                extra = self._ls_remote_paths(rest)
             return ["."] + extra + self._git_path_options(args)
         words = [w for w in self._bash_reader_paths(head, args) if w != "-"]
         if not words and (head in self._RO_CWD_VERBS or self._reader_walks_dirs(head, args)):
             words = ["."]
         return words
+
+    _LS_REMOTE_VALUE_OPTS = frozenset({"-o", "--server-option", "--upload-pack", "--exec", "--sort"})
+
+    @classmethod
+    def _ls_remote_paths(cls, rest: list) -> list:
+        """3.6.0.48 (the pre-release reading): the folders `git ls-remote <repository> [<patterns>]` names. Its
+        repository may be a folder (`git ls-remote ../other`, `file:///srv/x`): git then prints that repository's
+        branch and tag names and commit ids. An address of another machine (`https://...`, `host:path`) is no path;
+        a remote's name and a pattern are relative words, inside by their text; a `$` word is left as before (as for
+        `git diff`)."""
+        out, skip = [], False
+        for a in rest:
+            if skip or a.startswith("-"):
+                skip = not skip and a in cls._LS_REMOTE_VALUE_OPTS
+                continue
+            if any(ch in a for ch in "$`"):
+                continue
+            if a[:7].lower() == "file://":
+                p = a[7:]
+                p = p[9:] if p[:10].lower() == "localhost/" else p
+                if re.match(r"/[A-Za-z]:[\\/]", p):
+                    p = p[1:]  # file:///C:/x
+                elif not p.startswith("/") and not re.match(r"[A-Za-z]:[\\/]", p):
+                    p = "//" + p  # file://host/share: another machine's share
+                out.append(p)
+            elif re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", a):
+                continue
+            elif re.match(r"[^/\\:]+:", a) and not re.match(r"[A-Za-z]:(?:[\\/]|$)", a):
+                continue  # host:path, as git reads it (no slash before the colon); `C:/x` and `C:` are a drive's
+            else:
+                out.append(a)
+        return out
 
     @staticmethod
     def _git_path_options(args: list) -> list:

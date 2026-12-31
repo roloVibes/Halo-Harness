@@ -390,6 +390,79 @@ def test_halos_other_secret_files(ctx: Ctx):
         ctx.check(f"a Read of its first two lines hides the body line, got {r.content!r}", PEM_LINES[0] not in str(r.content))
 
 
+class _Raises:
+    """A stand-in tool whose run raises with `text` in its message (a server's error, a parser's)."""
+    name = "Boom"
+
+    def __init__(self, text):
+        self.text = text
+
+    def run(self, input, ctx):
+        raise RuntimeError(self.text)
+
+
+@test
+def test_late_a_padded_pem_line_and_a_tool_that_raises(ctx: Ctx):
+    """The pre-release reading. (1) A PEM body line that ends in `=` padding read as NAME=value (the pattern crossed
+    the line break), and the whole file then gave no value: every body line is a value now. (2) The error line the
+    registry writes when a tool raises went out as it was: it is searched like a tool's text."""
+    from halo_harness.host import state as S
+    from halo_harness.tools import halo_secrets
+    from halo_harness.tools.base import ToolContext
+    from halo_harness.tools.registry import ToolRegistry
+    padded = PEM_LINES[:2] + ["Qq90PpCdEfGh" + "Ij" * 3 + "=="]
+    with ConfigHome() as h:
+        _seed(h)
+        key = S.host_dir(h.state) / "key.pem"
+        key.parent.mkdir(parents=True, exist_ok=True)
+        key.write_text("-----BEGIN PRIVATE KEY-----\n" + "\n".join(padded) + "\n-----END PRIVATE KEY-----\n",
+                       encoding="utf-8")
+        for line in padded:
+            out, n = halo_secrets.mask(f"printed: {line}")
+            ctx.check(f"a body line of a padded PEM key is hidden, got {n} for {line[:12]}...", n >= 1 and line not in out)
+        reg = ToolRegistry(tools=[_Raises(f"the server said token={TOKEN}")])
+        r = reg.dispatch("Boom", {}, ToolContext(cwd=h.repo, bash_state={"cwd": str(h.repo)}))
+        ctx.check(f"the error line of a tool that raises has the value hidden, got {r.content!r}",
+                  r.is_error and TOKEN not in str(r.content) and "[hidden]" in str(r.content)
+                  and "RuntimeError" in str(r.content))
+        r = ToolRegistry(tools=[_Raises("no such file")]).dispatch("Boom", {}, ToolContext(cwd=h.repo))
+        ctx.check(f"an error line with no value in it is as before, got {r.content!r}",
+                  r.content == "Tool 'Boom' raised RuntimeError: no such file")
+
+
+@test
+def test_late_the_output_of_a_helper_contracts_check_is_searched(ctx: Ctx):
+    """The pre-release reading: Halo runs a helper contract's check command itself, with the helper's Bash tool and
+    not through the tool registry, so `guarded` never saw its output: the tail kept in the record held a value of
+    Halo's secret files as it stood. It is searched now; the exit code is read from the output as before."""
+    import threading
+    from types import SimpleNamespace
+    from halo_harness.agent.helper_contract import run_check
+    from halo_harness.permissions import PermissionEngine
+    from halo_harness.tools.base import ToolResult
+    with ConfigHome() as h:
+        _seed(h)
+
+        def child(run):
+            return SimpleNamespace(
+                tool_registry={"Bash": SimpleNamespace(run=run)},
+                permission_engine=PermissionEngine(mode="bypassPermissions", cwd=str(h.repo)), hook_runner=None,
+                cwd=str(h.repo), abort=threading.Event(), tool_env=None, log=SimpleNamespace(session_id="s1"),
+                _apply_post_tool_use_hooks=lambda *a, **k: None, _run_consent=None)
+        rec = run_check(child(lambda i, c: ToolResult(f"3 passed\nthe token is {TOKEN}\n[exit code 0]")), "npm test",
+                        agent_id="a1")
+        ctx.check(f"the check ran and its exit is read, got {rec.get('decided')!r} {rec.get('exit')!r}",
+                  rec.get("decided") == "allow" and rec.get("exit") == 0)
+        ctx.check(f"the tail in the record has the value hidden, got {rec.get('tail')!r}",
+                  TOKEN not in str(rec.get("tail")) and "[hidden]" in str(rec.get("tail")))
+        rec = run_check(child(lambda i, c: (_ for _ in ()).throw(OSError(f"cannot open {TOKEN}"))), "npm test",
+                        agent_id="a1")
+        ctx.check(f"so has the line of a check that could not start, got {rec.get('tail')!r}",
+                  rec.get("started") is False and TOKEN not in str(rec.get("tail")) and "[hidden]" in str(rec.get("tail")))
+        rec = run_check(child(lambda i, c: ToolResult("3 passed\n[exit code 0]")), "npm test", agent_id="a1")
+        ctx.check(f"a tail with no value in it is as before, got {rec.get('tail')!r}", rec.get("tail") == "3 passed")
+
+
 @test
 def test_values_of_a_file_that_is_not_json(ctx: Ctx):
     """3.6.0.48 (L1136c): a Studio info file or an MCP OAuth token file that cannot be read as JSON (a byte-order mark

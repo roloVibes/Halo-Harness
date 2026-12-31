@@ -198,6 +198,18 @@ def test_e2_another_shell_four_deep_meets_the_rule(ctx: Ctx, lab: Path):
     too): past three nested shells the text is not read and nothing fails closed."""
     _held(ctx, _engine("auto", lab, deny=("PowerShell(python:*)",)), [
         "wsl bash -c \"bash -c 'bash -c python'\"", "cmd /c cmd /c cmd /c cmd /c python x"])
+    # the pre-release reading: a shell started with clustered options hands its text over too (perm_words)
+    _held(ctx, _engine("auto", lab, deny=("PowerShell(python:*)",)), [
+        "bash -eo pipefail -c 'python x'", "bash --rcfile f -c 'python x'"], want=("deny",))
+    # the pre-release reading: SECURITY.md says such a line meets the FIRST deny or ask rule, whatever it names
+    _held(ctx, _engine("auto", lab, deny=("PowerShell(New-Item:*)",)), [
+        "cmd /c cmd /c cmd /c cmd /c dir", "powershell -Command powershell -Command powershell -Command "
+        "powershell -Command dir"], want=("deny",))
+    _held(ctx, _engine("auto", lab, ask=("PowerShell(New-Item:*)",)), ["cmd /c cmd /c cmd /c cmd /c dir"],
+          want=("ask",))
+    d = _engine("auto", lab, deny=("PowerShell(New-Item:*)",)).decide("PowerShell", {"command": "cmd /c cmd /c dir"},
+                                                                     None)
+    ctx.check(f"two deep and no rule on `dir`: allowed in auto, got {d.action}", d.action == "allow")
 
 
 @test

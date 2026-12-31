@@ -124,6 +124,24 @@ def test_r1_everyday_git_diff_lines_stay_allowed(ctx: Ctx):
         _allowed(ctx, lab, cmd, cmd)
 
 
+@test
+def test_late_git_ls_remote_of_a_folder_outside_is_a_read_outside(ctx: Ctx):
+    """The pre-release reading: `git ls-remote <folder>` prints that repository's branch and tag names and commit
+    ids, and 3.6.0.48's read-outside check did not count its repository operand: a folder outside the working
+    folders ran without a question in every mode. A remote's name, a pattern and an address of another machine are
+    no path outside."""
+    lab = _lab()
+    s = lab["s"]
+    for cmd in (f"git ls-remote {s}", f"git ls-remote --heads {s} main", "git ls-remote ../secret",
+                f"git ls-remote file://{s}", f"git ls-remote file:///{s.lstrip('/')}", f"git ls-remote -o x {s}",
+                f"git ls-remote --sort version:refname {s}"):
+        _manual_modes_ask(ctx, lab, cmd, cmd.replace(s, "<S>").replace(s.lstrip("/"), "<S>"))
+    for cmd in ("git ls-remote", "git ls-remote origin", "git ls-remote --tags origin 'v*'", "git ls-remote .",
+                "git ls-remote https://example.com/x.git", "git ls-remote git@example.com:x/y.git main",
+                "git ls-remote ssh://example.com/srv/x.git", "git ls-remote origin refs/heads/main"):
+        _allowed(ctx, lab, cmd, cmd)
+
+
 # ---- bash-reads#2: a here-document's text is no file name ------------------------------------------------------
 
 def _lifted(lab, cmd, mode="default"):

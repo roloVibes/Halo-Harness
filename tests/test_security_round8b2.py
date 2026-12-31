@@ -136,6 +136,25 @@ def test_l1030_grant_all_asks_before_a_packs_mcp_server_starts(ctx: Ctx):
         code, _out, err = h.cli("enable", "mcp-only-pack", "--grant", "mcp:demo")
         ctx.check(f"naming the grant is the yes, got {code} {err!r}", code == 0
                   and "mcp:demo" in S.granted("mcp-only-pack", S.load(h.state)))
+        # the pre-release reading: a server its entry reaches by a url is asked for in the same question, and its
+        # line says what it is (before, it too read "starts as a program with your rights")
+        src = h.sources / "mcp-url-pack"
+        src.mkdir(parents=True)
+        (src / ".mcp.json").write_text(json.dumps({"mcpServers": {"far": {"type": "http",
+                                                                         "url": "https://example.com/mcp"}}}),
+                                       encoding="utf-8")
+        (src / "pack.yaml").write_text("id: mcp-url-pack\nname: MCP by url\nversion: 0.1.0\ndescription: One url "
+                                       "server.\nauthor: Halo tests\nlicense: MIT\nhalo_api: {min: \"1.1\"}\n"
+                                       "permissions: [\"mcp:far\", \"network\"]\n", encoding="utf-8")
+        h.install(src)
+        pack = find("mcp-url-pack", cwd=h.repo, state_dir=h.state)
+        lines = G.power_lines(pack, ["mcp:far", "network"], h.state)
+        ctx.check(f"a url server's line says it is reached at its url, got {lines!r}",
+                  len(lines) == 1 and "mcp:far" in lines[0] and "is reached at the url" in lines[0]
+                  and "starts as a program" not in lines[0])
+        ok, lines = G.enable(pack, grant_all=True, state_dir=h.state)
+        ctx.check(f"a url server too is refused without a yes, got {ok} {lines}",
+                  not ok and any("mcp:far" in ln for ln in lines))
 
 
 @test

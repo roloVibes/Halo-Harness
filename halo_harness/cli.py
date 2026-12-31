@@ -295,6 +295,8 @@ def _json_or_file_problem(flag: str, spec, base: Path) -> str:
         json.loads(text)
     except ValueError as e:
         return f"{flag}: {spec if len(str(spec)) <= 60 else str(spec)[:57] + '...'}: not valid JSON ({e})"
+    except RecursionError:  # 3.6.0.48 (the pre-release reading): up to 3.6.0.47 a traceback; one line, as above
+        return f"{flag}: {spec if len(str(spec)) <= 60 else str(spec)[:57] + '...'}: not valid JSON (nested too deep)"
     return ""
 
 

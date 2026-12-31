@@ -121,13 +121,17 @@ def _values(path: Path) -> "list[str]":
                 pass
     pairs = re.findall(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", text, re.M)
     every = in_a_worker()  # 3.6.0.32 C2 (check C2-1): in a hand-out worker every value of the file, whatever its name
-    if pairs:
-        return quoted + [v.strip().strip("'\"") for k, v in pairs if every or KEYISH.search(k)]
-    if "-----BEGIN" in text:  # 3.6.0.48 (L1136d): a PEM key gives each body line, so a part of it printed is hidden
+    named = [v.strip().strip("'\"") for k, v in pairs if every or KEYISH.search(k)]
+    if "-----BEGIN" in text:  # 3.6.0.48 (L1136d): a PEM key gives each body line, so a part of it printed is hidden.
+        # The pre-release reading: looked at before the NAME=value reading, because a body line that ends in `=`
+        # padding reads as one (`<line>=` and the next line as its value), and such a file then gave no value at all
         lines = [ln.strip() for ln in text.splitlines() if PEM_BODY.match(ln.strip())]
-    else:  # a one-line key file (`<key>`, or `halo: <key>` as engines/launch_env.py writes one): its last word too
-        words = text.split()
-        lines = words[-1:] if text.strip() and "\n" not in text.strip() and text.lstrip()[:1] not in "{[" else []
+        return quoted + named + lines + [text.strip()]
+    if pairs:
+        return quoted + named
+    # a one-line key file (`<key>`, or `halo: <key>` as engines/launch_env.py writes one): its last word too
+    words = text.split()
+    lines = words[-1:] if text.strip() and "\n" not in text.strip() and text.lstrip()[:1] not in "{[" else []
     return quoted + lines + [text.strip()]
 
 
@@ -179,6 +183,20 @@ def _shown() -> bool:
         return get_config_value(SETTING, default=False) is True
     except Exception:
         return False
+
+
+def hidden_text(text: str) -> str:
+    """3.6.0.48 (the pre-release reading): one text with the values of Halo's secret files hidden, for the error line
+    tools/registry.py writes itself when a tool raises (`guarded` below never sees that line). The text as it is when
+    the setting shows the values or the check cannot run."""
+    try:
+        if not isinstance(text, str) or not text or _shown():
+            return text
+        out, n = mask(text, _hidden_values())
+        note = "\n(Halo hid {} secret value(s) of its own files in this output; " + HOW + ")"
+        return out + note.format(n) if n else text
+    except Exception:  # noqa: BLE001 -- the guard never breaks a tool
+        return text
 
 
 def guarded(tool, name: str, input: dict, ctx):

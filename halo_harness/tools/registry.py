@@ -198,7 +198,13 @@ class ToolRegistry:
             from halo_harness.tools.halo_secrets import guarded
             result = guarded(tool, name, input if isinstance(input, dict) else {}, ctx)
         except Exception as e:  # a tool must never crash the loop
-            result = ToolResult(f"Tool {name!r} raised {type(e).__name__}: {e}", is_error=True)
+            text = f"Tool {name!r} raised {type(e).__name__}: {e}"
+            try:  # 3.6.0.48 (the pre-release reading): this line is searched for Halo's own secret values too
+                from halo_harness.tools.halo_secrets import hidden_text
+                text = hidden_text(text)
+            except Exception:  # noqa: BLE001
+                pass
+            result = ToolResult(text, is_error=True)
         result.duration_ms = round((time.monotonic() - t0) * 1000, 1)
         return result
 

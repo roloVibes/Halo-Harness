@@ -82,6 +82,33 @@ def test_studio_asks_the_owner_before_a_grant_that_runs_a_packs_code(ctx: Ctx):
         ctx.check(f"with yes it is given, got {status} {got.get('lines', [''])[:1]}", status == 200)
 
 
+@test
+def test_studio_asks_before_the_grant_of_a_packs_mcp_server(ctx: Ctx):
+    """3.6.0.48 (L1030, the pre-release reading): the Pack Manager's dialog shows an `mcp:<server>` grant of a pack
+    Halo does not ship too, one started as a program and one reached by a url, each with its own line."""
+    import json
+    with PackStudio() as s:
+        src = s.sources / "mcp-two-pack"
+        src.mkdir(parents=True)
+        (src / ".mcp.json").write_text(json.dumps({"mcpServers": {
+            "demo": {"command": "node", "args": ["s.js"]},
+            "far": {"type": "http", "url": "https://example.com/mcp"}}}), encoding="utf-8")
+        (src / "pack.yaml").write_text("id: mcp-two-pack\nname: MCP two\nversion: 0.1.0\ndescription: Two servers."
+                                       "\nauthor: Halo tests\nlicense: MIT\nhalo_api: {min: \"1.1\"}\n"
+                                       "permissions: [\"mcp:demo\", \"mcp:far\", \"network\"]\n", encoding="utf-8")
+        s.install(src, enable=True, grants=[])
+        status, got, _h = s.call("POST", "pack/mcp-two-pack/grant", {"need": "mcp:demo"})
+        ctx.check(f"409 needs_yes for a stdio server's grant, got {status} {got}",
+                  status == 409 and got.get("needs_yes") is True
+                  and any("mcp:demo: its MCP server demo starts as a program" in ln for ln in got.get("problems", [])))
+        status, got, _h = s.call("POST", "pack/mcp-two-pack/grant", {"need": "mcp:far"})
+        ctx.check(f"409 needs_yes for a url server's grant, with its own line, got {status} {got}",
+                  status == 409 and got.get("needs_yes") is True
+                  and any("mcp:far: its MCP server far is reached at the url" in ln for ln in got.get("problems", [])))
+        status, got, _h = s.call("POST", "pack/mcp-two-pack/grant", {"need": "mcp:far", "yes": True})
+        ctx.check(f"with yes it is given, got {status}", status == 200)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

@@ -237,9 +237,14 @@ def test_cat_file_filters_counts_the_remote_only_keys(ctx: Ctx):
         repo = _fake_repo(cfg)
         _check(ctx, f"{cfg!r}", repo, ["git cat-file --filters HEAD:a.bin",
                                        "git cat-file --batch --filters"], _NOT_RO)
+        # the pre-release reading: git takes the option cut short (git 2.45.1 answered `cat-file --filt` with
+        # "<rev> required with '--filters'"), and 3.6.0.48's first fix looked for the whole word only
+        _check(ctx, f"{cfg!r}, cut short", repo, ["git cat-file --filt HEAD:a.bin", "git cat-file --filter HEAD:a.bin",
+                                                  "git cat-file --fi HEAD:a.bin"], _NOT_RO)
         _check(ctx, f"{cfg!r}, no --filters", repo, ["git cat-file -p HEAD:a.bin", "git status", "git log"], _RO)
     repo = _fake_repo()
-    _check(ctx, "a clean config", repo, ["git cat-file --filters HEAD:a.bin", "git cat-file -p HEAD:a.bin"], _RO)
+    _check(ctx, "a clean config", repo, ["git cat-file --filters HEAD:a.bin", "git cat-file -p HEAD:a.bin",
+                                         "git cat-file --filt HEAD:a.bin"], _RO)
 
 
 # ---- own-git#2: a split index ----------------------------------------------------------------------------------------

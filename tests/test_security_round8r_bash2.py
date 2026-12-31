@@ -100,6 +100,62 @@ def test_r2_a_trailing_slash_on_a_link_walks_the_folder_it_points_to(ctx: Ctx):
     ctx.check(f"auto: `rm -rf dist/` (no rule below it) is allowed as before, got {d.action}", d.action == "allow")
 
 
+@test
+def test_late_a_shell_started_with_clustered_options_hands_its_text_to_the_rules(ctx: Ctx):
+    """The pre-release reading (met while its `bash -eO dotglob` point was tested): `bash -eo pipefail -c '...'`,
+    `bash -euo pipefail -c '...'` and `bash --rcfile FILE -c '...'` ended Halo's reading of the shell's options
+    before the `-c`. The string then met no rule (a deny rule `Bash(python:*)` let `bash -eo pipefail -c 'python
+    x.py'` run in `auto`), and it was not asked about as text Halo cannot scan. 3.6.0.47 did the same."""
+    w = _work()
+    deny = [_rule("Bash(python:*)", w)]
+    for cmd in ("bash -eo pipefail -c 'python x.py'", "bash -euo pipefail -c 'python x.py'",
+                "bash -eO extglob -c 'python x.py'", "bash -eoc pipefail 'python x.py'",
+                "bash --rcfile x -c 'python x.py'", "bash --init-file x -c 'python x.py'",
+                "bash -rcfile x -c 'python x.py'", "bash --norc --noprofile -c 'python x.py'",
+                "bash -o pipefail -o errexit -c 'python x.py'", "sh -eo errexit -c 'python x.py'",
+                "zsh -oerrexit -c 'python x.py'", "zsh --emulate sh -c 'python x.py'", "zsh --no-rcs -c 'python x.py'",
+                "sudo bash -eo pipefail -c 'python x.py'", "bash -c 'python x.py'", "bash -lc 'python x.py'"):
+        for mode in ("default", "auto", "bypassPermissions"):
+            d = _decide(mode, w, deny, cmd)
+            ctx.check(f"{mode}, Bash(python:*): `{cmd}` is denied, got {d.action} ({d.reason[:60]})",
+                      d.action == "deny")
+    plain, clustered = _decide("auto", w, deny, "bash -c 'ls'"), _decide("auto", w, deny, "bash -eo pipefail -c 'ls'")
+    ctx.check(f"auto, with a Bash deny rule: a text that names nothing denied is decided as `bash -c 'ls'` is "
+              f"({plain.action}), got {clustered.action}", clustered.action == plain.action == "ask")
+    rd = [_rule("Read(build/sub/.env)", w)]
+    d = _decide("auto", w, rd, "bash -euo pipefail -c 'cat build/sub/.env'")
+    ctx.check(f"auto, Read(build/sub/.env): the `cat` inside is refused, got {d.action}", d.action == "deny")
+    d = _decide("auto", w, [], "bash -eo pipefail -c 'ls'")
+    ctx.check(f"auto, no rule: allowed as before, got {d.action}", d.action == "allow")
+    from halo_harness import perm_words as W
+    for line, want in ((["bash", "-eo", "pipefail", "-c", "X"], ["X"]), (["bash", "-c", "X", "a", "b"], ["X"]),
+                       (["bash", "x.sh", "-c", "X"], []), (["bash", "-e", "x.sh"], []),
+                       (["zsh", "-oerrexit", "-c", "X"], ["X"]), (["bash", "--rcfile", "f", "-c", "X"], ["X"])):
+        ctx.check(f"{line}: the strings are {want}, got {W.shell_c_payloads(line)}", W.shell_c_payloads(line) == want)
+
+
+@test
+def test_late_rm_of_a_junction_takes_only_the_junction_away_on_every_python(ctx: Ctx):
+    """The pre-release reading: `os.path.isjunction` is Python 3.12's. On 3.10 and 3.11 a junction read as the folder
+    it points to, so `rm -rf jlink` (no slash) was refused under an Edit rule on a file below that folder, where the
+    notes say it is decided as before."""
+    if os.name != "nt":
+        raise SkipTest("a junction is Windows's")
+    w = _work()
+    try:
+        import _winapi
+        _winapi.CreateJunction(str(w / "build"), str(w / "jlink"))
+    except (ImportError, OSError, AttributeError) as e:
+        raise SkipTest(f"no junction can be made here: {e}")
+    ed = [_rule("Edit(.env)", w)]
+    d = _decide("auto", w, ed, "rm -rf jlink")
+    ctx.check(f"auto, Edit(.env): `rm -rf jlink` takes the junction away only: allowed, got {d.action} "
+              f"({d.reason[:70]})", d.action == "allow")
+    d = _decide("auto", w, ed, "rm -rf jlink/")
+    ctx.check(f"auto, Edit(.env): `rm -rf jlink/` empties build/ (build/sub/.env): denied, got {d.action}",
+              d.action == "deny")
+
+
 # ---- bash-rules#3 ---------------------------------------------------------------------------------------------------
 
 @test

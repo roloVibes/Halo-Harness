@@ -144,7 +144,10 @@ def test_l955_shopt_dotglob_globs_meet_the_rules(ctx):
     rd = [_rule("Read(.hid/**)", w)]
     for cmd in ("shopt -s dotglob; cat */k.txt", "shopt -s dotglob\ncat */k.txt", "GLOBIGNORE=x; cat */k.txt",
                 "shopt -s nocaseglob dotglob; cat */K.TXT", "shopt -s globstar dotglob; cat **/k.txt",
-                "bash -O dotglob -c 'cat */k.txt'"):
+                "bash -O dotglob -c 'cat */k.txt'",
+                # the pre-release reading: bash reads `O` inside a cluster of its short options too
+                "bash -eO dotglob -c 'cat */k.txt'", "bash -Oe dotglob -c 'cat */k.txt'",
+                "bash -OO extdebug dotglob -c 'cat */k.txt'"):
         for mode in ("default", "auto"):
             d = _eng(mode, w, rd).decide("Bash", {"command": cmd})
             ctx.check(f"{mode}: `{cmd}` under Read(.hid/**) is denied, got {d.action} ({d.reason})", d.action == "deny")
@@ -162,7 +165,10 @@ def test_l955_shopt_dotglob_globs_meet_the_rules(ctx):
 def test_l955_the_option_reader(ctx):
     for line, want in (("shopt -s dotglob; ls", True), ("GLOBIGNORE=.:..; ls", True), ("bash -O extglob -c x", True),
                        ("shopt -u dotglob", True), ("ls *.txt", False), ("echo shopt", True),
-                       ("export GLOBIGNORE", True), ("grep -O x", False)):
+                       ("export GLOBIGNORE", True), ("grep -O x", False), ("bash -eO dotglob -c x", True),
+                       ("bash -Oe globstar -c x", True), ("bash +eO extglob -c x", True),
+                       ("bash -OO extdebug nullglob -c x", True), ("bash -e -c 'ls'", False),
+                       ("bash -eO extdebug -c x", False)):
         ctx.check(f"{line!r}: sets glob options {want}", PS.sets_glob_options(line) is want)
 
 
