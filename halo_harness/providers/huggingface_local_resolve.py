@@ -85,14 +85,15 @@ def resolve_local_server(name: Optional[str], env: Optional[dict] = None, *,
     only when THIS id-matched path is what decided it."""
     from halo_harness.providers.huggingface import resolve_huggingface_local_server
     manual = resolve_huggingface_local_server(name)
-    if manual is not None:
-        return ResolvedLocalServer(name=manual.name, base_url=manual.url, api_key=manual.api_key)
+    from halo_harness.providers.local_server_cmd import key_for_url  # 3.6.0.48 D2 (L902): a server Halo started
+    if manual is not None:  # 3.6.0.48 review: a configured entry for a server Halo started gets its key too
+        return ResolvedLocalServer(name=manual.name, base_url=manual.url,
+                                   api_key=manual.api_key or key_for_url(manual.url, state_dir=state_dir))
     if name:
         return None  # a NAMED ref that isn't configured must fail plainly, never fall back to auto-detect
     found = _found_local_server(model, env=env, state_dir=state_dir)
     if found is None or found.api_key:
         return found
-    from halo_harness.providers.local_server_cmd import key_for_url  # 3.6.0.48 D2 (L902): a server Halo started
     return ResolvedLocalServer(name=found.name, base_url=found.base_url,
                                api_key=key_for_url(found.base_url, state_dir=state_dir))
 

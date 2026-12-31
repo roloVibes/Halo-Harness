@@ -287,7 +287,7 @@ def find_free_port() -> int:
 
 
 def llama_server_argv(binary_argv: list, *, model_path, port: int, context_length: Optional[int] = None,
-                       model: Optional[str] = None, key_file=None) -> list:
+                       model: Optional[str] = None, key_file=None, key: Optional[str] = None) -> list:
     """Brief item 3's own exact flags: `-m <file> -c <fit> -ngl 99 -fa on
     --port <p> --host 127.0.0.1`. `-c` is omitted (llama-server's own
     documented default, "0, meaning load from the model" -- LOCAL-MODELS-
@@ -311,6 +311,8 @@ def llama_server_argv(binary_argv: list, *, model_path, port: int, context_lengt
     argv += ["-ngl", "99", "-fa", "on", "--port", str(port), "--host", "127.0.0.1"]
     if key_file is not None:  # 3.6.0.48 D2 (L902): the key in a private file (local_server_cmd.loopback_key)
         argv += ["--api-key-file", str(key_file)]
+    elif key:  # 3.6.0.48 review: a build that does not know --api-key-file (start_managed_server's second start)
+        argv += ["--api-key", str(key)]
     return argv
 
 
@@ -424,7 +426,8 @@ def _wait_ready(base_url: str, *, timeout: float, proc: "subprocess.Popen") -> "
 def start_managed_server(*, model: str, runtime: str, binary_argv: list, model_path, context_length=None,
                           port: Optional[int] = None, keep: bool = False, state_dir=None,
                           startup_timeout: Optional[float] = None,
-                          model_size_bytes: Optional[int] = None) -> "tuple[Optional[ManagedServer], Optional[str]]":
+                          model_size_bytes: Optional[int] = None,
+                          _key_on_argv: bool = False) -> "tuple[Optional[ManagedServer], Optional[str]]":
     """Spawns the child process, waits for `/v1/models` to answer, records
     it in the registry, and registers it in-process as `hf:local/<model>`
     for THIS session (`providers.huggingface_local_resolve.
@@ -454,7 +457,8 @@ def start_managed_server(*, model: str, runtime: str, binary_argv: list, model_p
         from halo_harness.providers.local_server_cmd import loopback_key
         key_file, _key = loopback_key(state_dir, f"llama-{port}")  # 3.6.0.48 D2 (L902): a key for this machine's server
         argv = llama_server_argv(binary_argv, model_path=model_path, port=port, context_length=context_length,
-                                  model=model, key_file=key_file)
+                                  model=model, key_file=None if _key_on_argv else key_file,
+                                  key=_key if _key_on_argv else None)
         if model_size_bytes is None:
             try:
                 model_size_bytes = Path(model_path).stat().st_size
@@ -493,7 +497,7 @@ def start_managed_server(*, model: str, runtime: str, binary_argv: list, model_p
     entry = ManagedServer(model=model, runtime=runtime, pid=proc.pid, port=port, base_url=base_url,
                            started=datetime.now(timezone.utc).isoformat(), keep=bool(keep),
                            owner_pid=owner_pid, owner_start=owner_start,
-                           proc_start=read_start(proc.pid), cmdline=list(argv), ready=False,
+                           proc_start=read_start(proc.pid), cmdline=_hide_key(argv), ready=False,
                            key_file=str(key_file) if key_file is not None else None)
     # Recorded before the (possibly multi-minute) readiness wait: a halo that
     # dies while the model loads still leaves a row `halo local stop` and the
@@ -524,6 +528,12 @@ def start_managed_server(*, model: str, runtime: str, binary_argv: list, model_p
         except OSError:
             pass  # a lingering temp file is harmless -- never worth failing this call over
         suffix = f" -- stderr: {tail}" if tail else ""
+        if exited_early and key_file is not None and not _key_on_argv and _refused_key_file(tail):
+            # 3.6.0.48 review: a build without --api-key-file: once more with --api-key (local_server.start's way)
+            return start_managed_server(model=model, runtime=runtime, binary_argv=binary_argv, model_path=model_path,
+                                        context_length=context_length, port=port, keep=keep, state_dir=state_dir,
+                                        startup_timeout=startup_timeout, model_size_bytes=model_size_bytes,
+                                        _key_on_argv=True)
         if exited_early:
             return None, f"{runtime} exited before answering {base_url}/models{suffix}"
         return None, f"{runtime} did not answer {base_url}/models within {effective_timeout:.0f}s{suffix}"
@@ -549,6 +559,16 @@ def start_managed_server(*, model: str, runtime: str, binary_argv: list, model_p
     # loses this entry (or has this entry lose one of its own).
     _upsert_registry_entry(state_dir, dict(entry.__dict__))
     return entry, None
+
+
+def _refused_key_file(tail: str) -> bool:
+    """The child's stderr says it does not know --api-key-file (the pool's reading: local_pool.launch._no_key_file)."""
+    text = (tail or "").lower()
+    return "--api-key-file" in text and any(w in text for w in ("invalid argument", "unknown argument", "unrecognized"))
+
+
+def _hide_key(argv: list) -> list:
+    return [("***" if i and argv[i - 1] == "--api-key" else x) for i, x in enumerate(argv)]
 
 
 _POPEN_LOCK = threading.Lock()
