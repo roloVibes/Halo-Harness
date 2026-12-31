@@ -32,6 +32,13 @@ def _head(tokens: list) -> str:
     return re.sub(r"(?i)\.exe$", "", head) if os.name == "nt" else head
 
 
+def _long(tok: str, option: str, shortest: int) -> bool:
+    """3.6.0.48 review (bash-rules#3): `tok`'s name (before `=`) is the long `option` or a prefix of it at least
+    `shortest` long, as GNU getopt_long takes a unique abbreviation (`rm --recu`, `sed --in`, `mv --targ=d`)."""
+    name = tok.partition("=")[0]
+    return len(name) >= shortest and option.startswith(name)
+
+
 def _split(head: str, args: list) -> "tuple[list, str, list]":
     """(positional operands, the -t / --target-directory folder or '', the values of value options)."""
     pos, target, values, take = [], "", [], None
@@ -45,8 +52,8 @@ def _split(head: str, args: list) -> "tuple[list, str, list]":
             continue
         if tok.startswith("--"):
             name, eq, value = tok.partition("=")
-            if name == "--target-directory":
-                target, take = (value, None) if eq else ("", name)
+            if _long(name, "--target-directory", 3):
+                target, take = (value, None) if eq else ("", "--target-directory")
             elif name in ("--reference", "--suffix", "--size", "--mode", "--owner", "--group") and not eq:
                 take = name
             continue
@@ -115,8 +122,8 @@ def _sed_in_place_files(args: list) -> list:
             continue
         if tok.startswith("--"):
             name = tok.partition("=")[0]
-            in_place = in_place or name == "--in-place"
-            if name in ("--expression", "--file"):
+            in_place = in_place or _long(name, "--in-place", 3)
+            if _long(name, "--expression", 3) or _long(name, "--file", 4):
                 given, take = True, "=" not in tok
             continue
         if tok.startswith("-") and tok != "-":
@@ -143,7 +150,7 @@ def removed_trees(tokens: list) -> list:
     head, args = _head(tokens), tokens[1:]
     if head == "rm":
         short = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
-        if "r" in short or "R" in short or "--recursive" in args:
+        if "r" in short or "R" in short or any(_long(a, "--recursive", 3) for a in args):
             return _split(head, args)[0]
         return []
     if head == "mv":
@@ -255,7 +262,9 @@ def _curl_sources(args: list) -> list:
             continue
         if name in ("-d", "--data", "--data-ascii", "--data-binary", "--json", "-H", "--header"):
             f = _at_file(value)
-        elif name in ("--data-urlencode", "--variable"):
+        elif name in ("-w", "--write-out", "--proxy-header"):  # 3.6.0.48 review (bash-rules#8)
+            f = _at_file(value)
+        elif name in ("--data-urlencode", "--variable", "--url-query"):
             f = _at_file(value, named=True)
         elif name in ("-F", "--form"):
             v = value.partition("=")[2]
@@ -275,7 +284,8 @@ def _wget_sources(args: list) -> list:
         nxt = args[i + 1] if i + 1 < len(args) else None
         if tok.startswith("--"):
             name, eq, value = tok.partition("=")
-            if name in ("--post-file", "--body-file", "--input-file", "--config"):
+            if any(_long(name, o, k) for o, k in (("--post-file", 8), ("--body-file", 8), ("--input-file", 5),
+                                                  ("--config", 6))):  # 3.6.0.48 review (bash-rules#3)
                 out.append(value if eq else nxt)
         elif tok == "-i":
             out.append(nxt)
@@ -294,7 +304,8 @@ def source_walks(tokens: list) -> bool:
     short = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
     letters = {"scp": "r", "rsync": "ra", "zip": "rR"}[head]
     return any(c in short for c in letters) or any(
-        a in ("--recursive", "--archive", "--recurse-paths") for a in args)
+        a in ("--recursive", "--archive", "--recurse-paths") for a in args) or (head == "zip" and any(
+            _long(a, "--recurse-paths", 5) or _long(a, "--recurse-patterns", 5) for a in args))
 
 
 def read_sources(tokens: list) -> list:

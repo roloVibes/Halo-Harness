@@ -170,6 +170,7 @@ SKIP += [
      r"same words before and today .*so there is nothing to compare\.",
      "compare in other senses (PowerShell's Compare-Object, a review's base branch, a release's diff, checksums, the coach, "
      "`halo gym handout`'s two arms sent the same words)"),
+    (PY + "permissions_bash_io.py", r"^--compare-dest$", "rsync's own option name (--compare-dest), not Halo's Compare view"),
     ((PY + "media/*", PY + "providers/media_models.py"), r"/history/|^CLIP$|^clip$",
      "ComfyUI: its /history/ route and its CLIP text encoders"),
     (PY + "templates/packs/design/*", r"^history(\.jsonl)?$|render\.mp4 \(a clip\)",
@@ -430,6 +431,7 @@ PROBES = [
     ((PY + "audit_cli.py", "open a past run from history"),),
     ((PY + "doctor.py", "no replay recorded yet"),),
     ((PY + "update.py", "Compare two runs side by side"), (PY + "review/target.py", "Compare two runs side by side")),
+    ((PY + "permissions_bash_io.py", "Compare two runs side by side"),),
     ((PY + "media/comfy.py", "Export a clip of the session"),),
     ((PY + "templates/packs/design/run.py", "Export a clip of the session"),),
     ((PY + "studio/live_api.py", "live/replay"),),

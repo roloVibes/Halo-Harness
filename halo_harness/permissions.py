@@ -2569,8 +2569,9 @@ class PermissionEngine:
                         for t in targets:
                             target = Path(t) if (Path(t).is_absolute() or rooted) else (cwd / t)
                             hit = self._path_rule_hit(rules, "Edit", {"file_path": str(target)}, None, action=action)
-                            if hit is None and walk:
-                                hit = self._tree_write_hit(rules, target, action)
+                            if hit is None and walk:  # review (bash-rules#2): `rm -rf link/` follows the link
+                                hit = self._tree_write_hit(rules, target, action,
+                                                           follow=t.endswith(("/", "\\", "/.", "\\.")))
                             if hit is not None:
                                 return hit
                         if unsure is not None:
@@ -2580,16 +2581,22 @@ class PermissionEngine:
                                 return hit
         return None
 
-    def _tree_write_hit(self, rules: list, target: Path, action: str) -> Optional[Rule]:
+    def _tree_write_hit(self, rules: list, target: Path, action: str, follow: bool = False) -> Optional[Rule]:
         """3.6.0.48 (A3, L1081): a folder a recursive `rm` or a `mv` takes away: the first Edit path rule that names
         a file or folder in it (bounded walk, a cheap name match first; past 100000 entries, a rule that may name something below it), or None.
-        A link (or a junction) is taken away itself, not what it points to; a folder that is not there holds nothing."""
+        A link (or a junction) is taken away itself, not what it points to; a folder that is not there holds nothing.
+        Review (bash-rules#2): `follow` (the word ends in `/`, as in `rm -rf link/`): a link is followed, as rm and mv
+        follow it then, and the folder is walked under the link's name and under its real one."""
         try:
-            if target.is_symlink() or getattr(os.path, "isjunction", lambda _p: False)(str(target)) \
-                    or not target.is_dir():
+            link = target.is_symlink() or getattr(os.path, "isjunction", lambda _p: False)(str(target))
+            if (link and not follow) or not target.is_dir():
                 return None
         except OSError:
             return None
+        if link:
+            hit = self._tree_write_hit(rules, Path(os.path.realpath(str(target))), action)
+            if hit is not None:
+                return hit
         tools = _applicable_path_rule_source_tools("Edit", action)
         regexes = [path_rule_regex(r.value, r.base_dir or self.cwd, any_depth=True)[0]
                    for r in rules if r.kind == "path" and r.tool in tools and not r.negated]
@@ -2678,7 +2685,8 @@ class PermissionEngine:
                         target = Path(t) if (Path(t).is_absolute() or rooted) else (cwd / t)
                         hit = self._path_rule_hit(rules, "Read", {"file_path": str(target)}, None, action=action)
                         if hit is None and walks:
-                            hit = self._dir_rule_hit(rules, target, action, skip_hidden=skip_hidden)
+                            hit = self._dir_rule_hit(rules, target, action, skip_hidden=skip_hidden,
+                                                     cap=self._BASH_WALK_CAP)
                         if hit is not None:
                             return hit
                     hit = self._folder_rule_hit(rules, unsure, action, walks=walks or glob_opts) \
@@ -2738,28 +2746,63 @@ class PermissionEngine:
         return self._path_rule_hit(self.deny_rules, "Read", {"file_path": str(path)}, None,
                                    action="deny") is not None
 
-    def _dir_rule_hit(self, rules: list, target: Path, action: str, *, skip_hidden: bool = False) -> Optional[Rule]:
+    #: 3.6.0.48 review (bash-rules#4): the files a Bash line's folder walk reads before it answers by the folder
+    _BASH_WALK_CAP = 100000
+
+    def _dir_rule_hit(self, rules: list, target: Path, action: str, *, skip_hidden: bool = False,
+                      cap: int = 0) -> Optional[Rule]:
         """Bounded walk of directory `target`: the first file a Read path
         rule in `rules` names, or None (also None when `target` is no
-        directory or the walk passes 20000 files)."""
+        directory or the walk passes 20000 files). 3.6.0.48 review: a cheap
+        name match first, the full check for a possible hit or a link
+        (bash-rules#5); `cap` (a Bash line's walk): past `cap` files, a rule
+        that may name a file below the folder, not None (bash-rules#4)."""
         try:
             if not target.is_dir():
                 return None
         except OSError:
             return None
+        any_depth = action in ("deny", "ask")
+        tools = _applicable_path_rule_source_tools("Read", action)
+        regexes = [path_rule_regex(r.value, r.base_dir or self.cwd, any_depth=any_depth)[0]
+                   for r in rules if r.kind == "path" and r.tool in tools and not r.negated]
+        if not regexes:
+            return None
         seen = 0
-        for root, dirs, files in os.walk(str(target)):
-            dirs[:] = [d for d in dirs if d not in (".git", "node_modules")
-                       and not (skip_hidden and d.startswith("."))]
-            for name in files:
-                if skip_hidden and name.startswith("."):
+        stack = [(str(target), _abs_posix(target))]  # os.walk's order; a junction's files go by its real name
+        while stack:
+            root, here = stack.pop()
+            try:
+                with os.scandir(root) as it:
+                    entries = list(it)
+            except OSError:
+                continue
+            below = []
+            for e in entries:
+                try:
+                    is_dir, is_link = e.is_dir(), e.is_symlink()
+                except OSError:
+                    is_dir, is_link = False, False
+                if is_dir:
+                    if not is_link and e.name not in (".git", "node_modules") \
+                            and not (skip_hidden and e.name.startswith(".")):
+                        reparse = _IS_WINDOWS and getattr(e.stat(follow_symlinks=False), "st_file_attributes",
+                                                          0) & 0x400
+                        below.append((e.path, _abs_posix(e.path) if reparse else f"{here.rstrip('/')}/{e.name}"))
+                    continue
+                if skip_hidden and e.name.startswith("."):
                     continue
                 seen += 1
-                if seen > 20000:
-                    return None
-                hit = self._path_rule_hit(rules, "Read", {"file_path": os.path.join(root, name)}, None, action=action)
+                if seen > (cap or 20000):
+                    return self._folder_rule_hit(rules, str(target), action, walks=True) if cap else None
+                posix = f"{here.rstrip('/')}/{e.name}"
+                forms = [posix, _win_normalize_posix(posix)] if (_IS_WINDOWS and any_depth) else [posix]
+                if not is_link and not any(rx.match(f) for rx in regexes for f in forms):
+                    continue  # the cheap reading first; a possible hit is decided by the full check (negations)
+                hit = self._path_rule_hit(rules, "Read", {"file_path": e.path}, None, action=action)
                 if hit is not None:
                     return hit
+            stack.extend(reversed(below))
         return None
 
     def _dir_read_ask_hit(self, tool_name: str, tool_input: dict) -> Optional[Rule]:
