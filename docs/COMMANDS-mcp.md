@@ -67,18 +67,51 @@ No MCP servers configured in this directory (see above for connectors/other scop
 ### `mcp get <name> [--cwd DIR]`
 Prints one server's Scope/Status/Type/Command-or-URL/Instructions/Error/Tool
 count. Exit 1, `No MCP server found with name: <name>`, if unconfigured.
-Since 3.6.0.46 `mcp list` and `mcp get` show these parts of a stdio server's
-args as `<redacted>`: the value after a flag whose name ends in a secret word
+Since 3.6.0.48 `mcp list`, `mcp get` and `/mcp` show a stdio server's
+command and args as the entry writes them, before `${VAR}` is filled in, and
+`mcp fix` names the command so: `-t ${MY_TOKEN}` prints as it stands, and a
+plugin's `${CLAUDE_PLUGIN_ROOT}/server.js` too, not the expanded path (up to
+3.6.0.47 they showed the values filled in). In the command and the args they
+show as `<redacted>` the value after a flag whose name ends in a secret word
 (`--token X`, `--api-key=X`, `--accessToken X`, `--auth`, `--pat`,
-`--password`, `--pass`, `--cookie`, also written `/token X`), the value of an
-`-e NAME=value` or `--env NAME=value` pair, each value in the query or the
-fragment of a url in an arg (`https://host/mcp?key=<redacted>`), the value
-(8 characters or more) of an environment variable of Halo's whose name ends
-in such a word, and the key shapes Halo's redaction knows. An arg that holds
-none of these prints as written, for example a value after `-t`, `-k`,
-`--port`, `--token-file`, `--tokenizer` or `--max-tokens`. An arg that starts
-with `-` is read as a flag, never as the value of the flag before it: after
-`--token`, an arg `-abc` prints.
+`--password`, `--pass`, `--cookie`, also written `/token X`), since 3.6.0.48
+also one that starts with `-` (up to 3.6.0.47 it printed); the value of an
+`-e NAME=value` or `--env NAME=value` pair; each value in the query or the
+fragment of a url in an arg (`https://host/mcp?key=<redacted>`); the value
+of an environment variable whose name ends in such a word (inside a longer
+arg from 8 characters on, and since 3.6.0.48 a whole arg or its part after
+`=` at any length); and the key shapes Halo's redaction knows. `mcp list`,
+`mcp get` (its url line too) and `/mcp` also count your settings files'
+`env` blocks there; the fix line of `mcp fix` and of `/mcp`, and `mcp
+add`'s confirmation line, count only the environment Halo runs with.
+
+Since 3.6.0.48 they also hide a whole arg, its part after `=`, and a path
+segment of a url in an arg, that looks random. A value of 20 characters or
+more looks random when it is made only of letters, digits and
+`_ . + = ~ -` and holds a lower case letter, an upper case letter and a
+digit, or when it holds a UUID, a run of 32 or more hex digits, or a run of
+40 or more base64 characters (letters, digits, `+`, `/`) with a lower case
+letter, an upper case letter and a digit; a run counts only when no letter,
+digit or `_` stands right before or after it. So a UUID, a commit id and a
+name such as `--name=Project_Alpha-Release-2` read `<redacted>` too, and so
+does the arg after a secret-named switch that takes no value (`--auth --port
+8080` reads `--auth <redacted> 8080`). A name of lower case words, digits
+and `- _ .` (`server-postgres-v2.1.0`, `my-database-2024-backup.sqlite`)
+prints at any length when it holds none of those runs. An arg that none of
+these masks catches prints as written, after `-t`, `-k`, `--port`,
+`--token-file`, `--tokenizer` or `--max-tokens` too: for example a key
+under 20 characters (`-t svcValue1`), one that lacks a lower case letter,
+an upper case letter or a digit, one under 40 characters with a `/` or a
+`:` in it, and a key inside a path that is not a url (`/opt/<key>/run`)
+when the path as a whole does not look random. Give a server its token in
+the entry's `env`, or as a `${VAR}`. A remote server's url is shown with
+its `${VAR}` filled in, cut to scheme://host:port/path; a path segment that
+looks random, and the value (8 characters or more) of a secret-named
+variable, read `<redacted>` there. `mcp add`'s confirmation line masks the
+args and cuts a url the same way, and the file keeps what you typed; the
+deep dive's prompt masks the entry by its own rules (`***`, see
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md)) and `halo media`'s status masks
+it as `mcp list` does.
 
 ### `mcp add [-t stdio|sse|http] [-s local|user|project] [-e KEY=VALUE ...] [-H 'Key: Value' ...] <name> <commandOrUrl> [args...]`
 Writes a new server entry. `-s local` (default) -> `~/.claude.json`'s
@@ -177,7 +210,13 @@ When the token endpoint answers `halo mcp login` without an `access_token`,
 the error line names the answer's `error` and `error_description` (200
 characters of each at most) and the names of its keys, and no other value
 (3.6.0.46; before, it showed the whole answer, a refresh token in it
-included).
+included). Since 3.6.0.48 it names only the key names on a list Halo keeps
+(those OAuth and OpenID Connect token answers use, and a few more) and
+counts the others (`keys: token_type, 2 other keys`), as a server's own key
+name may hold a token, and the two fields are scrubbed as an MCP error text
+is. A discovery that fails names, in one line, the address it asked, cut to
+scheme://host:port/path: since 3.6.0.48 that address is built from the
+server's host and port, without the userinfo its url may carry.
 
 ### `mcp fix <name> [--apply] [--cwd DIR]`
 Halo 2.0.2 round 4: the same diagnosis the `/mcp` dialog shows per row --
@@ -246,6 +285,13 @@ cancels the WAIT on it, never the app.
 | `d` | Disable (or re-enable) the server for THIS directory only -- Claude Code's own per-directory `disabledMcpServers` list, so its definition is untouched and every other project keeps seeing it. |
 | `t` | A `tools/list` round trip with timing, shown in the hint line. |
 | Esc | Cancel a busy action, or close the dialog. |
+
+Since 3.6.0.48 `L` shows each line of the log scrubbed as an MCP error text
+is, with the values of 8 characters or more of the server's config as its
+file writes them (its header values, its env values whose names read as a
+credential or that look random, its url's userinfo, query and fragment
+values) read as `***`; the file keeps what a stdio server wrote to it
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security) says where that stops).
 
 **Reconnect backoff**: a server that dies mid-session reconnects on its
 next use, but not on every next use while it's still down -- 1, 2, 4, 8

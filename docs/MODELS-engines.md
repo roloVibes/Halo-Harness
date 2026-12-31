@@ -63,9 +63,12 @@ a command line or in config.json); 3.3.14.0: once it serves, one request without
 only a refusal (401 / 403) is announced as "behind Halo's key" -- an engine that answers it is stopped and started
 again on 127.0.0.1, the line and the registry row (`lan_off`) say why. The key and every request travel as plain HTTP:
 a trusted network only. Every managed server (an engine, llama-server, mlx, the speech servers) gets a tool child's
-environment, with Halo's provider keys left out. Strata and TensorFold also get their own key, and FreeToken gets it
-only with `--lan`; llama-server and mlx as `halo local serve` or the Local page start them, and the speech servers,
-get no key ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
+environment, with Halo's provider keys left out. Strata, TensorFold and FreeToken also get their own key; since
+3.6.0.48 FreeToken gets it on 127.0.0.1 too (in `FREETOKEN_API_KEY`; another program sends the value of
+`HALO_SECRET_FREETOKEN_API_KEY` in Halo's env file), and llama-server as `halo local serve`, the Local page or
+`/local` start it gets one in a private file it reads with `--api-key-file` (a build without that option: on its
+command line) ([LOCAL-MODELS.md](LOCAL-MODELS.md#managed-local-servers)); mlx and the speech servers get no key
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). That FreeToken checks the key without `--lan` was not run.
 `--window` and `--parallel` go to an engine that takes them. The registry row and
 the `huggingface.local_servers` entry are named by the engine id and carry `engine: <id>`; an entry Halo wrote before
 3.3.13.0 (`freetoken: true`, `strata: true`, `tensorfold: true`) is still Halo's. `halo local bench --host <id>` runs

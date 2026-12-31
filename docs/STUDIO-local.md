@@ -295,9 +295,11 @@ other hosts' fit words, and which server serves it ("served by llama-8123 on :81
   and where it comes from -- the window `-c` and the layers on the GPU `-ngl` from the fit planner on this machine's
   card (every layer while the window holds, capped by the file's trained context), one slot `-np 1`, the card's KV
   cache type as `--cache-type-k/v` (with `--flash-attn on`, which a quantized V cache needs), a steward profile's
-  `num_predict` as `-n` -- a window to pick instead, a port (a free one by default), keep, and the command line.
-  **Start** runs it on `127.0.0.1`, polls `/health` until it answers (up to 20 seconds here, then "still loading": it
-  goes on), and says `use it as hf:local/<model>`.
+  `num_predict` as `-n` -- a window to pick instead, a port (a free one by default), keep, and the command line
+  (3.6.0.48: a llama-server's with `--api-key-file <key file>`). **Start** runs it on `127.0.0.1` (a llama-server with
+  a fresh key in `~/.halo/local/servers/llama-<port>.key` that Halo's own calls send, another program as a bearer key:
+  [LOCAL-MODELS.md](LOCAL-MODELS.md#managed-local-servers); mlx_lm.server none), polls `/health` until it answers (up
+  to 20 seconds here, then "still loading": it goes on), and says `use it as hf:local/<model>`.
 - **Stop** (terminate, then kill after 10 seconds) and **Log** (the tail of its log) while a server Halo started
   serves it.
 - **Use as default** (`hf:local/<model>`, once served): the model a session starts on (Setup's save).

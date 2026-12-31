@@ -238,25 +238,25 @@ BRIDGE_TEST_HOME=/tmp/demo-home halo export
 halo export: no sessions found for this directory
 ```
 
-`--sanitize` redacts (never just masks) OpenRouter/Anthropic/Databricks/
-GitHub/AWS-shaped tokens, quoted or JSON-encoded `export KEY="value"`/
-`"KEY": "value"` assignments (by exact known name, and generically for any
-`*_API_KEY`/`*TOKEN*`/`*SECRET*`-shaped name), `Bearer <token>`, `Cookie`/`Set-Cookie`/
-`Proxy-Authorization` headers,
-by round-tripping each log node through JSON text -- the same sanitizer the
-TUI's own `/export --sanitize` calls, so the two can never disagree.
+`--sanitize` redacts (never just masks) OpenRouter/Anthropic/Databricks/GitHub/AWS-shaped tokens, quoted or
+JSON-encoded `export KEY="value"`/`"KEY": "value"` assignments (by exact known name, and generically for any
+`*_API_KEY`/`*TOKEN*`/`*SECRET*`-shaped name), `Bearer <token>`, `Cookie`/`Set-Cookie`/`Proxy-Authorization` headers,
+by round-tripping each log node through JSON text -- the same sanitizer the TUI's own `/export --sanitize` calls, so
+the two can never disagree.
+
+Since 3.6.0.48 a file that `-o FILE` creates is 0600 on Linux and macOS, as the session log is (up to 3.6.0.47: your
+umask's mode); a file that exists keeps its mode, and on Windows the file has the permissions of its folder.
 
 ## `halo session export`
 
-Halo 3.3.0.0: **the session export**, a session as one Markdown file, the same bytes
-Studio's **Export** button downloads and the TUI's `/export` writes: a
-header (the session id, the model, when it started and
-ended, the totals: turns, tool calls, tokens in and out, cost), then one
-`###` entry per row in time order (the clock, the agent with its tier and
-model, then a user prompt, the assistant's text, a tool call and a one-line
-summary of its arguments, the tool's result fenced and trimmed to 40 lines,
-a steer and its target, a nudge, a permission answer, the turn-end marker,
-a compaction, an error). Keys are masked and home paths read `~`.
+Halo 3.3.0.0: **the session export**, a session as one Markdown file, the same bytes Studio's **Export** button
+downloads and the TUI's `/export` writes: a header (the session id, the model, when it started and ended, the totals:
+turns, tool calls, tokens in and out, cost), then one `###` entry per row in time order (the clock, the agent with
+its tier and model, then a user prompt, the assistant's text, a tool call and a one-line summary of its arguments,
+the tool's result fenced and trimmed to 40 lines, a steer and its target, a nudge, a permission answer, the turn-end
+marker, a compaction, an error). Keys are masked and home paths read `~`. The file that `halo session export` and
+`/export` write gets your umask's mode on Linux and macOS (0644 with the usual umask 022), not the 0600 of `halo
+export -o`, and on Windows the permissions of its folder.
 
 ```sh
 halo session export --help

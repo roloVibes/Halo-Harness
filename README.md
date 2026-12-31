@@ -139,7 +139,7 @@ curl -fsSL https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.47/sc
 Windows, in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.47/scripts/install-halo.ps1 -OutFile $env:TEMP\install-halo.ps1; powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1
+irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.47/scripts/install-halo.ps1 -OutFile $env:TEMP\install-halo.ps1; if ($?) { powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1 }
 ```
 
 The installer is fetched from a release tag and installs the newest tag; `--ref <tag>` (`-Ref` on Windows) pins

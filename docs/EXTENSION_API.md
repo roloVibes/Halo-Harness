@@ -270,7 +270,11 @@ A `command` hook has two forms, and both work on Windows and Linux:
 | Form | Entry | `${CLAUDE_PLUGIN_ROOT}` and `${halo_python}` |
 |---|---|---|
 | exec (recommended) | `{"type": "command", "args": ["${halo_python}", "${CLAUDE_PLUGIN_ROOT}/hooks/note.py"]}` | the paths as they are; no shell reads them |
-| shell | `{"type": "command", "command": "sh ${CLAUDE_PLUGIN_ROOT}/hooks/run.sh"}` | as the hook's shell reads them (3.2.1.0 R4): forward slashes on Windows (Git Bash), quoted when a path holds a space or another character the shell reads, escaped inside your own `"..."` or `'...'`; `shell: "powershell"` gets the plugin root as it is |
+| shell | `{"type": "command", "command": "sh ${CLAUDE_PLUGIN_ROOT}/hooks/run.sh"}` | as the hook's shell reads them (3.2.1.0 R4): forward slashes on Windows (Git Bash), quoted when a path holds a space or another character the shell reads, escaped inside your own `"..."` or `'...'`; `shell: "powershell"`: under the table |
+
+With `shell: "powershell"` the plugin root goes in as it is when it holds only letters, digits, spaces,
+backslashes and `_ . / : @ % + = , ~ -`; since 3.6.0.48 any other root goes in as `${env:CLAUDE_PLUGIN_ROOT}`,
+which PowerShell reads from the variable ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
 
 Every other field of the entry, and the hook's `CLAUDE_PLUGIN_ROOT`
 environment variable, get the path as it is
@@ -312,7 +316,9 @@ the background while the supervisor runs, with your rights: it can read what you
 `halo_harness/packs/grants.py` WHAT is the one table; no grant has a blank line. You grant them with `halo pack
 enable <id> --grant NAME` (or `--grant-all`); grants add up and live in
 state.json; `disable` clears them. 3.4.1.2: a pack Halo does not ship gets one of these grants that runs its code
-(`studio-script`, `studio-routes`, `doctor`, `services`, `hooks`, `cli:<verb>`) only on an explicit yes: naming it
+(`studio-script`, `studio-routes`, `doctor`, `services`, `hooks`, `cli:<verb>`; since 3.6.0.48 also `mcp:<server>`,
+whose server Halo starts as a program with your rights, and the grant of a server reached by a url too) only on an
+explicit yes: naming it
 (`--grant NAME`) is that yes; `--grant-all` prints each line and asks once in a terminal (no terminal: refused unless
 `--yes`); Studio's Pack Manager shows the lines in a dialog and grants on Grant. Once any of them is given, `bash`,
 `network` and `home-write` fence nothing: they are notes a pack's own code reads, and that code runs with your rights. A contribution whose permission is not
@@ -585,6 +591,9 @@ per pack and prefix, never global: the design pack's is 22 MB for a 15 MB asset)
 from the URL), and a file answer keeps the route's own `Content-Security-Policy` (and a `Content-Disposition`); a file
 answer with no CSP of its own gets `sandbox; default-src 'none'` (3.3.14.0 R1), and every other header of the answer
 is Studio's.
+Since 3.6.0.48 an answer whose content type, or a header's name or value, holds a line break (`\r` or `\n`) is not
+sent as it is: Studio answers 500 with `{"error": "a header of this answer holds a line break"}` and none of the
+route's headers.
 
 `halo pack test` imports the module the same way and asks `handle(ctx, "GET", "ping", {}, {})`: it must answer in
 shape with a status below 500. `halo pack new --kinds studio` writes a working example of each part (a page-view

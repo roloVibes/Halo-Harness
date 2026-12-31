@@ -64,8 +64,9 @@ and a command that prints that file prints the token: in three real runs on reco
 and 3.6.0.46) an agent's `cat` of it put the token into the command's output and so into that agent's session log.
 Halo asks for mode 0600 when it writes the file. On Windows, the one system where its rows hold the token, that mode
 does not limit who can read a file: the file has the permissions it inherits from its folder. Since 3.6.0.47 the token
-reads `[hidden]` in the output of Read, Grep, Bash, BashOutput and PowerShell where that output holds it as it stands
-(tested on stand-ins); printed in another form it is shown ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
+reads `[hidden]` where a tool's output holds it as it stands: since 3.6.0.48 in the text output of every tool that
+Halo's tool registry runs, in 3.6.0.47 in that of Read, Grep, Bash, BashOutput and PowerShell only (tested on
+stand-ins); printed in another form it is shown ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
 
 An endpoint is written as `unix:<path>` or `tcp:127.0.0.1:<port>`.
 

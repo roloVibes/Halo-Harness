@@ -435,8 +435,13 @@ of it, a script or a tool that starts it):
 [KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs). Since 3.6.0.46 an
 allow rule allows a Bash or PowerShell line only when every command in it,
 the ones inside `$( )` too, is allowed by an allow rule; a Bash command that
-only reads needs none
+only reads needs none on paths in the working folders
 ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#what-an-allow-rule-covers)).
+Since 3.6.0.48 one that reads outside them (`cat ~/.gitconfig`, `ls ..`) is
+asked about in `default`, `acceptEdits` and `plan` and refused in `dontAsk`,
+where 3.6.0.47 allowed it in every mode; a Read allow rule for its folder
+allows it, and "Yes, always" on its card offers one
+([more](ARCHITECTURE-shell.md#reads-outside-the-working-folders-36048)).
 Auto mode with no rules
 still allows. A rule that does not parse is reported (a line at startup,
 `/permissions`, `halo doctor`) instead of silently doing nothing.
@@ -445,11 +450,12 @@ What these rules decide, and what they do not:
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#what-these-rules-decide-and-what-they-do-not).
 
 **Plan mode** (Shift+Tab to it, `/plan on`, or `--permission-mode plan`)
-lets reads through -- Read, Glob and Grep inside a working folder,
-read-only Bash, WebFetch, WebSearch, BashOutput, Skill, ToolSearch,
+lets reads through -- Read, Glob, Grep and read-only Bash inside a working
+folder, WebFetch, WebSearch, BashOutput, Skill, ToolSearch,
 knowledge_search, recall, and an MCP tool its server marks read-only --
-and asks about a Read, Glob or Grep outside the working folders, as
-`default` does (refused where nobody can answer, as in print mode). Your
+and asks about a Read, Glob, Grep or read-only Bash command outside the
+working folders, as `default` does (refused where nobody can answer, as in
+print mode). Your
 deny and ask rules come first. It refuses writes (an Edit or Write of
 its plan file excepted) and every PowerShell command (one that only
 reads too), an allow rule of yours lifts neither, and the refusal names

@@ -328,7 +328,9 @@ Both share one body-expansion pipeline
    each span as a Bash call; a span refused as a Bash call refuses the
    call in every mode. Your yes on the card runs those spans once. A typed
    `/name` has no card: a span your rules and mode allow without asking
-   runs (a read-only one such as `cat notes.txt`, in every mode), any
+   runs (a read-only one in the working folders such as `cat notes.txt`,
+   in every mode; since 3.6.0.48 one that reads outside them only in auto,
+   bypassPermissions or under an allow rule that covers it), any
    other stops it with `pre-execution command not permitted`. Since
    3.6.0.46 a typed `/name` is expanded once: a `` !`...` `` in a span's
    output (a printed file) or in an MCP prompt's text goes to the model as

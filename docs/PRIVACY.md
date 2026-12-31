@@ -88,6 +88,9 @@ the same checks over every blob any ref of the clone reaches (branches,
 tags, remotes) instead of just the working tree -- useful before a repo
 goes public, since a file deleted with a plain `git rm` is still sitting
 in every earlier commit.
+In a partial clone (one made with `--filter`) it scans, since 3.6.0.48,
+only the blobs already on this computer, and its report does not name
+the ones it left out. Audit a full clone to scan them all.
 
 Since 3.4.1.2 every run says first whether your private term list was
 loaded (`name checks: ON (n private term(s) ...)` or `name checks: OFF`

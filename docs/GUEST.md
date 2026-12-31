@@ -254,8 +254,9 @@ takes hand-outs; one with a key stays out with "it has a key and is not marked f
 not local with "its address is not local".
 **A host of yours with a key** (an Ollama behind a gateway that wants one) serves a hand-out only when you mark its
 entry yourself with `"hand_out": true` (absent means off; no tool and no model can set it) **and** Halo finds it local
-itself when the job starts: every address its name resolves to then must be loopback, private or link-local
-(`offline_ok` does not count here). Keep its key in Halo's env file under the entry's `api_key_env`: a key that is only in the environment of the shell
+itself when the job starts: every address its name resolves to then must be loopback, private or link-local, and
+since 3.6.0.48 not a Teredo address (`2001::/32`) (`offline_ok` does not count here). Keep its key in Halo's env
+file under the entry's `api_key_env`: a key that is only in the environment of the shell
 that started the client leaves the host out, with that reason, and no name an entry keeps a key under is ever in a
 worker's environment. The key stays in
 Halo's provider layer: the worker's own process reads it from the env file into its host's settings in memory, and it
@@ -264,8 +265,11 @@ project and `~/.halo`, prompts, tool results, jobs' results, logs and Studio's d
 exposure was observed in those places in those runs, which does not show that it can appear nowhere. When the project holds Halo's env file (a session started at your
 home folder), a worker's Read of that file or of Halo's other secret files, and its Grep of a folder that holds one,
 are refused and recorded; `tools.show_halo_secrets` does not count for a worker. Halo checks the name when the job
-starts and again when the worker picks its host; the connection then looks the name up once more, so a name whose
-answer changes in between (DNS rebinding) is not caught: mark only a name you control.
+starts and again when the worker picks its host. Since 3.6.0.48 the worker then reaches that host direct, never
+through a proxy, and keeps each connection to it, a reconnect too, only when the address it reached is loopback,
+private or link-local (a Teredo address is not): one that lands anywhere else is closed before anything is sent,
+and the call fails with "its address is not local now". A name that answers with another private address (another
+machine on your network) still counts as local: mark only a name you control.
 Anything else (an `hf:`, `or:`, `ant:`, `dbx:`, `local:` or `oai:` model, a Claude model, a keyless host on a public
 address, a host with a key you did not mark) is refused with one line that says why and names the allowed ones; a
 model on an entry that says `"hand_out": false` is refused with one line that says so and points to `halo_models`.

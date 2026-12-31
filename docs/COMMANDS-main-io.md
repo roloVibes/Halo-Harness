@@ -167,11 +167,21 @@ ask in the default mode. Since 3.6.0.46 an open, read or screenshot of a `file:`
 that file, and the stricter answer wins: plan mode asks about one outside the working folders, a Read deny rule
 refuses it and a Read ask rule asks, `auto` included. On Windows Halo decodes the address's `%` escapes before it
 reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one path of this computer (a host
-other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`, or `%2F` or `%5C` in its path)
-is refused by any Read deny rule, asked about under a Read ask rule, and else decided as a Read outside the
-working folders. An open, read or screenshot of an address with another scheme than http, https or `file:`
+other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`, `%2F` or `%5C` in its path,
+or, since 3.6.0.48, a path that starts with a drive's share name, as in `file://localhost/c$/x`) is refused by
+any Read deny rule, asked about under a Read ask rule, and else decided as a Read outside the working folders.
+An open, read or screenshot of an address with another scheme than http, https or `file:`
 (`javascript:`, `data:`; `about:blank` is a web address) is decided as a change, which plan mode refuses, and a
-`domain:` rule matches http and https addresses only, and none with a `\` in its host part. Halo looks for Google
+`domain:` rule matches http and https addresses only, and none with a `\` in its host part. Since 3.6.0.48,
+after a Browser action and before its answer gives the page's text or picture, Halo reads the page's live
+address and the address of each frame in it, and decides each `file:` address other than the one the call was
+decided on as a Read of that file. When that Read is denied the answer is `Permission denied: <reason> (the page
+shows <address>)`; when it would ask the answer is `Permission denied: the page shows <address>, which was not
+asked about (<reason>); open that address to be asked`. Neither gives the page's text or picture, or the `js`
+action's result, and the action (an open, a click, a script) has already run. Up to 3.6.0.47 a page that had
+moved itself to a `file:` address, or showed one in a frame, was answered. To see such a file, open its address:
+that open is decided as a Read of it. What this check leaves open is in [KNOWN-LIMITS.md](KNOWN-LIMITS.md#security).
+Halo looks for Google
 Chrome, Chromium, Microsoft Edge, then Brave, or the one
 `HALO_CHROME` names; with none it says "No browser found: install Google Chrome, Chromium, Microsoft Edge or Brave,
 or set HALO_CHROME to a browser's path. Halo downloads none." The setting `browser.profile` picks Halo's own kept

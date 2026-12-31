@@ -472,7 +472,7 @@ def test_the_notes_of_3_6_0_40_and_the_pages_name_what_real_runs_showed(ctx: Ctx
               "an agent's Write refused under consent was seen in a real run on 3.6.0.42's tag" in ran
               and "an agent's Write" not in rest)
     ctx.check("on both pages the ask rule's case says its refusal named the mode's ask, not the rule",
-              all("its refusal names the mode's ask, not the rule" in p for p in (bullet, para)))
+              all("its refusal named the mode's ask, not the rule" in p for p in (bullet, para)))
     sections = norm((REPO / "docs" / "STUDIO-sections.md").read_text(encoding="utf-8"))
     ctx.check("docs/STUDIO-sections.md names the faint □ of a run that ran to its end without a success",
               "a faint □" in sections)
@@ -803,13 +803,16 @@ _Z_PLACES = (
 )
 # (file, words that stood in v3.6.0.44 ("\x00": none, the words are an added limit or sentence), words now)
 _Z_CORRECTED = (
-    ("README.md", "-c \"irm https://raw.githubusercontent.com", "-OutFile $env:TEMP\\install-halo.ps1; powershell "
-     "-ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1"),
+    # 3.6.0.48 changed the line again (it runs the saved file only when its download succeeded): the words of
+    # 3.6.0.45 to 3.6.0.47 after `-OutFile ...;` stand no more
+    ("README.md", "-c \"irm https://raw.githubusercontent.com", "-OutFile $env:TEMP\\install-halo.ps1; if ($?) { "
+     "powershell -ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1 }"),
     ("docs/INSTALL.md", "-c \"irm https://raw.githubusercontent.com", "-OutFile $env:TEMP\\install-halo.ps1; "
-     "powershell -ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1"),
+     "if ($?) { powershell -ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1 }"),
     ("docs/INSTALL.md", "\x00", "Up to 3.6.0.44 this page gave another line, which piped the installer into `iex`"),
-    # 3.6.0.47 corrected this sentence again (two more tags on record): its words of 3.6.0.45 stand no more either
-    ("docs/KNOWN-LIMITS.md", "on Linux on the six releases above", "on Linux on the nine releases above"),
+    # 3.6.0.47 corrected this sentence again (two more tags on record), and 3.6.0.48 once more (one more): its
+    # words of 3.6.0.45 stand no more either
+    ("docs/KNOWN-LIMITS.md", "on Linux on the six releases above", "on Linux on the ten releases above"),
     ("docs/KNOWN-LIMITS.md", "\x00", "**On Windows, Microsoft Defender can stop the install line the pages gave up to "
      "3.6.0.44**"),
     ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.45's changes: both on this release's tag."),
@@ -942,23 +945,25 @@ _S_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "gets the checksums read and",
      "gets the check that its release has a `checksums.txt` file"),
     ("SECURITY.md", "Three things listen on the network", "Four things listen on the network"),
+    # 3.6.0.48 moved the sentence on (it names both security sections now); 3.6.0.46's part of it is what stands here
     ("SECURITY.md", "Versions before 3.4.1.2 have known security problems",
-     "Versions before 3.6.0.46 have known security problems"),
+     "have known security problems that are fixed in 3.6.0.46 and 3.6.0.48 (\"3.6.0.46: the security pass\""),
     ("SECURITY.md", "\x00", "## 3.6.0.46: the security pass"),
     ("SECURITY.md", "\x00",
      "A review of v3.6.0.45 (2026-12-28), with GitHub's code scanning switched on that day, found 7 high and 8 "
      "medium faults and 21 low ones."),
+    # the Security part's first sentence, as 3.6.0.48 words it (limits of three versions stand there now)
     ("docs/KNOWN-LIMITS.md", "\x00",
-     "What two security reviews found and 3.6.0.46 does not close, and what its fixes changed that you can run "
-     "into."),
+     "What the security reviews found and Halo does not close, and what the fixes changed that you can run into."),
     ("docs/STUDIO-security.md", "tested on stand-ins). A request without it",
      "**The page itself is served without the token.**"),
     ("docs/STUDIO.md", "reuses that instance (prints its URL", "reuses what answers on that port (prints its URL"),
     ("docs/ARCHITECTURE-permissions.md", "never need an explicit rule",
      "need no explicit rule, except, since 3.6.0.46, in the cases"),
     ("docs/ARCHITECTURE-permissions.md", "\x00", "**How Halo reads a shell line (3.6.0.46).**"),
+    # since 3.6.0.48 llama-server gets a key; mlx and the speech servers still get none
     ("docs/MODELS-engines.md", "Halo's provider keys left out, its own key added.",
-     "and the speech servers, get no key"),
+     "mlx and the speech servers get no key"),
     ("docs/ORCHESTRA.md", "token guard as every Studio route.", "token guard as the rest of `/api/`."),
     ("docs/CONFIG.md", "\x00",
      "Since 3.6.0.46 the two settings keys approve nothing in a folder you have not trusted"),
@@ -1042,9 +1047,9 @@ _T_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "\x00",
      "A sentence of this page that names or counts real runs counts up to the release it names, and no further."),
     ("docs/KNOWN-LIMITS.md", "typed in such a scratch home before this release's tag, installed 3.6.0.44",
-     "installed 3.6.0.44 before 3.6.0.45's tag, 3.6.0.45 on its tag and 3.6.0.46 on its tag"),
+     "installed 3.6.0.44 before 3.6.0.45's tag and 3.6.0.45, 3.6.0.46 and 3.6.0.47 each on its tag"),
     ("docs/KNOWN-LIMITS.md", "was typed once, in a scratch home on the PC the releases are checked on",
-     "was typed three times on record, each in a scratch home on the PC the releases are checked on"),
+     "was typed four times on record, each in a scratch home on the PC the releases are checked on"),
     ("docs/KNOWN-LIMITS.md", "was seen in one real run of this release's code, `pre3645/B`",
      "was seen first in one real run of 3.6.0.45's code before its tag, `pre3645/B`"),
     ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.47's changes: each of the four fixes."),
@@ -1059,17 +1064,15 @@ _T_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "in the six hand-out sittings on record", "in the eight hand-out sittings on record"),
     ("docs/KNOWN-LIMITS.md", "in each of the six hand-out sittings on record",
      "in each of the eight hand-out sittings on record"),
-    ("docs/KNOWN-LIMITS.md", "on Linux on the seven releases above", "on Linux on the nine releases above"),
+    ("docs/KNOWN-LIMITS.md", "on Linux on the seven releases above", "on Linux on the ten releases above"),
     ("docs/KNOWN-LIMITS.md", "Typed on that PC in Windows PowerShell 5.1 before this release's tag",
-     "Typed on that PC in Windows PowerShell 5.1, it installed from nothing three times"),
+     "in Windows PowerShell 5.1, the line of 3.6.0.45 to 3.6.0.47 installed from nothing four times"),
     ("docs/KNOWN-LIMITS.md", "a file git ignores, and every change made outside a git repo.",
      "a file under a filter that the folder's own git config names"),
     ("docs/KNOWN-LIMITS.md", "**Halo hides its own secrets in a tool's output by their exact text",
-     "**Halo hides the secret values of five kinds of its own files in a tool's output, by their exact text, and in "
-     "five tools only.**"),
-    ("docs/KNOWN-LIMITS.md", "\x00",
-     "Other files that hold a secret are not among the five kinds and are shown as they stand"),
-    ("docs/KNOWN-LIMITS.md", "\x00", "**The mask on an MCP error text goes by shape.**"),
+     "**Halo hides the secret values of a list of its own files in a tool's text output, by their exact text.**"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "A file that is not on the list is shown as it stands"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "**The mask on an MCP error text goes by shape and by the values Halo knows.**"),
     ("docs/KNOWN-LIMITS.md", "\x00",
      "What a stdio server itself writes to its error output is kept in that server's log"),
     ("docs/PLANNER.md", "A You decide answer that fills it has not been seen in a real run.",
@@ -1081,8 +1084,10 @@ _T_CORRECTED = (
      "a command that prints that file prints the token"),
     ("docs/REMOTE.md", "a 0600 file in your own state directory", "that mode does not limit who can read a file"),
     ("docs/KNOWN-LIMITS.md", "\x00", "What Halo takes for a secret value:"),
-    ("docs/KNOWN-LIMITS.md", "\x00", "so an address of another scheme is not cut"),
-    ("docs/KNOWN-LIMITS.md", "\x00", "Two error texts do not pass through the cut and the mask where they are made"),
+    # 3.6.0.48 closed these two limits; the page says what stood up to 3.6.0.47
+    ("docs/KNOWN-LIMITS.md", "\x00", "Up to 3.6.0.47 only `http`, `https`, `ws` and `wss` addresses were cut"),
+    ("docs/KNOWN-LIMITS.md", "\x00",
+     "the `tools/list` error of `halo mcp test` and of a server that connects was kept as it came"),
 )
 
 
@@ -1144,6 +1149,147 @@ def test_the_corrections_of_3_6_0_47_have_their_entries(ctx: Ctx):
         ctx.check(f"{place} has its entry in the 3.6.0.47 section", f"**{place}**" in new)
     ctx.check("each entry ends with its date and 3.6.0.47",
               len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.47\.", new)) == len(places))
+
+
+# 3.6.0.48 (the open security items): every place of its section of the corrections list, as (file, lines at
+# tag v3.6.0.47). One place holds eight entries: the limits added at the end of the limits page's Security part.
+_U_PLACES = (
+    ("README.md", ("142",)),
+    ("SECURITY.md", ("15-17", "34", "50-51", "56-59", "78-79", "80-83", "135-139", "164", "167", "242-245",
+                     "248-250", "326-328", "329-331", "346-347")),
+    ("docs/ARCHITECTURE-modules.md", ("55-57",)),
+    ("docs/ARCHITECTURE-permissions.md", ("13-16", "70", "77", "114-115", "131-134", "165-168", "172", "304-307")),
+    ("docs/ARCHITECTURE-shell.md", ("95-96", "103-104", "104", "106-107", "116-117", "124-125", "147-148",
+                                    "161-167", "171", "197-198")),
+    ("docs/COMMANDS-health.md", ("271-280",)),
+    ("docs/COMMANDS-local.md", ("172",)),
+    ("docs/COMMANDS-main-io.md", ("169-174",)),
+    ("docs/COMMANDS-mcp.md", ("70-81", "177-180", "248")),
+    ("docs/COMMANDS-packs.md", ("116-118",)),
+    ("docs/COMMANDS-sessions.md", ("241-259",)),
+    ("docs/COMMANDS-studio.md", ("19-21",)),
+    ("docs/CONFIG.md", ("203-209", "235-237", "302", "381", "749-750")),
+    ("docs/CREW-FORMATS.md", ("44",)),
+    ("docs/EXTENSION_API.md", ("273", "314-315", "586-587")),
+    ("docs/GUEST.md", ("257-258", "266-268")),
+    ("docs/HANDBOOK.md", ("437-439", "448-452")),
+    ("docs/INSTALL.md", ("105", "108-113")),
+    ("docs/KNOWN-LIMITS.md", ("8-11", "25-30", "115-119", "237-245", "263", "266-268", "281-282", "574-577",
+                              "616-618", "754-756", "760-764", "773-777", "832-833", "834-839", "872", "874-880",
+                              "882-888", "889-891", "902-906", "916-920", "921-923", "924-928", "929-936",
+                              "937-942", "947-950", "951-954", "955-959", "964-965", "966-968", "976-977",
+                              "988-993", "997-999", "1012-1015", "1019-1025", "1026-1029", "1030-1033",
+                              "1042-1049", "1054-1057", "1078-1080", "1081-1085", "1086-1095", "1130-1131",
+                              "1136-1158", "1159-1181")),
+    ("docs/LOCAL-MODELS.md", ("438-439", "450-451")),
+    ("docs/MODELS-engines.md", ("65-68",)),
+    ("docs/MODELS-huggingface.md", ("236-237",)),
+    ("docs/PACKS.md", ("513-514", "537-539", "748-749")),
+    ("docs/PLANNER.md", ("188-190",)),
+    ("docs/PRIVACY.md", ("89-90",)),
+    ("docs/REMOTE.md", ("66-68",)),
+    ("docs/SLASH-COMMANDS-keys.md", ("142-143",)),
+    ("docs/SLASH-COMMANDS-session.md", ("297-301",)),
+    ("docs/SLASH-COMMANDS-tui.md", ("330-332",)),
+    ("docs/STUDIO-local.md", ("298-300",)),
+    ("docs/STUDIO-packs.md", ("89-93", "105-107")),
+    ("docs/STUDIO-security.md", ("31-34",)),
+    ("docs/STUDIO-session.md", ("159-160",)),
+    ("docs/STUDIO-workflows.md", ("187-196", "262-271", "280-288", "296", "298-300", "309", "341-344")),
+    ("docs/STUDIO.md", ("25",)),
+    ("docs/TROUBLESHOOTING.md", ("221-223", "266-269")),
+    ("docs/harness/INSTALL.md", ("169-171", "272-274")),
+    ("CHANGELOG.md", ("47-48", "2693-2694", "6673-6675", "12452", "15110")),
+)
+_U_ENTRIES = 144  # 139 for the pages, 5 for released notes
+# (file, words that stood in v3.6.0.47 ("\x00": none, the words are added), words now)
+_U_CORRECTED = (
+    ("SECURITY.md", "Versions before 3.6.0.46 have known security problems",
+     "Versions before 3.6.0.48 have known security problems"),
+    ("docs/KNOWN-LIMITS.md", "The last two lines are 3.6.0.47's",
+     "The last eight lines are 3.6.0.48's"),
+    ("docs/KNOWN-LIMITS.md", "in the run on 3.6.0.46's tag two values of the Studio info file came back hidden",
+     "in each of the three runs two values of the Studio info file, which the same agent printed, came "
+     "back hidden"),
+    ("docs/KNOWN-LIMITS.md", "\x00",
+     "Since 3.6.0.48 such a command that reads outside the working folders is asked about in `default`, "
+     "`acceptEdits` and `plan` and refused in `dontAsk`"),
+    ("docs/KNOWN-LIMITS.md", "\x00",
+     "In a session at `plan`, Studio's Run it form offers no consent"),
+    ("docs/PACKS.md", "`halo pack grant <id> <name> [--off]` at once",
+     "is first shown in a dialog and given on its Grant button"),
+    ("docs/STUDIO-workflows.md", "the run), plan mode, `--restricted`",
+     "the run), plan's ban, `--restricted`"),
+    ("docs/INSTALL.md", "the part after `;` still runs an `install-halo.ps1`",
+     "Since 3.6.0.48 the line runs nothing when the download fails"),
+    ("docs/ARCHITECTURE-permissions.md", "\x00",
+     "Since 3.6.0.48 the rules meet more of Bash's readers and writers"),
+)
+
+
+@test
+def test_the_open_security_items_of_3_6_0_48_have_their_notes_and_their_entries(ctx: Ctx):
+    """3.6.0.48: every security item still open on record after 3.6.0.47 was read against that version's code and
+    closed where a bounded change closes one; a second pass tried to get past the fixes and one review read the
+    joined result. The notes say what was fixed, what changed for ordinary use (a Bash command that only reads is
+    asked about when it names a path outside the working folders) and what stays open; SECURITY.md has a section for
+    what the release closes; each changed place of the pages has its entry in docs/CORRECTIONS.md's 3.6.0.48 section
+    (newest first), and a dated correction line stands under each of five places of released notes. Red on
+    v3.6.0.47: no 3.6.0.48 section, and the old words stood."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.48]"), log.find("## [3.6.0.47]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.48 section (unreleased, or dated by its release) above 3.6.0.47", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Fixed", "### Changed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    ctx.check("it says how to go back, and what this version writes that 3.6.0.47 does not use",
+              "Going back: `halo update --to v3.6.0.47` goes back from this version." in norm(sec)
+              and "This version writes one new kind of file and one new field in a record" in norm(sec)
+              and "`~/.halo/local/servers/llama-<port>.key`" in sec and "`key_file`" in sec)
+    ctx.check("it gives the counts on record: the items read, the attempts to get past the fixes, the review",
+              "(266 items)" in norm(sec) and "874 attempts, 64 ways through, 51 of them material" in norm(sec)
+              and "19 findings to fix before a release" in norm(sec)
+              and "the fixes made after that review were not reviewed again" in norm(sec))
+    ctx.check("it says what changes most in ordinary use, and that consent lifts that ask by Halo's own choice",
+              "is asked about in `default`, `acceptEdits` and `plan` and refused in `dontAsk`" in norm(sec)
+              and "a workflow run's command consent lifts the ask for the agents it names" in norm(sec)
+              and "that is Halo's own choice" in norm(sec))
+    ctx.check("it says that nothing is run on the tag yet, and what was not run for real at all",
+              "Nothing here is yet run on this release's tag" in norm(sec)
+              and "no llama-server or FreeToken binary was started with its key" in norm(sec))
+    added = [x for x in log[older:].splitlines() if re.search(r"Correction \(\d{4}-\d{2}-\d{2}, in 3\.6\.0\.48\):", x)]
+    ctx.check(f"five correction lines of 3.6.0.48 stand under released notes, got {len(added)}", len(added) == 5)
+    for line in added:
+        ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
+                  line.startswith("  Correction (") and len(line) <= 118)
+    for rel, was, now in _U_CORRECTED:
+        page = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was[:40]!r} stands no more, and it says {now[:50]!r}", was not in page and now in page)
+    security = (REPO / "SECURITY.md").read_text(encoding="utf-8")
+    here = security.find("\n## 3.6.0.48: the open security items\n")
+    before = security.find("\n## 3.6.0.46: the security pass\n")
+    ctx.check("SECURITY.md has the section for what 3.6.0.48 closes, after 3.6.0.46's", 0 <= before < here)
+    for area in ("**Reads outside the working folders.**", "**MCP servers, keys and settings.**"):
+        ctx.check(f"that section has {area!r}", area in security[here:])
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.48 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = corr.find("## Corrected in 3.6.0.47 (2026-12-30)")
+    new = corr[head.start():below] if head and 0 <= head.start() < below else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.48 section, newest first", bool(new))
+    for sub in ("### The pages", "### The released notes"):
+        ctx.check(f"it has {sub!r}", sub in new)
+    places = [f"`{rel}:{line}`" for rel, lines in _U_PLACES for line in lines]
+    ctx.check(f"the table names its places, got {len(places)}", len(places) == 137)
+    for place in places:
+        ctx.check(f"{place} has its entry in the 3.6.0.48 section", f"**{place}**" in new)
+    ctx.check("the eight added limits stand under the one place of the Security heading",
+              new.count("**`docs/KNOWN-LIMITS.md:872`**") == 8)
+    ctx.check("each entry ends with its date and 3.6.0.48",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.48\.", new)) == _U_ENTRIES)
 
 
 if __name__ == "__main__":

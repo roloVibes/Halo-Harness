@@ -233,7 +233,8 @@ the exact command.
 **Option A -- serve it.** `halo local serve <path-or-name> [--runtime
 llama-server|mlx_lm] [--port N] [--keep]` (or, in the TUI, the `s` key on
 `/local`'s own view) starts a small background program on your own
-machine, listening on a free port on `127.0.0.1` only, that answers the
+machine, listening on a free port on `127.0.0.1` only (3.6.0.48: a llama-server with a key in
+`~/.halo/local/servers/llama-<port>.key`, which Halo's own calls send; Halo gives mlx_lm none), that answers the
 same OpenAI-compatible shape every other local server in this doc does --
 `llama-server` for a `.gguf` file, `mlx_lm` for a safetensors/MLX folder
 on an Apple Silicon Mac (nothing else serves that shape today; option B

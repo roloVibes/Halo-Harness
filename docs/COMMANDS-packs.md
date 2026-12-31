@@ -114,8 +114,8 @@ lose `permissions.mode` and allow rules).
 ### `halo pack enable`
 
 `halo pack enable <id>` turns the pack on and prints what it requests (3.4.1.2: `--grant-all` on a pack Halo does not
-ship says each grant that runs its code and asks once in a terminal, else needs `--yes`; `--grant NAME` is the yes). A
-contribution whose permission is not granted does not run: its MCP server
+ship says each grant that runs its code, since 3.6.0.48 each `mcp:<server>` too, and asks once in a terminal, else
+needs `--yes`; `--grant NAME` is the yes). A contribution whose permission is not granted does not run: its MCP server
 does not start, its hooks do not load. Grants add up across calls. 3.3.11.0 R3:
 it ends with one line per [Setup block](EXTENSION_API.md#setup-blocks) of the
 pack neither done nor skipped, `setup: <id> -- <title> (halo setup <id>)`

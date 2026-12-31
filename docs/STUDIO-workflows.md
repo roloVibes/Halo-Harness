@@ -184,16 +184,16 @@ be asked, your session's mode refuses it, a hook refuses it, or a rule refuses i
 the refused thing later happened in its step: a call of the same kind (a command for a command, a change for a change)
 ran to its end after it, by the same agent in the same round or in a later round of the step. Halo counts kinds, not
 commands: a refused test run followed by a different command reads as recovered, so whether the task was done rests on
-the checks' answers (the builder's, and the tester's own: each an assessment by the agent that gave it). A later round that ran nothing of that kind recovers nothing, and neither does a command that only reads (one that runs in every mode, such as
-`git status` after refused tests), nor a TaskStop the tool answered with its own error (it stopped nothing); that
-refusal, like any other, is **blocking**. A command that ran after a refused
-change recovers nothing either: Halo cannot know that the command made that change, so the run lists the refused
-changes and is not counted a success (in a home that refuses changes, give the session a mode that lets them run:
-your own `permission_mode`). A command an agent sent to the background (`run_in_background`) only started, so it is
-not counted as one that ran. One that Halo moved to the background when it reached its time limit is counted as one
-that ran, though it had not ended: in a real run on 3.6.0.44's tag (`rc3644/D`) step 3's `commands that ran: 10`
-holds such a command of its tester, which its TaskStop stopped later.
-Recovered ones are listed and change nothing.
+the checks' answers (the builder's, and the tester's own: each an assessment by the agent that gave it). A later round
+that ran nothing of that kind recovers nothing, and neither does a command that only reads (one of Halo's read-only
+list, wherever it reads, such as `git status` after refused tests), nor a TaskStop the tool answered with its own
+error (it stopped nothing); that refusal, like any other, is **blocking**. A command that ran after a refused change
+recovers nothing either: Halo cannot know that the command made that change, so the run lists the refused changes and
+is not counted a success (in a home that refuses changes, give the session a mode that lets them run: your own
+`permission_mode`). A command an agent sent to the background (`run_in_background`) only started, so it is not counted
+as one that ran. One that Halo moved to the background when it reached its time limit is counted as one that ran,
+though it had not ended: in a real run on 3.6.0.44's tag (`rc3644/D`) step 3's `commands that ran: 10` holds such a
+command of its tester, which its TaskStop stopped later. Recovered ones are listed and change nothing.
 
 **Nothing is called recovered in a run that did not do its task** (3.6.0.44). When a run ends with its task `not met`
 or `not known`, every refused call of the run is listed as blocking, in the run's counts and under each step (`refused:
@@ -259,15 +259,15 @@ end (3.6.0.33).
 An agent whose careful setting asks before commands cannot ask you during a run, so each command it would be asked
 about is refused where nobody can answer: where no `PermissionRequest` hook in your own settings answers it. In a run
 from Studio's Run it such a hook is asked first, and an allow or a deny from it decides the call (read in the code, not
-run); `halo workflows run` refuses the call before any hook. A Bash command that only reads (`git status`, `ls`, `cat`)
-is not asked about: every mode allows it, so it runs without consent, and it can read files outside the run's folder. A
-command with a redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is not read as
-one that only reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`,
-its first run), such reads of an agent without consent were refused. Since 3.6.0.46 these are not read as ones that
-only read either: a git command in a repository whose own config names a program (`git lfs install --local` writes
-one) or after a `cd` Halo cannot follow (`cd "$X"`), and a `git`, `gh` or `find` command with a `$'..'` quote
-([the whole list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules still hold for a
-command that only
+run); `halo workflows run` refuses the call before any hook. A Bash command that only reads (`git status`, `ls`,
+`cat`) in the working folders is not asked about: every mode allows it, so it runs without consent. Since 3.6.0.48 one
+that reads outside them (`ls ..`) is asked: refused without consent, run with it (3.6.0.47 ran it). A command with a
+redirect (`2>/dev/null` too), a `$(...)`, a backquote or a path before the program's name is not read as one that only
+reads, so it is asked about: in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`, its first
+run), such reads of an agent without consent were refused. Since 3.6.0.46 these are not read as ones that only read
+either: a git command, and since 3.6.0.48 a gh command, in a repository whose own config names a program or after a
+`cd` Halo cannot follow (`cd "$X"`), and a `git`, `gh` or `find` command with a `$'..'` quote ([the whole
+list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules still hold for a command that only
 reads (a deny or ask rule for the command, a Read rule for a path Halo can read in it). Nor is a TaskStop that names
 nothing running (3.6.0.43) or a background shell of the session (3.6.0.44) asked about in `halo workflows run`, or in a
 run from Studio's Run it whose settings hold no `PermissionRequest` hook for any tool: where its mode would ask, it
@@ -278,14 +278,14 @@ can let named agents of the workflow run commands without being asked:
 `halo workflows run <name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per
 agent that asks, all off). It is off by default, and nothing else can give it: not the Workflow tool a model calls, a
 map, Try it or a pack's run. Before the first step one line says who has it and whose asks will be refused (in a
-session whose own mode is `plan` or `dontAsk` it says that consent takes no effect: consent answers only a mode's ask
-about a command, and neither mode asks about one; in both a Bash command that only reads runs, as in every mode, and
-each command that `default` would ask about is refused); each step line counts the commands that ran under it. Since
-3.6.0.45 the record marks each of them too: the result line of such a command in its agent's session log
-(`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by: consent`. A command the mode itself allows
-(a Bash command that only reads, for one) is not counted under consent and carries no mark; neither does a result line
-that Halo writes in place of a missing one, while a counted command that did not start can keep its mark
-([KNOWN-LIMITS.md](KNOWN-LIMITS.md)).
+session at `dontAsk` it says that consent takes no effect, and since 3.6.0.48 in one at `plan` that the named agents
+may run one kind of command without asking, a Bash command that only reads outside the working folders: plan's one
+ask that consent answers; every other command `default` would ask about is refused in both); each step line counts
+the commands that ran under it. Since 3.6.0.45 the record marks each of them too: the result line of such a command
+in its agent's session log (`subagents/agent-<id>.jsonl` in the session's folder) carries `allowed_by: consent`. A
+command the mode itself allows (a Bash command that only reads in the working folders, for one) is not counted under
+consent and carries no mark; neither does a result line that Halo writes in place of a missing one, while a counted
+command that did not start can keep its mark ([KNOWN-LIMITS.md](KNOWN-LIMITS.md)).
 
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
@@ -293,11 +293,11 @@ rule refuses, a call an ask rule of yours names (asked, so refused where nobody 
 where an ask rule of yours for changes points (a place Halo can read in the command's own text), a command reaching a
 path a Read or Edit rule denies (a path Halo can read in the command's own text), a command your own PreToolUse hook
 refuses or an enabled pack's policy refuses or asks about, a command sent to the background (its shell would outlive
-the run), plan mode, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later
+the run), plan's ban, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later
 run or main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write
 calls, so where nobody can answer those are refused. Since 3.6.0.46, while you have an ask rule for changes to a path,
-it also lets no Bash command run that writes to a target Halo cannot place (`echo checked >> $F`); 3.6.0.45 let it run
-([more](ARCHITECTURE-shell.md#command-consent)). That refusal is tested on stand-ins only: no real run has shown it.
+it also lets no Bash command run that writes to a target Halo cannot place (`echo checked >> $F`), nor since 3.6.0.48
+a PowerShell one ([more](ARCHITECTURE-shell.md#command-consent)). Both are tested on stand-ins only.
 
 **Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
 refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Nor does a
@@ -306,7 +306,7 @@ can read that name, and a command that runs can do the same work by a route the 
 ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#workflows-and-their-runs)). Of the list above, five items have been run for real (a
 real model, a real run), each in its own run, each refused call listed in the run's receipt: an agent's Edit refused
 under consent in a home at `default` (first on 3.6.0.32), a deny rule, a command that writes where an ask rule for
-changes points (its refusal names the mode's ask, not the rule), another agent of the run (every command of the agent
+changes points (its refusal named the mode's ask, not the rule), another agent of the run (every command of the agent
 not named refused while the named one's ran) and a later run without consent after one with it (every command refused).
 Each of the five was seen on 3.6.0.39 and again on 3.6.0.40 (on Windows, on one cloud model), and each but the ask
 rule's on 3.6.0.33 and 3.6.0.34 too (that one on 3.6.0.35). All five were seen again on 3.6.0.42's tag (on two cloud
@@ -340,8 +340,8 @@ each such command in its agent's session log carries the mark).
 
 A home with no `permission_mode` runs its sessions in `default`, and there, where nobody can answer, a run refuses its
 agents' changes and every command they would be asked about (an agent never runs in a wider mode than its session; a
-Bash command that only reads still runs); consent lifts only the named agents' commands, and your own
-`permission_mode` setting decides about their Edit and Write calls.
+Bash command that only reads in the working folders still runs); consent lifts only the named agents' commands, and
+your own `permission_mode` setting decides about their Edit and Write calls.
 
 ## A hold before one step (3.6.0.37)
 

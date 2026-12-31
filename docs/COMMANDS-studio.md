@@ -17,8 +17,13 @@ opens the browser) unless `--port` asks for another; `halo update` stops it
 before installing. A page whose Studio has gone says "Studio has stopped"
 ([TROUBLESHOOTING.md](TROUBLESHOOTING.md#studio-has-stopped)).
 Halo takes a Studio to be running when something answers on the port
-`~/.halo/studio.json` names: after a Studio that ended without closing,
-another program can be what answers ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
+`~/.halo/studio.json` names and (3.6.0.48) the process that file records
+still runs with the start time it records, read now (a file with no start
+time: the process's command line; on macOS such a file is not used).
+Otherwise no key goes to that port: `halo studio` clears the file (left by
+a Studio that ended without closing, or naming one whose start time cannot
+be read at that moment) and starts a new Studio
+([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)).
 
 
 ```sh

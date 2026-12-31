@@ -86,11 +86,13 @@ Documentation Review reference pack). There is no marketplace.
 
 ### The Grant toggle
 
-On an enabled pack a toggle grants (or takes back) that permission at once:
-`halo pack grant <id> <name>` (`--off`). On a disabled pack the toggles pick
-what its Enable grants, so you decide before anything runs; a pack not
-installed yet has them greyed. Grants are only ever what you choose,
-shown as the pack requested them.
+On an enabled pack a toggle grants (or takes back) that permission:
+`halo pack grant <id> <name>` (`--off`). For a pack Halo does not ship, a
+grant that runs its code, and since 3.6.0.48 an `mcp:<server>` grant, is
+first shown in a dialog and given on its Grant button. On a disabled pack
+the toggles pick what its Enable grants, so you decide before anything
+runs; a pack not installed yet has them greyed. Grants are only ever what
+you choose, shown as the pack requested them.
 
 ### A pack's own sections
 
@@ -102,9 +104,13 @@ They go the moment you disable it.
 
 **After a reload (3.2.1.0 R1)** the pack section you were on is the first
 paint, not the core section it used to fall back to while the packs
-registry loaded. The served page names the running packs' own sections up
-front (`<html data-pack-sections="[{id, pack, title}, ...]">`,
-`studio/session_open.py` `boot_html`, only when a pack with sections runs),
+registry loaded. Before its first paint the page asks for the running packs'
+own sections with its token (3.6.0.48: `GET /api/boot`,
+`studio/session_open.py` `boot_data`; up to 3.6.0.47 the served page named
+them without the token) and puts them on `<html data-pack-sections="[{id,
+pack, title}, ...]">` when a pack with sections runs (when that request
+fails or takes over 4 seconds, the page paints Agents first and a saved
+pack section waits for `GET pack/registry`),
 so the section saved for this browser (`halo.studio.section`, an id with
 `--`) opens at once with its tab, its title and one line, "loading the
 pack's section", until `GET pack/registry` brings its panels. A pack that

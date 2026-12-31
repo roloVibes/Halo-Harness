@@ -169,7 +169,8 @@ Halo 3.3.5.0 R5: starts a local server for a model on disk -- `llama-server` for
 MLX folder on a Mac -- on a free loopback port, prints each flag and where it comes from (the window `-c` and the layers
 on the GPU `-ngl` from the fit planner on this machine's card, capped by the file's trained context; one slot `-np 1`;
 the card's KV cache type as `--cache-type-k/v` with `--flash-attn on`; a steward profile's `num_predict` as `-n`), the
-command line, then polls `/health` until it answers and prints the URL and the `hf:local/<model>` ref the catalog lists
+command line (3.6.0.48: `--api-key-file <key file>` for a llama-server, `--api-key ***` for a build without that
+option), then polls `/health` until it answers and prints the URL and the `hf:local/<model>` ref the catalog lists
 it under. Its output goes to `<state>/local/servers/<id>.log`; it is recorded in `<state>/run/local-servers.json`, so
 Local -> Hosts shows it and a new `halo` process finds it. It stops when the last Halo process on this home exits,
 unless `--keep`. `<path>` is a path `halo local ls` lists, any exact `.gguf` file or model folder, or a name

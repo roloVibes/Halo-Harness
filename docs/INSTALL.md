@@ -102,15 +102,16 @@ release instead.
 ### Windows
 
 ```powershell
-irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.47/scripts/install-halo.ps1 -OutFile $env:TEMP\install-halo.ps1; powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1
+irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.47/scripts/install-halo.ps1 -OutFile $env:TEMP\install-halo.ps1; if ($?) { powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1 }
 ```
 
-Type it in PowerShell, not in `cmd` (`irm` and `$env:TEMP` are PowerShell's). It saves the installer to your temp
-folder and runs that file in a new Windows PowerShell; an option goes at the line's end
-(`... -File $env:TEMP\install-halo.ps1 -Yes`).
-When the download fails (no network, a proxy), the part after `;` still runs an `install-halo.ps1` that is
-already in your temp folder, such as the one an earlier run saved: delete `%TEMP%\install-halo.ps1` before you type
-the line again after a failure.
+Type it in PowerShell, not in `cmd` (`irm`, `$env:TEMP` and `$?` are PowerShell's). It saves the installer to your
+temp folder and, when that download succeeded, runs the file in a new Windows PowerShell; an option goes before the
+closing brace (`... -File $env:TEMP\install-halo.ps1 -Yes }`).
+Since 3.6.0.48 the line runs nothing when the download fails (no network, a proxy): `irm` prints its error and the
+part in braces is skipped. The line this page gave from 3.6.0.45 to 3.6.0.47 had no such check: its part after `;`
+ran an `install-halo.ps1` that was already in your temp folder, such as the one an earlier run saved. The line does
+not look at what was downloaded: a file the address answered with is run as it is.
 
 Up to 3.6.0.44 this page gave another line, which piped the installer into `iex` inside a new PowerShell
 (`powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`). On 2026-12-26 Microsoft Defender stopped

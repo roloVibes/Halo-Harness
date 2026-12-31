@@ -53,8 +53,9 @@ this list against the tree.
   (`GET /api/models/resolve`: what a role runs on), `studio/models_check.py` (3.4.1.3: `GET /api/models/check`)
 - the Session dashboard (3.1.4.0): `studio/session_open.py` (a section
   target: Session on a session or any section, for `/studio` and `halo studio
-  --session`; this harness's live sessions; the served page's
-  `data-live-session` mark)
+  --session`; this harness's live sessions; 3.6.0.48: `GET /api/boot`, keyed,
+  the newest live session and the pack sections the page puts on `<html>`
+  before its first paint, which the served page no longer names)
 - a pack's own routes (3.3.13.0 R2, extension API 1.2): `studio/packs_routes.py` (imports a pack's routes module
   through its folder as `halo_packs.<id>`, answers `/api/packs/<id>/<prefix>/...`, its body limit, the doctor row),
   `studio/modes.py` (the words `--mode` and `/studio` take: a core section or `<pack>--<section>`),

@@ -436,6 +436,7 @@ A server Halo starts for a model on disk (Local -> Hugging Face's **Serve**, `ha
 
 ```sh
 llama-server -m <file.gguf> --alias <model> -c <window> -ngl <layers> -np 1 --port <p> --host 127.0.0.1 \
+  --api-key-file ~/.halo/local/servers/llama-<p>.key \
   [--cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on] [-n <num_predict>]
 python -m mlx_lm.server --model <folder> --port <p>      # an MLX folder, on a Mac
 ```
@@ -449,6 +450,18 @@ python -m mlx_lm.server --model <folder> --port <p>      # an MLX folder, on a M
   with its source before the server starts; a window you pick replaces the planner's.
 - **The binary.** `huggingface.llama_server_bin` when set (a path, or a list: the program and its first arguments),
   else `llama-server` on `PATH`, else the build `halo local serve` fetched into `~/.halo/runtimes/`.
+- **Its key (3.6.0.48).** Each llama-server start writes a fresh key, one line, to the private file
+  `~/.halo/local/servers/llama-<port>.key` and passes that file with `--api-key-file`; the registry row's `key_file`
+  names it, and Halo's own calls (`hf:local/<model>`, its probes, `/health`, `/slots`) send the key. Halo also sends
+  it through a `huggingface.local_servers` entry with no key of its own whose url is such a server's loopback
+  address, and to `embeddings.base_url` at such an address while `embeddings.api_key` is unset. Another program
+  (curl, a chat page, an editor's plug-in) has to send it as `Authorization: Bearer <the file's line>`; without it,
+  expect a 401 from a build that honours the option (no real llama-server was run with a key: only Halo's stand-in
+  in the tests, which answers so). Up to 3.6.0.47 the server had no key. A build that does not know
+  `--api-key-file` is started again with `--api-key` (by `halo local serve <path>`, Studio's **Serve** and the
+  terminal's `/local` view, `s`), and the answer says that its key is then on its command line, which the process
+  list shows to other local users. The key file stays after a stop; the next start on that port writes a new key.
+  Halo gives `mlx_lm.server` and the speech servers no key.
 - **The log.** Its stdout and stderr go to `~/.halo/local/servers/<id>.log` (`<id>` is `llama-<port>` or `mlx-<port>`):
   llama.cpp's own load lines (`load_tensors: offloaded N/N layers to GPU`, `llama_kv_cache: CUDA0 KV buffer size`,
   `graph splits`), the same lines the Ollama log reader keys on, and one line per request. `halo local log <id>` and

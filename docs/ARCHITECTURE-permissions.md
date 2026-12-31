@@ -11,9 +11,10 @@ deny), your hooks (`PreToolUse`) and an enabled pack's policy; for one workflow 
 (`--allow-commands`, or the ticks of Studio's Run it) answers in advance the ask a mode raises for a named agent's
 command, and nothing else ([STUDIO-workflows.md](STUDIO-workflows.md#commands-without-asking-for-one-run-36032)).
 For a shell command (Bash, PowerShell) Halo reads the command's own text: for Bash, whether it only reads (every mode
-allows such a command; one with a redirect, `2>/dev/null` included, a `$(...)`, a backquote or a path before the
-program's name never counts as one, and in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`,
-its first run), such reads of an agent without consent were refused), and for both, the paths it can see there (a
+allows such a command on paths in the working folders, and since 3.6.0.48 one that reads outside them gets its own row
+below; one with a redirect, `2>/dev/null` included, a `$(...)`, a backquote or a path before the program's name never
+counts as one, and in Studio runs on 3.6.0.43's tag, and in one on 3.6.0.44's tag (`rc3644/SD`, its first run), such
+reads of an agent without consent were refused), and for both, the paths it can see there (a
 redirect, the operands of a reader or a writer such as `cat`, `cp`, `mv`, `tee`, `rm`, `Get-Content`, `Set-Content`),
 which it holds against your Read and Edit path rules (`permissions.py`, `permissions_bash_io.py`, `permissions_ps.py`).
 Halo has no read-only list for PowerShell: a PowerShell command that only reads is decided as every other PowerShell
@@ -67,14 +68,15 @@ reads either one to gate or auto-deny anything.
    outright**. This is the entire definition of "auto mode": allow
    everything not matched by the user's own explicit deny/ask rule. No
    other logic runs.
-4. An `allow` rule match → allow.
+4. An `allow` rule match → allow; since 3.6.0.48 not for a Bash read outside that no rule of yours names (row below).
 5. Otherwise, the **mode table** below decides.
 
 | Category | `default` | `acceptEdits` | `plan` | `dontAsk` |
 |---|---|---|---|---|
 | Read inside a working dir | allow | allow | allow | allow |
 | Read outside a working dir | ask | ask | ask | deny |
-| Read-only Bash (PowerShell has no read-only list: its calls are "Everything else") | allow | allow | allow | allow |
+| Read-only Bash in a working dir (PowerShell has none: see "Everything else") | allow | allow | allow | allow |
+| Read-only Bash outside a working dir, or on a path Halo cannot place (3.6.0.48) | ask | ask | ask | deny |
 | A read tool (`read_tool`, below) | allow | allow | allow | allow |
 | The web reads: WebFetch, WebSearch (`web_read`) | ask | ask | allow | deny |
 | Edit/Write inside a working dir | ask | allow | deny | deny |
@@ -111,8 +113,13 @@ PATH) reads a file it finds there only when the file's real place, links and Win
 folder or a working folder: a file link or a junction that leads elsewhere is skipped, with no card and no denial, and
 one that stays inside is searched. Before 3.6.0.46 it read what such a link or junction led to, wherever that was. To
 search a file outside, give its path, or the link's, as Grep's `path`: that is a read outside the working folders.
-With `rg` on PATH ripgrep does the walk; that, and what Glob still lists, is in
-[KNOWN-LIMITS.md](KNOWN-LIMITS.md#security).
+Since 3.6.0.48 Glob lists a name only when its real place is in the folder it lists, in its pattern's root or in a
+working folder: a name reached through a file link, a folder link or a junction that leads elsewhere is left out, and
+one that stays inside is listed. A Glob whose `path` or pattern names the link itself is a read outside the working
+folders, and once allowed it lists that folder. When `default`, `plan` or `acceptEdits` asks about a Read, Glob or
+Grep outside the working folders whose path, with its `.` and `..` taken away by their words, leads through a link
+elsewhere, the question's reason ends with `; <path> leads to <real place>` (3.6.0.48). With `rg` on PATH ripgrep does
+the walk; that, and what the note leaves out, is in [KNOWN-LIMITS.md](KNOWN-LIMITS.md#security).
 
 **Plan mode refuses writes in plain words** (3.2.2.0 R4). Its write check
 runs after your deny and ask rules and before `allow` rules (an allow rule
@@ -128,10 +135,10 @@ the call does and the way out:
 
 (`plan mode: this Bash command writes; ...` for Bash, the tool's own name
 for the rest -- `plan_mode_refusal` in permissions.py). After your rules,
-plan mode lets these reads through: Read/Glob/Grep inside a working
-folder, read-only Bash, the read tools above, WebFetch and WebSearch; it
-asks about a Read, Glob or Grep outside the working folders, as `default`
-does (refused where nobody can answer, as in print mode), and refuses a
+plan mode lets these reads through: Read/Glob/Grep and read-only Bash inside
+a working folder, the read tools above, WebFetch and WebSearch; it asks
+about a Read, Glob, Grep or read-only Bash command outside the working
+folders, as `default` does (refused where nobody can answer, as in print mode), and refuses a
 PowerShell command even when it only reads. The model is told when plan
 mode starts and ends, however it was switched (agent/mode_notice.py): the same note EnterPlanMode gives,
 with the plan file's path, before the next model call after Shift+Tab,
@@ -162,14 +169,15 @@ readers (`cat`, `grep -r`, `cp`, `< file`) and redirect-out targets, and
 `Get-Content` / `cat` / `gc` / `type`, `Select-String`, `Import-Csv`,
 `Set-Content`, `Add-Content`, `Out-File`, `Clear-Content`, `New-Item`,
 `Remove-Item`, `Copy-Item` / `Move-Item`, `>` / `>>` and `[IO.File]::*`, with
-`cd` tracked per segment and the `\\?\` / `\\host\C$\` spellings normalised; a
-`Read(path)` ask rule asks for the same readers. 3.4.1.2 (`permissions_bash_io.py`): Bash's `tee`, `cp`, `mv`,
-`install`, `ln`, `rm`, `unlink`, `shred`, `truncate`, `dd of=`, `curl -o`, `wget -O` and `rsync` targets are checked
-against Edit deny, and the
+`cd` tracked per segment and the `\\?\` / `\\host\C$\` spellings normalised; a `Read(path)` ask rule asks for the same
+readers, and since 3.6.0.48 an `Edit(path)` ask rule asks for the same writers (3.6.0.47 allowed `Set-Content .env x`
+in `auto`). 3.4.1.2 (`permissions_bash_io.py`): Bash's `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `unlink`, `shred`,
+`truncate`, `dd of=`, `curl -o`, `wget -O` and `rsync` targets are checked against Edit deny, and the
 sources of `mv`, `ln`, `dd if=` and `truncate -r` against Read deny; PowerShell adds `Tee-Object`, `Rename-Item`,
 `Export-Clixml` / `Export-Csv`, `Format-Hex`, `Import-Clixml`, an item piped into a reader (`Get-Item .env |
 Get-Content`), the `${C:\path}` variable form and `[IO.StreamReader]::new` / `New-Object IO.StreamWriter`.
 Interpreters (`python -c`, `node -e`) stay out of scope: the engine does not read code.
+Since 3.6.0.48 the rules meet more of Bash's readers and writers: [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md).
 
 **Modes and the people they wait for (3.4.1.2).** A sub-agent's engine reads its mode clamped to its parent's current
 one (`perm_clamp.py`): switching the main session to plan, or from auto to default, reaches every live and background
@@ -301,10 +309,10 @@ its own: a hook is entirely the user's own gate.
   `sh ${CLAUDE_PLUGIN_ROOT}/run.sh` from `D:\Tools\My Packs\p` is
   `sh 'D:/Tools/My Packs/p'/run.sh`; on Linux from `/opt/packs/p` it is
   `sh /opt/packs/p/run.sh`), and escaped instead inside the command's own
-  `"..."` or `'...'`. `shell: "powershell"`, the exec form's `args` (no
-  shell), every other field and the child's `CLAUDE_PLUGIN_ROOT` env var
-  get the path as it is. Both forms run on every platform; the exec form
-  is the recommended one (`packs/interpreter.py` `expand_hook`).
+  `"..."` or `'...'`. `shell: "powershell"` gets the path as it is, but since 3.6.0.48 a path with a character
+  PowerShell reads goes in as `${env:CLAUDE_PLUGIN_ROOT}` ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#security)). The exec
+  form's `args` (no shell), every other field and the child's `CLAUDE_PLUGIN_ROOT` env var get the path as it is.
+  Both forms run on every platform; the exec form is the recommended one (`packs/interpreter.py` `expand_hook`).
 - **Matcher**: omitted/`""`/`"*"` → matches everything; a
   `^[A-Za-z0-9_,|-]*$`-shaped string → an exact name list split on `,`/`|`;
   anything else → an unanchored regex (an invalid one skips that hook with

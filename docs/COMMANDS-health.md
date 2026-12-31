@@ -268,16 +268,16 @@ halo audit privacy
 halo audit privacy: clean -- nothing found.
 ```
 
-`--history` scans every DISTINCT blob any ref of the clone reaches instead (each one exactly once), reported as
-`commit:path:line: <kind>: <masked excerpt>` at the earliest commit that introduced it, plus a summary split into paths
-to purge entirely (e.g. a stray cache file) versus paths that stay with text needing replacement; `--since REV` leaves
-out everything REV reaches. `--commits` (3.4.1.2) reads every commit's author and committer address and its message:
-an address that is not a GitHub noreply one, masked and counted per address, and a private term in a message, by its
-number; it exits 1 only for a commit not yet on `origin/master`. Every mode first says whether your private term list
-was loaded (`name checks: ON` / `OFF`, docs/PRIVACY.md), the name terms cover the whole tree, and files that are not
-text are counted as not checked. `--json` gives the same fields as one JSON object instead of text lines, for feeding
-a history-rewrite plan. An allowlist at `tests/privacy_scan_allowlist.txt` (one exact, already-vetted fake value per
-line) exempts deliberate fixture values from either mode.
+`--history` scans every DISTINCT blob any ref of the clone reaches instead (each one exactly once; since 3.6.0.48 in a
+partial clone only those on this computer), reported as `commit:path:line: <kind>: <masked excerpt>` at the earliest
+commit that introduced it, plus a summary split into paths to purge entirely versus paths that stay with text needing
+replacement; `--since REV` leaves out everything REV reaches. `--commits` (3.4.1.2) reads every commit's author and
+committer address and its message: an address that is not a GitHub noreply one, masked and counted per address, and a
+private term in a message, by its number; it exits 1 only for a commit not yet on `origin/master`. Every mode first
+says whether your private term list was loaded (`name checks: ON` / `OFF`, docs/PRIVACY.md), the name terms cover the
+whole tree, and files that are not text are counted as not checked. `--json` gives the same fields as one JSON object
+instead of text lines, for feeding a history-rewrite plan. An allowlist at `tests/privacy_scan_allowlist.txt` (one
+exact, already-vetted fake value per line) exempts deliberate fixture values from either mode.
 
 ## `halo update`
 

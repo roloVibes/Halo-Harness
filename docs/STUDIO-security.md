@@ -28,10 +28,13 @@ Problems; a save that fails leaves the file untouched.
   401 (by design; tested on stand-ins).
 - **The page itself is served without the token.** Any program on this
   computer, from any account, that connects to Studio's port gets the page,
-  and the page names the newest live session's id, the running packs'
-  sections, whether a provider is set up and the saved theme; a program that
-  sends a browser's navigation headers also gets the salt of the owner
-  proof. None of these lets a request through without the token, and a page
+  and the page says whether a provider is set up and names the saved theme;
+  a program that sends a browser's navigation headers also gets the salt of
+  the owner proof. Since 3.6.0.48 the page no longer names the newest live
+  session's id or the running packs' sections (up to 3.6.0.47 it did): it
+  asks for them with the token (`GET /api/boot`) before its first paint and
+  paints without them when that request fails or takes over 4 seconds. None
+  of these lets a request through without the token, and a page
   on another site is not given the answer (read in the code; not run). On a
   computer other people also sign in to, stop Studio (`halo studio --stop`)
   when you are not using it.

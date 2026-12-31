@@ -444,7 +444,8 @@ def test_round6_update_docs_are_in_place(ctx: Ctx):
 
 _WINDOWS_LINE = re.compile(
     r"^irm https://raw\.githubusercontent\.com/roloVibes/Halo-Harness/v\d+(?:\.\d+){2,3}/scripts/install-halo\.ps1 "
-    r"-OutFile \$env:TEMP\\install-halo\.ps1; powershell -ExecutionPolicy ByPass -File \$env:TEMP\\install-halo\.ps1$",
+    r"-OutFile \$env:TEMP\\install-halo\.ps1; if \(\$\?\) \{ powershell -ExecutionPolicy ByPass -File "
+    r"\$env:TEMP\\install-halo\.ps1 \}$",
     re.MULTILINE)
 _FENCED = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
@@ -455,7 +456,10 @@ def test_the_windows_install_line_saves_the_installer_and_runs_the_file(ctx: Ctx
     gave `powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`. On 2026-12-26 Microsoft Defender
     stopped that line on the PC the releases are checked on (its log: Trojan:Win32/Commando.B!ml, on the line's own
     command line), and nothing was installed. README.md and docs/INSTALL.md give one and the same line, every
-    documented installer line is fetched from one tag, and no command block pipes an installer of Halo's into iex."""
+    documented installer line is fetched from one tag, and no command block pipes an installer of Halo's into iex.
+    3.6.0.48: the line runs the saved file only when its download succeeded (`...; if ($?) { powershell ... }`). The
+    line of 3.6.0.45 to 3.6.0.47 ran the part after `;` whatever `irm` did: typed against an address where nothing
+    answers, with a file already in the temp folder, it ran that file and the new line did not (2026-12-30)."""
     lines = {}
     tags = []
     for name in ("README.md", "docs/INSTALL.md"):
@@ -479,7 +483,11 @@ def test_the_windows_install_line_saves_the_installer_and_runs_the_file(ctx: Ctx
     install = (REPO_DIR / "docs" / "INSTALL.md").read_text(encoding="utf-8")
     windows = install.split("### Windows", 1)[1].split("\n## ", 1)[0]
     ctx.check("docs/INSTALL.md says where the line is typed and where an option goes",
-              "Type it in PowerShell, not in `cmd`" in windows and "-File $env:TEMP\\install-halo.ps1 -Yes" in windows)
+              "Type it in PowerShell, not in `cmd`" in windows
+              and "-File $env:TEMP\\install-halo.ps1 -Yes }" in windows)
+    ctx.check("docs/INSTALL.md says what the line does when the download fails, and what it does not look at",
+              "Since 3.6.0.48 the line runs nothing when the download fails" in " ".join(windows.split())
+              and "does not look at what was downloaded" in " ".join(windows.split()))
     ctx.check("docs/INSTALL.md names the earlier line and what stopped it",
               "| iex" in windows and "Microsoft Defender" in windows and "Unexpected attribute 'CmdletBinding'" in windows)
 

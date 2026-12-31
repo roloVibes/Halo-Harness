@@ -139,8 +139,9 @@ read as that card's keys.
   `3` allow always (writes a rule to `.claude/settings.local.json`), `4`/
   `n`/`Esc` deny (borrows the prompt input for one line of optional
   feedback first); with a suggested rule on the card, `5` allow once and
-  always ask (writes an ask rule to `.claude/settings.local.json`; a helper
-  already running keeps the rules it started with). While it has the focus the status bar shows "permission
+  always ask (writes an ask rule to `.claude/settings.local.json`; since
+  3.6.0.48 a helper already running and the helpers it starts learn it too). While it has the focus the status
+  bar shows "permission
   needed: 1 yes · 2 session · 3 always · 4 no" (ending "· 5 ask", and the
   box reading "1-5 answers the request above", when the card has a
   suggested rule); while it waits, "permission needed · Tab goes to it".

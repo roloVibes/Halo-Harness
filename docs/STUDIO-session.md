@@ -158,6 +158,9 @@ file in the current folder (`--md FILE` names it, `--md -` prints it; see
 in the TUI writes it beside the session log (`~/.halo/sessions/<project-slug>/`) and says the path. Studio
 serves it at `GET /api/sessions/<sid>/trace.md` (`text/markdown`), behind
 the same token as the rest of `/api/`.
+The file that `halo session export` and `/export` write gets your umask's mode on Linux and macOS (0644 with the usual
+umask 022) and, on Windows, the permissions of its folder. Of the export commands, only `halo export -o` (the raw log,
+since 3.6.0.48) makes a file it creates 0600 on Linux and macOS.
 
 ## The Prompt panel (3.3.11.0 R1)
 

@@ -219,8 +219,10 @@ found:
 - **A `.mcp.json` (project-scope) server never connects, but `mcp list`
   shows it configured** -- it's pending first-time approval; approve it
   interactively (`/mcp` in the TUI), or, in a folder you trusted, add it
-  to `enabledMcpjsonServers`/set `enableAllProjectMcpServers` in
-  settings. In a folder you have not trusted those settings approve
+  to `enabledMcpjsonServers`/set `enableAllProjectMcpServers` to `true` in
+  your settings or the folder's `.claude/settings.local.json` (since
+  3.6.0.48 the repo's own `.claude/settings.json` approves none of its
+  servers). In a folder you have not trusted those settings approve
   nothing (since 3.6.0.46; what makes a folder trusted is in
   [CONFIG.md](CONFIG.md), under **Trust**). A `-p` run in a trusted folder
   auto-approves a `.mcp.json` server (there's no one to ask), but `mcp
@@ -263,10 +265,19 @@ scheme word: `Authorization: Bearer "a b"` reads `Authorization: ***
 b"`. 3.6.0.46's shape is still applied beside these, and where it
 matches too the mask covers everything from the value's first character
 up to the next white space, whatever stands there: `token: "ab",rest
-more` reads `token: *** more`. A secret in another shape (a bare key,
-for one) is printed as it stands. When a server does not connect, the
-step's line holds up to five of the last lines of that server's own log,
-masked the same way and no further:
+more` reads `token: *** more`. Since 3.6.0.48 each address in the line
+is also cut, as in an MCP error text: to scheme://host:port/path, a path
+segment that looks random as `<redacted>`
+([COMMANDS-mcp.md](COMMANDS-mcp.md) gives the rule), an address Halo
+cannot read as `scheme://<url>`; and a bare key of a shape Halo's
+redaction knows (`sk-...`, `ghp_...`) reads `***`. A secret in another
+shape (a bare key, for one) is printed as it stands. When a server does
+not connect, the step's line holds up to five of the last lines of that
+server's own log, masked the same way; since 3.6.0.48 the values of 8
+characters or more in that server's config as its file writes them (its
+header values, its env values whose names read as a credential or that
+look random, its url's userinfo, query and fragment values) read `***`
+there too, and a value filled in from a `${VAR}` is not one of them:
 
 1. **resolve** -- PATH lookup for the command (or the url's scheme/host/
    port shape for http/sse/ws); a Windows `.cmd`/`.bat`/`.ps1` shim is
