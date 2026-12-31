@@ -168,6 +168,18 @@ def spaced_head(segment: str) -> str:
     return segment if not m else re.sub(r"^(\s*&)(?=\S)", r"\1 ", m.group(1)) + " " + m.group(2)
 
 
+_ASSIGNS = re.compile(r"\s*(?:(?:\[[^\]]*\]\s*)*(?:\$\{[^}]*\}|\$[\w:?]+|\x06)(?:\.\w+|\[[^\]]*\])*\s*[-+*/%]?=(?!=)\s*)*")
+
+
+def expression_mode(statement: str) -> bool:
+    """Review (powershell#5): whether PowerShell reads the statement so far as an expression, where a `#` right
+    after a value starts a comment (`$b#'`, `$a=1#'`, `[int]$x#'`): after its assignments it starts with a value (a
+    variable, a number, a type, a string, a group, a unary operator), not a command word (`$a = Get-X x#'`, whose
+    `#` is text)."""
+    rest = statement[_ASSIGNS.match(statement).end():]
+    return rest[:1] in tuple("$[-!'\"(@\x01\x02\x04\x06") or rest[:1].isdigit()
+
+
 _CURLY = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'",
                         "“": '"', "”": '"', "„": '"'})
 
@@ -180,7 +192,7 @@ def as_read(command: str) -> str:
     s = command.translate(_CURLY)
     if "#" not in s:
         return s
-    out, i, n = [], 0, len(s)
+    out, i, n, stmt = [], 0, len(s), 0  # stmt: where the statement starts (review, powershell#5)
     while i < n:
         c = s[i]
         here = herestring_end(s, i)
@@ -203,14 +215,15 @@ def as_read(command: str) -> str:
             j = n if j < 0 else j + 2
             out.append(" " * (j - i))
             i = j
-        elif c == "#" and (not out or out[-1][-1:].isspace() or out[-1][-1:] in ";|&(){}=+-*/%,"):  # `$a=#'`: 3.6.0.48;
-            # `$a=1+#'`: second fixer (after an operator PowerShell reads a comment)
+        elif c == "#" and (not out or out[-1][-1:].isspace() or out[-1][-1:] in ";|&(){}=+-*/%,"  # `$a=#'`: 3.6.0.48;
+                           or expression_mode(s[stmt:i])):  # `$a=1+#'`: second fixer; `$a=$b#'`: review
             j = s.find("\n", i)
             j = n if j < 0 else j
             out.append(" " * (j - i))
             i = j
         else:
             out.append(c)
+            stmt = i + 1 if c in ";|&{(\r\n" else stmt
             i += 1
     return "".join(out)
 
@@ -313,13 +326,65 @@ def payloads(segment: str) -> list:
                 break
     elif head in _CMD:
         for i, t in enumerate(toks[1:], start=1):
-            if t.lower() in ("/c", "/k", "/r"):
+            if _CMD_RUN.fullmatch(t):  # review (bash-rules#7): also glued to other switches, `/q/c`, `/s/c`
                 body = _unquote(" ".join(toks[i + 1:]))
                 out.append(body)
                 pieces = cmd_split(body)
                 if len(pieces) > 1:
                     out.extend(pieces)
+                out.extend(x for x in dict.fromkeys(y for p in pieces for y in cmd_statement_tails(p)) if x not in out)
                 break
+    return out
+
+
+_CMD_RUN = re.compile(r"(?:/[a-z](?::\w*)?)*/[ckr]", re.I)
+_CMD_COMPARE = {"equ", "neq", "lss", "leq", "gtr", "geq"}
+
+
+def cmd_statement_tails(piece: str) -> list:
+    """Review (bash-rules#7): the command cmd runs behind its own `if` and `for ... do` in a piece of a `cmd /c`
+    text: `if [/i] [not] exist x.py python x.py`, `if 1==1 python x.py`, `if a equ b ...`, `if errorlevel 1 ...`,
+    `if (...) (a) else python x.py`, `for %i in (1 2) do python x.py`, nested ones too. Where the `if` condition is
+    not one cmd's grammar names, the text from each of its next 8 words on. Deny and ask candidates only."""
+    out, todo = [], [piece]
+    while todo and len(out) < 64:
+        toks = _tokens(todo.pop().strip().lstrip("@"))
+        word = toks[0].lower() if toks else ""
+        tails = []
+        if word == "for":
+            depth = 0
+            for k, t in enumerate(toks[1:], start=1):
+                if t[:1] not in "'\"":
+                    depth = max(0, depth + t.count("(") - t.count(")"))
+                if depth == 0 and t.lower() == "do":
+                    tails.append(toks[k + 1:])
+                    break
+        elif word == "if":
+            k = 1
+            while k < len(toks) and toks[k].lower() in ("/i", "not"):
+                k += 1
+            t0, t1 = (toks[k:k + 2] + ["", ""])[:2]
+            if t0.lower() in ("exist", "defined", "errorlevel", "cmdextversion"):
+                tails.append(toks[k + 2:])
+            elif "==" in t0 and t0[:1] not in "'\"" and not t0.endswith("=="):
+                tails.append(toks[k + 1:])
+            elif t0.endswith("==") or t1.startswith("==") and t1 != "==":
+                tails.append(toks[k + 2:])
+            elif t1 == "==" or t1.lower() in _CMD_COMPARE:
+                tails.append(toks[k + 3:])
+            else:
+                tails += [toks[j:] for j in range(k, min(len(toks), k + 8))]
+            if tails and len(tails) == 1 and tails[0][:1] and tails[0][0].startswith("("):  # `if c (a) else b`
+                depth = 0
+                for j, t in enumerate(tails[0]):
+                    depth += t.count("(") - t.count(")") if t[:1] not in "'\"" else 0
+                    if depth <= 0:
+                        if tails[0][j + 1:j + 2] and tails[0][j + 1].lower() == "else":
+                            tails.append(tails[0][j + 2:])
+                        break
+        for tail in (" ".join(t) for t in tails if t):
+            out.append(tail)
+            todo.append(tail)
     return out
 
 
@@ -393,26 +458,30 @@ def _const_value(expr: str):
 def _call_group(segment: str):
     """(the expression a call `& ( ... )` / `. $( ... )` names its command by, the text after the group), or None."""
     seg = segment.strip()
+    seg = seg[_ASSIGNS.match(seg).end():]  # review (powershell#4): `$r = & ("New" + "-Item") x` calls it too
     m = _CALL_GROUP.match(seg)
     if not m:
         return None
     j = _code_end(seg, m.end())
-    return (seg[m.end():j], seg[j + 1:]) if j < len(seg) else None
+    # review (powershell#4): a group its segment does not close (a line break cut it) is read as far as it goes
+    return (seg[m.end():j], seg[j + 1:]) if j < len(seg) else (seg[m.end():], "")
 
 
 def const_head(segment: str) -> str:
     """3.6.0.48 (a name built from constants): `& ("New" + "-Item") x` -> `New-Item x`, as PowerShell runs it. The
-    segment unchanged when its call is not on such an expression (`& $name`, `& (Get-Command New-I*)`)."""
+    segment unchanged when its call is not on such an expression (`& $name`, `& (Get-Command New-I*)`). Review
+    (powershell#4): the name ends at the group, so a group or a variable right after it is an argument
+    (`& ("New" + "-Item")(x)` -> `New-Item (x)`)."""
     got = _call_group(segment)
     name = _const_value(got[0]) if got else None
-    return segment if not name else name + got[1]
+    return segment if not name else name + (" " if got[1][:1].strip() else "") + got[1]
 
 
 def _constant_call(segment: str) -> bool:
     """A call on a group that runs no command and reads no variable, but that const_head cannot work out
     (`& ("New","Item" -join "-")`, `& ([char]78 + "ew-Item")`): its name is a constant Halo does not compute."""
     got = _call_group(segment)
-    if not got or _const_value(got[0]):
+    if not got or not got[0].strip() or _const_value(got[0]):
         return False
     # second fixer: a method or property on a literal or a type (`"New_Item".Replace("_","-")`, `[string]::Concat`)
     rest = re.sub(r"\[[\w.]+\]|-[A-Za-z]+|(?:\.|::)\w+", " ", _LIT_RE.sub(" ", got[0]))

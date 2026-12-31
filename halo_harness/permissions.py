@@ -1041,6 +1041,8 @@ def _is_opaque_reexec(command: str) -> bool:
         head = tokens[0]
         if head == "eval":
             return True
+        if _other_shell_opaque(stripped):  # 3.6.0.48 review (bash-rules#9): `powershell -c "iex ..."`, as there
+            return True
         if head in ("sh", "bash", "zsh", "dash", "ksh") and tokens[1:2] == ["-c"]:
             return True
         # finding 53 (3.3.11.0 security review H1): every interpreted
@@ -1523,6 +1525,19 @@ def _other_shell_payloads(seg: str) -> "tuple[list, list]":
     if head in _pa._NESTED:
         return [], list(dict.fromkeys(_pa.payloads(seg.strip()) + _ps_command_texts(seg)))
     return [], []
+
+
+def _other_shell_opaque(seg: str, _depth: int = 0) -> bool:
+    """3.6.0.48 review (bash-rules#9): a Bash segment that hands PowerShell text it runs as a string the rules cannot
+    read, as the PowerShell tool's own test reads it (perm_ps.is_opaque: `iex` / `Invoke-Expression`, a constant
+    call it cannot work out, `-EncodedCommand`, `-File`), also through `cmd /c`."""
+    cmd_texts, ps_texts = _other_shell_payloads(seg)
+    if ps_texts:
+        return any(_pa.is_opaque(c) for t in ps_texts for c in ps_candidates(t))
+    toks = _pa._tokens(seg)
+    if toks and _pa._unquote(toks[0]).replace("\\", "/").rsplit("/", 1)[-1].lower() in _pa._NESTED:
+        return _pa.is_opaque(seg)  # no command text: `-EncodedCommand`, `-File`
+    return _depth < 3 and any(_other_shell_opaque(p, _depth + 1) for t in cmd_texts for p in split_bash_segments(t))
 
 
 def _cmd_as_read(text: str) -> str:

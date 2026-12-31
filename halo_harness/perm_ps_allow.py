@@ -101,6 +101,9 @@ def _texts(raw: str, pieces: list, out: list, hash: bool = False) -> None:
             m = _ENTRY.match(text) if hash else (_ASSIGNED.match(text) or _IN.match(text) or _RUNS.match(text))
             if m:
                 out.append(text[m.end():])
+            for t in out[-2 if m else -1:]:  # review (powershell#4): a call on a constant name whose group holds a
+                if _EOL.search(t) and _pa.const_head(t) != t:  # line break (`& ('New'+<LF>'-Item') x`), whole: the
+                    out.append(_pa.const_head(t))  # caller cuts each text at its line breaks
         for kind, sub in p.subs:
             _texts(raw, sub, out, kind == "hash")
 
@@ -198,7 +201,8 @@ def _parse(s: str, i: int, closer, depth: int, wide: bool = False, conf: bool = 
             cur.res.append(" ")
             i = m.start() if m else n
         elif c == "#" and (s[i - 1] in "'\")}],<>" or s[i - 1] == "=" and _ASSIGN_END.fullmatch("".join(cur.res))
-                           or s[i - 1] in "+-*/%," and _ASSIGN_END.match("".join(cur.res))):  # `$a=1+#'`: fixer 2
+                           or s[i - 1] in "+-*/%," and _ASSIGN_END.match("".join(cur.res))  # `$a=1+#'`: fixer 2
+                           or _pa.expression_mode("".join(cur.res))):  # `$a=$b#'`, `$b#'`: review (powershell#5)
             # 3.6.0.48: after an assignment's `=` (`$a=#'`) PowerShell reads a comment; in an argument (`?a=#b`) not
             m = _EOL.search(s, i)  # a comment or not: when reading it as code could hide a command, it is not placed
             if _HIDES.search(s, i + 1, m.start() if m else n):
@@ -246,7 +250,8 @@ def _parse(s: str, i: int, closer, depth: int, wide: bool = False, conf: bool = 
             after = (bool(word) and word.group(1).lower() in (_WIDE_KEYWORDS if wide else _KEYWORDS) or dyn) and \
                 not (wide and piped)  # after `|`, `foreach` and `if` are commands (ForEach-Object's alias, ...)
         elif c in ";\n\r" or s.startswith(("&&", "||"), i) or c == "|" or \
-                (c == "&" and s[i - 1:i] != ">" and "".join(cur.res).strip()):  # a background `&` ends a statement
+                (c == "&" and s[i - 1:i] != ">" and "".join(cur.res).strip()  # a background `&` ends a statement;
+                 and not (wide and _ASSIGN_END.fullmatch("".join(cur.res).rstrip()))):  # `$r = & x`: a call (review)
             step = 2 if s.startswith(("&&", "||"), i) else 1
             cur, piped = cut(i, i + step), c == "|" and step == 1
             i += step
