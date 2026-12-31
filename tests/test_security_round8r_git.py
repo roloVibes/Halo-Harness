@@ -84,9 +84,11 @@ class _Lfs:
         self.repo = self.base / "repo"
         self.repo.mkdir()
         self.marker = self.base / "marker"
-        # git-lfs starts an extension through its own word splitting: a plain `sh -c` line works on every system
-        self.prog = lambda tag, passthrough=False: (f"sh -c 'echo {tag} >> {self.marker.as_posix()}; "
-                                                    + ("cat'" if passthrough else "true'"))
+        # git-lfs starts an extension by cutting its line at every space and running the pieces as they are: no
+        # shell, no quotes (a line with a quoted part runs on Windows only, where sh reads its command line again).
+        # So an extension here is `sh <a script>`, and the script's path may hold no space.
+        if " " in self.base.as_posix():
+            raise SkipTest("the temp folder's path holds a space, and git-lfs cuts an extension's line at spaces")
         glob = self.base / "global-config"
         glob.write_text("[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n"
                         "\tprocess = git-lfs filter-process\n\trequired = true\n"
@@ -99,6 +101,13 @@ class _Lfs:
         (self.repo / "a.txt").write_text("hello\n", encoding="utf-8")
         self.git("add", ".")
         self.git("commit", "-qm", "init")
+
+    def prog(self, tag: str, passthrough: bool = False) -> str:
+        """The line of an extension that appends `tag` to the marker (and hands its input on): `sh <script>`."""
+        script = self.base / f"{tag}.sh"
+        script.write_bytes((f"echo {tag} >> '{self.marker.as_posix()}'\n"
+                            + ("cat\n" if passthrough else "true\n")).encode("utf-8"))
+        return f"sh {script.as_posix()}"
 
     def plant_extension(self):
         self.git("config", "lfs.extension.foo.clean", self.prog("lfs-ext-clean", True))
