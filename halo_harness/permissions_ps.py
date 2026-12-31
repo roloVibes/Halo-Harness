@@ -79,7 +79,8 @@ def _args(tokens: list) -> "tuple[list, list, bool]":
         if low.startswith("-") and len(low) > 1 and not low[1].isdigit():
             name, colon, glued = low.partition(":")
             recurse = recurse or name == "-recurse"
-            if colon and name not in _NOT_PATHS:
+            # review (powershell#2): a switch's value (`-Confirm:$false`, `-Verbose:$true`) names no path
+            if colon and name not in _NOT_PATHS and name not in _SWITCHES and glued not in ("$true", "$false"):
                 (dest if name == "-destination" else out).append(tok.split(":", 1)[1])
             elif not colon and name not in _SWITCHES:
                 take = name  # the next word is its value: checked unless the parameter takes no path
@@ -183,9 +184,27 @@ def _ps_wild_rx(part: str) -> str:
                 out.append("[" + body + "]")
                 k = end + 1
                 continue
-        out.append(".*" if c == "*" else "." if c == "?" else re.escape(c))
+        if c != "*" or not out or out[-1] is not None:  # review (powershell#0): a star is a None mark, runs as one
+            out.append(None if c == "*" else "." if c == "?" else re.escape(c))
         k += 1
-    return "".join(out)
+    # as fnmatch.translate: the text after each star up to the next one is found atomically (a lookahead and a
+    # backreference), so a word with many stars against a long name stays linear instead of backtracking for minutes
+    res, k, g = [], 0, 0
+    while k < len(out) and out[k] is not None:
+        res.append(out[k])
+        k += 1
+    while k < len(out):
+        k += 1
+        chunk = []
+        while k < len(out) and out[k] is not None:
+            chunk.append(out[k])
+            k += 1
+        if k < len(out):
+            g += 1
+            res.append(f"(?=(?P<s{g}>.*?{''.join(chunk)}))(?P=s{g})")
+        else:
+            res.append(".*" + "".join(chunk))
+    return "".join(res)
 
 
 def _for_rules(pattern: str) -> str:
@@ -287,12 +306,12 @@ def _words(seg: str, cwd, read: bool, command: str = "") -> "tuple[list, bool, l
     elif read and head in _ITEM and _PIPED_READER.search(command or ""):
         words = _args(tokens[1:])[0]
     if not read:
-        words += [m for m in _REDIRECT.findall(seg)]
         # 3.6.0.48: a `>` inside a quoted string (`Write-Output "a > $b"`) redirects nothing: its `$` word is no
-        # target Halo cannot place (a literal word there is held as before)
+        # target Halo cannot place (a literal word there is held as before). Review (powershell#3): dropped by its
+        # place in the line, not by its text, so a real `$f` target of the same text is still held
         quoted = _quoted_spans(seg)
-        values += [m.group(1) for m in _REDIRECT.finditer(seg) if "$" in m.group(1)
-                   and any(a <= m.start(1) - 1 < b for a, b in quoted)]
+        words += [m.group(1) for m in _REDIRECT.finditer(seg) if "$" not in m.group(1)
+                  or not any(a <= m.start(1) - 1 < b for a, b in quoted)]
     words += _DRIVE_VAR.findall(seg) if (read or re.search(r"\$\{[A-Za-z]:[^}]*\}\s*=(?!=)", seg)) else []
     for kind_a, kind_b, name in _NEWIO.findall(seg):
         if (kind_a or kind_b).lower() in (_IO_READ if read else _IO_WRITE):
@@ -399,17 +418,59 @@ def _hit(engine, command: str, rules: list, tool: str, action: str, read: bool):
 def _gone_hit(engine, rules: list, folder: str, tool: str, action: str):
     """3.6.0.48 (L1081b): a folder a remove / move / rename takes away: the first rule naming a file or folder in it
     (a bounded walk); past 20000 names, the first rule that may name anything below it."""
+    from halo_harness import permissions as P
     if not os.path.isdir(folder):
         return None
-    seen = 0
-    for root, dirs, files in os.walk(folder):
-        for name in dirs + files:
+    # review (powershell#1): the engine's full check resolves each name and each rule's base (seconds for a
+    # node_modules); here each rule is compiled once and each folder resolved once. A plain name below a resolved
+    # folder resolves to that folder + its name; a link, a reparse point or a name Windows reads otherwise
+    # (`x.`, `x::$DATA`) still goes through the full check. Same walk order and answers as os.walk + the full check.
+    tools = P._applicable_path_rule_source_tools(tool, action)
+    any_depth = action in ("deny", "ask")
+    compiled = [(r, P.path_rule_regex(r.value, r.base_dir or engine.cwd, any_depth=any_depth)[0])
+                for r in rules if r.kind == "path" and r.tool in tools]
+    if not compiled:
+        return None
+
+    def cheap(posix: str):
+        forms = [posix]
+        if any_depth and P._IS_WINDOWS and P._win_normalize_posix(posix) != posix:
+            forms.append(P._win_normalize_posix(posix))
+        hits = lambda rx: any(rx.match(f) for f in forms)  # noqa: E731
+        hit = next((r for r, rx in compiled if not r.negated and hits(rx)), None)
+        return None if hit is None or any(r.negated and hits(rx) for r, rx in compiled) else hit
+
+    seen, stack = 0, [folder]
+    while stack:
+        root = stack.pop()
+        try:
+            with os.scandir(root) as it:
+                entries = list(it)
+            base = P._abs_posix(root).rstrip("/")
+        except (OSError, ValueError, RuntimeError):
+            continue
+        dirs, files = [], []
+        for e in entries:
+            try:
+                (dirs if e.is_dir() else files).append(e)
+            except OSError:
+                files.append(e)
+        for e in dirs + files:
             seen += 1
             if seen > 20000:
                 return engine._folder_rule_hit(rules, folder.rstrip("/\\") + "/", action, walks=True, tool=tool)
-            hit = engine._path_rule_hit(rules, tool, {"file_path": os.path.join(root, name)}, None, action=action)
+            try:
+                odd = e.is_symlink() or bool(getattr(e.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400)
+            except OSError:
+                odd = True
+            if odd or ":" in e.name or e.name != e.name.rstrip(". "):
+                hit = engine._path_rule_hit(rules, tool, {"file_path": os.path.join(root, e.name)}, None,
+                                            action=action)
+            else:
+                hit = cheap(base + "/" + e.name)
             if hit is not None:
                 return hit
+        stack += [os.path.join(root, e.name) for e in reversed(dirs) if not e.is_symlink()]
     return None
 
 
