@@ -212,7 +212,8 @@ SKIP += [
      r"goal's first history line|retries, limits and history|supervise/history\.jsonl|its history lines|"
      r"supervise/history\.py` \(the history log",
      "a goal's history under the supervisor (its rounds and decisions)"),
-    ((D + "PRIVACY.md", D + "COMMANDS-health.md", D + "DEVELOPMENT.md", D + "README.md", D + "REVIEW.md"),
+    ((D + "PRIVACY.md", D + "COMMANDS-health.md", D + "DEVELOPMENT.md", D + "README.md", D + "REVIEW.md",
+      D + "CORRECTIONS.md"),  # 3.6.0.48: the corrections list quotes PRIVACY.md's `--history` sentences word for word
      # lower case only: a capital History in these docs is the part of Studio that left, and must be seen
      r"--history|history[- ]rewrite|finds something in history|remove it from history|Halo's own history|"
      r"2\.0\.4-history-|narrows a history scan|repository: a history$|git history|project's (own )?(build )?history|"
@@ -354,8 +355,8 @@ def test_a_skip_excuses_only_its_own_words(ctx: Ctx):
                   got == seen)
 
 
-#: the five docs whose skip line excuses git history and this project's own history (lower case only)
-GIT_HISTORY_DOCS = ("PRIVACY.md", "COMMANDS-health.md", "DEVELOPMENT.md", "README.md", "REVIEW.md")
+#: the six docs whose skip line excuses git history and this project's own history (lower case only)
+GIT_HISTORY_DOCS = ("PRIVACY.md", "COMMANDS-health.md", "DEVELOPMENT.md", "README.md", "REVIEW.md", "CORRECTIONS.md")
 
 
 @test

@@ -105,8 +105,11 @@ def test_the_close_trace_names_a_refused_program_only(ctx: Ctx):
     from halo_harness import closing
     path = Path(tempfile.mkdtemp(prefix="r8c3-")) / "trace.txt"
     saved, saved_env = closing._STATE["closed"], os.environ.get(closing.TRACE)
+    # in a whole run an earlier module's close() leaves this thread marked as the way out, which is never refused
+    saved_way = getattr(closing._WAY_OUT, "mine", False)
     os.environ[closing.TRACE] = str(path)
     closing._STATE["closed"] = True
+    closing._WAY_OUT.mine = False
     try:
         try:
             closing.before_spawn({"env": None}, ["some-tool", SECRET, "--more"])
@@ -115,6 +118,7 @@ def test_the_close_trace_names_a_refused_program_only(ctx: Ctx):
             refused = True
     finally:
         closing._STATE["closed"] = saved
+        closing._WAY_OUT.mine = saved_way
         if saved_env is None:
             os.environ.pop(closing.TRACE, None)
         else:
