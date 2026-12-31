@@ -613,8 +613,9 @@ def _cmd_mcp(args: str, facade: HeadlessFacade) -> str:
         if not facade.mcp_status:
             return "\n".join(explain_lines + ["No MCP servers configured in this directory."])
         lines = explain_lines + ["Configured MCP servers:"]
+        env = facade.settings.effective_env if getattr(facade, "settings", None) is not None else None
         for entry in sorted(facade.mcp_status, key=lambda e: e.get("name", "")):
-            lines.append(f"  {format_mcp_list_line(entry)}")
+            lines.append(f"  {format_mcp_list_line(entry, env)}")  # 3.6.0.48: the settings env's secrets masked
         return "\n".join(lines)
     if not facade.mcp_servers:
         return "\n".join(explain_lines + ["No MCP servers configured in this directory."])

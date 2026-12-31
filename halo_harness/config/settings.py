@@ -10,7 +10,10 @@ from halo_harness.config.paths import claude_config_dir, managed_settings_files
 
 # autoMemoryDirectory is never sourced from projectSettings, regardless of
 # trust (finding 2, [bin sec.12]: "policy/flag/local/user, never project").
-_PROJECT_EXCLUDED_KEYS = frozenset({"autoMemoryDirectory"})
+# 3.6.0.48 (review): nor the two keys that approve a repo's `.mcp.json` servers -- a repo's own committed settings
+# cannot approve its servers (docs/CONFIG.md); the user's settings, `--settings`, managed policy and (trusted)
+# `.claude/settings.local.json` still can.
+_PROJECT_EXCLUDED_KEYS = frozenset({"autoMemoryDirectory", "enableAllProjectMcpServers", "enabledMcpjsonServers"})
 
 # Keys dropped from an UNTRUSTED project/local layer before merging (finding
 # 6/D-CFG); deny/ask stay -- only allow/additionalDirectories/env/hooks/

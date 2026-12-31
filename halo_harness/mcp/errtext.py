@@ -36,8 +36,10 @@ from __future__ import annotations
 import re
 from typing import Iterable, Optional
 
-_RUN_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S*")
-_SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
+# 3.6.0.48 (review): a scheme is at most 32 characters, so a long run with no `://` is tried once per start, not to
+# its end from every start (that took minutes on a 1 MB run); a longer run before `://` keeps its head as text.
+_RUN_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]{0,31}://\S*")
+_SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]{0,31}://")
 _CLOSERS = {"'": "'", '"': '"', "(": ")", "[": "]", "<": ">", "{": "}", "`": "`"}
 _TAIL_CHARS = ".,;:!?'\")]}>`"
 #: Values shorter than this are never replaced as a known value (a short value would hit ordinary words).

@@ -75,7 +75,7 @@ def _shown_url(url, env=None) -> str:
 _SECRET_WORDS = frozenset(("token", "key", "apikey", "secret", "password", "passwd", "pwd", "pat", "auth",
                            "authorization", "bearer", "credential", "credentials", "pass", "cookie"))
 #: A url's query or fragment (`https://h/mcp?key=V`): each value shown as `<redacted>`, the names kept.
-_URL_TAIL = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s?#]*[?#])(\S+)")
+_URL_TAIL = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]{0,31}://[^\s?#]*[?#])(\S+)")  # 3.6.0.48: scheme bounded
 
 
 def _url_tail_masked(m) -> str:
@@ -98,7 +98,7 @@ def _secret_values(env=None) -> "list[str]":
 
 
 #: A url's path (`https://h/<key>/mcp`): each segment that looks random shown as `<redacted>` (3.6.0.48).
-_URL_PATH = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#]*)(/[^\s?#]*)")
+_URL_PATH = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]{0,31}://[^\s/?#]*)(/[^\s?#]*)")  # 3.6.0.48: scheme bounded
 
 
 def _url_path_masked(m) -> str:
@@ -234,7 +234,7 @@ def failure_reason(entry: dict, env=None) -> str:
             host = port = None
         if host and ":" in host:
             host = f"[{host}]"
-        hostport = f"{host}:{port}" if host and port else _shown_url(url)
+        hostport = f"{host}:{port}" if host and port else _shown_url(url, env)
         return f"connection refused on {hostport}"
     from halo_harness.mcp.errtext import scrub_error_text
     return scrub_error_text(error, known=_secret_values(env))[:200]  # 3.6.0.48 (D-M3): secret variables' values
@@ -553,7 +553,7 @@ def _cmd_get(rest: list) -> int:
             print(f"  Command: {shown_command(entry, env)}")
             print(f"  Args: {' '.join(shown_args(_written(entry)[1], env))}")
         else:
-            print(f"  URL: {_shown_url(entry.get('url'))}")
+            print(f"  URL: {_shown_url(entry.get('url'), env)}")
         if entry.get("instructions"):
             print(f"  Instructions: {entry['instructions']}")
         if entry.get("error"):

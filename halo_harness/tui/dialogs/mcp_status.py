@@ -88,10 +88,17 @@ def _editor_command(editor: str, path, line: int) -> str:
     return f'{editor} "{path}"'
 
 
-def _row(entry: dict) -> str:
+def _session_env(app) -> Optional[dict]:
+    """3.6.0.48 (review): the session's settings env (what `${VAR}` in a server's url came from), so a row masks
+    its secret values as `halo mcp list` does; None (the shell's env) when the app has no controller settings."""
+    settings = getattr(getattr(app, "controller", None), "settings", None)
+    return getattr(settings, "effective_env", None) if settings is not None else None
+
+
+def _row(entry: dict, env: Optional[dict] = None) -> str:
     from halo_harness.mcp_cli import fix_line_for, format_mcp_list_line
     glyph = _STATE_GLYPH.get(entry.get("state"), "?")
-    line = f"{glyph} {format_mcp_list_line(entry)}"
+    line = f"{glyph} {format_mcp_list_line(entry, env)}"
     fix = fix_line_for(entry)
     if fix:
         line += f" -> fix: {fix}"
@@ -173,8 +180,9 @@ class McpStatus(ModalScreen):
             option_list = OptionList()
             if not self.servers:
                 option_list.add_option(Option("No MCP servers configured.", disabled=True))
+            env = _session_env(self.app)
             for entry in self.servers:
-                option_list.add_option(Option(_row(entry), id=entry.get("name")))
+                option_list.add_option(Option(_row(entry, env), id=entry.get("name")))
             yield option_list
             yield Static("", id="mcp-hint")
 
@@ -347,7 +355,7 @@ class McpStatus(ModalScreen):
                     entry["state"] = "connected"
                 try:
                     if index is not None:
-                        self.query_one(OptionList).replace_option_prompt_at_index(index, _row(entry))
+                        self.query_one(OptionList).replace_option_prompt_at_index(index, _row(entry, _session_env(self.app)))
                 except Exception:
                     pass
                 break
@@ -378,8 +386,9 @@ class McpStatus(ModalScreen):
         option_list.clear_options()
         if not self.servers:
             option_list.add_option(Option("No MCP servers configured.", disabled=True))
+        env = _session_env(self.app)
         for entry in self.servers:
-            option_list.add_option(Option(_row(entry), id=entry.get("name")))
+            option_list.add_option(Option(_row(entry, env), id=entry.get("name")))
         if highlighted is not None and 0 <= highlighted < len(option_list.options):
             option_list.highlighted = highlighted
         return True

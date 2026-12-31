@@ -450,6 +450,8 @@ def _load_json_file(path: Path) -> "tuple[Optional[dict], Optional[str]]":
         return None, f"could not read {path}: {e}"
     except ValueError as e:
         return None, f"{path} is not valid JSON: {e}"
+    except RecursionError:  # 3.6.0.48 (review): nested too deep to load -- a notice, as for a file that does not parse
+        return None, f"{path} is not valid JSON: nested too deep"
     if not isinstance(data, dict):
         return None, f"{path} must contain a JSON object"
     return data, None
@@ -608,9 +610,13 @@ def resolve_server_configs(
     if isinstance(local_servers, dict):
         _add_missing(local_servers, "local")
 
+    def _names(value) -> set:
+        """3.6.0.48 (review): a name list's string items; any other shape names nothing (never raises)."""
+        return {v for v in value if isinstance(v, str)} if isinstance(value, list) else set()
+
     mcp_json_path = Path(cwd) / ".mcp.json"
-    disabled_project = (set(proj.get("disabledMcpjsonServers") or [])
-                         | set(settings_raw.get("disabledMcpjsonServers") or []))
+    disabled_project = (_names(proj.get("disabledMcpjsonServers"))
+                         | _names(settings_raw.get("disabledMcpjsonServers")))
     if mcp_json_path.exists():
         project_entries, perr = _load_dot_mcp_json(mcp_json_path)
         if perr:
@@ -623,14 +629,14 @@ def resolve_server_configs(
             # worktree of a trusted repo counts as trusted for these two keys
             # only (it reads as untrusted itself), so --worktree sessions keep
             # the tag's result.
-            settings_enabled = set(settings_raw.get("enabledMcpjsonServers") or [])
-            settings_all = bool(settings_raw.get("enableAllProjectMcpServers"))
+            settings_enabled = _names(settings_raw.get("enabledMcpjsonServers"))
+            settings_all = settings_raw.get("enableAllProjectMcpServers") is True  # only the JSON value true
             if (settings_enabled or settings_all) and not trusted:
                 from halo_harness.config.claude_json import worktree_of_trusted_repo
                 if not worktree_of_trusted_repo(cwd, claude_json):
                     settings_enabled, settings_all = set(), False
-            enabled = set(proj.get("enabledMcpjsonServers") or []) | settings_enabled
-            enable_all = bool(proj.get("enableAllProjectMcpServers")) or settings_all
+            enabled = _names(proj.get("enabledMcpjsonServers")) | settings_enabled
+            enable_all = proj.get("enableAllProjectMcpServers") is True or settings_all
             our_approvals = approvals or {}
             for name, raw in project_entries.items():
                 if name in resolved or name in disabled_project:
@@ -657,7 +663,7 @@ def resolve_server_configs(
         existing = resolved.get(name)
         if existing is not None and existing.scope == "project":
             resolved.pop(name, None)
-    for name in set(proj.get("disabledMcpServers") or []):
+    for name in _names(proj.get("disabledMcpServers")):
         resolved.pop(name, None)
 
     resolved, policy_notices = _apply_mcp_server_policy(resolved, settings_raw)

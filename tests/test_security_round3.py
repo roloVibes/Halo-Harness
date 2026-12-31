@@ -74,8 +74,9 @@ def test_f6_untrusted_project_settings_cannot_enable_mcp_servers(ctx: Ctx):
     ctx.check("untrusted: enabledMcpjsonServers dropped", "enabledMcpjsonServers" not in untrusted.raw)
     ctx.check("untrusted: disabledMcpjsonServers (restrictive) kept",
               untrusted.raw.get("disabledMcpjsonServers") == ["noisy"])
-    ctx.check("trusted: the project may enable its own servers",
-              trusted.raw.get("enableAllProjectMcpServers") is True)
+    # 3.6.0.48 (review mcp-approval#1): a repo's own committed settings approve none of its servers, trusted or not
+    ctx.check("trusted: the project's own settings do not enable its servers either",
+              "enableAllProjectMcpServers" not in trusted.raw and "enabledMcpjsonServers" not in trusted.raw)
 
 
 @test
