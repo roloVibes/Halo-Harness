@@ -569,6 +569,7 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
     cmd_pos, word, word_cmd, after_name_kw, last_cmd_name = True, [], False, False, False
     pending_bodies: list = []
     unclosed = saw_ansi = False
+    op_at = -1  # 3.6.0.48 review (bash-rules#0): where the last unquoted, unescaped `<`/`>` operator was
 
     def _flush():
         segments.append("".join(buf))
@@ -750,14 +751,17 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
             last_cmd_name = False
             prev = command[i - 1] if i > 0 else ""
             nxt = command[i + 1] if i + 1 < n else ""
+            prev = prev if op_at == i - 1 else ""  # an escaped or quoted `\>` before it is a word, not `>&`/`>|`
             if c == "&" and (prev in (">", "<") or nxt == ">") or c in "<>" or (c == "|" and prev == ">"):
                 cmd_pos = False  # part of a redirection (2>&1, &>file, ...), not a separator
+                op_at = i if c in "<>" else op_at
                 buf.append(c); i += 1; continue
             cmd_pos = True  # also after a `)` that closes nothing: a `case` pattern's
             if c in "()":
                 buf.append(c); i += 1; continue
             two = command[i:i + 2]
-            step = 2 if two in ("&&", "||", ";;", "|&") else 1
+            step = 2 if two in ("&&", "||", ";;", "|&", ";&") else 1
+            step = 3 if command[i:i + 3] == ";;&" else step  # a `case` branch that falls through (bash-rules#1)
             if stack:
                 buf.append(command[i:i + step])
             else:
@@ -775,6 +779,60 @@ def _split_bash(command: str, *, opener_scan: bool = False, groups: bool = True,
     if seps is not None:
         seps.extend(f for s, f in zip(segments, sep_list) if s.strip())
     return [s.strip() for s in segments if s.strip()], unclosed, saw_ansi
+
+
+def _join_bash_continuations(command: str) -> str:
+    """3.6.0.48 review (bash-reads#0): `command` with every backslash-newline that bash deletes before it reads a word
+    deleted (`cat ..\\<nl>/x` reads `../x`, `cd \\<nl>..` goes to `..`): outside quotes and inside double quotes;
+    not inside single quotes or `$'..'`, not in a `#` comment, not in a here-document's body (copied as it stands)."""
+    if "\\\n" not in command:
+        return command
+    out: list = []
+    i, n, quote, bodies = 0, len(command), "", []
+    while i < n:
+        c = command[i]
+        if quote == "'":
+            out.append(c); quote = "" if c == "'" else quote; i += 1
+            continue
+        if quote and c == "\\" and i + 1 < n:
+            if quote == '"' and command[i + 1] == "\n":
+                i += 2
+                continue
+            out.append(command[i:i + 2]); i += 2
+            continue
+        if quote:
+            out.append(c); quote = "" if c == quote[-1] else quote; i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            if command[i + 1] != "\n":
+                out.append(command[i:i + 2])
+            i += 2
+            continue
+        if c == "#" and (not out or out[-1][-1:] in " \t\n;&|()<>"):  # a comment, to the end of its line
+            k = command.find("\n", i)
+            k = n if k == -1 else k
+            out.append(command[i:k]); i = k
+            continue
+        if c in "'\"" or command.startswith("$'", i):
+            quote = "$'" if c == "$" else c
+            out.append(quote); i += len(quote)
+            continue
+        if command.startswith("<<<", i):
+            out.append("<<<"); i += 3
+            continue
+        opener = _scan.heredoc_opener(command, i) if command.startswith("<<", i) else None
+        if opener is not None:
+            bodies.append(opener[1:]); out.append(command[i:opener[0]]); i = opener[0]
+            continue
+        if c == "\n" and bodies:
+            k = i + 1
+            for delim, strip_tabs in bodies:
+                k = _scan.heredoc_body_end(command, k, delim, strip_tabs)
+            bodies.clear()
+            out.append(command[i:k]); i = k
+            continue
+        out.append(c); i += 1
+    return "".join(out)
 
 
 def _loose_bash_pieces(command: str) -> list:
@@ -3094,15 +3152,21 @@ class PermissionEngine:
             return None  # 3.6.0.48 (A2, M1): from %TEMP% (`/tmp/x`) Git Bash's `../../c/y` is `C:/y`: unknown
         return (cur / p) if cur is not None else None
 
-    def _bash_cwd_walk(self, command: str, start: "Optional[Path]", _depth: int = 0) -> "tuple[list, Optional[Path]]":
+    def _bash_cwd_walk(self, command: str, start, _depth: int = 0) -> "tuple[list, Optional[Path]]":
         """vibes/review.md finding 7 + review item 2: [(segment, cwd in
         effect for it)] for every segment of `command`, and the cwd after the
         last one. `cd`/`pushd` move it (bare `cd` is $HOME, option words are
         skipped), `popd` makes it unknown (None), and a `{ ...; }` group's
         own `cd` carries out of the group while a `( ... )` subshell's does
-        not. Callers treat None as unknown -- never as the project cwd."""
+        not. Callers treat None as unknown -- never as the project cwd.
+        3.6.0.48 review (bash-rules#1, #6): where the shell may be in one of a few KNOWN folders (a `cd` after `&&` or
+        before `||`, in an `if`/`case` branch), the segment gets one pair per folder, so that a rule matching from
+        either matches and a read is inside only when it is inside from each; the cwd after the last segment is None
+        when it is not one folder (a group's walk, `_depth` > 0, returns the tuple of them)."""
+        command = _join_bash_continuations(command)  # bash-reads#0: bash deletes a backslash-newline first
         pairs: list = []
-        cur = start
+        union = self._walk_union
+        cur = None if start is None else (tuple(start) if isinstance(start, tuple) else (start,))
         born: list = []  # 3.6.0.48 L934: which segments begin inside a `#` comment
         seps: list = []  # 3.6.0.48 (FIX2-A): the separator after each segment
         segments = _split_bash(command, opener_scan=True, comment_born=born, seps=seps)[0]
@@ -3110,17 +3174,24 @@ class PermissionEngine:
         # 3.6.0.48 (FIX2-A, L934): a `cd` bash may not run, or runs in a subshell, does not move the shell for sure:
         # after `false && cd X`, an `if`/`case`/loop body's `cd` or a list sent to the background with `&`, the shell
         # is where it was or (when the two may differ) not known; a pipeline's `cd` moves nothing (its last stage's
-        # may, with `shopt -s lastpipe`: not known)
-        compounds: list = []  # open if/case/loop: [closer, cwd at its start, a `cd` in it]
-        list_start, pending, prev_sep = cur, None, ""
+        # may, with `shopt -s lastpipe`: not known). Review (#6): an and-or list keeps where the shell is when its
+        # last pipeline succeeded (`ok`) and failed (`fail`); a `cd` is taken to succeed unless a `||` follows it.
+        # Review (#1): an `else`/`elif` runs where the `if`'s condition left the shell when it failed (a `cd` right
+        # before `then`, `||` or after `!` may fail).
+        compounds: list = []  # open if/case/loop: [closer, cwd at its start, a `cd` in it, cwd after its condition,
+        #                        the cwds its finished branches ended in, an `else` seen]
+        list_start, prev_sep, at = cur, "", cur
+        ok = fail = cur
+        pipe: tuple = ("", None)  # the `&&`/`||` before the pipeline in progress, and the cwds it carries past it
         for k, (seg, in_comment) in enumerate(zip(segments, born)):
             sep = seps[k] if k < len(seps) else ""
-            if prev_sep in ("", ";", "\n", "&", ";;", ";&", ";;&"):  # a new and-or list
-                if pending is not None:
-                    cur = cur if (cur is not None and _ps.same_path(cur, pending)) else None
-                pending, list_start = None, cur
-            elif prev_sep == "||" and pending is not None:
-                cur = None  # it runs where the `cd` before may not have run
+            if prev_sep == "&&":
+                at, pipe = ok, ("&&", fail)
+            elif prev_sep == "||":
+                at, pipe = fail, ("||", ok)
+            elif prev_sep not in ("|", "|&"):  # a new and-or list (a pipeline's next stage runs where the first did)
+                at, pipe, list_start = cur, ("", None), cur
+            at = at or None
             prev_sep = sep
             tokens = heads[k]
             opener = tokens[0] if tokens else ""
@@ -3128,51 +3199,93 @@ class PermissionEngine:
                               or tokens[0] in ("for", "select", "case")):
                 tokens = self._walk_skip_compound_head(tokens)
             closer = tokens[0] if tokens else ""
+            negated = "!" in heads[k][:len(heads[k]) - len(tokens)]
             if opener in self._WALK_OPENERS and not in_comment:
-                compounds.append([self._WALK_OPENERS[opener], cur, False])
+                compounds.append([self._WALK_OPENERS[opener], at, False, at, [], False])
                 if opener in ("while", "until", "for", "select") and self._walk_loop_moves(heads, k):
-                    cur = None  # a loop's `cd`: its body runs again where the last pass left it
+                    at = None  # a loop's `cd`: its body runs again where the last pass left it
+            elif compounds and not in_comment and opener == "then" and compounds[-1][0] == "fi":
+                at, compounds[-1][3] = ok or None, fail  # the condition succeeded; an `elif`/`else` runs where it failed
             elif compounds and not in_comment and (opener in ("else", "elif") or (
                     compounds[-1][0] == "esac" and tokens and tokens[0].endswith(")"))):
-                cur = compounds[-1][1]  # another branch: it runs where the compound began
-                tokens = tokens[1:] if opener not in ("else", "elif") else tokens
-            pairs.append((seg, cur))
+                top = compounds[-1]
+                top[4].append(cur)  # the branch before it ended there
+                if opener in ("else", "elif"):
+                    at, top[5] = top[3], top[5] or opener == "else"
+                else:  # another pattern: where the case began, or (`;&`, `;;&`) on from the branch before
+                    at = union(top[1], cur) if k > 0 and seps[k - 1] in (";&", ";;&") else top[1]
+                    tokens = tokens[1:]
+            res, closed = None, False
             if tokens and compounds and closer == compounds[-1][0] and not in_comment:
-                _closer, entry, moved = compounds.pop()
-                cur = None if moved else entry
-                list_start = entry
+                _closer, entry, moved, cond, ends, has_else = compounds.pop()
+                if _closer == "done":
+                    res = None if moved else entry
+                else:  # the end of any branch, or where the condition (or the case's word) left it with none taken
+                    res = union(at, *ends, entry if _closer == "esac" else (() if has_else else cond))
+                at = union(entry, at)  # a redirection of the compound opens where it began
+                list_start, closed = entry, True
                 tokens = []
+            pairs.extend((seg, c) for c in (at if at is not None else (None,)))
             while tokens and tokens[0] in ("builtin", "command") and tokens[1:2] and \
                     not tokens[1].startswith(("-v", "-V")):  # 3.6.0.48 (FIX2-A, Q12): `builtin cd X` is `cd X`
                 tokens = tokens[2:] if tokens[1] == "-p" else tokens[1:]
+            res_ok = res_fail = res if closed else at
             if not tokens:
                 pass
             elif in_comment and (tokens[0] in ("cd", "pushd", "popd") or seg.lstrip().startswith("{")):
-                cur = None  # 3.6.0.48 L934: bash does not run a comment's `cd`: where the shell is is not known
+                res_ok = res_fail = None  # 3.6.0.48 L934: bash does not run a comment's `cd`: where the shell is is not known
             elif tokens[0] in ("cd", "pushd", "popd") or (seg.lstrip().startswith("{") and _depth < 4):
-                before = cur
                 if tokens[0] in ("cd", "pushd"):
-                    after = self._cd_destination(tokens[1:], cur, pushd=tokens[0] == "pushd")
+                    after = self._walk_cd(tokens[1:], at, tokens[0] == "pushd")
                 elif tokens[0] == "popd":
                     after = None
                 else:
                     groups = _scan.span_bodies(seg, nested=False)[1]
-                    after = self._bash_cwd_walk(groups[0], cur, _depth + 1)[1] if groups else cur
-                piped = sep in ("|", "|&") or (k > 0 and seps[k - 1] in ("|", "|&"))
+                    after = self._bash_cwd_walk(groups[0], at, _depth + 1)[1] if groups else at
                 for c in compounds:
                     c[2] = True
-                if piped:
-                    cur = before if sep in ("|", "|&") else None
-                elif k > 0 and seps[k - 1] in ("&&", "||") and not compounds:
-                    pending = before if pending is None else pending
-                    cur = after
+                if sep in ("|", "|&"):
+                    res_ok = res_fail = at  # a pipeline's stage runs in a subshell
+                elif k > 0 and seps[k - 1] in ("|", "|&"):
+                    res_ok = res_fail = None  # the last stage: `shopt -s lastpipe` runs it in the shell
+                elif tokens[0] in ("cd", "pushd"):
+                    tested = sep == "||" or negated or (sep in (";", "\n") and heads[k + 1:k + 2] and
+                                                        heads[k + 1][:1] == ["then"])
+                    res_ok, res_fail = after, (at if tested else ())
                 else:
-                    cur = after
-            if sep == "&":  # the list ran in the background: the shell is where the list began
-                cur, pending = list_start, None
-        if pending is not None and _depth > 0:
-            cur = cur if (cur is not None and _ps.same_path(cur, pending)) else None
-        return pairs, cur
+                    res_ok = res_fail = after
+            if negated:  # `! cmd`: its status is turned round
+                res_ok, res_fail = res_fail, res_ok
+            op, carry = pipe
+            if op == "&&":
+                ok, fail = res_ok, union(carry, res_fail)
+            elif op == "||":
+                ok, fail = union(carry, res_ok), res_fail
+            else:
+                ok, fail = res_ok, res_fail
+            if sep not in ("&&", "||", "|", "|&"):  # the and-or list ends
+                cur = list_start if sep == "&" else (union(ok, fail) or None)  # `&`: it ran in the background
+        if _depth > 0:
+            return pairs, cur
+        return pairs, (cur[0] if cur is not None and len(cur) == 1 else None)
+
+    @staticmethod
+    def _walk_union(*sets) -> "Optional[tuple]":
+        """3.6.0.48 review (bash-rules#6): the folders of `sets` (tuples of Paths) once, or None when one of them is
+        not known (None) or there are more than eight."""
+        out: list = []
+        for s in sets:
+            if s is None:
+                return None
+            for p in s:
+                if not any(_ps.same_path(p, q) for q in out):
+                    out.append(p)
+        return tuple(out) if len(out) <= 8 else None
+
+    def _walk_cd(self, args: list, at: "Optional[tuple]", pushd: bool) -> "Optional[tuple]":
+        """3.6.0.48 review (bash-rules#6): where `cd ARGS` leaves the shell from each folder of `at` (None: unknown)."""
+        outs = [self._cd_destination(args, c, pushd=pushd) for c in (at if at is not None else (None,))]
+        return None if any(o is None for o in outs) else self._walk_union(tuple(outs))
 
     # 3.6.0.48 (FIX2-A, L934): the compound commands whose body may not run (or runs more than once), and their end
     _WALK_OPENERS = {"if": "fi", "while": "done", "until": "done", "for": "done", "select": "done", "case": "esac"}
@@ -3447,6 +3560,7 @@ class PermissionEngine:
         before it in a pipeline that prints only paths below folders in the working folders: `find <inside>` (no
         -printf, -ls, -exec), `git ls-files` (no --format), `ls <inside>`, or a grep that lists the files it read
         (`grep -rl x <inside>`: `_grep_lists_files`). Anything else: False."""
+        command = _join_bash_continuations(command)  # 3.6.0.48 review (bash-reads#0): as the walk reads `frag`
         if cwd is None:
             return False
         seps: list = []
