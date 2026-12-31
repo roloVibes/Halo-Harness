@@ -91,6 +91,10 @@ def _runs(section: str, sub, key: str, value: str, remote: bool = True) -> bool:
         return remote and sub is not None and key in ("uploadpack", "receivepack") and v != ""
     if section == "protocol":
         return remote and key == "allow" and v in ("always", "user")
+    if section == "lfs" and sub is not None:  # review own-git#0/#1: what the user's git-lfs starts from this config
+        low = sub.lower()  # a Git LFS extension (clean, status, add); a custom transfer agent (a download, an upload)
+        return v != "" and (low.startswith("extension.") and key in ("clean", "smudge")
+                            or remote and low.startswith("customtransfer.") and key == "path")
     if section == "hook":
         return v != ""  # a hook a config names (`hook.<name>.command`, a newer git): Halo does not read which event
     return False
@@ -288,19 +292,33 @@ def _git_dir_of(top: Path):
 _GITLINKS: dict = {}  # (index path, mtime_ns, size) -> its gitlink paths
 
 
-def _gitlinks(index: Path, hash_size: int) -> "list[str]":
-    """3.6.0.48 B1: the paths of the index's gitlinks (mode 160000), read from the file as git's read-cache.c lays it
-    out (versions 2 to 4, v4's prefix-compressed paths): `git status` goes into each, with or without a
-    `.gitmodules` entry. No index: none. _Doubt for an index Halo cannot read (a split index's shared part too)."""
-    try:
-        st = index.stat()
-    except FileNotFoundError:
-        return []
-    except OSError as e:
-        raise _Doubt(str(e)) from e
-    key = (str(index), st.st_mtime_ns, st.st_size, hash_size)
-    if key in _GITLINKS:
-        return _GITLINKS[key]
+def _ewah_bits(data: bytes, pos: int, limit: int) -> "tuple[set, int]":
+    """review own-git#2: the set bits of one EWAH bitmap (git's ewah_io.c: bit count, word count, the 64-bit words,
+    the last run-length word's place), and where the data after it starts. ValueError for a bit at `limit` or past
+    it (git refuses such a split index: no entry there)."""
+    nwords = struct.unpack_from(">I", data, pos + 4)[0]
+    words = struct.unpack_from(f">{nwords}Q", data, pos + 8)
+    bits, at, i = set(), 0, 0
+    while i < nwords:
+        rlw = words[i]
+        run, literals = (rlw >> 1) & 0xFFFFFFFF, rlw >> 33
+        if rlw & 1 and run:
+            if at + run * 64 > limit:
+                raise ValueError("a bit past the shared index")
+            bits.update(range(at, at + run * 64))
+        at += run * 64
+        for w in words[i + 1:i + 1 + literals]:
+            if w and at + w.bit_length() > limit:
+                raise ValueError("a bit past the shared index")
+            bits.update(at + b for b in range(64) if w >> b & 1)
+            at += 64
+        i += 1 + literals
+    return bits, pos + 8 + 8 * nwords + 4
+
+
+def _index_file(index: Path, hash_size: int) -> "tuple[list, bytes]":
+    """The entries `[(mode, path)]` of an index file, as git's read-cache.c lays it out (versions 2 to 4, v4's
+    prefix-compressed paths), and its `link` extension's data (b"": no split index)."""
     try:
         data = index.read_bytes()
     except OSError as e:
@@ -332,15 +350,52 @@ def _gitlinks(index: Path, hash_size: int) -> "list[str]":
                 name = data[name_at:end]
                 pos += (name_at - pos + len(name) + 8) & ~7
             prev = name
-            if mode >> 12 == 0o16:  # 0o160000: a gitlink
-                out.append(name.decode("utf-8", errors="replace"))
+            out.append((mode, name))
     except (struct.error, ValueError, IndexError) as e:
         raise _Doubt("a bad index entry") from e
+    link = b""
     while pos + 8 <= len(data) - hash_size:  # the extensions
         sig, size = data[pos:pos + 4], struct.unpack_from(">I", data, pos + 4)[0]
-        if sig == b"link":  # a split index: its other entries are in the shared index
-            raise _Doubt("a split index")
+        if sig == b"link":  # a split index: the shared index holds its other entries
+            link = data[pos + 8:pos + 8 + size]
+            if len(link) < hash_size:
+                raise _Doubt("a bad split index")
         pos += 8 + size
+    return out, link
+
+
+def _gitlinks(index: Path, hash_size: int) -> "list[str]":
+    """3.6.0.48 B1: the paths of the index's gitlinks (mode 160000): `git status` goes into each, with or without a
+    `.gitmodules` entry. No index: none. A split index (review own-git#2): the shared index it names
+    (`sharedindex.<hash>` beside it) with the split index's deletions and replacements applied, as git's
+    split-index.c merges them, plus its new entries. _Doubt for an index Halo cannot read (its shared part too)."""
+    try:
+        st = index.stat()
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        raise _Doubt(str(e)) from e
+    key = (str(index), st.st_mtime_ns, st.st_size, hash_size)
+    if key in _GITLINKS:
+        return _GITLINKS[key]
+    entries, link = _index_file(index, hash_size)
+    base = link[:hash_size]
+    if link and base.strip(b"\0"):  # an all-zero hash: no shared index
+        shared, again = _index_file(index.parent / f"sharedindex.{base.hex()}", hash_size)
+        if again:
+            raise _Doubt("a shared index that is split itself")
+        try:
+            deleted, at = _ewah_bits(link, hash_size, len(shared))
+            replaced, _at = _ewah_bits(link, at, len(shared))
+        except (struct.error, ValueError, IndexError) as e:
+            raise _Doubt("a bad split index") from e
+        merged = list(shared)
+        for k, i in enumerate(sorted(replaced)):  # the split index's first entries, nameless, in the bitmap's order
+            if i >= len(merged) or k >= len(entries) or entries[k][1]:
+                raise _Doubt("a bad split index")
+            merged[i] = (entries[k][0], merged[i][1])
+        entries = [e for i, e in enumerate(merged) if i not in deleted] + entries[len(replaced):]
+    out = [name.decode("utf-8", errors="replace") for mode, name in entries if mode >> 12 == 0o16]  # 0o160000
     if len(_GITLINKS) > 256:
         _GITLINKS.clear()
     _GITLINKS[key] = out

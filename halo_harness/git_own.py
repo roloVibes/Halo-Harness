@@ -48,7 +48,8 @@ _PROTOCOLS = ("file", "git", "ssh", "http", "https", "ext", "fd")
 BASE = ("--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
         "-c", "protocol.allow=never", *(x for p in _PROTOCOLS for x in ("-c", f"protocol.{p}.allow=never")))
 _KEYS = (r"^(filter\..+\.(clean|smudge|process)|diff\..+\.textconv|core\.hookspath|protocol\..+\.allow"
-         r"|gpg\.([^.]+\.)?program|gpg\.ssh\.defaultkeycommand|merge\..+\.driver)$")
+         r"|gpg\.([^.]+\.)?program|gpg\.ssh\.defaultkeycommand|merge\..+\.driver"
+         r"|lfs\.extension\..+\.(clean|smudge))$")  # review own-git#0: a Git LFS extension is a program too
 #: 3.6.0.48 (FIX2-B): what a merge driver the folder names is replaced with: git's own text merge of the same files
 _TEXT_MERGE = "git merge-file --marker-size=%L -L ours -L base -L theirs %A %O %B"
 _FOLDER_SCOPES = ("local", "worktree")
@@ -188,8 +189,9 @@ def folder(cwd, env: Optional[dict] = None, timeout: float = 5) -> Folder:
             continue
         if low == "core.hookspath":
             continue
-        group = filters if low.startswith("filter.") else textconv
-        name = key[key.index(".") + 1:key.rindex(".")]
+        group = filters if low.startswith(("filter.", "lfs.")) else textconv
+        # review own-git#0: a Git LFS extension the folder names runs inside the user's lfs filter: that filter goes
+        name = "lfs" if low.startswith("lfs.") else key[key.index(".") + 1:key.rindex(".")]
         if name and name not in group:
             group.append(name)
     folder_hooks = any(w in _FOLDER_SCOPES and k.lower() == "core.hookspath" for w, k in found) or not hooks_mine

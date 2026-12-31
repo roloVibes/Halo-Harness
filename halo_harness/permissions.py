@@ -1215,11 +1215,27 @@ def _git_grep_short_flags_open_pager(token: str) -> bool:
 
 
 def _gh_read_only(tokens: list) -> bool:
+    if any(_gh_opens_browser(t, tokens[1:3] != ["run", "list"]) for t in tokens[3:]):
+        return False  # review own-git#3: `--web` / `-w` starts the user's browser
     if len(tokens) >= 2 and tokens[1] == "search":
         return True
     if tokens[1:3] == ["auth", "status"] and any(_gh_shows_token(t) for t in tokens[3:]):
         return False  # 3.6.0.46 (perms:P7): `-t` / `--show-token` prints the token
     return len(tokens) >= 3 and (tokens[1], tokens[2]) in _RO_GH_TWO_WORD
+
+
+def _gh_opens_browser(token: str, short_w: bool) -> bool:
+    """`--web`, or `-w` in a cluster of short flags (`-cw`) where `-w` is `--web` (`gh run list -w` is a workflow);
+    a flag that takes a value takes the rest of the cluster (`-Rowner/www`)."""
+    if token == "--web" or token.startswith("--web="):
+        return True
+    if short_w and token.startswith("-") and not token.startswith("--"):
+        for ch in token[1:]:
+            if ch == "w":
+                return True
+            if ch in "AaBbHjLlmqRrSst":
+                return False
+    return False
 
 
 def _gh_shows_token(token: str) -> bool:
@@ -2988,6 +3004,8 @@ class PermissionEngine:
                 remote = False  # 3.6.0.48 B1: gh's own git reads the repo (branch, remotes); GitHub is gh's API
             elif sub == "remote":  # r3: `git remote [-v]` and `git remote show -n` list the config, contact nothing
                 remote = _git_remote_contacts(tokens[at + 2:])
+            elif "--filters" in tokens[at + 1:]:  # review own-git#1: `cat-file --filters` runs the user's git-lfs
+                remote = True  # smudge, which downloads a missing object through the folder's ssh, askpass, helper
             if (cwd is None and seg not in known) or (cwd is not None and repo_config_runs_program(cwd, remote)):
                 return True
             if any(t.startswith("XDG_CONFIG_HOME=") for t in tokens[:at]):  # a user config the line names (r2 item 4)
