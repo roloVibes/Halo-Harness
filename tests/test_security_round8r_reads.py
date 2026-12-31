@@ -152,14 +152,18 @@ def test_r2_consent_lifts_heredoc_writes_whose_text_holds_dollars_and_paths(ctx:
 
 
 @test
-def test_r2_consent_still_holds_a_read_outside_next_to_a_heredoc(ctx: Ctx):
+def test_r2_consent_lifts_a_read_outside_next_to_a_heredoc_too(ctx: Ctx):
+    """Written when consent left a read outside unlifted; that rule was taken back after the review of the join
+    (tests.test_security_round8r_consent): the line is the mode's ask without consent and lifted with it."""
     lab = _lab()
     s = lab["s"]
     for cmd in (f"cat > o.txt < {s}/k.txt", f"cat > o.txt <<EOF\n$(cat {s}/k.txt)\nEOF",
                 f"cat > o.txt <<'EOF'\nx\nEOF\ncat {s}/k.txt > p.txt", f"cp {s}/k.txt o.txt <<'EOF'\nx\nEOF"):
         d, got = _lifted(lab, cmd)
-        ctx.check(f"consent does not lift {cmd.replace(s, '<S>')[:50]!r}: {d.action} -> {got.action}",
-                  got.action != "allow")
+        ctx.check(f"without consent {cmd.replace(s, '<S>')[:50]!r} is not allowed: {d.action}",
+                  d.action in ("ask", "deny"))
+        ctx.check(f"consent lifts {cmd.replace(s, '<S>')[:50]!r}: {d.action} -> {got.action}",
+                  got.action == "allow" and got.source == "consent")
 
 
 @test

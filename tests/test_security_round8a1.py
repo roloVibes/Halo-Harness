@@ -8,7 +8,8 @@ Q12  A Bash line whose every segment is on the read-only list (`ls`, `cat`, `gre
      in a folder inside) is `readonly_bash` as before. A word Halo cannot place counts as outside. This session's
      tool-results folder, the plan file in plan mode and every working folder are inside; the temp folder is not. A
      Read allow rule of the person's that covers every outside word keeps the line allowed, and the card's "always"
-     answer proposes such a rule for the folder. A workflow run's command consent does not lift the ask.
+     answer proposes such a rule for the folder. A workflow run's command consent lifts the ask as it lifts any
+     other ask a mode makes for a command (the join first left it unlifted: tests.test_security_round8r_consent).
 L929 The engine starts a Bash line's walk in the folder the session's persistent shell is in (an earlier call's `cd`
      moved it), handed over by agent/policy_gate from the session's bash_state, not in the session's own folder.
 L934 A `cd` in a segment that begins inside a `#` comment (`ls # ; cd <project>`) does not run: the folder after it is
@@ -190,7 +191,7 @@ def test_q12_a_read_allow_rule_keeps_it_allowed_and_is_what_always_proposes(ctx:
 
 
 @test
-def test_q12_consent_does_not_lift_a_read_outside(ctx: Ctx):
+def test_q12_consent_lifts_a_read_outside_like_any_ask_of_the_mode(ctx: Ctx):
     from halo_harness.crew.run_consent import Consent, lift
     lab = _lab()
     for print_mode in (False, True):
@@ -200,8 +201,10 @@ def test_q12_consent_does_not_lift_a_read_outside(ctx: Ctx):
         ti = {"command": f"cat {lab['s']}/k.txt"}
         d = eng.decide("Bash", dict(ti))
         got = lift(session, "Bash", ti, None, d)
-        ctx.check(f"print_mode={print_mode}: a consented read outside is not lifted, got {d.action} -> {got.action}",
-                  got is d and got.action in ("ask", "deny"))
+        ctx.check(f"print_mode={print_mode}: without consent it is not allowed, got {d.action}",
+                  d.action in ("ask", "deny"))
+        ctx.check(f"print_mode={print_mode}: a consented read outside is lifted, got {d.action} -> {got.action}",
+                  got.action == "allow" and got.source == "consent")
         ti = {"command": "curl http://example.invalid"}
         d = eng.decide("Bash", dict(ti))
         got = lift(session, "Bash", ti, None, d)

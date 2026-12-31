@@ -3516,21 +3516,21 @@ class PermissionEngine:
             i += 1
         return "".join(out)
 
-    def _bash_outside_reads(self, command: str, rules=(), any_reader: bool = False) -> "Optional[list]":
+    def _bash_outside_reads(self, command: str, rules=()) -> "Optional[list]":
         """3.6.0.48 Q12: the paths outside the working folders (`_read_inside`) that the commands of `command` the
         read-only list passes read -- [] when there are none; None when one of them names a word Halo cannot place
         (a `$VAR` other than `~`/`$HOME`/`$PWD`, an unknown `~user`, a relative word after a `cd` Halo cannot follow,
         one of Git Bash's own folders, a glob that climbs with `..`) and no bare Read allow rule covers it. A command
         one of the person's own Bash allow `rules` names is left to that rule. A program that opens files by itself
-        (`python -c`, a script) is not read for paths. `any_reader` (3.6.0.48 FIX2-A, for crew/run_consent): the
-        commands that are not on the read-only list but read the files they name (`cat x > y`, `sed`, `cp`) too."""
+        (`python -c`, a script) is not read for paths, and neither is a command that is not on the read-only list
+        (its ask is the mode's own; crew/run_consent lifts that ask and this one alike)."""
         out: list = []
         unplaced = False
         git_runs = None
         for frag, cwd in self._ro_fragments(command, self._bash_start()):
             normalized = strip_wrappers_and_env(frag)
             text = frag if is_read_only_bash_segment(frag) else normalized
-            if not is_read_only_bash_segment(text) and not (any_reader and self._reader_head(normalized)):
+            if not is_read_only_bash_segment(text):
                 continue
             if any(r.kind in ("exact", "prefix", "glob") and _pattern_matches_text(r.kind, r.value, normalized)
                    for r in rules):
@@ -3548,11 +3548,6 @@ class PermissionEngine:
                 unplaced = True  # 3.6.0.48 (FIX2-A): `... | xargs cat` reads words from its input: not placed
                 continue
             path_words = self._ro_path_words(tokens) if tokens else []
-            if any_reader and tokens and not path_words:
-                head = _bash_io._head(tokens)
-                path_words = [w for w in self._bash_reader_paths(head, tokens[1:]) + _bash_io.read_sources(tokens)
-                              if w != "-" and not re.match(r"^\d*[<>&|]", w)] \
-                    if head in self._BASH_FILE_READERS or _bash_io.read_sources(tokens) else []
             for raw in path_words:
                 raw = _ps.expand_pwd_token(_ps.expand_home_token(raw), cwd)
                 for tok in _words.brace_expand(raw):
@@ -3590,16 +3585,6 @@ class PermissionEngine:
         if unplaced and not any(r.tool == "Read" and r.kind == "bare" for r in self.allow_rules):
             return None
         return out
-
-    def _reader_head(self, text: str) -> bool:
-        """3.6.0.48 (FIX2-A): True when `text`'s command reads the files it names (a reader, or one whose sources
-        permissions_bash_io reads)."""
-        try:
-            tokens = shlex.split(text, posix=True)
-        except ValueError:
-            return True
-        return bool(tokens) and (_bash_io._head(tokens) in self._BASH_FILE_READERS | self._RO_PATH_VERBS
-                                 or bool(_bash_io.read_sources(tokens)))
 
     def _xargs_feeds(self, frag: str, verb: str) -> bool:
         """3.6.0.48 (FIX2-A, Q12): True when `xargs` runs `verb`, a verb that reads the files its words name, in
@@ -3685,10 +3670,10 @@ class PermissionEngine:
                     return False
         return True
 
-    def _bash_reads_outside(self, command: str, rules=(), any_reader: bool = False) -> bool:
+    def _bash_reads_outside(self, command: str, rules=()) -> bool:
         """3.6.0.48 Q12: True when a command of `command` the read-only list passes reads, or may read, outside the
         working folders (`_bash_outside_reads`)."""
-        found = self._bash_outside_reads(command, rules, any_reader)
+        found = self._bash_outside_reads(command, rules)
         return found is None or bool(found)
 
     def _bash_is_edit_like_in_workdir(self, command: str) -> bool:

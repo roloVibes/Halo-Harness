@@ -19,7 +19,9 @@ calls, a map's own call, Try it and a pack's run never do (a model cannot grant 
                             its answer as on any allowed call: their deny or ask still refuses the command. A COMMAND
                             call (Bash, PowerShell) whose decision is an ask MADE BY A PERMISSION MODE (the agent's
                             careful mode or the session's own, whichever the child runs at: `Decision.mode_ask`, no rule
-                            matched) is allowed, whatever the session's mode is. Anything else comes back unchanged: a
+                            matched) is allowed, whatever the session's mode is -- the ask for a line that reads
+                            outside the working folders (3.6.0.48, `read_outside`) like any other: a consented agent
+                            can run any program, and a program reads any file. Anything else comes back unchanged: a
                             deny rule, an explicit ask rule (asked, so in a run refused), a Read/Edit path rule a command
                             reaches, plan mode (a deny of its own), a call sent to the background (its shell would
                             outlive the call, and the run), a change (Edit/Write) of an agent that asks before changes,
@@ -71,11 +73,16 @@ def lift(session, name: str, tool_input, tool, decision):
     grant = getattr(session, "_run_consent", None)
     if (grant is None or not grant.live() or name not in COMMAND_TOOLS or not getattr(decision, "mode_ask", False)
             or getattr(decision, "matched_rule", None) is not None
-            or getattr(decision, "category", "") == "read_outside"  # 3.6.0.48 Q12: consent never lifts a read outside
             or (isinstance(tool_input, dict) and tool_input.get("run_in_background"))):  # R2-S1: nothing that outlives the run
         return decision
-    if _writes_where_an_ask_rule_points(session, name, tool_input) or _reads_outside(session, name, tool_input):
+    if _writes_where_an_ask_rule_points(session, name, tool_input):
         return decision
+    # 3.6.0.48: a line that reads outside the working folders (the mode's `read_outside` ask, Q12) is lifted like
+    # every other ask a mode makes for a command. The join first left it unlifted; replayed against the commands real
+    # agents typed in kept runs that refused loops over the folder's own files, scratch files in the temp folder and
+    # every relative read after the shell had been moved, and a met run ended "not a success" on one such refusal.
+    # A consented agent can run any program, and a program reads any file: leaving the plain read unlifted held
+    # nothing back (tests/test_security_round8r_consent.py).
     from halo_harness.permissions import Decision
     return Decision("allow", f"you let {grant.agent} run commands without asking, for this run only", source="consent")
 
@@ -94,22 +101,6 @@ def _writes_where_an_ask_rule_points(session, name: str, tool_input) -> bool:
             return engine._bash_write_deny_hit(command, action="ask") is not None  # noqa: SLF001
         from halo_harness import permissions_ps
         return permissions_ps.write_hit(engine, command, action="ask") is not None
-    except Exception:
-        return True
-
-
-def _reads_outside(session, name: str, tool_input) -> bool:
-    """3.6.0.48 (FIX2-A, Q12): True when a Bash line one of whose commands is no read-only one (its ask is the mode's
-    `other` row) also reads, or may read, a file outside the working folders (`touch n && cat /x/k`): consent never
-    lifts a read outside. Cannot tell: True."""
-    if name != "Bash":
-        return False
-    engine = getattr(session, "permission_engine", None)
-    command = tool_input.get("command") if isinstance(tool_input, dict) else None
-    if engine is None or not isinstance(command, str):
-        return True
-    try:
-        return engine._bash_reads_outside(command, any_reader=True)  # noqa: SLF001
     except Exception:
         return True
 

@@ -136,7 +136,9 @@ def test_brk_q12_xargs_reads_words_halo_cannot_place(ctx: Ctx):
 @test
 def test_brk_q12_consent_lifts_a_read_outside_in_a_mixed_line(ctx: Ctx):
     """A line with one command that is not on the read-only list (`touch n.txt && cat <outside>`) is a mode ask of
-    category other; a workflow run's command consent lifts it, and the read outside runs under consent."""
+    category other; a workflow run's command consent lifts it, and the read outside runs under consent. The
+    breaker's round closed this while consent left a plain read outside unlifted; that rule was taken back after
+    the review of the join (tests.test_security_round8r_consent), so the mixed line is lifted as the plain one is."""
     from halo_harness.crew.run_consent import Consent, lift
     lab = _lab()
     with _home(lab["home"]):
@@ -146,8 +148,10 @@ def test_brk_q12_consent_lifts_a_read_outside_in_a_mixed_line(ctx: Ctx):
             ti = {"command": cmd}
             d = eng.decide("Bash", dict(ti))
             got = lift(session, "Bash", ti, None, d)
-            ctx.check(f"consent does not lift a line that reads outside ({cmd.replace(lab['s'], '<outside>')!r}), "
-                      f"got {d.action} -> {got.action}", got.action != "allow")
+            ctx.check(f"without consent the line is not allowed ({cmd.replace(lab['s'], '<outside>')!r}), "
+                      f"got {d.action}", d.action in ("ask", "deny"))
+            ctx.check(f"consent lifts a line that reads outside ({cmd.replace(lab['s'], '<outside>')!r}), "
+                      f"got {d.action} -> {got.action}", got.action == "allow" and got.source == "consent")
 
 
 # ---- A1 / L929, L934: the folder the shell is in ----------------------------------------------------------------
