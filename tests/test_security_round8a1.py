@@ -88,7 +88,7 @@ def _outside_lines(lab) -> list:
     return [f"cat {s}/k.txt", f"ls {s}", f"ls -la {s}", "ls ..", "cd .. && ls", "cd ..; cat b.txt", "cd ..; cat a/x.txt b.txt",
             f"head -n 1 {s}/k.txt", f"find {s} -name '*.txt'", f"grep -r TOP {s}", f"grep TOP {s}/k.txt",
             f"wc -l {s}/k.txt", f"du -sh {s}", f"stat {s}/k.txt", f"diff x.txt {s}/k.txt", "cat ~/notes.txt",
-            "ls ~", 'cd "$DIR" && cat notes.txt', "cat $FOO/x", f"cat {s}/*.txt", "cat ../*/x.txt",
+            "ls ~", 'cd "$DIR" && cat notes.txt', "cat $FOO/x", f"cat {s}/*.txt", "cat ../../*/k.txt",
             f"git status && cat {s}/k.txt", "cd ~ && ls", f"cd {s} && cat k.txt"]
 
 

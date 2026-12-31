@@ -3375,8 +3375,19 @@ class PermissionEngine:
                 words.append(a)
             return words or ["."]
         if head == "git":  # the repository of the folder it runs in; `git diff --no-index a b` reads a and b too
-            return ["."] + ([a for a in args[1:] if not a.startswith("-")]
-                            if args[:1] == ["diff"] and "--no-index" in args else []) + self._git_path_options(args)
+            # 3.6.0.48 (review bash-reads#1): and `git diff a b` without it (git turns --no-index on by itself for a
+            # path outside the work tree; a `$` word is left as before, a commit there is common), and the file
+            # `git blame --contents F` prints; the subcommand is found after git's own options (`git --no-pager diff`)
+            k = 0
+            while k < len(args) and args[k].startswith("-"):
+                k += 2 if args[k] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env") else 1
+            sub, rest = args[k:k + 1], args[k + 1:]
+            extra = [a for a in rest if not a.startswith("-") and ("--no-index" in rest or not any(
+                ch in a for ch in "$`"))] if sub == ["diff"] else []
+            if sub == ["blame"]:
+                extra = [v for a, v in zip(rest, rest[1:]) if a == "--contents"] + \
+                    [a.split("=", 1)[1] for a in rest if a.startswith("--contents=")]
+            return ["."] + extra + self._git_path_options(args)
         words = [w for w in self._bash_reader_paths(head, args) if w != "-"]
         if not words and (head in self._RO_CWD_VERBS or self._reader_walks_dirs(head, args)):
             words = ["."]
@@ -3418,11 +3429,15 @@ class PermissionEngine:
                 for body in subs + groups:
                     yield from self._ro_fragments(body, seg_cwd, depth + 1)
 
+    # 3.6.0.48 (review bash-reads#4): names that hold no file's content, inside for this check by their text
+    _RO_DEVICE_NAMES = frozenset({"/dev/null", "/dev/zero", "/dev/random", "/dev/urandom", "/dev/stdin", "/dev/stdout",
+                                  "/dev/stderr", "/dev/tty"})
+
     def _read_inside(self, target: Path) -> bool:
         """3.6.0.48 Q12: a path a Bash read may name without a question, as the Read tool reads it: in a working
         folder, in this session's tool-results folder, the plan file in plan mode, or one a Read allow rule of the
         person's covers (a folder: itself, or what is in it)."""
-        if self._in_working_dirs(target):
+        if target.as_posix() in self._RO_DEVICE_NAMES or self._in_working_dirs(target):
             return True
         try:
             if self.tool_results_dir is not None and target.resolve().is_relative_to(self.tool_results_dir.resolve()):
@@ -3438,6 +3453,68 @@ class PermissionEngine:
                     self._match_any(self.allow_rules, "Read", ti, None, action="allow") is not None:
                 return True
         return False
+
+    @staticmethod
+    def _ro_read_text(text: str) -> str:
+        """3.6.0.48 (review bash-reads#2): `text` without what names no file it reads: the bodies of its
+        here-documents (the text the command reads on its input; the commands of an unquoted body's `$( )` are
+        fragments of their own), a here-string's word, and the target of an output redirection (`> f`, `2>>f`,
+        `>&2`). Quoted text is kept as it is; an input redirection (`< f`) stays."""
+        out, pending, i, n, q = [], [], 0, len(text), ""
+        while i < n:
+            c = text[i]
+            if c == "\n" and not q and pending:
+                out.append(c)
+                i += 1
+                for delim, tabs in pending:
+                    i = _scan.heredoc_body_end(text, i, delim, tabs)
+                pending = []
+                continue
+            if q == "'":
+                q = "" if c == "'" else q
+            elif c == "\\":
+                out.append(text[i:i + 2])
+                i += 2
+                continue
+            elif q == '"':
+                q = "" if c == '"' else q
+            elif c in "'\"":
+                q = c
+            elif text.startswith("<<", i) and not text.startswith("<<<", i):
+                opener = _scan.heredoc_opener(text, i)
+                if opener is not None:
+                    pending.append(opener[1:])
+                    out.append(" ")
+                    i = opener[0]
+                    continue
+            elif (text.startswith("<<<", i) or c == ">") and not text.startswith(">(", i):
+                k = len(out)
+                while k and out[k - 1].isdigit():
+                    k -= 1
+                if k < len(out) and (k == 0 or out[k - 1] in " \t\n;|&("):
+                    del out[k:]  # the `2` of `2>f`
+                j = i + (3 if c == "<" else 1)
+                while j < n and text[j] in ">|&":
+                    j += 1
+                while j < n and text[j] in " \t":
+                    j += 1
+                wq = ""
+                while j < n:
+                    ch = text[j]
+                    if wq:
+                        wq = "" if ch == wq else wq
+                        j += 2 if (ch == "\\" and wq == '"') else 1
+                        continue
+                    if ch.isspace() or ch in ";&|<>()":
+                        break
+                    wq = ch if ch in "'\"" else ""
+                    j += 2 if ch == "\\" else 1
+                out.append(" ")
+                i = j
+                continue
+            out.append(c)
+            i += 1
+        return "".join(out)
 
     def _bash_outside_reads(self, command: str, rules=(), any_reader: bool = False) -> "Optional[list]":
         """3.6.0.48 Q12: the paths outside the working folders (`_read_inside`) that the commands of `command` the
@@ -3463,7 +3540,7 @@ class PermissionEngine:
                 if git_runs:  # it needs a rule of the person's anyway (perms:P5)
                     continue
             try:
-                tokens = shlex.split(text, posix=True)
+                tokens = shlex.split(self._ro_read_text(text), posix=True)  # 3.6.0.48 (review bash-reads#2)
             except ValueError:
                 unplaced = True
                 continue
@@ -3484,21 +3561,32 @@ class PermissionEngine:
                         unplaced = True
                         continue
                     for reading in self._bash_drive_readings(tok, cwd):
+                        if reading.replace("\\", "/") in self._RO_DEVICE_NAMES:  # 3.6.0.48 (review bash-reads#4)
+                            continue
                         rooted = Path(reading).is_absolute() or reading.startswith(("/", "\\"))
                         network = os.name == "nt" and reading.replace("\\", "/").startswith("//")  # never opened here
                         if (not rooted and cwd is None) or (rooted and _ps.bash_mount_path(reading)) or network:
                             unplaced = True
                             continue
                         full = reading if rooted else str(cwd / reading)
+                        fulls = [full]
                         if any(ch in reading for ch in "*?[") or _ps.glob_unread_by_python(reading):
                             folder = _ps.glob_literal_folder(full)
                             if ".." in full.replace("\\", "/")[len(folder):].split("/"):
                                 unplaced = True
                                 continue
-                            full = folder or "/"
-                        target = Path(full)
-                        if not self._read_inside(target) and target not in out:
-                            out.append(target)
+                            # 3.6.0.48 (review bash-reads#3, #5): what the glob matches (a link inside that leads out
+                            # is rated where it leads), the word itself when a file has that very name (bash reads a
+                            # word that matches nothing, or a quoted one, as it is), its literal folder when that
+                            # reading may miss a file
+                            found, unsure = self._bash_glob(full)
+                            literal = os.path.lexists(full)
+                            fulls = found + ([full] if literal else []) + \
+                                ([folder or "/"] if unsure is not None and (found or not literal) else [])
+                        for one in fulls:
+                            target = Path(one)
+                            if not self._read_inside(target) and target not in out:
+                                out.append(target)
         if unplaced and not any(r.tool == "Read" and r.kind == "bare" for r in self.allow_rules):
             return None
         return out
@@ -3576,14 +3664,16 @@ class PermissionEngine:
             except ValueError:
                 return False
             head = _EXE_EXT_RE.sub("", tokens[0].lower()) if tokens else ""
-            if head == "find":
-                if any(t in self._XARGS_FIND_PRINTS for t in tokens):
+            if head == "find":  # 3.6.0.48 (review bash-reads#3): one that follows links prints names they lead to
+                if any(t in self._XARGS_FIND_PRINTS or t == "-follow" or re.fullmatch(r"-[HP]*L[HLP]*", t)
+                       for t in tokens):
                     return False
             elif head == "git":
                 if tokens[1:2] != ["ls-files"] or any(t.startswith("--format") for t in tokens):
                     return False
             elif head in ("grep", "egrep", "fgrep"):
-                if not self._grep_lists_files(tokens):
+                if not self._grep_lists_files(tokens) or any(
+                        t == "--dereference-recursive" or re.fullmatch(r"-[^-]*R.*", t) for t in tokens):
                     return False
             elif head != "ls":
                 return False
