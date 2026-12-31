@@ -1313,7 +1313,7 @@ def _allow_covers(text: str, allow_rules: list, git_read_only: bool, depth: int)
             continue
         normalized = strip_wrappers_and_env(seg)
         if (is_read_only_bash_segment(normalized) or is_read_only_bash_segment(seg)) and \
-                (git_read_only or not _is_git_segment(seg)):
+                (git_read_only or not _is_git_segment(seg, ("git", "gh"))):
             continue
         first_line = normalized.split("\n", 1)[0].rstrip()  # round three: `sh` + the here-document body after it
         matched = False
@@ -1344,7 +1344,7 @@ def _allow_wants(text: str, git_read_only: bool, depth: int, out: list) -> None:
             continue
         normalized = strip_wrappers_and_env(seg)
         if (is_read_only_bash_segment(normalized) or is_read_only_bash_segment(seg)) and \
-                (git_read_only or not _is_git_segment(seg)):
+                (git_read_only or not _is_git_segment(seg, ("git", "gh"))):
             continue
         if seg not in out:
             out.append(seg)
@@ -2771,17 +2771,18 @@ class PermissionEngine:
     def _git_runs_repo_program(self, command: str) -> bool:
         """3.6.0.46 perms:P5: a git segment of `command` runs where the repository's own config names a program
         (perm_gitconfig), or where the engine cannot tell which repository it is (an unknown cwd)."""
-        if "git" not in command.lower():
-            return False
+        # 3.6.0.48 (FIX2-B): no early return on the raw text: `g''h`, `'g'h`, `g\h` are `gh` to the shell and here
         from halo_harness.perm_gitconfig import repo_config_runs_program
-        units = [(seg, cwd) for seg, cwd in self._bash_read_units(command, self.cwd) if _is_git_segment(seg)]
+        units = [(seg, cwd) for seg, cwd in self._bash_read_units(command, self.cwd) if _is_git_segment(seg, ("git", "gh"))]
         known = {seg for seg, cwd in units if cwd is not None}
         for seg, cwd in units:
             tokens = _tokenize_loose(seg)
-            at = next((i for i, t in enumerate(tokens) if _is_git_segment(t)), len(tokens))
+            at = next((i for i, t in enumerate(tokens) if _is_git_segment(t, ("git", "gh"))), len(tokens))
             sub = tokens[at + 1] if at + 1 < len(tokens) else ""
             remote = sub not in _GIT_LOCAL_SUBS  # 3.6.0.46 r2 (R1/R2): a remote contact, or one Halo cannot name
-            if sub == "remote":  # r3: `git remote [-v]` and `git remote show -n` list the config, contact nothing
+            if _is_git_segment(tokens[at] if at < len(tokens) else "", ("gh",)):
+                remote = False  # 3.6.0.48 B1: gh's own git reads the repo (branch, remotes); GitHub is gh's API
+            elif sub == "remote":  # r3: `git remote [-v]` and `git remote show -n` list the config, contact nothing
                 remote = _git_remote_contacts(tokens[at + 2:])
             if (cwd is None and seg not in known) or (cwd is not None and repo_config_runs_program(cwd, remote)):
                 return True

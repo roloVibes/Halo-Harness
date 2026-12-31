@@ -70,7 +70,9 @@ def _routes_default(row: dict, cwd):
 def _settings_theme(row: dict, cwd):
     from halo_harness.config.settings import resolve_settings
     try:
-        layers = list(resolve_settings(Path(cwd) if cwd is not None else Path.cwd()).layers)
+        from halo_harness.project_gate import trusted as _trusted  # 3.6.0.48 (D-O3): the caller says it
+        where = Path(cwd) if cwd is not None else Path.cwd()
+        layers = list(resolve_settings(where, trusted=_trusted(where)).layers)
     except Exception:
         return None, _MISSING
     from halo_harness.where.rows import display

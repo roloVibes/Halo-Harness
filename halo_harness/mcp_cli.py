@@ -628,8 +628,8 @@ def _write_claude_json_raw(data: dict, indent: int, *, trailing_newline: bool = 
     if bom:
         raw = b"\xef\xbb\xbf" + raw
     tmp = path.with_name(path.name + f".tmp{os.getpid()}")
-    from halo_harness.privateio import private_opener
-    with open(tmp, "wb", opener=private_opener) as fh:  # 0600 from birth: the entries hold header and env values
+    from halo_harness.privateio import fresh_temp, new_file_opener  # 3.6.0.48 (EF-M6): no leftover's mode, no link
+    with open(fresh_temp(tmp), "wb", opener=new_file_opener(0o600)) as fh:  # 0600 from birth: header and env values
         fh.write(raw)
     try:
         if path.exists():
@@ -653,7 +653,9 @@ def _read_dot_mcp_json(path: Path) -> dict:
 
 def _write_dot_mcp_json(path: Path, data: dict) -> None:
     tmp = path.with_name(path.name + f".tmp{os.getpid()}")
-    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    from halo_harness.privateio import fresh_temp, new_file_opener  # 3.6.0.48 (EF-M6): never through a link
+    with open(fresh_temp(tmp), "w", encoding="utf-8", opener=new_file_opener(0o666)) as fh:  # the umask's mode, as before
+        fh.write(json.dumps(data, indent=2) + "\n")
     os.replace(tmp, path)
 
 

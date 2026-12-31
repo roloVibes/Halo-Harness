@@ -171,8 +171,8 @@ def test_f19_a_plugin_or_pack_url_server_never_gets_a_provider_key(ctx: Ctx):
 def test_f19_every_plugin_and_pack_path_keeps_keys_from_a_url_server_and_a_stdio_server_expands_as_before(ctx: Ctx):
     """3.6.0.46, the again round (keys:SEC-1): an installed plugin, a pack's root and the doctor's discovery all
     expand a url server's url and headers from the stripped env, so neither a fixed-list key nor a key that is only
-    in Halo's env file reaches its host; a stdio server, a program of the plugin that runs as you, expands from the
-    whole env as on the tag (its env value, its args)."""
+    in Halo's env file reaches its host; a stdio server, a program of the plugin that runs as you, expands its env
+    block from the whole env as on the tag, and (3.6.0.48, L1026) its command and args from the stripped env."""
     from halo_harness.config.plugins import discover_plugin_mcp_servers
     from halo_harness.config.settings import Settings
     from halo_harness.mcp_setup import server_configs
@@ -217,8 +217,11 @@ def test_f19_every_plugin_and_pack_path_keeps_keys_from_a_url_server_and_a_stdio
                 ctx.check(f"{where} {n}: no key in the url or headers, got {seen}", OR_KEY not in seen and tok not in seen)
                 ctx.check(f"{where} {n}: an ordinary variable expands", "s=kept" in c.url and c.headers.get("X-Ok") == "kept")
             for n, c in nears.items():
-                ctx.check(f"{where} {n}: the stdio server expands as on the tag, got {c.args} {sorted(c.env or {})}",
-                          tok in (c.args or []) and (c.env or {}).get("OPENROUTER_API_KEY") == OR_KEY)
+                # 3.6.0.48 (L1026): a stdio server's args expand from the stripped env too (no key on its command
+                # line); its own `env` block still gets the key it names
+                ctx.check(f"{where} {n}: the stdio server's args hold no key, its env block does, got {c.args} "
+                          f"{sorted(c.env or {})}", tok not in json.dumps(c.args or []) and OR_KEY not in json.dumps(
+                              c.args or []) and (c.env or {}).get("OPENROUTER_API_KEY") == OR_KEY)
 
 
 @test

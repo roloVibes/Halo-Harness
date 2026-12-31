@@ -149,9 +149,11 @@ def scan_text_content(text: str, *, rel_path: str, allowlist: "set[str]") -> "li
 
 
 def _git(args: "list[str]", cwd: Path) -> "subprocess.CompletedProcess":
+    from halo_harness import git_own  # 3.6.0.48 B1: no fsmonitor, no signature program, no transport, no lazy fetch
     try:
-        return subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", timeout=120)
+        argv, env = git_own.command(cwd, *args)
+        return subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=120, env=env)
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(["git", *args], 1, "", f"git: {e}")
 
@@ -222,9 +224,11 @@ def scan_working_tree(repo_dir: Path, not_checked: "Optional[list]" = None) -> "
 
 
 def _git_batch(args: "list[str]", cwd: Path, input_text: str) -> bytes:
+    from halo_harness import git_own  # 3.6.0.48 B1: as _git (a missing blob of a partial clone is not fetched)
     try:
-        result = subprocess.run(["git", *args], cwd=str(cwd), input=input_text.encode("utf-8"),
-                                 capture_output=True, timeout=180)
+        argv, env = git_own.command(cwd, *args)
+        result = subprocess.run(argv, cwd=str(cwd), input=input_text.encode("utf-8"),
+                                 capture_output=True, timeout=180, env=env)
         return result.stdout
     except (OSError, subprocess.SubprocessError):
         return b""
@@ -235,7 +239,8 @@ def distinct_blobs_and_paths(repo_dir: Path, *, since: Optional[str] = None) -> 
     `since`, which then drops what `since` reaches), deduplicated by blob id, plus every path each one was ever
     recorded at. `cat-file --batch-check` keeps blobs only (a tree's "path" is a directory, never text)."""
     range_args = _range(since)
-    objects = _git(["rev-list", "--objects", *range_args], repo_dir)
+    # 3.6.0.48 B1: a partial clone's missing blob is left out, not downloaded (a missing object of no promisor fails)
+    objects = _git(["rev-list", "--objects", "--missing=allow-promisor", *range_args], repo_dir)
     if objects.returncode != 0:
         return [], {}
     all_paths: "dict[str, set]" = {}

@@ -72,7 +72,8 @@ def is_claude_gateway_driven(env: Optional[dict] = None) -> bool:
     from pathlib import Path as _Path
     from halo_harness.config.settings import resolve_settings
     try:
-        settings = resolve_settings(_Path.cwd())
+        from halo_harness.project_gate import trusted as _trusted  # 3.6.0.48 (D-O3): the caller says it
+        settings = resolve_settings(_Path.cwd(), trusted=_trusted(_Path.cwd()))
     except Exception:
         return False
     if settings.env.get("ANTHROPIC_BASE_URL") or settings.env.get("ANTHROPIC_AUTH_TOKEN"):

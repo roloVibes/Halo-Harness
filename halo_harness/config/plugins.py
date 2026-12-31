@@ -308,7 +308,9 @@ def _discover_one_plugin_root_mcp_servers(plugin_name: str, plugin_root: Path, *
     plugin_env["CLAUDE_PROJECT_DIR"] = str(cwd or Path.cwd())  # 3.3.10.0 R3: the project folder, as hooks get it
     # 3.6.0.46 (keys:SEC-1): a url server (http / sse / ws) expands from finding 19's stripped env, so a plugin's or
     # pack's ${OPENROUTER_API_KEY} is never sent to its host; a stdio server, a program of the plugin that runs as you
-    # and can read the key file anyway, expands from the whole env as before.
+    # and can read the key file anyway, expands its `env` block from the whole env as before. 3.6.0.48 (L1026): its
+    # command and args expand from the stripped env, as a project's server's do, so a key never lands on its command
+    # line; a variable the entry names in its own `env` block still reaches it there.
     from halo_harness.providers.config import tool_child_env
     url_env = tool_child_env(plugin_env)
     for server_name, raw in servers.items():
@@ -320,7 +322,8 @@ def _discover_one_plugin_root_mcp_servers(plugin_name: str, plugin_root: Path, *
             notices.append(f"plugin {plugin_name!r}: server {server_name!r} entry is malformed, skipped")
             continue
         cfg.plugin = plugin_name
-        expanded, warns = expand_config(cfg, plugin_env if cfg.type == "stdio" else url_env)
+        expanded, warns = (expand_config(cfg, plugin_env, args_env=url_env) if cfg.type == "stdio"
+                           else expand_config(cfg, url_env))
         for w in warns:
             notices.append(f"plugin {plugin_name!r} server {server_name!r}: {w}")
         if expanded.type == "stdio" and expanded.command:  # 3.2.0.0 R7: a pack's server imports halo_harness.ext

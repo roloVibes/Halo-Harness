@@ -78,8 +78,10 @@ def mcp_rows(cwd: Path, settings_flag=None) -> list:
     try:
         from halo_harness.mcp.manager import resolve_server_configs
         from halo_harness.config.settings import resolve_settings
+        from halo_harness.project_gate import trusted as _trusted
         resolved, _notices = resolve_server_configs(cwd=Path(cwd), claude_json=cj, plugin_servers={},
-                                                    env_for_expansion={}, settings=resolve_settings(cwd, settings_flag=settings_flag))
+                                                    env_for_expansion={}, trusted=_trusted(cwd),  # 3.6.0.48 (D-O3)
+                                                    settings=resolve_settings(cwd, settings_flag=settings_flag, trusted=_trusted(cwd)))
     except Exception:
         resolved = {}
 

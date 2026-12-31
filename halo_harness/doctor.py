@@ -1527,7 +1527,8 @@ def _work_check_config_summary() -> "list[str]":
                            cmd="halo doctor --work"))
     try:
         from halo_harness.config.settings import resolve_settings
-        effort = resolve_settings(Path.cwd()).resolved_effort_level()
+        from halo_harness.project_gate import trusted as _trusted  # 3.6.0.48 (D-O3): the caller says it
+        effort = resolve_settings(Path.cwd(), trusted=_trusted(Path.cwd())).resolved_effort_level()
     except Exception:
         effort = None
     lines.append(f"{OK} Default effort: {effort or 'not set (provider default)'}")

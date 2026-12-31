@@ -331,11 +331,16 @@ def _members_kept_inside(tf, dest_dir):
     """3.6.0.46 (DC-3, bandit B202): for a Python whose extractall has no `filter=`, the members of a tarball, each
     checked just before extractall writes it (so the links already written count, as the `data` filter checks):
     only files, folders and links; no root or drive in a name or a link's target; the member's own place, and a
-    link's target, are inside the destination once every link on the way is followed. `_MemberOutside` otherwise."""
-    root = os.path.normcase(os.path.realpath(dest_dir))
+    link's target, are inside the destination once every link on the way is followed. `_MemberOutside` otherwise.
+    3.6.0.48 (EF-M2): a place whose links cannot all be followed (a chain past PATH_MAX, a loop) is not inside;
+    (DC-3, EF-M3) each member's mode and owner are those the `data` filter gives."""
+    root = os.path.normcase(_real_or_raise(dest_dir))
 
     def inside(*parts) -> bool:
-        p = os.path.normcase(os.path.realpath(os.path.join(dest_dir, *parts)))
+        try:
+            p = os.path.normcase(_real_or_raise(os.path.join(dest_dir, *parts)))
+        except OSError:
+            return False
         return p == root or p.startswith(root.rstrip(os.sep) + os.sep)
 
     for m in tf.getmembers():
@@ -347,7 +352,40 @@ def _members_kept_inside(tf, dest_dir):
                 or (m.islnk() and not inside(m.linkname)):
             raise _MemberOutside(f"{m.name!r} would be written outside the destination")
         _refuse_hard_link_to_symlink(m, dest_dir)
+        _as_the_data_filter_sets(m)
         yield m
+
+
+def _real_or_raise(path) -> str:
+    """os.path.realpath of `path`, but an OSError where a link on the way cannot be followed (the non-strict
+    realpath then returns the rest unresolved, CVE-2025-4517). The part that does not exist yet holds no links: it is
+    joined as written."""
+    head, tail = str(path), []
+    while not os.path.lexists(head):
+        parent, name = os.path.split(head)
+        if parent == head:
+            break
+        if name:
+            tail.append(name)
+        head = parent
+    return os.path.normpath(os.path.join(os.path.realpath(head, strict=True), *reversed(tail)))
+
+
+def _as_the_data_filter_sets(m):
+    """3.6.0.48 (DC-3, EF-M3): the mode and owner tarfile's `data` filter gives a member: no set-user-id,
+    set-group-id or sticky bit and no group or other write; a file the owner can read and write (and run only if
+    the archive let its owner run it), a folder its owner can enter; the running user as owner (tarfile changes the
+    owner only when run as root: the archive's names are cleared so that it cannot look them up)."""
+    if m.isfile() or m.islnk():
+        mode = m.mode & 0o755
+        if not mode & 0o100:
+            mode &= ~0o111
+        m.mode = mode | 0o600
+    elif m.isdir():
+        m.mode = (m.mode & 0o755) | 0o700
+    m.uid = os.geteuid() if hasattr(os, "geteuid") else 0
+    m.gid = os.getegid() if hasattr(os, "getegid") else 0
+    m.uname = m.gname = ""
 
 
 def _refuse_hard_link_to_symlink(m, dest_dir):
@@ -366,6 +404,30 @@ def _data_filter_no_hard_link_to_symlink(member, dest_path):
     return new
 
 
+def _is_link_or_junction(path: str) -> bool:
+    if os.path.islink(path):
+        return True
+    try:
+        return bool(getattr(os.lstat(path), "st_file_attributes", 0) & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT
+    except OSError:
+        return False
+
+
+def _move_into(src: str, dst: str) -> None:
+    """3.6.0.48 (EF-O3): move what `src` holds into `dst`: a folder already there (a real one, from an earlier
+    asset) is filled; a file replaces the one of its name (a rename replaces a link itself, never what it leads
+    to); a folder whose place in `dst` is a link or a junction is `_MemberOutside`."""
+    for name in sorted(os.listdir(src)):
+        s, d = os.path.join(src, name), os.path.join(dst, name)
+        if os.path.isdir(s) and not os.path.islink(s):
+            if _is_link_or_junction(d):
+                raise _MemberOutside(f"{name!r} is a link or junction already in the destination")
+            if os.path.isdir(d):
+                _move_into(s, d)
+                continue
+        os.replace(s, d)
+
+
 def unpack_archive(archive_path, dest_dir) -> "tuple[bool, str]":
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -376,7 +438,18 @@ def unpack_archive(archive_path, dest_dir) -> "tuple[bool, str]":
             with zipfile.ZipFile(archive_path) as zf:
                 # 3.3.14.0 R2 (REVIEW #35, PERMS-14): ZipFile.extractall takes no `filter=`; what keeps a member
                 # inside dest_dir is zipfile's own name cleaning (it drops a drive, a leading slash and `..` parts)
-                zf.extractall(dest_dir)
+                # 3.6.0.48 (EF-O3): into a new folder beside dest_dir, then moved into place, so that a link or
+                # junction already in dest_dir is never written through
+                import shutil
+                fresh = tempfile.mkdtemp(prefix=".unpack-", dir=str(dest_dir.parent))
+                try:
+                    zf.extractall(fresh)
+                    try:
+                        _move_into(fresh, str(dest_dir))
+                    except _MemberOutside as e:
+                        return False, f"unpack failed: {e}"
+                finally:
+                    shutil.rmtree(fresh, ignore_errors=True)
         else:
             import tarfile
             with tarfile.open(archive_path) as tf:

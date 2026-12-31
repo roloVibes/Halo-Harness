@@ -408,7 +408,8 @@ def parse_server(name: str, raw, *, scope: str, source_path: Optional[str] = Non
     )
 
 
-def expand_config(config: McpServerConfig, env: dict) -> "tuple[McpServerConfig, list[str]]":
+def expand_config(config: McpServerConfig, env: dict,
+                  args_env: Optional[dict] = None) -> "tuple[McpServerConfig, list[str]]":
     """vibes/review.md finding 41: url/headers now expand to their REAL
     values. The old `credential_blank=True` here broke every remote server
     whose auth rides in a header (`Authorization: Bearer
@@ -419,10 +420,12 @@ def expand_config(config: McpServerConfig, env: dict) -> "tuple[McpServerConfig,
     the shape, the TUI status shows name/state/error only, bugreport's
     verbatim pass redacts header values by key name). `credential_blank`
     stays available on expand_string for any future display-adjacent
-    caller that needs it."""
+    caller that needs it. 3.6.0.48 (L1026): `args_env`, when given, is what `command` and `args` expand from (a
+    plugin's stdio server: the stripped env, so a provider key never lands on its command line)."""
     warnings: list = []
-    command = expand_string(config.command, env, warnings=warnings) if config.command else config.command
-    args = [expand_string(a, env, warnings=warnings) for a in config.args]
+    cmd_env = env if args_env is None else args_env
+    command = expand_string(config.command, cmd_env, warnings=warnings) if config.command else config.command
+    args = [expand_string(a, cmd_env, warnings=warnings) for a in config.args]
     env_block = {k: expand_string(v, env, warnings=warnings) for k, v in config.env.items()}
     url = expand_string(config.url, env, warnings=warnings) if config.url else config.url
     headers = {k: expand_string(v, env, warnings=warnings) for k, v in config.headers.items()}

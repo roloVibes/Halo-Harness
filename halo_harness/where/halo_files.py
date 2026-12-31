@@ -71,7 +71,8 @@ def _model_and_theme(cfg_row: dict, cwd: Path) -> None:
 def _settings_theme(cwd: Path):
     try:
         from halo_harness.config.settings import resolve_settings
-        value = resolve_settings(cwd).raw.get("theme")
+        from halo_harness.project_gate import trusted as _trusted  # 3.6.0.48 (D-O3): the caller says it
+        value = resolve_settings(cwd, trusted=_trusted(cwd)).raw.get("theme")
     except Exception:
         return None
     return value if isinstance(value, str) else None

@@ -16,7 +16,8 @@ quoted for where it sits: bare, it is quoted when it holds a space or another
 character the shell reads (`${halo_python}` is always quoted); inside the
 command's own "..." or '...' it is escaped for those quotes instead. A hook
 with `shell: powershell` gets the plugin root as it is (PowerShell keeps
-backslashes). Every process the plugin-root channel starts from a pack's
+backslashes); one holding a character PowerShell reads goes in as
+`${env:CLAUDE_PLUGIN_ROOT}` (3.6.0.48). Every process the plugin-root channel starts from a pack's
 folder also gets `PYTHONPATH` with Halo's package root first, so a pack's
 script run by another `python` imports `halo_harness.ext` too. A folder that
 is not a pack (no pack.yaml) gets neither.
@@ -113,7 +114,13 @@ def expand_hook(entry: dict, root=None) -> dict:
     if isinstance(cmd, str) and (PLACEHOLDER in cmd or (root and ROOT in cmd)):
         if out.get("shell") == "powershell":
             cmd = cmd.replace(PLACEHOLDER, shell_python())
-            out["command"] = cmd.replace(ROOT, str(root)) if root else cmd
+            # 3.6.0.48 (L1012): a root holding a character PowerShell reads (`$(...)`, `;`, a quote, a backtick) is
+            # not put into the text: PowerShell reads it from CLAUDE_PLUGIN_ROOT, which every plugin hook gets
+            # (hooks.py); a variable's value is never read as code, bare or inside "..." (inside '...' it is not
+            # expanded, so such a hook finds no file rather than running the root)
+            plain = all(ch.isalnum() or ch in " _./:@%+=,~-\\" for ch in str(root or ""))
+            fill = str(root) if plain else "${env:CLAUDE_PLUGIN_ROOT}"
+            out["command"] = cmd.replace(ROOT, fill) if root else cmd
         else:
             values = {PLACEHOLDER: (shell_python(), shell_path(python_path()))}
             if root:

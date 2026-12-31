@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools==84.0.0"]   # 3.6.0.48 (SC-5): the version requirements-ci.lock builds with; move both together
 build-backend = "setuptools.build_meta"
 
 [project]

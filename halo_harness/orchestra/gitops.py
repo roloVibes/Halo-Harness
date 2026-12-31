@@ -39,8 +39,12 @@ def git(args: list, cwd, *, identity: bool = False, timeout: int = GIT_TIMEOUT_S
     comes back as returncode 1 with the reason in stderr."""
     argv = ["git", *(_IDENTITY if identity else ()), *[str(a) for a in args]]
     try:
+        env = _env()
+        from halo_harness import git_own
+        if not git_own.trusted(cwd):  # 3.6.0.48 B1: an untrusted folder's filters, hooks and transports start nothing
+            argv, env = git_own.command(cwd, *argv[1:], env=env, filters=True, timeout=timeout)
         return subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout, env=_env())
+                              errors="replace", timeout=timeout, env=env)
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(argv, 1, "", f"git: {e}")
 

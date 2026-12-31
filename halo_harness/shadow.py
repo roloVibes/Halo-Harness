@@ -94,11 +94,12 @@ def git_head_before(path, timeout: float = _BEFORE_TIMEOUT_S) -> "bytes | _NotKe
     env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
     from halo_harness import git_own  # 3.6.0.46 B: the folder's own smudge filter is never run
     try:
-        names = git_own.folder_filters(p.parent, env, timeout=max(0.1, deadline - time.monotonic()))
+        got = git_own.folder(p.parent, env, timeout=max(0.1, deadline - time.monotonic()))
+        names = got.filters  # 3.6.0.48 B1: the whole Folder goes on (the transports it names are denied too)
         if git_own.folder_filter_of(p, names, env, timeout=max(0.1, deadline - time.monotonic())) is not None:
             return None  # the folder's own filter covers it: its smudged text is unknown, no before (as for LFS)
         argv, env = git_own.command(p.parent, "-C", str(p.parent), "cat-file", "--filters", f"HEAD:./{p.name}",
-                                    env=env, filters=names)
+                                    env=env, filters=got)
         proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 env=env)
     except (OSError, ValueError, subprocess.SubprocessError):

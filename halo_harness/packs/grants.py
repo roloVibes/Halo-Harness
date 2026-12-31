@@ -47,8 +47,9 @@ def what(perm: str) -> str:
 
 
 def is_power(perm: str) -> bool:
-    """3.4.1.2: a grant that runs the pack's code with your power (POWER, cli:<verb>)."""
-    return str(perm) in POWER or str(perm).startswith("cli:")
+    """3.4.1.2: a grant that runs the pack's code with your power (POWER, cli:<verb>). 3.6.0.48 (L1030): `mcp:<server>`
+    too, a server that starts as a program with your rights, so --grant-all asks for it in the same one question."""
+    return str(perm) in POWER or str(perm).startswith(("cli:", "mcp:"))
 
 
 def shipped(pack, state_dir=None, data=None) -> bool:

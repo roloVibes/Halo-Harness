@@ -175,6 +175,23 @@ def private_opener(path, flags: int) -> int:
     return os.open(path, flags, 0o600)
 
 
+def new_file_opener(mode: int = 0o600):
+    """3.6.0.48 (EF-M6): an opener for a temp name the caller has just removed: the file is created anew with `mode`
+    (O_EXCL: never a leftover's mode; O_NOFOLLOW where the system has it: never through a link at that name)."""
+    def opener(path, flags: int) -> int:
+        return os.open(path, flags | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), mode)
+    return opener
+
+
+def fresh_temp(path: Path) -> Path:
+    """`path` with nothing at it (a leftover file or link removed; a link's target is never touched)."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    return Path(path)
+
+
 def private_write_text(path: Path, text: str) -> None:
     """Write a (non-atomic) text file, 0600 when created."""
     with open(path, "w", encoding="utf-8", opener=private_opener) as f:

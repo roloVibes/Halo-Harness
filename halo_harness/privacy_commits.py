@@ -21,9 +21,11 @@ _SEP, _END = "\x1f", "\x1e"
 
 
 def _git(repo: Path, *args: str) -> str:
+    from halo_harness import git_own  # 3.6.0.48 B1: no fsmonitor, no signature program, no transport, no lazy fetch
     try:
-        r = subprocess.run(["git", *args], cwd=str(repo), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=180)
+        argv, env = git_own.command(repo, *args)
+        r = subprocess.run(argv, cwd=str(repo), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=180, env=env)
     except (OSError, subprocess.SubprocessError):
         return ""
     return r.stdout if r.returncode == 0 else ""

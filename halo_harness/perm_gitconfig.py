@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import os
 import re
+import struct
 from pathlib import Path
 
 _NOT_MODULES = frozenset({"objects", "refs", "logs", "hooks", "info", "lfs", "worktrees"})
@@ -284,8 +285,71 @@ def _git_dir_of(top: Path):
     return None
 
 
+_GITLINKS: dict = {}  # (index path, mtime_ns, size) -> its gitlink paths
+
+
+def _gitlinks(index: Path, hash_size: int) -> "list[str]":
+    """3.6.0.48 B1: the paths of the index's gitlinks (mode 160000), read from the file as git's read-cache.c lays it
+    out (versions 2 to 4, v4's prefix-compressed paths): `git status` goes into each, with or without a
+    `.gitmodules` entry. No index: none. _Doubt for an index Halo cannot read (a split index's shared part too)."""
+    try:
+        st = index.stat()
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        raise _Doubt(str(e)) from e
+    key = (str(index), st.st_mtime_ns, st.st_size, hash_size)
+    if key in _GITLINKS:
+        return _GITLINKS[key]
+    try:
+        data = index.read_bytes()
+    except OSError as e:
+        raise _Doubt(str(e)) from e
+    if len(data) < 12 or data[:4] != b"DIRC":
+        raise _Doubt("an index Halo cannot read")
+    version, count = struct.unpack_from(">II", data, 4)
+    if version not in (2, 3, 4):
+        raise _Doubt("an index version Halo cannot read")
+    pos, prev, out = 12, b"", []
+    try:
+        for _ in range(count):
+            mode = struct.unpack_from(">I", data, pos + 24)[0]
+            flags = struct.unpack_from(">H", data, pos + 40 + hash_size)[0]
+            name_at = pos + 40 + hash_size + 2 + (2 if version >= 3 and flags & 0x4000 else 0)
+            if version == 4:  # the path: a varint of how many bytes of the previous path to drop, then the rest
+                c, j = data[name_at], name_at + 1
+                strip = c & 127
+                while c & 128:
+                    c, j = data[j], j + 1
+                    strip = ((strip + 1) << 7) + (c & 127)
+                end = data.index(b"\0", j)
+                if strip > len(prev):
+                    raise _Doubt("a bad index entry")
+                name = prev[:len(prev) - strip] + data[j:end]
+                pos = end + 1
+            else:  # the entry is padded with 1 to 8 NULs to a multiple of 8
+                end = data.index(b"\0", name_at)
+                name = data[name_at:end]
+                pos += (name_at - pos + len(name) + 8) & ~7
+            prev = name
+            if mode >> 12 == 0o16:  # 0o160000: a gitlink
+                out.append(name.decode("utf-8", errors="replace"))
+    except (struct.error, ValueError, IndexError) as e:
+        raise _Doubt("a bad index entry") from e
+    while pos + 8 <= len(data) - hash_size:  # the extensions
+        sig, size = data[pos:pos + 4], struct.unpack_from(">I", data, pos + 4)[0]
+        if sig == b"link":  # a split index: its other entries are in the shared index
+            raise _Doubt("a split index")
+        pos += 8 + size
+    if len(_GITLINKS) > 256:
+        _GITLINKS.clear()
+    _GITLINKS[key] = out
+    return out
+
+
 def _gitdir_runs(gitdir: Path, top, budget: list, remote: bool = True) -> bool:
     files = [gitdir / "config", gitdir / "config.worktree"]
+    own_dir = gitdir  # a worktree's index is in its own git dir, not the common one
     common = gitdir / "commondir"
     if common.is_file():
         try:
@@ -311,20 +375,32 @@ def _gitdir_runs(gitdir: Path, top, budget: list, remote: bool = True) -> bool:
     for entries, gdir, bases in groups:
         if any(_runs(s, sub, k, v or "", remote) for s, sub, k, v in entries) or _hook_runs(entries, gdir, bases):
             return True
-    if top is not None and (top / ".gitmodules").is_file():  # submodules with a .git of their own
-        try:
-            text = (top / ".gitmodules").read_bytes().decode("utf-8", errors="replace")
-        except OSError as e:
-            raise _Doubt(str(e)) from e
-        for rel in [v for sec, _sub, key, v in _entries(text) if sec == "submodule" and key == "path" and v]:
-            budget[0] -= 1
-            if budget[0] < 0:
-                raise _Doubt("too many submodules")
+    if top is not None:  # submodules with a .git of their own: the index's gitlinks and what .gitmodules lists
+        rels: "list[str]" = []
+        if (top / ".gitmodules").is_file():
+            try:
+                text = (top / ".gitmodules").read_bytes().decode("utf-8", errors="replace")
+            except OSError as e:
+                raise _Doubt(str(e)) from e
+            rels = [v for sec, _sub, key, v in _entries(text) if sec == "submodule" and key == "path" and v]
+        sha256 = any((s, k) == ("extensions", "objectformat") and (v or "").lower() == "sha256"
+                     for s, _sub, k, v in groups[0][0])
+        listed = len(rels)
+        rels += [r for r in _gitlinks(own_dir / "index", 32 if sha256 else 20) if r not in rels]
+        for i, rel in enumerate(rels):
+            if i < listed:
+                budget[0] -= 1
+                if budget[0] < 0:
+                    raise _Doubt("too many submodules")
             sub_top = top / rel
             try:
                 sub_dir = _git_dir_of(sub_top) if sub_top.is_dir() else None
             except _Refused:
                 sub_dir = None
+            if i >= listed and sub_dir is not None:  # a gitlink only the index names counts when git goes into it
+                budget[0] -= 1
+                if budget[0] < 0:
+                    raise _Doubt("too many submodules")
             if sub_dir is not None and _gitdir_runs(sub_dir, sub_top, budget, remote):
                 return True
     return False
