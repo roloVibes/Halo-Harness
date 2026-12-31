@@ -214,8 +214,11 @@ _COOKIE_HEADER_RE = re.compile(
 # URL credentials (`postgres://user:password@host/...` -- also mysql,
 # redis, mongodb, amqp, ftp): the user:password pair goes, the scheme and
 # host stay (the host is what a bugreport actually needs).
+# 3.6.0.48 (review): the scheme is read from the start of its run of scheme characters (any digits, `+`, `.`, `-`
+# before its first letter stay in the text), so a long run with no `://` is read once, not from every word start in
+# it to its end (a 100,000-character run of `a-` took seconds).
 _URL_CRED_RE = re.compile(
-    r'(?P<scheme>\b[A-Za-z][A-Za-z0-9+.\-]*://)'
+    r'(?P<scheme>(?<![A-Za-z0-9+.\-])[0-9+.\-]*[A-Za-z][A-Za-z0-9+.\-]*://)'
     r'(?P<user>[^\s\'"/:@]+):(?P<pass>[^\s\'"/@]*)@')
 # Slack incoming-webhook URLs carry three unguessable path segments --
 # the whole path is the secret.

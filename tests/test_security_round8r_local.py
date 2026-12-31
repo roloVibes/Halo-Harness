@@ -428,7 +428,7 @@ def test_a_drive_mapped_to_a_share_leads_away(ctx: Ctx):
     with _patched(RV, "_windows", lambda: True), _patched(RV, "_drive_type", drive_type):
         ctx.check("a mapped drive is remote", RV._remote_drive("Z:\\share\\f.txt") is True)
         ctx.check("a lower-case letter too", RV._remote_drive("z:\\share") is True)
-        ctx.check("a fixed drive is not", RV._remote_drive("C:\\Users\\f.txt") is False)
+        ctx.check("a fixed drive is not", RV._remote_drive("C:\\data\\f.txt") is False)
         ctx.check("a path with no drive letter is not", RV._remote_drive("share\\f.txt") is False)
         ctx.check("a path on the mapped drive leads away", RV._leads_away("Z:\\share\\f.txt") is True)
         ctx.check(f"the drive table was read for the root only, got {asked}", "Z:\\" in asked)

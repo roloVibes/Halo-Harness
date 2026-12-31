@@ -72,7 +72,9 @@ def guide() -> str:
 
 # ---- the scrub ----------------------------------------------------------------------------------------------------
 
-_URL = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>]+", re.I)
+# 3.6.0.48 (review): read from the start of the scheme's run (what stands before its first letter is kept, group
+# 1), so a long run with no `://` is read once (redact._URL_CRED_RE has the same shape)
+_URL = re.compile(r"(?<![a-z0-9+.-])([0-9+.-]*)[a-z][a-z0-9+.-]*://[^\s\"'<>]+", re.I)
 _IP4 = re.compile(r"(?<!\d)(?<!\d\.)(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?!\.?\d)")
 _IP6 = re.compile(r"(?<![\w:])(?=[0-9a-f:]*(?:::|[a-f]))(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![\w:])", re.I)
 _WIN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s\"'<>]*")
@@ -128,7 +130,7 @@ def scrub(text: str, host=None) -> str:
         return s
     # names first (a path pass stops at the space of "C:\...\Jane Doe\..." and would leave "Doe"), again after
     s = by_name(str(text).replace(_HELD, ""), _HELD)
-    s = _URL.sub("<address>", s)
+    s = _URL.sub(r"\1<address>", s)
     s = _UNC.sub("<path>", s)
     s = _WIN.sub("<path>", s)
     s = _POSIX.sub("<path>", s)

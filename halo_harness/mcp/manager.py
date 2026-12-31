@@ -506,6 +506,9 @@ def _load_mcp_config_arg(spec: str, cwd: Path) -> "tuple[dict, Optional[str]]":
         data = json.loads(text)
     except ValueError as e:
         return {}, f"--mcp-config {source!r}: not valid JSON: {e}"
+    except RecursionError:  # 3.6.0.48 (review): nested too deep to load -- a notice, as for a value that does not parse
+        shown = source if len(source) <= 120 else source[:120] + "..."
+        return {}, f"--mcp-config {shown!r}: not valid JSON: nested too deep"
     if not isinstance(data, dict):
         return {}, f"--mcp-config {source!r}: must be a JSON object"
     servers = data.get("mcpServers", data)

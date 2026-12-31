@@ -96,6 +96,9 @@ def embed_texts(texts: list) -> Optional[list]:
             # OpenAI-compatible /v1/embeddings.
             headers = {}
             key = cfg.get("api_key")
+            if not key:  # 3.6.0.48: a llama-server Halo started has a key of its own; no other address gets one
+                from halo_harness.providers.local_server_cmd import key_for_url
+                key = key_for_url(cfg["base_url"])
             if key:
                 headers["Authorization"] = f"Bearer {key}"
             data = _post_json(cfg["base_url"].rstrip("/") + "/v1/embeddings",

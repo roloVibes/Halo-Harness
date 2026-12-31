@@ -226,6 +226,9 @@ def serve_local_model(model: str, *, runtime: Optional[str] = None, port: Option
     if result is None:
         lines.append(reason)
         return False, lines
+    if "--api-key" in (result.cmdline or []):  # 3.6.0.48 (review): a build without --api-key-file, started again
+        from halo_harness.providers.local_server import KEY_ARGV
+        lines.append(KEY_ARGV)  # before the serve line: that one stays the last
     lines.append(f"Serving {entry.path} via {chosen_runtime} on port {result.port} -- "
                  f"use it as hf:local/{model_id}")
     return True, lines
