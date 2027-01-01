@@ -30,13 +30,14 @@ and what was changed then was not read again.
   - Was: "a sentence that stops at an earlier release says nothing of what those checks showed."
   - Now: "a sentence that stops at an earlier release says nothing of what those checks showed. The checks made on
     3.6.0.49's tag (2027-01-01, `rc3649`: the installs from nothing, the window sweep, a hand-out and workflow runs
-    from a terminal and from Studio among them) are counted in no sentence of this page: its counts of real runs, the
-    installer's among them, stop at 3.6.0.48's tag or before."
+    from a terminal and from Studio among them) are counted in no sentence of this page: its counts of real runs made
+    on a release's tag, the installer's among them, stop at 3.6.0.48's tag or before."
   - The evidence: The checks on 3.6.0.49's tag were made on 2027-01-01, after that release, and are filed as `rc3649`.
     Among them: the Linux install from nothing (`rc3649/install_linux_12a`, which installed 3.6.0.49) and the Windows
     line the pages give since 3.6.0.48, typed by a script in a scratch home (`rc3649/sitting_2027-01-01/W`, which
     installed 3.6.0.49). The page's sentences that count the installer's real runs name 3.6.0.48's tag as their last,
-    and 3.6.0.50 does not bring them up to those checks.
+    and 3.6.0.50 does not bring them up to those checks. Runs made before a release's tag are not runs on a tag: the
+    page's new item (the next entry) counts fifteen of them, made on 2027-01-01.
   - Corrected 2027-01-01, in 3.6.0.50.
 - **`docs/KNOWN-LIMITS.md:146-148`**
   - Was: "- of 3.6.0.49's changes: its one fix. That a bare `Read` rule is held against a `file:` address Halo cannot

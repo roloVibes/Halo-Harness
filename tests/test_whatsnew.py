@@ -1521,8 +1521,8 @@ def test_the_bug_fix_check_of_3_6_0_50_has_its_note_and_its_entries(ctx: Ctx):
               0 <= limits.find("- of 3.6.0.49's changes: its one fix.") < limits.find("- of 3.6.0.50's changes: the new"))
     ctx.check("the limits page says that it counts the checks on 3.6.0.49's tag nowhere",
               "The checks made on 3.6.0.49's tag (2027-01-01, `rc3649`:" in limits
-              and "are counted in no sentence of this page: its counts of real runs, the installer's among them, stop "
-                  "at 3.6.0.48's tag or before." in limits)
+              and "are counted in no sentence of this page: its counts of real runs made on a release's tag, the "
+                  "installer's among them, stop at 3.6.0.48's tag or before." in limits)
 
     corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
     head = re.search(r"## Corrected in 3\.6\.0\.50 \(\d{4}-\d{2}-\d{2}\)", corr)

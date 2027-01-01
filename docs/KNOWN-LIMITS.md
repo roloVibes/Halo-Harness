@@ -12,8 +12,8 @@ installs from nothing, the window sweep, a hand-out and workflow runs from a ter
 counted in a sentence only where it names those tags or their records (`rc3645`, `rc3646`, `rc3647`, `rc3648`); a
 sentence that stops at an earlier release says nothing of what those checks showed. The checks made on 3.6.0.49's tag
 (2027-01-01, `rc3649`: the installs from nothing, the window sweep, a hand-out and workflow runs from a terminal and
-from Studio among them) are counted in no sentence of this page: its counts of real runs, the installer's among them,
-stop at 3.6.0.48's tag or before.
+from Studio among them) are counted in no sentence of this page: its counts of real runs made on a release's tag,
+the installer's among them, stop at 3.6.0.48's tag or before.
 
 ## Not run for real for this release
 
