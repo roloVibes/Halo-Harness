@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.49] - unreleased
+## [3.6.0.49] - 2027-01-01
 
 This version corrects the sentences of 3.6.0.48's notes and pages that a reading of them on 3.6.0.48's tag
 (2026-12-31) found saying more, or less, than the code or the record, and fixes the one fault of the code that the
