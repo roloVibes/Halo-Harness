@@ -1395,7 +1395,8 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "Run with a scratch home only; not run on macOS."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: the
     second half says less than the record holds: the log of GitHub's run of the checks on a commit before the tag,
-    whose code and tests differ from the tag's only in the version number and the packaged notes, shows
+    whose code and tests differ from the tag's only in the version number and the packaged notes (the checks' own time
+    limits and a pinned tool of their environment differ too), shows
     `test_o834_a_bare_path_in_the_user_settings_is_read_in_the_project` passed on a macOS machine. The tests ran with
     a scratch home; Halo itself was not run for this."
   - The evidence: The log of GitHub's run of the checks on a commit before the tag: its macOS suites shard that holds
@@ -3277,8 +3278,9 @@ notes with the 23 dated lines.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: the second half says less than the record holds: the log of GitHub's run
     of the checks on a commit before the tag, whose code and tests differ from the tag's only in the version number
-    and the packaged notes, shows `test_o834_a_bare_path_in_the_user_settings_is_read_in_the_project` passed on a
-    macOS machine. The tests ran with a scratch home; Halo itself was not run for this.
+    and the packaged notes (the checks' own time limits and a pinned tool of their environment differ too), shows
+    `test_o834_a_bare_path_in_the_user_settings_is_read_in_the_project` passed on a macOS machine. The tests ran with
+    a scratch home; Halo itself was not run for this.
 - **`docs/KNOWN-LIMITS.md:872`**
   - Was: the section had no item for this.
   - Now: added at the end of the section, nothing removed: "- **Halo reads only the paths that a Bash command that
