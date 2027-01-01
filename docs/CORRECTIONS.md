@@ -83,19 +83,22 @@ and what was changed then was not read again.
     operator or a value that ends in neither a quote nor a closing bracket is not held against them when the quote
     after that `#` is closed by one that stands after the command and none is left open after it (`$a=$b#'`, a line
     break, then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the
-    mode's answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except right
-    after a value in a statement that, after its assignments, does not start with a variable, a type, a digit, a
-    quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`)."
+    mode's answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one right after `=`,
+    `+`, `-`, `*`, `/`, `%` or `,`, and elsewhere only where the statement as Halo reads it (the text since the last
+    `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`,
+    `-` or `!`: not after another start, also where PowerShell reads one (`++$a#'`, `,$a#'`, `$x = .5#'`, `return
+    $a#'`), and there the command still gets the mode's answer."
   - The evidence: In 3.6.0.46: read in the code at tag `v3.6.0.46` (`halo_harness/perm_ps.py` `as_read` and
     `halo_harness/perm_ps_allow.py` `_parse` take a `#` as a comment only after white space or a separator; the same
     at `v3.6.0.47`) and tried by a script against the code of tags `v3.6.0.46` and `v3.6.0.47`, in a scratch home,
     with the quote after the `#` closed after the command, closed before it, left open and absent. Since 3.6.0.48:
     `tests/test_security_round8e2.py` `test_a_hash_after_an_equals_sign_is_read_as_a_comment` and
     `tests/test_security_round8r_ps2.py` `a_hash_after_a_value_is_a_comment_and_hides_no_command`, for deny and ask
-    rules on a name. The statements in which 3.6.0.48 does not read the `#` as a comment, the values that end in a
-    quote or a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`,
+    rules on a name. Where 3.6.0.48 reads the `#` as a comment and where it does not, the values that end in a quote
+    or a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`,
     `expression_mode`) at tag `v3.6.0.48` and tried by a script against the code of tags `v3.6.0.46`, `v3.6.0.47` and
-    `v3.6.0.48`; no test holds these.
+    `v3.6.0.48`; that PowerShell reads a comment after the four starts named was read off Windows PowerShell 5.1's own
+    parser, with nothing run; no test holds these.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`SECURITY.md:268-272`**
   - Was: "A Browser open, read or screenshot of a `file:` address is also decided as a Read of that file, the stricter
@@ -424,16 +427,19 @@ and what was changed then was not read again.
 - **`docs/KNOWN-LIMITS.md:256-258`**
   - Was: "A command on the line after a `#` that follows a statement starting with `++` or `,` (`++$a#'`) gets the
     mode's answer."
-  - Now: "A command on the line after a `#` right after a value that ends in neither a quote nor a closing bracket
-    gets the mode's answer when the statement, after its assignments, does not start with a variable, a type, a digit,
-    a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`) and the quote after that `#` is
-    closed by one that stands after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ;
-    #'`); otherwise a deny rule on the command refuses the line."
+  - Now: "A command on the line after a `#` right after a value that ends in neither a quote nor a closing bracket can
+    still get the mode's answer: Halo reads that `#` as a comment only where the statement as it reads it (the text
+    since the last `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a digit, a
+    quote, `(`, `@`, `-` or `!`, and PowerShell reads one after other starts too (`++$a#'`, `,$a#'`, `$x = .5#'`,
+    `return $a#'`). There the command gets the mode's answer when the quote after that `#` is closed by one that
+    stands after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a
+    deny rule on the command refuses the line."
   - The evidence: Read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`) at tag `v3.6.0.48` and tried by a
-    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the statement starts
-    named here, values that end in a quote or a closing bracket, and the quote after the `#` closed after the command,
-    closed before it, left open and absent. That PowerShell itself takes the `#` as a comment after these starts was
-    read off Windows PowerShell 5.1's own parser, with nothing run. No test holds it.
+    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the four starts named
+    here and others (`& $a#'` and `$b; $c#'` are refused, `$b; ++$c#'` gets the mode's answer), values that end in a
+    quote or a closing bracket, and the quote after the `#` closed after the command, closed before it, left open and
+    absent. That PowerShell itself takes the `#` as a comment after the four starts was read off Windows PowerShell
+    5.1's own parser, with nothing run. No test holds it.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:798-800`**
   - Was: "and on the tags of 3.6.0.42, 3.6.0.43, 3.6.0.44, 3.6.0.45, 3.6.0.46 and 3.6.0.47;"
@@ -493,7 +499,7 @@ and what was changed then was not read again.
   - The evidence: Read in `halo_harness/permissions.py` (`_bash_read_deny_hit`, `_bash_unit_read_hit`,
     `_BASH_FILE_READERS`, `_bash_outside_reads`) and `halo_harness/crew/run_consent.py` `lift`; tried by a script
     against the code of tag `v3.6.0.48`, in a scratch home. The row of the PowerShell tool and the rows under a bare
-    `Read` and a `Re*` deny rule (`cat x.txt` and, in the PowerShell tool, `Get-Content x.txt` get the answer they get
+    `Read` and a `Re*` deny rule (each of 24 Bash and 9 PowerShell commands that read a file gets the answer it gets
     with no rule) were tried by a script against the code of 3.6.0.49, in a scratch home on Windows.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:938-940`**
@@ -515,9 +521,10 @@ and what was changed then was not read again.
   - The evidence: Read in `halo_harness/permissions.py` `_bash_read_deny_hit`: it looks for a Read rule that names a
     path, and a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) is passed over.
     Tried by a script against the code of 3.6.0.49, in a scratch home on Windows: under a deny rule `Read` or `Re*`,
-    `cat x.txt` and (in the PowerShell tool) `Get-Content x.txt` get the answer they get with no rule, and under
-    `Read(./x.txt)` both are refused in every mode. The item on commands that list a folder, at the end of the
-    section, says what a rule for the whole tool does.
+    each of 24 Bash commands (`cat x.txt`, a redirect, `source`, `curl -d @x.txt`, `scp`, `tar` and `cp -r` among
+    them) and 9 PowerShell commands (`Get-Content x.txt`, `Import-Csv` and `Select-String` among them) gets the answer
+    it gets with no rule; under `Read(./x.txt)`, `cat x.txt` and `Get-Content x.txt` are refused in every mode. The
+    item on commands that list a folder, at the end of the section, says what a rule for the whole tool does.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:1077-1084`**
   - Was: "It cannot place `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in
@@ -948,17 +955,19 @@ Thirty-nine places of released notes said more, or less, than the code or the re
 - **`CHANGELOG.md:830-831`** (3.6.0.48)
   - Was, and stays: "A command on the line after a `#` that follows a statement starting with `++` or `,` (`++$a#'`)
     gets the mode's answer."
-  - Added: "Correction (2027-01-01, in 3.6.0.49): not only after those two, and only with quotes. The command gets the
-    mode's answer right after a value that ends in neither a quote nor a closing bracket, in a statement that, after
-    its assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`,
-    `,$a#'`, `$x = .5#'`, `return $a#'`), when the quote after that `#` is closed by one that stands after the command
-    and none is left open after it (`++$a#'`, a line break, then `New-Item x ; #'`). Otherwise a deny rule on the
-    command refuses the line."
+  - Added: "Correction (2027-01-01, in 3.6.0.49): not only after those two, and only with quotes. Halo reads a `#`
+    right after a value that ends in neither a quote nor a closing bracket as a comment only where the statement as
+    Halo reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with
+    `$`, `[`, a digit, a quote, `(`, `@`, `-` or `!`, and PowerShell reads one after other starts too (`++$a#'`,
+    `,$a#'`, `$x = .5#'`, `return $a#'`). There the command gets the mode's answer when the quote after that `#` is
+    closed by one that stands after the command and none is left open after it (`++$a#'`, a line break, then `New-Item
+    x ; #'`); otherwise a deny rule on the command refuses the line."
   - The evidence: Read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`) at tag `v3.6.0.48` and tried by a
-    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the statement starts
-    named here, values that end in a quote or a closing bracket, and the quote after the `#` closed after the command,
-    closed before it, left open and absent. That PowerShell itself takes the `#` as a comment after these starts was
-    read off Windows PowerShell 5.1's own parser, with nothing run. No test holds it.
+    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the four starts named
+    here and others (`& $a#'` and `$b; $c#'` are refused, `$b; ++$c#'` gets the mode's answer), values that end in a
+    quote or a closing bracket, and the quote after the `#` closed after the command, closed before it, left open and
+    absent. That PowerShell itself takes the `#` as a comment after the four starts was read off Windows PowerShell
+    5.1's own parser, with nothing run. No test holds it.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:854-855`** (3.6.0.48)
   - Was, and stays: "for `halo audit` and for every call in a trusted folder a partial clone's missing file can still
@@ -1034,21 +1043,23 @@ Thirty-nine places of released notes said more, or less, than the code or the re
     (`$a=#'`, `$a=1+#'`, `$a=$b#'`) still met no deny, ask, Read or Edit rule when the quote after that `#` was closed
     by one that stood after the command and none was left open after it (`$a=$b#'`, a line break, then `New-Item x ;
     #'`), save a redirect in it, which an Edit deny rule refused: the two quotes hid it, and it got the mode's answer
-    (allowed in `auto`). Since 3.6.0.48 Halo reads such a `#` as a comment and the rules meet the command (tested on
-    stand-ins for deny and ask rules on a name), except right after a value in a statement that, after its
-    assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`,
-    `$x = .5#'`, `return $a#'`): there the command still gets the mode's answer (Known limits of 3.6.0.48, which name
-    `++` and `,` only)."
+    (allowed in `auto`). Since 3.6.0.48 Halo reads such a `#` as a comment right after `=`, `+`, `-`, `*`, `/`, `%` or
+    `,`, and elsewhere where the statement as Halo reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line
+    break), after its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or `!`, and the rules meet
+    the command (tested on stand-ins for deny and ask rules on a name). After another start it does not, also where
+    PowerShell reads one (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`): there the command still gets the mode's
+    answer (Known limits of 3.6.0.48, which name `++` and `,` only)."
   - The evidence: Up to 3.6.0.47: read in the code at tags `v3.6.0.46` and `v3.6.0.47` (`halo_harness/perm_ps.py`
     `as_read`, `halo_harness/perm_ps_allow.py` `_parse`) and tried by a script against the code of tags `v3.6.0.46`
     and `v3.6.0.47`, in a scratch home, with the quote after the `#` closed after the command, closed before it, left
     open and absent. Since 3.6.0.48: `tests/test_security_round8e2.py`
     `test_a_hash_after_an_equals_sign_is_read_as_a_comment` and `tests/test_security_round8r_ps2.py`
     `a_hash_after_a_value_is_a_comment_and_hides_no_command`; the Read and Edit rules tried by the same script against
-    the code of tag `v3.6.0.48`. The statements in which 3.6.0.48 does not read the `#` as a comment, the values that
-    end in a quote or a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`,
+    the code of tag `v3.6.0.48`. Where 3.6.0.48 reads the `#` as a comment and where it does not, the values that end
+    in a quote or a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`,
     `expression_mode`) at tag `v3.6.0.48` and tried by a script against the code of tags `v3.6.0.46`, `v3.6.0.47` and
-    `v3.6.0.48`; no test holds these.
+    `v3.6.0.48`; that PowerShell reads a comment after the four starts named was read off Windows PowerShell 5.1's own
+    parser, with nothing run; no test holds these.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:1352`** (3.6.0.46)
   - Was, and stays: "owner-only and not through a link (tested on stand-ins on Linux)."
@@ -1364,21 +1375,25 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "A command on the line after a `#` that follows a statement starting with `++` or `,` (`++$a#'`) gets the
     mode's answer."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: it
-    names two statement starts where there are more, and it holds only with quotes: the command gets the mode's answer
-    right after a value that ends in neither a quote nor a closing bracket, in a statement that, after its
-    assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!`, when the quote after
-    that `#` is closed by one that stands after the command and none is left open after it; otherwise a deny rule on
-    the command refuses the line. The sentence now reads "A command on the line after a `#` right after a value that
-    ends in neither a quote nor a closing bracket gets the mode's answer when the statement, after its assignments,
-    does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`,
-    `return $a#'`) and the quote after that `#` is closed by one that stands after the command, none left open after
-    it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a deny rule on the command refuses the line."; see
-    this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:256-258`."
+    names two statement starts where there are more, and it holds only with quotes: Halo reads a `#` right after a
+    value that ends in neither a quote nor a closing bracket as a comment only where the statement as Halo reads it
+    (the text since the last `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a
+    digit, a quote, `(`, `@`, `-` or `!`; PowerShell reads one after other starts too, and there the command gets the
+    mode's answer when the quote after that `#` is closed by one that stands after the command and none is left open
+    after it; otherwise a deny rule on the command refuses the line. The sentence now reads "A command on the line
+    after a `#` right after a value that ends in neither a quote nor a closing bracket can still get the mode's
+    answer: Halo reads that `#` as a comment only where the statement as it reads it (the text since the last `;`,
+    `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or
+    `!`, and PowerShell reads one after other starts too (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`). There the
+    command gets the mode's answer when the quote after that `#` is closed by one that stands after the command, none
+    left open after it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a deny rule on the command refuses
+    the line."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:256-258`."
   - The evidence: Read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`) at tag `v3.6.0.48` and tried by a
-    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the statement starts
-    named here, values that end in a quote or a closing bracket, and the quote after the `#` closed after the command,
-    closed before it, left open and absent. That PowerShell itself takes the `#` as a comment after these starts was
-    read off Windows PowerShell 5.1's own parser, with nothing run. No test holds it.
+    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the four starts named
+    here and others (`& $a#'` and `$b; $c#'` are refused, `$b; ++$c#'` gets the mode's answer), values that end in a
+    quote or a closing bracket, and the quote after the `#` closed after the command, closed before it, left open and
+    absent. That PowerShell itself takes the `#` as a comment after the four starts was read off Windows PowerShell
+    5.1's own parser, with nothing run. No test holds it.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1286-1287`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:574-577`, its evidence)
   - Was: "The /net link tests ran on Linux only. Not run on macOS."
@@ -1474,8 +1489,9 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - The evidence: Read in `halo_harness/permissions.py` `_bash_read_deny_hit`: it looks for a Read rule that names a
     path, and a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) is passed over.
     Tried by a script against the code of 3.6.0.49, in a scratch home on Windows: under a deny rule `Read` or `Re*`,
-    `cat x.txt` and (in the PowerShell tool) `Get-Content x.txt` get the answer they get with no rule, and under
-    `Read(./x.txt)` both are refused in every mode.
+    each of 24 Bash commands (`cat x.txt`, a redirect, `source`, `curl -d @x.txt`, `scp`, `tar` and `cp -r` among
+    them) and 9 PowerShell commands (`Get-Content x.txt`, `Import-Csv` and `Select-String` among them) gets the answer
+    it gets with no rule; under `Read(./x.txt)`, `cat x.txt` and `Get-Content x.txt` are refused in every mode.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1945-1947`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:964-965`, its corrected sentence)
   - Was: "up to 3.6.0.47 Halo read it as a folder `c$` of the current drive, so no Read rule for the share's files saw
@@ -1722,23 +1738,26 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     an operator or a value that ends in neither a quote nor a closing bracket got the mode's answer when the quote
     after that `#` was closed by one that stood after the command and none was left open after it (`$a=$b#'`, a line
     break, then `New-Item x ; #'`), save a redirect in it, which an Edit deny rule refused, because that `#` was not
-    read as a comment; 3.6.0.48 reads it as one, except right after a value in a statement that, after its
-    assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!`. The page now says so
-    after that sentence: "A command on the line after a `#` right after an assignment's `=`, an operator or a value
-    that ends in neither a quote nor a closing bracket is not held against them when the quote after that `#` is
-    closed by one that stands after the command and none is left open after it (`$a=$b#'`, a line break, then
-    `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the mode's
-    answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except right after a
-    value in a statement that, after its assignments, does not start with a variable, a type, a digit, a quote, `(`,
-    `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`)."; see this list's 3.6.0.49 entry for
-    `SECURITY.md:254-257`."
+    read as a comment; 3.6.0.48 reads it as one right after `=`, `+`, `-`, `*`, `/`, `%` or `,`, and elsewhere only
+    where the statement as Halo reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line break), after its
+    assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or `!`. The page now says so after that
+    sentence: "A command on the line after a `#` right after an assignment's `=`, an operator or a value that ends in
+    neither a quote nor a closing bracket is not held against them when the quote after that `#` is closed by one that
+    stands after the command and none is left open after it (`$a=$b#'`, a line break, then `New-Item x ; #'`):
+    3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the mode's answer, save a redirect
+    in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one right after `=`, `+`, `-`, `*`, `/`, `%` or `,`,
+    and elsewhere only where the statement as Halo reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line
+    break), after its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or `!`: not after another
+    start, also where PowerShell reads one (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`), and there the command
+    still gets the mode's answer."; see this list's 3.6.0.49 entry for `SECURITY.md:254-257`."
   - The evidence: Read in the code at tags `v3.6.0.46` and `v3.6.0.47` (`halo_harness/perm_ps.py` `as_read`,
     `halo_harness/perm_ps_allow.py` `_parse`) and tried by a script against the code of tags `v3.6.0.46` and
     `v3.6.0.47`, in a scratch home, with the quote after the `#` closed after the command, closed before it, left open
-    and absent. The statements in which 3.6.0.48 does not read the `#` as a comment, the values that end in a quote or
-    a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`)
-    at tag `v3.6.0.48` and tried by a script against the code of tags `v3.6.0.46`, `v3.6.0.47` and `v3.6.0.48`; no
-    test holds these.
+    and absent. Where 3.6.0.48 reads the `#` as a comment and where it does not, the values that end in a quote or a
+    closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`) at
+    tag `v3.6.0.48` and tried by a script against the code of tags `v3.6.0.46`, `v3.6.0.47` and `v3.6.0.48`; that
+    PowerShell reads a comment after the four starts named was read off Windows PowerShell 5.1's own parser, with
+    nothing run; no test holds these.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:4048`** (the 3.6.0.46 entry for `SECURITY.md:126`, its corrected sentence)
   - Was: "place as a path of this computer is refused by any Read deny rule and asked about under a Read ask rule);
@@ -3096,15 +3115,19 @@ notes with the 23 dated lines.
     Read(.env): deny. No test pins the stdin case, the `++`/`,` case or the quoted condition. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: it names two statement starts where there are more, and it holds only
-    with quotes: the command gets the mode's answer right after a value that ends in neither a quote nor a closing
-    bracket, in a statement that, after its assignments, does not start with a variable, a type, a digit, a quote,
-    `(`, `@`, `-` or `!`, when the quote after that `#` is closed by one that stands after the command and none is
-    left open after it; otherwise a deny rule on the command refuses the line. The sentence now reads "A command on
-    the line after a `#` right after a value that ends in neither a quote nor a closing bracket gets the mode's answer
-    when the statement, after its assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-`
-    or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`) and the quote after that `#` is closed by one that stands
-    after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a deny rule
-    on the command refuses the line."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:256-258`.
+    with quotes: Halo reads a `#` right after a value that ends in neither a quote nor a closing bracket as a comment
+    only where the statement as Halo reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line break), after
+    its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or `!`; PowerShell reads one after other
+    starts too, and there the command gets the mode's answer when the quote after that `#` is closed by one that
+    stands after the command and none is left open after it; otherwise a deny rule on the command refuses the line.
+    The sentence now reads "A command on the line after a `#` right after a value that ends in neither a quote nor a
+    closing bracket can still get the mode's answer: Halo reads that `#` as a comment only where the statement as it
+    reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`,
+    `[`, a digit, a quote, `(`, `@`, `-` or `!`, and PowerShell reads one after other starts too (`++$a#'`, `,$a#'`,
+    `$x = .5#'`, `return $a#'`). There the command gets the mode's answer when the quote after that `#` is closed by
+    one that stands after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ; #'`);
+    otherwise a deny rule on the command refuses the line."; see this list's 3.6.0.49 entry for
+    `docs/KNOWN-LIMITS.md:256-258`.
 - **`docs/KNOWN-LIMITS.md:262-263`**
   - Was: "a command that writes where an ask rule for changes points (its refusal names the mode's ask, not the rule)"
   - Now: "`default` (seen first on 3.6.0.32); a command a deny rule matches; a command that writes where an ask rule
@@ -6104,16 +6127,19 @@ added limit has its entry here, with the place of the line it was added after.
     after a `#` right after an assignment's `=`, an operator or a value that ends in neither a quote nor a closing
     bracket got the mode's answer when the quote after that `#` was closed by one that stood after the command and
     none was left open after it (`$a=$b#'`, a line break, then `New-Item x ; #'`), save a redirect in it, which an
-    Edit deny rule refused, because that `#` was not read as a comment; 3.6.0.48 reads it as one, except right after a
-    value in a statement that, after its assignments, does not start with a variable, a type, a digit, a quote, `(`,
-    `@`, `-` or `!`. The page now says so after that sentence: "A command on the line after a `#` right after an
-    assignment's `=`, an operator or a value that ends in neither a quote nor a closing bracket is not held against
-    them when the quote after that `#` is closed by one that stands after the command and none is left open after it
-    (`$a=$b#'`, a line break, then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and
-    the command gets the mode's answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as
-    one, except right after a value in a statement that, after its assignments, does not start with a variable, a
-    type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`)."; see this list's
-    3.6.0.49 entry for `SECURITY.md:254-257`.
+    Edit deny rule refused, because that `#` was not read as a comment; 3.6.0.48 reads it as one right after `=`, `+`,
+    `-`, `*`, `/`, `%` or `,`, and elsewhere only where the statement as Halo reads it (the text since the last `;`,
+    `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or
+    `!`. The page now says so after that sentence: "A command on the line after a `#` right after an assignment's `=`,
+    an operator or a value that ends in neither a quote nor a closing bracket is not held against them when the quote
+    after that `#` is closed by one that stands after the command and none is left open after it (`$a=$b#'`, a line
+    break, then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the
+    mode's answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one right after `=`,
+    `+`, `-`, `*`, `/`, `%` or `,`, and elsewhere only where the statement as Halo reads it (the text since the last
+    `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`,
+    `-` or `!`: not after another start, also where PowerShell reads one (`++$a#'`, `,$a#'`, `$x = .5#'`, `return
+    $a#'`), and there the command still gets the mode's answer."; see this list's 3.6.0.49 entry for
+    `SECURITY.md:254-257`.
   - Corrected again 2027-01-01, in 3.6.0.49: from 3.6.0.46 to 3.6.0.48 a rule for the whole Read tool (a bare `Read`,
     or a tool-name pattern such as `Re*`) was not held against such an address: only a Read deny or ask rule that
     names a path was; 3.6.0.49 holds one for the whole tool too. The sentence now reads "A Browser open, read or

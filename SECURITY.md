@@ -261,9 +261,11 @@ modules that hold it, where it names any.
   quote nor a closing bracket is not held against them when the quote after that `#` is closed by one that stands
   after the command and none is left open after it (`$a=$b#'`, a line break, then `New-Item x ; #'`): 3.6.0.46 and
   3.6.0.47 do not read that `#` as a comment, and the command gets the mode's answer, save a redirect in it, which an
-  Edit deny rule refuses; 3.6.0.48 reads it as one, except right after a value in a statement that, after its
-  assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x
-  = .5#'`, `return $a#'`).
+  Edit deny rule refuses; 3.6.0.48 reads it as one right after `=`, `+`, `-`, `*`, `/`, `%` or `,`, and elsewhere only
+  where the statement as Halo reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line break), after its
+  assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or `!`: not after another start, also where
+  PowerShell reads one (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`), and there the command still gets the mode's
+  answer.
 - `git ls-remote --upload-pack` and `--exec`, `git grep --open-files-in-pager` abbreviated or as `O` in a word of
   short flags, and `git stash list` or `show` with `--output=`, `--ext-diff` or `-O` no longer count as commands that
   only read (`tests/test_security_round7_git.py`).

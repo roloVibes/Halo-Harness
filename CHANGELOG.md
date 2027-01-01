@@ -1044,12 +1044,13 @@ in [SECURITY.md](SECURITY.md), "3.6.0.48: the open security items".
 - In a PowerShell line Halo cannot place (an unclosed quote elsewhere in it), a call whose built name a line break
   cuts is asked about under a deny rule, not refused. A command on the line after a `#` that follows a statement
   starting with `++` or `,` (`++$a#'`) gets the mode's answer.
-  Correction (2027-01-01, in 3.6.0.49): not only after those two, and only with quotes. The command gets the mode's
-  answer right after a value that ends in neither a quote nor a closing bracket, in a statement that, after its
-  assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x
-  = .5#'`, `return $a#'`), when the quote after that `#` is closed by one that stands after the command and none is
-  left open after it (`++$a#'`, a line break, then `New-Item x ; #'`). Otherwise a deny rule on the command refuses
-  the line.
+  Correction (2027-01-01, in 3.6.0.49): not only after those two, and only with quotes. Halo reads a `#` right after a
+  value that ends in neither a quote nor a closing bracket as a comment only where the statement as Halo reads it (the
+  text since the last `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a digit, a
+  quote, `(`, `@`, `-` or `!`, and PowerShell reads one after other starts too (`++$a#'`, `,$a#'`, `$x = .5#'`,
+  `return $a#'`). There the command gets the mode's answer when the quote after that `#` is closed by one that stands
+  after the command and none is left open after it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a deny
+  rule on the command refuses the line.
 - A `/c` glued to the text behind other cmd switches (`cmd /q/cpython x.py`) and a `powershell` that reads its
   commands from stdin (`powershell -Command -`) are not read, from Bash or PowerShell; an `if` condition outside cmd's
   grammar, and from Bash a quoted condition with spaces, is read only when the command starts within its next 8 words.
@@ -1463,10 +1464,12 @@ is readable by its owner only on Linux and macOS; 3.6.0.45 reads it as before.
   `$a=1+#'`, `$a=$b#'`) still met no deny, ask, Read or Edit rule when the quote after that `#` was closed by one that
   stood after the command and none was left open after it (`$a=$b#'`, a line break, then `New-Item x ; #'`), save a
   redirect in it, which an Edit deny rule refused: the two quotes hid it, and it got the mode's answer (allowed in
-  `auto`). Since 3.6.0.48 Halo reads such a `#` as a comment and the rules meet the command (tested on stand-ins for
-  deny and ask rules on a name), except right after a value in a statement that, after its assignments, does not start
-  with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`):
-  there the command still gets the mode's answer (Known limits of 3.6.0.48, which name `++` and `,` only).
+  `auto`). Since 3.6.0.48 Halo reads such a `#` as a comment right after `=`, `+`, `-`, `*`, `/`, `%` or `,`, and
+  elsewhere where the statement as Halo reads it (the text since the last `;`, `|`, `&`, `{`, `(` or line break),
+  after its assignments, starts with `$`, `[`, a digit, a quote, `(`, `@`, `-` or `!`, and the rules meet the command
+  (tested on stand-ins for deny and ask rules on a name). After another start it does not, also where PowerShell reads
+  one (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`): there the command still gets the mode's answer (Known limits of
+  3.6.0.48, which name `++` and `,` only).
 - Paths in a Bash command: `~name/x`, and on Windows Git Bash's `/c/x`, `/cygdrive/c/x`, `/proc/cygdrive/c/x`,
   `/proc/self/root/c/x`, `/tmp/../c/x` and a `..` climb that goes on with `c/`, `cygdrive/c/` or `proc/`, were not
   read as the file Git Bash opens; `[^x]`, `[[:alpha:]]`, `@(x)`, a glob that matches nothing, `~-/x` and `~1/x`

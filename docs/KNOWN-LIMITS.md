@@ -262,12 +262,14 @@ you trust "a success", run the tests yourself.
   holds another shell's text (`bash -c $s`, `bash ./run.sh`, `wsl $cmd`). In a PowerShell line Halo cannot place (an
   unclosed quote elsewhere in it), a call whose built name a line break cuts is asked about under a deny rule, not
   refused. A command on the line after a `#` right after a value that ends in neither a quote nor a closing bracket
-  gets the mode's answer when the statement, after its assignments, does not start with a variable, a type, a digit, a
-  quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`) and the quote after that `#` is closed
-  by one that stands after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ; #'`);
-  otherwise a deny rule on the command refuses the line. So a command that runs, with consent or in a mode that lets
-  commands run, can still do what the refused command was for, by another route. Since 3.6.0.48 it also fires in Bash
-  on the text Bash hands to cmd (`cmd
+  can still get the mode's answer: Halo reads that `#` as a comment only where the statement as it reads it (the text
+  since the last `;`, `|`, `&`, `{`, `(` or line break), after its assignments, starts with `$`, `[`, a digit, a
+  quote, `(`, `@`, `-` or `!`, and PowerShell reads one after other starts too (`++$a#'`, `,$a#'`, `$x = .5#'`,
+  `return $a#'`). There the command gets the mode's answer when the quote after that `#` is closed by one that stands
+  after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a deny rule
+  on the command refuses the line. So a command that runs, with consent or in a mode that lets commands run, can still
+  do what the refused command was for, by another route. Since 3.6.0.48 it also fires in Bash on the text Bash hands
+  to cmd (`cmd
   /c python ...`, `cmd //c`, `cmd /k`, a `/c` glued to its text, with cmd's `^`, `@` and `call` read as cmd reads
   them, a path such as `C:\Tools\python.exe`) or to PowerShell (`powershell -Command "python ..."`, a prefix of
   `-Command` of three letters or more such as `-Com`, `/c`, `pwsh -c`, and the words after the switches when no switch
