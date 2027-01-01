@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.50] - unreleased
+## [3.6.0.50] - 2027-01-01
 
 This version changes one sentence of the `bug-fix` workflow that ships with Halo: the check its tester answers at the
 end of a run. It was "the reproduction passes and the tests that cover the change pass". In real runs on 3.6.0.49's

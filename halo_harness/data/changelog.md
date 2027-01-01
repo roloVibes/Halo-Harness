@@ -1,5 +1,67 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.50] - 2027-01-01
+
+This version changes one sentence of the `bug-fix` workflow that ships with Halo: the check its tester answers at the
+end of a run. It was "the reproduction passes and the tests that cover the change pass". In real runs on 3.6.0.49's
+tag (2027-01-01) the tester answered no to it three times in runs where it had said yes to the coder's step and
+where, after the run, a check of the fix run outside the agents passed and so did the project's own tests; each time
+its own words say that no test covers the change, and the run read `task: not met`. In six other such runs it
+answered yes. The check is now "the reproduction passes and no test that covers the change fails" (Changed, below).
+Nothing else in Halo's code changes. The new words were run for real before this release's tag, from a terminal only;
+nothing here is yet run on the tag.
+
+Going back: `halo update --to v3.6.0.49` goes back from this version and brings the old sentence back. This version
+writes no new file or record kind.
+
+### Changed
+
+- **The last check of the shipped `bug-fix` workflow names a failure.** The workflow's last step ("Run the
+  reproduction and the tests again") is the tester's. After it the tester is asked once whether the step's check is
+  true now and answers yes or no first; a run is met only when it says yes here and said yes to the coder's step
+  (3.6.0.37). Since 3.6.0.32 the check was "the reproduction passes and the tests that cover the change pass". Nine
+  real runs of `bug-fix` made with consent on 3.6.0.49's tag (2027-01-01), in which the tester said yes to the
+  coder's step and answered this check, were read for this change (`rc3649`: `B`, `B_attempt2`, `D`, `E` and
+  `E_attempt2` from a terminal, `SA`, `SA_attempt2`, `SE` and `SE_attempt2` from Studio; on Windows, on one cloud
+  model, driven by a script). After each of the nine a check of the fix run outside the agents passed, and so did the
+  project's own tests. The tester answered yes in six and no in three (`B_attempt2`, `SA`, `SE`), and in each of the
+  three its own words say that neither test of the project covers the change. Those three runs read `task: not met`.
+  The check is now "the reproduction passes and no test that covers the change fails": that no test covers the change
+  is no reason for a no in these words, and a test that covers it and fails still is. The coder's step keeps its check
+  ("the reproduction passes"), and the file's own description of the workflow (`for:`) is as it was: it still says
+  that the tester "says whether they pass". The answer is still an agent's assessment and the run still reads
+  `verified: self-reported`. `tests/test_crew_formats.py` holds the shipped words and the question as an agent gets
+  it; it calls no model.
+- **A copy you made keeps its old line.** A copy of `bug-fix` (`halo workflows copy bug-fix`, or Copy in Studio) is a
+  file of yours, written with the words the shipped workflow had then, and Halo does not change it. For the new
+  check, put the sentence into your copy's last step, or copy the workflow again under another name
+  (`halo workflows copy bug-fix --as <name>`: a second copy by the name of the first is refused).
+
+### Docs
+
+- `docs/STUDIO-workflows.md`, "What ships with Halo": the row of `bug-fix` gives the check as it is now and as it was,
+  and the paragraph under the table says that a copy of `bug-fix` made before 3.6.0.50 keeps its old last check.
+- `docs/KNOWN-LIMITS.md`: the list of what is not run for real has an item for this version's change. The paragraph
+  that says how the page counts real runs names the checks made on 3.6.0.49's tag (2027-01-01), which were made after
+  that release: no sentence of the page counts them, and its counts of the installer's real runs stop at 3.6.0.48's
+  tag.
+- Each of the four places has its entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md)'s 3.6.0.50 section. The
+  change and its texts had one writer. Before the tag four more readers read the whole change once, each a part of
+  it: seven of their twelve findings led to a change of the texts and one entry was added, and what was changed
+  then was not read again.
+
+### Known limits
+
+- The new check was run for real before this release's tag from a terminal only, on 3.6.0.49's code with that one line
+  changed (`pre3650`: on Windows, on the cloud model of the nine runs above, driven by a script): twelve runs of the
+  task of `rc3649/B`, each answered yes and read `task: met`, and three runs of a task that cannot be done (its
+  criterion cannot be met in its folder), each answered no and read `task: not met`. It was not run from Studio and
+  not on this release's tag. How another model answers it is not known, and nothing here shows that a tester cannot
+  answer no to it where the fix holds.
+- The workflows `code` and `test-first` keep their checks, which hold the old words ("the tests that cover the change
+  pass"). Whether a check there is answered no for the same reason was not looked at.
+- Everything else is as in 3.6.0.49: what that version leaves open is on [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md).
+
 ## [3.6.0.49] - 2027-01-01
 
 This version corrects the sentences of 3.6.0.48's notes and pages that a reading of them on 3.6.0.48's tag
@@ -3192,206 +3254,3 @@ What was not run:
 - The put-back through `/update` in a terminal session: its command is built by the same code and held by a test,
   not by a real run. What the `/update` dialog shows is held by a test, not looked at in a real session.
 - No person has used the changed command.
-
-## [3.6.0.38] - 2026-12-14
-
-Seven points from using Halo as an MCP server for local models: thinking `off` on a local model now reaches the
-Steward's calls, and the Steward, hand-outs and the Local pages say more of what they know. Two older faults found on
-the way are put right.
-
-Going back: `halo update --to v3.6.0.37` goes back. This version writes no new file, key or record kind. What it
-writes are values of things 3.6.0.37 already reads: `ollama.steward.model` and `models.think.<ref>` (`off` or `low`)
-from Make Steward; `body_flags.think: false` on the traffic line of a one-shot or compaction call (3.6.0.37 writes the
-same on a turn's line); the new words of an empty answer in a row of the Steward's chat log (the same keys). One thing
-you can write by hand is new: `"hand_out": false` on an `ollama.hosts` entry. 3.6.0.37 reads it as no mark.
-  Correction (2026-12-15, in 3.6.0.39): from 3.6.0.38 that command installs nothing while Halo takes 3.6.0.38 for
-  the newest release: it says "already up to date". The going back was shown with `update.check` false in a
-  home that had never looked. The entry of 3.6.0.39 says what goes back from 3.6.0.38.
-
-After going back, what differs: a host without a key and with a local address that `"hand_out": false` kept out takes
-hand-outs again, with no word about it (a host with a key stays out, as every keyed host not marked `true` does there;
-so does a host whose address is not local); `halo_models` has no `steward` mark and lists hosts in config order; no
-result carries `steward_note`; for a model whose dialect says thinking off, the Steward's calls, other one-shot calls
-and compaction send no `think` value again (the Steward's notes can come back empty again; `models.think` still works,
-and a model made the Steward with Make Steward keeps its `models.think`); the Steward's chat lacks the card of an ssh
-host with no calls and no server-log event; the Steward's window rule counts every cut reply as a small window again;
-every call of the Steward's model leaves a session file again; Local -> Steward shows one flat list with Use; the
-Hosts button reads Warm.
-
-### Fixed
-
-- **Thinking `off` on a local model reaches the Steward's calls, every one-shot call and compaction (P1).** The
-  setting (`halo models dialect <model> --set thinking=off`, or the Thinking pick on the Local card) reached only a
-  session's own turns since 3.3.6.0. The Steward's notes, its chat and the host's duty, a hook's or the judge's call,
-  the next-prompt guess, `/local`, the concierge, the crew builder and planner, eyes, improve, a local tuner model and
-  the summary of a compaction still let a thinking model think; a short reply budget could go on thinking alone, and
-  the answer came back empty (the Steward's 700 tokens). Each of those now sends `"think": false` (16 bytes) for a
-  model whose dialect says off, on a host that speaks Ollama's own API, read from that model's own record, in a
-  sub-agent too. `models.think.<ref>` and an effort you chose this session still come first. The session's own turn is
-  sent what it was sent before. One request still sends none: the constrained JSON repair call. What else moves with
-  it: the escalation judge of such a model now answers instead of returning nothing, so a low-confidence escalation
-  (to the model you set for it, which can be a paid one) can follow where an empty answer read as confident. Not
-  built: `think: false` on every small call whatever the dialect says; it would override a `native` you set.
-- **The Steward's chat reads the card of every host with `ssh` (P2).** The chat (Local -> Steward, `halo ollama
-  steward chat`) took its hardware cards only from hosts with calls (the Steward's own not counted) or a server-log
-  event naming a model in the last 24 hours. A host that only serves the Steward's model, or one you just added, could
-  be missing from what its model read, and the model said it was not listed. Now every `ollama.hosts` entry with `ssh`
-  that has no block yet gets its card after the others: at most three hosts, each at most 8 lines of 160 characters;
-  further ones are named in one line that points at the chat's `card` tool. Receivers: the Steward's model and, with
-  "Ask a bigger model", the session's main model (its price line counts the block). The Steward's job and its note
-  read the same hosts as before.
-- **An empty answer in the Steward's chat says what is known.** The chat said "the model answered with a tool on its
-  last round" for every empty answer. It keeps that line only when the last round really asked a tool. Otherwise it
-  says how many tokens the model wrote and that a thinking model can spend its whole reply thinking: `the model wrote
-  700 tokens and none of them was answer text; a thinking model can spend its whole reply thinking (turn it off: halo
-  models dialect ol:small-model:4b@gpu-box --set thinking=off)`. The command is named only where it changes that
-  model's next call: an `ol:` model on a host that speaks Ollama's own API, with no `models.think` choice for it
-  that sends a think field (`default` sends none) and a dialect that does not say off already. With no token count:
-  `the model's answer was empty`. At most 240 characters.
-- **A reply cut by its own budget is no longer called a small window.** The Steward's window rule counted every cut
-  reply (`done_reason: length`) as the window's and proposed a larger `num_ctx` for it, which `auto` mode applies: a
-  reload at a larger window that could not have helped. A real hand-out showed it: a 640-token prompt, a reply cut at
-  its 16,384-token budget, a window of 98,304, and the line "the window 98304 is too small for the prompts". Now a
-  cut reply whose prompt (the larger of the server's count and Halo's own estimate) plus reply is under 90 % of the
-  window sent is the reply rule's finding alone ("1 replies cut (0 at the window's end)"). A cut near the window's
-  end, and one with a count missing (the window, the reply or the server's count of the prompt), stay the window
-  rule's evidence.
-- **A call of the Steward's model no longer leaves a session file.** Every such call (a note, a chat turn, the host's
-  duty, the tuner) left the transcript its bare session starts, about 50 KB, in the `sessions` folder of the Halo
-  home, where it was listed as a session. It is removed when the call ends. Files that earlier versions left stay.
-
-### Added
-
-- **`"hand_out": false` keeps a host out of hand-outs (P3).** Put it on the host's entry in `ollama.hosts` (by hand in
-  `config.json`; with a key or without; only JSON `false` counts). `halo_models` and `halo_capabilities` then list the
-  host as left out with "its entry says hand_out: false", `halo guest status` and the doctor say the same when no host
-  qualifies, `halo_hand_out` refuses its models with one line (`<ref> cannot take a hand-out: its entry in
-  ollama.hosts says hand_out: false; halo_models lists the models that can`), and a hand-out's worker never calls it.
-  Your sessions, the Steward, `/local` and a planner's pricing keep using the host: a host that only serves the
-  Steward can be shielded this way. The host Halo makes from `OLLAMA_HOST` has no entry: give it one to shield it. No
-  command or Studio control sets the mark yet.
-- **`halo_models` marks your Steward (P3).** `"steward": true` on the row of the Steward's model and on its host's
-  block (or on that host's `left_out` entry). The model is a running Steward job's, else `ollama.steward.model`, else
-  a local `compactionModel`; read from config, with no host read. A model the Steward picks by itself is marked only
-  while its job runs; `none`, `off` or a model that is not an Ollama model: no mark. The tool's description says it in
-  one sentence (597 of 600 characters).
-- **One line from the Steward in a finished hand-out's result (P4).** With `ollama.steward.job` on, a hand-out
-  (through `halo mcp serve` or the Claude Code plugin, Studio open or not) whose own turn calls carry a cut prompt, a
-  reply that hit its budget or a CPU spill ends with `server.steward_note` in `halo_job_result` (and in a `wait`
-  answer of `halo_hand_out`), at most 300 characters. First Halo's own rules, run once at the job's end inside the MCP
-  server on that job's calls alone: no model, no request, nothing written. Then the Steward's model, only when: it is
-  set by config (as for the mark above); it is an Ollama model of your own local host (never an `hf:` model, never a
-  cloud model; a host that says `"hand_out": false` still serves it); no other hand-out runs on a host that is one
-  machine with its host by their addresses; its host and the hand-out's are not one machine by their addresses, or it
-  is loaded there now (one read of its loaded list); and the server is not already writing another job's line.
-  Otherwise the line says why it was not asked. What the model says is said as what that model said; its proposals are
-  dropped, nothing is applied. The job's end waits up to 8 seconds for the model's line and not at all when the server
-  is closing; a line that comes later is in the next `halo_job_result`; a call that returns nothing after its 60
-  seconds ends the line with "gave no line (no answer came within its 60 seconds, or the answer held no line)". No
-  always-on helper: no Steward job starts for this, and the one thread per line ends with the server. The call's
-  session build runs the short reads every session build runs: `git` in the Halo home and the card of the Steward's
-  host (`nvidia-smi` at most once a minute, over `ssh` for an entry with `ssh`), each with its own limit of seconds,
-  and the OS version from Python (on Windows that can be one `ver` command per process, with no limit of Halo's); no
-  pack policy's process starts. With the setting off (the default), or with none of those events, the result is as
-  before.
-- **`halo doctor` names a proxy entry and a native entry that are one machine (P5).** With hand-outs on, one warning
-  row when an entry marked `"dialect": "openai"` and a native Ollama entry that both qualify for hand-outs are one
-  machine by their addresses. It names the two entries, never an address, and says what follows: through the proxy
-  entry Halo cannot read what is loaded, so a hand-out's load guard does not hold there, and the profiles saved under
-  the native entry's name do not apply to it. `docs/GUEST.md` gives the two ways out.
-- **The Steward's model in three groups, and Make Steward (P6).** Local -> Steward -> THE STEWARD'S MODEL shows its
-  candidates in three blocks: DEDICATED HOST (no session or role model is set to run on these hosts), LOCAL,
-  CO-RESIDING (on a machine your session or role models run on) and CLOUD (closed at first draw). Halo tells the
-  groups from `config.json` and the addresses alone. A host whose models could not be read is named under its group.
-  **Make Steward** replaces Use: one press writes `ollama.steward.model` and the model's thinking by one rule
-  (`models.think.<ref>` = `off` on a thinking model, `low` on gpt-oss; nothing on a model Halo does not read as
-  thinking, when the same ref is also your session's, a role's or the compaction model, or on an OpenAI-dialect host).
-  The words next to the button say what the press will write; the answer says what it wrote. An installed row whose
-  model does not fit at the Steward's window by Halo's arithmetic shows the command that makes a full-GPU twin (`halo
-  models twin <model> --window 8192 --host <host>`), except on an OpenAI-dialect host or for a twin; Studio does not
-  run it. The CLOUD block holds the model picker with cloud rows only and their prices, the lines that say what a
-  cloud Steward costs, and a Make Steward that writes the model only. `halo ollama steward candidates` ends each row
-  with `[dedicated]` or `[co-residing]`; `--json` rows carry `group`.
-
-### Changed
-
-- **`halo_models` and `halo_capabilities` list native Ollama entries first (P5).** Entries marked `"dialect":
-  "openai"` (a proxy in front of an Ollama) come after them; inside each kind your `ollama.hosts` order stays. Host
-  blocks, model rows and left-out entries follow, so an answer cut at its 40 rows or 8,192 bytes drops the proxy's
-  rows first. The order your sessions use, their default host and the model a hand-out takes when it names none do
-  not change.
-- **The button on a Local -> Hosts card reads Load (P7).** It read Warm, which small type made look like Warn. The
-  words under the card, the keep-alive pick and the line for a host that gave no Ollama answer say Load too. The
-  terminal command keeps its name (`halo local warm`), and the warm / cold words elsewhere stay.
-
-### Known limits
-
-- Thinking off: an OpenAI-dialect host entry and an `hf:local` server get no `think` field (Halo sends none on those
-  wires); the constrained JSON repair call sends none; whether `think: false` cuts gpt-oss's thinking, or is refused
-  by an Ollama for a model without the thinking capability, is not known.
-- The Steward's chat: at most three extra ssh hosts' cards; a host without `ssh`, without calls and without a
-  server-log event that names a model is still not among the cards; an ssh host that does not answer can hold a
-  question up for about 25 seconds; an earlier wrong answer is sent again as an earlier turn for up to four questions.
-- "One machine" is told from the addresses alone (the doctor's row, the Steward's groups, the Steward's line): a
-  remote machine's name and its address, another interface, WSL or a container read as two machines. There the
-  Steward's model can be asked with no read of its loaded list and load beside the worker's model.
-- The Steward's line: a cut prompt on an OpenAI-dialect host is not seen; with `ollama.ledger` false there is no
-  line; a cloud or `hf:` Steward model is not asked, nor, while no Steward job runs, a model the Steward would pick
-  by itself; one line at a time per MCP server; a client that reads the result in the moment before the line is
-  decided gets no `steward_note` yet; the MCP server keeps one small session object for each line it asked for until
-  it ends (about 0.15 MB each).
-- The reply rule's words for a cut reply ("the reply had no room") do not tell a reply that reached its own budget
-  from one the window squeezed; its count "at the window's end" does only when the server's own counts fill the
-  window.
-- The shield: after `halo update --to v3.6.0.37` a host without a key and with a local address takes hand-outs again.
-- Make Steward: the row in use has no button; on an OpenAI-dialect host it does not turn thinking off; the twin is a
-  shown command, shown by Halo's fit arithmetic (the file's size and the context at 8,192). That arithmetic is too
-  high for some models. Seen on real hosts: for one Gemma 4 model (sliding-window layers) it said 12.1 GB where Ollama
-  had it loaded in 7.2 GB at a window twice as large, and for one Qwen 4 model 30.9 GB where Ollama had it loaded in
-  20.1 GB. Such a row says "does not fit the card" (or "does not fit beside <model>") and shows a twin for a model
-  that runs wholly on the GPU; a tag you named yourself (not Halo's `-halo` name) is not recognised as a twin.
-  Correction (2026-12-24, in 3.6.0.42): those figures are GiB, not GB, as the record of those runs gives them
-  (12.1 and 7.15 GiB; 30.93 and 20.14 GiB).
-- The Load button's hover names `halo local warm`.
-
-What was run for real, by the builder and not by a person using Halo: on two real machines with real local models,
-with a script as the MCP client (not Claude Code), on this round's code as it stood before its last fixes.
-
-- Thinking off: on a real Ollama host the Steward's call carried `think: false` from the dialect record alone, where
-  the code before this round sent no `think` field in the same home. The empty answer itself was not provoked again.
-- The chat: the card of an ssh host with no calls but the Steward's own was in the chat's context, and one question
-  about that host was answered in one call (the code before this round needed two calls and a tool).
-- `halo_capabilities` and `halo_models`: the two native entries listed, the proxy entry left out with its reason,
-  the `steward` mark on the model's row and on its host. With `"hand_out": false` on the Steward's host: the host
-  under `left_out` with its reason, a hand-out to a model there refused at once with nothing loaded, and the
-  Steward's model on that host still answered the chat.
-- The Steward's candidates: from the command, the rows with their groups (dedicated, co-residing); from a running
-  Studio's own API, the same number of rows in the same groups, each with what Make Steward would write. The press
-  itself was not made: Studio refused the script (a write needs the owner's proof, which the script did not have).
-- Two hand-outs whose reply hit its budget, with the Steward's model on a second machine: the rules' line came with
-  the result, the model's line in a later `halo_job_result`. The first run showed the wrong cause that "A reply cut
-  by its own budget" above puts right; the second, on the corrected code, named the reply's budget and left no
-  session file.
-
-What was not run:
-
-- Linux: the whole suite ran in WSL on the build machine, on this version's code but for its last small fix (the two
-  test modules of that fix ran there after it): bridge 102 of 102 and terminal 253 of 253 passed; of the other 9,118
-  tests 8,777 passed, 332 were skipped and 9 failed. The nine fail the same way there on 3.6.0.37's code: six of
-  Studio's copy tests and three that expect a browser in a default place (that box has one only through
-  `HALO_CHROME`).
-- Of the tests skipped there, 249 need node, which that WSL has not. The 28 modules that hold 227 of them ran on
-  Windows (415 tests, all passed); the other 22, in five modules that drive a browser or open windows, ran on
-  neither. The two tests that build the wheel were skipped there (no setuptools) and passed on Windows; two tests of
-  the update's pip lock were skipped for the same reason and ran on neither.
-- Hosted runners: one run, on this version's code before its last changes of words (notes, docs pages, one code
-  comment). Every Linux and Windows job was green, and so was every macOS job that had run when this was written: the
-  real-use checks, the upgrade check and two of the four suite shards (of the other two, one had found no runner and
-  one was still running). The run on the final commit follows the push.
-- On the build machine's Windows: each change's own test modules and the ones named above, not the whole suite.
-  macOS: nowhere but on the hosted runners.
-- In a real browser on real hosts: nothing. Studio's Steward page and the Load button were driven in headless Chrome
-  in WSL, on stand-ins. Not run for real: Make Steward's press; a full-GPU twin made from the shown command; the
-  order of a proxy entry and a native entry that both take hand-outs, and the doctor's row for two such entries on
-  one machine; a Steward line for a cut prompt or a CPU spill, for two hand-outs at once, with Claude Code as the
-  client, or with the Steward's model on the worker's own machine. No person has used these changes.
