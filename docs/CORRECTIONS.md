@@ -10,6 +10,77 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.50 (2027-01-01)
+
+Every place is the file and line as of tag `v3.6.0.49`: the lines that the change replaces or follows. The section has
+four entries, all for the pages; no released note and no earlier entry of this list is changed. 3.6.0.50 changes one
+sentence of the `bug-fix` workflow that ships with Halo, the check its tester answers at the end of a run. Two entries
+are for what one page said of that workflow: its row in the table of what ships with Halo, which now gives the
+check's words, and the sentence on what a copy keeps. Two are for the limits page: the paragraph that says how the
+page counts real runs now names the checks made on 3.6.0.49's tag, which the page counts nowhere, and the list of what
+is not run for real has an item for this version's change. None of the four sets right a sentence that said more than
+its evidence: they are kept here so that the list shows each released sentence of the pages that this version
+changed. The entries had one writer. Before the tag four more readers read the whole change once, each a part of it:
+seven of their twelve findings led to a change of the texts, the entry for the limits page's paragraph was added,
+and what was changed then was not read again.
+
+### The pages
+
+- **`docs/KNOWN-LIMITS.md:8-13`**
+  - Was: "a sentence that stops at an earlier release says nothing of what those checks showed."
+  - Now: "a sentence that stops at an earlier release says nothing of what those checks showed. The checks made on
+    3.6.0.49's tag (2027-01-01, `rc3649`: the installs from nothing, the window sweep, a hand-out and workflow runs
+    from a terminal and from Studio among them) are counted in no sentence of this page: its counts of real runs, the
+    installer's among them, stop at 3.6.0.48's tag or before."
+  - The evidence: The checks on 3.6.0.49's tag were made on 2027-01-01, after that release, and are filed as `rc3649`.
+    Among them: the Linux install from nothing (`rc3649/install_linux_12a`, which installed 3.6.0.49) and the Windows
+    line the pages give since 3.6.0.48, typed by a script in a scratch home (`rc3649/sitting_2027-01-01/W`, which
+    installed 3.6.0.49). The page's sentences that count the installer's real runs name 3.6.0.48's tag as their last,
+    and 3.6.0.50 does not bring them up to those checks.
+  - Corrected 2027-01-01, in 3.6.0.50.
+- **`docs/KNOWN-LIMITS.md:146-148`**
+  - Was: "- of 3.6.0.49's changes: its one fix. That a bare `Read` rule is held against a `file:` address Halo cannot
+    place is tested on the decision alone (`tests/test_security_round7_paths.py`): no browser was started for it
+    (under Security, below);"
+  - Now: "- of 3.6.0.49's changes: its one fix. That a bare `Read` rule is held against a `file:` address Halo cannot
+    place is tested on the decision alone (`tests/test_security_round7_paths.py`): no browser was started for it
+    (under Security, below); - of 3.6.0.50's changes: the new words of the last check of the `bug-fix` workflow that
+    ships with Halo ("the reproduction passes and no test that covers the change fails"). `tests/test_crew_formats.py`
+    holds the shipped words and the question as an agent gets it, and calls no model. The words were run for real
+    before this release's tag, from a terminal only, on 3.6.0.49's code with that one line changed (`pre3650`: on
+    Windows, on one cloud model, driven by a script): twelve runs of one bug-fix task with consent, each answered yes
+    and read `task: met`, and three runs of a task that cannot be done (its criterion cannot be met in its folder),
+    each answered no and read `task: not met`. They were not run from Studio and not on this release's tag, and how
+    another model answers them is not known;"
+  - The evidence: The list ended with the item for 3.6.0.49's changes and had none for 3.6.0.50's. `pre3650`: fifteen
+    runs from a terminal made on 2027-01-01, before 3.6.0.50's tag, on the code of tag `v3.6.0.49` with the one line
+    of `bug-fix.yaml` changed, each by the script that made the terminal runs of `rc3649` and on their cloud model;
+    each run's record gives the tester's answer to the last check, the run's line and the results of the checks run
+    outside the agents.
+  - Corrected 2027-01-01, in 3.6.0.50.
+- **`docs/STUDIO-workflows.md:380`**
+  - Was: "| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the
+    reproduction passes, checked by tester (at most 3); tester runs the reproduction and the tests again (`always`)
+    and is asked once whether they pass | 9 |"
+  - Now: "| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the
+    reproduction passes, checked by tester (at most 3); tester runs the reproduction and the tests again (`always`)
+    and is asked once whether the reproduction passes and no test that covers the change fails (since 3.6.0.50; before
+    it, whether the reproduction passes and the tests that cover the change pass) | 9 |"
+  - The evidence: `halo_harness/templates/crew/workflows/bug-fix.yaml`: the last step's check (`repeat: until:`, with
+    `max: 1`) is "the reproduction passes and no test that covers the change fails" in 3.6.0.50 and was "the
+    reproduction passes and the tests that cover the change pass" from 3.6.0.32 to 3.6.0.49.
+    `tests/test_crew_formats.py` `test_the_bug_fix_check_does_not_ask_about_tests_that_may_not_exist` holds the new
+    words and fails on 3.6.0.49's file. The file's own description of the workflow (`for:`) is as it was.
+  - Corrected 2027-01-01, in 3.6.0.50.
+- **`docs/STUDIO-workflows.md:388`**
+  - Was: "A copy of these made before 3.6.0.37 keeps its old steps (the coder checks itself)."
+  - Now: "A copy of these made before 3.6.0.37 keeps its old steps (the coder checks itself), and a copy of `bug-fix`
+    made before 3.6.0.50 keeps its old last check."
+  - The evidence: `halo_harness/crew/store.py` `own_copy` writes a copy once, as a file of your own under
+    `~/.halo/crew/workflows/`, with the words the shipped file has then; the first test of
+    `tests/test_crew_own_copy.py` holds that for a copy of the workflow `code`. No test updates Halo over a copy.
+  - Corrected 2027-01-01, in 3.6.0.50.
+
 ## Corrected in 3.6.0.49 (2027-01-01)
 
 Every place is the file and line as of tag `v3.6.0.48`: the lines that the change replaces or follows. A sentence

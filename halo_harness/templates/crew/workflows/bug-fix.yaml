@@ -27,5 +27,5 @@ steps:
   hands: the failures
   when: always
   repeat:
-    until: the reproduction passes and the tests that cover the change pass
+    until: the reproduction passes and no test that covers the change fails
     max: 1

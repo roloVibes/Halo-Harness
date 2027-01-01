@@ -60,6 +60,30 @@ def test_every_starter_is_good(ctx: Ctx):
 
 
 @test
+def test_the_bug_fix_check_does_not_ask_about_tests_that_may_not_exist(ctx: Ctx):
+    """The last check of the shipped bug-fix workflow (changed in 3.6.0.50). Its sentence was "the
+    reproduction passes and the tests that cover the change pass". Where no test covers the change, the agent that is
+    asked "Is this true now" said yes in some real runs and no in others on the same facts, so a correct fix ended
+    "task: not met" now and then. The sentence now names a failure: a change that no test covers is not a no, and a
+    covering test that fails still is. The coder's round keeps its own check."""
+    from halo_harness.crew import runner_text as T
+    from halo_harness.crew import store
+    raw = store.read(store.SHIPPED / "workflows" / "bug-fix.yaml") or {}
+    steps = raw.get("steps") or []
+    ctx.check(f"bug-fix has its three steps, got {[s.get('name') for s in steps]}", len(steps) == 3)
+    want = "the reproduction passes and no test that covers the change fails"
+    last = steps[-1] if steps else {}
+    ctx.check(f"the last check's sentence, asked once, got {last.get('repeat')}", last.get("repeat") == {"until": want, "max": 1})
+    ctx.check(f"the last step runs always, by the tester, got {last.get('when')!r} {last.get('agents')}",
+              last.get("when") == "always" and last.get("agents") == ["tester"])
+    ctx.check(f"the coder's round keeps its check, got {steps[1].get('repeat') if len(steps) > 1 else None}",
+              len(steps) > 1 and steps[1].get("repeat") == {"until": "the reproduction passes", "max": 3, "by": "tester"})
+    asked = T.check_prompt(want, "Nothing failed. 2 tests ran, all passed.", last, by="tester")
+    ctx.check(f"the question as the agent gets it, got {asked[:200]!r}",
+              f'Is this true now: "{want}"?' in asked and "tests that cover the change pass" not in asked)
+
+
+@test
 def test_bad_files_say_what_is_wrong(ctx: Ctx):
     from halo_harness.crew.formats import agent_problems, map_problems, workflow_problems
     ctx.check("a good agent has no problem", agent_problems(GOOD, name="sec") == [])

@@ -8,6 +8,68 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.50] - unreleased
+
+This version changes one sentence of the `bug-fix` workflow that ships with Halo: the check its tester answers at the
+end of a run. It was "the reproduction passes and the tests that cover the change pass". In real runs on 3.6.0.49's
+tag (2027-01-01) the tester answered no to it three times in runs where it had said yes to the coder's step and
+where, after the run, a check of the fix run outside the agents passed and so did the project's own tests; each time
+its own words say that no test covers the change, and the run read `task: not met`. In six other such runs it
+answered yes. The check is now "the reproduction passes and no test that covers the change fails" (Changed, below).
+Nothing else in Halo's code changes. The new words were run for real before this release's tag, from a terminal only;
+nothing here is yet run on the tag.
+
+Going back: `halo update --to v3.6.0.49` goes back from this version and brings the old sentence back. This version
+writes no new file or record kind.
+
+### Changed
+
+- **The last check of the shipped `bug-fix` workflow names a failure.** The workflow's last step ("Run the
+  reproduction and the tests again") is the tester's. After it the tester is asked once whether the step's check is
+  true now and answers yes or no first; a run is met only when it says yes here and said yes to the coder's step
+  (3.6.0.37). Since 3.6.0.32 the check was "the reproduction passes and the tests that cover the change pass". Nine
+  real runs of `bug-fix` made with consent on 3.6.0.49's tag (2027-01-01), in which the tester said yes to the
+  coder's step and answered this check, were read for this change (`rc3649`: `B`, `B_attempt2`, `D`, `E` and
+  `E_attempt2` from a terminal, `SA`, `SA_attempt2`, `SE` and `SE_attempt2` from Studio; on Windows, on one cloud
+  model, driven by a script). After each of the nine a check of the fix run outside the agents passed, and so did the
+  project's own tests. The tester answered yes in six and no in three (`B_attempt2`, `SA`, `SE`), and in each of the
+  three its own words say that neither test of the project covers the change. Those three runs read `task: not met`.
+  The check is now "the reproduction passes and no test that covers the change fails": that no test covers the change
+  is no reason for a no in these words, and a test that covers it and fails still is. The coder's step keeps its check
+  ("the reproduction passes"), and the file's own description of the workflow (`for:`) is as it was: it still says
+  that the tester "says whether they pass". The answer is still an agent's assessment and the run still reads
+  `verified: self-reported`. `tests/test_crew_formats.py` holds the shipped words and the question as an agent gets
+  it; it calls no model.
+- **A copy you made keeps its old line.** A copy of `bug-fix` (`halo workflows copy bug-fix`, or Copy in Studio) is a
+  file of yours, written with the words the shipped workflow had then, and Halo does not change it. For the new
+  check, put the sentence into your copy's last step, or copy the workflow again under another name
+  (`halo workflows copy bug-fix --as <name>`: a second copy by the name of the first is refused).
+
+### Docs
+
+- `docs/STUDIO-workflows.md`, "What ships with Halo": the row of `bug-fix` gives the check as it is now and as it was,
+  and the paragraph under the table says that a copy of `bug-fix` made before 3.6.0.50 keeps its old last check.
+- `docs/KNOWN-LIMITS.md`: the list of what is not run for real has an item for this version's change. The paragraph
+  that says how the page counts real runs names the checks made on 3.6.0.49's tag (2027-01-01), which were made after
+  that release: no sentence of the page counts them, and its counts of the installer's real runs stop at 3.6.0.48's
+  tag.
+- Each of the four places has its entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md)'s 3.6.0.50 section. The
+  change and its texts had one writer. Before the tag four more readers read the whole change once, each a part of
+  it: seven of their twelve findings led to a change of the texts and one entry was added, and what was changed
+  then was not read again.
+
+### Known limits
+
+- The new check was run for real before this release's tag from a terminal only, on 3.6.0.49's code with that one line
+  changed (`pre3650`: on Windows, on the cloud model of the nine runs above, driven by a script): twelve runs of the
+  task of `rc3649/B`, each answered yes and read `task: met`, and three runs of a task that cannot be done (its
+  criterion cannot be met in its folder), each answered no and read `task: not met`. It was not run from Studio and
+  not on this release's tag. How another model answers it is not known, and nothing here shows that a tester cannot
+  answer no to it where the fix holds.
+- The workflows `code` and `test-first` keep their checks, which hold the old words ("the tests that cover the change
+  pass"). Whether a check there is answered no for the same reason was not looked at.
+- Everything else is as in 3.6.0.49: what that version leaves open is on [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md).
+
 ## [3.6.0.49] - 2027-01-01
 
 This version corrects the sentences of 3.6.0.48's notes and pages that a reading of them on 3.6.0.48's tag

@@ -1474,6 +1474,69 @@ def test_the_corrections_of_3_6_0_49_have_their_notes_and_their_entries(ctx: Ctx
     ctx.check("two of them are paragraphs under the 3.6.0.48 section's lead", again.count("") == 2)
 
 
+# 3.6.0.50 (one sentence of the shipped bug-fix workflow): the places of its section of the corrections list, as of
+# tag v3.6.0.49.
+_W_PLACES = ("docs/KNOWN-LIMITS.md:8-13", "docs/KNOWN-LIMITS.md:146-148", "docs/STUDIO-workflows.md:380",
+             "docs/STUDIO-workflows.md:388")
+_W_NEW = "the reproduction passes and no test that covers the change fails"
+_W_OLD = "the reproduction passes and the tests that cover the change pass"
+
+
+@test
+def test_the_bug_fix_check_of_3_6_0_50_has_its_note_and_its_entries(ctx: Ctx):
+    """3.6.0.50 changes one sentence of the bug-fix workflow that ships with Halo: its last check. The notes give the
+    old words and the new, say what a copy keeps, how to go back and what was run for real; the row of the workflow
+    on the Studio page gives both checks; the limits page's list of what is not run for real has its item and its
+    paragraph on how it counts real runs names the checks on 3.6.0.49's tag, which it counts nowhere; each of
+    the four places has its entry in docs/CORRECTIONS.md's 3.6.0.50 section (newest first). Red on v3.6.0.49: no
+    3.6.0.50 section, and the row said "whether they pass"."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.50]"), log.find("## [3.6.0.49]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.50 section (unreleased, or dated by its release) above 3.6.0.49", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Changed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    ctx.check("it gives the check as it was and as it is", f'"{_W_OLD}"' in norm(sec) and f'"{_W_NEW}"' in norm(sec))
+    ctx.check("it says how to go back, and that it writes nothing new",
+              "Going back: `halo update --to v3.6.0.49` goes back from this version" in norm(sec)
+              and "This version writes no new file or record kind." in norm(sec))
+    ctx.check("it says what a copy keeps", "**A copy you made keeps its old line.**" in norm(sec))
+    ctx.check("it says what was run for real and what was not",
+              "from a terminal only" in norm(sec) and "It was not run from Studio and not on this release's tag."
+              in norm(sec) and "Nothing else in Halo's code changes." in norm(sec))
+    ctx.check("it names the test of the shipped words", "`tests/test_crew_formats.py`" in sec)
+    ctx.check("no released note is rewritten for it: no correction line of 3.6.0.50",
+              not re.search(r"Correction \(\d{4}-\d{2}-\d{2}, in 3\.6\.0\.50\):", log))
+
+    page = norm((REPO / "docs" / "STUDIO-workflows.md").read_text(encoding="utf-8"))
+    ctx.check("the row of bug-fix gives the check as it is and as it was",
+              f"is asked once whether {_W_NEW} (since 3.6.0.50; before it, whether {_W_OLD}) | 9 |" in page)
+    ctx.check("the page says what a copy of bug-fix keeps",
+              "and a copy of `bug-fix` made before 3.6.0.50 keeps its old last check." in page)
+    limits = norm((REPO / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8"))
+    ctx.check("the limits page's list has the item for 3.6.0.50's change, after 3.6.0.49's",
+              0 <= limits.find("- of 3.6.0.49's changes: its one fix.") < limits.find("- of 3.6.0.50's changes: the new"))
+    ctx.check("the limits page says that it counts the checks on 3.6.0.49's tag nowhere",
+              "The checks made on 3.6.0.49's tag (2027-01-01, `rc3649`:" in limits
+              and "are counted in no sentence of this page: its counts of real runs, the installer's among them, stop "
+                  "at 3.6.0.48's tag or before." in limits)
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.50 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = re.search(r"## Corrected in 3\.6\.0\.49 \(\d{4}-\d{2}-\d{2}\)", corr)
+    new = corr[head.start():below.start()] if head and below and head.start() < below.start() else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.50 section, newest first", bool(new))
+    for place in _W_PLACES:
+        ctx.check(f"`{place}` has its entry in the 3.6.0.50 section", f"**`{place}`**" in new)
+    ctx.check("each entry ends with its date and 3.6.0.50",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.50\.", new)) == len(_W_PLACES))
+    ctx.check("the section has no part for released notes or for the list itself",
+              "### The pages" in new and "### The released notes" not in new and "### This list itself" not in new)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

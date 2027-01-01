@@ -377,7 +377,7 @@ after an empty reply, are more model calls.
 | `research` | researcher answers with sources | 1 |
 | `media` | media-reader, when the task needs a PDF, images, audio or video | 1 |
 | `test-first` (3.6.0.32) | coder writes only the failing test; coder makes it pass, repeat until the new test and the tests that cover the change pass, checked by tester (at most 3); tester runs the tests again (`always`) and is asked once whether they pass | 9 |
-| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the reproduction passes, checked by tester (at most 3); tester runs the reproduction and the tests again (`always`) and is asked once whether they pass | 9 |
+| `bug-fix` (3.6.0.32) | tester reproduces the bug and changes nothing; coder fixes it, repeat until the reproduction passes, checked by tester (at most 3); tester runs the reproduction and the tests again (`always`) and is asked once whether the reproduction passes and no test that covers the change fails (since 3.6.0.50; before it, whether the reproduction passes and the tests that cover the change pass) | 9 |
 | `idea-check` (3.6.0.32) | researcher looks at what exists (the repo, then the web) and what it would take, with sources; reviewer's verdict starts with go, needs clarification or stop, one line per reason | 2 |
 
 `always` runs the step after the step before it ended, a repeat that never said yes too, as a step with no `when`
@@ -385,7 +385,7 @@ does; it does not run after a step that failed or past a cap. In `test-first` an
 answers the check of the coder's step: on a no the coder goes again with the tester's words, at most 3 times. The
 tester's last step stays: it sends nothing back, and its answer to its own check decides the run's outcome with the
 answer of the coder's step: a run is met only when both said yes. Either answer is an agent's assessment: the run
-reads `verified: self-reported`. A copy of these made before 3.6.0.37 keeps its old steps (the coder checks itself).
+reads `verified: self-reported`. A copy of these made before 3.6.0.37 keeps its old steps (the coder checks itself), and a copy of `bug-fix` made before 3.6.0.50 keeps its old last check.
 
 ## A session runs a workflow
 

@@ -10,7 +10,10 @@ made on 3.6.0.45's tag (2026-12-27), on 3.6.0.46's tag (2026-12-30), on 3.6.0.47
 nothing, the window sweep and a hand-out among them, and no workflow run) and on 3.6.0.48's tag (2026-12-31: the
 installs from nothing, the window sweep, a hand-out and workflow runs from a terminal and from Studio among them) are
 counted in a sentence only where it names those tags or their records (`rc3645`, `rc3646`, `rc3647`, `rc3648`); a
-sentence that stops at an earlier release says nothing of what those checks showed.
+sentence that stops at an earlier release says nothing of what those checks showed. The checks made on 3.6.0.49's tag
+(2027-01-01, `rc3649`: the installs from nothing, the window sweep, a hand-out and workflow runs from a terminal and
+from Studio among them) are counted in no sentence of this page: its counts of real runs, the installer's among them,
+stop at 3.6.0.48's tag or before.
 
 ## Not run for real for this release
 
@@ -146,6 +149,14 @@ for this release:
 - of 3.6.0.49's changes: its one fix. That a bare `Read` rule is held against a `file:` address Halo cannot place is
   tested on the decision alone (`tests/test_security_round7_paths.py`): no browser was started for it (under
   Security, below);
+- of 3.6.0.50's changes: the new words of the last check of the `bug-fix` workflow that ships with Halo ("the
+  reproduction passes and no test that covers the change fails"). `tests/test_crew_formats.py` holds the shipped words
+  and the question as an agent gets it, and calls no model. The words were run for real before this release's tag,
+  from a terminal only, on 3.6.0.49's code with that one line changed (`pre3650`: on Windows, on one cloud model,
+  driven by a script): twelve runs of one bug-fix task with consent, each answered yes and read `task: met`, and three
+  runs of a task that cannot be done (its criterion cannot be met in its folder), each answered no and read
+  `task: not met`. They were not run from Studio and not on this release's tag, and how another model answers them is
+  not known;
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
