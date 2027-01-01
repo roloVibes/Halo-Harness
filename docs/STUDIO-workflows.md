@@ -268,11 +268,11 @@ not read as one that only reads, so it is asked about: in Studio runs on 3.6.0.4
 (`rc3644/SD`, its first run), such reads of an agent without consent were refused. Since 3.6.0.46 some `git`, `gh` and
 `find` commands are not read as ones that only read either, and since 3.6.0.48 more `git` and `gh` commands ([the
 list](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)). Your rules still hold for a command that only
-reads (a deny or ask rule for the command, a Read rule for a path Halo can read in it). Nor is a TaskStop that names
-nothing running (3.6.0.43) or a background shell of the session (3.6.0.44) asked about in `halo workflows run`, or in a
-run from Studio's Run it whose settings hold no `PermissionRequest` hook for any tool: where its mode would ask, it
-runs without consent. One that names a helper of the session is still asked about, so where nobody can answer it is
-refused, and consent does not lift it
+reads (a deny or ask rule for the command, a Read rule for the path a reader such as `cat` or `grep` names, not for
+one that `ls`, `find`, `du` or `git` names). Nor is a TaskStop that names nothing running (3.6.0.43) or a background
+shell of the session (3.6.0.44) asked about in `halo workflows run`, or in a run from Studio's Run it whose settings
+hold no `PermissionRequest` hook for any tool: where its mode would ask, it runs without consent. One that names a
+helper of the session is still asked about, so where nobody can answer it is refused, and consent does not lift it
 ([what a run's receipt lists](#how-a-run-ended-whether-it-did-the-task-and-how-that-is-known-36032)). For one run you
 can let named agents of the workflow run commands without being asked:
 `halo workflows run <name> "<request>" --allow-commands coder,tester`, or the ticks on Studio's Run it form (one per
@@ -290,8 +290,8 @@ command that did not start can keep its mark ([KNOWN-LIMITS.md](KNOWN-LIMITS.md)
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
 rule refuses, a call an ask rule of yours names (asked, so refused where nobody can answer), a command that writes
-where an ask rule of yours for changes points (a place Halo can read in the command's own text), a command reaching a
-path a Read or Edit rule denies (a path Halo can read in the command's own text), a command your own PreToolUse hook
+where an ask rule of yours for changes points (a place Halo can read in the command's own text), a reader or writer of
+a path a Read or Edit rule denies (a path Halo can read in the command's own text), a command your own PreToolUse hook
 refuses or an enabled pack's policy refuses or asks about, a command sent to the background (its shell would outlive
 the run), plan's ban, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later
 run or main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write

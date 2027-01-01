@@ -401,6 +401,48 @@ def test_a_file_address_through_a_drive_share_name_is_a_read_halo_cannot_place(c
                       got == "deny")
 
 
+@test
+def test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place(ctx: Ctx):
+    """3.6.0.49: a `file:` address Halo cannot place met only a Read rule that names a path. Under a rule for the
+    whole Read tool (`Read` alone, or a tool-name pattern such as `Re*`) the Browser's open of it, and a read or
+    screenshot of the page it leaves, got the answer of a read outside the working folders, allowed in auto and
+    bypassPermissions, where the same rule refuses an address Halo can place; 3.6.0.46 and 3.6.0.47 still refused
+    the share-name spellings under it, read as a folder `c$`. It meets such a rule too: a deny rule refuses in every
+    mode, an ask rule asks (refused in dontAsk, not applied in bypassPermissions, as any ask rule). Off Windows
+    every `file:` address is a path, decided as a Read of it."""
+    from halo_harness.tools.browser import BrowserTool
+    modes = ("default", "acceptEdits", "plan", "dontAsk", "auto", "bypassPermissions")
+    work = _lab()["work"]
+    urls = ["file://server/share/k.txt"]
+    if WIN:
+        urls += ["file://localhost/c$/x/k.txt", "file:///c$/x/k.txt", "file:///c%24/x/k.txt",
+                 "file:////server/share/k.txt", "view-source:file://server/share/k.txt"]
+        for url in urls:
+            got = P.browser_address_kind(url)
+            ctx.check(f"windows: {url} is a read Halo cannot place, got {got}", got == ("file", None))
+
+    def answers(url, action, deny=(), ask=()):
+        tool = BrowserTool()
+        tool._page_url = url  # the page the session's browser has open: what a read or a screenshot acts on
+        ti = {"action": "open", "url": url} if action == "open" else {"action": action}
+        return [P.PermissionEngine(mode=m, cwd=work, deny_rules=[_rule(r, work) for r in deny], allow_rules=[],
+                                   ask_rules=[_rule(r, work) for r in ask]).decide("Browser", ti, tool).action
+                for m in modes]
+
+    for url in urls:
+        for action in ("open", "read", "screenshot"):
+            for raw in ("Read", "Re*"):
+                got = answers(url, action, deny=(raw,))
+                ctx.check(f"deny {raw}: {action} {url} is refused in every mode, got {got}", got == ["deny"] * 6)
+            for raw in ("Read", "Re*"):
+                got = answers(url, action, ask=(raw,))
+                ctx.check(f"ask {raw}: {action} {url} is asked about, refused in dontAsk, not applied in "
+                          f"bypassPermissions, got {got}", got == ["ask", "ask", "ask", "deny", "ask", "allow"])
+            got = answers(url, action)
+            ctx.check(f"no rule: {action} {url} is a read outside the working folders, as before, got {got}",
+                      got == ["ask", "ask", "ask", "deny", "allow", "allow"])
+
+
 # ---- M1 -----------------------------------------------------------------------------------------------------------
 
 @test

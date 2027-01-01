@@ -12,9 +12,10 @@ platform and the smallest steps that show it.
 ## Supported versions
 
 The newest release is the supported one; fixes land there, not in older
-lines. Versions before 3.6.0.48 have known security problems that are fixed
-in 3.6.0.46, 3.6.0.47 and 3.6.0.48 ("3.6.0.46: the security pass" and
-"3.6.0.48: the open security items" below, and the notes of 3.6.0.47 in
+lines. Versions before 3.6.0.49 have known security problems that are fixed
+in 3.6.0.46, 3.6.0.47, 3.6.0.48 and 3.6.0.49 ("3.6.0.46: the security pass",
+"3.6.0.48: the open security items" and "3.6.0.49: a bare Read rule and an
+address Halo cannot place" below, and the notes of 3.6.0.47 in
 [CHANGELOG.md](CHANGELOG.md), name them): update with `halo update` (`halo
 --version` says which you run).
 
@@ -72,9 +73,10 @@ in 3.6.0.46, 3.6.0.47 and 3.6.0.48 ("3.6.0.46: the security pass" and
   `git diff` `--no-ext-diff` (no `diff.external`, no `diff.<name>.command`),
   signs no commit or merge when the folder's own config names a signing
   program (`gpg.program` and the like), replaces a merge driver that config
-  names with git's own text merge, and denies by name a transport that a
-  config allows by a name other than git's own seven
-  (`protocol.<name>.allow`). A trusted folder keeps them, and so does a
+  names with git's own text merge, and, for its git that handles the
+  folder's filters, denies by name a transport that a config allows by a
+  name other than git's own seven (`protocol.<name>.allow`). A trusted
+  folder keeps them, and so does a
   worktree that `git worktree add` made of a trusted repository. Try it's
   throwaway copy (an agent's or a workflow's) is made the same way in a
   folder you have not trusted, and with plain git in one you trusted; since
@@ -255,6 +257,11 @@ modules that hold it, where it names any.
   `G"et"-Content`, `r'm'`) is read as PowerShell reads it, and a command in a double-quoted string's `$( )`, or behind
   curly quotes or a comment, is held against the same deny, ask, Read and Edit rules
   (`tests/test_security_round7_powershell.py`).
+  A command on the line after a `#` right after an assignment's `=`, an operator or a value is not held against
+  them when a quote after that `#` is closed by a later one (`$a=$b#'`, a line break, then `New-Item x ; #'`):
+  3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the mode's answer, save a redirect
+  in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except after a statement that starts with `++`
+  or `,` (`++$a#'`).
 - `git ls-remote --upload-pack` and `--exec`, `git grep --open-files-in-pager` abbreviated or as `O` in a word of
   short flags, and `git stash list` or `show` with `--output=`, `--ext-diff` or `-O` no longer count as commands that
   only read (`tests/test_security_round7_git.py`).
@@ -267,8 +274,9 @@ modules that hold it, where it names any.
   (`tests/test_security_round7_paths.py`).
 - A Browser open, read or screenshot of a `file:` address is also decided as a Read of that file, the stricter answer
   winning (on Windows after its `%` escapes are decoded; one Halo cannot place as a path of this computer is refused
-  by any Read deny rule and asked about under a Read ask rule); another scheme than http, https and `file:` is decided
-  as a change; a `domain:` rule matches http and https addresses only, none with a `\` in its host part
+  by a Read deny rule that names a path, whatever the path, and asked about under such a Read ask rule, and since
+  3.6.0.49 the same holds under a bare `Read` rule); another scheme than http, https and `file:` is decided as a
+  change; a `domain:` rule matches http and https addresses only, none with a `\` in its host part
   (`tests/test_browser_tool.py`, `tests/test_security_round7_paths.py`).
 - No git command counts as one that only reads in a repository whose own config names a program or includes another
   file, or whose hooks folder holds `post-index-change`, nor after a `cd` Halo cannot follow, after `BROWSER=`,
@@ -445,7 +453,8 @@ page.
   branch) leaves each folder the shell may be in, and a Read or Edit rule that matches from any of them holds
   (`tests/test_security_round8a1.py`, `tests/test_security_round8a_break.py`, `tests/test_security_round8r_bash1.py`).
 - Halo deletes a backslash at the end of a line as bash does before it reads a Bash line's words for the Read and Edit
-  rules and for reads outside the working folders (`tests/test_security_round8r_bash1.py`).
+  rules and for reads outside the working folders (`tests/test_security_round8r_bash1.py`, for the Read rules and
+  the reads outside; the Edit rules read the same joined line: read in the code).
 
 **Rules, and how Halo reads a Bash line.**
 
@@ -497,14 +506,16 @@ page.
   `tests/test_security_round8e_break.py`).
 - A folder that `Remove-Item`, `Move-Item`, `Rename-Item` or `[IO.Directory]::Delete` / `::Move` takes away is held
   against Edit rules with every file and folder in it (past 20,000 names, by the first Edit rule that may name
-  anything below it), and a copy or move into a folder by the name it lands under (`tests/test_security_round8e1.py`,
-  `tests/test_security_round8e_break.py`, `tests/test_security_round8r_ps1.py`).
+  anything below it: read in the code, no test holds that case), and a copy or move into a folder by the name it
+  lands under (`tests/test_security_round8e1.py`, `tests/test_security_round8e_break.py`,
+  `tests/test_security_round8r_ps1.py`).
 - After a PowerShell folder change Halo cannot follow (`Set-Location $d`, a group, a location piped in, no path word),
   a relative reader's or writer's word meets the first Read or Edit rule (`tests/test_security_round8e1.py`,
   `tests/test_security_round8e_break.py`).
 - A PowerShell wildcard word is listed as PowerShell lists it (`*` names dot files, `[!a]` is a set), and one that
-  names nothing here, more than 200 files or a set Halo cannot read is held by its folder
-  (`tests/test_security_round8e1.py`, `tests/test_security_round8e_break.py`, `tests/test_security_round8r_ps1.py`).
+  names nothing here or more than 200 files is held by its folder (`tests/test_security_round8e1.py`,
+  `tests/test_security_round8e_break.py`, `tests/test_security_round8r_ps1.py`); so is one with a set Halo cannot
+  read (`[z-a]`): read in the code, and a test holds only that such a word gets an answer.
 - From PowerShell, a deny or ask rule on a program's name meets the text of `bash -c` (also sh, zsh, dash, ksh) and
   the command line of `wsl`, read as PowerShell and as Bash read it (`tests/test_security_round8e2.py`,
   `tests/test_security_round8e_break.py`, `tests/test_deny_rule_program_path.py`).
@@ -514,31 +525,36 @@ page.
   value; another constant call is asked about under any PowerShell deny or ask rule
   (`tests/test_security_round8e2.py`, `tests/test_security_round8e_break.py`, `tests/test_security_round8r_ps2.py`).
 - A PowerShell line past the rough reading's caps meets the first PowerShell deny or ask rule and the first Read and
-  Edit rule, and one nested deeper than three shells meets the first PowerShell deny or ask rule
-  (`tests/test_security_round8e2.py`, `tests/test_security_round8e_break.py`).
+  Edit rule, and one with a fourth `cmd /c`, `powershell -Command` or `Start-Process` text nested inside three others
+  meets the first PowerShell deny or ask rule (`tests/test_security_round8e2.py`,
+  `tests/test_security_round8e_break.py`; the `Start-Process` form is read in the code, no test holds it); a fourth
+  text that is another shell's, such as `bash -c`, is not held so: under `PowerShell(New-Item:*)`, `cmd /c cmd /c
+  cmd /c bash -c dir` gets the mode's answer (no test holds that case).
 - From Bash and from PowerShell, a deny or ask rule on a program's name meets the program behind cmd's switches
   written together (`cmd /q/c`) and behind cmd's own `if` and `for ... do` (`tests/test_security_round8r_ps2.py`).
 
 **git and gh, and the git Halo runs by itself.**
 
 - A gh command that only reads is decided with the repository's git config, as `git status` is; git and gh spelled
-  with quotes the shell removes count as the plain spelling for that check (an allow rule for the plain spelling does
-  not match them) (`tests/test_security_round8b1.py`, `tests/test_security_round8b4.py`,
-  `tests/test_security_round8b_break.py`).
+  with quotes the shell removes count as the plain spelling for that check (`tests/test_security_round8b1.py`,
+  `tests/test_security_round8b4.py`, `tests/test_security_round8b_break.py`); an allow rule for the plain spelling
+  does not match them (no test module holds this part: tried in a permission engine made for the try, on
+  3.6.0.48's code).
 - The permission side reads the config of a nested repository the index records without a `.gitmodules` entry, and a
   split index with the shared index it names; a repository whose index it cannot read counts as one whose config names
   a program (`tests/test_security_round8b1.py`, `tests/test_security_round8r_git.py`).
 - A Git LFS extension a repository's own config names counts as a program for the permission side, and Halo's own git
   in a folder you have not trusted runs no Git LFS where the folder names one (`tests/test_security_round8r_git.py`;
-  real git-lfs on Windows; they skip where it is not installed).
+  real git-lfs where it is installed; they skip where it is not).
 - `git cat-file --filters` (also shortened, as `--filt`) counts the keys git uses only to reach a remote, a Git LFS
   custom transfer agent among them; a gh command with `--web` or `-w` (not `gh run list -w`) is not one that only
   reads (`tests/test_security_round8r_git.py`; gh not run).
 - Halo's own git in a folder you have not trusted sets `GIT_LFS_SKIP_SMUDGE=1` for its calls that read or check out
   files (`tests/test_security_round8b1.py`; git-lfs not run).
 - Before git 2.31 (or an unreadable version) the settings Halo's own git turns off go on the command line too, and in
-  a folder you have not trusted a transport a config allows by name is denied by name
-  (`tests/test_security_round8b1.py`, injected versions only).
+  a folder you have not trusted a transport a config allows by name is denied by name for Halo's git there that
+  handles the folder's filters (`tests/test_security_round8b1.py`, injected versions only); before git 2.26 only a
+  name the repository's own config or a submodule's allows is denied (read in the code).
 - Orchestra's git in a folder you have not trusted is Halo's own: no fsmonitor, filters, hooks, signing program or
   merge driver of the folder, and `--no-ext-diff` on every diff (`tests/test_security_round8b1.py`,
   `tests/test_security_round8b4.py`, `tests/test_security_round8b_break.py`, `tests/test_security_round8r_git.py`).
@@ -553,9 +569,10 @@ page.
   into its headers, its credential-named or random-looking env values and its url's user, password, query and fragment
   read `***`; the tools/list errors of `halo mcp test` and of a server that connects, and the error texts of an MCP
   tool's call, of listing and reading resources, of loading an MCP prompt, of an `@`-mention of a resource and of
-  `halo mcp login`, are scrubbed too, and a long run of letters is read once (`tests/test_security_round8c1.py`,
-  `tests/test_security_round8c4.py`, `tests/test_security_round8c_break.py`, `tests/test_mcp_doctor_deep.py`,
-  `tests/test_security_round8r_mcp.py`).
+  `halo mcp login`, are scrubbed too (those of an `@`-mention, and those of `halo mcp login` other than a discovery
+  that cannot fetch or cannot read the url and the line for a token answer without an access_token, are read in the
+  code), and a long run of letters is read once (`tests/test_security_round8c1.py`, `tests/test_security_round8c4.py`,
+  `tests/test_security_round8c_break.py`, `tests/test_mcp_doctor_deep.py`, `tests/test_security_round8r_mcp.py`).
 - `L` in `/mcp` and the deep dive show a server's log scrubbed, with the values of 8 characters or more in its
   config's headers, credential-named or random-looking env values and url user, password, query and fragment masked;
   on Linux and macOS the log file is created readable by its owner only (`tests/test_security_round8c1.py`,
@@ -580,15 +597,16 @@ page.
   `tests/test_security_round8r_coord.py`, `tests/test_security_round3.py`).
 - Halo's own secret values are now hidden in the text output of every tool its tool registry runs (up to 3.6.0.47:
   Read, Grep, Bash, BashOutput, PowerShell). More key files are listed: pair records and keys, TLS keys, `halo
-  proxy`'s token, engine and pool keys. Base64 lines of a PEM key, and quoted values under a key-like quoted name in a
-  listed file that cannot be read as JSON, are found (`tests/test_tools_halo_secrets.py`).
+  proxy`'s token, the `launch-*.json` files, engine and pool keys. Base64 lines of a PEM key, and quoted values under
+  a key-like quoted name in a listed file that cannot be read as JSON, are found (`tests/test_tools_halo_secrets.py`).
 - `halo export -o FILE` creates its file 0600 on Linux and macOS (`tests/test_security_round8c3.py`).
 - Studio answers 500 instead of sending a header that holds a line break (`tests/test_security_round8c3.py`).
 - An unnamed `ollama.hosts` entry's moved key is named by its address without userinfo, query and fragment, also when
-  Halo cannot read the address (`tests/test_security_round8c3.py`, `tests/test_security_round8c4.py`,
+  Halo cannot read the address (`tests/test_ollama_key_migrate.py`, `tests/test_security_round8c4.py`,
   `tests/test_security_round8c_break.py`).
 - The close trace names a refused start by the first item of its argument list only; a command given as one string is
-  written as that string (`tests/test_security_round8c3.py`).
+  written as that string after `refused after close: `, the two cut at 200 characters (read in the code)
+  (`tests/test_security_round8c3.py`).
 - Not closed: on Windows a kept start's `spec.json`, provider keys included, stands in the temp folder for the seconds
   the start takes ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md#security)).
 
@@ -602,13 +620,16 @@ page.
   would ask, turns the answer into a refusal after the action has run (`tests/test_browser_tool.py`, and
   `tests/test_browser_tool_real.py` with a real Chrome).
 - On Windows a `file:` address with no host or `localhost` whose path starts with a drive's share name
-  (`file://localhost/c$/x`) is one Halo cannot place: any Read deny rule refuses it and a Read ask rule asks about it
-  (`tests/test_security_round7_paths.py`).
+  (`file://localhost/c$/x`) is one Halo cannot place: a Read deny rule that names a path refuses it, whatever the
+  path, and such a Read ask rule asks about it. 3.6.0.48 did not hold a bare `Read` rule against such an address
+  (3.6.0.46 and 3.6.0.47 refused this spelling under one, read as a folder `c$`); 3.6.0.49 does, see "3.6.0.49: a
+  bare Read rule and an address Halo cannot place" below (`tests/test_security_round7_paths.py`).
 - A question about a Read, Glob or Grep outside the working folders through a link names where the link leads
   (`tests/test_permissions.py`).
 - A plugin's or a pack's PowerShell hook under a folder whose path holds a character PowerShell reads gets that path
   as `${env:CLAUDE_PLUGIN_ROOT}`, read from the variable, not written into its command
-  (`tests/test_security_round8b2.py`; run in Windows PowerShell 5.1 only).
+  (`tests/test_security_round8b2.py`; its real-run test runs a stand-in hook in the first of `pwsh` and `powershell`
+  it finds, and is skipped where neither is found).
 - A plugin's or a pack's MCP server that Halo starts as a program expands `${VAR}` in its command and args without the
   provider keys Halo knows and the names in Halo's key file; its own `env` block still expands from the whole
   environment (`tests/test_security_round8b2.py`).
@@ -657,6 +678,21 @@ page.
 
 - The Windows install line the README and docs/INSTALL.md give runs the saved installer only when its download
   succeeded (`tests/test_quickstart_docs.py` holds the line's form on both pages).
+
+## 3.6.0.49: a bare Read rule and an address Halo cannot place
+
+3.6.0.49 corrects sentences of 3.6.0.48's notes and pages ([docs/CORRECTIONS.md](docs/CORRECTIONS.md) lists each). One
+of them named a fault of the code, not only of its words, and 3.6.0.49 fixes that one, with a test that fails on
+3.6.0.48's code; nothing else in Halo's code changes in 3.6.0.49.
+
+- On Windows a Browser open, read or screenshot of a `file:` address Halo cannot place as a path of this computer
+  (`file://server/share/x`, `file://localhost/c$/x`) meets a bare `Read` rule too, and a rule with a tool-name
+  pattern that matches Read (`Re*`): such a deny rule refuses it in every mode and such an ask rule asks about it,
+  `auto` included.
+  From 3.6.0.46 to 3.6.0.48 only a Read rule that names a path was held against such an address, so under a bare
+  `Read` deny rule alone it got the answer of a read outside the working folders, allowed in `auto` and
+  `bypassPermissions`; 3.6.0.46 and 3.6.0.47 still refused the share-name spelling under one, read as a folder `c$`
+  (`tests/test_security_round7_paths.py`).
 
 The 2.0.10 review of Halo's own attack surface, with every finding, its
 evidence and the fix rounds: [docs/harness/SECURITY-REVIEW-2.0.10.md](docs/harness/SECURITY-REVIEW-2.0.10.md).

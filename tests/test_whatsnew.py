@@ -812,9 +812,9 @@ _Z_CORRECTED = (
     ("docs/INSTALL.md", "-c \"irm https://raw.githubusercontent.com", "-OutFile $env:TEMP\\install-halo.ps1; "
      "if ($?) { powershell -ExecutionPolicy ByPass -File $env:TEMP\\install-halo.ps1 }"),
     ("docs/INSTALL.md", "\x00", "Up to 3.6.0.44 this page gave another line, which piped the installer into `iex`"),
-    # 3.6.0.47 corrected this sentence again (two more tags on record), and 3.6.0.48 once more (one more): its
-    # words of 3.6.0.45 stand no more either
-    ("docs/KNOWN-LIMITS.md", "on Linux on the six releases above", "on Linux on the ten releases above"),
+    # 3.6.0.47 corrected this sentence again (two more tags on record), and 3.6.0.48 and 3.6.0.49 once more each
+    # (one more): its words of 3.6.0.45 stand no more either
+    ("docs/KNOWN-LIMITS.md", "on Linux on the six releases above", "on Linux on the eleven releases above"),
     ("docs/KNOWN-LIMITS.md", "\x00", "**On Windows, Microsoft Defender can stop the install line the pages gave up to "
      "3.6.0.44**"),
     ("docs/KNOWN-LIMITS.md", "\x00", "of 3.6.0.45's changes: both on this release's tag."),
@@ -947,10 +947,11 @@ _S_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "gets the checksums read and",
      "gets the check that its release has a `checksums.txt` file"),
     ("SECURITY.md", "Three things listen on the network", "Four things listen on the network"),
-    # 3.6.0.48 moved the sentence on (it names both security sections and 3.6.0.47's notes now); 3.6.0.46's part of it
-    # is what stands here
+    # 3.6.0.48 moved the sentence on (it names the security sections and 3.6.0.47's notes now) and 3.6.0.49 again (it
+    # names that version and its section too); 3.6.0.46's part of it is what stands here
     ("SECURITY.md", "Versions before 3.4.1.2 have known security problems",
-     "have known security problems that are fixed in 3.6.0.46, 3.6.0.47 and 3.6.0.48 (\"3.6.0.46: the security pass\""),
+     "have known security problems that are fixed in 3.6.0.46, 3.6.0.47, 3.6.0.48 and 3.6.0.49 (\"3.6.0.46: the "
+     "security pass\""),
     ("SECURITY.md", "\x00", "## 3.6.0.46: the security pass"),
     ("SECURITY.md", "\x00",
      "A review of v3.6.0.45 (2026-12-28), with GitHub's code scanning switched on that day, found 7 high and 8 "
@@ -1067,7 +1068,8 @@ _T_CORRECTED = (
     ("docs/KNOWN-LIMITS.md", "in the six hand-out sittings on record", "in the eight hand-out sittings on record"),
     ("docs/KNOWN-LIMITS.md", "in each of the six hand-out sittings on record",
      "in each of the eight hand-out sittings on record"),
-    ("docs/KNOWN-LIMITS.md", "on Linux on the seven releases above", "on Linux on the ten releases above"),
+    # 3.6.0.48 made it ten releases and 3.6.0.49 eleven (each counts the checks on the tag before it)
+    ("docs/KNOWN-LIMITS.md", "on Linux on the seven releases above", "on Linux on the eleven releases above"),
     ("docs/KNOWN-LIMITS.md", "Typed on that PC in Windows PowerShell 5.1 before this release's tag",
      "in Windows PowerShell 5.1, the line of 3.6.0.45 to 3.6.0.47 installed from nothing four times"),
     ("docs/KNOWN-LIMITS.md", "a file git ignores, and every change made outside a git repo.",
@@ -1211,10 +1213,12 @@ _U_PLACES = (
 _U_ENTRIES = 175  # 147 for the pages, 28 for released notes
 # (file, words that stood in v3.6.0.47 ("\x00": none, the words are added), words now)
 _U_CORRECTED = (
+    # 3.6.0.49 moved these two sentences on (its own version and section in the first, its one line in the second);
+    # 3.6.0.48's part of each is what stands here
     ("SECURITY.md", "Versions before 3.6.0.46 have known security problems",
-     "Versions before 3.6.0.48 have known security problems"),
+     "\"3.6.0.48: the open security items\" and"),
     ("docs/KNOWN-LIMITS.md", "The last two lines are 3.6.0.47's",
-     "The last thirteen lines are 3.6.0.48's"),
+     "The thirteen lines before the last one are 3.6.0.48's"),
     ("docs/KNOWN-LIMITS.md", "in the run on 3.6.0.46's tag two values of the Studio info file came back hidden",
      "in each of the three runs two values of the Studio info file, which the same agent printed, came "
      "back hidden"),
@@ -1300,6 +1304,166 @@ def test_the_open_security_items_of_3_6_0_48_have_their_notes_and_their_entries(
               new.count("**`docs/KNOWN-LIMITS.md:872`**") == 13)
     ctx.check("each entry ends with its date and 3.6.0.48",
               len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.48\.", new)) == _U_ENTRIES)
+
+
+# 3.6.0.49 (the corrections of 3.6.0.48's notes and pages, and one fix): every place of its section of the corrections
+# list, as (file, lines at tag v3.6.0.48): the pages, the released notes, and the list's own earlier entries.
+_V_PLACES = (
+    ("SECURITY.md", ("14-19", "71-77", "254-257", "268-272", "447-448", "498-501", "505-507", "516-518", "524-527",
+                     "531-533", "539-541", "551-558", "581-584", "587-589", "590-591", "604-606", "609-611",
+                     "658-659")),
+    ("docs/ARCHITECTURE-shell.md", ("168-170", "305-306")),
+    ("docs/COMMANDS-main-io.md", ("168-173",)),
+    ("docs/COMMANDS-mcp.md", ("95-97",)),
+    ("docs/HANDBOOK.md", ("452-458",)),
+    ("docs/KNOWN-LIMITS.md", ("8-12", "26-33", "136-140", "256-258", "798-800", "804-811", "824-827", "931",
+                              "938-940", "1077-1084", "1097-1099", "1129-1134", "1172-1174", "1389-1390",
+                              "1416-1418", "1451-1453", "1502-1504")),
+    ("docs/SLASH-COMMANDS-session.md", ("297-301",)),
+    ("docs/STUDIO-workflows.md", ("270-275", "290-300")),
+    ("CHANGELOG.md", ("37-38", "48-49", "75-76", "204", "211", "225-228", "242-244", "273-274", "310-311",
+                      "376-378", "389-390", "400-401", "440", "479", "620-621", "624-625", "632-633", "645-646",
+                      "712-713", "720", "755-756", "817-818", "830-831", "854-855", "857", "861-862", "878-879",
+                      "927-928", "931-932", "1216-1217", "1352", "1406-1407", "1425-1426", "1657-1658",
+                      "4113-4114", "10369", "10883", "13502-13503", "14093")),
+    ("docs/CORRECTIONS.md", ("35-36", "46", "108-109", "117-118", "128-129", "233-235", "289-291", "387-388",
+                             "491-492", "620", "707-708", "751-752", "995-996", "1063", "1161-1162", "1184-1185",
+                             "1286-1287", "1386", "1402-1403", "1459-1460", "1580-1581", "1727-1729", "1945-1947",
+                             "1970-1971", "1976", "1996-1997", "2014-2016", "2022-2023", "2061-2062", "2065-2066",
+                             "2407-2408", "2435", "2509", "2584-2585", "2652-2653", "2694-2696", "2952",
+                             "2986-2987", "3116-3117", "3208", "3257-3258", "4036-4037", "4048", "4295-4297",
+                             "4856-4858")),
+)
+_V_ENTRIES = 127  # 43 for the pages, 39 for released notes, 45 for the list itself
+# (file, words that stood in v3.6.0.48 ("\x00": none, the words are added), words now)
+_V_CORRECTED = (
+    ("SECURITY.md", "Versions before 3.6.0.48 have known security problems",
+     "Versions before 3.6.0.49 have known security problems"),
+    ("SECURITY.md", "is one Halo cannot place: any Read deny rule refuses it and a Read ask rule asks about it",
+     "3.6.0.48 did not hold a bare `Read` rule against such an address"),
+    ("SECURITY.md", "by any Read deny rule and asked about under a Read ask rule",
+     "since 3.6.0.49 the same holds under a bare `Read` rule"),
+    ("SECURITY.md", "(`tests/test_security_round8b2.py`; run in Windows PowerShell 5.1 only)",
+     "its real-run test runs a stand-in hook in the first of `pwsh` and `powershell` it finds"),
+    ("SECURITY.md", "and one nested deeper than three shells meets the first PowerShell deny or ask rule",
+     "a fourth text that is another shell's, such as `bash -c`, is not held so"),
+    ("SECURITY.md", "real git-lfs on Windows; they skip where it is not installed",
+     "real git-lfs where it is installed; they skip where it is not"),
+    ("SECURITY.md", "\x00", "is not held against them when a quote after that `#` is closed by a later one"),
+    ("SECURITY.md", "\x00", "the `launch-*.json` files, engine and pool keys"),
+    ("docs/KNOWN-LIMITS.md", "The last thirteen lines are 3.6.0.48's",
+     "The thirteen lines before the last one are 3.6.0.48's"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "**A Read rule is not held against a command that lists a folder.**"),
+    ("docs/KNOWN-LIMITS.md", "gh was not run and PowerShell 7 was not run",
+     "one test runs a plugin's PowerShell hook, under a folder whose name holds PowerShell code, in the "
+     "PowerShell it finds, `pwsh` first"),
+    ("docs/KNOWN-LIMITS.md", "a Read deny rule on the outside folder still refuses it.",
+     "a Read deny rule on the outside folder still refuses `grep -R`, not `find -L`, `ls -RL` or `du -L`"),
+    ("docs/KNOWN-LIMITS.md", "stand-in browser. Not run on macOS.",
+     "which passed on GitHub's Linux, macOS and Windows machines before 3.6.0.48's tag"),
+    ("docs/KNOWN-LIMITS.md", "any Read deny rule refuses such an address, whatever its path",
+     "and since 3.6.0.49 a bare `Read` rule too"),
+    ("docs/KNOWN-LIMITS.md", "bracket of its run is kept, masked by shape only",
+     "is masked as the rest of the text is, an address in it cut too"),
+    ("docs/KNOWN-LIMITS.md", "were run in Windows PowerShell 5.1 only, not in PowerShell 7 and not on macOS",
+     "were run by a test with a stand-in hook, in the first of `pwsh` and `powershell` it finds"),
+    ("docs/KNOWN-LIMITS.md", "starting with `++` or `,` (`++$a#'`) gets the mode's answer.",
+     "when a later quote, on that line or a later one, closes the one after the `#`"),
+    ("docs/KNOWN-LIMITS.md", "(`rc3645`, `rc3646`, `rc3647`);", "(`rc3645`, `rc3646`, `rc3647`, `rc3648`);"),
+    ("docs/KNOWN-LIMITS.md", "the line documented since 3.6.0.48 has no run counted here",
+     "the line documented since 3.6.0.48, typed in such a scratch home, installed 3.6.0.48 on its tag"),
+    ("docs/KNOWN-LIMITS.md", "What this version closes or changes", "What that version closes or changes"),
+    ("docs/KNOWN-LIMITS.md", "\x00", "- of 3.6.0.49's changes: its one fix."),
+    ("docs/KNOWN-LIMITS.md", "on Linux on the ten releases above", "on Linux on the eleven releases above"),
+    ("docs/ARCHITECTURE-shell.md", "unless a Read deny rule of yours named that path",
+     "named the path of one of the commands Halo read as file readers"),
+    ("docs/ARCHITECTURE-shell.md", "that only reads on paths in the working folders (the table is on",
+     "but `plan` refuses one wrapped in another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it "
+     "reads"),
+    ("docs/COMMANDS-main-io.md", "is refused by any Read deny rule, asked about under a Read ask rule",
+     "or, since 3.6.0.49, by a bare `Read` deny rule"),
+    ("docs/COMMANDS-mcp.md", "a hex or base64 run counts only when no letter, digit or `_` stands right before or "
+     "after it",
+     "a base64 run (with up to two `=` at its end), or a part of one"),
+    ("docs/HANDBOOK.md", "\x00",
+     "(not one wrapped in another command or fed by `xargs`, which plan refuses wherever it reads)"),
+    ("docs/SLASH-COMMANDS-session.md", "\x00",
+     "(not one wrapped in another command or fed by `xargs`, which plan refuses wherever it reads)"),
+    ("docs/STUDIO-workflows.md", "a Read rule for a path Halo can read in it). Nor is",
+     "a Read rule for the path a reader such as `cat` or `grep` names, not for one that `ls`, `find`, `du` or "
+     "`git` names"),
+    ("docs/STUDIO-workflows.md", "a command reaching a path a Read or Edit rule denies",
+     "a reader or writer of a path a Read or Edit rule denies"),
+)
+
+
+@test
+def test_the_corrections_of_3_6_0_49_have_their_notes_and_their_entries(ctx: Ctx):
+    """3.6.0.49: a reading of 3.6.0.48's notes and pages on that version's tag found sentences that said more, or
+    less, than the code or the record. One of them named a fault of the code (a bare Read rule was not held against a
+    `file:` address Halo cannot place), which this version fixes; the others are corrected as words. The notes say the
+    fix, what the corrections say and the limit the limits page did not name (a Read rule and a command that lists a
+    folder); SECURITY.md has a section for the fix; each corrected place has its entry in docs/CORRECTIONS.md's
+    3.6.0.49 section (newest first): the pages, the released notes (a dated correction line under each) and the
+    list's own places (a dated line under each entry, a dated paragraph under the 3.6.0.48 section's lead). Red on
+    v3.6.0.48: no 3.6.0.49 section, and the old words stood."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.49]"), log.find("## [3.6.0.48]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.49 section (unreleased, or dated by its release) above 3.6.0.48", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Fixed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    ctx.check("it says how to go back, and that it writes nothing new",
+              "Going back: `halo update --to v3.6.0.48` goes back from this version." in norm(sec)
+              and "This version writes no new file or record kind." in norm(sec))
+    ctx.check("it names the fix, its test, and that nothing else in the code changes",
+              "meets a bare `Read` rule too" in norm(sec) and "`tests/test_security_round7_paths.py`" in sec
+              and "fails on 3.6.0.48's code" in norm(sec) and "Nothing else in Halo's code changes." in norm(sec))
+    ctx.check("it says that nothing is run on the tag yet, and what was not checked",
+              "nothing here is yet run on this release's tag" in norm(sec)
+              and "No browser was started for it" in norm(sec))
+    ctx.check("it gives the limit the limits page did not name, as not new in Halo",
+              "**A Read rule is not held against a command that lists a folder** (new on the limits page, not new "
+              "in Halo)" in norm(sec))
+    added = [x for x in log[older:].splitlines() if re.search(r"Correction \(\d{4}-\d{2}-\d{2}, in 3\.6\.0\.49\):", x)]
+    ctx.check(f"thirty-nine correction lines of 3.6.0.49 stand under released notes, got {len(added)}",
+              len(added) == 39)
+    for line in added:
+        ctx.check(f"a correction line starts its own line, at most 118 characters: {line[:50]!r}",
+                  line.startswith("  Correction (") and len(line) <= 118)
+    for rel, was, now in _V_CORRECTED:
+        page = norm((REPO / rel).read_text(encoding="utf-8"))
+        ctx.check(f"{rel}: {was[:40]!r} stands no more, and it says {now[:50]!r}", was not in page and now in page)
+    security = (REPO / "SECURITY.md").read_text(encoding="utf-8")
+    here = security.find("\n## 3.6.0.49: a bare Read rule and an address Halo cannot place\n")
+    before = security.find("\n## 3.6.0.48: the open security items\n")
+    ctx.check("SECURITY.md has the section for what 3.6.0.49 fixes, after 3.6.0.48's", 0 <= before < here)
+    ctx.check("that section names the test of the fix", "`tests/test_security_round7_paths.py`" in security[here:])
+
+    whole = (REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8")
+    corr = norm(whole)
+    head = re.search(r"## Corrected in 3\.6\.0\.49 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = corr.find("## Corrected in 3.6.0.48 (2026-12-31)")
+    new = corr[head.start():below] if head and 0 <= head.start() < below else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.49 section, newest first", bool(new))
+    for sub in ("### The pages", "### The released notes", "### This list itself"):
+        ctx.check(f"it has {sub!r}", sub in new)
+    places = [f"`{rel}:{line}`" for rel, lines in _V_PLACES for line in lines]
+    ctx.check(f"the table names its places, got {len(places)}", len(places) == _V_ENTRIES)
+    for place in places:
+        ctx.check(f"{place} has its entry in the 3.6.0.49 section", f"**{place}**" in new)
+    ctx.check("each entry ends with its date and 3.6.0.49",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.49\.", new)) == _V_ENTRIES)
+    # the list's own places: the words of an earlier section stay, and a dated line (under an entry) or a dated
+    # paragraph (under the 3.6.0.48 section's lead) stands below them
+    again = re.findall(r"^(  - )?Corrected again \d{4}-\d{2}-\d{2}, in 3\.6\.0\.49: ",
+                       whole[whole.find("## Corrected in 3.6.0.48 (2026-12-31)"):], flags=re.M)
+    ctx.check(f"forty-five dated lines of 3.6.0.49 stand in earlier sections of the list, got {len(again)}",
+              len(again) == 45)
+    ctx.check("two of them are paragraphs under the 3.6.0.48 section's lead", again.count("") == 2)
 
 
 if __name__ == "__main__":

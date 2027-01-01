@@ -168,9 +168,10 @@ that file, and the stricter answer wins: plan mode asks about one outside the wo
 refuses it and a Read ask rule asks, `auto` included. On Windows Halo decodes the address's `%` escapes before it
 reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one path of this computer (a host
 other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`, `%2F` or `%5C` in its path,
-or, since 3.6.0.48, a path that starts with a drive's share name, as in `file://localhost/c$/x`) is refused by
-any Read deny rule, asked about under a Read ask rule, and else decided as a Read outside the working folders.
-An open, read or screenshot of an address with another scheme than http, https or `file:`
+or, since 3.6.0.48, a path that starts with a drive's share name, as in `file://localhost/c$/x`) is refused by a
+Read deny rule that names a path, whatever the path, or, since 3.6.0.49, by a bare `Read` deny rule, asked about
+under such a Read ask rule, and else decided as a Read outside the working folders. An open, read or screenshot of
+an address with another scheme than http, https or `file:`
 (`javascript:`, `data:`; `about:blank` is a web address) is decided as a change, which plan mode refuses, and a
 `domain:` rule matches http and https addresses only, and none with a `\` in its host part. Since 3.6.0.48,
 after a Browser action and before its answer gives the page's text or picture, Halo reads the page's live

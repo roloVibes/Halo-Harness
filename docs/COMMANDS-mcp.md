@@ -92,9 +92,12 @@ more looks random when it is made only of letters, digits and `_ . + = ~ -`
 and holds a lower case letter, an upper case letter and a digit, or when it
 holds a UUID, a run of 32 or more hex digits, or a run of 40 or more base64
 characters (letters, digits, `+`, `/`) with a lower case letter, an upper
-case letter and a digit; a hex or base64 run counts only when no letter,
-digit or `_` stands right before or after it, a UUID when no letter or digit
-does. So a UUID, a commit id and a name such as
+case letter and a digit; a hex run counts only when no letter, digit or `_`
+stands right before or after it, a UUID when no letter or digit does, and a
+base64 run (with up to two `=` at its end), or a part of one, only when no
+letter, digit or `_` stands right beside an end of it that is a letter or a
+digit and a letter, digit or `_` stands right beside each end of it that is
+`+`, `/` or `=`. So a UUID, a commit id and a name such as
 `--name=Project_Alpha-Release-2` read `<redacted>` too, and so does the arg
 after a secret-named switch that takes no value (`--auth --port 8080` reads
 `--auth <redacted> 8080`). A name of lower case words, digits and `- _ .`

@@ -6,10 +6,11 @@ Each limit says what happens and, where it helps, what to do instead. A sentence
 more than its evidence is kept, with what it says now, on [CORRECTIONS.md](CORRECTIONS.md).
 
 A sentence of this page that names or counts real runs counts up to the release it names, and no further. The checks
-made on 3.6.0.45's tag (2026-12-27), on 3.6.0.46's tag (2026-12-30) and on 3.6.0.47's tag (2026-12-30: the installs
-from nothing, the window sweep and a hand-out among them, and no workflow run) are counted in a sentence only where
-it names those tags or their records (`rc3645`, `rc3646`, `rc3647`); a sentence that stops at an earlier release
-says nothing of what those checks showed.
+made on 3.6.0.45's tag (2026-12-27), on 3.6.0.46's tag (2026-12-30), on 3.6.0.47's tag (2026-12-30: the installs from
+nothing, the window sweep and a hand-out among them, and no workflow run) and on 3.6.0.48's tag (2026-12-31: the
+installs from nothing, the window sweep, a hand-out and workflow runs from a terminal and from Studio among them) are
+counted in a sentence only where it names those tags or their records (`rc3645`, `rc3646`, `rc3647`, `rc3648`); a
+sentence that stops at an earlier release says nothing of what those checks showed.
 
 ## Not run for real for this release
 
@@ -24,13 +25,14 @@ for this release:
   real run on 3.6.0.38's code before its tag);
 - a host of yours that needs a key, marked for hand-outs;
 - the documented installer, from nothing, on this release (run for real on Linux on 3.6.0.33, 3.6.0.34, 3.6.0.39,
-  3.6.0.40, and on the tags of 3.6.0.42, 3.6.0.43, 3.6.0.44, 3.6.0.45, 3.6.0.46 and 3.6.0.47, and on Windows on
-  3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, twice there, each in a scratch home on an existing account, with Python
-  and Git already on its PATH; on 3.6.0.44's tag the Windows line documented then was stopped by Microsoft Defender
-  and installed nothing; the line documented from 3.6.0.45 to 3.6.0.47, typed in such a scratch home, installed
-  3.6.0.44 before 3.6.0.45's tag and 3.6.0.45, 3.6.0.46 and 3.6.0.47 each on its tag; the line documented since
-  3.6.0.48 has no run counted here: it was typed once before 3.6.0.48's tag, in a rehearsal of that release's checks,
-  where it installed 3.6.0.47 ("Installing and systems", below); never on macOS);
+  3.6.0.40, and on the tags of 3.6.0.42, 3.6.0.43, 3.6.0.44, 3.6.0.45, 3.6.0.46, 3.6.0.47 and 3.6.0.48, and on Windows
+  on 3.6.0.40, 3.6.0.42's tag and 3.6.0.43's tag, twice there, each in a scratch home on an existing account, with
+  Python and Git already on its PATH; on 3.6.0.44's tag the Windows line documented then was stopped by Microsoft
+  Defender and installed nothing; the line documented from 3.6.0.45 to 3.6.0.47, typed in such a scratch home,
+  installed 3.6.0.44 before 3.6.0.45's tag and 3.6.0.45, 3.6.0.46 and 3.6.0.47 each on its tag; the line documented
+  since 3.6.0.48, typed in such a scratch home, installed 3.6.0.48 on its tag, and before that tag it was typed once
+  in a rehearsal of that release's checks, where it installed 3.6.0.47 and which is not counted as a run here
+  ("Installing and systems", below); never on macOS);
 - a real installed copy on Windows after the fix that finds a hand-out's worker by its session: run for real on an
   installed 3.6.0.40, 3.6.0.42, 3.6.0.43 and 3.6.0.44 (on 3.6.0.44 at its tag and once more before 3.6.0.45's tag;
   Claude Code driven by a script), not on this release;
@@ -133,11 +135,17 @@ for this release:
   `tools.show_halo_secrets` were not looked at in a running Studio. The three real runs on record that showed the
   token unhidden were made on the tags of 3.6.0.43, 3.6.0.45 and 3.6.0.46 (`rc3643/SD`, `rc3645/SB_attempt2`,
   `rc3646/SD`; under Security, below);
-- of 3.6.0.48's changes: each of them. What this version closes or changes ([SECURITY.md](../SECURITY.md), "3.6.0.48:
+- of 3.6.0.48's changes: each of them. What that version closes or changes ([SECURITY.md](../SECURITY.md), "3.6.0.48:
   the open security items") is shown with tests on stand-ins, and some of it was not run for real at all: no
-  llama-server or FreeToken binary was started with its key, gh was not run and PowerShell 7 was not run (under
+  llama-server or FreeToken binary was started with its key and gh was not run; one test runs a plugin's PowerShell
+  hook, under a folder whose name holds PowerShell code, in the PowerShell it finds, `pwsh` first, and it passed on
+  GitHub's Linux, macOS and Windows machines, whose logs do not say which PowerShell or version ran it (under
   Security, below). The Windows install line the pages give since 3.6.0.48 was typed once before 3.6.0.48's tag, in a
-  rehearsal of that release's checks, and is not counted as a run here ("Installing and systems", below);
+  rehearsal of that release's checks, which is not counted as a run here, and once on that tag
+  (`rc3648/sitting_2026-12-31/W`), where it installed 3.6.0.48 ("Installing and systems", below);
+- of 3.6.0.49's changes: its one fix. That a bare `Read` rule is held against a `file:` address Halo cannot place is
+  tested on the decision alone (`tests/test_security_round7_paths.py`): no browser was started for it (under
+  Security, below);
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -253,9 +261,11 @@ you trust "a success", run the tests yourself.
   it (`./run_tests.sh`, `pytest`, `uv run python`, `conda run python`, `make test`), and a variable or a script that
   holds another shell's text (`bash -c $s`, `bash ./run.sh`, `wsl $cmd`). In a PowerShell line Halo cannot place (an
   unclosed quote elsewhere in it), a call whose built name a line break cuts is asked about under a deny rule, not
-  refused. A command on the line after a `#` that follows a statement starting with `++` or `,` (`++$a#'`) gets the
-  mode's answer. So a command that runs, with consent or in a mode that lets commands run, can still do what the
-  refused command was for, by another route. Since 3.6.0.48 it also fires in Bash on the text Bash hands to cmd (`cmd
+  refused. A command on the line after a `#` that follows a statement starting with `++` or `,` gets the mode's
+  answer when a later quote, on that line or a later one, closes the one after the `#` (`++$a#'`, a line break,
+  then `New-Item x ; #'`); without that quote a deny rule on the command refuses the line. So a command that runs,
+  with consent or in a mode that lets commands run, can still do what the refused command was for, by another
+  route. Since 3.6.0.48 it also fires in Bash on the text Bash hands to cmd (`cmd
   /c python ...`, `cmd //c`, `cmd /k`, a `/c` glued to its text, with cmd's `^`, `@` and `call` read as cmd reads
   them, a path such as `C:\Tools\python.exe`) or to PowerShell (`powershell -Command "python ..."`, a prefix of
   `-Command` of three letters or more such as `-Com`, `/c`, `pwsh -c`, and the words after the switches when no switch
@@ -796,19 +806,19 @@ you trust "a success", run the tests yourself.
   no known cause; their tests print more when they fail, which is not a fix.
 - **Linux: the real runs were made on one Linux VM, none by a person**: the documented one-line installer from nothing,
   a short session and a session ended hard, on 3.6.0.33, 3.6.0.34, 3.6.0.39, 3.6.0.40, and on the tags of 3.6.0.42,
-  3.6.0.43, 3.6.0.44, 3.6.0.45, 3.6.0.46 and 3.6.0.47; on 3.6.0.40's version commit, an install from git taken back
-  to 3.6.0.39 and forward again with
+  3.6.0.43, 3.6.0.44, 3.6.0.45, 3.6.0.46, 3.6.0.47 and 3.6.0.48; on 3.6.0.40's version commit, an install from git
+  taken back to 3.6.0.39 and forward again with
   `halo update --to`, and the same on the version commits of 3.6.0.41, 3.6.0.42 and 3.6.0.43 (each an install from git
   with uv, in a new home, taken back to the release before it and forward again); and the runs of 3.6.0.39's changes
   named above (the click with XFCE's Thunar, `--to` and the put-back with uv). The whole suite runs there in CI.
-- **The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the ten
-  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag, twice on 3.6.0.43's tag and four times more with the line
+- **The documented one-line installer has been run from nothing on Linux and on Windows**: on Linux on the eleven
+  releases above, on Windows on 3.6.0.40, on 3.6.0.42's tag, twice on 3.6.0.43's tag, four times more with the line
   the pages gave from 3.6.0.45 to 3.6.0.47 (of 3.6.0.44 before 3.6.0.45's tag, and of 3.6.0.45, 3.6.0.46 and 3.6.0.47
-  each on its tag), each in a scratch home on an existing account, with Python and Git already on its PATH; on
-  3.6.0.44's tag the Windows line documented then installed nothing (the next item); never on macOS, and not on this
-  release. The line the pages give since 3.6.0.48 was typed once before 3.6.0.48's tag, in a rehearsal of that
-  release's checks: it installed 3.6.0.47 in such a scratch home, what the install left behind was not judged, and it
-  is not counted as a run here.
+  each on its tag) and once with the line they give since 3.6.0.48 (of 3.6.0.48 on its tag), each in a scratch home on
+  an existing account, with Python and Git already on its PATH; on 3.6.0.44's tag the Windows line documented then
+  installed nothing (the next item); never on macOS, and not on this release. Before 3.6.0.48's tag the line the pages
+  give since 3.6.0.48 was typed once, in a rehearsal of that release's checks: it installed 3.6.0.47 in such a scratch
+  home, what the install left behind was not judged, and it is not counted as a run here.
 - **On Windows, Microsoft Defender can stop the install line the pages gave up to 3.6.0.44**
   (`powershell -ExecutionPolicy ByPass -c "irm .../install-halo.ps1 | iex"`). On 2026-12-26, on 3.6.0.44's tag, it did
   on the PC the releases are checked on: Windows' own log names the threat `Trojan:Win32/Commando.B!ml` and, as its
@@ -824,7 +834,10 @@ you trust "a success", run the tests yourself.
   in a scratch home on an existing account, with Python and Git already on its PATH. The line of 3.6.0.48 was typed
   there once before 3.6.0.48's tag, in a rehearsal of that release's checks: it installed 3.6.0.47, with no detection
   in Windows' own antivirus log for that span; what the install left behind was not judged, and the rehearsal is not
-  counted as a run on this page. Neither line is run on another PC, with another antivirus or in PowerShell 7. When uv
+  counted as a run on this page. On 3.6.0.48's tag (2026-12-31) the same line, typed there in Windows PowerShell 5.1
+  in such a scratch home, installed 3.6.0.48 from nothing (`rc3648/sitting_2026-12-31/W`), with no detection in that
+  log for the span of that tag's checks. Neither line is run on another PC, with another antivirus or in PowerShell 7.
+  When uv
   is missing, the installer
   itself fetches uv's installer with a line of the earlier shape
   (`powershell -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/<version>/install.ps1 | iex"`): Defender did
@@ -935,9 +948,12 @@ ten lines come from a review of 3.6.0.45 (2026-12-28): what it found and 3.6.0.4
 and none run as an attack unless its line says so. The lines after them come from a second review, made of 3.6.0.46's
 fixes, and from the work on those fixes: what a fix leaves open, and what it costs in ordinary use. Two lines are
 3.6.0.47's: where Halo's hiding of the secrets of its own files in a tool's output stops, and what the mask on an MCP
-error text lets through. The last thirteen lines are 3.6.0.48's, and that version reworded many of the lines before
-them, joined two of them into one, split one in two and took one away. What the versions do close is in
-[SECURITY.md](../SECURITY.md): "3.6.0.46: the security pass" and "3.6.0.48: the open security items".
+error text lets through. The thirteen lines before the last one are 3.6.0.48's, and that version reworded many of the
+lines before them, joined two of them into one, split one in two and took one away. The last line is 3.6.0.49's: a
+limit older than that version, which no line named before; 3.6.0.49 also set right the wording of lines before it
+([CORRECTIONS.md](CORRECTIONS.md) lists each). What the versions do close is in [SECURITY.md](../SECURITY.md):
+"3.6.0.46: the security pass", "3.6.0.48: the open security items" and "3.6.0.49: a bare Read rule and an address
+Halo cannot place".
 
 - **A Studio that ended without closing** (killed, crashed, or the computer restarted) leaves `~/.halo/studio.json`
   behind. Since 3.6.0.48 `halo studio`, `halo studio --edit` and `halo studio --stop` use the Studio that file names
@@ -1076,12 +1092,15 @@ them, joined two of them into one, split one in two and took one away. What the 
   file the line sources, by `BASH_ENV` or by a startup file is not read.
 - **On Windows Halo does not read a `file:` address with a host other than `localhost` as a path.** It cannot place
   `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in its path or with more
-  slashes than `file:///`: any Read deny rule refuses such an address, whatever its path, a Read ask rule asks
-  about it (`auto` included), and with neither it is decided as a Read outside the working folders.
+  slashes than `file:///`: a Read deny rule refuses such an address and a Read ask rule asks about it (`auto`
+  included), a rule that names a path whatever its path, and since 3.6.0.49 a bare `Read` rule too (up to 3.6.0.48 a
+  bare `Read` rule was not held against such an address); with neither it is decided as a Read outside the working
+  folders.
   Since 3.6.0.48 the same holds for a path that starts with a drive's share name with no host or `localhost`
   (`file://localhost/c$/x`, `file:///c$/x`, also with the `$` written `%24`); up to 3.6.0.47 Halo read it as a
-  folder `c$` of the current drive, so no Read rule for the share's files saw it. Whether Windows or a browser
-  opens these as the share, or as a folder `c$`, was not checked.
+  folder `c$` of the current drive, so no Read rule that names a path of the share's files saw it (a bare `Read`
+  deny rule refused it in 3.6.0.46 and 3.6.0.47, as a Read of that folder, and not in 3.6.0.48). Whether Windows or a
+  browser opens these as the share, or as a folder `c$`, was not checked.
 - **The Browser checks the live page before it takes the page's text or picture, not after.** Since 3.6.0.48, after a
   Browser action and before its answer, Halo reads the page's live address and the address of each frame in it. When a
   `file:` address other than the one the call was decided on is a Read that is denied or would ask, the answer is a
@@ -1095,8 +1114,8 @@ them, joined two of them into one, split one in two and took one away. What the 
   (`file://localhost/c$/x` as `file:///c$/x`, or a bare Windows path such as `C:\x` as `file:///C:/x`) is decided
   again by that spelling, so an approved open can end with the refusal that says `open that address to be asked`; an
   open of the address the refusal names is decided on it. A page that frames a Read-denied file and a page that went
-  to one are run with a real Chrome by one test; the rest was read in the code or tried with a stand-in browser. Not
-  run on macOS.
+  to one are run with a real Chrome by one test, which passed on GitHub's Linux, macOS and Windows machines before
+  3.6.0.48's tag; the rest was read in the code or tried with a stand-in browser.
 - **Halo's own git downloads nothing in a partial clone** (3.6.0.46; a clone made with `--filter=blob:none`): a
   file whose content is not on this computer yet is not fetched for it. `/review` of a target that needs one ends
   with `git diff failed:` and git's reason, and an outcome counts no added or removed lines. When the last commit
@@ -1129,9 +1148,12 @@ them, joined two of them into one, split one in two and took one away. What the 
   folder you have not trusted Halo's own worktree calls run no hooks at all. Since 3.6.0.48 Halo denies by name a
   transport that a config allows by a name other than the seven git itself names (`protocol.<name>.allow`; the seven
   are `file`, `git`, `ssh`, `http`, `https`, `ext` and `fd`), but only in a folder you have not trusted and only for
-  its git that handles the folder's filters: before git 2.44, for its other git (`halo audit`'s, and every call in a
-  folder you trust) a partial clone's missing file can still be fetched when a `git-remote-<name>` program is
-  installed. What Halo does before git 2.31 was tested with versions fed to the code, not with an older git. `git
+  its git that handles the folder's filters: before git 2.44, for its other git (`halo audit`'s, its other calls in a
+  folder you have not trusted, and every call in a folder you trust) a partial clone's missing file that the call
+  reads can still be fetched when a `git-remote-<name>` program is installed; before git 2.26 Halo reads these names
+  only from the repository's own config and its submodules' (and the files they include), so a transport that only
+  your global or system config allows by another name is not denied there either. What Halo does before git 2.31
+  was tested with versions fed to the code, not with an older git. `git
   --version` says which git you have.
 - **The coach pack's `git remote get-url origin` runs as plain git** in the project folder, without your asking,
   when it records which project a run belongs to. In a folder whose config names an fsmonitor program, a filter
@@ -1169,9 +1191,9 @@ them, joined two of them into one, split one in two and took one away. What the 
   from the `CLAUDE_PLUGIN_ROOT` variable the hook gets; up to 3.6.0.47 the path was written into the command as it is.
   Inside `'...'` PowerShell does not expand that text, so such a hook finds no file; at the very start of a statement
   (no `&` before it) PowerShell reads it as a value, not as a command, so the hook's script does not run. Either way
-  the hook fails. Write `& "${CLAUDE_PLUGIN_ROOT}/..."`. The `& ...` and `& "..."` forms were run in Windows
-  PowerShell 5.1 only, not in PowerShell 7 and not on macOS; the two forms that fail were worked out from PowerShell's
-  grammar and not run.
+  the hook fails. Write `& "${CLAUDE_PLUGIN_ROOT}/..."`. The `& ...` and `& "..."` forms were run by a test with a
+  stand-in hook, in the first of `pwsh` and `powershell` it finds, and it passed on GitHub's Linux, macOS and Windows
+  machines before 3.6.0.48's tag; the two forms that fail were worked out from PowerShell's grammar and not run.
 - **`halo pack doctor` does not name `bash` for a pack whose skills or commands have `Bash` entries in their
   `allowed-tools:`.** Since 3.6.0.46 those entries wait for the pack's `bash` grant ([PACKS.md](PACKS.md), "Grants").
   A pack's author lists `bash` in `permissions:` by hand, since Halo refuses a grant the pack does not request.
@@ -1387,7 +1409,8 @@ them, joined two of them into one, split one in two and took one away. What the 
   makes up), is shown as it stands, and so is a key in a path segment that does not look random; a header a
   `headersHelper` makes and a stored OAuth token are not among the values Halo knows, so they are masked by shape
   only; when a quote or an opening bracket stands right before an address, what follows the last matching quote or
-  bracket of its run is kept, masked by shape only (`(https://example.com/a)b?c=1` keeps `b?c=1`); a value that raw
+  bracket of its run is kept, not cut as part of the address, and is masked as the rest of the text is, an address in
+  it cut too (`(https://example.com/a)b?c=1` keeps `b?c=1`); a value that raw
   white space cut in two keeps the part after the white space; an address written another way (`https:\/\/` in JSON,
   percent-encoded, or `//user:pw@host` with no scheme) is not cut; since 3.6.0.48 a scheme is read as at most 32
   characters, so in a longer run of letters glued to `https://` the head of the run stays as text and the address from
@@ -1415,7 +1438,8 @@ them, joined two of them into one, split one in two and took one away. What the 
   command names, following its links, not what a reader that walks folders (`grep -r`, `find`, `du`) finds below it: a
   link below such a folder that leads out of the working folders, and a hard link, are read as inside. So a walker of
   the read-only list that follows links (`grep -R`, `find -L`, `ls -RL`, `du -L`) started in the working folders reads
-  outside through such a link without a question; a Read deny rule on the outside folder still refuses it. `rg -L` and
+  outside through such a link without a question; a Read deny rule on the outside folder still refuses `grep -R`,
+  not `find -L`, `ls -RL` or `du -L`, which list the names there (`du` the sizes too). `rg -L` and
   `tree -l` are not on that list: they get the mode's answer for any other command, and where that allows them
   (`auto`, `bypassPermissions`, an allow rule of yours outside `plan`) they read outside the same way. A glob is rated
   by the files it matches when Halo decides, up to 200: with more, by the first 200 and its literal folder. What
@@ -1448,8 +1472,10 @@ them, joined two of them into one, split one in two and took one away. What the 
   `wsl cat .env` and `cmd /c cmd /c cmd /c cmd /c type .env` are decided as with no rule: asked in `default`, allowed
   in `auto` (`cmd /c cmd /c cmd /c type .env` is refused). Under `Edit(.env)` as a deny rule, `bash -c 'rm .env'` and
   `wsl cp notes.txt .env` are decided as with no rule too; a redirect in such a text (`bash -c 'echo x > .env'`) is
-  refused, as in 3.6.0.47. A rule on a program's name is held against another shell's text since 3.6.0.48, and past
-  three nested shells a line meets the first of your PowerShell deny or ask rules, whatever program it names
+  refused, as in 3.6.0.47. A rule on a program's name is held against another shell's text since 3.6.0.48, and a line
+  with a fourth `cmd /c`, `powershell -Command` or `Start-Process` text nested inside three others meets the first of
+  your PowerShell deny or ask rules, whatever program it names; a fourth text that is another shell's, such as `bash
+  -c`, is not held so (under `PowerShell(New-Item:*)`, `cmd /c cmd /c cmd /c bash -c dir` gets the mode's answer)
   ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#a-powershell-commands-name)).
 - **The note on where a link leads is worked out from the path's words.** Since 3.6.0.48, when `default`, `plan` or
   `acceptEdits` asks about a Read, Glob or Grep outside the working folders through a link or a junction, the
@@ -1501,7 +1527,7 @@ them, joined two of them into one, split one in two and took one away. What the 
   `acceptEdits` and refused in `plan` and `dontAsk`. Which of gh's short flags take a value (so that a `w` after one
   of them in a cluster is not `-w`) is taken from gh's documented flags; gh was not run. The Git LFS extension tests
   that need real git-lfs skip where git-lfs is not installed; before 3.6.0.48's tag they were run with it on one
-  Windows PC.
+  Windows PC and, in GitHub's checks of the release branch, on GitHub's Linux, macOS and Windows machines.
 - **More that 3.6.0.48 leaves as it is: MCP displays, exports, `ollama.hosts` names and the close trace.** The rule
   that shows a random-looking value as `<redacted>` in `halo mcp list`, `get`, `fix`, `/mcp`, `halo mcp add`'s
   confirmation line and `halo media`'s status ([COMMANDS-mcp.md](COMMANDS-mcp.md) gives it) also hides some ordinary
@@ -1533,6 +1559,14 @@ them, joined two of them into one, split one in two and took one away. What the 
   makes the write fail. When uv is missing, the installers run uv's own install script as they fetch it, at the
   version they name (`curl ... | sh` in `scripts/install-halo.sh`, `irm ... | iex` in `scripts/install-halo.ps1`),
   with no checksum of that script.
+- **A Read rule is not held against a command that lists a folder.** Your Read deny and ask rules are held against the
+  files of the commands Halo reads as file readers (the item above on the commands Halo knows), not against what `ls`,
+  `find`, `du`, `git`, `realpath` or `readlink` name, so under a deny rule `Read(~/.ssh/**)` `cat ~/.ssh/id_rsa` is
+  refused in every mode while `ls ~/.ssh`, `find ~/.ssh` and `du -a ~/.ssh` get only the row of a read outside the
+  working folders (asked in `default`, `acceptEdits` and `plan`, where a workflow run's command consent lifts the ask,
+  refused in `dontAsk`, allowed in `auto` and `bypassPermissions`), and under `Read(./secret/**)` in the working
+  folders `ls secret` is allowed in every mode: keep such a folder outside the working folders, where a listing of it
+  is asked about in `default`, `acceptEdits` and `plan` when no consent covers it and refused in `dontAsk`.
 
 ## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
 

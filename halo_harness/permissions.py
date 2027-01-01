@@ -3774,13 +3774,27 @@ class PermissionEngine:
                     return False
         return True
 
+    @staticmethod
+    def _whole_tool_rule(rules: list, tool: str) -> Optional[Rule]:
+        """3.6.0.49: the first rule for `tool` as a whole: its bare name (`Read`) or a tool-name pattern (`Re*`)."""
+        return next((r for r in rules if (r.kind == "bare" and r.tool == tool)
+                     or (r.kind == "tool_glob" and fnmatch.fnmatchcase(tool, r.tool))), None)
+
     def _unplaced_read(self) -> Decision:
         """3.6.0.46 LF-1 (r2): a read of a file Halo cannot place (a `file:` address it cannot read as one local path)
-        meets every Read deny and ask path rule; without one it is decided as a read outside the working folders."""
+        meets every Read deny and ask path rule; without one it is decided as a read outside the working folders.
+        3.6.0.49: it meets a rule for the whole Read tool too (`Read` alone, or a tool-name pattern such as `Re*`),
+        as a read Halo can place does; such a rule was passed over here, so the address got the mode's answer."""
         deny = self._first_path_rule(self.deny_rules, "Read")
+        if deny is None:
+            deny = self._whole_tool_rule(self.deny_rules, "Read")
         if deny is not None:
             return Decision("deny", f"denied by rule {deny.raw!r}", source=deny.source, matched_rule=deny)
-        ask = self._first_path_rule(self.ask_rules, "Read") if self.mode != "bypassPermissions" else None
+        ask = None
+        if self.mode != "bypassPermissions":
+            ask = self._first_path_rule(self.ask_rules, "Read")
+            if ask is None:
+                ask = self._whole_tool_rule(self.ask_rules, "Read")
         if ask is not None:
             return self._resolve_ask("Read", {}, None, ask)
         if self.mode in ("auto", "bypassPermissions"):

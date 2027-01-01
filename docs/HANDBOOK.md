@@ -451,11 +451,12 @@ What these rules decide, and what they do not:
 
 **Plan mode** (Shift+Tab to it, `/plan on`, or `--permission-mode plan`)
 lets reads through -- Read, Glob, Grep and read-only Bash inside a working
-folder, WebFetch, WebSearch, BashOutput, Skill, ToolSearch,
-knowledge_search, recall, and an MCP tool its server marks read-only --
-and asks about a Read, Glob, Grep or read-only Bash command outside the
-working folders, as `default` does (refused where nobody can answer, as in
-print mode). Your
+folder (not one wrapped in another command or fed by `xargs`, which plan
+refuses wherever it reads), WebFetch, WebSearch, BashOutput, Skill,
+ToolSearch, knowledge_search, recall, and an MCP tool its server marks
+read-only -- and asks about a Read, Glob, Grep or read-only Bash command
+outside the working folders, as `default` does (refused where nobody can
+answer, as in print mode). Your
 deny and ask rules come first. It refuses writes (an Edit or Write of
 its plan file excepted) and every PowerShell command (one that only
 reads too), an allow rule of yours lifts neither, and the refusal names
