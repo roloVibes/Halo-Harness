@@ -261,11 +261,13 @@ you trust "a success", run the tests yourself.
   it (`./run_tests.sh`, `pytest`, `uv run python`, `conda run python`, `make test`), and a variable or a script that
   holds another shell's text (`bash -c $s`, `bash ./run.sh`, `wsl $cmd`). In a PowerShell line Halo cannot place (an
   unclosed quote elsewhere in it), a call whose built name a line break cuts is asked about under a deny rule, not
-  refused. A command on the line after a `#` that follows a statement starting with `++` or `,` gets the mode's
-  answer when a later quote, on that line or a later one, closes the one after the `#` (`++$a#'`, a line break,
-  then `New-Item x ; #'`); without that quote a deny rule on the command refuses the line. So a command that runs,
-  with consent or in a mode that lets commands run, can still do what the refused command was for, by another
-  route. Since 3.6.0.48 it also fires in Bash on the text Bash hands to cmd (`cmd
+  refused. A command on the line after a `#` right after a value that ends in neither a quote nor a closing bracket
+  gets the mode's answer when the statement, after its assignments, does not start with a variable, a type, a digit, a
+  quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`) and the quote after that `#` is closed
+  by one that stands after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ; #'`);
+  otherwise a deny rule on the command refuses the line. So a command that runs, with consent or in a mode that lets
+  commands run, can still do what the refused command was for, by another route. Since 3.6.0.48 it also fires in Bash
+  on the text Bash hands to cmd (`cmd
   /c python ...`, `cmd //c`, `cmd /k`, a `/c` glued to its text, with cmd's `^`, `@` and `call` read as cmd reads
   them, a path such as `C:\Tools\python.exe`) or to PowerShell (`powershell -Command "python ..."`, a prefix of
   `-Command` of three letters or more such as `-Com`, `/c`, `pwsh -c`, and the words after the switches when no switch
@@ -1063,8 +1065,9 @@ Halo cannot place".
   ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#the-git-and-gh-commands-that-only-read)), but gh's own config (its
   aliases among it) and its extensions are not read. Whether gh runs git in the repository, and whether that git
   starts the program the config names, was not checked: Halo counts it as if it did.
-- **A Read rule is held against the files of the commands Halo knows, not of every program.** Since 3.6.0.48 these
-  include the file `source` or `.` runs, the local files `scp`, `rsync` and `zip` send (with `scp -r`, `rsync -r` or
+- **A Read rule that names a path is held against the files of the commands Halo knows, not of every program.** Since
+  3.6.0.48 these include the file `source` or `.` runs, the local files `scp`, `rsync` and `zip` send (with `scp -r`,
+  `rsync -r` or
   `-a` and `zip -r`, the files below a folder they name), the files curl sends or reads (`-d @<file>`, `--data`,
   `--data-binary`, `--data-urlencode name@<file>`, `--json @<file>`, `-H @<file>`, `-F x=@<file>`, `-T`, `-K`,
   `-w @<file>`, `--url-query name@<file>`, `--proxy-header @<file>`, also inside a cluster such as `-sd @<file>`, and
@@ -1093,14 +1096,14 @@ Halo cannot place".
 - **On Windows Halo does not read a `file:` address with a host other than `localhost` as a path.** It cannot place
   `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in its path or with more
   slashes than `file:///`: a Read deny rule refuses such an address and a Read ask rule asks about it (`auto`
-  included), a rule that names a path whatever its path, and since 3.6.0.49 a bare `Read` rule too (up to 3.6.0.48 a
-  bare `Read` rule was not held against such an address); with neither it is decided as a Read outside the working
-  folders.
-  Since 3.6.0.48 the same holds for a path that starts with a drive's share name with no host or `localhost`
-  (`file://localhost/c$/x`, `file:///c$/x`, also with the `$` written `%24`); up to 3.6.0.47 Halo read it as a
-  folder `c$` of the current drive, so no Read rule that names a path of the share's files saw it (a bare `Read`
-  deny rule refused it in 3.6.0.46 and 3.6.0.47, as a Read of that folder, and not in 3.6.0.48). Whether Windows or a
-  browser opens these as the share, or as a folder `c$`, was not checked.
+  included), a rule that names a path whatever its path, and since 3.6.0.49 a rule for the whole Read tool too (a bare
+  `Read`, or a tool-name pattern such as `Re*`; up to 3.6.0.48 such a rule was not held against such an address); with
+  neither it is decided as a Read outside the working folders. Since 3.6.0.48 the same holds for a path that starts
+  with a drive's share name with no host or `localhost` (`file://localhost/c$/x`, `file:///c$/x`, also with the `$`
+  written `%24`); up to 3.6.0.47 Halo read it as a folder `c$` of the current drive, so no Read rule that names a path
+  of the share's files saw it (a rule for the whole Read tool met it in 3.6.0.46 and 3.6.0.47, as a Read of that
+  folder, and not in 3.6.0.48). Whether Windows or a browser opens these as the share, or as a folder `c$`, was not
+  checked.
 - **The Browser checks the live page before it takes the page's text or picture, not after.** Since 3.6.0.48, after a
   Browser action and before its answer, Halo reads the page's live address and the address of each frame in it. When a
   `file:` address other than the one the call was decided on is a Read that is denied or would ask, the answer is a
@@ -1438,8 +1441,10 @@ Halo cannot place".
   command names, following its links, not what a reader that walks folders (`grep -r`, `find`, `du`) finds below it: a
   link below such a folder that leads out of the working folders, and a hard link, are read as inside. So a walker of
   the read-only list that follows links (`grep -R`, `find -L`, `ls -RL`, `du -L`) started in the working folders reads
-  outside through such a link without a question; a Read deny rule on the outside folder still refuses `grep -R`,
-  not `find -L`, `ls -RL` or `du -L`, which list the names there (`du` the sizes too). `rg -L` and
+  outside through such a link without a question; a Read deny rule on the outside folder still refuses `grep -R` where
+  the link is one to a file or a Windows junction, or where the command names the link, not a `grep -R` that walks
+  into a symbolic link to a folder, nor `find -L`, `ls -RL` or `du -L`, which list the names there (`du` the sizes
+  too). `rg -L` and
   `tree -l` are not on that list: they get the mode's answer for any other command, and where that allows them
   (`auto`, `bypassPermissions`, an allow rule of yours outside `plan`) they read outside the same way. A glob is rated
   by the files it matches when Halo decides, up to 200: with more, by the first 200 and its literal folder. What
@@ -1559,14 +1564,18 @@ Halo cannot place".
   makes the write fail. When uv is missing, the installers run uv's own install script as they fetch it, at the
   version they name (`curl ... | sh` in `scripts/install-halo.sh`, `irm ... | iex` in `scripts/install-halo.ps1`),
   with no checksum of that script.
-- **A Read rule is not held against a command that lists a folder.** Your Read deny and ask rules are held against the
-  files of the commands Halo reads as file readers (the item above on the commands Halo knows), not against what `ls`,
-  `find`, `du`, `git`, `realpath` or `readlink` name, so under a deny rule `Read(~/.ssh/**)` `cat ~/.ssh/id_rsa` is
-  refused in every mode while `ls ~/.ssh`, `find ~/.ssh` and `du -a ~/.ssh` get only the row of a read outside the
-  working folders (asked in `default`, `acceptEdits` and `plan`, where a workflow run's command consent lifts the ask,
-  refused in `dontAsk`, allowed in `auto` and `bypassPermissions`), and under `Read(./secret/**)` in the working
-  folders `ls secret` is allowed in every mode: keep such a folder outside the working folders, where a listing of it
-  is asked about in `default`, `acceptEdits` and `plan` when no consent covers it and refused in `dontAsk`.
+- **A Read rule is not held against a command that lists a folder.** Your Read deny and ask rules that name a path are
+  held against the files of the commands Halo reads as file readers (the item above on the commands Halo knows), not
+  against what `ls`, `find`, `du`, `git`, `realpath` or `readlink` name, so under a deny rule `Read(~/.ssh/**)` `cat
+  ~/.ssh/id_rsa` is refused in every mode while in Bash `ls ~/.ssh`, `find ~/.ssh` and `du -a ~/.ssh` get only the row
+  of a read outside the working folders (asked in `default`, `acceptEdits` and `plan`, where a workflow run's command
+  consent lifts the ask, refused in `dontAsk`, allowed in `auto` and `bypassPermissions`), and under
+  `Read(./secret/**)` in the working folders `ls secret` is allowed in every mode: keep such a folder outside the
+  working folders, where a listing of it is asked about in `default`, `acceptEdits` and `plan` when no consent covers
+  it and refused in `dontAsk`. In the PowerShell tool `Get-ChildItem ~/.ssh` gets, under that rule, the mode's answer
+  for any other command (asked in `default` and `acceptEdits`, refused in `plan` and `dontAsk`, allowed in `auto` and
+  `bypassPermissions`). A rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) is held
+  against no command's files: under a deny rule `Read`, `cat x.txt` in the working folders is allowed in every mode.
 
 ## The ready-made hooks (`turn.format_after_edit`, `turn.tests_before_stop`)
 

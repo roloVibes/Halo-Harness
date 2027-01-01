@@ -290,14 +290,14 @@ command that did not start can keep its mark ([KNOWN-LIMITS.md](KNOWN-LIMITS.md)
 What it allows: a command (Bash, PowerShell) of that agent that a permission mode would ask about (the agent's own
 careful setting, or your session's own mode), whatever mode your session is in. What it never allows: a call a deny
 rule refuses, a call an ask rule of yours names (asked, so refused where nobody can answer), a command that writes
-where an ask rule of yours for changes points (a place Halo can read in the command's own text), a reader or writer of
-a path a Read or Edit rule denies (a path Halo can read in the command's own text), a command your own PreToolUse hook
-refuses or an enabled pack's policy refuses or asks about, a command sent to the background (its shell would outlive
-the run), plan's ban, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper, a later
-run or main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and Write
-calls, so where nobody can answer those are refused. Since 3.6.0.46, while you have an ask rule for changes to a path,
-it also lets no Bash command run that writes to a target Halo cannot place (`echo checked >> $F`), nor since 3.6.0.48
-a PowerShell one ([more](ARCHITECTURE-shell.md#command-consent)). Both are tested on stand-ins only.
+where an ask rule of yours for changes points (a place Halo can read in the command's own text), a command Halo reads,
+in the command's own text, as a reader or writer of a path a Read or Edit rule denies, a command your own PreToolUse
+hook refuses or an enabled pack's policy refuses or asks about, a command sent to the background (its shell would
+outlive the run), plan's ban, `--restricted`, a tool the agent does not have, or any other agent of the run, a helper,
+a later run or main. It never gives a wider mode: an agent that asks before changes is still asked before its Edit and
+Write calls, so where nobody can answer those are refused. Since 3.6.0.46, while you have an ask rule for changes to a
+path, it also lets no Bash command run that writes to a target Halo cannot place (`echo checked >> $F`), nor since
+3.6.0.48 a PowerShell one ([more](ARCHITECTURE-shell.md#command-consent)). Both are tested on stand-ins only.
 
 **Run for real, or tested on stand-ins** (3.6.0.33; 3.6.0.40). A command under consent can itself change files, so a
 refused Edit does not mean the file stayed as it was: a command of the same run may have made that change. Nor does a

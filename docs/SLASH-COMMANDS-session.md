@@ -296,11 +296,12 @@ where the plan file is. Either switch is told to the model before its next
 call (the plan-mode note with the plan file's path, or "Plan mode is off:
 implement the plan."). In plan mode (your deny and ask rules first) a
 Read, Glob, Grep or read-only Bash command inside a working folder (not
-one wrapped in another command or fed by `xargs`, which plan refuses
-wherever it reads), the read tools and the web run, a Read, Glob, Grep or
-read-only Bash command outside the working folders is asked about as in
-`default` (refused where nobody can answer, as in print mode), and a write
-(an Edit or Write of the plan file
+one wrapped in another command, fed by `xargs` or led by a variable
+setting such as `FOO=1`, which plan refuses wherever it reads), the read
+tools and the web run, a Read, Glob, Grep or read-only Bash command
+outside the working folders is asked about as in `default` (refused where
+nobody can answer, as in print mode), and a write (an Edit or Write of the
+plan file
 excepted), or any PowerShell command (one that only reads too), is
 refused with the way out named -- see
 [Permissions](ARCHITECTURE-permissions.md). The plan itself is answered on

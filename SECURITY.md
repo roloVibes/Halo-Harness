@@ -257,11 +257,13 @@ modules that hold it, where it names any.
   `G"et"-Content`, `r'm'`) is read as PowerShell reads it, and a command in a double-quoted string's `$( )`, or behind
   curly quotes or a comment, is held against the same deny, ask, Read and Edit rules
   (`tests/test_security_round7_powershell.py`).
-  A command on the line after a `#` right after an assignment's `=`, an operator or a value is not held against
-  them when a quote after that `#` is closed by a later one (`$a=$b#'`, a line break, then `New-Item x ; #'`):
-  3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the mode's answer, save a redirect
-  in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except after a statement that starts with `++`
-  or `,` (`++$a#'`).
+  A command on the line after a `#` right after an assignment's `=`, an operator or a value that ends in neither a
+  quote nor a closing bracket is not held against them when the quote after that `#` is closed by one that stands
+  after the command and none is left open after it (`$a=$b#'`, a line break, then `New-Item x ; #'`): 3.6.0.46 and
+  3.6.0.47 do not read that `#` as a comment, and the command gets the mode's answer, save a redirect in it, which an
+  Edit deny rule refuses; 3.6.0.48 reads it as one, except right after a value in a statement that, after its
+  assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x
+  = .5#'`, `return $a#'`).
 - `git ls-remote --upload-pack` and `--exec`, `git grep --open-files-in-pager` abbreviated or as `O` in a word of
   short flags, and `git stash list` or `show` with `--output=`, `--ext-diff` or `-O` no longer count as commands that
   only read (`tests/test_security_round7_git.py`).
@@ -275,9 +277,10 @@ modules that hold it, where it names any.
 - A Browser open, read or screenshot of a `file:` address is also decided as a Read of that file, the stricter answer
   winning (on Windows after its `%` escapes are decoded; one Halo cannot place as a path of this computer is refused
   by a Read deny rule that names a path, whatever the path, and asked about under such a Read ask rule, and since
-  3.6.0.49 the same holds under a bare `Read` rule); another scheme than http, https and `file:` is decided as a
-  change; a `domain:` rule matches http and https addresses only, none with a `\` in its host part
-  (`tests/test_browser_tool.py`, `tests/test_security_round7_paths.py`).
+  3.6.0.49 the same holds under a rule for the whole Read tool, a bare `Read` or a tool-name pattern such as `Re*`);
+  another scheme than http, https and `file:` is decided as a change; a `domain:` rule matches http and https
+  addresses only, none with a `\` in its host part (`tests/test_browser_tool.py`,
+  `tests/test_security_round7_paths.py`).
 - No git command counts as one that only reads in a repository whose own config names a program or includes another
   file, or whose hooks folder holds `post-index-change`, nor after a `cd` Halo cannot follow, after `BROWSER=`,
   `GH_CONFIG_DIR=`, `XDG_CONFIG_HOME=` and four other such words (gh commands too), or with a `$'..'` quote (gh and
@@ -621,9 +624,10 @@ page.
   `tests/test_browser_tool_real.py` with a real Chrome).
 - On Windows a `file:` address with no host or `localhost` whose path starts with a drive's share name
   (`file://localhost/c$/x`) is one Halo cannot place: a Read deny rule that names a path refuses it, whatever the
-  path, and such a Read ask rule asks about it. 3.6.0.48 did not hold a bare `Read` rule against such an address
-  (3.6.0.46 and 3.6.0.47 refused this spelling under one, read as a folder `c$`); 3.6.0.49 does, see "3.6.0.49: a
-  bare Read rule and an address Halo cannot place" below (`tests/test_security_round7_paths.py`).
+  path, and such a Read ask rule asks about it. 3.6.0.48 did not hold a rule for the whole Read tool (a bare `Read`,
+  or a tool-name pattern such as `Re*`) against such an address (3.6.0.46 and 3.6.0.47 held one against this spelling,
+  which they read as a folder `c$`); 3.6.0.49 does, see "3.6.0.49: a bare Read rule and an address Halo cannot place"
+  below (`tests/test_security_round7_paths.py`).
 - A question about a Read, Glob or Grep outside the working folders through a link names where the link leads
   (`tests/test_permissions.py`).
 - A plugin's or a pack's PowerShell hook under a folder whose path holds a character PowerShell reads gets that path
@@ -683,7 +687,7 @@ page.
 
 3.6.0.49 corrects sentences of 3.6.0.48's notes and pages ([docs/CORRECTIONS.md](docs/CORRECTIONS.md) lists each). One
 of them named a fault of the code, not only of its words, and 3.6.0.49 fixes that one, with a test that fails on
-3.6.0.48's code; nothing else in Halo's code changes in 3.6.0.49.
+3.6.0.48's code on Windows; nothing else in Halo's code changes in 3.6.0.49.
 
 - On Windows a Browser open, read or screenshot of a `file:` address Halo cannot place as a path of this computer
   (`file://server/share/x`, `file://localhost/c$/x`) meets a bare `Read` rule too, and a rule with a tool-name

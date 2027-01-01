@@ -166,7 +166,8 @@ for a file below that folder does (under `Read(.env)`, `grep -rn foo *.md` with 
 ## Reads outside the working folders (3.6.0.48)
 
 Up to 3.6.0.47 every mode allowed a Bash command that only reads (`ls`, `cat`, `head`, `grep`, `find`, `git status`
-...) whatever path it named, unless a Read deny rule of yours (or, outside `bypassPermissions`, a Read ask rule) named
+...) whatever path it named (`plan` refused one wrapped in another command, fed by `xargs` or led by a variable
+setting, as it still does), unless a Read deny rule of yours (or, outside `bypassPermissions`, a Read ask rule) named
 the path of one of the commands Halo read as file readers (`cat`, `head`, `grep` ...; not `ls`, `find`, `du`, `git`,
 `realpath` or `readlink`, nor `fold`, `fmt`, `expand`, `unexpand`, `pr`, `column`, `comm` or `tsort`, which 3.6.0.48
 added to them). Since 3.6.0.48 Halo reads the paths such a command names: the operands of `ls`, `cat`, `head`, `tail`,
@@ -304,8 +305,9 @@ it, under an ask rule; the 3.6.0.46 PowerShell one under a deny rule): no real r
 
 ## The git and gh commands that only read
 
-Every mode allows a Bash command that only reads on paths in the working folders, but `plan` refuses one wrapped in
-another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads (the table is on
+Every mode allows a Bash command that only reads on paths in the working folders, but `plan` only where each of its
+parts is a read-only command as it is written: it refuses one wrapped in another command (`timeout 5 cat x.txt`), fed
+by `xargs` or led by a variable setting (`FOO=1 cat x.txt`), wherever it reads (the table is on
 [ARCHITECTURE-permissions.md](ARCHITECTURE-permissions.md#permissions-grammar-modes-and-what-auto-means-here)).
 Since 3.6.0.46 none of these counts as one, so each is asked in `default` and `acceptEdits` and refused in `plan` and
 `dontAsk` (`auto` allows it): a `git`, `gh` or `find` command with a `$'..'` quote (`echo` and `cat` with one are

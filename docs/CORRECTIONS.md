@@ -14,7 +14,7 @@ are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
 Every place is the file and line as of tag `v3.6.0.48`: the lines that the change replaces or follows. A sentence
 quoted under an entry stands within those lines; where the change replaces more than that sentence, the place is wider
-than it. The section has 43 entries for the pages, thirty-nine for released notes and forty-five for this list itself.
+than it. The section has 44 entries for the pages, thirty-nine for released notes and forty-six for this list itself.
 A link inside a quoted sentence is written as it resolves from this page, where the page's own would not: a link to a
 heading of the quoted page itself, and a link of a page outside `docs/`. The words are the page's. Where an entry
 quotes a long passage in part, `...` stands for words of the page that are left out, and the words between are the
@@ -27,18 +27,25 @@ reading on tag `v3.6.0.48` (2026-12-31) found saying more, or less, than the cod
 fault of the code: a bare `Read` rule was not held against a `file:` address Halo cannot place. 3.6.0.49 fixes it, so
 the entries for that sentence and for the places that repeat it give what 3.6.0.49 does, and SECURITY.md has a new
 section for the fix. The other entries change nothing in what Halo does: they say what 3.6.0.48 did and 3.6.0.49 does.
-The largest group is about what a Read rule is held against for a Bash command: the files of the commands Halo reads
-as file readers, not what `ls`, `find`, `du`, `git`, `realpath` or `readlink` name; the limits page has a new line for
-it. Others say what `plan` refuses inside the working folders, where a PowerShell line nested four shells deep meets a
-rule, which of Halo's git calls deny a transport by name, what the masks of an MCP error text keep, and where tests
-ran: several sentences said "in Windows PowerShell 5.1 only", "on Linux only" or "not run on macOS" of a test that
-passed on more of GitHub's machines before 3.6.0.48's tag, by the records of GitHub's checks. Three of the reading's
-73 findings have no entry, because the words hold: a clause of 3.6.0.48's notes on what `plan` refuses, a clause of
-its Known limits on `NO_PROXY`, and a sentence of 3.3.12.0's notes on `halo studio --session`. Five entries come from
-no finding of that reading: the limits page counted real runs up to the checks on 3.6.0.47's tag, and the checks on
-3.6.0.48's tag (2026-12-31) were made after 3.6.0.48's release; its opening paragraph and four places that count the
-installer's runs now count them. The entry for the page's list of what is not run for real also holds the new item for
-3.6.0.49's fix.
+The largest group is about what a Read rule that names a path is held against for a Bash command: the files of the
+commands Halo reads as file readers, not what `ls`, `find`, `du`, `git`, `realpath` or `readlink` name; the limits
+page has a new line for it. Others say what `plan` refuses inside the working folders, where a PowerShell line nested
+four shells deep meets a rule, which of Halo's git calls deny a transport by name, what the masks of an MCP error text
+keep, and where tests ran: several sentences said "in Windows PowerShell 5.1 only", "on Linux only" or "not run on
+macOS" of a test that passed on more of GitHub's machines before 3.6.0.48's tag, by the records of GitHub's checks.
+Three of the reading's 73 findings have no entry, because the words hold: a clause of 3.6.0.48's notes on what `plan`
+refuses, a clause of its Known limits on `NO_PROXY`, and a sentence of 3.3.12.0's notes on `halo studio --session`.
+Seven entries come from no finding of that reading. Five: the limits page counted real runs up to the checks on
+3.6.0.47's tag, and the checks on 3.6.0.48's tag (2026-12-31) were made after 3.6.0.48's release; its opening
+paragraph and four places that count the installer's runs now count them. The entry for the page's list of what is not
+run for real also holds the new item for 3.6.0.49's fix. Two came from the reading of this change before its tag: a
+heading of the limits page said "A Read rule" of what holds for a Read rule that names a path, and the entry of this
+list that quotes the heading has a dated line. Each entry was written by one reader of the code and the records and
+checked by a second, told to show it still wrong: the second changed 39 entries and added one. The 17 entries for this
+version's fix, the six for the limits page's counts of real runs and smaller changes to about 20 more (for most, the
+words a dated line begins with) had one writer and no second reader then. Before the tag nine more readers read the
+whole change once, each a part of it: 32 of their 42 findings led to a change of the texts, two entries were added,
+and what was changed then was not read again.
 
 ### The pages
 
@@ -51,7 +58,7 @@ installer's runs now count them. The entry for the page's list of what is not ru
     an address Halo cannot place" below, and the notes of 3.6.0.47 in [CHANGELOG.md](../CHANGELOG.md), name them):
     update with `halo update` (`halo --version` says which you run)."
   - The evidence: 3.6.0.49 fixes a fault that 3.6.0.48 has: `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`SECURITY.md:71-77`**
   - Was: "Since 3.6.0.48 it there also gives every `git diff` `--no-ext-diff` (no `diff.external`, no
@@ -73,16 +80,22 @@ installer's runs now count them. The entry for the page's list of what is not ru
   - Was: "A PowerShell command word written with PowerShell's escape character or with quotes inside it ... is held
     against the same deny, ask, Read and Edit rules (`tests/test_security_round7_powershell.py`)."
   - Now: Added after it, nothing removed: "A command on the line after a `#` right after an assignment's `=`, an
-    operator or a value is not held against them when a quote after that `#` is closed by a later one (`$a=$b#'`, a
-    line break, then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets
-    the mode's answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except after
-    a statement that starts with `++` or `,` (`++$a#'`)."
+    operator or a value that ends in neither a quote nor a closing bracket is not held against them when the quote
+    after that `#` is closed by one that stands after the command and none is left open after it (`$a=$b#'`, a line
+    break, then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the
+    mode's answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except right
+    after a value in a statement that, after its assignments, does not start with a variable, a type, a digit, a
+    quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`)."
   - The evidence: In 3.6.0.46: read in the code at tag `v3.6.0.46` (`halo_harness/perm_ps.py` `as_read` and
     `halo_harness/perm_ps_allow.py` `_parse` take a `#` as a comment only after white space or a separator; the same
     at `v3.6.0.47`) and tried by a script against the code of tags `v3.6.0.46` and `v3.6.0.47`, in a scratch home,
-    with and without a later quote. Since 3.6.0.48: `tests/test_security_round8e2.py`
-    `test_a_hash_after_an_equals_sign_is_read_as_a_comment` and `tests/test_security_round8r_ps2.py`
-    `a_hash_after_a_value_is_a_comment_and_hides_no_command`, for deny and ask rules on a name.
+    with the quote after the `#` closed after the command, closed before it, left open and absent. Since 3.6.0.48:
+    `tests/test_security_round8e2.py` `test_a_hash_after_an_equals_sign_is_read_as_a_comment` and
+    `tests/test_security_round8r_ps2.py` `a_hash_after_a_value_is_a_comment_and_hides_no_command`, for deny and ask
+    rules on a name. The statements in which 3.6.0.48 does not read the `#` as a comment, the values that end in a
+    quote or a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`,
+    `expression_mode`) at tag `v3.6.0.48` and tried by a script against the code of tags `v3.6.0.46`, `v3.6.0.47` and
+    `v3.6.0.48`; no test holds these.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`SECURITY.md:268-272`**
   - Was: "A Browser open, read or screenshot of a `file:` address is also decided as a Read of that file, the stricter
@@ -93,13 +106,14 @@ installer's runs now count them. The entry for the page's list of what is not ru
   - Now: "A Browser open, read or screenshot of a `file:` address is also decided as a Read of that file, the stricter
     answer winning (on Windows after its `%` escapes are decoded; one Halo cannot place as a path of this computer is
     refused by a Read deny rule that names a path, whatever the path, and asked about under such a Read ask rule, and
-    since 3.6.0.49 the same holds under a bare `Read` rule); another scheme than http, https and `file:` is decided as
-    a change; a `domain:` rule matches http and https addresses only, none with a `\` in its host part
-    (`tests/test_browser_tool.py`, `tests/test_security_round7_paths.py`)."
+    since 3.6.0.49 the same holds under a rule for the whole Read tool, a bare `Read` or a tool-name pattern such as
+    `Re*`); another scheme than http, https and `file:` is decided as a change; a `domain:` rule matches http and
+    https addresses only, none with a `\` in its host part (`tests/test_browser_tool.py`,
+    `tests/test_security_round7_paths.py`)."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tags `v3.6.0.46`, `v3.6.0.47` and
     `v3.6.0.48`: only a Read rule that names a path was held against such an address.
     `tests/test_security_round7_paths.py` `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place`
-    holds what 3.6.0.49 does, and fails on 3.6.0.48's code.
+    holds what 3.6.0.49 does, and fails on 3.6.0.48's code on Windows.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`SECURITY.md:447-448`**
   - Was: "Halo deletes a backslash at the end of a line as bash does before it reads a Bash line's words for the Read
@@ -178,8 +192,9 @@ installer's runs now count them. The entry for the page's list of what is not ru
   - Now: "A Git LFS extension a repository's own config names counts as a program for the permission side, and Halo's
     own git in a folder you have not trusted runs no Git LFS where the folder names one
     (`tests/test_security_round8r_git.py`; real git-lfs where it is installed; they skip where it is not)."
-  - The evidence: `tests/test_security_round8r_git.py` `_need_lfs` skips the tests that need real git-lfs only where
-    `git lfs version` fails; the module has no skip for a system.
+  - The evidence: `tests/test_security_round8r_git.py`: the tests that need real git-lfs skip where `git lfs version`
+    fails (`_need_lfs`), where the temp folder's path holds a space and, the first of them, where git-lfs runs no
+    extension for a plain `git status`; the module has no skip for a system.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`SECURITY.md:539-541`**
   - Was: "Before git 2.31 (or an unreadable version) the settings Halo's own git turns off go on the command line too,
@@ -246,13 +261,14 @@ installer's runs now count them. The entry for the page's list of what is not ru
     it (`tests/test_security_round7_paths.py`)."
   - Now: "On Windows a `file:` address with no host or `localhost` whose path starts with a drive's share name
     (`file://localhost/c$/x`) is one Halo cannot place: a Read deny rule that names a path refuses it, whatever the
-    path, and such a Read ask rule asks about it. 3.6.0.48 did not hold a bare `Read` rule against such an address
-    (3.6.0.46 and 3.6.0.47 refused this spelling under one, read as a folder `c$`); 3.6.0.49 does, see "3.6.0.49: a
-    bare Read rule and an address Halo cannot place" below (`tests/test_security_round7_paths.py`)."
+    path, and such a Read ask rule asks about it. 3.6.0.48 did not hold a rule for the whole Read tool (a bare `Read`,
+    or a tool-name pattern such as `Re*`) against such an address (3.6.0.46 and 3.6.0.47 held one against this
+    spelling, which they read as a folder `c$`); 3.6.0.49 does, see "3.6.0.49: a bare Read rule and an address Halo
+    cannot place" below (`tests/test_security_round7_paths.py`)."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tag `v3.6.0.48` and the Browser branch of
     `PermissionEngine.decide` at tags `v3.6.0.46` and `v3.6.0.47`; `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code and holds
-    3.6.0.49's.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows
+    and holds 3.6.0.49's.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`SECURITY.md:609-611`**
   - Was: "A plugin's or a pack's PowerShell hook under a folder whose path holds a character PowerShell reads gets
@@ -270,8 +286,8 @@ installer's runs now count them. The entry for the page's list of what is not ru
   - Now: added after this line, nothing removed: "## 3.6.0.49: a bare Read rule and an address Halo cannot place
     3.6.0.49 corrects sentences of 3.6.0.48's notes and pages ([docs/CORRECTIONS.md](CORRECTIONS.md) lists each). One
     of them named a fault of the code, not only of its words, and 3.6.0.49 fixes that one, with a test that fails on
-    3.6.0.48's code; nothing else in Halo's code changes in 3.6.0.49. - On Windows a Browser open, read or screenshot
-    of a `file:` address Halo cannot place as a path of this computer (`file://server/share/x`,
+    3.6.0.48's code on Windows; nothing else in Halo's code changes in 3.6.0.49. - On Windows a Browser open, read or
+    screenshot of a `file:` address Halo cannot place as a path of this computer (`file://server/share/x`,
     `file://localhost/c$/x`) meets a bare `Read` rule too, and a rule with a tool-name pattern that matches Read
     (`Re*`): such a deny rule refuses it in every mode and such an ask rule asks about it, `auto` included. From
     3.6.0.46 to 3.6.0.48 only a Read rule that names a path was held against such an address, so under a bare `Read`
@@ -280,26 +296,31 @@ installer's runs now count them. The entry for the page's list of what is not ru
     (`tests/test_security_round7_paths.py`)."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tags `v3.6.0.46`, `v3.6.0.47` and
     `v3.6.0.48`, and in 3.6.0.49's, which also takes `_whole_tool_rule`; `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code and holds
-    3.6.0.49's.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows
+    and holds 3.6.0.49's.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/ARCHITECTURE-shell.md:168-170`**
   - Was: "Up to 3.6.0.47 every mode allowed a Bash command that only reads (`ls`, `cat`, `head`, `grep`, `find`, `git
     status` ...) whatever path it named, unless a Read deny rule of yours named that path (or, outside
     `bypassPermissions`, a Read ask rule)."
   - Now: "Up to 3.6.0.47 every mode allowed a Bash command that only reads (`ls`, `cat`, `head`, `grep`, `find`, `git
-    status` ...) whatever path it named, unless a Read deny rule of yours (or, outside `bypassPermissions`, a Read ask
+    status` ...) whatever path it named (`plan` refused one wrapped in another command, fed by `xargs` or led by a
+    variable setting, as it still does), unless a Read deny rule of yours (or, outside `bypassPermissions`, a Read ask
     rule) named the path of one of the commands Halo read as file readers (`cat`, `head`, `grep` ...; not `ls`,
     `find`, `du`, `git`, `realpath` or `readlink`, nor `fold`, `fmt`, `expand`, `unexpand`, `pr`, `column`, `comm` or
     `tsort`, which 3.6.0.48 added to them)."
   - The evidence: Read in `halo_harness/permissions.py` of tag `v3.6.0.47` (`_BASH_FILE_READERS`,
     `_bash_unit_read_hit`, `_decide_bash`) and of tag `v3.6.0.48` (the same list with the eight verbs added); tried by
-    a script against the code of both tags, in a scratch home.
+    a script against the code of both tags, in a scratch home. What `plan` refused (`timeout 5 cat x.txt`, `FOO=1 cat
+    x.txt` and `ls | xargs cat` in the working folders) was tried against the code of tags `v3.6.0.46`, `v3.6.0.47`
+    and `v3.6.0.48`.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/ARCHITECTURE-shell.md:305-306`**
   - Was: "Every mode allows a Bash command that only reads on paths in the working folders (the table is on ...)."
-  - Now: "Every mode allows a Bash command that only reads on paths in the working folders, but `plan` refuses one
-    wrapped in another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads (the table is on ...)."
+  - Now: "Every mode allows a Bash command that only reads on paths in the working folders, but `plan` only where each
+    of its parts is a read-only command as it is written: it refuses one wrapped in another command (`timeout 5 cat
+    x.txt`), fed by `xargs` or led by a variable setting (`FOO=1 cat x.txt`), wherever it reads (the table is on
+    ...)."
   - The evidence: Read in `halo_harness/permissions.py` `_decide_bash`: in `plan` the ban on a line that is not
     read-only as written (`_bash_command_all_segments_readonly`) runs before the read-only list's allow; tried by a
     script against the code of tag `v3.6.0.48`, in a scratch home.
@@ -314,12 +335,12 @@ installer's runs now count them. The entry for the page's list of what is not ru
     and an address it cannot read as one path of this computer (a host other than `localhost`, as in
     `file://server/share/x`, more slashes than `file:///`, `%2F` or `%5C` in its path, or, since 3.6.0.48, a path that
     starts with a drive's share name, as in `file://localhost/c$/x`) is refused by a Read deny rule that names a path,
-    whatever the path, or, since 3.6.0.49, by a bare `Read` deny rule, asked about under such a Read ask rule, and
-    else decided as a Read outside the working folders."
+    whatever the path, or, since 3.6.0.49, by a deny rule for the whole Read tool (a bare `Read`, or a tool-name
+    pattern such as `Re*`), asked about under such ask rules, and else decided as a Read outside the working folders."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tags `v3.6.0.46`, `v3.6.0.47` and
     `v3.6.0.48`: only a Read rule that names a path was held against such an address.
     `tests/test_security_round7_paths.py` `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place`
-    holds what 3.6.0.49 does, and fails on 3.6.0.48's code.
+    holds what 3.6.0.49 does, and fails on 3.6.0.48's code on Windows.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/COMMANDS-mcp.md:95-97`**
   - Was: "... a hex or base64 run counts only when no letter, digit or `_` stands right before or after it, a UUID
@@ -337,9 +358,9 @@ installer's runs now count them. The entry for the page's list of what is not ru
     about a Read, Glob, Grep or read-only Bash command outside the working folders, as `default` does (refused where
     nobody can answer, as in print mode)."
   - Now: "lets reads through -- Read, Glob, Grep and read-only Bash inside a working folder (not one wrapped in
-    another command or fed by `xargs`, which plan refuses wherever it reads), WebFetch, ... -- and asks about a Read,
-    Glob, Grep or read-only Bash command outside the working folders, as `default` does (refused where nobody can
-    answer, as in print mode)."
+    another command, fed by `xargs` or led by a variable setting such as `FOO=1`, which plan refuses wherever it
+    reads), WebFetch, ... -- and asks about a Read, Glob, Grep or read-only Bash command outside the working folders,
+    as `default` does (refused where nobody can answer, as in print mode)."
   - The evidence: Read in `halo_harness/permissions.py` `_decide_bash` (plan's ban runs before the read-only list's
     allow and before the row of a read outside) and `halo_harness/crew/run_consent.py` `lift` (it answers an ask
     only); tried by a script against the code of tag `v3.6.0.48`, in a scratch home.
@@ -403,11 +424,16 @@ installer's runs now count them. The entry for the page's list of what is not ru
 - **`docs/KNOWN-LIMITS.md:256-258`**
   - Was: "A command on the line after a `#` that follows a statement starting with `++` or `,` (`++$a#'`) gets the
     mode's answer."
-  - Now: "A command on the line after a `#` that follows a statement starting with `++` or `,` gets the mode's answer
-    when a later quote, on that line or a later one, closes the one after the `#` (`++$a#'`, a line break, then
-    `New-Item x ; #'`); without that quote a deny rule on the command refuses the line."
-  - The evidence: Tried by a script against the code of tag `v3.6.0.48`, in a scratch home, under a deny rule
-    `PowerShell(New-Item:*)`; no test holds it.
+  - Now: "A command on the line after a `#` right after a value that ends in neither a quote nor a closing bracket
+    gets the mode's answer when the statement, after its assignments, does not start with a variable, a type, a digit,
+    a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`) and the quote after that `#` is
+    closed by one that stands after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ;
+    #'`); otherwise a deny rule on the command refuses the line."
+  - The evidence: Read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`) at tag `v3.6.0.48` and tried by a
+    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the statement starts
+    named here, values that end in a quote or a closing bracket, and the quote after the `#` closed after the command,
+    closed before it, left open and absent. That PowerShell itself takes the `#` as a comment after these starts was
+    read off Windows PowerShell 5.1's own parser, with nothing run. No test holds it.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:798-800`**
   - Was: "and on the tags of 3.6.0.42, 3.6.0.43, 3.6.0.44, 3.6.0.45, 3.6.0.46 and 3.6.0.47;"
@@ -444,23 +470,31 @@ installer's runs now count them. The entry for the page's list of what is not ru
     run on another PC, with another antivirus or in PowerShell 7."
   - The evidence: `rc3648/sitting_2026-12-31/W`: the line of README.md at the tag, typed by a script into Windows
     PowerShell 5.1 in a scratch home; the window after the PATH line printed 3.6.0.48's version.
-    `rc3648/defender_gate`: Windows' own antivirus log for the span of the checks made on 3.6.0.48's tag, which that
-    install falls in, holds two events, both the antivirus's own health reports, and no detection.
+    `rc3648/defender_gate` and `rc3648/defender_further_attempts`: Windows' own antivirus log for the three spans of
+    the checks made on 3.6.0.48's tag (12:02 to 13:05, which that install falls in, 14:42 to 15:02 and 15:05 to 15:17)
+    holds no detection; the first span holds two events, both the antivirus's own health reports, and the other two
+    none.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:931`**
   - Was: the section had no item for this.
   - Now: added at the end of the section, nothing removed: "- **A Read rule is not held against a command that lists a
-    folder.** Your Read deny and ask rules are held against the files of the commands Halo reads as file readers (the
-    item above on the commands Halo knows), not against what `ls`, `find`, `du`, `git`, `realpath` or `readlink` name,
-    so under a deny rule `Read(~/.ssh/**)` `cat ~/.ssh/id_rsa` is refused in every mode while `ls ~/.ssh`, `find
-    ~/.ssh` and `du -a ~/.ssh` get only the row of a read outside the working folders (asked in `default`,
-    `acceptEdits` and `plan`, where a workflow run's command consent lifts the ask, refused in `dontAsk`, allowed in
-    `auto` and `bypassPermissions`), and under `Read(./secret/**)` in the working folders `ls secret` is allowed in
-    every mode: keep such a folder outside the working folders, where a listing of it is asked about in `default`,
-    `acceptEdits` and `plan` when no consent covers it and refused in `dontAsk`."
+    folder.** Your Read deny and ask rules that name a path are held against the files of the commands Halo reads as
+    file readers (the item above on the commands Halo knows), not against what `ls`, `find`, `du`, `git`, `realpath`
+    or `readlink` name, so under a deny rule `Read(~/.ssh/**)` `cat ~/.ssh/id_rsa` is refused in every mode while in
+    Bash `ls ~/.ssh`, `find ~/.ssh` and `du -a ~/.ssh` get only the row of a read outside the working folders (asked
+    in `default`, `acceptEdits` and `plan`, where a workflow run's command consent lifts the ask, refused in
+    `dontAsk`, allowed in `auto` and `bypassPermissions`), and under `Read(./secret/**)` in the working folders `ls
+    secret` is allowed in every mode: keep such a folder outside the working folders, where a listing of it is asked
+    about in `default`, `acceptEdits` and `plan` when no consent covers it and refused in `dontAsk`. In the PowerShell
+    tool `Get-ChildItem ~/.ssh` gets, under that rule, the mode's answer for any other command (asked in `default` and
+    `acceptEdits`, refused in `plan` and `dontAsk`, allowed in `auto` and `bypassPermissions`). A rule for the whole
+    Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) is held against no command's files: under a deny
+    rule `Read`, `cat x.txt` in the working folders is allowed in every mode."
   - The evidence: Read in `halo_harness/permissions.py` (`_bash_read_deny_hit`, `_bash_unit_read_hit`,
     `_BASH_FILE_READERS`, `_bash_outside_reads`) and `halo_harness/crew/run_consent.py` `lift`; tried by a script
-    against the code of tag `v3.6.0.48`, in a scratch home.
+    against the code of tag `v3.6.0.48`, in a scratch home. The row of the PowerShell tool and the rows under a bare
+    `Read` and a `Re*` deny rule (`cat x.txt` and, in the PowerShell tool, `Get-Content x.txt` get the answer they get
+    with no rule) were tried by a script against the code of 3.6.0.49, in a scratch home on Windows.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:938-940`**
   - Was: "The last thirteen lines are 3.6.0.48's, and that version reworded many of the lines before them, joined two
@@ -475,6 +509,16 @@ installer's runs now count them. The entry for the page's list of what is not ru
   - The evidence: 3.6.0.49 adds one line at the end of the section (this list's 3.6.0.49 entry for
     `docs/KNOWN-LIMITS.md:931`) and a section to SECURITY.md (the entry for `SECURITY.md:658-659`).
   - Corrected 2027-01-01, in 3.6.0.49.
+- **`docs/KNOWN-LIMITS.md:1050-1051`**
+  - Was: "A Read rule is held against the files of the commands Halo knows, not of every program."
+  - Now: "A Read rule that names a path is held against the files of the commands Halo knows, not of every program."
+  - The evidence: Read in `halo_harness/permissions.py` `_bash_read_deny_hit`: it looks for a Read rule that names a
+    path, and a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) is passed over.
+    Tried by a script against the code of 3.6.0.49, in a scratch home on Windows: under a deny rule `Read` or `Re*`,
+    `cat x.txt` and (in the PowerShell tool) `Get-Content x.txt` get the answer they get with no rule, and under
+    `Read(./x.txt)` both are refused in every mode. The item on commands that list a folder, at the end of the
+    section, says what a rule for the whole tool does.
+  - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:1077-1084`**
   - Was: "It cannot place `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in
     its path or with more slashes than `file:///`: any Read deny rule refuses such an address, whatever its path, a
@@ -483,15 +527,16 @@ installer's runs now count them. The entry for the page's list of what is not ru
     the share's files saw it."
   - Now: "It cannot place `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in
     its path or with more slashes than `file:///`: a Read deny rule refuses such an address and a Read ask rule asks
-    about it (`auto` included), a rule that names a path whatever its path, and since 3.6.0.49 a bare `Read` rule too
-    (up to 3.6.0.48 a bare `Read` rule was not held against such an address); with neither it is decided as a Read
-    outside the working folders. Since 3.6.0.48 ... up to 3.6.0.47 Halo read it as a folder `c$` of the current drive,
-    so no Read rule that names a path of the share's files saw it (a bare `Read` deny rule refused it in 3.6.0.46 and
-    3.6.0.47, as a Read of that folder, and not in 3.6.0.48)."
+    about it (`auto` included), a rule that names a path whatever its path, and since 3.6.0.49 a rule for the whole
+    Read tool too (a bare `Read`, or a tool-name pattern such as `Re*`; up to 3.6.0.48 such a rule was not held
+    against such an address); with neither it is decided as a Read outside the working folders. Since 3.6.0.48 ... up
+    to 3.6.0.47 Halo read it as a folder `c$` of the current drive, so no Read rule that names a path of the share's
+    files saw it (a rule for the whole Read tool met it in 3.6.0.46 and 3.6.0.47, as a Read of that folder, and not in
+    3.6.0.48)."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tag `v3.6.0.48` and the Browser branch of
     `PermissionEngine.decide` at tags `v3.6.0.46` and `v3.6.0.47`; `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code and holds
-    3.6.0.49's.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows
+    and holds 3.6.0.49's.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:1097-1099`**
   - Was: "A page that frames a Read-denied file and a page that went to one are run with a real Chrome by one test;
@@ -552,11 +597,15 @@ installer's runs now count them. The entry for the page's list of what is not ru
     still refuses it."
   - Now: "So a walker of the read-only list that follows links (`grep -R`, `find -L`, `ls -RL`, `du -L`) started in
     the working folders reads outside through such a link without a question; a Read deny rule on the outside folder
-    still refuses `grep -R`, not `find -L`, `ls -RL` or `du -L`, which list the names there (`du` the sizes too)."
-  - The evidence: Read in `halo_harness/permissions.py` `_bash_unit_read_hit`: a Read rule is held against the
-    operands of the commands in `_BASH_FILE_READERS` (no `ls`, `find` or `du`), and a folder is walked only for
-    `_reader_walks_dirs` (`grep -r`/`-R`, `rg`, `ag`, `cp -r`, `tar c`); tried by a script against the code of tag
-    `v3.6.0.48`, in a scratch home.
+    still refuses `grep -R` where the link is one to a file or a Windows junction, or where the command names the
+    link, not a `grep -R` that walks into a symbolic link to a folder, nor `find -L`, `ls -RL` or `du -L`, which list
+    the names there (`du` the sizes too)."
+  - The evidence: Read in `halo_harness/permissions.py`: `_bash_unit_read_hit` holds a Read rule against the operands
+    of the commands in `_BASH_FILE_READERS` (no `ls`, `find` or `du`), a folder is walked only for
+    `_reader_walks_dirs` (`grep -r`/`-R`, `rg`, `ag`, `cp -r`, `tar c`), and that walk (`_dir_rule_hit`) checks a
+    linked file, walks a Windows junction and passes over a symbolic link to a folder; tried by a script against the
+    code of tag `v3.6.0.48`, in a scratch home on Windows, with a symbolic link to a folder, a symbolic link to a file
+    and a junction.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/KNOWN-LIMITS.md:1451-1453`**
   - Was: "A rule on a program's name is held against another shell's text since 3.6.0.48, and past three nested shells
@@ -575,20 +624,23 @@ installer's runs now count them. The entry for the page's list of what is not ru
   - Now: "The Git LFS extension tests that need real git-lfs skip where git-lfs is not installed; before 3.6.0.48's
     tag they were run with it on one Windows PC and, in GitHub's checks of the release branch, on GitHub's Linux,
     macOS and Windows machines."
-  - The evidence: `tests/test_security_round8r_git.py` `_need_lfs` skips the two tests only where `git lfs version`
-    fails. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests differ from the
-    tag's only in the version number and the packaged notes, show both tests passed on GitHub's Linux, macOS and
-    Windows machines; the record of a run on one Windows PC, on an earlier commit of the release branch, shows them
-    passed with git-lfs 3.5.1.
+  - The evidence: `tests/test_security_round8r_git.py`: the two tests skip where `git lfs version` fails
+    (`_need_lfs`), where the temp folder's path holds a space and, the first of them, where git-lfs runs no extension
+    for a plain `git status`. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests
+    differ from the tag's only in the version number and the packaged notes (the checks' own time limits and a pinned
+    tool of their environment differ too), show both tests passed on GitHub's Linux, macOS and Windows machines; the
+    record of a run on one Windows PC, on an earlier commit of the release branch, shows them passed with git-lfs
+    3.5.1.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/SLASH-COMMANDS-session.md:297-301`**
   - Was: "In plan mode (your deny and ask rules first) a Read, Glob, Grep or read-only Bash command inside a working
     folder, the read tools and the web run, a Read, Glob, Grep or read-only Bash command outside the working folders
     is asked about as in `default` (refused where nobody can answer, as in print mode), ..."
   - Now: "In plan mode (your deny and ask rules first) a Read, Glob, Grep or read-only Bash command inside a working
-    folder (not one wrapped in another command or fed by `xargs`, which plan refuses wherever it reads), the read
-    tools and the web run, a Read, Glob, Grep or read-only Bash command outside the working folders is asked about as
-    in `default` (refused where nobody can answer, as in print mode), ..."
+    folder (not one wrapped in another command, fed by `xargs` or led by a variable setting such as `FOO=1`, which
+    plan refuses wherever it reads), the read tools and the web run, a Read, Glob, Grep or read-only Bash command
+    outside the working folders is asked about as in `default` (refused where nobody can answer, as in print mode),
+    ..."
   - The evidence: As for the HANDBOOK.md sentence on plan mode: read in `halo_harness/permissions.py` `_decide_bash`
     and `halo_harness/crew/run_consent.py` `lift`; tried by a script against the code of tag `v3.6.0.48`, in a scratch
     home.
@@ -606,12 +658,15 @@ installer's runs now count them. The entry for the page's list of what is not ru
 - **`docs/STUDIO-workflows.md:290-300`**
   - Was: "What it never allows: ... a command reaching a path a Read or Edit rule denies (a path Halo can read in the
     command's own text), ..."
-  - Now: "What it never allows: ... a reader or writer of a path a Read or Edit rule denies (a path Halo can read in
-    the command's own text), ..."
+  - Now: "What it never allows: ... a command Halo reads, in the command's own text, as a reader or writer of a path a
+    Read or Edit rule denies, ..."
   - The evidence: As for the sentence on rules that still hold for a command that only reads, on the same page: read
     in `halo_harness/permissions.py` (`_bash_unit_read_hit`, `_bash_write_deny_hit`) and
     `halo_harness/crew/run_consent.py` `lift` (it answers a mode's ask with no matched rule only); tried by a script
-    against the code of tag `v3.6.0.48`, in a scratch home.
+    against the code of tag `v3.6.0.48`, in a scratch home. Under a deny rule `Edit(./secret/**)`, `cp`, `tee`, `sed
+    -i`, `rm`, a redirect, `truncate` and `ln` on a file there are refused in every mode, the rule matched; `touch`,
+    `mkdir`, `git rm`, `sort -o`, `git checkout --`, `git restore`, `patch` and `chmod` are not read as writers of it
+    and get the mode's answer, whose ask consent lifts.
   - Corrected 2027-01-01, in 3.6.0.49.
 
 ### The released notes
@@ -629,10 +684,11 @@ Thirty-nine places of released notes said more, or less, than the code or the re
     and `tsort`, so under `Read(~/.ssh/**)` `ls ~/.ssh` ran in every mode. In 3.6.0.48 the rule still does not meet
     `ls`, `find`, `du`, `git`, `realpath` or `readlink`: `ls ~/.ssh` gets only the row of a read outside the working
     folders (asked in default, acceptEdits and plan, refused in dontAsk, allowed in auto and bypassPermissions; a
-    workflow run's command consent lifts the ask)."
+    workflow run's command consent lifts the ask). Nor in every mode: up to 3.6.0.47 too, `plan` refused such a
+    command wrapped in another command, fed by `xargs` or led by a variable setting, wherever it read."
   - The evidence: Read in `halo_harness/permissions.py` of tags `v3.6.0.47` and `v3.6.0.48` (`_BASH_FILE_READERS`,
     `_bash_unit_read_hit`, `_decide_bash`) and `halo_harness/crew/run_consent.py` `lift`; tried by a script against
-    the code of both tags, in a scratch home.
+    the code of both tags, in a scratch home (what `plan` refused: also against the code of tag `v3.6.0.46`).
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:48-49`** (3.6.0.48)
   - Was, and stays: "gh was not run and PowerShell 7 was not run;"
@@ -656,32 +712,37 @@ Thirty-nine places of released notes said more, or less, than the code or the re
     and `tsort`, so under `Read(~/.ssh/**)` `ls ~/.ssh` ran in every mode. In 3.6.0.48 the rule still does not meet
     `ls`, `find`, `du`, `git`, `realpath` or `readlink`: `ls ~/.ssh` gets only the row of a read outside the working
     folders (asked in default, acceptEdits and plan, refused in dontAsk, allowed in auto and bypassPermissions; a
-    workflow run's command consent lifts the ask)."
+    workflow run's command consent lifts the ask). Nor in every mode: up to 3.6.0.47 too, `plan` refused such a
+    command wrapped in another command, fed by `xargs` or led by a variable setting, wherever it read."
   - The evidence: Read in `halo_harness/permissions.py` of tags `v3.6.0.47` and `v3.6.0.48` (`_BASH_FILE_READERS`,
     `_bash_unit_read_hit`, `_decide_bash`) and `halo_harness/crew/run_consent.py` `lift`; tried by a script against
-    the code of both tags, in a scratch home.
+    the code of both tags, in a scratch home (what `plan` refused: also against the code of tag `v3.6.0.46`).
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:204`** (3.6.0.48)
   - Was, and stays: "default and acceptEdits and refused in plan and dontAsk (tested with real git-lfs on Windows)."
   - Added: "Correction (2027-01-01, in 3.6.0.49): not on Windows only. The two tests that need real git-lfs skip where
     it is not installed; before the tag they were run with it on one Windows PC and, in GitHub's checks of the release
     branch, on GitHub's Linux, macOS and Windows machines."
-  - The evidence: `tests/test_security_round8r_git.py` `_need_lfs` skips the two tests only where `git lfs version`
-    fails. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests differ from the
-    tag's only in the version number and the packaged notes, show both tests passed on GitHub's Linux, macOS and
-    Windows machines; the record of a run on one Windows PC, on an earlier commit of the release branch, shows them
-    passed with git-lfs 3.5.1.
+  - The evidence: `tests/test_security_round8r_git.py`: the two tests skip where `git lfs version` fails
+    (`_need_lfs`), where the temp folder's path holds a space and, the first of them, where git-lfs runs no extension
+    for a plain `git status`. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests
+    differ from the tag's only in the version number and the packaged notes (the checks' own time limits and a pinned
+    tool of their environment differ too), show both tests passed on GitHub's Linux, macOS and Windows machines; the
+    record of a run on one Windows PC, on an earlier commit of the release branch, shows them passed with git-lfs
+    3.5.1.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:211`** (3.6.0.48)
   - Was, and stays: "In a folder you have not trusted, a transport a config allows by name is denied by that name."
   - Added: "Correction (2027-01-01, in 3.6.0.49): of "a transport a config allows by name is denied by that name":
     only for Halo's own git there that handles the folder's filters. Its other calls there, `halo audit`'s among them,
-    turn off git's own seven transports only (`file`, `git`, `ssh`, `http`, `https`, `ext`, `fd`), and a transport a
-    config allows by another name is not denied for them. Before git 2.26 it is denied only where the repository's own
-    config or a submodule's allows it, not where only your global or system config does."
+    turn off git's own seven transports by name (`file`, `git`, `ssh`, `http`, `https`, `ext`, `fd`) and every other
+    one that no config allows by its own name; a transport a config allows by another name is not denied for them.
+    Before git 2.26 it is denied only where the repository's own config or a submodule's allows it, not where only
+    your global or system config does."
   - The evidence: `halo_harness/git_own.py` `command` adds `protocol.<name>.allow=never` for the names `folder` found
-    only when it is called with `filters`, and `_scan` reads only the repository's own config and its submodules'
-    where git has no `--show-scope` (before 2.26). `tests/test_security_round8b1.py`
+    only when it is called with `filters` (every call takes `BASE`, which sets `protocol.allow=never` and turns off
+    git's own seven by name), and `_scan` reads only the repository's own config and its submodules' where git has no
+    `--show-scope` (before 2.26). `tests/test_security_round8b1.py`
     `test_a_transport_the_folder_allows_by_name_is_denied_by_name` holds the call with `filters` only; the rest is
     read in the code, and the call without `filters` was tried by a script against the code of tag `v3.6.0.48`, in a
     scratch home.
@@ -727,11 +788,12 @@ Thirty-nine places of released notes said more, or less, than the code or the re
     saw it" holds for rules that name a path: in 3.6.0.46 and 3.6.0.47 a bare `Read` deny rule refused this address,
     as a Read of `\c$\x`, and in 3.6.0.48, under a bare `Read` deny rule alone, it was decided as with no rule: asked
     about in `default`, `acceptEdits` and `plan`, refused in `dontAsk`, allowed in `auto` and `bypassPermissions`.
-    3.6.0.49 holds a bare `Read` rule against it (its Fixed)."
+    3.6.0.49 holds a rule for the whole Read tool against it, a bare `Read` or a tool-name pattern such as `Re*` (its
+    Fixed)."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tag `v3.6.0.48` and the Browser branch of
     `PermissionEngine.decide` at tags `v3.6.0.46` and `v3.6.0.47`; `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code and holds
-    3.6.0.49's.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows
+    and holds 3.6.0.49's.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:376-378`** (3.6.0.48)
   - Was, and stays: "Typed in Windows PowerShell 5.1 against an address where nothing answers, with a stand-in file
@@ -740,8 +802,8 @@ Thirty-nine places of released notes said more, or less, than the code or the re
   - Added: "Correction (2027-01-01, in 3.6.0.49): not typed: each line was put in a script file and run by Windows
     PowerShell 5.1 with `-File`, against an address where nothing answers, with a stand-in file already in a scratch
     temp folder; the earlier line ran the stand-in and the new one printed the error of `irm` and ran nothing."
-  - The evidence: The saved record of the try of 2026-12-30: each line was written into a `.ps1` file and run with
-    `powershell -NoProfile -ExecutionPolicy Bypass -File`, in Windows PowerShell 5.1.
+  - The evidence: The saved record of the second try of 2026-12-30 (22:37): each line was written into a `.ps1` file
+    and run with `powershell -NoProfile -ExecutionPolicy Bypass -File`, in Windows PowerShell 5.1.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:389-390`** (3.6.0.48)
   - Was, and stays: "was allowed in every mode unless a Read deny rule of yours named the path (or, outside
@@ -753,23 +815,29 @@ Thirty-nine places of released notes said more, or less, than the code or the re
     and `tsort`, so under `Read(~/.ssh/**)` `ls ~/.ssh` ran in every mode. In 3.6.0.48 the rule still does not meet
     `ls`, `find`, `du`, `git`, `realpath` or `readlink`: `ls ~/.ssh` gets only the row of a read outside the working
     folders (asked in default, acceptEdits and plan, refused in dontAsk, allowed in auto and bypassPermissions; a
-    workflow run's command consent lifts the ask)."
+    workflow run's command consent lifts the ask). Nor in every mode: up to 3.6.0.47 too, `plan` refused such a
+    command wrapped in another command, fed by `xargs` or led by a variable setting, wherever it read."
   - The evidence: Read in `halo_harness/permissions.py` of tags `v3.6.0.47` and `v3.6.0.48` (`_BASH_FILE_READERS`,
     `_bash_unit_read_hit`, `_decide_bash`) and `halo_harness/crew/run_consent.py` `lift`; tried by a script against
-    the code of both tags, in a scratch home.
+    the code of both tags, in a scratch home (what `plan` refused: also against the code of tag `v3.6.0.46`).
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:400-401`** (3.6.0.48)
   - Was, and stays: "What to do: a Read allow rule for the folder; the card's "Yes, always" proposes a Bash rule for
     the other command, which does not allow the read outside."
-  - Added: "Correction (2027-01-01, in 3.6.0.49): not for a wrapped read: for `timeout 5 cat <file>` with a path Halo
-    can place, "Yes, always" proposes `Read(//<folder>/**)`, which allows the line from then on in default,
-    acceptEdits and dontAsk (plan still refuses it). On Windows `/etc/x` is in Git Bash's own folders, which Halo does
-    not place, so for `timeout 5 cat /etc/x` it proposes `Bash(timeout:*)`, which does not allow the read outside; for
-    `echo $(cat /etc/x)` and `npm test && cat /etc/x` it proposes a Bash rule for the other command (`Bash(echo:*)`,
-    `Bash(npm test:*)`), which does not allow the read outside."
+  - Added: "Correction (2027-01-01, in 3.6.0.49): not for every wrapped read: for `timeout 5 cat <file>` (also under
+    `nohup`, `time`, `command`, `builtin` or `setsid`) with a path Halo can place, "Yes, always" proposes
+    `Read(//<folder>/**)`, which allows the line from then on in default, acceptEdits and dontAsk (plan still refuses
+    it). Under another wrapper it proposes a Bash rule for the wrapper: `Bash(nice:*)`, `Bash(stdbuf:*)` or
+    `Bash(ionice:*)` does not allow the read outside, and `Bash(env:*)`, `Bash(sudo:*)`, `Bash(exec:*)`,
+    `Bash(chrt:*)` or `Bash(taskset:*)` does allow it in default, acceptEdits and dontAsk. On Windows `/etc/x` is in
+    Git Bash's own folders, which Halo does not place, so for `timeout 5 cat /etc/x` it proposes `Bash(timeout:*)`,
+    which does not allow the read outside; for `echo $(cat /etc/x)` and `npm test && cat /etc/x` it proposes a Bash
+    rule for the other command (`Bash(echo:*)`, `Bash(npm test:*)`), which does not allow the read outside."
   - The evidence: Read in `halo_harness/permissions.py` `suggest_rule` (a line with no command that wants a Bash rule
     gets a Read rule for each folder it reads outside) and `halo_harness/perm_shell.py` `bash_mount_path`; tried by a
-    script against the code of tag `v3.6.0.48`, in a scratch home, on Windows.
+    script against the code of tag `v3.6.0.48`, in a scratch home, on Windows: each wrapper named here before `cat` of
+    a file outside the working folder, the rule the card proposes for the line, and the six modes with that rule as
+    the only allow rule.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:440`** (3.6.0.48)
   - Was, and stays: "files outright, or set the option in a separate command."
@@ -828,8 +896,8 @@ Thirty-nine places of released notes said more, or less, than the code or the re
     3.6.0.49 refuses it again (its Fixed)."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tag `v3.6.0.48` and the Browser branch of
     `PermissionEngine.decide` at tags `v3.6.0.46` and `v3.6.0.47`; `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code and holds
-    3.6.0.49's.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows
+    and holds 3.6.0.49's.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:712-713`** (3.6.0.48)
   - Was, and stays: "that changed 68 of the entries and added eight, changed or added 52 lines of these notes and 16
@@ -854,12 +922,18 @@ Thirty-nine places of released notes said more, or less, than the code or the re
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:755-756`** (3.6.0.48)
   - Was, and stays: "(a Read deny rule on the outside folder still refuses them);"
-  - Added: "Correction (2027-01-01, in 3.6.0.49): of "a Read deny rule on the outside folder still refuses them": it
-    refuses `grep -R`, not `find -L`, `ls -RL` or `du -L`: a Read rule is held against the files of the commands Halo
-    reads as file readers, and a listing of the outside folder through such a link is allowed in every mode under that
-    rule."
-  - The evidence: Read in `halo_harness/permissions.py` `_bash_unit_read_hit` and `_reader_walks_dirs`; tried by a
-    script against the code of tag `v3.6.0.48`, in a scratch home.
+  - Added: "Correction (2027-01-01, in 3.6.0.49): of "a Read deny rule on the outside folder still refuses them": not
+    all of them. It refuses `grep -R` where the link is one to a file or a Windows junction, or where the command
+    names the link; it does not refuse a `grep -R` that walks into a symbolic link to a folder, nor `find -L`, `ls
+    -RL` or `du -L`: a Read rule that names a path is held against the files of the commands Halo reads as file
+    readers, its walk of a folder passes over a symbolic link to a folder, and a listing of the outside folder through
+    such a link is allowed in every mode under that rule."
+  - The evidence: Read in `halo_harness/permissions.py`: `_bash_unit_read_hit` holds a Read rule against the operands
+    of the commands in `_BASH_FILE_READERS` (no `ls`, `find` or `du`), a folder is walked only for
+    `_reader_walks_dirs` (`grep -r`/`-R`, `rg`, `ag`, `cp -r`, `tar c`), and that walk (`_dir_rule_hit`) checks a
+    linked file, walks a Windows junction and passes over a symbolic link to a folder; tried by a script against the
+    code of tag `v3.6.0.48`, in a scratch home on Windows, with a symbolic link to a folder, a symbolic link to a file
+    and a junction.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:817-818`** (3.6.0.48)
   - Was, and stays: "and past three shells a line meets the first PowerShell deny or ask rule, whatever program it
@@ -874,11 +948,17 @@ Thirty-nine places of released notes said more, or less, than the code or the re
 - **`CHANGELOG.md:830-831`** (3.6.0.48)
   - Was, and stays: "A command on the line after a `#` that follows a statement starting with `++` or `,` (`++$a#'`)
     gets the mode's answer."
-  - Added: "Correction (2027-01-01, in 3.6.0.49): only when a later quote, on that line or a later one, closes the one
-    after the `#` (`++$a#'`, a line break, then `New-Item x ; #'`). Without that quote a deny rule on the command
-    refuses the line."
-  - The evidence: Tried by a script against the code of tag `v3.6.0.48`, in a scratch home, under a deny rule
-    `PowerShell(New-Item:*)`; no test holds it.
+  - Added: "Correction (2027-01-01, in 3.6.0.49): not only after those two, and only with quotes. The command gets the
+    mode's answer right after a value that ends in neither a quote nor a closing bracket, in a statement that, after
+    its assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`,
+    `,$a#'`, `$x = .5#'`, `return $a#'`), when the quote after that `#` is closed by one that stands after the command
+    and none is left open after it (`++$a#'`, a line break, then `New-Item x ; #'`). Otherwise a deny rule on the
+    command refuses the line."
+  - The evidence: Read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`) at tag `v3.6.0.48` and tried by a
+    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the statement starts
+    named here, values that end in a quote or a closing bracket, and the quote after the `#` closed after the command,
+    closed before it, left open and absent. That PowerShell itself takes the `#` as a comment after these starts was
+    read off Windows PowerShell 5.1's own parser, with nothing run. No test holds it.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:854-855`** (3.6.0.48)
   - Was, and stays: "for `halo audit` and for every call in a trusted folder a partial clone's missing file can still
@@ -909,11 +989,13 @@ Thirty-nine places of released notes said more, or less, than the code or the re
   - Added: "Correction (2027-01-01, in 3.6.0.49): not on that PC only. In GitHub's checks of the release branch before
     the tag the two tests passed on GitHub's Linux, macOS and Windows machines, so the line below, "Not run on macOS",
     does not hold for them."
-  - The evidence: `tests/test_security_round8r_git.py` `_need_lfs` skips the two tests only where `git lfs version`
-    fails. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests differ from the
-    tag's only in the version number and the packaged notes, show both tests passed on GitHub's Linux, macOS and
-    Windows machines; the record of a run on one Windows PC, on an earlier commit of the release branch, shows them
-    passed with git-lfs 3.5.1.
+  - The evidence: `tests/test_security_round8r_git.py`: the two tests skip where `git lfs version` fails
+    (`_need_lfs`), where the temp folder's path holds a space and, the first of them, where git-lfs runs no extension
+    for a plain `git status`. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests
+    differ from the tag's only in the version number and the packaged notes (the checks' own time limits and a pinned
+    tool of their environment differ too), show both tests passed on GitHub's Linux, macOS and Windows machines; the
+    record of a run on one Windows PC, on an earlier commit of the release branch, shows them passed with git-lfs
+    3.5.1.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:878-879`** (3.6.0.48)
   - Was, and stays: "When a quote or bracket opens an address, the text after its last matching closer is kept, masked
@@ -929,8 +1011,8 @@ Thirty-nine places of released notes said more, or less, than the code or the re
 - **`CHANGELOG.md:927-928`** (3.6.0.48)
   - Was, and stays: "Both readings now meet the Read rules."
   - Added: "Correction (2027-01-01, in 3.6.0.49): not every Read rule in 3.6.0.48: both readings met a Read deny or
-    ask rule that names a path, whatever path it names; a bare `Read` rule was not held against the address until
-    3.6.0.49."
+    ask rule that names a path, whatever path it names; a rule for the whole Read tool (a bare `Read`, or a tool-name
+    pattern such as `Re*`) was not held against the address until 3.6.0.49."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` and `_first_path_rule` at tags `v3.6.0.46`,
     `v3.6.0.47` and `v3.6.0.48`; `tests/test_security_round7_paths.py`
     `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` holds what 3.6.0.49 does.
@@ -948,28 +1030,36 @@ Thirty-nine places of released notes said more, or less, than the code or the re
 - **`CHANGELOG.md:1216-1217`** (3.6.0.46)
   - Was, and stays: "and commands behind curly quotes or a comment met no deny, ask, Read or Edit rule;"
   - Added: "Correction (2027-01-01, in 3.6.0.49): not behind every comment. Up to 3.6.0.47 a command on the line after
-    a `#` right after an assignment's `=`, an operator or a value (`$a=#'`, `$a=1+#'`, `$a=$b#'`) still met no deny,
-    ask, Read or Edit rule when a quote after that `#` was closed by a later one (`$a=$b#'`, a line break, then
-    `New-Item x ; #'`), save a redirect in it, which an Edit deny rule refused: the two quotes hid it, and it got the
-    mode's answer (allowed in `auto`). Since 3.6.0.48 Halo reads such a `#` as a comment and the rules meet the
-    command (tested on stand-ins for deny and ask rules on a name); after a statement that starts with `++` or `,`
-    (`++$a#'`) the command still gets the mode's answer (Known limits of 3.6.0.48)."
+    a `#` right after an assignment's `=`, an operator or a value that ends in neither a quote nor a closing bracket
+    (`$a=#'`, `$a=1+#'`, `$a=$b#'`) still met no deny, ask, Read or Edit rule when the quote after that `#` was closed
+    by one that stood after the command and none was left open after it (`$a=$b#'`, a line break, then `New-Item x ;
+    #'`), save a redirect in it, which an Edit deny rule refused: the two quotes hid it, and it got the mode's answer
+    (allowed in `auto`). Since 3.6.0.48 Halo reads such a `#` as a comment and the rules meet the command (tested on
+    stand-ins for deny and ask rules on a name), except right after a value in a statement that, after its
+    assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`,
+    `$x = .5#'`, `return $a#'`): there the command still gets the mode's answer (Known limits of 3.6.0.48, which name
+    `++` and `,` only)."
   - The evidence: Up to 3.6.0.47: read in the code at tags `v3.6.0.46` and `v3.6.0.47` (`halo_harness/perm_ps.py`
     `as_read`, `halo_harness/perm_ps_allow.py` `_parse`) and tried by a script against the code of tags `v3.6.0.46`
-    and `v3.6.0.47`, in a scratch home, with and without a later quote. Since 3.6.0.48:
-    `tests/test_security_round8e2.py` `test_a_hash_after_an_equals_sign_is_read_as_a_comment` and
-    `tests/test_security_round8r_ps2.py` `a_hash_after_a_value_is_a_comment_and_hides_no_command`; the Read and Edit
-    rules tried by the same script against the code of tag `v3.6.0.48`.
+    and `v3.6.0.47`, in a scratch home, with the quote after the `#` closed after the command, closed before it, left
+    open and absent. Since 3.6.0.48: `tests/test_security_round8e2.py`
+    `test_a_hash_after_an_equals_sign_is_read_as_a_comment` and `tests/test_security_round8r_ps2.py`
+    `a_hash_after_a_value_is_a_comment_and_hides_no_command`; the Read and Edit rules tried by the same script against
+    the code of tag `v3.6.0.48`. The statements in which 3.6.0.48 does not read the `#` as a comment, the values that
+    end in a quote or a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`,
+    `expression_mode`) at tag `v3.6.0.48` and tried by a script against the code of tags `v3.6.0.46`, `v3.6.0.47` and
+    `v3.6.0.48`; no test holds these.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:1352`** (3.6.0.46)
   - Was, and stays: "owner-only and not through a link (tested on stand-ins on Linux)."
   - Added: "Correction (2027-01-01, in 3.6.0.49): not on Linux only: the test's mode and link checks run wherever the
-    system is not Windows, and the log of GitHub's run of the checks on the commit before the tag shows every macOS
-    shard of the test suite ended with success in the run's second attempt (two were cancelled in its first)."
+    system is not Windows, and the record of GitHub's run of the checks on the commit before the tag lists every macOS
+    shard of the test suite as ended with success in the run's second attempt (two were cancelled in its first)."
   - The evidence: `tests/test_security_round8b2.py`
     `test_ef_m6_a_leftover_temp_file_or_link_at_the_claude_json_temp_name_is_not_written_through` returns early only
-    where `os.name` is `nt`; the log of GitHub's run of the checks on the commit before the tag shows the four `suites
-    (macos, py3.12, shard i/4)` jobs, which run `tests/run_all.py`, ended with success in the run's second attempt.
+    where `os.name` is `nt`; the record of GitHub's run of the checks on the commit before the tag lists the four
+    `suites (macos, py3.12, shard i/4)` jobs, which run `tests/run_all.py`, as ended with success in the run's second
+    attempt.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`CHANGELOG.md:1406-1407`** (3.6.0.46)
   - Was, and stays: "Since 3.6.0.48 both are asked in `default` and `acceptEdits` and refused in `plan` and `dontAsk`
@@ -986,8 +1076,9 @@ Thirty-nine places of released notes said more, or less, than the code or the re
 - **`CHANGELOG.md:1425-1426`** (3.6.0.46)
   - Was, and stays: "on Windows a `file:` address Halo cannot place as a path of this computer is refused by any Read
     deny rule."
-  - Added: "Correction (2027-01-01, in 3.6.0.49): not by a bare `Read` deny rule: from 3.6.0.46 to 3.6.0.48 only a
-    Read deny rule that names a path was held against such an address; 3.6.0.49 holds a bare one too."
+  - Added: "Correction (2027-01-01, in 3.6.0.49): not by a deny rule for the whole Read tool (a bare `Read`, or a
+    tool-name pattern such as `Re*`): from 3.6.0.46 to 3.6.0.48 only a Read deny rule that names a path was held
+    against such an address; 3.6.0.49 holds one for the whole tool too."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` and `_first_path_rule` at tags `v3.6.0.46`,
     `v3.6.0.47` and `v3.6.0.48`; `tests/test_security_round7_paths.py`
     `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` holds what 3.6.0.49 does.
@@ -995,8 +1086,9 @@ Thirty-nine places of released notes said more, or less, than the code or the re
 - **`CHANGELOG.md:1657-1658`** (3.6.0.46)
   - Was, and stays: "On Windows a `file:` address with a host other than `localhost` is not read as a path: any Read
     deny rule refuses it;"
-  - Added: "Correction (2027-01-01, in 3.6.0.49): not by a bare `Read` deny rule: from 3.6.0.46 to 3.6.0.48 only a
-    Read deny rule that names a path was held against such an address; 3.6.0.49 holds a bare one too."
+  - Added: "Correction (2027-01-01, in 3.6.0.49): not by a deny rule for the whole Read tool (a bare `Read`, or a
+    tool-name pattern such as `Re*`): from 3.6.0.46 to 3.6.0.48 only a Read deny rule that names a path was held
+    against such an address; 3.6.0.49 holds one for the whole tool too."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` and `_first_path_rule` at tags `v3.6.0.46`,
     `v3.6.0.47` and `v3.6.0.48`; `tests/test_security_round7_paths.py`
     `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` holds what 3.6.0.49 does.
@@ -1062,7 +1154,7 @@ Thirty-nine places of released notes said more, or less, than the code or the re
 
 ### This list itself
 
-Forty-five places of this list said more, or less, than the code or the record did: forty-three in entries of earlier
+Forty-six places of this list said more, or less, than the code or the record did: forty-four in entries of earlier
 sections and two in the lead of the 3.6.0.48 section. Their words stay as they were; for each place in an entry a
 dated line is added under that entry, and for each sentence of the lead a dated paragraph under its paragraph.
 
@@ -1091,28 +1183,31 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     on Windows only. The tests that need real git-lfs were run with it on one Windows PC and, in GitHub's checks of
     the release branch before the tag, passed on GitHub's Linux, macOS and Windows machines, so "Not run on macOS"
     does not hold for them."
-  - The evidence: `tests/test_security_round8r_git.py` `_need_lfs` skips the two tests only where `git lfs version`
-    fails. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests differ from the
-    tag's only in the version number and the packaged notes, show both tests passed on GitHub's Linux, macOS and
-    Windows machines; the record of a run on one Windows PC, on an earlier commit of the release branch, shows them
-    passed with git-lfs 3.5.1.
+  - The evidence: `tests/test_security_round8r_git.py`: the two tests skip where `git lfs version` fails
+    (`_need_lfs`), where the temp folder's path holds a space and, the first of them, where git-lfs runs no extension
+    for a plain `git status`. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests
+    differ from the tag's only in the version number and the packaged notes (the checks' own time limits and a pinned
+    tool of their environment differ too), show both tests passed on GitHub's Linux, macOS and Windows machines; the
+    record of a run on one Windows PC, on an earlier commit of the release branch, shows them passed with git-lfs
+    3.5.1.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:117-118`** (the 3.6.0.48 entry for `SECURITY.md:56-59`, its corrected sentence)
   - Was: "replaces a merge driver that config names with git's own text merge, and denies by name a transport that a
     config allows by a name other than git's own seven (`protocol.<name>.allow`)."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: the
     denial by name holds only for Halo's git there that handles the folder's filters; its other calls there, `halo
-    audit`'s among them, turn off git's own seven transports only. The sentence now reads "Since 3.6.0.48 it there
-    also gives every `git diff` `--no-ext-diff` (no `diff.external`, no `diff.<name>.command`), signs no commit or
-    merge when the folder's own config names a signing program (`gpg.program` and the like), replaces a merge driver
-    that config names with git's own text merge, and, for its git that handles the folder's filters, denies by name a
-    transport that a config allows by a name other than git's own seven (`protocol.<name>.allow`)."; see this list's
-    3.6.0.49 entry for `SECURITY.md:71-77`."
+    audit`'s among them, turn off git's own seven transports by name and every other one that no config allows by its
+    own name, and do not deny one that a config allows by another name. The sentence now reads "Since 3.6.0.48 it
+    there also gives every `git diff` `--no-ext-diff` (no `diff.external`, no `diff.<name>.command`), signs no commit
+    or merge when the folder's own config names a signing program (`gpg.program` and the like), replaces a merge
+    driver that config names with git's own text merge, and, for its git that handles the folder's filters, denies by
+    name a transport that a config allows by a name other than git's own seven (`protocol.<name>.allow`)."; see this
+    list's 3.6.0.49 entry for `SECURITY.md:71-77`."
   - The evidence: `halo_harness/git_own.py` `command` adds `protocol.<name>.allow=never` for the names `folder` found
-    only when it is called with `filters`; every call takes `BASE`, which turns off git's own seven.
-    `tests/test_security_round8b1.py` `test_a_transport_the_folder_allows_by_name_is_denied_by_name` holds the call
-    with `filters` only; the call without was tried by a script against the code of tag `v3.6.0.48`, in a scratch
-    home.
+    only when it is called with `filters`; every call takes `BASE`, which sets `protocol.allow=never` and turns off
+    git's own seven by name. `tests/test_security_round8b1.py`
+    `test_a_transport_the_folder_allows_by_name_is_denied_by_name` holds the call with `filters` only; the call
+    without was tried by a script against the code of tag `v3.6.0.48`, in a scratch home.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:128-129`** (the 3.6.0.48 entry for `SECURITY.md:56-59`, its evidence)
   - Was: "real git 2.45 on Windows and 2.43 on Linux)."
@@ -1160,27 +1255,32 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "mode allowed a Bash command that only reads (`ls`, `cat`, `head`, `grep`, `find`, `git status` ...) whatever
     path it named, unless a Read deny rule of yours named that path"
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: a
-    Read deny or ask rule was held only against the paths of the commands Halo read as file readers, not those of
-    `ls`, `find`, `du`, `git`, `realpath` or `readlink` (nor, up to 3.6.0.47, `fold`, `column` and six more verbs of
-    the read-only list), so under `Read(~/.ssh/**)` `ls ~/.ssh` ran in every mode. The sentence now reads "Up to
-    3.6.0.47 every mode allowed a Bash command that only reads (`ls`, `cat`, `head`, `grep`, `find`, `git status` ...)
-    whatever path it named, unless a Read deny rule of yours (or, outside `bypassPermissions`, a Read ask rule) named
-    the path of one of the commands Halo read as file readers (`cat`, `head`, `grep` ...; not `ls`, `find`, `du`,
-    `git`, `realpath` or `readlink`, nor `fold`, `fmt`, `expand`, `unexpand`, `pr`, `column`, `comm` or `tsort`, which
-    3.6.0.48 added to them)."; see this list's 3.6.0.49 entry for `docs/ARCHITECTURE-shell.md:168-170`."
+    Read deny or ask rule was held, for such a command, only against the paths of the commands Halo read as file
+    readers, not those of `ls`, `find`, `du`, `git`, `realpath` or `readlink` (nor, up to 3.6.0.47, `fold`, `column`
+    and six more verbs of the read-only list), so under `Read(~/.ssh/**)` `ls ~/.ssh` ran in every mode; and `plan`
+    refused such a command wrapped in another command, fed by `xargs` or led by a variable setting. The sentence now
+    reads "Up to 3.6.0.47 every mode allowed a Bash command that only reads (`ls`, `cat`, `head`, `grep`, `find`, `git
+    status` ...) whatever path it named (`plan` refused one wrapped in another command, fed by `xargs` or led by a
+    variable setting, as it still does), unless a Read deny rule of yours (or, outside `bypassPermissions`, a Read ask
+    rule) named the path of one of the commands Halo read as file readers (`cat`, `head`, `grep` ...; not `ls`,
+    `find`, `du`, `git`, `realpath` or `readlink`, nor `fold`, `fmt`, `expand`, `unexpand`, `pr`, `column`, `comm` or
+    `tsort`, which 3.6.0.48 added to them)."; see this list's 3.6.0.49 entry for
+    `docs/ARCHITECTURE-shell.md:168-170`."
   - The evidence: Read in `halo_harness/permissions.py` of tag `v3.6.0.47` (`_BASH_FILE_READERS`,
     `_bash_unit_read_hit`, `_decide_bash`) and of tag `v3.6.0.48` (the same list with the eight verbs added); tried by
-    a script against the code of both tags, in a scratch home.
+    a script against the code of both tags, in a scratch home. What `plan` refused was tried against the code of tags
+    `v3.6.0.46`, `v3.6.0.47` and `v3.6.0.48`.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:620`** (the 3.6.0.48 entry for `docs/ARCHITECTURE-shell.md:171`, its corrected sentence)
   - Was: ""Every mode allows a Bash command that only reads on paths in the working folders (the table is on""
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: the
-    sentence leaves out that `plan` refuses such a command wrapped in another command (`timeout 5 cat x.txt`) or fed
-    by `xargs`, wherever it reads, where the other five modes allow `timeout 5 cat x.txt` and `find . -name '*.py' |
-    xargs grep x` in the working folders. The sentence now reads "Every mode allows a Bash command that only reads on
-    paths in the working folders, but `plan` refuses one wrapped in another command (`timeout 5 cat x.txt`) or fed by
-    `xargs`, wherever it reads (the table is on ...)."; see this list's 3.6.0.49 entry for
-    `docs/ARCHITECTURE-shell.md:305-306`."
+    sentence leaves out that `plan` refuses such a command wrapped in another command (`timeout 5 cat x.txt`), fed by
+    `xargs` or led by a variable setting (`FOO=1 cat x.txt`), wherever it reads, where the other five modes allow
+    `timeout 5 cat x.txt`, `FOO=1 cat x.txt` and `find . -name '*.py' | xargs grep x` in the working folders. The
+    sentence now reads "Every mode allows a Bash command that only reads on paths in the working folders, but `plan`
+    only where each of its parts is a read-only command as it is written: it refuses one wrapped in another command
+    (`timeout 5 cat x.txt`), fed by `xargs` or led by a variable setting (`FOO=1 cat x.txt`), wherever it reads (the
+    table is on ...)."; see this list's 3.6.0.49 entry for `docs/ARCHITECTURE-shell.md:305-306`."
   - The evidence: Read in `halo_harness/permissions.py` `_decide_bash`: in `plan` the ban on a line that is not
     read-only as written (`_bash_command_all_segments_readonly`) runs before the read-only list's allow; tried by a
     script against the code of tag `v3.6.0.48`, in a scratch home.
@@ -1190,14 +1290,15 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     refused by any Read deny rule, asked about under a Read ask rule, and else decided as a Read outside the working
     folders."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: in
-    3.6.0.48 a bare `Read` rule was not held against such an address: only a Read deny or ask rule that names a path
-    was; 3.6.0.49 holds a bare one too. The sentence now reads "On Windows Halo decodes the address's `%` escapes
-    before it reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one path of this computer
-    (a host other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`, `%2F` or `%5C` in its
-    path, or, since 3.6.0.48, a path that starts with a drive's share name, as in `file://localhost/c$/x`) is refused
-    by a Read deny rule that names a path, whatever the path, or, since 3.6.0.49, by a bare `Read` deny rule, asked
-    about under such a Read ask rule, and else decided as a Read outside the working folders."; see this list's
-    3.6.0.49 entry for `docs/COMMANDS-main-io.md:168-173`."
+    3.6.0.48 a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) was not held against
+    such an address: only a Read deny or ask rule that names a path was; 3.6.0.49 holds one for the whole tool too.
+    The sentence now reads "On Windows Halo decodes the address's `%` escapes before it reads the drive
+    (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one path of this computer (a host other than
+    `localhost`, as in `file://server/share/x`, more slashes than `file:///`, `%2F` or `%5C` in its path, or, since
+    3.6.0.48, a path that starts with a drive's share name, as in `file://localhost/c$/x`) is refused by a Read deny
+    rule that names a path, whatever the path, or, since 3.6.0.49, by a deny rule for the whole Read tool (a bare
+    `Read`, or a tool-name pattern such as `Re*`), asked about under such ask rules, and else decided as a Read
+    outside the working folders."; see this list's 3.6.0.49 entry for `docs/COMMANDS-main-io.md:168-173`."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` and `_first_path_rule` at tags `v3.6.0.46`,
     `v3.6.0.47` and `v3.6.0.48`; `tests/test_security_round7_paths.py`
     `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` holds what 3.6.0.49 does.
@@ -1207,12 +1308,13 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     letter or digit does."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: the
     words are right for a hex run and a UUID, not for a base64 run: one that begins or ends with `+` or `/` counts
-    with a `_` beside that end (in `q:_/` followed by 45 letters and digits of both cases, the run counts), the `=` it
-    may end with counts the same way, and a part of a longer run counts on its own. The sentence now reads "a hex run
-    counts only when no letter, digit or `_` stands right before or after it, a UUID when no letter or digit does, and
-    a base64 run (with up to two `=` at its end), or a part of one, only when no letter, digit or `_` stands right
-    beside an end of it that is a letter or a digit and a letter, digit or `_` stands right beside each end of it that
-    is `+`, `/` or `=`."; see this list's 3.6.0.49 entry for `docs/COMMANDS-mcp.md:95-97`."
+    with a `_` beside that end (in `q:_/` followed by 39 letters and digits of both cases, the run counts; with a
+    space in place of the `_` it does not), the `=` it may end with counts the same way, and a part of a longer run
+    counts on its own. The sentence now reads "a hex run counts only when no letter, digit or `_` stands right before
+    or after it, a UUID when no letter or digit does, and a base64 run (with up to two `=` at its end), or a part of
+    one, only when no letter, digit or `_` stands right beside an end of it that is a letter or a digit and a letter,
+    digit or `_` stands right beside each end of it that is `+`, `/` or `=`."; see this list's 3.6.0.49 entry for
+    `docs/COMMANDS-mcp.md:95-97`."
   - The evidence: Read in `halo_harness/redact.py` (`looks_random`, `_BASE64_RUN_RE`); tried by a script against the
     code of tag `v3.6.0.48`, in a scratch home.
   - Corrected 2027-01-01, in 3.6.0.49.
@@ -1232,11 +1334,12 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: ""lets reads through -- Read, Glob, Grep and read-only Bash inside a working folder, WebFetch,"
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49:
     plan does not let through every read-only Bash command inside a working folder: it refuses one wrapped in another
-    command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads, and consent does not lift that. The sentence
-    now reads "lets reads through -- Read, Glob, Grep and read-only Bash inside a working folder (not one wrapped in
-    another command or fed by `xargs`, which plan refuses wherever it reads), WebFetch, ... -- and asks about a Read,
-    Glob, Grep or read-only Bash command outside the working folders, as `default` does (refused where nobody can
-    answer, as in print mode)."; see this list's 3.6.0.49 entry for `docs/HANDBOOK.md:452-458`."
+    command (`timeout 5 cat x.txt`), fed by `xargs` or led by a variable setting (`FOO=1 cat x.txt`), wherever it
+    reads, and consent does not lift that. The sentence now reads "lets reads through -- Read, Glob, Grep and
+    read-only Bash inside a working folder (not one wrapped in another command, fed by `xargs` or led by a variable
+    setting such as `FOO=1`, which plan refuses wherever it reads), WebFetch, ... -- and asks about a Read, Glob, Grep
+    or read-only Bash command outside the working folders, as `default` does (refused where nobody can answer, as in
+    print mode)."; see this list's 3.6.0.49 entry for `docs/HANDBOOK.md:452-458`."
   - The evidence: Read in `halo_harness/permissions.py` `_decide_bash` (plan's ban runs before the read-only list's
     allow and before the row of a read outside) and `halo_harness/crew/run_consent.py` `lift` (it answers an ask
     only); tried by a script against the code of tag `v3.6.0.48`, in a scratch home.
@@ -1261,14 +1364,21 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "A command on the line after a `#` that follows a statement starting with `++` or `,` (`++$a#'`) gets the
     mode's answer."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: it
-    holds only when a later quote, on that line or a later one, closes the one after the `#`; without it a deny rule
-    on the command refuses the line, as this entry's evidence says. The sentence now reads "A command on the line
-    after a `#` that follows a statement starting with `++` or `,` gets the mode's answer when a later quote, on that
-    line or a later one, closes the one after the `#` (`++$a#'`, a line break, then `New-Item x ; #'`); without that
-    quote a deny rule on the command refuses the line."; see this list's 3.6.0.49 entry for
-    `docs/KNOWN-LIMITS.md:256-258`."
-  - The evidence: Tried by a script against the code of tag `v3.6.0.48`, in a scratch home, under a deny rule
-    `PowerShell(New-Item:*)`; no test holds it.
+    names two statement starts where there are more, and it holds only with quotes: the command gets the mode's answer
+    right after a value that ends in neither a quote nor a closing bracket, in a statement that, after its
+    assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!`, when the quote after
+    that `#` is closed by one that stands after the command and none is left open after it; otherwise a deny rule on
+    the command refuses the line. The sentence now reads "A command on the line after a `#` right after a value that
+    ends in neither a quote nor a closing bracket gets the mode's answer when the statement, after its assignments,
+    does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`,
+    `return $a#'`) and the quote after that `#` is closed by one that stands after the command, none left open after
+    it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a deny rule on the command refuses the line."; see
+    this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:256-258`."
+  - The evidence: Read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`) at tag `v3.6.0.48` and tried by a
+    script against that code, in a scratch home, under a deny rule `PowerShell(New-Item:*)`: the statement starts
+    named here, values that end in a quote or a closing bracket, and the quote after the `#` closed after the command,
+    closed before it, left open and absent. That PowerShell itself takes the `#` as a comment after these starts was
+    read off Windows PowerShell 5.1's own parser, with nothing run. No test holds it.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1286-1287`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:574-577`, its evidence)
   - Was: "The /net link tests ran on Linux only. Not run on macOS."
@@ -1277,9 +1387,9 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     `tests/test_path_click_core.py` on links and paths into `/net` (`test_a_link_into_net_is_refused_off_windows` and
     `test_the_automounters_host_folder_is_a_network_path`) passed on GitHub's Linux and macOS machines and were
     skipped on its Windows machine, as their code says."
-  - The evidence: Read in `tests/test_path_click_core.py` (the two tests; the first skips on Windows); the log of
-    GitHub's run of the checks on a commit before the tag shows them passed on GitHub's Linux and macOS machines and
-    skipped on its Windows machine.
+  - The evidence: Read in `tests/test_path_click_core.py` (the two tests; both skip on Windows); the log of GitHub's
+    run of the checks on a commit before the tag shows them passed on GitHub's Linux and macOS machines and skipped on
+    its Windows machine.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1386`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:834-839`, its evidence)
   - Was: "Run with a scratch home only; not run on macOS."
@@ -1295,15 +1405,20 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "working folders reads outside through such a link without a question; a Read deny rule on the outside folder
     still refuses it."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: the
-    rule refuses `grep -R`, not `find -L`, `ls -RL` or `du -L`, which are allowed in every mode under it. The sentence
-    now reads "So a walker of the read-only list that follows links (`grep -R`, `find -L`, `ls -RL`, `du -L`) started
-    in the working folders reads outside through such a link without a question; a Read deny rule on the outside
-    folder still refuses `grep -R`, not `find -L`, `ls -RL` or `du -L`, which list the names there (`du` the sizes
-    too)."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1416-1418`."
-  - The evidence: Read in `halo_harness/permissions.py` `_bash_unit_read_hit`: a Read rule is held against the
-    operands of the commands in `_BASH_FILE_READERS` (no `ls`, `find` or `du`), and a folder is walked only for
-    `_reader_walks_dirs` (`grep -r`/`-R`, `rg`, `ag`, `cp -r`, `tar c`); tried by a script against the code of tag
-    `v3.6.0.48`, in a scratch home.
+    rule refuses `grep -R` where the link is one to a file or a Windows junction, or where the command names the link;
+    a `grep -R` that walks into a symbolic link to a folder, `find -L`, `ls -RL` and `du -L` are allowed in every mode
+    under it. The sentence now reads "So a walker of the read-only list that follows links (`grep -R`, `find -L`, `ls
+    -RL`, `du -L`) started in the working folders reads outside through such a link without a question; a Read deny
+    rule on the outside folder still refuses `grep -R` where the link is one to a file or a Windows junction, or where
+    the command names the link, not a `grep -R` that walks into a symbolic link to a folder, nor `find -L`, `ls -RL`
+    or `du -L`, which list the names there (`du` the sizes too)."; see this list's 3.6.0.49 entry for
+    `docs/KNOWN-LIMITS.md:1416-1418`."
+  - The evidence: Read in `halo_harness/permissions.py`: `_bash_unit_read_hit` holds a Read rule against the operands
+    of the commands in `_BASH_FILE_READERS` (no `ls`, `find` or `du`), a folder is walked only for
+    `_reader_walks_dirs` (`grep -r`/`-R`, `rg`, `ag`, `cp -r`, `tar c`), and that walk (`_dir_rule_hit`) checks a
+    linked file, walks a Windows junction and passes over a symbolic link to a folder; tried by a script against the
+    code of tag `v3.6.0.48`, in a scratch home on Windows, with a symbolic link to a folder, a symbolic link to a file
+    and a junction.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1459-1460`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:872` that adds the item on another shell's text, its corrected sentence)
   - Was: "and past three nested shells a line meets the first of your PowerShell deny or ask rules, whatever program
@@ -1328,11 +1443,13 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     sentence now reads "The Git LFS extension tests that need real git-lfs skip where git-lfs is not installed; before
     3.6.0.48's tag they were run with it on one Windows PC and, in GitHub's checks of the release branch, on GitHub's
     Linux, macOS and Windows machines."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1502-1504`."
-  - The evidence: `tests/test_security_round8r_git.py` `_need_lfs` skips the two tests only where `git lfs version`
-    fails. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests differ from the
-    tag's only in the version number and the packaged notes, show both tests passed on GitHub's Linux, macOS and
-    Windows machines; the record of a run on one Windows PC, on an earlier commit of the release branch, shows them
-    passed with git-lfs 3.5.1.
+  - The evidence: `tests/test_security_round8r_git.py`: the two tests skip where `git lfs version` fails
+    (`_need_lfs`), where the temp folder's path holds a space and, the first of them, where git-lfs runs no extension
+    for a plain `git status`. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests
+    differ from the tag's only in the version number and the packaged notes (the checks' own time limits and a pinned
+    tool of their environment differ too), show both tests passed on GitHub's Linux, macOS and Windows machines; the
+    record of a run on one Windows PC, on an earlier commit of the release branch, shows them passed with git-lfs
+    3.5.1.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1727-1729`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:889-891`, its evidence)
   - Was: "(GET boot behind the token) and halo_harness/studio/ui/src/lib/boot.ts; pinned by
@@ -1346,21 +1463,34 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     `test_landing_follows_a_live_session_here`) and `halo_harness/studio/ui/src/lib/boot.ts`; the log of GitHub's run
     of the checks on a commit before the tag shows that module passed on GitHub's Linux, macOS and Windows machines.
   - Corrected 2027-01-01, in 3.6.0.49.
+- **`docs/CORRECTIONS.md:1889`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:951-954`, its corrected heading)
+  - Was: "**A Read rule is held against the files of the commands Halo knows, not of every program.**"
+  - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: not
+    every Read rule: one that names a path. A rule for the whole Read tool (a bare `Read`, or a tool-name pattern such
+    as `Re*`) is held against no command's files. The heading now reads "A Read rule that names a path is held against
+    the files of the commands Halo knows, not of every program."; see this list's 3.6.0.49 entry for
+    `docs/KNOWN-LIMITS.md:1050-1051`."
+  - The evidence: Read in `halo_harness/permissions.py` `_bash_read_deny_hit`: it looks for a Read rule that names a
+    path, and a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) is passed over.
+    Tried by a script against the code of 3.6.0.49, in a scratch home on Windows: under a deny rule `Read` or `Re*`,
+    `cat x.txt` and (in the PowerShell tool) `Get-Content x.txt` get the answer they get with no rule, and under
+    `Read(./x.txt)` both are refused in every mode.
+  - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1945-1947`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:964-965`, its corrected sentence)
   - Was: "up to 3.6.0.47 Halo read it as a folder `c$` of the current drive, so no Read rule for the share's files saw
     it. Whether Windows or a browser opens these as the share, or as a folder `c$`, was not checked.""
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: the
-    sentence leaves out the bare `Read` rule: in 3.6.0.46 and 3.6.0.47 a bare `Read` deny rule refused this address,
-    and in 3.6.0.48 a bare `Read` rule was not held against it; 3.6.0.49 holds one. The sentence now reads "Since
-    3.6.0.48 the same holds for a path that starts with a drive's share name with no host or `localhost`
-    (`file://localhost/c$/x`, `file:///c$/x`, also with the `$` written `%24`); up to 3.6.0.47 Halo read it as a
-    folder `c$` of the current drive, so no Read rule that names a path of the share's files saw it (a bare `Read`
-    deny rule refused it in 3.6.0.46 and 3.6.0.47, as a Read of that folder, and not in 3.6.0.48)."; see this list's
-    3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1077-1084`."
+    sentence leaves out the rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`): in
+    3.6.0.46 and 3.6.0.47 such a rule met this address, and in 3.6.0.48 it was not held against it; 3.6.0.49 holds
+    one. The sentence now reads "Since 3.6.0.48 the same holds for a path that starts with a drive's share name with
+    no host or `localhost` (`file://localhost/c$/x`, `file:///c$/x`, also with the `$` written `%24`); up to 3.6.0.47
+    Halo read it as a folder `c$` of the current drive, so no Read rule that names a path of the share's files saw it
+    (a rule for the whole Read tool met it in 3.6.0.46 and 3.6.0.47, as a Read of that folder, and not in 3.6.0.48).";
+    see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1077-1084`."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tag `v3.6.0.48` and the Browser branch of
     `PermissionEngine.decide` at tags `v3.6.0.46` and `v3.6.0.47`; `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code and holds
-    3.6.0.49's.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows
+    and holds 3.6.0.49's.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:1970-1971`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:966-968`, its corrected sentence)
   - Was: "are run with a real Chrome by one test; the rest was read in the code or tried with a stand-in browser. Not
@@ -1394,11 +1524,13 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     on Windows only. The tests that need real git-lfs were run with it on one Windows PC and, in GitHub's checks of
     the release branch before the tag, passed on GitHub's Linux, macOS and Windows machines, so "Not run on macOS"
     does not hold for them."
-  - The evidence: `tests/test_security_round8r_git.py` `_need_lfs` skips the two tests only where `git lfs version`
-    fails. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests differ from the
-    tag's only in the version number and the packaged notes, show both tests passed on GitHub's Linux, macOS and
-    Windows machines; the record of a run on one Windows PC, on an earlier commit of the release branch, shows them
-    passed with git-lfs 3.5.1.
+  - The evidence: `tests/test_security_round8r_git.py`: the two tests skip where `git lfs version` fails
+    (`_need_lfs`), where the temp folder's path holds a space and, the first of them, where git-lfs runs no extension
+    for a plain `git status`. The logs of GitHub's run of the checks on a commit before the tag, whose code and tests
+    differ from the tag's only in the version number and the packaged notes (the checks' own time limits and a pinned
+    tool of their environment differ too), show both tests passed on GitHub's Linux, macOS and Windows machines; the
+    record of a run on one Windows PC, on an earlier commit of the release branch, shows them passed with git-lfs
+    3.5.1.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:2014-2016`** (the 3.6.0.48 entry for `docs/KNOWN-LIMITS.md:988-993`, its corrected sentence)
   - Was: "before git 2.44, for its other git (`halo audit`'s, and every call in a folder you trust) a partial clone's
@@ -1471,9 +1603,9 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "is skipped on Windows and was run on Linux; not run on macOS."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49:
     "not run on macOS" is wrong for this check. The test makes it on every system but Windows, `tests/run_all.py`
-    leaves no module out, and the log of GitHub's run of the checks on the commit before the tag shows the four macOS
-    jobs that run `tests/run_all.py` completed with success in the run's second attempt (two of them were cancelled in
-    its first)."
+    leaves no module out, and the record of GitHub's run of the checks on the commit before the tag lists the four
+    macOS jobs that run `tests/run_all.py` as completed with success in the run's second attempt (two of them were
+    cancelled in its first)."
   - The evidence: `tests/test_security_round8c1.py` `test_server_log_tail_scrubbed_and_file_private` (the mode check
     under `os.name != "nt"`), `.github/workflows/suites.yml` (`tests/run_all.py` in four shards on Linux and macOS)
     and the log of GitHub's run of the checks on the commit before the tag.
@@ -1492,11 +1624,12 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "a Read, Glob, Grep or read-only Bash command inside a working folder, the read tools and the web run,"
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: in
     plan not every read-only Bash command inside a working folder runs: plan refuses one wrapped in another command
-    (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads. The sentence now reads "In plan mode (your deny and
-    ask rules first) a Read, Glob, Grep or read-only Bash command inside a working folder (not one wrapped in another
-    command or fed by `xargs`, which plan refuses wherever it reads), the read tools and the web run, a Read, Glob,
-    Grep or read-only Bash command outside the working folders is asked about as in `default` (refused where nobody
-    can answer, as in print mode), ..."; see this list's 3.6.0.49 entry for `docs/SLASH-COMMANDS-session.md:297-301`."
+    (`timeout 5 cat x.txt`), fed by `xargs` or led by a variable setting (`FOO=1 cat x.txt`), wherever it reads. The
+    sentence now reads "In plan mode (your deny and ask rules first) a Read, Glob, Grep or read-only Bash command
+    inside a working folder (not one wrapped in another command, fed by `xargs` or led by a variable setting such as
+    `FOO=1`, which plan refuses wherever it reads), the read tools and the web run, a Read, Glob, Grep or read-only
+    Bash command outside the working folders is asked about as in `default` (refused where nobody can answer, as in
+    print mode), ..."; see this list's 3.6.0.49 entry for `docs/SLASH-COMMANDS-session.md:297-301`."
   - The evidence: As for the HANDBOOK.md sentence on plan mode: read in `halo_harness/permissions.py` `_decide_bash`
     and `halo_harness/crew/run_consent.py` `lift`; tried by a script against the code of tag `v3.6.0.48`, in a scratch
     home.
@@ -1531,14 +1664,14 @@ dated line is added under that entry, and for each sentence of the lead a dated 
 - **`docs/CORRECTIONS.md:2952`** (the 3.6.0.48 entry for `CHANGELOG.md:350-351`, its evidence)
   - Was: "checks are skipped on Windows). Not run on macOS."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49:
-    "Not run on macOS" is wrong for this test: it returns early only on Windows, and the log of GitHub's run of the
-    checks on the commit before the tag shows every macOS shard of `tests/run_all.py`, which runs this module, ended
-    with success in the run's second attempt (two were cancelled in its first). Its mode and link checks ran on Linux
-    and macOS."
+    "Not run on macOS" is wrong for this test: it returns early only on Windows, and the record of GitHub's run of the
+    checks on the commit before the tag lists every macOS shard of `tests/run_all.py`, which runs this module, as
+    ended with success in the run's second attempt (two were cancelled in its first). Its mode and link checks ran on
+    Linux and macOS."
   - The evidence: `tests/test_security_round8b2.py`
     `test_ef_m6_a_leftover_temp_file_or_link_at_the_claude_json_temp_name_is_not_written_through` returns early only
-    where `os.name` is `nt`; the log of GitHub's run of the checks on the commit before the tag shows the four `suites
-    (macos, py3.12, shard i/4)` jobs ended with success in the run's second attempt.
+    where `os.name` is `nt`; the record of GitHub's run of the checks on the commit before the tag lists the four
+    `suites (macos, py3.12, shard i/4)` jobs as ended with success in the run's second attempt.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:2986-2987`** (the 3.6.0.48 entry for `CHANGELOG.md:393-396`, its evidence)
   - Was: "(`test_every_shell_spelling_of_gh_and_git_counts_the_repo_config`) and `tests/test_security_round8r_git.py`
@@ -1585,30 +1718,41 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     (`tests/test_security_round7_powershell.py`)."
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49: not
     behind every comment: in 3.6.0.46 and 3.6.0.47 a command on the line after a `#` right after an assignment's `=`,
-    an operator or a value got the mode's answer when a quote after that `#` was closed by a later one (`$a=$b#'`, a
-    line break, then `New-Item x ; #'`), save a redirect in it, which an Edit deny rule refused, because that `#` was
-    not read as a comment; 3.6.0.48 reads it as one, except after a statement that starts with `++` or `,`. The page
-    now says so after that sentence: "A command on the line after a `#` right after an assignment's `=`, an operator
-    or a value is not held against them when a quote after that `#` is closed by a later one (`$a=$b#'`, a line break,
-    then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the mode's
-    answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except after a statement
-    that starts with `++` or `,` (`++$a#'`)."; see this list's 3.6.0.49 entry for `SECURITY.md:254-257`."
+    an operator or a value that ends in neither a quote nor a closing bracket got the mode's answer when the quote
+    after that `#` was closed by one that stood after the command and none was left open after it (`$a=$b#'`, a line
+    break, then `New-Item x ; #'`), save a redirect in it, which an Edit deny rule refused, because that `#` was not
+    read as a comment; 3.6.0.48 reads it as one, except right after a value in a statement that, after its
+    assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-` or `!`. The page now says so
+    after that sentence: "A command on the line after a `#` right after an assignment's `=`, an operator or a value
+    that ends in neither a quote nor a closing bracket is not held against them when the quote after that `#` is
+    closed by one that stands after the command and none is left open after it (`$a=$b#'`, a line break, then
+    `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and the command gets the mode's
+    answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as one, except right after a
+    value in a statement that, after its assignments, does not start with a variable, a type, a digit, a quote, `(`,
+    `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`)."; see this list's 3.6.0.49 entry for
+    `SECURITY.md:254-257`."
   - The evidence: Read in the code at tags `v3.6.0.46` and `v3.6.0.47` (`halo_harness/perm_ps.py` `as_read`,
     `halo_harness/perm_ps_allow.py` `_parse`) and tried by a script against the code of tags `v3.6.0.46` and
-    `v3.6.0.47`, in a scratch home, with and without a later quote.
+    `v3.6.0.47`, in a scratch home, with the quote after the `#` closed after the command, closed before it, left open
+    and absent. The statements in which 3.6.0.48 does not read the `#` as a comment, the values that end in a quote or
+    a closing bracket and the places of the quotes: read in `halo_harness/perm_ps.py` (`as_read`, `expression_mode`)
+    at tag `v3.6.0.48` and tried by a script against the code of tags `v3.6.0.46`, `v3.6.0.47` and `v3.6.0.48`; no
+    test holds these.
   - Corrected 2027-01-01, in 3.6.0.49.
 - **`docs/CORRECTIONS.md:4048`** (the 3.6.0.46 entry for `SECURITY.md:126`, its corrected sentence)
   - Was: "place as a path of this computer is refused by any Read deny rule and asked about under a Read ask rule);
     another"
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49:
-    from 3.6.0.46 to 3.6.0.48 a bare `Read` rule was not held against such an address: only a Read deny or ask rule
-    that names a path was; 3.6.0.49 holds a bare one too. The sentence now reads "A Browser open, read or screenshot
-    of a `file:` address is also decided as a Read of that file, the stricter answer winning (on Windows after its `%`
-    escapes are decoded; one Halo cannot place as a path of this computer is refused by a Read deny rule that names a
-    path, whatever the path, and asked about under such a Read ask rule, and since 3.6.0.49 the same holds under a
-    bare `Read` rule); another scheme than http, https and `file:` is decided as a change; a `domain:` rule matches
-    http and https addresses only, none with a `\` in its host part (`tests/test_browser_tool.py`,
-    `tests/test_security_round7_paths.py`)."; see this list's 3.6.0.49 entry for `SECURITY.md:268-272`."
+    from 3.6.0.46 to 3.6.0.48 a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) was
+    not held against such an address: only a Read deny or ask rule that names a path was; 3.6.0.49 holds one for the
+    whole tool too. The sentence now reads "A Browser open, read or screenshot of a `file:` address is also decided as
+    a Read of that file, the stricter answer winning (on Windows after its `%` escapes are decoded; one Halo cannot
+    place as a path of this computer is refused by a Read deny rule that names a path, whatever the path, and asked
+    about under such a Read ask rule, and since 3.6.0.49 the same holds under a rule for the whole Read tool, a bare
+    `Read` or a tool-name pattern such as `Re*`); another scheme than http, https and `file:` is decided as a change;
+    a `domain:` rule matches http and https addresses only, none with a `\` in its host part
+    (`tests/test_browser_tool.py`, `tests/test_security_round7_paths.py`)."; see this list's 3.6.0.49 entry for
+    `SECURITY.md:268-272`."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` and `_first_path_rule` at tags `v3.6.0.46`,
     `v3.6.0.47` and `v3.6.0.48`; `tests/test_security_round7_paths.py`
     `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` holds what 3.6.0.49 does.
@@ -1618,14 +1762,15 @@ dated line is added under that entry, and for each sentence of the lead a dated 
     this computer (a host other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`, or
     `%2F` or `%5C` in its path) is refused by any Read deny rule, asked about under a Read ask rule,"
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49:
-    from 3.6.0.46 to 3.6.0.48 a bare `Read` rule was not held against such an address: only a Read deny or ask rule
-    that names a path was; 3.6.0.49 holds a bare one too. The sentence now reads "On Windows Halo decodes the
-    address's `%` escapes before it reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one
-    path of this computer (a host other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`,
-    `%2F` or `%5C` in its path, or, since 3.6.0.48, a path that starts with a drive's share name, as in
-    `file://localhost/c$/x`) is refused by a Read deny rule that names a path, whatever the path, or, since 3.6.0.49,
-    by a bare `Read` deny rule, asked about under such a Read ask rule, and else decided as a Read outside the working
-    folders."; see this list's 3.6.0.49 entry for `docs/COMMANDS-main-io.md:168-173`."
+    from 3.6.0.46 to 3.6.0.48 a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) was
+    not held against such an address: only a Read deny or ask rule that names a path was; 3.6.0.49 holds one for the
+    whole tool too. The sentence now reads "On Windows Halo decodes the address's `%` escapes before it reads the
+    drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one path of this computer (a host other than
+    `localhost`, as in `file://server/share/x`, more slashes than `file:///`, `%2F` or `%5C` in its path, or, since
+    3.6.0.48, a path that starts with a drive's share name, as in `file://localhost/c$/x`) is refused by a Read deny
+    rule that names a path, whatever the path, or, since 3.6.0.49, by a deny rule for the whole Read tool (a bare
+    `Read`, or a tool-name pattern such as `Re*`), asked about under such ask rules, and else decided as a Read
+    outside the working folders."; see this list's 3.6.0.49 entry for `docs/COMMANDS-main-io.md:168-173`."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` and `_first_path_rule` at tags `v3.6.0.46`,
     `v3.6.0.47` and `v3.6.0.48`; `tests/test_security_round7_paths.py`
     `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` holds what 3.6.0.49 does.
@@ -1634,19 +1779,20 @@ dated line is added under that entry, and for each sentence of the lead a dated 
   - Was: "any Read deny rule refuses such an address, whatever its path, a Read ask rule asks about it (`auto`
     included), and with neither it is decided as a Read outside the working folders. `file://localhost/c$/x`"
   - Now: those words stay, as the page read then; added under the entry: "Corrected again 2027-01-01, in 3.6.0.49:
-    from 3.6.0.46 to 3.6.0.48 a bare `Read` rule was not held against such an address: only a Read deny or ask rule
-    that names a path was; 3.6.0.49 holds a bare one too. The entry's next sentence, "so no Read rule for the share's
-    files sees it", holds for rules that name a path: in 3.6.0.46 and 3.6.0.47 a bare `Read` deny rule refused
-    `file://localhost/c$/x`, as a Read of `\c$\x`. The sentence now reads "It cannot place `file://server/share/x` or
-    `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in its path or with more slashes than `file:///`: a
-    Read deny rule refuses such an address and a Read ask rule asks about it (`auto` included), a rule that names a
-    path whatever its path, and since 3.6.0.49 a bare `Read` rule too (up to 3.6.0.48 a bare `Read` rule was not held
-    against such an address); with neither it is decided as a Read outside the working folders."; see this list's
-    3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1077-1084`."
+    from 3.6.0.46 to 3.6.0.48 a rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`) was
+    not held against such an address: only a Read deny or ask rule that names a path was; 3.6.0.49 holds one for the
+    whole tool too. The entry's next sentence, "so no Read rule for the share's files sees it", holds for rules that
+    name a path: in 3.6.0.46 and 3.6.0.47 a bare `Read` deny rule refused `file://localhost/c$/x`, as a Read of
+    `\c$\x`. The sentence now reads "It cannot place `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an
+    address with `%2F` or `%5C` in its path or with more slashes than `file:///`: a Read deny rule refuses such an
+    address and a Read ask rule asks about it (`auto` included), a rule that names a path whatever its path, and since
+    3.6.0.49 a rule for the whole Read tool too (a bare `Read`, or a tool-name pattern such as `Re*`; up to 3.6.0.48
+    such a rule was not held against such an address); with neither it is decided as a Read outside the working
+    folders."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1077-1084`."
   - The evidence: Read in `halo_harness/permissions.py` `_unplaced_read` at tag `v3.6.0.48` and the Browser branch of
     `PermissionEngine.decide` at tags `v3.6.0.46` and `v3.6.0.47`; `tests/test_security_round7_paths.py`
-    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code and holds
-    3.6.0.49's.
+    `test_a_rule_for_the_whole_read_tool_meets_a_file_address_halo_cannot_place` fails on 3.6.0.48's code on Windows
+    and holds 3.6.0.49's.
   - Corrected 2027-01-01, in 3.6.0.49.
 
 ## Corrected in 3.6.0.48 (2026-12-31)
@@ -1779,12 +1925,13 @@ notes with the 23 dated lines.
     Linux). Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: the denial by name holds only for Halo's git there that handles the
-    folder's filters; its other calls there, `halo audit`'s among them, turn off git's own seven transports only. The
-    sentence now reads "Since 3.6.0.48 it there also gives every `git diff` `--no-ext-diff` (no `diff.external`, no
-    `diff.<name>.command`), signs no commit or merge when the folder's own config names a signing program
-    (`gpg.program` and the like), replaces a merge driver that config names with git's own text merge, and, for its
-    git that handles the folder's filters, denies by name a transport that a config allows by a name other than git's
-    own seven (`protocol.<name>.allow`)."; see this list's 3.6.0.49 entry for `SECURITY.md:71-77`.
+    folder's filters; its other calls there, `halo audit`'s among them, turn off git's own seven transports by name
+    and every other one that no config allows by its own name, and do not deny one that a config allows by another
+    name. The sentence now reads "Since 3.6.0.48 it there also gives every `git diff` `--no-ext-diff` (no
+    `diff.external`, no `diff.<name>.command`), signs no commit or merge when the folder's own config names a signing
+    program (`gpg.program` and the like), replaces a merge driver that config names with git's own text merge, and,
+    for its git that handles the folder's filters, denies by name a transport that a config allows by a name other
+    than git's own seven (`protocol.<name>.allow`)."; see this list's 3.6.0.49 entry for `SECURITY.md:71-77`.
   - Corrected again 2027-01-01, in 3.6.0.49: "2.43 on Linux" stands on no record kept of the runs: the record of the
     whole Linux run of the release branch names no git version. The records show git 2.45.1 on one Windows PC and git
     2.56.1 on GitHub's Linux, macOS and Windows machines in GitHub's checks of the release branch before the tag.
@@ -2214,13 +2361,15 @@ notes with the 23 dated lines.
     `tests/test_security_round8r_reads.py` and `tests/test_security_round8r_consent.py`. That Claude Code asks in
     Manual mode about most such commands is from the record of its documentation checked 2026-12-30. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
-  - Corrected again 2027-01-01, in 3.6.0.49: a Read deny or ask rule was held only against the paths of the commands
-    Halo read as file readers, not those of `ls`, `find`, `du`, `git`, `realpath` or `readlink` (nor, up to 3.6.0.47,
-    `fold`, `column` and six more verbs of the read-only list), so under `Read(~/.ssh/**)` `ls ~/.ssh` ran in every
-    mode. The sentence now reads "Up to 3.6.0.47 every mode allowed a Bash command that only reads (`ls`, `cat`,
-    `head`, `grep`, `find`, `git status` ...) whatever path it named, unless a Read deny rule of yours (or, outside
-    `bypassPermissions`, a Read ask rule) named the path of one of the commands Halo read as file readers (`cat`,
-    `head`, `grep` ...; not `ls`, `find`, `du`, `git`, `realpath` or `readlink`, nor `fold`, `fmt`, `expand`,
+  - Corrected again 2027-01-01, in 3.6.0.49: a Read deny or ask rule was held, for such a command, only against the
+    paths of the commands Halo read as file readers, not those of `ls`, `find`, `du`, `git`, `realpath` or `readlink`
+    (nor, up to 3.6.0.47, `fold`, `column` and six more verbs of the read-only list), so under `Read(~/.ssh/**)` `ls
+    ~/.ssh` ran in every mode; and `plan` refused such a command wrapped in another command, fed by `xargs` or led by
+    a variable setting. The sentence now reads "Up to 3.6.0.47 every mode allowed a Bash command that only reads
+    (`ls`, `cat`, `head`, `grep`, `find`, `git status` ...) whatever path it named (`plan` refused one wrapped in
+    another command, fed by `xargs` or led by a variable setting, as it still does), unless a Read deny rule of yours
+    (or, outside `bypassPermissions`, a Read ask rule) named the path of one of the commands Halo read as file readers
+    (`cat`, `head`, `grep` ...; not `ls`, `find`, `du`, `git`, `realpath` or `readlink`, nor `fold`, `fmt`, `expand`,
     `unexpand`, `pr`, `column`, `comm` or `tsort`, which 3.6.0.48 added to them)."; see this list's 3.6.0.49 entry for
     `docs/ARCHITECTURE-shell.md:168-170`.
 - **`docs/ARCHITECTURE-shell.md:147-148`**
@@ -2302,11 +2451,13 @@ notes with the 23 dated lines.
     `tests/test_security_round8a1.py`. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: the sentence leaves out that `plan` refuses such a command wrapped in
-    another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads, where the other five modes allow
-    `timeout 5 cat x.txt` and `find . -name '*.py' | xargs grep x` in the working folders. The sentence now reads
-    "Every mode allows a Bash command that only reads on paths in the working folders, but `plan` refuses one wrapped
-    in another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads (the table is on ...)."; see this
-    list's 3.6.0.49 entry for `docs/ARCHITECTURE-shell.md:305-306`.
+    another command (`timeout 5 cat x.txt`), fed by `xargs` or led by a variable setting (`FOO=1 cat x.txt`), wherever
+    it reads, where the other five modes allow `timeout 5 cat x.txt`, `FOO=1 cat x.txt` and `find . -name '*.py' |
+    xargs grep x` in the working folders. The sentence now reads "Every mode allows a Bash command that only reads on
+    paths in the working folders, but `plan` only where each of its parts is a read-only command as it is written: it
+    refuses one wrapped in another command (`timeout 5 cat x.txt`), fed by `xargs` or led by a variable setting
+    (`FOO=1 cat x.txt`), wherever it reads (the table is on ...)."; see this list's 3.6.0.49 entry for
+    `docs/ARCHITECTURE-shell.md:305-306`.
 - **`docs/ARCHITECTURE-shell.md:197-198`**
   - Was: "names a program, `git status` is asked in `default`, an allow rule `Bash(git status:*)` allows it in
     `default`, `acceptEdits` and `dontAsk`, and `plan` refuses it with the line that the command writes."
@@ -2410,14 +2561,16 @@ notes with the 23 dated lines.
     Chrome) and `tests/test_security_round7_paths.py`
     `test_a_file_address_through_a_drive_share_name_is_a_read_halo_cannot_place`. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
-  - Corrected again 2027-01-01, in 3.6.0.49: in 3.6.0.48 a bare `Read` rule was not held against such an address: only
-    a Read deny or ask rule that names a path was; 3.6.0.49 holds a bare one too. The sentence now reads "On Windows
-    Halo decodes the address's `%` escapes before it reads the drive (`file:///C%3A/x` is `C:\x`), and an address it
-    cannot read as one path of this computer (a host other than `localhost`, as in `file://server/share/x`, more
-    slashes than `file:///`, `%2F` or `%5C` in its path, or, since 3.6.0.48, a path that starts with a drive's share
-    name, as in `file://localhost/c$/x`) is refused by a Read deny rule that names a path, whatever the path, or,
-    since 3.6.0.49, by a bare `Read` deny rule, asked about under such a Read ask rule, and else decided as a Read
-    outside the working folders."; see this list's 3.6.0.49 entry for `docs/COMMANDS-main-io.md:168-173`.
+  - Corrected again 2027-01-01, in 3.6.0.49: in 3.6.0.48 a rule for the whole Read tool (a bare `Read`, or a tool-name
+    pattern such as `Re*`) was not held against such an address: only a Read deny or ask rule that names a path was;
+    3.6.0.49 holds one for the whole tool too. The sentence now reads "On Windows Halo decodes the address's `%`
+    escapes before it reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one path of this
+    computer (a host other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`, `%2F` or
+    `%5C` in its path, or, since 3.6.0.48, a path that starts with a drive's share name, as in
+    `file://localhost/c$/x`) is refused by a Read deny rule that names a path, whatever the path, or, since 3.6.0.49,
+    by a deny rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`), asked about under
+    such ask rules, and else decided as a Read outside the working folders."; see this list's 3.6.0.49 entry for
+    `docs/COMMANDS-main-io.md:168-173`.
 - **`docs/COMMANDS-mcp.md:70-81`**
   - Was: "Since 3.6.0.46 `mcp list` and `mcp get` show these parts of a stdio server's args as `<redacted>`: the value
     after a flag whose name ends in a secret word (`--token X`, `--api-key=X`, `--accessToken X`, `--auth`, `--pat`,
@@ -2469,13 +2622,13 @@ notes with the 23 dated lines.
     run; not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: the words are right for a hex run and a UUID, not for a base64 run: one
-    that begins or ends with `+` or `/` counts with a `_` beside that end (in `q:_/` followed by 45 letters and digits
-    of both cases, the run counts), the `=` it may end with counts the same way, and a part of a longer run counts on
-    its own. The sentence now reads "a hex run counts only when no letter, digit or `_` stands right before or after
-    it, a UUID when no letter or digit does, and a base64 run (with up to two `=` at its end), or a part of one, only
-    when no letter, digit or `_` stands right beside an end of it that is a letter or a digit and a letter, digit or
-    `_` stands right beside each end of it that is `+`, `/` or `=`."; see this list's 3.6.0.49 entry for
-    `docs/COMMANDS-mcp.md:95-97`.
+    that begins or ends with `+` or `/` counts with a `_` beside that end (in `q:_/` followed by 39 letters and digits
+    of both cases, the run counts; with a space in place of the `_` it does not), the `=` it may end with counts the
+    same way, and a part of a longer run counts on its own. The sentence now reads "a hex run counts only when no
+    letter, digit or `_` stands right before or after it, a UUID when no letter or digit does, and a base64 run (with
+    up to two `=` at its end), or a part of one, only when no letter, digit or `_` stands right beside an end of it
+    that is a letter or a digit and a letter, digit or `_` stands right beside each end of it that is `+`, `/` or
+    `=`."; see this list's 3.6.0.49 entry for `docs/COMMANDS-mcp.md:95-97`.
 - **`docs/COMMANDS-mcp.md:177-180`**
   - Was: "the error line names the answer's `error` and `error_description` (200 characters of each at most) and the
     names of its keys, and no other value (3.6.0.46; before, it showed the whole answer, a refresh token in it
@@ -2775,12 +2928,12 @@ notes with the 23 dated lines.
     ask); pinned by `tests/test_security_round8a1.py`. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: plan does not let through every read-only Bash command inside a working
-    folder: it refuses one wrapped in another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads,
-    and consent does not lift that. The sentence now reads "lets reads through -- Read, Glob, Grep and read-only Bash
-    inside a working folder (not one wrapped in another command or fed by `xargs`, which plan refuses wherever it
-    reads), WebFetch, ... -- and asks about a Read, Glob, Grep or read-only Bash command outside the working folders,
-    as `default` does (refused where nobody can answer, as in print mode)."; see this list's 3.6.0.49 entry for
-    `docs/HANDBOOK.md:452-458`.
+    folder: it refuses one wrapped in another command (`timeout 5 cat x.txt`), fed by `xargs` or led by a variable
+    setting (`FOO=1 cat x.txt`), wherever it reads, and consent does not lift that. The sentence now reads "lets reads
+    through -- Read, Glob, Grep and read-only Bash inside a working folder (not one wrapped in another command, fed by
+    `xargs` or led by a variable setting such as `FOO=1`, which plan refuses wherever it reads), WebFetch, ... -- and
+    asks about a Read, Glob, Grep or read-only Bash command outside the working folders, as `default` does (refused
+    where nobody can answer, as in print mode)."; see this list's 3.6.0.49 entry for `docs/HANDBOOK.md:452-458`.
 - **`docs/INSTALL.md:105`**
   - Was: "-OutFile $env:TEMP\install-halo.ps1; powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1"
   - Now: "-OutFile $env:TEMP\install-halo.ps1; if ($?) { powershell -ExecutionPolicy ByPass -File
@@ -2941,12 +3094,16 @@ notes with the 23 dated lines.
     auto=allow, while `cmd /c if "a b"=="x" python x.py` is deny. From PowerShell `cmd /c type .env` under deny
     Read(.env): deny. No test pins the stdin case, the `++`/`,` case or the quoted condition. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
-  - Corrected again 2027-01-01, in 3.6.0.49: it holds only when a later quote, on that line or a later one, closes the
-    one after the `#`; without it a deny rule on the command refuses the line, as this entry's evidence says. The
-    sentence now reads "A command on the line after a `#` that follows a statement starting with `++` or `,` gets the
-    mode's answer when a later quote, on that line or a later one, closes the one after the `#` (`++$a#'`, a line
-    break, then `New-Item x ; #'`); without that quote a deny rule on the command refuses the line."; see this list's
-    3.6.0.49 entry for `docs/KNOWN-LIMITS.md:256-258`.
+  - Corrected again 2027-01-01, in 3.6.0.49: it names two statement starts where there are more, and it holds only
+    with quotes: the command gets the mode's answer right after a value that ends in neither a quote nor a closing
+    bracket, in a statement that, after its assignments, does not start with a variable, a type, a digit, a quote,
+    `(`, `@`, `-` or `!`, when the quote after that `#` is closed by one that stands after the command and none is
+    left open after it; otherwise a deny rule on the command refuses the line. The sentence now reads "A command on
+    the line after a `#` right after a value that ends in neither a quote nor a closing bracket gets the mode's answer
+    when the statement, after its assignments, does not start with a variable, a type, a digit, a quote, `(`, `@`, `-`
+    or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`) and the quote after that `#` is closed by one that stands
+    after the command, none left open after it (`++$a#'`, a line break, then `New-Item x ; #'`); otherwise a deny rule
+    on the command refuses the line."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:256-258`.
 - **`docs/KNOWN-LIMITS.md:262-263`**
   - Was: "a command that writes where an ask rule for changes points (its refusal names the mode's ask, not the rule)"
   - Now: "`default` (seen first on 3.6.0.32); a command a deny rule matches; a command that writes where an ask rule
@@ -3153,12 +3310,14 @@ notes with the 23 dated lines.
     `tests/test_security_round8r_consent.py`. The link-following walkers and the white-space split of `xargs` were
     read in the code, not run. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
-  - Corrected again 2027-01-01, in 3.6.0.49: the rule refuses `grep -R`, not `find -L`, `ls -RL` or `du -L`, which are
-    allowed in every mode under it. The sentence now reads "So a walker of the read-only list that follows links
-    (`grep -R`, `find -L`, `ls -RL`, `du -L`) started in the working folders reads outside through such a link without
-    a question; a Read deny rule on the outside folder still refuses `grep -R`, not `find -L`, `ls -RL` or `du -L`,
-    which list the names there (`du` the sizes too)."; see this list's 3.6.0.49 entry for
-    `docs/KNOWN-LIMITS.md:1416-1418`.
+  - Corrected again 2027-01-01, in 3.6.0.49: the rule refuses `grep -R` where the link is one to a file or a Windows
+    junction, or where the command names the link; a `grep -R` that walks into a symbolic link to a folder, `find -L`,
+    `ls -RL` and `du -L` are allowed in every mode under it. The sentence now reads "So a walker of the read-only list
+    that follows links (`grep -R`, `find -L`, `ls -RL`, `du -L`) started in the working folders reads outside through
+    such a link without a question; a Read deny rule on the outside folder still refuses `grep -R` where the link is
+    one to a file or a Windows junction, or where the command names the link, not a `grep -R` that walks into a
+    symbolic link to a folder, nor `find -L`, `ls -RL` or `du -L`, which list the names there (`du` the sizes too).";
+    see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1416-1418`.
 - **`docs/KNOWN-LIMITS.md:872`**
   - Was: the section had no item for this.
   - Now: added at the end of the section, nothing removed: "- **On Windows a kept start's environment, provider keys
@@ -3678,6 +3837,10 @@ notes with the 23 dated lines.
     code too; with the `.env` in another folder below, both are refused on this version's code. curl's `--url-query
     @FILE` and `--proxy-header @FILE` were not run against a real curl. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
+  - Corrected again 2027-01-01, in 3.6.0.49: not every Read rule: one that names a path. A rule for the whole Read
+    tool (a bare `Read`, or a tool-name pattern such as `Re*`) is held against no command's files. The heading now
+    reads "A Read rule that names a path is held against the files of the commands Halo knows, not of every program.";
+    see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1050-1051`.
 - **`docs/KNOWN-LIMITS.md:955-959`**
   - Was: "- **A bash glob option set earlier in the same command is not read.** After `shopt -s dotglob` Halo lists a
     glob's files as if the option were off: under `Read(.hid/**)`, with a `k.txt` in `.hid` and in a visible folder,
@@ -3711,13 +3874,13 @@ notes with the 23 dated lines.
     `test_a_file_address_through_a_drive_share_name_is_a_read_halo_cannot_place`. Which of the two readings a browser
     opens was not checked. Not run on macOS (the branch is Windows only).
   - Corrected 2026-12-31, in 3.6.0.48.
-  - Corrected again 2027-01-01, in 3.6.0.49: the sentence leaves out the bare `Read` rule: in 3.6.0.46 and 3.6.0.47 a
-    bare `Read` deny rule refused this address, and in 3.6.0.48 a bare `Read` rule was not held against it; 3.6.0.49
-    holds one. The sentence now reads "Since 3.6.0.48 the same holds for a path that starts with a drive's share name
-    with no host or `localhost` (`file://localhost/c$/x`, `file:///c$/x`, also with the `$` written `%24`); up to
-    3.6.0.47 Halo read it as a folder `c$` of the current drive, so no Read rule that names a path of the share's
-    files saw it (a bare `Read` deny rule refused it in 3.6.0.46 and 3.6.0.47, as a Read of that folder, and not in
-    3.6.0.48)."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1077-1084`.
+  - Corrected again 2027-01-01, in 3.6.0.49: the sentence leaves out the rule for the whole Read tool (a bare `Read`,
+    or a tool-name pattern such as `Re*`): in 3.6.0.46 and 3.6.0.47 such a rule met this address, and in 3.6.0.48 it
+    was not held against it; 3.6.0.49 holds one. The sentence now reads "Since 3.6.0.48 the same holds for a path that
+    starts with a drive's share name with no host or `localhost` (`file://localhost/c$/x`, `file:///c$/x`, also with
+    the `$` written `%24`); up to 3.6.0.47 Halo read it as a folder `c$` of the current drive, so no Read rule that
+    names a path of the share's files saw it (a rule for the whole Read tool met it in 3.6.0.46 and 3.6.0.47, as a
+    Read of that folder, and not in 3.6.0.48)."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1077-1084`.
 - **`docs/KNOWN-LIMITS.md:966-968`**
   - Was: "- **A Browser read or screenshot is decided on the address Halo noted at the end of an earlier Browser
     call.** A page that has moved itself to a `file:` address since then, or that shows one in a frame, is not decided
@@ -4244,8 +4407,8 @@ notes with the 23 dated lines.
     text is, an address in it cut too (`(https://example.com/a)b?c=1` keeps `b?c=1`)"; see this list's 3.6.0.49 entry
     for `docs/KNOWN-LIMITS.md:1389-1390`.
   - Corrected again 2027-01-01, in 3.6.0.49: "not run on macOS" is wrong for this check. The test makes it on every
-    system but Windows, `tests/run_all.py` leaves no module out, and the log of GitHub's run of the checks on the
-    commit before the tag shows the four macOS jobs that run `tests/run_all.py` completed with success in the run's
+    system but Windows, `tests/run_all.py` leaves no module out, and the record of GitHub's run of the checks on the
+    commit before the tag lists the four macOS jobs that run `tests/run_all.py` as completed with success in the run's
     second attempt (two of them were cancelled in its first).
 - **`docs/LOCAL-MODELS.md:438-439`**
   - Was: "llama-server -m <file.gguf> --alias <model> -c <window> -ngl <layers> -np 1 --port <p> --host 127.0.0.1 \
@@ -4405,12 +4568,13 @@ notes with the 23 dated lines.
     ask); pinned by `tests/test_security_round8a1.py`. Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: in plan not every read-only Bash command inside a working folder runs:
-    plan refuses one wrapped in another command (`timeout 5 cat x.txt`) or fed by `xargs`, wherever it reads. The
-    sentence now reads "In plan mode (your deny and ask rules first) a Read, Glob, Grep or read-only Bash command
-    inside a working folder (not one wrapped in another command or fed by `xargs`, which plan refuses wherever it
-    reads), the read tools and the web run, a Read, Glob, Grep or read-only Bash command outside the working folders
-    is asked about as in `default` (refused where nobody can answer, as in print mode), ..."; see this list's 3.6.0.49
-    entry for `docs/SLASH-COMMANDS-session.md:297-301`.
+    plan refuses one wrapped in another command (`timeout 5 cat x.txt`), fed by `xargs` or led by a variable setting
+    (`FOO=1 cat x.txt`), wherever it reads. The sentence now reads "In plan mode (your deny and ask rules first) a
+    Read, Glob, Grep or read-only Bash command inside a working folder (not one wrapped in another command, fed by
+    `xargs` or led by a variable setting such as `FOO=1`, which plan refuses wherever it reads), the read tools and
+    the web run, a Read, Glob, Grep or read-only Bash command outside the working folders is asked about as in
+    `default` (refused where nobody can answer, as in print mode), ..."; see this list's 3.6.0.49 entry for
+    `docs/SLASH-COMMANDS-session.md:297-301`.
 - **`docs/SLASH-COMMANDS-tui.md:329-332`**
   - Was: "A typed `/name` has no card: a span your rules and mode allow without asking runs (a read-only one such as
     `cat notes.txt`, in every mode), any other stops it with `pre-execution command not permitted`."
@@ -4786,9 +4950,9 @@ were released; a dated line is added under each.
     checks are skipped on Windows). Not run on macOS.
   - Corrected 2026-12-31, in 3.6.0.48.
   - Corrected again 2027-01-01, in 3.6.0.49: "Not run on macOS" is wrong for this test: it returns early only on
-    Windows, and the log of GitHub's run of the checks on the commit before the tag shows every macOS shard of
-    `tests/run_all.py`, which runs this module, ended with success in the run's second attempt (two were cancelled in
-    its first). Its mode and link checks ran on Linux and macOS.
+    Windows, and the record of GitHub's run of the checks on the commit before the tag lists every macOS shard of
+    `tests/run_all.py`, which runs this module, as ended with success in the run's second attempt (two were cancelled
+    in its first). Its mode and link checks ran on Linux and macOS.
 - **`CHANGELOG.md:372-374`** (3.6.0.46)
   - Was, and stays: "Each member is now checked before it is written. The unpack fails if a member or link would end
     up outside that folder, if a name has a root or a drive, or if a member is anything other than a file, a folder or
@@ -5935,24 +6099,29 @@ added limit has its entry here, with the place of the line it was added after.
     joined fixes; their records are kept private.
   - Corrected 2026-12-29, in 3.6.0.46.
   - Corrected again 2027-01-01, in 3.6.0.49: not behind every comment: in 3.6.0.46 and 3.6.0.47 a command on the line
-    after a `#` right after an assignment's `=`, an operator or a value got the mode's answer when a quote after that
-    `#` was closed by a later one (`$a=$b#'`, a line break, then `New-Item x ; #'`), save a redirect in it, which an
-    Edit deny rule refused, because that `#` was not read as a comment; 3.6.0.48 reads it as one, except after a
-    statement that starts with `++` or `,`. The page now says so after that sentence: "A command on the line after a
-    `#` right after an assignment's `=`, an operator or a value is not held against them when a quote after that `#`
-    is closed by a later one (`$a=$b#'`, a line break, then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that
-    `#` as a comment, and the command gets the mode's answer, save a redirect in it, which an Edit deny rule refuses;
-    3.6.0.48 reads it as one, except after a statement that starts with `++` or `,` (`++$a#'`)."; see this list's
+    after a `#` right after an assignment's `=`, an operator or a value that ends in neither a quote nor a closing
+    bracket got the mode's answer when the quote after that `#` was closed by one that stood after the command and
+    none was left open after it (`$a=$b#'`, a line break, then `New-Item x ; #'`), save a redirect in it, which an
+    Edit deny rule refused, because that `#` was not read as a comment; 3.6.0.48 reads it as one, except right after a
+    value in a statement that, after its assignments, does not start with a variable, a type, a digit, a quote, `(`,
+    `@`, `-` or `!`. The page now says so after that sentence: "A command on the line after a `#` right after an
+    assignment's `=`, an operator or a value that ends in neither a quote nor a closing bracket is not held against
+    them when the quote after that `#` is closed by one that stands after the command and none is left open after it
+    (`$a=$b#'`, a line break, then `New-Item x ; #'`): 3.6.0.46 and 3.6.0.47 do not read that `#` as a comment, and
+    the command gets the mode's answer, save a redirect in it, which an Edit deny rule refuses; 3.6.0.48 reads it as
+    one, except right after a value in a statement that, after its assignments, does not start with a variable, a
+    type, a digit, a quote, `(`, `@`, `-` or `!` (`++$a#'`, `,$a#'`, `$x = .5#'`, `return $a#'`)."; see this list's
     3.6.0.49 entry for `SECURITY.md:254-257`.
-  - Corrected again 2027-01-01, in 3.6.0.49: from 3.6.0.46 to 3.6.0.48 a bare `Read` rule was not held against such an
-    address: only a Read deny or ask rule that names a path was; 3.6.0.49 holds a bare one too. The sentence now reads
-    "A Browser open, read or screenshot of a `file:` address is also decided as a Read of that file, the stricter
-    answer winning (on Windows after its `%` escapes are decoded; one Halo cannot place as a path of this computer is
-    refused by a Read deny rule that names a path, whatever the path, and asked about under such a Read ask rule, and
-    since 3.6.0.49 the same holds under a bare `Read` rule); another scheme than http, https and `file:` is decided as
-    a change; a `domain:` rule matches http and https addresses only, none with a `\` in its host part
-    (`tests/test_browser_tool.py`, `tests/test_security_round7_paths.py`)."; see this list's 3.6.0.49 entry for
-    `SECURITY.md:268-272`.
+  - Corrected again 2027-01-01, in 3.6.0.49: from 3.6.0.46 to 3.6.0.48 a rule for the whole Read tool (a bare `Read`,
+    or a tool-name pattern such as `Re*`) was not held against such an address: only a Read deny or ask rule that
+    names a path was; 3.6.0.49 holds one for the whole tool too. The sentence now reads "A Browser open, read or
+    screenshot of a `file:` address is also decided as a Read of that file, the stricter answer winning (on Windows
+    after its `%` escapes are decoded; one Halo cannot place as a path of this computer is refused by a Read deny rule
+    that names a path, whatever the path, and asked about under such a Read ask rule, and since 3.6.0.49 the same
+    holds under a rule for the whole Read tool, a bare `Read` or a tool-name pattern such as `Re*`); another scheme
+    than http, https and `file:` is decided as a change; a `domain:` rule matches http and https addresses only, none
+    with a `\` in its host part (`tests/test_browser_tool.py`, `tests/test_security_round7_paths.py`)."; see this
+    list's 3.6.0.49 entry for `SECURITY.md:268-272`.
 - **`SECURITY.md:126`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "**The git Halo runs by itself, and worktrees.** The update check's
@@ -6174,14 +6343,16 @@ added limit has its entry here, with the place of the line it was added after.
     and `tests/test_security_round7_paths.py`, not run for this entry. No browser was started. On Windows only; not
     run on Linux or macOS.
   - Corrected 2026-12-29, in 3.6.0.46.
-  - Corrected again 2027-01-01, in 3.6.0.49: from 3.6.0.46 to 3.6.0.48 a bare `Read` rule was not held against such an
-    address: only a Read deny or ask rule that names a path was; 3.6.0.49 holds a bare one too. The sentence now reads
-    "On Windows Halo decodes the address's `%` escapes before it reads the drive (`file:///C%3A/x` is `C:\x`), and an
-    address it cannot read as one path of this computer (a host other than `localhost`, as in `file://server/share/x`,
-    more slashes than `file:///`, `%2F` or `%5C` in its path, or, since 3.6.0.48, a path that starts with a drive's
-    share name, as in `file://localhost/c$/x`) is refused by a Read deny rule that names a path, whatever the path,
-    or, since 3.6.0.49, by a bare `Read` deny rule, asked about under such a Read ask rule, and else decided as a Read
-    outside the working folders."; see this list's 3.6.0.49 entry for `docs/COMMANDS-main-io.md:168-173`.
+  - Corrected again 2027-01-01, in 3.6.0.49: from 3.6.0.46 to 3.6.0.48 a rule for the whole Read tool (a bare `Read`,
+    or a tool-name pattern such as `Re*`) was not held against such an address: only a Read deny or ask rule that
+    names a path was; 3.6.0.49 holds one for the whole tool too. The sentence now reads "On Windows Halo decodes the
+    address's `%` escapes before it reads the drive (`file:///C%3A/x` is `C:\x`), and an address it cannot read as one
+    path of this computer (a host other than `localhost`, as in `file://server/share/x`, more slashes than `file:///`,
+    `%2F` or `%5C` in its path, or, since 3.6.0.48, a path that starts with a drive's share name, as in
+    `file://localhost/c$/x`) is refused by a Read deny rule that names a path, whatever the path, or, since 3.6.0.49,
+    by a deny rule for the whole Read tool (a bare `Read`, or a tool-name pattern such as `Re*`), asked about under
+    such ask rules, and else decided as a Read outside the working folders."; see this list's 3.6.0.49 entry for
+    `docs/COMMANDS-main-io.md:168-173`.
 - **`docs/COMMANDS-main-io.md:172`**
   - Was: "`halo doctor`'s row `browser` names the browser Halo will use."
   - Now: Added after it, nothing removed: "As root on Linux or macOS Halo starts that browser with `--no-sandbox`
@@ -6741,15 +6912,17 @@ added limit has its entry here, with the place of the line it was added after.
     `_unplaced_read`). Pinned by `tests/test_security_round7_paths.py`, not run for this entry. No browser was
     started, and whether Windows or a browser opens these addresses as the share was not checked.
   - Corrected 2026-12-29, in 3.6.0.46.
-  - Corrected again 2027-01-01, in 3.6.0.49: from 3.6.0.46 to 3.6.0.48 a bare `Read` rule was not held against such an
-    address: only a Read deny or ask rule that names a path was; 3.6.0.49 holds a bare one too. The entry's next
-    sentence, "so no Read rule for the share's files sees it", holds for rules that name a path: in 3.6.0.46 and
-    3.6.0.47 a bare `Read` deny rule refused `file://localhost/c$/x`, as a Read of `\c$\x`. The sentence now reads "It
-    cannot place `file://server/share/x` or `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in its path or
-    with more slashes than `file:///`: a Read deny rule refuses such an address and a Read ask rule asks about it
-    (`auto` included), a rule that names a path whatever its path, and since 3.6.0.49 a bare `Read` rule too (up to
-    3.6.0.48 a bare `Read` rule was not held against such an address); with neither it is decided as a Read outside
-    the working folders."; see this list's 3.6.0.49 entry for `docs/KNOWN-LIMITS.md:1077-1084`.
+  - Corrected again 2027-01-01, in 3.6.0.49: from 3.6.0.46 to 3.6.0.48 a rule for the whole Read tool (a bare `Read`,
+    or a tool-name pattern such as `Re*`) was not held against such an address: only a Read deny or ask rule that
+    names a path was; 3.6.0.49 holds one for the whole tool too. The entry's next sentence, "so no Read rule for the
+    share's files sees it", holds for rules that name a path: in 3.6.0.46 and 3.6.0.47 a bare `Read` deny rule refused
+    `file://localhost/c$/x`, as a Read of `\c$\x`. The sentence now reads "It cannot place `file://server/share/x` or
+    `file://127.0.0.1/c$/x`, nor an address with `%2F` or `%5C` in its path or with more slashes than `file:///`: a
+    Read deny rule refuses such an address and a Read ask rule asks about it (`auto` included), a rule that names a
+    path whatever its path, and since 3.6.0.49 a rule for the whole Read tool too (a bare `Read`, or a tool-name
+    pattern such as `Re*`; up to 3.6.0.48 such a rule was not held against such an address); with neither it is
+    decided as a Read outside the working folders."; see this list's 3.6.0.49 entry for
+    `docs/KNOWN-LIMITS.md:1077-1084`.
 - **`docs/KNOWN-LIMITS.md:824-825`**
   - Was: the page had no line for this.
   - Now: added after this line, nothing removed: "- **A Browser read or screenshot is decided on the address Halo
