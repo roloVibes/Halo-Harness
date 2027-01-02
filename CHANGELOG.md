@@ -8,7 +8,7 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
-## [3.6.0.51] - unreleased
+## [3.6.0.51] - 2027-01-02
 
 This version adds three things and fixes one fault on Windows. HorizonKV is an engine `halo local serve` can start.
 OpenAI's models can be used on a ChatGPT plan, by a sign-in and with no API key, as `chatgpt:<model>`. Studio's Prompt

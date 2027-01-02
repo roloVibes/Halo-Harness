@@ -23,7 +23,7 @@ alternative that needs no `uv` at all.
 ### Fresh install, nothing downloaded yet (Linux / macOS)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.50/scripts/install-halo.sh | bash
+curl -fsSL https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.51/scripts/install-halo.sh | bash
 ```
 
 `scripts/install-halo.sh` checks for Python 3.10+, installs `uv` if it is
@@ -102,7 +102,7 @@ release instead.
 ### Windows
 
 ```powershell
-irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.50/scripts/install-halo.ps1 -OutFile $env:TEMP\install-halo.ps1; if ($?) { powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1 }
+irm https://raw.githubusercontent.com/roloVibes/Halo-Harness/v3.6.0.51/scripts/install-halo.ps1 -OutFile $env:TEMP\install-halo.ps1; if ($?) { powershell -ExecutionPolicy ByPass -File $env:TEMP\install-halo.ps1 }
 ```
 
 Type it in PowerShell, not in `cmd` (`irm`, `$env:TEMP` and `$?` are PowerShell's). It saves the installer to your

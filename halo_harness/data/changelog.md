@@ -1,5 +1,184 @@
 # What changed (the newest version entries of CHANGELOG.md, shipped with the package; `halo whatsnew` reads it)
 
+## [3.6.0.51] - 2027-01-02
+
+This version adds three things and fixes one fault on Windows. HorizonKV is an engine `halo local serve` can start.
+OpenAI's models can be used on a ChatGPT plan, by a sign-in and with no API key, as `chatgpt:<model>`. Studio's Prompt
+box takes dictation: what you say becomes text in the box, and nothing is sent until you press Send. The fault: on
+Windows the Read, Edit, Write, NotebookEdit, Glob and Grep tools read a file path in Git Bash's spelling (`/c/x/f.py`)
+as `C:\c\x\f.py`, so a file inside the working folder was asked about or refused (Fixed, below). Little of this was
+run for real. HorizonKV runs on Apple Silicon only and was never started; no request was made to OpenAI's sign-in host
+or its API; dictation was run twice with a real speech model and Chrome's fake microphone; the Windows fix was seen in
+one real unattended run. Nothing here is yet run on this release's tag.
+
+Going back: `halo update --to v3.6.0.50` goes back from this version. 3.6.0.50 knows nothing of what this version
+writes: the env file's `HALO_SECRET_CHATGPT_REFRESH` line (it stays, unused, and 3.6.0.50 keeps every key of the env
+file out of the programs its tools start; `halo chatgpt signout` before you go back revokes the sign-in and removes
+the line), `~/.halo/chatgpt/account.json`, `~/.halo/chatgpt-models.json`, `~/.halo/voice/taken.json`, and the config
+keys `huggingface.engine_args`, `voice.dictation`, `voice.dictation_mic`, `voice.dictation_idle_s` and
+`voice.dictation_key`. It answers a saved `chatgpt:<model>` with `no route`. It does not know the `horizonkv` engine
+and removes no cache folder under `~/.halo/local/servers/kv/` or a `--kv-dir`: stop such a server with this version
+first. It brings the Windows fault back.
+
+### Added
+
+- **HorizonKV is an engine `halo local serve` can start.** `halo local serve --runtime horizonkv --model M` starts
+  `hkv serve`: mlx-lm's OpenAI-compatible server with HorizonKV attached, which keeps a small window of the model's
+  attention keys and values on the GPU and the older ones in a folder on disk
+  ([HorizonKV](https://github.com/ashhart/HKV), MIT; read at dc096519, release v0.9.0). It runs on a Mac with Apple
+  Silicon only. Halo never installs an engine: `docs/MODELS-engines.md` gives HorizonKV's own install line. Halo
+  starts it on 127.0.0.1 only, with `--lan` too, because mlx-lm's server has no key option. It names the model by the
+  `--model` value itself, as the server lists it, and every request Halo sends to the server asks for the model it was
+  started with: mlx-lm's server loads whatever model a request names, and downloads that name from the Hugging Face
+  Hub when it is not on disk (read in its source, not run). `hkv serve` runs mlx-lm's server as a child process and
+  passes no signal on to it, so Halo stops both. From outside the server answers like a plain mlx-lm server, so Halo
+  names a server HorizonKV only when Halo started it, and its fit says unknown: HorizonKV publishes no memory figures.
+- **A cache folder of the server's own (`--kv-dir DIR`).** Halo always gives HorizonKV a folder for the older keys and
+  values: inside DIR with `--kv-dir`, else inside `~/.halo/local/servers/kv/`. The folder is made for that one server
+  and only you can open it. Halo removes it when the server's row leaves its registry and the server's processes have
+  ended, never follows a link out of it, and a stop the process outlives keeps the row and the folder and says so.
+  HorizonKV's own SECURITY.md says why this matters: what such a cache holds can be turned back into conversation
+  text, and removing a file does not erase it from an SSD. With `--runtime tensorfold`, `--kv-dir DIR` adds
+  TensorFold's `--horizon-kv <its own folder>`; TensorFold wants `--parallel 2` or more for it, and that is the one
+  limit of TensorFold's that Halo checks before it starts anything (exit 2). Any other engine or runtime refuses
+  `--kv-dir` (exit 2, nothing starts).
+- **`huggingface.engine_args`: your own words at the end of an engine's start line.** A map of an engine id to a list
+  of words, hand-edited in `config.json`, for the engine's own options that Halo does not set, for example
+  `{"horizonkv": ["--l4-frac", "1.0"]}`. Halo adds them unread; the whole line shows in the command it prints and in
+  the first line of the server's log. A word of yours that makes an engine with no key option listen beyond this
+  machine is your own choice: nothing guards that server.
+- **Sign in with ChatGPT: OpenAI's models on your ChatGPT plan.**
+  `halo chatgpt signin | signout [--forget] | status [--json]`, a card on Studio's Setup -> Providers ("OpenAI
+  (ChatGPT plan)"), which a bare `halo init` opens, and model refs `chatgpt:<model>`. It is built on OpenAI's own
+  program for open-source apps ("Sign in with ChatGPT", read 2027-01-01): Halo registers a client under its own name,
+  you sign in and agree on OpenAI's page in your browser, and the calls go to OpenAI's public Responses API with your
+  token. Halo never sees your password. Use counts toward your plan's allowance, and the cost meter says that in place
+  of a price. Whether your plan is eligible is up to OpenAI, and its own pages do not name the same plans. The console
+  setup (`halo init --terminal`) ends with a line that names `halo chatgpt signin`.
+- **How it signs in, and what it keeps.** Halo listens once on `127.0.0.1` (port 1455, or any free port when that one
+  is taken) for the answer, uses PKCE and a `state`, and checks the ID token's signature against OpenAI's published
+  keys. The refresh token is kept in the env file as `HALO_SECRET_CHATGPT_REFRESH` and the access token in memory;
+  `~/.halo/chatgpt/account.json` holds no token, no name and no e-mail address. The refresh token is kept out of logs,
+  bug reports and every tool's child process. `halo chatgpt signout` revokes the sign-in at OpenAI and ends it in
+  every Halo running on this home: wherever there is an env file, it alone says whether you are signed in. OpenAI
+  documents no sign-in by a code you type for this program, so Halo has none: with no browser on the machine, open the
+  printed address in a browser that reaches its `127.0.0.1`.
+- **A plan's model serves this Halo's own sessions only.** By the program's terms a `chatgpt:` model is never offered
+  to a guest (the MCP hand-out), a hand-out worker, a host or peer operation, or the routing table `halo proxy`
+  serves: each answers one sentence. An isolated lane does not get one either, and the refresh token never goes into a
+  sandbox. A plan's limit is shown with OpenAI's own message and the usage page. An answer that comes with the limit's
+  status (429) is not retried; a limit that arrives inside a stream may be sent again a few times first, when OpenAI's
+  own message reads like a passing fault.
+- **Dictation into Studio's Prompt box.** With `voice.dictation` on (off by default; the switch is on Local -> Voice)
+  a **Dictate** button stands under Session's Prompt box and `Ctrl+Space` (`voice.dictation_key`) works in Session. A
+  press records this browser's microphone, the next press puts what you said into the box as text at the caret, and
+  `Esc` throws the recording away. Nothing is sent: you read the text and press Send. The browser asks for the
+  microphone on the first press, never on a page load. Every track of the microphone stops the moment recording stops,
+  and a recording also ends, as `Esc` ends it, when the button goes away: the Prompt panel is folded, you leave
+  Session, or dictation is switched off. A recording is at most 30 s. The audio goes to Studio on `127.0.0.1` and on
+  to the speech-to-text server on loopback; it is never written to disk and the text is never logged.
+- **The Dictation block on Local -> Voice.** Its picks save themselves: the switch, the speech model (what is missing
+  is said: the voice extra's install line, or the model's download with its size first), where the speech runs
+  (`voice.device`), the microphone (`voice.dictation_mic`: a list of this browser's microphones, saved by name) and
+  how long the speech model stays loaded (`voice.dictation_idle_s`, 60 s by default). Dictation starts the
+  speech-to-text server alone, never text-to-speech, and stops a server it started after that time without a
+  dictation, so its memory, on the graphics card or not, is free again for the session's own local model. A server you
+  started yourself is never stopped by dictation. A Bluetooth headset is an ordinary microphone in the list: the page
+  cannot tell that it is Bluetooth and cannot choose its profile.
+
+### Changed
+
+- **The automatic pick of where a speech server runs reads the card at that moment.** With `voice.device: auto`, what
+  is loaded on the graphics card is read right then (Ollama's `/api/ps`), a speech server already running on the card
+  counts, and where the card's own reading of its free memory is there (`nvidia-smi` or `rocm-smi`) the smaller of the
+  two counts, so other programs on the card count too. When neither can be read, auto picks the processor and says
+  why. This holds for every speech server Halo starts: the voice loop's and Talk's as well as dictation's. 3.6.0.50
+  took what Ollama had loaded from the steward's card as it was last read, and counted neither a running speech server
+  nor other programs on the card.
+- **The bug report writes `<device name>` for a microphone's or a speaker's name.** `voice.input_device`,
+  `voice.output_device` and the new `voice.dictation_mic` are written as `<device name>` in the report's copy of
+  `config.json` (a device index stays): a device's name can hold a person's name.
+- **The `no route` line names `chatgpt:`.** The line that a model name with no route gets lists `chatgpt:` among the
+  accepted forms.
+
+### Fixed
+
+- **On Windows the file tools read a path in Git Bash's spelling as its drive.** Git Bash prints and takes a drive as
+  `/c/...` (also `/cygdrive/c/...` and `/proc/cygdrive/c/...`). The Read, Edit, Write, NotebookEdit, Glob and Grep
+  tools read such a path as `C:\c\...`, outside the working folder: `acceptEdits` asked about a read or an edit of a
+  file inside it, a rule written for the file did not see it, and the tool itself refused the path as not absolute.
+  They now read it as that drive before anything decides, so an armed pack's policy, your rules, the mode and the tool
+  all see `C:\...`. Not read that way: Git Bash's own folders (`/tmp/x`, `/usr/x`), WSL's `/mnt/c/x` and a network
+  path. `tests/test_win_gitbash_file_paths.py` holds it on Windows, and `tests/test_pack_concord.py` holds the pack's
+  part with the `concord` pack that ships with Halo. It was seen once in a real unattended run before this release's
+  tag: one prompt in `acceptEdits`, a Read and an Edit of a file in the working folder by its `/d/...` spelling, both
+  done; the same prompt on 3.6.0.50 was refused at the Read.
+
+### Docs
+
+- `docs/MODELS-engines.md` has HorizonKV's row in the table, the section "HorizonKV" and the section on TensorFold's
+  `--horizon-kv`; `docs/COMMANDS-local-servers.md` and `docs/CONFIG.md` have `--kv-dir` and `huggingface.engine_args`.
+- `docs/COMMANDS-chatgpt.md` is new. `docs/MODELS-openai-codex.md` has the section "Sign in with ChatGPT": what the
+  program is, the plans, usage, what Halo sends and stores, the terms' conditions and what is tested.
+  `docs/STUDIO-setup.md` has the card, `SECURITY.md` the listener and the token's row, `docs/MODELS-references.md` the
+  prefix and `docs/CONFIG.md` the variable.
+- `docs/STUDIO-local-voice.md` has the section "Dictation"; `docs/VOICE.md`, `docs/STUDIO-session.md`,
+  `docs/PRIVACY.md` and `docs/CONFIG.md` have their parts of it.
+- `docs/ARCHITECTURE-shell.md` and `docs/ARCHITECTURE-permissions.md` say how the file tools read a path in Git Bash's
+  spelling, and what is not read that way.
+- `docs/KNOWN-LIMITS.md`: the list of what is not run for real has an item for this version's changes, there is a new
+  section "OpenAI's models on a ChatGPT plan", and the paragraph that says how the page counts real runs names the
+  checks made on 3.6.0.50's tag, which no sentence of the page counts.
+- `docs/COMMANDS-main.md` quotes the `no route` line as the program prints it: the quote had lacked `cp:work` since
+  3.3.17.0.
+- Thirty-five places of released page text changed, most of them a sentence or a row that now names what is new; each
+  has its entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md)'s 3.6.0.51 section. What is new as a whole (a page, a
+  section, a row, a paragraph) has none. Each of the four parts had one writer and a second reader that ran its tests
+  again, and the sign-in was read once more against OpenAI's pages. Before the tag six more readers read the whole
+  change once, each a part of it, and a seventh checked the nine findings they called material. Seven were confirmed
+  and led to a change: three faults of the code (an armed pack's policy was asked about the path as it was spelled; a
+  sign-out did not end the sign-in in a Halo that was already running; a recording went on when the Dictate button
+  went away), three tests that could not fail for what they say, and one sentence of a page. One was settled by the
+  record of the Windows fix's real run, and one was no fault. Of their other twenty-eight findings nine led to a
+  change; the rest are left as they are. What was changed then was not read again by those readers. Afterwards a model
+  of another maker was given eight files of the new code (the sign-in's five, the cache folder's, dictation's route
+  and the isolated lane's) and two questions, and answered each in one line: nothing material. Last, the whole suite
+  was run under Linux and showed four more faults of the new code, each fixed with a test that fails without its fix:
+  a request in a HorizonKV server's first second went out under the name it was given; the watch that ends a server
+  with its home's last Halo looked for the cache folder's processes before they had gone; and the three sign-in routes
+  and the speech-model field were missing from two lists the tests keep. Those four changes were read by no one else.
+  GitHub's checks of the release branch then showed two tests that failed by their own set-up, and only those two
+  tests were changed: on GitHub's Windows machine the pack's test armed the pack before its stand-in `concord` was on
+  PATH, and on GitHub's Linux machine the dictation test pressed a button that the page had just taken away.
+
+### Known limits
+
+- HorizonKV, and the `--horizon-kv` option Halo gives TensorFold, were never started: both run on Apple Silicon only.
+  The start line, the stop of `hkv` and its child, the cache folder and the refusals are tested with stand-ins. What
+  the engines themselves do was read in their sources on 2027-01-01 (HorizonKV at dc096519, mlx-lm's server at
+  bd0c171d, TensorFold at bb091d92), not run.
+- A HorizonKV start without `--kv-dir` removes the folders in `~/.halo/local/servers/kv/` that are more than two
+  minutes old and that no running server's row names. That goes by the rows, not by the processes: the folder of a
+  server that still runs after its row left goes too. Stop such a server yourself before you start another.
+- The sign-in with ChatGPT was never made against OpenAI. Every step is tested against a stand-in server written from
+  OpenAI's pages, and no request went to OpenAI's sign-in host or its API. Whether OpenAI registers Halo's client and
+  takes its sign-in as those pages describe, which plans are eligible, whether the API takes Halo's tools as it sends
+  them and what a plan's limit answers are not known ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md), "OpenAI's models
+  on a ChatGPT plan").
+- Background use of a plan has no switch. OpenAI's terms ask for your express consent before background use, and Halo
+  has no setting that records it. A goal queued for `halo supervise` runs in the background, and a phone you paired
+  can start turns: on a `chatgpt:` model, queue work only when you mean your plan to be used while you are away.
+- Dictation was never run with a real microphone, a real Bluetooth headset or a browser other than Chrome. Its two
+  real runs (on Windows: Halo's own speech server with a real speech model, Chrome's fake microphone playing a
+  recorded sentence; in one of them one of the two sentences came with a word wrong) were made before the recording
+  was made to end when the Dictate button goes away, and neither was made again. Of the three ways the button goes
+  away, one is pressed in a test. What the page says of a Bluetooth headset's profiles is how such headsets generally
+  behave, not something seen with Halo.
+- The pack's part of the Windows fix is tested with the `concord` pack that ships with Halo and a stand-in for its
+  program; the real run had no pack armed. The file tools read only a drive in Git Bash's spelling: given `/tmp/x`
+  they still take it as a path with no drive.
+- Everything else is as in 3.6.0.50: what that version leaves open is on [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md).
+
 ## [3.6.0.50] - 2027-01-01
 
 This version changes one sentence of the `bug-fix` workflow that ships with Halo: the check its tester answers at the
@@ -2849,408 +3028,3 @@ it ended (`ended`, as a helper's row does). After going back a run is marked by 
   the process's exit, so its exit code stands; a stall in that last stretch would not be ended by the key (none is
   known).
 - The marks were checked with stand-ins (in node, and in headless Chrome on Linux), not in a real run.
-
-## [3.6.0.39] - 2026-12-17
-
-A click on a file named in the chat opens the folder that holds it, with the file picked out: now for a file written
-the short way (`report.md`, `src/app.py:12`) as well as for a full path, in the terminal and in Studio's Session view.
-The file itself is never opened and never run. It was run for real on Linux and on Windows, and not on a real Mac
-(below).
-
-Two faults of `halo update` are put right. `halo update --to <tag>` installed nothing on the newest release: the
-going back that the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 name did not work from the newest release. And after
-one failed update that Halo put back, every later plain `halo update` failed.
-
-On Windows, please update: in 3.6.0.36 to 3.6.0.38 a click on a folder whose name has a comma, and whose full
-path has no space, could run a file (Fixed, below).
-
-Going back: `halo update --to v3.6.0.38` goes back from this version, on an install made by the installers or with
-uv, pipx or pip from git. This version writes no new file, key or record kind and changes no stored value.
-
-After going back, what differs: the fault is in 3.6.0.38 and in every version before it, back to 2.0.2. There
-`halo update --to <tag>` installs nothing while the installed version is the newest release Halo knows of: it says
-"already up to date" and exits 0. Halo knows the newest release from its look at the repository (on by default) or,
-with `update.check` false, from the last answer it stored. So from 3.6.0.38 or an earlier version:
-
-- while a later release is the newest and the look is on, `halo update --to <tag>` goes back (shown from 3.6.0.37
-  while 3.6.0.38 was the newest);
-- with the look off, delete `update-check.json` in the Halo home (`~/.halo/`) first: with no stored answer Halo does
-  not know the newest release, and `--to` goes on (shown from 3.6.0.38). That update still reads the release's
-  checksums and its lock from the repository.
-  Correction (2026-12-29, in 3.6.0.46): it reads the release's list of files on GitHub and refuses when none is named
-  `checksums.txt`; it does not fetch that file or check what it installs against it. The lock is read from the
-  repository as said.
-
-The click, after going back to 3.6.0.38: only a full path can be clicked. In a terminal reply a bare file name is a
-web link again (`http://report.md`), and a link a model wrote goes to the system's opener again. On Windows a path
-that begins with a slash and a backslash is looked at again, although it names another machine, and a click on a
-folder whose name has a comma, and whose full path has no space, can run a file again (Fixed, below). On Linux
-and macOS a path under the automounter's `/net` is looked at again. Linux opens the folder with no file picked
-out. On macOS a click on an app's path starts the app. In Studio the Prompt panel has no paths to click, a path
-inside a code block of the Feed is plain text (by the code), and a full path with a space is cut at the space. In
-the terminal a click's line in a full status row starts at the terminal's edge.
-
-### Added
-
-- **A click on a file written the short way opens its folder, with the file picked out.** Since 3.6.0.36 a click
-  worked on a full path. Now it also works on:
-  - a path from the session's folder: `src/app.py`, `./run`, on Windows also `docs\x.md`;
-  - a file name with an ending: `README.md`, `.env`;
-  - either one with a line: `app.py:12`, `src/app.py:12:3` (the line is not looked up).
-
-  A short name is looked for in ONE folder, the one the session started in; nothing is searched. The file manager
-  shows the file (Explorer, Finder, the Linux desktop's file manager); the file is never opened and never run. A
-  word that is no file there (`e.g.`, `node.js`, a version number) does nothing and says nothing. A double click
-  opens one window. A drag over a name selects it (the terminal copies it) and opens nothing.
-- **In the terminal** the click works in a reply's text, inline code and code blocks, in a tool's row (a search hit
-  `src/app.py:12:import os` too), in a note and in your own prompt row. Rest the pointer on a file for a moment and
-  the status bar says `Click: show <name> in the file manager`: only where your terminal reports the pointer's
-  moves, never over another message, never in an SSH session. Every look at the disk and every start of the file
-  manager runs off the screen's thread, so a slow disk or a slow file manager does not hold the keys.
-- **In Studio's Session view** the click now works in the Prompt panel as well as in the Feed: in a reply and its
-  code blocks, a tool's target and result, a slash command's output, a note, your own turns and your steer lines. A
-  full path is underlined as before. A short name stays plain text until the pointer rests on it for a moment or you
-  click it; Studio then looks for it in the session's folder, and only when it is there does it become underlined
-  and open. Drawing or streaming a reply asks the server nothing, and a tab that can only look asks nothing.
-- **In Studio a full path with a space can be clicked.** A path written with a space and no quotes
-  (`/srv/My Project/report.md`) was underlined only up to its first space, and a click said it was not there. Drawn,
-  it still is underlined up to the space, and nothing is asked. Rest the pointer on it and Studio asks once how far
-  the path goes; the underline grows over the whole path that is there. A click, grown or not, opens the folder of
-  the longest path that is there. A path in quotes or backticks was already exact.
-- **Linux: the file is picked out.** The desktop's file manager is asked over the session bus to show the file
-  (`org.freedesktop.FileManager1`, through `gdbus` or `dbus-send`). Before, Linux opened the folder with no file
-  picked out. Where no session bus is known, or no file manager takes the call, the folder opens as before; a file
-  manager that has not answered in 5 s is a known limit, below.
-- **A real-run step, `path-click`** (for the hosted runners): a real `halo` in a terminal gets the bytes of a click
-  on `src/app.py:12`, on `report.md` and on a name that is no file. On Linux stand-ins for `gdbus` and `xdg-open`
-  write down what they were asked, and a full path is clicked too. On macOS and Windows no window is allowed
-  (`HALO_NO_BROWSER`): each click must find the file and get the "no window can open" line, so the step never
-  reaches those systems' own starters. The realcheck step has 70 minutes now and its job 75: the steps' own
-  budgets already added up to more than the old 60.
-
-### Changed
-
-- **A link in a terminal reply never reaches the system's opener.** A reply can hold a link a model wrote. Halo now
-  decides every click on one. An `https://`, `http://` or `mailto:` address goes through Halo's own door, the one
-  that opens your browser, as one word (a space or a quote in it is percent-encoded). ANY other address
-  (`[the tool](tool.bat)`,
-  `./run.sh`, a path on another machine) is read as a path and shown in the file manager like a clicked file name,
-  or the status bar says why not. It is never opened and never run. Before, the terminal library handed any address
-  to the system's opener, which on Windows starts a file with its own program (read in the code; a test showed the
-  address reaching that opener, no file was started to show it).
-- **A file name in a terminal reply is no web link.** A bare `report.md` or `app.py` in a reply was drawn as a link
-  to `http://report.md`, and so was an address written without its scheme (`www.example.com`). Neither is a link
-  now: the file name is a file you can click, the address is text you can select.
-- **macOS: a folder is shown in its parent, never opened.** An app is a folder there, and by the code a click on an
-  app's path started the app (`open <path>`). Now `open -R` is used for files and folders alike. Not run on a Mac.
-- **Where no window can open** (an SSH session, no display, `HALO_NO_BROWSER`) the line reads `Cannot show that
-  path in the file manager: no window can open on the machine Halo runs on (<reason>); select the path to copy it`.
-- **A click's line in the terminal's status bar can be read.** The bar is one row and a notice is its last part.
-  The fit that drops what a narrow terminal has no room for does not count a notice, so in a full row the click's
-  hint, or the reason a path cannot be shown, began at the terminal's edge and could not be read. Now the row
-  makes room for a click's line while it shows. The parts that only tell give way, one at a time and only as far
-  as needed: throughput, MCP, the balance, the folder, the effort, the cost, the context meter; then the model's
-  name is shortened. The mode, a permission that waits, "needs you" and the live clock of a turn never give way.
-  What the row still cannot hold of the line ends in `…` at the row's last cell. When fewer than 16 cells of the
-  line could show (a permission's keys fill a narrow row), the line is not drawn and nothing gives way. The text
-  of your own `statusLine` script, the row's very last part, waits while a click's line shows unless the row
-  holds both whole. Every other notice ("loading <model>", a finished background job, voice) is drawn as before,
-  and so is a row with room for everything.
-- **With a session, Studio's route looks only for a short name.** A text that looks like a full path is never
-  looked up through a session's folder (the look says no); a full path is shown only by a click, as in 3.6.0.36.
-- **Linux: only a session bus of this machine is asked.** The bus address is taken from the environment only when
-  every part of it is a socket of this machine (`unix:`). An `autolaunch:` address made the bus client start a bus
-  of its own, which would have outlived Halo (read in the code, not run); the folder opens through `xdg-open`
-  there. A file manager started that way may still start a bus of its own, as before (Known limits).
-- **Linux: a starter is taken only by its full path.** `xdg-open`, `gdbus` and `dbus-send` are looked up on PATH.
-  An empty or relative entry there answers a file of the current folder, which is the session's project. Such an
-  answer is not taken now. Without `gdbus` and `dbus-send` the folder opens through `xdg-open`, with no file
-  picked out; where the bus cannot be used and there is no `xdg-open` either, the click says that `xdg-open` was
-  not found. Read in the code and held by a test; no such PATH was run.
-
-### Fixed
-
-- **Windows: a click on a path with a comma shows that path, and can no longer run a file.** Explorer splits its
-  own command line at commas, and Halo handed it a path without quotes unless the path held a space. Run with the
-  real Explorer on files made for the run, through the click's own function of 3.6.0.38 asked directly (no click;
-  the function is the same file in 3.6.0.36 and 3.6.0.37): for a folder named `d,run.bat` Explorer did not open
-  the folder, it RAN the `run.bat` of the function's working folder; for a file named `docs,run.bat` it opened
-  the folder with `run.bat` selected. The same command line started from another folder ran that folder's
-  `run.bat`, and with no such file anywhere Explorer opened the Documents folder. So in those versions a click
-  could run a file when three things came together: a folder with such a name on the disk, its full path with no
-  space in it in the chat, and a file of the name after the comma in the folder Halo runs in. A project you did
-  not write can bring all three. Now Halo writes Explorer's command line itself, with the path always inside
-  quotes: with the same names the real Explorer opened the folder and selected the file, and nothing ran.
-- **Linux, macOS: a path that goes through the automounter's `/net` is refused like any network path.** Where
-  the automounter's host map is on, `/net/<host>` is the machine `<host>`, and one look at a path under it makes
-  the system reach out to that machine. A click looked at such a path since 3.6.0.36, and in this round's code a
-  rest of the pointer did too (read in the code; no machine with that map was at hand). Now such a path is
-  refused before anything looks. Its text is read the way the system walks it: `/net/<host>/../../tmp` is refused
-  although it ends in `/tmp`, because the system asks for `<host>` before it steps back. A `net` that comes after
-  a `..` is refused too (after a link on the disk, `..` leads elsewhere than the text says), and so is `/net`
-  behind another name of the root that every machine has: `/proc/<id>/root` and `/proc/<id>/cwd` on Linux; on
-  macOS `/System/Volumes/Data`, `/Volumes/<name>`, `/.vol/<numbers>` and the prefixes `/.nofollow/` and
-  `/.resolve/<flags>/`, in any letter case. A short name is read together with the session's folder. The macOS
-  names are by knowledge of the system, not run on a Mac.
-- **A path on another machine is refused in every spelling (Windows).** Halo never looks at a network path: asking
-  whether it exists already reaches out to the machine it names. The rule took two leading slashes of the same kind
-  (`\\host\share`, `//host/share`). Windows reads a slash and a backslash in either order the same way, and such a
-  text was looked at: by a click since 3.6.0.36, and in this round's code also by a rest of the pointer and by a
-  link's address. Found by a review before release and shown with a recorder that counts every look at the disk,
-  not on a real share. Now two leading slashes of either kind, in any order, are refused before anything looks.
-- **`halo update --to <tag>` goes back from the newest release.** On an install that was the newest release (on the
-  main channel: the head of its branch), `halo update --to` said "already up to date -- <commit> is the newest on
-  stable" and exited 0, whatever `--to` named: the installed commit was compared with the one on offer, and `--to`
-  was not read. It stood so since 2.0.2. The going back in the notes of 3.6.0.36, 3.6.0.37 and 3.6.0.38 had each
-  been shown with `update.check` false in a home that had never looked, where Halo does not know the newest release
-  and `--to` goes on. With the look on, as it is by default, it did not go back. Now, with `--to`, "already up to
-  date" is said only when the target names what is installed: the tag or branch on offer, or the installed commit (7
-  to 40 hex digits). Any other target is installed as when the commits differ: for a release tag (`v3.6.0.38`) the
-  release's checksums are read first, Halo's other programs of this install are stopped, and the updater checks that
-  the target's version answers (for a commit: that commit) and puts the old install back when it does not. A branch
-  name gets no such check.
-  Correction (2026-12-29, in 3.6.0.46): what is read first is the release's list of files on GitHub: Halo refuses when
-  none is named `checksums.txt`, and it does not fetch that file or check what it installs against it.
-- **`halo update --check --to <tag>` names the command to type and exits 10.** It ended `to apply: halo update`,
-  which installs the newest release and not the target; it ends `to apply: halo update --to <tag>` now. On the
-  newest release it exited 0 (the code for up to date) under that line; it exits 10 when the target is another
-  build than the installed one. When the newest release is not known it exits 1 as before, and its line names
-  `--to <tag>` now.
-- **`--to` on an install it cannot aim says so and installs nothing.** `--to` aims an install from git (uv, pipx,
-  pip) and a clone the installers left on a tag. It cannot aim three kinds. A clone on a branch is moved with
-  `git pull`, whatever `--to` names. An install from an archive or a folder installs the same source again. A
-  plain source directory has no update command. By the code of 3.6.0.38, not run there: where `--to` went on, a
-  release tag stopped Halo's other programs, failed the version check and had the old install put back, and a
-  branch name, which gets no check, said done having moved nothing. Now one line says why, before anything is
-  stopped or installed, and the exit code is 1: `halo update: --to v3.6.0.38 cannot move this install: it is a
-  clone on a branch (<folder>), which `halo update` moves with `git pull`. Nothing was stopped or installed; in
-  that clone, check out v3.6.0.38 yourself and install from it again.` `--to <the clone's own branch>` still
-  pulls; the branch written as `origin/<branch>` is refused now (by the code; 3.6.0.38 pulled, by its code).
-- **A failed update that Halo put back no longer leaves every later `halo update` failing.** When an update fails,
-  Halo installs the old build again. For an install from git (uv, pipx, pip) it did so at the build's full commit
-  id, whatever the install had been pinned to. An install from a release tag then read as the main channel, and
-  every later plain `halo update` installed that same commit again, failed the check that another commit answers,
-  and was put back, each time after stopping Studio and the other sessions of this install. It stood so since
-  3.6.0.0. Two changes. An install pinned to a release tag is put back at that tag, so it stays on the stable
-  channel and the next `halo update` goes to the newest release. And on the main channel a plain `halo update`
-  moves an install from git that is pinned to a release tag or to a commit to the branch on offer (`master`), with
-  the same check that another commit answers; `halo update --check` names that command, and `/update` builds the
-  same one.
-- **`/update` shows the command that runs.** The dialog of `/update` and the report of `halo -p /update` showed the
-  install's own command with its own pin: on the stable channel the installed tag's, while the newest tag's ran.
-  Both now show the command that runs after Enter (one function builds both).
-
-What does not change: a plain `halo update` on an install that follows the stable channel or is not pinned; `--to`
-where it already went on (an install that is not the newest, or a newest release that is not known); `--force`,
-`--keep-running`, `--no-verify`, `--channel stable`; the command each kind of install runs for those. With
-`--channel main`, an install pinned to a release tag or to a commit is moved to `master` now, as above.
-
-### Docs
-
-- **The released notes are not rewritten.** Under the "Going back" paragraph of 3.6.0.36, 3.6.0.37 and 3.6.0.38 a
-  line that starts `Correction (2026-12-15, in 3.6.0.39):` is added; [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has
-  the entry. The copies of those notes inside the three releases (`halo whatsnew` there) keep the old words.
-- `docs/HANDBOOK.md`, `docs/COMMANDS-health.md` and `docs/INSTALL.md` say what `--to` moves, what it refuses and what
-  `--check --to` exits with; `docs/KNOWN-LIMITS.md` has the limits below.
-- **Two more corrections to released notes.** Under the click's paragraph of 3.6.0.36 two lines that start
-  `Correction (2026-12-15, in 3.6.0.39):` say that a network path written with a slash and a backslash was looked
-  at, and that on Windows a click on a folder whose name holds a comma could run a file;
-  [docs/CORRECTIONS.md](docs/CORRECTIONS.md) has the entries.
-- The click: `docs/harness/INSTALL.md` (the transcript), `docs/STUDIO-sections.md` (the Session view),
-  `docs/KNOWN-LIMITS.md` (its limits), `docs/DEVELOPMENT.md` (the `path-click` step),
-  `docs/ARCHITECTURE-modules.md` (the route's forms, the two grammars and their one table).
-
-### Known limits
-
-- 3.6.0.38 and earlier keep the fault: a correction reaches only the versions that carry it.
-- `--to` does not move a clone on a branch, an install from an archive or a folder, or a plain source directory (it
-  says so now). In a clone, check out the tag yourself and install from it again, with its `requirements.lock`.
-- Only a release tag (`v` and digits) gets the checksums read and the version check, and only a commit of 7 to 40
-  hex digits gets a commit check. A branch name, or a tag written another way (`3.6.0.38` without its `v`), is
-  installed with no check of what answers.
-  Correction (2026-12-29, in 3.6.0.46): a release tag gets the check that its release on GitHub has a file named
-  `checksums.txt`, not a reading of that file; nothing compares the file with what is installed.
-- A target that does not exist (read in the code, not run): a `v` tag is refused before anything is stopped, in
-  words that blame the network ("offline or rate-limited"); another name stops Halo's other programs before its
-  install fails.
-- Going back stops Studio, background runs and the other sessions of this install first, as every update does.
-- The put-back is made by the version an update starts FROM. So an update from 3.6.0.38 or an earlier version that
-  fails is still put back at its commit id, and that install is caught as before: it reads `halo <version>
-  (<commit>, <the same commit in full>)`, and its plain `halo update` fails each time. This holds for a failed
-  update INTO this version too. `halo update --to v3.6.0.39` or `halo update --channel stable` gets it out (both
-  shown on a caught 3.6.0.37, each going to 3.6.0.38).
-- An install pinned to a commit on purpose (`halo update --to <commit>`) is moved to `master` by a plain
-  `halo update` now. Before, that update failed each time. To stay on a commit, do not run a plain update.
-- An install pinned to a branch other than the default one is still put back at its commit after a failed update;
-  the next plain update then moves it to `master`, not back to its branch. A branch whose name is 7 to 40 hex
-  digits reads as a commit.
-- On Windows `halo update` exits 0 once the updater has started, also when the update then fails; the outcome is in
-  the updater's window and in the next `halo update`'s "last update:" line (read in the code, not run). Old, not
-  changed here.
-- The click, a short name: it is looked for in the session's STARTING folder only: not after a `cd`, not in a
-  helper's own work tree, not in a folder you added. A name without an ending (`Makefile`, `LICENSE`) is taken only
-  when written with `./` in front.
-- The click, Linux: the file is picked out only where the desktop's file manager answers
-  `org.freedesktop.FileManager1` on the session bus (run for real with XFCE's Thunar only). Elsewhere the folder
-  opens and you look for the file yourself. When the file manager has not answered in 5 s the line says so and
-  nothing else is started; the window may still come late.
-- The click, Linux with a display and no session bus: the file manager that `xdg-open` starts is your own
-  program and stays open after Halo, as a browser's window does. There the opener or the file manager may start
-  a session bus and helper programs of its own, and they stay as well (seen in the run on the Linux VM: a
-  `dbus-launch`, a `dbus-daemon` and the desktop's helpers). Halo does not end them. It is so since 3.6.0.36.
-- The click, where no window can open (an SSH session, no display): the line says why, and you select the path to
-  copy it. No hint is shown there. The hint also needs a terminal that reports the pointer's moves while no button
-  is held; which terminal programs do was not looked at.
-- The click, a narrow terminal: the reason line is 142 to 149 characters long. While it shows, the row's other
-  parts give way as far as needed: in a narrow terminal the folder, the cost and the context meter leave the
-  row and the model's name is shortened. With nothing else in the row the line is whole from about 165 columns
-  (170 for the no-display reason), and from about 180 (190) while a turn runs; a narrower terminal shows its
-  beginning and `…`: widen the window to read the rest. The hint is whole from about 65 columns (80 while a turn
-  runs). A line of which fewer than 16 cells could show is not drawn at all: with nothing else in the row that
-  is below about 36 columns, while a turn runs below about 52. While a permission waits, its keys stay in the
-  row: a click's line is drawn only from about 95 columns (125 when "needs you" and a turn's clock show too);
-  the hint is whole from about 120 (150). Measured on the status bar alone, with no real terminal window.
-- The click reads a path's TEXT. A drive letter mapped to another machine, or a link on the disk that leads to
-  one, is looked at like any folder. And a folder you do not trust is as risky to open in the file manager as to
-  browse yourself: the file manager may draw previews and icons of what is in it.
-- The click, Linux and macOS: a path that goes through `/net` is never looked at and never shown, also where
-  `/net` is an ordinary folder or the session's own folder is there. The same holds for a path that steps up
-  with `..` and then names a folder `net` (`../net/x.md`), and for a folder `net` right behind another name of
-  the root (the names under Fixed, above: `/Volumes/<name>/net` on macOS is one). Select the path to copy it. A
-  link that somebody made on the disk and that leads into `/net` is followed like any folder (the rule reads the
-  text).
-- The click, a link in a terminal reply: its address arrives decoded once (the terminal library does it). A file
-  whose real name holds `%` and two hex digits may not be found, and a web address with an encoded `#`, `?` or `&`
-  reaches the browser with that character decoded.
-- The click, Windows: a path whose last name is one the system reserves for a device may answer "exists" and go
-  to Explorer; what Explorer then shows was not run. Seen on one Windows 11 PC: `NUL` in a folder that is there
-  answered "exists"; `CON`, `nul.txt` and `aux.py` did not.
-- The click, Studio: a short name becomes a link only after the pointer rests on it or you click it. A full path
-  with a space is underlined only up to the space until then, and a click on the words after the space, before the
-  underline has grown, is a click on plain text. A path of more than 8 space-separated pieces, over 400 characters,
-  going on to the next line, written in bold in a raw row, or carrying a line number after a space
-  (`a b/x.py:12`) is not taken whole: put it in quotes or backticks. For a full path with a space, a look that
-  found nothing is kept until the page is loaded again, so a file written after the first rest does not grow the
-  underline; the click still finds it. For a session that is not in this machine's registry (one that has ended),
-  or a private one, a short name stays plain text: a rest or a click on it does nothing and shows no line. Full
-  paths still work. The window opens on the machine that runs Studio.
-
-The click: what was run for real, by a driver and not by a person using Halo. Each terminal run: a real `halo` in a
-pseudo-terminal (the repository's real-run harness), a scratch home, a stand-in model on loopback, the clicked words
-in a REPLY of that model, the bytes a terminal sends for a click.
-
-- **Linux (one VM, a virtual display, XFCE's Thunar), the terminal, with a session bus.** A click on a full path
-  with a space, on a full path, on `src/app.py:12`, on `./src/zebra.py`, on a bare `report.md` and on a link to a
-  script each brought one Thunar window on the folder that holds the file, with the file highlighted (read in the
-  window's picture and title). A double click brought one window. `nofile.md` and `e.g.` brought nothing and no
-  line. The hint came within a second of the pointer's rest and went within a second of its move off. The linked
-  script was not run. The web link reached the run's stand-in browser once, with exactly its address. A folder's
-  path opened that folder. Halo ended with exit 0, and nothing of the run was left.
-- **The same with no session bus:** each folder opened through `xdg-open`, no file picked out, no error line. After
-  Halo had ended, a session bus and helper programs were still running that the system's opener or the file
-  manager had started for themselves; the check's harness ended them (a limit, above).
-- **The same as a person over ssh, with no display:** no window anywhere. Each click on a file wrote the whole line
-  `Cannot show that path in the file manager: no window can open on the machine Halo runs on (this is an SSH
-  session); select the path to copy it` (the terminal 230 columns wide). The web link wrote its own line, and the
-  stand-in browser was not asked. No hint was shown.
-- **Linux, Studio:** a real `halo studio` and a session, the page in a headless Chrome driven over its debugging
-  port, the same Thunar. While the reply was drawn the page sent no request to the route. In the Feed a click on a
-  full path and on `src/app.py:12` after a rest, and in the Prompt panel a click on a full path, on
-  `./src/zebra.py` after a rest and on `report.md` in the person's own turn, each brought the folder with the file
-  highlighted. Each rest sent one look. A double click sent one request and brought one window. A drag selected
-  text and sent nothing. `nofile.md` stayed plain text and a click on it opened nothing. The full path with a
-  space: drawn, underlined to its first space; after a rest the underline covered
-  the whole path (one look, answered with how far it goes); a click brought `a folder` with `note one.txt`
-  highlighted. In the Prompt panel a click on that path as it stood, not grown, brought the same window. The rows'
-  text stayed the reply's text. One Ctrl+C ended Studio with exit 0.
-- **Windows (one PC, the real Explorer), the terminal.** The full path with a space brought an Explorer window on
-  `a folder` with `note one.txt` selected (read through the shell's own list of its windows: the folder, the
-  selected item). `src/app.py:12` and the backslash form `src\zebra.py:3` each brought `src` with the file
-  selected; `report.md` brought the session's folder with it selected. A double click brought one window. The link
-  `[CLICKTOOL](tools/run.bat)` brought `tools` with `run.bat` selected, and the script was not run. The web link
-  reached the stand-in browser once. A folder's path opened that folder. Exit 0, nothing left, no Explorer window
-  left. Asked through Halo's own function, with no click: in a folder with a space in its name, files named with
-  a comma, `&`, `^`, `%`, `;` and `=` were each selected; with no space anywhere in the path, the files
-  `docs,run.bat` and `Smith,John.md` were each selected and the folder `d,run.bat` was opened, and no `.bat` ran.
-  A folder named `%OS%.bat`, beside a file named for the value of `OS`, was opened as a folder, and a file
-  `%OS%.md` was selected: Explorer did not put a variable's value into the name, and nothing ran.
-- The real-run step `path-click` passed on Linux (WSL), with its stand-ins for `gdbus` and `xdg-open`.
-- The new and changed test modules pass, on Linux (WSL) and on Windows: the click's core (14 tests on Linux; on
-  Windows 11, the 3 that need a POSIX system skipped), the terminal's click (8), the longest path (4), the status
-  bar's notice (10), and Studio's route and page (13 on Windows; on Linux (WSL) 10, its 3 page tests skipped for
-  want of a `node` that runs TypeScript: the hosted Linux runner runs them, and counts a skip as a failure). The
-  builders showed their new tests failing on the code before; so does each check added after the reviews.
-
-The update faults: what was run for real, by the builder and not by a person using Halo: on one Linux box (WSL), with
-uv, each run in a scratch folder with its own home and tool folder; the fault itself also on a Linux VM's own
-install.
-
-- The fault, on the released 3.6.0.38 installed from the public repository, the look on:
-  `halo update --to v3.6.0.37` said "already up to date -- 8a07ef3 is the newest on stable (v3.6.0.38)", exited 0
-  and left 3.6.0.38 installed; `halo update --check --to v3.6.0.37` ended `to apply: halo update` and exited 0.
-  With `update.check` false and the stored answer still there that install said the same, "from the cache"; with
-  the stored answer deleted it installed 3.6.0.37. A Linux VM's own install of 3.6.0.38, the look on, said
-  "already up to date" too, and stayed 3.6.0.38.
-- From a version that is not the newest: the released 3.6.0.37, the look on, 3.6.0.38 the newest:
-  `halo update --to v3.6.0.36` installed 3.6.0.36.
-- The corrected code, before its release: installed from a local copy of the repository under a tag that exists
-  only there, and told through its stored answer, with `update.check` false, that it is the newest release (the
-  public repository cannot say that before this release). `--check --to v3.6.0.38` ended `to apply: halo update --to
-  v3.6.0.38` and exited 10; `--to <its own tag>` said "already up to date"; `--to v3.6.0.38` installed 3.6.0.38;
-  from the corrected code again, `--to v3.6.0.37` installed 3.6.0.37; each with its target's lock, its checksums
-  read from the public release. The released 3.6.0.38 under the same arrangement said "already up to date" and
-  stayed. A clone left on a tag (the installers' kind, made by hand) went back to 3.6.0.38 the same way. A clone on
-  a branch got the one line and exit 1, with and without `--check`, and stayed as it was.
-  Correction (2026-12-29, in 3.6.0.46): what was read from the public release was its list of files: Halo checked that
-  the list named a `checksums.txt` and did not fetch that file or check what it installed against it.
-- The put-back, before its release: two builds from a local copy of the repository, the corrected code and the code
-  just before the correction, each with only its version line set to 3.6.0.37 so that the public 3.6.0.38 was a
-  newer release for it, each under a tag that exists only in that copy. The look was on and its answer live. One
-  update was made to fail (a stand-in `uv` refused the one install of 3.6.0.38). Without the correction the install
-  came back pinned to its full commit id and read as the main channel, and the next plain `halo update` failed and
-  was put back, exit 1. With the correction it came back pinned to its tag, still on the stable channel, and the
-  next plain `halo update` installed 3.6.0.38, exit 0. An install of the corrected code pinned to its full commit
-  id: `halo update --check` named the command with `@master` and master's lock, and the plain update installed the
-  local copy's `master` (one commit further), exit 0; the code before the correction, pinned the same way, failed,
-  exit 1.
-- Both runs of the corrected code (the going back, the put-back) were made again after the last change to the
-  update command's code, with the same outcomes.
-- With the network cut (a proxy address nothing listens on), uv 0.12.19 could install again neither the full commit
-  it had just installed nor its tag; the old install kept answering after each failed attempt. So a put-back at a
-  tag is not worse without a network than one at a commit was.
-- The update command's test modules pass with both corrections. For `--to`: six new tests fail on 3.6.0.38's code,
-  as does the one older test that had pinned exit 0 for `--check --to`. For the put-back: six new tests, each
-  shown failing on the code before its correction.
-
-What was not run:
-
-- The click on macOS: nothing was run on a real Mac (the one at hand did not answer). What stands for macOS is the
-  argument list (`open -R <path>`), held by tests, and the hosted macOS runner's `path-click` step. In that step
-  no window is allowed: a click must find the file and get the "no window can open" line. It never reaches
-  `open -R`, and Finder is not opened.
-- The click in a real terminal window (Windows Terminal, a Linux terminal program, Terminal.app): the driver writes
-  the bytes a terminal sends. Whether your terminal reports the pointer's moves with no button held was not looked
-  at; the hint needs that.
-- Studio's page with the real Explorer on Windows, and any browser other than a headless Chrome.
-- Another Linux desktop's file manager than XFCE's Thunar (Nautilus, Dolphin, Nemo, PCManFM).
-- A real network share: the network rule is held by tests with a recorder that counts every look at the disk.
-- A machine with the automounter's `/net` map on: that rule is held by a test with the same recorder. The names
-  of the root that macOS has (`/System/Volumes/Data`, `/Volumes/<name>`, `/.vol`, `/.nofollow`, `/.resolve`) are
-  by knowledge of the system: whether a look through them reaches the automounter was not run.
-- The status bar beside a real `statusLine` script: the tests set the script's text; no script was run.
-- Windows, a click in a released version on a name with a comma: the click's own function of 3.6.0.38 was asked
-  directly. Whether Explorer also finds the name after the comma on the PATH (a folder named `x,calc.exe`) was not
-  looked at.
-- The click in the Linux VM's own desktop session: the runs used a virtual display with a session bus of their
-  own.
-- A session bus address that starts a bus (`autolaunch:`): the rule is held by a test; no such desktop was run.
-- No person has used the click.
-- Windows and macOS: none of the above. On Windows the install is handed to an updater in its own window; this
-  version does not change that path's code, and going back was not run there on any version.
-- pipx and pip installs. An install from an archive or a folder and a plain source directory: their refusal is held
-  by the test module with stand-ins, not by a real install. The installers themselves: the clone was made by hand.
-- The corrected code with the look on and a live answer that names it the newest release: that needs this release
-  to exist.
-- The put-back through `/update` in a terminal session: its command is built by the same code and held by a test,
-  not by a real run. What the `/update` dialog shows is held by a test, not looked at in a real session.
-- No person has used the changed command.
