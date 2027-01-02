@@ -18,6 +18,7 @@ import re
 import shutil
 import stat
 from halo_harness import subprocess_safe as subprocess
+from halo_harness.perm_shell import windows_drive_path
 from pathlib import Path
 
 from halo_harness.tools._gitignore import Ignores
@@ -373,7 +374,7 @@ class GrepTool(Tool):
         return float(_RG_TIMEOUT_S)
 
     def permission_content(self, input: dict) -> str:
-        return input.get("path", "") if isinstance(input, dict) else ""
+        return windows_drive_path(input.get("path", "")) if isinstance(input, dict) else ""
 
     def run(self, input: dict, ctx: ToolContext) -> ToolResult:
         if not isinstance(input, dict):
@@ -409,7 +410,7 @@ class GrepTool(Tool):
         except re.error as e:
             return ToolResult(f"Invalid regular expression {pattern!r}: {e}", is_error=True)
 
-        base_str = input.get("path")
+        base_str = windows_drive_path(input.get("path"))  # 3.6.0.51: Git Bash's `/c/x` is C:/x on Windows
         base = Path(base_str) if base_str else ctx.cwd
         if not base.is_absolute():
             base = ctx.cwd / base

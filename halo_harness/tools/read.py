@@ -9,6 +9,7 @@ from __future__ import annotations
 import stat
 from pathlib import Path
 
+from halo_harness.perm_shell import windows_drive_path
 from halo_harness.tools.base import Tool, ToolContext, ToolResult
 from halo_harness.tools.imageutil import image_block_or_note, is_image_path, sniff_media_type
 
@@ -65,7 +66,7 @@ class ReadTool(Tool):
         return f"Read({input.get('file_path', '')})"
 
     def permission_content(self, input: dict) -> str:
-        return input.get("file_path", "") if isinstance(input, dict) else ""
+        return windows_drive_path(input.get("file_path", "")) if isinstance(input, dict) else ""
 
     def _read_image(self, path: Path, media_type: str, ctx: ToolContext) -> ToolResult:
         """H8 scope B: an image file becomes a real `image` content block
@@ -106,7 +107,8 @@ class ReadTool(Tool):
         return ToolResult(note)
 
     def run(self, input: dict, ctx: ToolContext) -> ToolResult:
-        file_path = input.get("file_path") if isinstance(input, dict) else None
+        # 3.6.0.51: Git Bash's `/c/x` is C:/x on Windows
+        file_path = windows_drive_path(input.get("file_path")) if isinstance(input, dict) else None
         if not file_path or not isinstance(file_path, str):
             return ToolResult("The file_path parameter must be an absolute path, not a relative path", is_error=True)
         path = Path(file_path)

@@ -17,6 +17,7 @@ import os
 import posixpath
 import re
 import shlex
+from pathlib import PureWindowsPath
 
 # Words that precede the real command inside a compound statement.
 # (`time` is a wrapper, not a control word: its own `-p` is stripped too.)
@@ -246,6 +247,32 @@ def bash_drive_path(token: str, windows: "bool | None" = None) -> str:
         return token
     drive = _msys_drive(token)
     return drive if drive is not None else token
+
+
+def windows_drive_path(raw, windows: "bool | None" = None):
+    """3.6.0.51: the path a file tool (Read, Edit, Write, NotebookEdit, Glob, Grep) is given, read as Git Bash reads
+    it. On Windows a Git Bash drive path (`/c/x/f.py`, `/cygdrive/c/x`: `_msys_drive`, the reading the Bash words
+    get) becomes its Windows spelling, `C:\\x\\f.py`, the one pathlib prints, so every caller keys it the same.
+    Anything else (a drive path, a network path, a relative path, `/tmp`, `/mnt/c/x`, a non-string), and every
+    value elsewhere, is returned unchanged."""
+    if not isinstance(raw, str) or not (os.name == "nt" if windows is None else windows):
+        return raw
+    drive = _msys_drive(raw)
+    return str(PureWindowsPath(drive)) if drive is not None else raw
+
+
+def windows_drive_glob(pattern, windows: "bool | None" = None):
+    """3.6.0.51: an absolute Glob pattern in Git Bash's spelling (`/c/x/*.py`): its literal head, up to the first
+    segment with a wildcard, read by windows_drive_path (`C:\\x\\*.py`). Any other pattern is returned unchanged."""
+    if not isinstance(pattern, str) or not (os.name == "nt" if windows is None else windows):
+        return pattern
+    parts = pattern.split("/")
+    cut = next((i for i, seg in enumerate(parts) if any(c in seg for c in "*?[{")), len(parts))
+    head = "/".join(parts[:cut])
+    new = windows_drive_path(head, windows=True)
+    if new == head:
+        return pattern
+    return "\\".join([new.rstrip("\\")] + parts[cut:]) if cut < len(parts) else new
 
 
 def bash_relative_drive_path(token: str, cwd, windows: "bool | None" = None) -> "str | None":

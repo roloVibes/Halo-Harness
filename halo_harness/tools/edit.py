@@ -14,6 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Optional
 
+from halo_harness.perm_shell import windows_drive_path
 from halo_harness.tools.base import Tool, ToolContext, ToolResult
 from halo_harness.tools.write import _detect_bom, _detect_newline
 
@@ -440,10 +441,11 @@ class EditTool(Tool):
         return f"Edit({input.get('file_path', '')})"
 
     def permission_content(self, input: dict) -> str:
-        return input.get("file_path", "") if isinstance(input, dict) else ""
+        return windows_drive_path(input.get("file_path", "")) if isinstance(input, dict) else ""
 
     def run(self, input: dict, ctx: ToolContext) -> ToolResult:
-        file_path = input.get("file_path") if isinstance(input, dict) else None
+        # 3.6.0.51: Git Bash's `/c/x` is C:/x on Windows
+        file_path = windows_drive_path(input.get("file_path")) if isinstance(input, dict) else None
         old_string = input.get("old_string") if isinstance(input, dict) else None
         new_string = input.get("new_string") if isinstance(input, dict) else None
         replace_all = bool(input.get("replace_all")) if isinstance(input, dict) else False

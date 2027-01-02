@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from halo_harness.perm_shell import windows_drive_glob, windows_drive_path
 from halo_harness.tools.base import Tool, ToolContext, ToolResult
 from halo_harness.tools.grep_tool import _real_inside
 
@@ -33,7 +34,7 @@ def pattern_root(base: Path, pattern: str) -> Path:
     climbs (`../../outside/*` is `<base>/../../outside`), an absolute pattern starts at its own anchor, the literal
     segments before the first wildcard go down. `*` is one segment (`*/..` cancels); `**` counts as no segment, the
     highest it can reach (`**/../x` reaches `<base>/../x`)."""
-    path = Path(pattern)
+    path = Path(windows_drive_glob(pattern))  # 3.6.0.51: `/c/x/*` starts at C:/x on Windows, as Git Bash reads it
     root = Path(path.anchor) if path.anchor else Path(base)
     stack: list = []
     for seg in (path.parts[1:] if path.anchor else path.parts):
@@ -77,14 +78,15 @@ class GlobTool(Tool):
         return f"Glob({input.get('pattern', '')})"
 
     def permission_content(self, input: dict) -> str:
-        return input.get("path", "") if isinstance(input, dict) else ""
+        return windows_drive_path(input.get("path", "")) if isinstance(input, dict) else ""
 
     def run(self, input: dict, ctx: ToolContext) -> ToolResult:
         pattern = input.get("pattern") if isinstance(input, dict) else None
         if not pattern or not isinstance(pattern, str):
             return ToolResult("The pattern parameter is required", is_error=True)
+        pattern = windows_drive_glob(pattern)  # 3.6.0.51: Git Bash's `/c/x` is C:/x on Windows
 
-        base_str = input.get("path") if isinstance(input, dict) else None
+        base_str = windows_drive_path(input.get("path")) if isinstance(input, dict) else None
         base = Path(base_str) if base_str else ctx.cwd
         if not base.is_absolute():
             base = ctx.cwd / base

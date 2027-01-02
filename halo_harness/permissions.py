@@ -1999,6 +1999,10 @@ def plan_mode_refusal(what: str) -> str:
             f"ExitPlanMode with the plan (Shift+Tab or /plan off leaves plan mode)")
 
 
+# 3.6.0.51: the path fields of the file tools, which decide() reads in Git Bash's spelling on Windows.
+_FILE_PATH_KEYS = {"Read": ("file_path",), "Edit": ("file_path",), "Write": ("file_path",),
+                   "NotebookEdit": ("notebook_path", "file_path"), "Glob": ("path",), "Grep": ("path",)}
+
 _MODE_TABLE = {
     "read_in_workdir":       {"default": "allow", "acceptEdits": "allow", "plan": "allow", "dontAsk": "allow"},
     "read_tool":             {"default": "allow", "acceptEdits": "allow", "plan": "allow", "dontAsk": "allow"},
@@ -2342,7 +2346,7 @@ class PermissionEngine:
     def _resolve_target_path(self, path_str: str) -> Optional[Path]:
         if not path_str or not isinstance(path_str, str):
             return None  # review item 21: a non-string path names nothing
-        p = Path(path_str)
+        p = Path(_ps.windows_drive_path(path_str))  # 3.6.0.51: `/c/x` is C:/x on Windows, as Git Bash reads it
         return p if p.is_absolute() else (self.cwd / p)
 
     # ---- generic (non-Bash) rule matching --------------------------------
@@ -3853,7 +3857,7 @@ class PermissionEngine:
             raw_path = tool_input.get("file_path") if isinstance(tool_input, dict) else None
             if isinstance(raw_path, str) and raw_path:
                 try:
-                    resolved = Path(raw_path).resolve()
+                    resolved = Path(_ps.windows_drive_path(raw_path)).resolve()
                     if resolved.is_relative_to(self.tool_results_dir.resolve()):
                         return Decision("allow", "Read is always allowed on this session's own tool-result "
                                          "spill files (no side effects requiring permission)", source="mode")
@@ -3950,6 +3954,14 @@ class PermissionEngine:
             # path-resolution error here is exactly the same class of
             # failure _decide()'s own NUL-byte case guards against, and
             # must be denied, not left to kill the whole turn, the same way.
+            if isinstance(ti, dict) and tool_name in _FILE_PATH_KEYS:
+                # 3.6.0.51: on Windows a Git Bash drive path (`/c/x/f.py`) is read as Git Bash reads it, in place,
+                # so the rules judge the real file and the tool then gets the spelling they judged.
+                for key in _FILE_PATH_KEYS[tool_name]:
+                    if _ps.windows_drive_path(ti.get(key)) != ti.get(key):
+                        ti[key] = _ps.windows_drive_path(ti[key])
+                if tool_name == "Glob" and _ps.windows_drive_glob(ti.get("pattern")) != ti.get("pattern"):
+                    ti["pattern"] = _ps.windows_drive_glob(ti["pattern"])
             if tool_name == "Read" and isinstance(ti, dict):
                 raw_path = ti.get("file_path")
                 if isinstance(raw_path, str) and raw_path:

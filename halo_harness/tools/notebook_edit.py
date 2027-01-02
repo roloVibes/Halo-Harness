@@ -13,6 +13,7 @@ import re
 import uuid
 from pathlib import Path
 
+from halo_harness.perm_shell import windows_drive_path
 from halo_harness.tools.base import Tool, ToolContext, ToolResult
 
 DESCRIPTION = (
@@ -69,11 +70,12 @@ class NotebookEditTool(Tool):
         return f"NotebookEdit({input.get('notebook_path', '')}, {input.get('edit_mode') or 'replace'})"
 
     def permission_content(self, input: dict) -> str:
-        return input.get("notebook_path", "") if isinstance(input, dict) else ""
+        return windows_drive_path(input.get("notebook_path", "")) if isinstance(input, dict) else ""
 
     def run(self, input: dict, ctx: ToolContext) -> ToolResult:
         input = input if isinstance(input, dict) else {}
-        notebook_path = input.get("notebook_path")
+        # 3.6.0.51: Git Bash's `/c/x` is C:/x on Windows
+        notebook_path = windows_drive_path(input.get("notebook_path"))
         if not notebook_path or not isinstance(notebook_path, str):
             return ToolResult("The notebook_path parameter must be an absolute path, not a relative path",
                                is_error=True)

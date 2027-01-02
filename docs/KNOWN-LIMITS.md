@@ -1068,7 +1068,9 @@ Halo cannot place".
   it writes meets your Edit path rules, where 3.6.0.47 read them in another folder than the one Git Bash is in. Not
   known: a mount added to Git's `/etc/fstab`, a `/tmp` other than the folder `TEMP` names in Halo's environment (a Git
   Bash started while another Git Bash program runs was seen to keep that program's `/tmp`, whatever `TEMP` it was
-  started with; an MSYS2 bash), and a session folder in your temp folder written with its short (8.3) name.
+  started with; an MSYS2 bash), and a session folder in your temp folder written with its short (8.3) name. The
+  Read, Edit, Write, NotebookEdit, Glob and Grep tools read only a drive in Git Bash's spelling (`/c/x`, since
+  3.6.0.51), not Git Bash's own folders: given `/tmp/x` they still take it as a path with no drive, as before.
 - **Halo does not read a file that a repository's git config includes** (`include.path`, `includeIf.<...>.path`). Such
   a repository counts as one whose config names a program, even when the included file names none: every git command
   in it is asked about in default and acceptEdits and refused in plan and dontAsk. An allow rule of yours

@@ -27,7 +27,12 @@ else" in the table below: asked in `default` and `acceptEdits`, refused in `dont
 **How Halo reads a shell line (3.6.0.46).** [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md) says what Halo reads in
 a Bash or PowerShell line for your rules, its commands and its paths, what an allow rule covers there, and which git
 and gh commands count as ones that only read. Since 3.6.0.46, in `acceptEdits` an Edit, Write or NotebookEdit under a
-`.git` folder, and a `cp`, `mv`, `rm`, `touch`, `mkdir` or `rmdir` into one, is asked.
+`.git` folder, and a `cp`, `mv`, `rm`, `touch`, `mkdir` or `rmdir` into one, is asked. On Windows, since 3.6.0.51,
+the Read, Edit, Write, NotebookEdit, Glob and Grep tools read a path in Git Bash's spelling (`/c/x/f.py`,
+`/cygdrive/c/x/f.py`) as that drive (`C:\x\f.py`) before the rules and the mode table see it: a file inside the
+working folder written that way is a read or an edit inside it, in `acceptEdits` too, and a rule written for the file
+holds for it. What is not read that way (Git Bash's own folders such as `/tmp`, WSL's `/mnt/c`) is in
+[ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#paths-in-a-bash-command).
 
 **What it does not decide.** A shell command that was allowed, by a rule, by a mode or by command consent, runs with
 your own rights: it can read and write wherever the operating system lets your user, start other programs and reach the
