@@ -1,8 +1,8 @@
 // The "Sign in with ChatGPT" card, right after the OpenAI API card in Setup's Providers block (3.6.0.51;
 // studio/setup_chatgpt_api.py, docs/MODELS-openai-codex.md "Sign in with ChatGPT"): OpenAI's models on the person's
 // ChatGPT plan, no API key. One line says what Sign in does before anything opens. Sign in opens OpenAI's page through
-// Halo's opener on the machine Studio runs on and shows "waiting" with a Cancel (and the page's address, for a
-// Studio on another machine); then "signed in" and Sign out. The card reads its state once when it mounts and polls
+// Halo's opener on the machine Studio runs on and shows "waiting" with a Cancel (and the page's address, for when
+// no tab opened); then "signed in" and Sign out. The card reads its state once when it mounts and polls
 // only while a sign-in waits; nothing opens on load. Never a token on the page.
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";

@@ -110,8 +110,11 @@ OpenAI's answer in one line (`subscription_sharing_user_not_eligible`).
 
 **Usage.** Use counts toward your plan's Codex allowance. In ChatGPT's settings (Usage) you can cap each app at 10%
 to 100% of your weekly limit. The Plus five-hour limit is shared by every app. When a limit is reached, Halo shows
-OpenAI's own message and the usage page (`https://chatgpt.com/settings/usage`), and does not retry. The cost meter
-never shows `$0.00` for these turns: it says "ChatGPT plan: counts toward your plan's allowance".
+OpenAI's own message and the usage page (`https://chatgpt.com/settings/usage`), and does not retry an answer that
+comes with the limit's status (429). A limit that arrives inside a stream is shown the same way, but there Halo may
+first send the request again a few times, when OpenAI's own message reads like a passing fault ("try again later");
+which of the two OpenAI sends is not known. The cost meter never shows `$0.00` for these turns: it says "ChatGPT
+plan: counts toward your plan's allowance".
 
 **Sign in.** `halo chatgpt signin` ([COMMANDS-chatgpt.md](COMMANDS-chatgpt.md)), or Studio's Setup -> Providers,
 the "OpenAI (ChatGPT plan)" card ([STUDIO-setup.md](STUDIO-setup.md)). Halo:
@@ -193,7 +196,10 @@ plan to be used while you are away.
 **Sign out and revoke.** `halo chatgpt signout` revokes the refresh token at OpenAI's revocation endpoint (the one
 OpenAI's discovery document names), removes `HALO_SECRET_CHATGPT_REFRESH` and forgets the access token. It keeps
 the host id and the client id for a later sign-in, as OpenAI's docs say. `--forget` drops the client id too. When
-OpenAI does not confirm the revocation, Halo says so: disconnect Halo Harness in ChatGPT's settings to be sure.
+OpenAI does not confirm the revocation, Halo says so: disconnect Halo Harness in ChatGPT's settings to be sure. A
+sign-out ends the sign-in in every Halo running on this home: wherever there is an env file, it alone says whether
+you are signed in, each running Halo reads it at its next call, and one that finds no token there drops the access
+token it still holds. A call that is already on its way when you sign out is not cut off.
 
 **Tested.** Every step above is tested against a stand-in server (`tests/helpers/mock_chatgpt.py`) only, never
 against OpenAI. RUN ONLY AGAINST A STAND-IN: the tests never open a real browser and never call `auth.openai.com`

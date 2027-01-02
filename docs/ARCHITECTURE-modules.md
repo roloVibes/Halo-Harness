@@ -306,7 +306,8 @@ Talk's one core), `voice/remote.py` (`voice.stt_server: stt@pc`: the paired host
 signed `voice/stt` / `voice/tts` routes, the link's round trip, the door's frames for `halo voice client`),
 `host/ops_voice.py` (the host's `POST voice/turn | stt | tts` and `GET me`'s voice block), `voice_client_cli.py`
 (`halo voice client`), `studio/voice_api.py` and `studio/voice_act_api.py` (Local -> Voice: the view; the servers,
-download, loop and Talk's job with its `talk` frames), `doctor_voice.py`'s CPU pair.
+download, loop and Talk's job with its `talk` frames), `doctor_voice.py`'s CPU pair, `studio/voice_dictate.py`
+(3.6.0.51: dictation's route, the speech server it starts and stops again once idle, the Voice page's Dictation block).
 
 **Local engines** (Halo 3.3.13.0, docs/MODELS-engines.md; the 3.3.9.1-3.3.9.3 runtimes folded): one
 OpenAI-compatible adapter and one descriptor table -- `engines/descriptors.py` (THE table: per engine its port, routes,
@@ -314,7 +315,9 @@ detection, program, install lines, where it runs, managed start, log patterns wi
 tuning flags, `verified: False`), `engines/models.py` (the models each engine names: the Library's download targets
 and the fit's sizes), `engines/adapter.py` (the program, the auto-detect by owned_by or /health, the
 `huggingface.local_servers` entry, Halo's key, the stop, the first request's wait), `engines/launch.py` (`halo local
-serve --runtime <id>`: the descriptor's start, a supervised engine's plan and settle), `engines/launch_env.py`
+serve --runtime <id>`: the descriptor's start, a supervised engine's plan and settle), `engines/kv.py` (3.6.0.51: the
+cache folder of an engine that keeps its attention cache on disk, made for one server and removed once its
+processes have ended), `engines/launch_env.py`
 (3.3.14.0 R2: a managed server child's environment without Halo's keys, a program from a PATH folder only, the `--lan`
 key check, the key file), `ollama_steward/body_lines.py` (3.3.14.0 R2: a request body's line in a server log is no
 server event, for every classifier and the host's peer view), `engines/steward.py` (the

@@ -13,7 +13,8 @@ counted in a sentence only where it names those tags or their records (`rc3645`,
 sentence that stops at an earlier release says nothing of what those checks showed. The checks made on 3.6.0.49's tag
 (2027-01-01, `rc3649`: the installs from nothing, the window sweep, a hand-out and workflow runs from a terminal and
 from Studio among them) are counted in no sentence of this page: its counts of real runs made on a release's tag,
-the installer's among them, stop at 3.6.0.48's tag or before.
+the installer's among them, stop at 3.6.0.48's tag or before. The same holds for the checks made on 3.6.0.50's tag
+(2027-01-01, `rc3650`).
 
 ## Not run for real for this release
 
@@ -157,6 +158,18 @@ for this release:
   runs of a task that cannot be done (its criterion cannot be met in its folder), each answered no and read
   `task: not met`. They were not run from Studio and not on this release's tag, and how another model answers them is
   not known;
+- of 3.6.0.51's changes: the HorizonKV engine and the `--horizon-kv` option Halo gives TensorFold. Both run on Apple
+  Silicon only and neither was started: the start lines, the stop and the cache folder are tested with stand-ins (a
+  stand-in `hkv` with its child among them), and the engines' own words were read in their repositories, not run
+  ([MODELS-engines.md](MODELS-engines.md#horizonkv-36051)). The sign-in with ChatGPT and every call on a `chatgpt:`
+  model: tested against a stand-in server only, with no request to OpenAI ("OpenAI's models on a ChatGPT plan",
+  below). Dictation with a real microphone, a real Bluetooth headset or a browser other than Chrome: it was run for
+  real once before this release's tag, on Windows, with a real speech model and Chrome's fake microphone, and that
+  run was made before the recording was made to end when the Dictate button goes away
+  ([STUDIO-local-voice.md](STUDIO-local-voice.md#dictation)). Of the Windows fix for a file path in Git Bash's
+  spelling, the part that asks an armed pack: tested with the `concord` pack that ships with Halo and a stand-in for
+  its program. The fix itself was seen once in a real unattended run before this release's tag, with no pack armed
+  ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#paths-in-a-bash-command));
 - a running Studio refusing a request made with an old launch token (one from an earlier start): the 401 and the 403
   of [STUDIO-security.md](STUDIO-security.md) are the design, tested on stand-ins.
 
@@ -955,6 +968,35 @@ you trust "a success", run the tests yourself.
   comes back as its last commit holds it.
   Git is asked for those files within one 5-second budget per command; a file past it, and a Git LFS file (Halo
   never downloads one for this), has no content from before the command.
+
+## OpenAI's models on a ChatGPT plan
+
+3.6.0.51 adds the sign-in with ChatGPT ([MODELS-openai-codex.md](MODELS-openai-codex.md#sign-in-with-chatgpt)).
+
+**Nothing was run against OpenAI.** The sign-in, the refresh, the sign-out and every model call are tested against a
+stand-in server only, written from OpenAI's pages as read on 2027-01-01. No sign-in with a real ChatGPT account was
+made, and no request went to OpenAI's sign-in host or its API. So these are not known: whether OpenAI registers
+Halo's client and takes its sign-in as those pages describe; which plans are eligible (OpenAI's own pages do not
+name the same ones); whether the API takes Halo's tools as it sends them, in one namespace, and a forced tool choice
+for one of them; what a plan's limit answers beyond the codes those pages list; and whether a sign-out also ends an
+access token OpenAI issued before it (Halo drops its own copy). The first real sign-in may show a fault that a
+stand-in cannot.
+
+**A plan's limit inside a stream can be sent again first.** An answer that comes with the limit's status (429) is
+never retried. When the limit arrives inside a stream, Halo's retry goes by the words of OpenAI's own message: one
+that reads like a passing fault ("try again later") is sent again a few times before the limit shows.
+
+**Background use has no switch.** OpenAI's terms ask for your express consent before background use of your plan.
+Halo has no setting that records that consent and holds background work back without it. A goal you queue for
+`halo supervise` runs in the background, also after a restart, and a phone you paired can start turns: on a
+`chatgpt:` model, queue work only when you mean your plan to be used while you are away.
+
+**No sign-in by a code you type.** OpenAI documents none for this program, so a machine with no browser needs a
+browser that reaches its `127.0.0.1` (over SSH, forward the port). `halo chatgpt signin --device` says so and exits
+2.
+
+**A sign-out keeps the list of your plan's models.** `~/.halo/chatgpt-models.json` stays: it holds model names, no
+token. `halo chatgpt status` names them only while you are signed in; its `--json` gives the kept list either way.
 
 ## Security
 

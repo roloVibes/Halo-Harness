@@ -29,6 +29,7 @@ hosts) -- see [GOVERNOR.md](GOVERNOR.md).
 | `hf:local/<model>@<name>` | `hf:local/qwen3-30b@bench` | the same, a NAMED entry in `huggingface.local_servers` -- never an auto-detected server, which has no name of its own to address |
 | `hf:mlx/<org>/<repo>` | `hf:mlx/mlx-community/Qwen2.5-7B-Instruct-4bit` | round 5f, experimental, Apple Silicon only: a Halo-managed `mlx_lm.server` for this exact Hugging Face Hub repo, started on first use and reused afterward -- see "Apple Silicon (`hf:mlx/*`, round 5f)" below and [MAC.md](MAC.md) |
 | `oai:<model>` | `oai:gpt-5`, `oai:gpt-6-astra` | the real OpenAI API (`OPENAI_API_KEY`) -- chat completions, or the Responses dialect for the two models that need it -- see "OpenAI API" below |
+| `chatgpt:<model>` | `chatgpt:<a model that halo chatgpt status lists>` | 3.6.0.51: OpenAI's models on your ChatGPT plan, with no API key (`halo chatgpt signin`); use counts toward the plan's allowance; this Halo's own sessions only -- see [MODELS-openai-codex.md](MODELS-openai-codex.md#sign-in-with-chatgpt) |
 | `xp:<slug>` | `xp:space-bunny-alpha`, `xp:nemotron-3.5-lightning` | the Experiential Labs gateway (`EXPLABS_API_KEY`) -- chat completions by default, or the Responses dialect per `experiential.dialect_overrides` -- see "Experiential Labs" below |
 | `xp:claude-<slug>` | `xp:claude-haiku-4.5`, `xp:claude-opus-5` | the SAME gateway, routed through Halo's native Anthropic passthrough so thinking stays native while an Anthropic-shaped rung serves the call -- see "Experiential Labs" below |
 | a `routes.json` alias | whatever `aliases` defines | resolved recursively (max 4 hops) before any of the above rules apply |
@@ -320,6 +321,7 @@ own tabs, `halo providers`/`/providers`, and `doctor`):
 | `ant:` | Anthropic API (key) | `anthropic` |
 | `hf:` | Hugging Face | `huggingface` |
 | `oai:` | OpenAI API (key) | `openai` |
+| `chatgpt:` | OpenAI (ChatGPT plan) (3.6.0.51) | `chatgpt` -- set up by `halo chatgpt signin` or the card on Studio's Setup -> Providers, not by `halo providers`; [MODELS-openai-codex.md](MODELS-openai-codex.md#sign-in-with-chatgpt) |
 | `xp:` | Experiential Labs | `experiential` |
 | `cp:` | Copilot at work (3.3.17.0: one ref, `cp:work`) | `copilot` -- set up by `copilot.tenant` / `copilot.client_id` and `halo copilot signin`, not by `halo providers`; [PROVIDERS-copilot.md](PROVIDERS-copilot.md) |
 

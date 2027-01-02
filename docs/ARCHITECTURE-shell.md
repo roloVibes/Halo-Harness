@@ -103,16 +103,19 @@ your temp folder) leaves the folder unknown ([KNOWN-LIMITS.md](KNOWN-LIMITS.md#s
 On Windows, since 3.6.0.51, the Read, Edit, Write, NotebookEdit, Glob and Grep tools read a path that starts with
 `/<drive letter>/` (`/c/x/f.py`), `/cygdrive/c/` or `/proc/cygdrive/c/` as that drive (`C:\x\f.py`), as Git Bash
 does, the same reading Bash words get. This happens before the permission check, so your rules and the mode judge the
-real file, and the tool opens it. A file that Git Bash's output names `/c/...` inside the working folder is then a
-file inside it: in `acceptEdits` its Edit is allowed as its `C:\...` spelling is. In 3.6.0.50 the path was read as
-`C:\c\...`, outside the working folder: `acceptEdits` asked, a rule written for the file did not see it, and the tool
-itself refused the path as not absolute. An absolute Glob pattern (`/c/x/*.py`) is read the same way up to its first
-wildcard for the permission check only: the Glob tool still answers every absolute pattern, in either spelling, with
-an error, as before (give it the folder as `path` and a relative pattern). Not read that way: Git Bash's own folders (`/tmp/x`, `/usr/x`: the tools take them as a path with no drive,
-as before), WSL's `/mnt/c/x`, and a network path (`//host/share`). A real one-letter folder at a drive's root (`C:\c`)
-is reached by its Windows spelling. This is tested on Windows with temporary folders, and was seen once in a real
-unattended run before the release: one prompt in `acceptEdits`, a Read and an Edit of a file in the working folder by
-its `/d/...` spelling; the same prompt on 3.6.0.50 was refused at the Read.
+real file, and the tool opens it. An armed pack's policy is asked about the same reading, before the rules: a pack
+that guards a file guards it in either spelling. A file that Git Bash's output names `/c/...` inside the working
+folder is then a file inside it: in `acceptEdits` its Edit is allowed as its `C:\...` spelling is. In 3.6.0.50 the
+path was read as `C:\c\...`, outside the working folder: `acceptEdits` asked, a rule written for the file did not see
+it, and the tool itself refused the path as not absolute. An absolute Glob pattern (`/c/x/*.py`) is read the same way
+up to its first wildcard for the permission check only: the Glob tool still answers every absolute pattern, in either
+spelling, with an error, as before (give it the folder as `path` and a relative pattern). Not read that way: Git
+Bash's own folders (`/tmp/x`, `/usr/x`: the tools take them as a path with no drive, as before), WSL's `/mnt/c/x`,
+and a network path (`//host/share`). A real one-letter folder at a drive's root (`C:\c`) is reached by its Windows
+spelling. This is tested on Windows with temporary folders, and the pack's part with the `concord` pack that ships
+with Halo and a stand-in for its program. The reading was also seen once in a real unattended run before the release:
+one prompt in `acceptEdits`, a Read and an Edit of a file in the working folder by its `/d/...` spelling; the same
+prompt on 3.6.0.50 was refused at the Read. No pack was armed in that run.
 
 After a `cd` Halo cannot follow (`cd "$DIR"`, `cd -`, `popd`; on Windows also `cd /`, `cd /tmp`, `cd /usr/bin` and a
 `cd` that climbs past the drive's root, since Git Bash's `/`, `/usr` and `/tmp` are its own folders) Halo does not

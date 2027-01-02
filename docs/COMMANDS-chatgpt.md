@@ -31,9 +31,11 @@ halo chatgpt signout [--forget]
 ```
 
 Revokes the sign-in at OpenAI, removes `HALO_SECRET_CHATGPT_REFRESH` from the env file and forgets the access token.
-It keeps this Halo home's host id and the client id OpenAI issued, for a later sign-in. `--forget` drops the client
-id too, so the next sign-in registers again (for another ChatGPT account). When OpenAI does not confirm the
-revocation, it says so: disconnect Halo Harness in ChatGPT's settings to be sure.
+It ends the sign-in in every Halo running on this home, a Studio or a session that was already open too: each reads
+the env file at its next call and drops the access token it still holds. It keeps this Halo home's host id and the
+client id OpenAI issued, for a later sign-in. `--forget` drops the client id too, so the next sign-in registers again
+(for another ChatGPT account). When OpenAI does not confirm the revocation, it says so: disconnect Halo Harness in
+ChatGPT's settings to be sure.
 
 ## `halo chatgpt status`
 

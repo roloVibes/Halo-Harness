@@ -4,8 +4,8 @@ Studio route; the answers carry no token, ever.
 
     GET  setup/chatgpt              the card's state (below); no network
     POST setup/chatgpt/signin       starts the sign-in on the machine Studio runs on -> 202 {...state}: OpenAI's page
-                                    opens through Halo's opener (the card also shows its address, for a Studio on
-                                    another machine); 409 while one is waiting
+                                    opens through Halo's opener (the card also shows its address, for when no tab
+                                    opened: the sign-in answers on this machine's 127.0.0.1); 409 while one is waiting
     POST setup/chatgpt/cancel       ends a waiting sign-in (its listener closes) -> 200 {...state}
     POST setup/chatgpt/signout      revoke at OpenAI, remove the refresh token -> 200 {...state, lines}
 

@@ -254,7 +254,7 @@ and `isolation/Dockerfile` the worker image.
   and `studio/setup_state.py` (what the state holds, read from the places the wizard reads);
   R2: `studio/setup_providers_api.py` (the Providers and Local models routes, each calling the
   wizard's writer) and `studio/setup_providers_state.py` (the provider cards' masked state, the
-  Ollama hosts, the Hugging Face entries, the model folders, the runtime, the detection lines); 3.3.17.0 R2: `studio/setup_copilot_api.py` (the Copilot card's routes).
+  Ollama hosts, the Hugging Face entries, the model folders, the runtime, the detection lines); 3.3.17.0 R2: `studio/setup_copilot_api.py` (the Copilot card's routes); 3.6.0.51: `studio/setup_chatgpt_api.py` (the ChatGPT plan card's routes).
   R3: `studio/setup_check_api.py` (the Check and Linux fixes routes), `studio/setup_check_job.py`
   (the Check job: `checks/catalog.py` run in order on a thread, `setup` frames), `studio/setup_check_state.py`
   (the checks, the last check, the

@@ -50,7 +50,8 @@ voice loop send what they hear; dictation never does.
 The block's picks save themselves the moment you pick them (no Apply button), as `halo config set` does:
 
 - **Dictation in the prompt box.** The switch (`voice.dictation`, off by default). On, a **Dictate** button stands
-  under the Prompt box (so the box keeps its width beside **Send**), and `Ctrl+Space` works in Session. Off, the button is not drawn.
+  under the Prompt box (so the box keeps its width beside **Send**), and `Ctrl+Space` works in Session. Off, the
+  button is not drawn.
 - **The speech model.** `voice.stt_model`, picked from the catalog. Each model says whether it is on this machine and
   its size on the graphics card and on the processor. When the model is not on this machine, or the voice extra is not
   installed, the block says exactly that: the extra's install line, or **Download** with the size line and the folder
@@ -59,18 +60,19 @@ The block's picks save themselves the moment you pick them (no Apply button), as
   graphics card only when it fits beside what is loaded there at that moment (a session's local model counts: what
   Ollama has loaded is read right then, and so is a speech server already on the card; where the card's own reading
   of its free memory is there, the smaller of the two counts, so other programs on the card count too); otherwise it
-  runs on the processor. When neither Ollama nor the card can be read, auto runs it on the processor and says why. The line under it says where the speech runs now. With `voice.stt_server: stt@<host>` it runs on that
-  paired halo host, and the block says so: the recording goes there over its signed route.
+  runs on the processor. When neither Ollama nor the card can be read, auto runs it on the processor and says why.
+  The line under it says where the speech runs now. With `voice.stt_server: stt@<host>` it runs on that paired halo
+  host, and the block says so: the recording goes there over its signed route.
 - **The microphone.** A list of this browser's microphones, **System default** first. Before the microphone was
   allowed once the browser gives no names, so the block shows **Allow the microphone to list devices**: the browser
   asks once, and the microphone closes at once (only the names are read). The list is read again when a device comes
   or goes. The pick is saved by its name (`voice.dictation_mic`): a device's id belongs to one page address, and
-  Studio's port can change between launches. On use the name is matched to the device now. On a page address that has no microphone grant yet the browser
-  gives no names, so the first press opens the default microphone (the browser's ask), reads the list, and reopens
-  the saved one when it is another device; a microphone that is not here records with the default one, and one line
-  says so (only once the list had names). Before the names can be read the block shows the saved pick as it is, never
-  as gone. A microphone's name can hold a person's name, so the bug
-  report leaves `voice.dictation_mic` and `voice.input_device` out.
+  Studio's port can change between launches. On use the name is matched to the device now. On a page address that
+  has no microphone grant yet the browser gives no names, so the first press opens the default microphone (the
+  browser's ask), reads the list, and reopens the saved one when it is another device; a microphone that is not here
+  records with the default one, and one line says so (only once the list had names). Before the names can be read
+  the block shows the saved pick as it is, never as gone. A microphone's name can hold a person's name, so the bug
+  report writes `voice.dictation_mic`, `voice.input_device` and `voice.output_device` as `<device name>`.
 - **How long the speech model stays loaded.** `voice.dictation_idle_s` (60 s by default; `0`: released right after
   each dictation). A speech-to-text server that dictation started is stopped after that time without a dictation, so
   its memory, on the graphics card or not, is free again for the session's own local model. While it runs, one line
@@ -78,15 +80,15 @@ The block's picks save themselves the moment you pick them (no Apply button), as
   you started yourself (Start below, `halo local serve --stt`, `--keep`) is never stopped by dictation, and one that a
   Talk turn or the terminal loop took since is theirs from then on: from the moment the turn starts or `/voice on`
   finds it running (a mark in the state folder, so a loop in another terminal counts too), not only once a turn
-  was heard. A server dictation started also ends with Studio,
-  as every server Studio starts does.
+  was heard. A server dictation started also ends with Studio, as every server Studio starts does.
 
 **In the Prompt box.** The **Dictate** button is a toggle: its label stays "Dictate", its title names the key, and
 while it records it shows a stop icon, the word Recording and the seconds (not colour alone). A press records; the
 next press, or `Ctrl+Space`, stops and puts the text in; `Esc` throws the recording away. The first press is when the
 browser asks for the microphone (never on a page load). Every track of the microphone stops the moment recording
-stops. The text replaces a selection, gets a space where the words around it need one, and the keyboard stays in the
-box. A recording is at most 30 s: at the limit it stops by itself, the text comes in, and a line says the limit was
+stops. When the button goes away while it records (the Prompt panel is folded, you leave Session, or dictation is
+switched off), the recording ends as `Esc` ends it: the microphone closes and nothing is heard. The text replaces a
+selection, gets a space where the words around it need one, and the keyboard stays in the box. A recording is at most 30 s: at the limit it stops by itself, the text comes in, and a line says the limit was
 reached. The recording is brought to 16 kHz mono in the page (the rate the speech model hears), so it stays well
 under Studio's body limit.
 
@@ -103,10 +105,11 @@ speech model or the voice extra is missing (this page says what to install or do
 reached, or nothing was heard.
 
 **A Bluetooth headset.** It is an ordinary microphone in the list: the page cannot tell it is Bluetooth and cannot
-choose its profile. Opening a Bluetooth headset's microphone switches the headset to its call profile, so its sound
-is phone quality until the microphone closes. Halo closes the microphone the moment recording stops, and the headset
-goes back to its music profile. For good sound while you dictate, use another microphone (a USB or built-in one) with
-the headset for listening.
+choose its profile. Opening a Bluetooth headset's microphone generally switches the headset to its call profile, so
+its sound is phone quality until the microphone closes. Halo closes the microphone the moment recording stops, which
+lets the headset go back to its music profile. This is how Bluetooth headsets generally behave, not something seen
+with Halo: no real one was tried (below). For good sound while you dictate, use another microphone (a USB or
+built-in one) with the headset for listening.
 
 **What stays on this machine.** The recording goes to Studio on `127.0.0.1` and on to the speech-to-text server on
 loopback; the text comes back to the page. The audio is never written to disk, the text is never logged, and nothing
@@ -117,14 +120,17 @@ How this was checked: the tests use Chrome's fake microphone and a stand-in spee
 with fixed texts), over a scripted session (`tests/test_studio_dictate.py`, `tests/test_voice_dictate.py`); no real
 speech model and no real microphone is used in them. A refused permission is stood in for by making the page's
 `getUserMedia` refuse as a blocked one does, and a first press without a grant by a page whose list of devices has
-no names until a microphone has opened once. Beside the tests, dictation was run for real once before this
+no names until a microphone has opened once. Of the three ways the button goes away while it records, one is pressed
+in a test (dictation switched off); the other two end the recording by the same step of the page and are not pressed
+in one. Beside the tests, dictation was run for real once before this
 release's tag, on Windows, driven by a script: Studio, Halo's own speech server with the real
 `faster-whisper:small.en`, and Chrome's fake microphone playing a recorded sentence of 17 words. With
 `voice.device: auto` and the graphics card's memory full, the speech model went to the processor. The sentence came
 into the Prompt box word for word twice, by the button and then by `Ctrl+Space`: about two and a half seconds after
 the second press the first time (the server's start included), about one second the next. Nothing was sent, and
-with `voice.dictation_idle_s: 10` the server was gone ten seconds after the last text. A real microphone, a real
-Bluetooth headset and a browser other than Chrome were not tried.
+with `voice.dictation_idle_s: 10` the server was gone ten seconds after the last text. That run was made before the
+recording was made to end when the button goes away, and was not made again. A real microphone, a real Bluetooth
+headset and a browser other than Chrome were not tried.
 
 ### The speech servers and the catalog
 

@@ -1537,6 +1537,122 @@ def test_the_bug_fix_check_of_3_6_0_50_has_its_note_and_its_entries(ctx: Ctx):
               "### The pages" in new and "### The released notes" not in new and "### This list itself" not in new)
 
 
+# 3.6.0.51 (the HorizonKV engine, the sign-in with ChatGPT, dictation, and how the file tools read a path in Git
+# Bash's spelling on Windows): the places of its section of the corrections list, as of tag v3.6.0.50.
+_P51_PLACES = ("docs/ARCHITECTURE-modules-two.md:257", "docs/ARCHITECTURE-modules.md:309",
+               "docs/ARCHITECTURE-modules.md:316-317", "docs/ARCHITECTURE-permissions.md:30",
+               "docs/COMMANDS-local-servers.md:45", "docs/COMMANDS-local-servers.md:55", "docs/COMMANDS-main.md:54",
+               "docs/DEVELOPMENT.md:503", "docs/DEVELOPMENT.md:530", "docs/KNOWN-LIMITS.md:13-16",
+               "docs/KNOWN-LIMITS.md:152-159", "docs/KNOWN-LIMITS.md:1071", "docs/MODELS-engines.md:3",
+               "docs/MODELS-engines.md:11-12", "docs/MODELS-engines.md:18-19", "docs/MODELS-engines.md:34",
+               "docs/MODELS-engines.md:45-46", "docs/MODELS-engines.md:53", "docs/MODELS-engines.md:72",
+               "docs/MODELS-engines.md:88", "docs/MODELS-engines.md:112-113", "docs/MODELS-openai-codex.md:3",
+               "docs/MODELS-openai-codex.md:79-80", "docs/MODELS.md:39", "docs/MODELS.md:41", "docs/README.md:56",
+               "docs/README.md:62", "docs/README.md:156", "docs/STUDIO-local-voice.md:3",
+               "docs/STUDIO-local-voice.md:14", "docs/STUDIO-local-voice.md:75", "docs/STUDIO-setup.md:242",
+               "docs/STUDIO.md:76", "docs/VOICE.md:11", "docs/VOICE.md:282-283")
+
+
+@test
+def test_the_additions_of_3_6_0_51_have_their_notes_and_their_entries(ctx: Ctx):
+    """3.6.0.51 adds the HorizonKV engine, the sign-in with ChatGPT and dictation, and fixes how the file tools read a
+    path in Git Bash's spelling on Windows. The notes say what each is, how to go back and how little of it was run
+    for real; the pages say what a reading of the change before the tag set right; the limits page has its item and
+    its section on a ChatGPT plan; the quote of the `no route` line is the program's line; and every released
+    sentence of the pages that changed has its entry in docs/CORRECTIONS.md's 3.6.0.51 section (newest first). Red on
+    v3.6.0.50: no 3.6.0.51 section, and the quote lacked `cp:work`."""
+    def norm(s: str) -> str:
+        return " ".join(s.split())
+
+    def page(name: str) -> str:
+        return norm((REPO / "docs" / name).read_text(encoding="utf-8"))
+    log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    at, older = log.find("## [3.6.0.51]"), log.find("## [3.6.0.50]")
+    sec = log[at:older] if 0 <= at < older else ""
+    ctx.check("CHANGELOG.md: a 3.6.0.51 section (unreleased, or dated by its release) above 3.6.0.50", bool(sec))
+    ctx.check("its lines are at most 118 characters", all(len(x) <= 118 for x in sec.splitlines()))
+    for head in ("### Added", "### Changed", "### Fixed", "### Docs", "### Known limits"):
+        ctx.check(f"it has {head!r}", head in sec)
+    flat = norm(sec)
+    for lead in ("**HorizonKV is an engine `halo local serve` can start.**",
+                 "**A cache folder of the server's own (`--kv-dir DIR`).**",
+                 "**Sign in with ChatGPT: OpenAI's models on your ChatGPT plan.**",
+                 "**A plan's model serves this Halo's own sessions only.**",
+                 "**Dictation into Studio's Prompt box.**",
+                 "**On Windows the file tools read a path in Git Bash's spelling as its drive.**"):
+        ctx.check(f"it has the item {lead!r}", lead in flat)
+    ctx.check("it says how to go back, and what the older version does not know",
+              "Going back: `halo update --to v3.6.0.50` goes back from this version." in flat
+              and "`HALO_SECRET_CHATGPT_REFRESH` line (it stays, unused" in flat
+              and "It brings the Windows fault back." in flat)
+    ctx.check("it says how little was run for real",
+              "HorizonKV runs on Apple Silicon only and was never started; no request was made to OpenAI;" in flat
+              and "Nothing here is yet run on this release's tag." in flat
+              and "The sign-in with ChatGPT was never made against OpenAI." in flat
+              and "Dictation was never run with a real microphone" in flat)
+    ctx.check("it says that a sign-out ends the sign-in in every running Halo, and that background use has no switch",
+              "ends it in every Halo running on this home" in flat
+              and "Background use of a plan has no switch." in flat)
+    ctx.check("it says what the reading before the tag found, and that its changes were not read again",
+              "a seventh checked the nine findings they called material" in flat
+              and "What was changed then was not read again by those readers." in flat
+              and "a model of another maker was given eight files of the new code" in flat)
+    ctx.check("it names the tests of the Windows fix", "`tests/test_win_gitbash_file_paths.py`" in sec
+              and "`tests/test_pack_concord.py`" in sec)
+    ctx.check("no released note is rewritten for it: no correction line of 3.6.0.51",
+              not re.search(r"Correction \(\d{4}-\d{2}-\d{2}, in 3\.6\.0\.51\):", log))
+
+    ctx.check("the shell page says that an armed pack's policy is asked about the same reading",
+              "An armed pack's policy is asked about the same reading, before the rules"
+              in page("ARCHITECTURE-shell.md"))
+    ctx.check("the sign-in page says that a sign-out ends it in every running Halo",
+              "A sign-out ends the sign-in in every Halo running on this home" in page("MODELS-openai-codex.md"))
+    setup = page("STUDIO-setup.md")
+    ctx.check("the setup page says what the card's link is for",
+              "a link to the same page, for when no tab opened." in setup
+              and "for a Studio on another machine" not in setup)
+    ctx.check("the voice page says that a recording ends when the button goes away, and what was not tried",
+              "When the button goes away while it records" in page("STUDIO-local-voice.md")
+              and "no real one was tried" in page("STUDIO-local-voice.md"))
+    ctx.check("the engines page says that the folders' clean-up goes by the rows",
+              "That clean-up goes by the rows, not by the processes" in page("MODELS-engines.md"))
+    limits = page("KNOWN-LIMITS.md")
+    ctx.check("the limits page's list has the item for 3.6.0.51's changes, after 3.6.0.50's",
+              0 <= limits.find("- of 3.6.0.50's changes: the new")
+              < limits.find("- of 3.6.0.51's changes: the HorizonKV engine"))
+    ctx.check("the limits page has its section on a ChatGPT plan, before Security",
+              0 <= limits.find("## OpenAI's models on a ChatGPT plan") < limits.find("## Security")
+              and "**Nothing was run against OpenAI.**" in limits and "**Background use has no switch.**" in limits)
+    ctx.check("the limits page says that it counts the checks on 3.6.0.50's tag nowhere",
+              "The same holds for the checks made on 3.6.0.50's tag (2027-01-01, `rc3650`)." in limits)
+    from halo_harness.model import InvalidModelError, parse_model_ref
+    try:
+        parse_model_ref("not-a-real-model-ref")
+        said = ""
+    except InvalidModelError as e:
+        said = str(e)[:str(e).find(")") + 1]
+    ctx.check(f"the program's `no route` line names chatgpt: and cp:work, got {said!r}",
+              said.startswith("no route: 'not-a-real-model-ref' (accepted forms are") and " chatgpt:, " in said
+              and " cp:work, " in said)
+    ctx.check("docs/COMMANDS-main.md quotes that line as the program prints it",
+              bool(said) and f"halo: invalid --model: {said}"
+              in (REPO / "docs" / "COMMANDS-main.md").read_text(encoding="utf-8"))
+
+    corr = norm((REPO / "docs" / "CORRECTIONS.md").read_text(encoding="utf-8"))
+    head = re.search(r"## Corrected in 3\.6\.0\.51 \(\d{4}-\d{2}-\d{2}\)", corr)
+    below = re.search(r"## Corrected in 3\.6\.0\.50 \(\d{4}-\d{2}-\d{2}\)", corr)
+    new = corr[head.start():below.start()] if head and below and head.start() < below.start() else ""
+    ctx.check("docs/CORRECTIONS.md has a 3.6.0.51 section, newest first", bool(new))
+    ctx.check("its lead says how many entries it has", "The section has thirty-five entries, all for the pages" in new
+              and len(_P51_PLACES) == 35)
+    for place in _P51_PLACES:
+        ctx.check(f"`{place}` has its entry in the 3.6.0.51 section", f"**`{place}`**" in new)
+    ctx.check("each entry ends with its date and 3.6.0.51",
+              len(re.findall(r"Corrected \d{4}-\d{2}-\d{2}, in 3\.6\.0\.51\.", new)) == len(_P51_PLACES))
+    ctx.check("the section has no part for released notes or for the list itself",
+              "### The pages" in new and "### The released notes" not in new and "### This list itself" not in new)
+
+
 if __name__ == "__main__":
     ctx = Ctx()
     results, passed, failed, skipped = run_all(TESTS, ctx)

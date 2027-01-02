@@ -10,6 +10,322 @@ Released notes in [CHANGELOG.md](../CHANGELOG.md) are not rewritten: their lines
 dated line that starts `Correction (<date>, in <version>):` is added under each wrong one. The limits that still stand
 are on [KNOWN-LIMITS.md](KNOWN-LIMITS.md).
 
+## Corrected in 3.6.0.51 (2027-01-02)
+
+Every place is the file and line as of tag `v3.6.0.50`: the lines that the change replaces or follows. The section has
+thirty-five entries, all for the pages; no released note and no earlier entry of this list is changed. 3.6.0.51 adds
+the HorizonKV engine, the sign-in with ChatGPT and dictation, and fixes how the file tools read a path in Git Bash's
+spelling on Windows. What is new as a whole has no entry here: the new page `docs/COMMANDS-chatgpt.md`, the new
+sections, table rows and paragraphs of the other pages, and the new paragraph and row of `SECURITY.md`. The entries
+are for the released sentences, rows, lists and blocks that this version changed or added to, most of them because
+they now name what is new. One sets right a sentence that was wrong before this version: the quote of the `no route`
+line (`docs/COMMANDS-main.md:54`). Three set right sentences that this version's new engine made untrue
+(`docs/MODELS-engines.md:11-12`, `:18-19` and `:88`). The others are kept here so that the list shows each released
+sentence of the pages that this version changed. Each of the version's four parts had one writer and a second reader.
+Before the tag six more readers read the whole change once, each a part of it, and a seventh checked the nine findings
+they called material: seven led to a change, one was settled by the record of a real run, and one was no fault. Of
+their other twenty-eight findings nine led to a change. What was changed then was not read again by those readers.
+Afterwards a model of another maker was given eight files of the new code (the sign-in's five, the cache folder's,
+dictation's route and the isolated lane's) and two questions, and answered each in one line: nothing material.
+
+### The pages
+
+- **`docs/ARCHITECTURE-modules-two.md:257`**
+  - Was: "3.3.17.0 R2: `studio/setup_copilot_api.py` (the Copilot card's routes)."
+  - Now: "3.3.17.0 R2: `studio/setup_copilot_api.py` (the Copilot card's routes); 3.6.0.51:
+    `studio/setup_chatgpt_api.py` (the ChatGPT plan card's routes)."
+  - The evidence: The module is new in 3.6.0.51 and holds the routes of the ChatGPT plan card on Setup -> Providers
+    (`GET setup/chatgpt`, `POST setup/chatgpt/signin`, `cancel` and `signout`). `tests/test_invariants.py` fails while
+    a module of the package is missing from the map.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/ARCHITECTURE-modules.md:309`**
+  - Was: "download, loop and Talk's job with its `talk` frames), `doctor_voice.py`'s CPU pair."
+  - Now: "download, loop and Talk's job with its `talk` frames), `doctor_voice.py`'s CPU pair,
+    `studio/voice_dictate.py` (3.6.0.51: dictation's route, the speech server it starts and stops again once idle, the
+    Voice page's Dictation block)."
+  - The evidence: The module is new in 3.6.0.51: `POST local/voice/dictate`, the speech-to-text server that dictation
+    started and its release, and the Dictation block of the Voice page (`tests/test_voice_dictate.py`). The same test
+    of the map holds the line.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/ARCHITECTURE-modules.md:316-317`**
+  - Was: "`engines/launch.py` (`halo local serve --runtime <id>`: the descriptor's start, a supervised engine's plan
+    and settle), `engines/launch_env.py`"
+  - Now: "`engines/launch.py` (`halo local serve --runtime <id>`: the descriptor's start, a supervised engine's plan
+    and settle), `engines/kv.py` (3.6.0.51: the cache folder of an engine that keeps its attention cache on disk, made
+    for one server and removed once its processes have ended), `engines/launch_env.py`"
+  - The evidence: The module is new in 3.6.0.51. `tests/test_engines_children.py` holds the folder's making and its
+    removal, with stand-ins for the engines.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/ARCHITECTURE-permissions.md:30`**
+  - Was: "`.git` folder, and a `cp`, `mv`, `rm`, `touch`, `mkdir` or `rmdir` into one, is asked."
+  - Now: "`.git` folder, and a `cp`, `mv`, `rm`, `touch`, `mkdir` or `rmdir` into one, is asked. On Windows, since
+    3.6.0.51, the Read, Edit, Write, NotebookEdit, Glob and Grep tools read a path in Git Bash's spelling
+    (`/c/x/f.py`, `/cygdrive/c/x/f.py`) as that drive (`C:\x\f.py`) before an armed pack's policy, the rules and the
+    mode table see it: a file inside the working folder written that way is a read or an edit inside it, in
+    `acceptEdits` too, and a rule written for the file holds for it. What is not read that way (Git Bash's own folders
+    such as `/tmp`, WSL's `/mnt/c`) is in [ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#paths-in-a-bash-command)."
+  - The evidence: An addition for this version's fix. `tests/test_win_gitbash_file_paths.py` holds the reading for the
+    rules and the mode table on Windows, and `tests/test_pack_concord.py` holds it for an armed pack's policy. Up to
+    3.6.0.50 such a path was read as `C:\c\x\f.py`.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/COMMANDS-local-servers.md:45`**
+  - Was: "[--window N] [--parallel N] [--port P] [--keep] [--lan] [--json]"
+  - Now: "[--window N] [--parallel N] [--kv-dir DIR] [--port P] [--keep] [--lan] [--json]"
+  - The evidence: The option is new in 3.6.0.51. `tests/test_local_server.py` and `tests/test_engines_adapter.py` hold
+    it with stand-ins: an engine or a runtime that keeps no attention cache on disk refuses it with exit 2.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/COMMANDS-local-servers.md:55`**
+  - Was: "for peers through `halo host`. The key and every request travel as plain HTTP: a trusted network only."
+  - Now: "for peers through `halo host`. The key and every request travel as plain HTTP: a trusted network only. An
+    engine with no key option (HorizonKV) serves on 127.0.0.1 only, with `--lan` too, and says so. HorizonKV's model
+    is named by the `--model` value itself (the repo id, or the folder's whole path), as its server lists it. Since
+    3.6.0.51 `--kv-dir DIR` gives an engine that keeps its attention cache on disk (HorizonKV, TensorFold) a folder of
+    this server's own inside DIR, which Halo removes once the server's processes have ended (a stop its process
+    outlives keeps the row and the folder, and says so); another engine or runtime refuses it (exit 2, nothing
+    starts), and with TensorFold it needs `--parallel 2` or more ([MODELS-engines.md](MODELS-engines.md)). The words
+    of `huggingface.engine_args.<id>` go at the end of the start line."
+  - The evidence: An addition for HorizonKV, `--kv-dir` and `huggingface.engine_args`, all new in 3.6.0.51. They are
+    tested with stand-ins (`tests/test_engines_adapter.py`, `tests/test_engines_children.py`); neither HorizonKV nor
+    TensorFold's option was started.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/COMMANDS-main.md:54`**
+  - Was: "(accepted forms are dbx:, or:, ant:, oai:, xp:, ol:, hf:, vendor/model, a bare"
+  - Now: "(accepted forms are dbx:, or:, ant:, oai:, chatgpt:, xp:, ol:, hf:, cp:work, vendor/model, a bare"
+  - The evidence: The page quotes the line that a model name with no route gets. The program's line has named
+    `cp:work` since 3.3.17.0 and the page's quote did not. 3.6.0.51 adds `chatgpt:` to the line
+    (`halo_harness/model.py`), and the quote is the program's line again.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/DEVELOPMENT.md:503`**
+  - Was: "in a process of its own, the "Engine log" line), `launch --status` and `launch --stop --preset NAME`."
+  - Now: "in a process of its own, the "Engine log" line), `launch --status` and `launch --stop --preset NAME`. Since
+    3.6.0.51 it is `horizonkv` too: `info` prints `hkv info`'s lines, and `serve` runs a child process of its own (as
+    `hkv serve` runs mlx-lm's server) that writes its pid to `<FAKE_ENGINE_STATE>/hkv-child.pid` (`h.hkv_child()`),
+    lists models as mlx-lm's `/v1/models` does and records the model of each chat request in `hkv-asked`."
+  - The evidence: The stand-in engine of the tests (`tests/helpers/fake_engine.py`) got a HorizonKV shape in 3.6.0.51;
+    `tests/test_engines_children.py` and `tests/test_engines_adapter.py` use it.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/DEVELOPMENT.md:530`**
+  - Was: "reply behind its control socket. The voice door's tests"
+  - Now: "reply behind its control socket. Dictation's driver (`tests/helpers/studio_dictate.py`, 3.6.0.51) starts
+    Chrome with the same flags over the Prompt panel's rig (`tests/helpers/prompt_rig.py`) and one stand-in stt server
+    in process. The voice door's tests"
+  - The evidence: A sentence for the driver of dictation's page tests, new in 3.6.0.51
+    (`tests/test_studio_dictate.py`).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/KNOWN-LIMITS.md:13-16`**
+  - Was: "the installer's among them, stop at 3.6.0.48's tag or before."
+  - Now: "the installer's among them, stop at 3.6.0.48's tag or before. The same holds for the checks made on
+    3.6.0.50's tag (2027-01-01, `rc3650`)."
+  - The evidence: The checks on 3.6.0.50's tag were made on 2027-01-01, after that release, and are filed as `rc3650`.
+    3.6.0.51 does not bring the page's counts of real runs up to them, so the paragraph names them as it names those
+    on 3.6.0.49's tag.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/KNOWN-LIMITS.md:152-159`**
+  - Was: "They were not run from Studio and not on this release's tag, and how another model answers them is not
+    known;"
+  - Now: "They were not run from Studio and not on this release's tag, and how another model answers them is not
+    known; - of 3.6.0.51's changes: the HorizonKV engine and the `--horizon-kv` option Halo gives TensorFold. Both run
+    on Apple Silicon only and neither was started: the start lines, the stop and the cache folder are tested with
+    stand-ins (a stand-in `hkv` with its child among them), and the engines' own words were read in their
+    repositories, not run ([MODELS-engines.md](MODELS-engines.md#horizonkv-36051)). The sign-in with ChatGPT and every
+    call on a `chatgpt:` model: tested against a stand-in server only, with no request to OpenAI ("OpenAI's models on
+    a ChatGPT plan", below). Dictation with a real microphone, a real Bluetooth headset or a browser other than
+    Chrome: it was run for real once before this release's tag, on Windows, with a real speech model and Chrome's fake
+    microphone, and that run was made before the recording was made to end when the Dictate button goes away
+    ([STUDIO-local-voice.md](STUDIO-local-voice.md#dictation)). Of the Windows fix for a file path in Git Bash's
+    spelling, the part that asks an armed pack: tested with the `concord` pack that ships with Halo and a stand-in for
+    its program. The fix itself was seen once in a real unattended run before this release's tag, with no pack armed
+    ([ARCHITECTURE-shell.md](ARCHITECTURE-shell.md#paths-in-a-bash-command));"
+  - The evidence: The list gets an item for this version's changes, after 3.6.0.50's: what of them is tested with
+    stand-ins only, and what was run for real before the tag. The real runs were two, both on Windows and both driven
+    by a script: one dictation run with a real speech model and Chrome's fake microphone, and one unattended run of
+    the Windows fix (the same prompt on 3.6.0.50's code and on the fixed code).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/KNOWN-LIMITS.md:1071`**
+  - Was: "started with; an MSYS2 bash), and a session folder in your temp folder written with its short (8.3) name."
+  - Now: "started with; an MSYS2 bash), and a session folder in your temp folder written with its short (8.3) name.
+    The Read, Edit, Write, NotebookEdit, Glob and Grep tools read only a drive in Git Bash's spelling (`/c/x`, since
+    3.6.0.51), not Git Bash's own folders: given `/tmp/x` they still take it as a path with no drive, as before."
+  - The evidence: An addition for this version's fix: what it does not read. `tests/test_win_gitbash_file_paths.py`
+    holds that `/tmp/x.txt`, `/usr/bin/x` and `/mnt/c/data/f.py` are left as they are.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:3`**
+  - Was: "-- FreeToken, Strata or TensorFold --"
+  - Now: "-- FreeToken, Strata, TensorFold or HorizonKV --"
+  - The evidence: HorizonKV is the table's fourth entry since 3.6.0.51 (`tests/test_engines_descriptors.py`).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:11-12`**
+  - Was: "its program and its `--version` line, the install line per OS"
+  - Now: "its program and the words that print its version (`--version`; for HorizonKV, `hkv info`), the install line
+    per OS"
+  - The evidence: HorizonKV has no `--version`: its entry names `info` as the words that print its version
+    (`version_argv`), and `tests/test_engines_adapter.py` reads the version from `hkv info`'s first line. With the new
+    entry the old sentence was no longer true of every entry; a reader of the change pointed it out before the tag.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:18-19`**
+  - Was: "recognises one you started yourself on its port, reads its log and queue, says whether a model fits, benches
+    it, serves it to paired peers through `halo host`, and places lanes on it."
+  - Now: "recognises one you started yourself on its port (not HorizonKV: from outside it answers like a plain mlx-lm
+    server, so only one Halo started counts as it), reads its log and queue, says whether a model fits, benches it,
+    serves it to paired peers through `halo host` (not HorizonKV, which Halo keeps on 127.0.0.1), and places lanes on
+    it."
+  - The evidence: HorizonKV's entry is recognised only by Halo's own registry row (`started_by_halo`), and its start
+    with `--lan` is kept on 127.0.0.1 because mlx-lm's server has no key option (`tests/test_engines_adapter.py`).
+    With the new entry the old sentence was no longer true of every entry; a reader of the change pointed the first
+    half out before the tag.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:34`**
+  - Was: "(Apache-2.0; main at 532589e4, release v1.2.1)" and "--context N [--parallel N] --api-key-file <0600 file>`"
+  - Now: "(Apache-2.0; main at 532589e4, release v1.2.1; its serve words read again at bb091d92, release v1.5.3)" and
+    "--context N [--parallel N] [--horizon-kv <its own folder>] --api-key-file <0600 file>`"
+  - The evidence: TensorFold's row names the option Halo passes since 3.6.0.51 when `--kv-dir` is given, and where its
+    words were read (TensorFold's `docs/recipes/horizon-kv-metal.md` at bb091d92, on 2027-01-01). TensorFold was not
+    run.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:45-46`**
+  - Was: "the sizes they state) are the Library's download targets"
+  - Now: "the sizes they state; HorizonKV names none of its own) are the Library's download targets"
+  - The evidence: HorizonKV's entry names no models of its own: its README lists the model families it attaches to
+    (read at dc096519 on 2027-01-01).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:53`**
+  - Was: "halo local serve --runtime tensorfold --model TensorFold/Qwen3.8-27B-MLX-4bit # a repo in the Hugging Face
+    cache"
+  - Now: "halo local serve --runtime tensorfold --model TensorFold/Qwen3.8-27B-MLX-4bit # a repo in the Hugging Face
+    cache halo local serve --runtime horizonkv --model ~/models/Qwen3-8B-4bit # a folder, or a cached repo"
+  - The evidence: The block of example lines has one for the new engine. Its start line is tested with a stand-in
+    `hkv` (`tests/test_engines_adapter.py`); HorizonKV was not started.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:72`**
+  - Was: "`--window` and `--parallel` go to an engine that takes them. The registry row and"
+  - Now: "`--window` and `--parallel` go to an engine that takes them; `--kv-dir DIR` is for an engine that keeps its
+    attention cache on disk (HorizonKV and TensorFold, below), and any other engine refuses it. Since 3.6.0.51
+    `huggingface.engine_args.<id>` is a list of your own words that Halo adds to the end of that engine's start line:
+    the engine's own options Halo does not set. Halo does not read them; the whole line shows in the command it prints
+    and in the first line of the server's log ([CONFIG.md](CONFIG.md)). The words are yours: Halo adds them, unread,
+    at the end of the line. Halo itself starts an engine with no key option (HorizonKV) on 127.0.0.1 only, so a word
+    of yours that makes such an engine listen beyond this machine is your own choice, and nothing guards that server.
+    The registry row and"
+  - The evidence: An addition for `--kv-dir` and `huggingface.engine_args`, both new in 3.6.0.51
+    (`tests/test_engines_adapter.py`).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:88`**
+  - Was: "on two machines is out on one."
+  - Now: "on two machines is out on one. HorizonKV's entry names this rule with no figures (it publishes none), so its
+    fit always says unknown."
+  - The evidence: HorizonKV's entry has the `vram` rule with no reserve figures, and
+    `tests/test_engines_descriptors.py` holds that its fit and its badge say unknown. The item named TensorFold alone;
+    a reader of the change pointed it out before the tag.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-engines.md:112-113`**
+  - Was: "its program and `--version` pattern, its install lines, where it runs, its start (or `None`: detect-only),
+    its log patterns"
+  - Now: "its program and `--version` pattern (`version_argv` when its version comes from other words), its install
+    lines, where it runs, its start (or `None`: detect-only; a `kv` group when it keeps its attention cache in a
+    folder), its log patterns"
+  - The evidence: Two fields an entry can have since 3.6.0.51 (`tests/test_engines_descriptors.py`).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-openai-codex.md:3`**
+  - Was: "Read this when you use `oai:` with an OpenAI key."
+  - Now: "Read this when you use OpenAI's models: `oai:` with an OpenAI key, or `chatgpt:` with your ChatGPT plan."
+  - The evidence: The page has a second section since 3.6.0.51, "Sign in with ChatGPT".
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS-openai-codex.md:79-80`**
+  - Was: "**Setup.** `halo init`'s "OpenAI API (key)" tab (same pattern as the Hugging Face tab: paste the key, Save)
+    or hand-write `OPENAI_API_KEY` to"
+  - Now: "**Setup.** Studio's Setup -> Providers, the "OpenAI API (key)" card (paste the key, Save & test), or
+    hand-write `OPENAI_API_KEY` to"
+  - The evidence: A bare `halo init` opens Studio's Setup, where the key is the "OpenAI API (key)" card on the
+    Providers page, with a "Save & test" button. The sentence named the tab of the console setup, which
+    `halo init --terminal` still has. The sentence was changed with the new section under it, which names the same
+    page for the ChatGPT plan card.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS.md:39`**
+  - Was: "-- FreeToken, Strata or TensorFold --" and "· The table · Serve one · The fit ·"
+  - Now: "-- FreeToken, Strata, TensorFold or HorizonKV --" and "· The table · Serve one · HorizonKV (3.6.0.51) ·
+    TensorFold's `--horizon-kv` (3.6.0.51) · The fit ·"
+  - The evidence: The row gives the page's own first sentence and its sections as they are since 3.6.0.51. A reader of
+    the change pointed out before the tag that the row had not followed the page.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/MODELS.md:41`**
+  - Was: "| you use `oai:` with an OpenAI key | OpenAI API |"
+  - Now: "| you use OpenAI's models: `oai:` with an OpenAI key, or `chatgpt:` with your ChatGPT plan | OpenAI API ·
+    Sign in with ChatGPT |"
+  - The evidence: The row gives the page's own first sentence and its sections as they are since 3.6.0.51.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/README.md:56`**
+  - Was: "-- FreeToken, Strata or TensorFold --"
+  - Now: "-- FreeToken, Strata, TensorFold or HorizonKV --"
+  - The evidence: The map's line ends in the page's own first sentence (`tests/test_docs_map.py`), which names
+    HorizonKV since 3.6.0.51.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/README.md:62`**
+  - Was: "read this when you use `oai:` with an OpenAI key."
+  - Now: "read this when you use OpenAI's models: `oai:` with an OpenAI key, or `chatgpt:` with your ChatGPT plan."
+  - The evidence: The map's line ends in the page's own first sentence (`tests/test_docs_map.py`).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/README.md:156`**
+  - Was: "with your browser's microphone, start or stop the speech servers,"
+  - Now: "with your browser's microphone, dictate into Session's Prompt box, start or stop the speech servers,"
+  - The evidence: The map's line ends in the page's own first sentence (`tests/test_docs_map.py`), which names
+    dictation since 3.6.0.51.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/STUDIO-local-voice.md:3`**
+  - Was: "with your browser's microphone, start or stop the speech servers,"
+  - Now: "with your browser's microphone, dictate into Session's Prompt box, start or stop the speech servers,"
+  - The evidence: The page has the section "Dictation" since 3.6.0.51.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/STUDIO-local-voice.md:14`**
+  - Was: "Then three blocks."
+  - Now: "Then four blocks."
+  - The evidence: The Voice page has a fourth block since 3.6.0.51, Dictation (`tests/test_studio_dictate.py` presses
+    it in a browser).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/STUDIO-local-voice.md:75`**
+  - Was: "`talk` (`confirm`: what Talk does and costs; `starts`), `findings` |"
+  - Now: "`talk` (`confirm`: what Talk does and costs; `starts`), `findings`, `dictation` (3.6.0.51: `where` the
+    speech runs, `auto`, `missing`, `held`: the stt server dictation started and its `release_at`) |"
+  - The evidence: The route's answer has a `dictation` block since 3.6.0.51 (`tests/test_voice_dictate.py`).
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/STUDIO-setup.md:242`**
+  - Was: "(3.3.17.0: the Copilot card's sign-in writes `HALO_SECRET_COPILOT_REFRESH`);" and "`halo copilot signin`,
+    `halo config set copilot.<key>` |"
+  - Now: "(3.3.17.0: the Copilot card's sign-in writes `HALO_SECRET_COPILOT_REFRESH`; 3.6.0.51: the ChatGPT plan
+    card's, `HALO_SECRET_CHATGPT_REFRESH`);" and "`halo copilot signin`, `halo chatgpt signin`,
+    `halo config set copilot.<key>` |"
+  - The evidence: The ChatGPT plan card's sign-in writes its refresh token to the env file under that name
+    (`tests/test_studio_chatgpt.py`, against a stand-in for OpenAI), and `halo chatgpt signin` writes the same line.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/STUDIO.md:76`**
+  - Was: "with your browser's microphone, start or stop the speech servers," and "· Talk · The speech servers and the
+    catalog ·"
+  - Now: "with your browser's microphone, dictate into Session's Prompt box, start or stop the speech servers," and "·
+    Talk · Dictation · The speech servers and the catalog ·"
+  - The evidence: The row gives the page's own first sentence and its sections as they are since 3.6.0.51. A reader of
+    the change pointed out before the tag that the row had not followed the page.
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/VOICE.md:11`**
+  - Was: "with a Talk button ([STUDIO-local-voice.md](STUDIO-local-voice.md)), and the glasses contract."
+  - Now: "with a Talk button ([STUDIO-local-voice.md](STUDIO-local-voice.md)), and the glasses contract. **3.6.0.51**:
+    dictation, speech to text into Studio's Prompt box, with nothing sent."
+  - The evidence: The page's list of what each version added has this version's line. On the page the word "dictation"
+    links the page's new section, "Dictation: text into the prompt box".
+  - Corrected 2027-01-02, in 3.6.0.51.
+- **`docs/VOICE.md:282-283`**
+  - Was: "The card is the one the steward reads for the Ollama host served here. `--device cuda` is honoured even when
+    the"
+  - Now: "The card is the one the steward reads for the Ollama host served here. 3.6.0.51: what is loaded on it is
+    read at that moment (Ollama's `/api/ps`), so a session's local model that loaded a second ago is counted, and a
+    speech server already running on the card counts at its catalog GPU footprint. Where the card itself can be read
+    (`nvidia-smi` or `rocm-smi`, the same reading the steward uses), free is the smaller of that budget and what the
+    card reports free right then, so other programs on the card count too. When Ollama does not answer and the card
+    cannot be read, what is free is not known: auto picks the CPU and says why in its line:"
+  - The evidence: The automatic pick changed in 3.6.0.51 (Changed, in the notes); an example of the line follows on
+    the page, and then the sentence on `--device cuda`, which is as it was. `tests/test_voice_dictate.py` holds the
+    pick with stand-ins for Ollama and the card. In the one real dictation run before the tag (Windows,
+    `voice.device: auto`, the graphics card's memory full) the speech model went to the processor.
+  - Corrected 2027-01-02, in 3.6.0.51.
+
 ## Corrected in 3.6.0.50 (2027-01-01)
 
 Every place is the file and line as of tag `v3.6.0.49`: the lines that the change replaces or follows. The section has

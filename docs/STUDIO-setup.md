@@ -140,10 +140,12 @@ Right after the OpenAI API (key) card, **OpenAI (ChatGPT plan)** uses OpenAI's m
 API key ([MODELS-openai-codex.md](MODELS-openai-codex.md#sign-in-with-chatgpt)). Before anything opens, one line
 says: "Opens OpenAI's sign-in page in your browser. Uses your ChatGPT plan, no API key." **Sign in with ChatGPT**
 opens OpenAI's page through Halo's opener on the machine Studio runs on. The card then says "waiting", shows a
-**Cancel** and a link to the same page (for a Studio on another machine). Once you finish on OpenAI's page, the card
-says "signed in", lists your plan's models as `chatgpt:<model>` and offers **Sign out** (it revokes the sign-in at
-OpenAI). The card reads its state when it mounts and polls only while a sign-in waits; nothing opens on load, and it
-never shows a token. Its routes are `GET setup/chatgpt`, `POST setup/chatgpt/signin` (202; 409 while one waits),
+**Cancel** and a link to the same page, for when no tab opened. OpenAI's page answers to `127.0.0.1` on the machine
+Studio runs on, so the browser that finishes the sign-in must reach that address: a browser on that machine, or one
+with the port forwarded, as for `halo chatgpt signin`. Once you finish on OpenAI's page, the card says "signed in",
+lists your plan's models as `chatgpt:<model>` and offers **Sign out** (it revokes the sign-in at OpenAI, and ends it
+in every Halo running on this home). The card reads its state when it mounts and polls only while a sign-in waits;
+nothing opens on load, and it never shows a token. Its routes are `GET setup/chatgpt`, `POST setup/chatgpt/signin` (202; 409 while one waits),
 `POST setup/chatgpt/cancel` and `POST setup/chatgpt/signout` (`studio/setup_chatgpt_api.py`).
 
 ## Every model shown, results on the page (3.3.5.0 R0)

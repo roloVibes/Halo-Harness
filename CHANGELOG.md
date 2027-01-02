@@ -8,6 +8,177 @@ across the 0.3.x line -- each 0.3.0 milestone below was a working
 checkpoint toward the single 0.3.0 release, not a separate published
 version.
 
+## [3.6.0.51] - unreleased
+
+This version adds three things and fixes one fault on Windows. HorizonKV is an engine `halo local serve` can start.
+OpenAI's models can be used on a ChatGPT plan, by a sign-in and with no API key, as `chatgpt:<model>`. Studio's Prompt
+box takes dictation: what you say becomes text in the box, and nothing is sent until you press Send. The fault: on
+Windows the Read, Edit, Write, NotebookEdit, Glob and Grep tools read a file path in Git Bash's spelling (`/c/x/f.py`)
+as `C:\c\x\f.py`, so a file inside the working folder was asked about or refused (Fixed, below). Little of this was
+run for real. HorizonKV runs on Apple Silicon only and was never started; no request was made to OpenAI; dictation was
+run once with a real speech model and Chrome's fake microphone; the Windows fix was seen in one real unattended run.
+Nothing here is yet run on this release's tag.
+
+Going back: `halo update --to v3.6.0.50` goes back from this version. 3.6.0.50 knows nothing of what this version
+writes: the env file's `HALO_SECRET_CHATGPT_REFRESH` line (it stays, unused, and 3.6.0.50 keeps every key of the env
+file out of the programs its tools start; `halo chatgpt signout` before you go back revokes the sign-in and removes
+the line), `~/.halo/chatgpt/account.json`, `~/.halo/chatgpt-models.json`, `~/.halo/voice/taken.json`, and the config
+keys `huggingface.engine_args`, `voice.dictation`, `voice.dictation_mic`, `voice.dictation_idle_s` and
+`voice.dictation_key`. It answers a saved `chatgpt:<model>` with `no route`. It does not know the `horizonkv` engine
+and removes no cache folder under `~/.halo/local/servers/kv/` or a `--kv-dir`: stop such a server with this version
+first. It brings the Windows fault back.
+
+### Added
+
+- **HorizonKV is an engine `halo local serve` can start.** `halo local serve --runtime horizonkv --model M` starts
+  `hkv serve`: mlx-lm's OpenAI-compatible server with HorizonKV attached, which keeps a small window of the model's
+  attention keys and values on the GPU and the older ones in a folder on disk
+  ([HorizonKV](https://github.com/ashhart/HKV), MIT; read at dc096519, release v0.9.0). It runs on a Mac with Apple
+  Silicon only. Halo never installs an engine: `docs/MODELS-engines.md` gives HorizonKV's own install line. Halo
+  starts it on 127.0.0.1 only, with `--lan` too, because mlx-lm's server has no key option. It names the model by the
+  `--model` value itself, as the server lists it, and every request Halo sends to the server asks for the model it was
+  started with: mlx-lm's server loads whatever model a request names, and downloads that name from the Hugging Face
+  Hub when it is not on disk (read in its source, not run). `hkv serve` runs mlx-lm's server as a child process and
+  passes no signal on to it, so Halo stops both. From outside the server answers like a plain mlx-lm server, so Halo
+  names a server HorizonKV only when Halo started it, and its fit says unknown: HorizonKV publishes no memory figures.
+- **A cache folder of the server's own (`--kv-dir DIR`).** Halo always gives HorizonKV a folder for the older keys and
+  values: inside DIR with `--kv-dir`, else inside `~/.halo/local/servers/kv/`. The folder is made for that one server
+  and only you can open it. Halo removes it when the server's row leaves its registry and the server's processes have
+  ended, never follows a link out of it, and a stop the process outlives keeps the row and the folder and says so.
+  HorizonKV's own SECURITY.md says why this matters: what such a cache holds can be turned back into conversation
+  text, and removing a file does not erase it from an SSD. With `--runtime tensorfold`, `--kv-dir DIR` adds
+  TensorFold's `--horizon-kv <its own folder>`; TensorFold wants `--parallel 2` or more for it, and that is the one
+  limit of TensorFold's that Halo checks before it starts anything (exit 2). Any other engine or runtime refuses
+  `--kv-dir` (exit 2, nothing starts).
+- **`huggingface.engine_args`: your own words at the end of an engine's start line.** A map of an engine id to a list
+  of words, hand-edited in `config.json`, for the engine's own options that Halo does not set, for example
+  `{"horizonkv": ["--l4-frac", "1.0"]}`. Halo adds them unread; the whole line shows in the command it prints and in
+  the first line of the server's log. A word of yours that makes an engine with no key option listen beyond this
+  machine is your own choice: nothing guards that server.
+- **Sign in with ChatGPT: OpenAI's models on your ChatGPT plan.**
+  `halo chatgpt signin | signout [--forget] | status [--json]`, a card on Studio's Setup -> Providers ("OpenAI
+  (ChatGPT plan)"), which a bare `halo init` opens, and model refs `chatgpt:<model>`. It is built on OpenAI's own
+  program for open-source apps ("Sign in with ChatGPT", read 2027-01-01): Halo registers a client under its own name,
+  you sign in and agree on OpenAI's page in your browser, and the calls go to OpenAI's public Responses API with your
+  token. Halo never sees your password. Use counts toward your plan's allowance, and the cost meter says that in place
+  of a price. Whether your plan is eligible is up to OpenAI, and its own pages do not name the same plans. The console
+  setup (`halo init --terminal`) ends with a line that names `halo chatgpt signin`.
+- **How it signs in, and what it keeps.** Halo listens once on `127.0.0.1` (port 1455, or any free port when that one
+  is taken) for the answer, uses PKCE and a `state`, and checks the ID token's signature against OpenAI's published
+  keys. The refresh token is kept in the env file as `HALO_SECRET_CHATGPT_REFRESH` and the access token in memory;
+  `~/.halo/chatgpt/account.json` holds no token, no name and no e-mail address. The refresh token is kept out of logs,
+  bug reports and every tool's child process. `halo chatgpt signout` revokes the sign-in at OpenAI and ends it in
+  every Halo running on this home: wherever there is an env file, it alone says whether you are signed in. OpenAI
+  documents no sign-in by a code you type for this program, so Halo has none: with no browser on the machine, open the
+  printed address in a browser that reaches its `127.0.0.1`.
+- **A plan's model serves this Halo's own sessions only.** By the program's terms a `chatgpt:` model is never offered
+  to a guest (the MCP hand-out), a hand-out worker, a host or peer operation, or the routing table `halo proxy`
+  serves: each answers one sentence. An isolated lane does not get one either, and the refresh token never goes into a
+  sandbox. A plan's limit is shown with OpenAI's own message and the usage page. An answer that comes with the limit's
+  status (429) is not retried; a limit that arrives inside a stream may be sent again a few times first, when OpenAI's
+  own message reads like a passing fault.
+- **Dictation into Studio's Prompt box.** With `voice.dictation` on (off by default; the switch is on Local -> Voice)
+  a **Dictate** button stands under Session's Prompt box and `Ctrl+Space` (`voice.dictation_key`) works in Session. A
+  press records this browser's microphone, the next press puts what you said into the box as text at the caret, and
+  `Esc` throws the recording away. Nothing is sent: you read the text and press Send. The browser asks for the
+  microphone on the first press, never on a page load. Every track of the microphone stops the moment recording stops,
+  and a recording also ends, as `Esc` ends it, when the button goes away: the Prompt panel is folded, you leave
+  Session, or dictation is switched off. A recording is at most 30 s. The audio goes to Studio on `127.0.0.1` and on
+  to the speech-to-text server on loopback; it is never written to disk and the text is never logged.
+- **The Dictation block on Local -> Voice.** Its picks save themselves: the switch, the speech model (what is missing
+  is said: the voice extra's install line, or the model's download with its size first), where the speech runs
+  (`voice.device`), the microphone (`voice.dictation_mic`: a list of this browser's microphones, saved by name) and
+  how long the speech model stays loaded (`voice.dictation_idle_s`, 60 s by default). Dictation starts the
+  speech-to-text server alone, never text-to-speech, and stops a server it started after that time without a
+  dictation, so its memory, on the graphics card or not, is free again for the session's own local model. A server you
+  started yourself is never stopped by dictation. A Bluetooth headset is an ordinary microphone in the list: the page
+  cannot tell that it is Bluetooth and cannot choose its profile.
+
+### Changed
+
+- **The automatic pick of where a speech server runs reads the card at that moment.** With `voice.device: auto`, what
+  is loaded on the graphics card is read right then (Ollama's `/api/ps`), a speech server already running on the card
+  counts, and where the card's own reading of its free memory is there (`nvidia-smi` or `rocm-smi`) the smaller of the
+  two counts, so other programs on the card count too. When neither can be read, auto picks the processor and says
+  why. This holds for every speech server Halo starts: the voice loop's and Talk's as well as dictation's. 3.6.0.50
+  took what Ollama had loaded from the steward's card as it was last read, and counted neither a running speech server
+  nor other programs on the card.
+- **The bug report writes `<device name>` for a microphone's or a speaker's name.** `voice.input_device`,
+  `voice.output_device` and the new `voice.dictation_mic` are written as `<device name>` in the report's copy of
+  `config.json` (a device index stays): a device's name can hold a person's name.
+- **The `no route` line names `chatgpt:`.** The line that a model name with no route gets lists `chatgpt:` among the
+  accepted forms.
+
+### Fixed
+
+- **On Windows the file tools read a path in Git Bash's spelling as its drive.** Git Bash prints and takes a drive as
+  `/c/...` (also `/cygdrive/c/...` and `/proc/cygdrive/c/...`). The Read, Edit, Write, NotebookEdit, Glob and Grep
+  tools read such a path as `C:\c\...`, outside the working folder: `acceptEdits` asked about a read or an edit of a
+  file inside it, a rule written for the file did not see it, and the tool itself refused the path as not absolute.
+  They now read it as that drive before anything decides, so an armed pack's policy, your rules, the mode and the tool
+  all see `C:\...`. Not read that way: Git Bash's own folders (`/tmp/x`, `/usr/x`), WSL's `/mnt/c/x` and a network
+  path. `tests/test_win_gitbash_file_paths.py` holds it on Windows, and `tests/test_pack_concord.py` holds the pack's
+  part with the `concord` pack that ships with Halo. It was seen once in a real unattended run before this release's
+  tag: one prompt in `acceptEdits`, a Read and an Edit of a file in the working folder by its `/d/...` spelling, both
+  done; the same prompt on 3.6.0.50 was refused at the Read.
+
+### Docs
+
+- `docs/MODELS-engines.md` has HorizonKV's row in the table, the section "HorizonKV" and the section on TensorFold's
+  `--horizon-kv`; `docs/COMMANDS-local-servers.md` and `docs/CONFIG.md` have `--kv-dir` and `huggingface.engine_args`.
+- `docs/COMMANDS-chatgpt.md` is new. `docs/MODELS-openai-codex.md` has the section "Sign in with ChatGPT": what the
+  program is, the plans, usage, what Halo sends and stores, the terms' conditions and what is tested.
+  `docs/STUDIO-setup.md` has the card, `SECURITY.md` the listener and the token's row, `docs/MODELS-references.md` the
+  prefix and `docs/CONFIG.md` the variable.
+- `docs/STUDIO-local-voice.md` has the section "Dictation"; `docs/VOICE.md`, `docs/STUDIO-session.md`,
+  `docs/PRIVACY.md` and `docs/CONFIG.md` have their parts of it.
+- `docs/ARCHITECTURE-shell.md` and `docs/ARCHITECTURE-permissions.md` say how the file tools read a path in Git Bash's
+  spelling, and what is not read that way.
+- `docs/KNOWN-LIMITS.md`: the list of what is not run for real has an item for this version's changes, there is a new
+  section "OpenAI's models on a ChatGPT plan", and the paragraph that says how the page counts real runs names the
+  checks made on 3.6.0.50's tag, which no sentence of the page counts.
+- `docs/COMMANDS-main.md` quotes the `no route` line as the program prints it: the quote had lacked `cp:work` since
+  3.3.17.0.
+- Thirty-five places of released page text changed, most of them a sentence or a row that now names what is new; each
+  has its entry in [docs/CORRECTIONS.md](docs/CORRECTIONS.md)'s 3.6.0.51 section. What is new as a whole (a page, a
+  section, a row, a paragraph) has none. Each of the four parts had one writer and a second reader that ran its tests
+  again, and the sign-in was read once more against OpenAI's pages. Before the tag six more readers read the whole
+  change once, each a part of it, and a seventh checked the nine findings they called material. Seven were confirmed
+  and led to a change: three faults of the code (an armed pack's policy was asked about the path as it was spelled; a
+  sign-out did not end the sign-in in a Halo that was already running; a recording went on when the Dictate button
+  went away), three tests that could not fail for what they say, and one sentence of a page. One was settled by the
+  record of the real run, and one was no fault. Of their other twenty-eight findings nine led to a change; the rest
+  are left as they are. What was changed then was not read again by those readers. Afterwards a model of another maker
+  was given eight files of the new code (the sign-in's five, the cache folder's, dictation's route and the isolated
+  lane's) and two questions, and answered each in one line: nothing material.
+
+### Known limits
+
+- HorizonKV, and the `--horizon-kv` option Halo gives TensorFold, were never started: both run on Apple Silicon only.
+  The start line, the stop of `hkv` and its child, the cache folder and the refusals are tested with stand-ins. What
+  the engines themselves do was read in their sources on 2027-01-01 (HorizonKV at dc096519, mlx-lm's server at
+  bd0c171d, TensorFold at bb091d92), not run.
+- A HorizonKV start without `--kv-dir` removes the folders in `~/.halo/local/servers/kv/` that are more than two
+  minutes old and that no running server's row names. That goes by the rows, not by the processes: the folder of a
+  server that still runs after its row left goes too. Stop such a server yourself before you start another.
+- The sign-in with ChatGPT was never made against OpenAI. Every step is tested against a stand-in server written from
+  OpenAI's pages, and no request went to OpenAI's sign-in host or its API. Whether OpenAI registers Halo's client and
+  takes its sign-in as those pages describe, which plans are eligible, whether the API takes Halo's tools as it sends
+  them and what a plan's limit answers are not known ([docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md), "OpenAI's models
+  on a ChatGPT plan").
+- Background use of a plan has no switch. OpenAI's terms ask for your express consent before background use, and Halo
+  has no setting that records it. A goal queued for `halo supervise` runs in the background, and a phone you paired
+  can start turns: on a `chatgpt:` model, queue work only when you mean your plan to be used while you are away.
+- Dictation was never run with a real microphone, a real Bluetooth headset or a browser other than Chrome. Its one
+  real run (on Windows: Halo's own speech server with a real speech model, Chrome's fake microphone playing a recorded
+  sentence) was made before the recording was made to end when the Dictate button goes away, and was not made again.
+  Of the three ways the button goes away, one is pressed in a test. What the page says of a Bluetooth headset's
+  profiles is how such headsets generally behave, not something seen with Halo.
+- The pack's part of the Windows fix is tested with the `concord` pack that ships with Halo and a stand-in for its
+  program; the real run had no pack armed. The file tools read only a drive in Git Bash's spelling: given `/tmp/x`
+  they still take it as a path with no drive.
+- Everything else is as in 3.6.0.50: what that version leaves open is on [docs/KNOWN-LIMITS.md](docs/KNOWN-LIMITS.md).
+
 ## [3.6.0.50] - 2027-01-01
 
 This version changes one sentence of the `bug-fix` workflow that ships with Halo: the check its tester answers at the

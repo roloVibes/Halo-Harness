@@ -8,18 +8,20 @@ Part of [Models](MODELS.md), which lists every part. The steward's side of every
 
 Halo knows these engines through **one OpenAI-compatible adapter** (`halo_harness/engines/`) whose per-engine
 knowledge is **one short descriptor table** (`halo_harness/engines/descriptors.py`). Each entry names the engine's port,
-its OpenAI-compatible base path, its health and queue routes, how to recognise it on a port, its program and its
-`--version` line, the install line per OS, where it runs, its managed start (and stop), the handful of its log lines
-the steward reads (each with the sentence the steward says), the fix it states for each, its fit rule and its tuning
-flags. To Halo each engine is a local server of runtime `<id>`: `hf:local/<model>@<id>` on this machine,
-`hf:local/<model>@<host>` from a peer.
+its OpenAI-compatible base path, its health and queue routes, how to recognise it on a port, its program and the
+words that print its version (`--version`; for HorizonKV, `hkv info`), the install line per OS, where it runs, its
+managed start (and stop), the handful of its log lines the steward reads (each with the sentence the steward says),
+the fix it states for each, its fit rule and its tuning flags. To Halo each engine is a local server of runtime
+`<id>`: `hf:local/<model>@<id>` on this machine, `hf:local/<model>@<host>` from a peer.
 
 What Halo does: starts and stops an engine you installed (`halo local serve --runtime <id>`, `halo local stop <id>`),
-recognises one you started yourself on its port, reads its log and queue, says whether a model fits, benches it,
-serves it to paired peers through `halo host`, and places lanes on it. What Halo does **not** do: download or install
-an engine, or download a model for one (the engine's own download is yours to run; Halo says its size and the command
-first). Nothing runs unless the runtime word names an engine, its program is configured or on PATH, or its port
-answers: a user with none of them sees no change, and llama-server and mlx_lm.server are untouched.
+recognises one you started yourself on its port (not HorizonKV: from outside it answers like a plain mlx-lm server,
+so only one Halo started counts as it), reads its log and queue, says whether a model fits, benches it, serves it to
+paired peers through `halo host` (not HorizonKV, which Halo keeps on 127.0.0.1), and places lanes on it. What Halo
+does **not** do: download or install an engine, or download a model for one (the engine's own download is yours to
+run; Halo says its size and the command first). Nothing runs unless the runtime word names an engine, its program is
+configured or on PATH, or its port answers: a user with none of them sees no change, and llama-server and
+mlx_lm.server are untouched.
 
 **`verified: false`.** Every port, route, pattern and figure in the table is from the engine's own source and docs,
 read on the date the entry says. None has been checked against a live run yet: a live log may word a line otherwise.
@@ -80,10 +82,9 @@ the engine's own options Halo does not set. Halo does not read them; the whole l
 and in the first line of the server's log ([CONFIG.md](CONFIG.md)). The words are yours: Halo adds them, unread, at
 the end of the line. Halo itself starts an engine with no key option (HorizonKV) on 127.0.0.1 only, so a word of
 yours that makes such an engine listen beyond this machine is your own choice, and nothing guards that server.
-The registry row and
-the `huggingface.local_servers` entry are named by the engine id and carry `engine: <id>`; an entry Halo wrote before
-3.3.13.0 (`freetoken: true`, `strata: true`, `tensorfold: true`) is still Halo's. `halo local bench --host <id>` runs
-the speed card through the engine's OpenAI-compatible route, its cost line first.
+The registry row and the `huggingface.local_servers` entry are named by the engine id and carry `engine: <id>`; an
+entry Halo wrote before 3.3.13.0 (`freetoken: true`, `strata: true`, `tensorfold: true`) is still Halo's. `halo local
+bench --host <id>` runs the speed card through the engine's OpenAI-compatible route, its cost line first.
 
 ## HorizonKV (3.6.0.51)
 
@@ -110,11 +111,12 @@ folder's whole path. So Halo names the model the same way, in the registry and i
 `hf:local/mlx-community/Qwen3-8B-4bit@horizonkv`. mlx-lm's server loads whatever model a request names, and it
 downloads that name from the Hugging Face Hub when it is not on disk (read in its `mlx_lm/server.py` and
 `mlx_lm/utils.py` at bd0c171d on 2027-01-01, not run). So every request Halo sends to a HorizonKV server it started
-asks for the model it started it with, whatever name the ref gives. The start line is `hkv serve <model> --host 127.0.0.1 --port P --nvme-dir <its folder>`. mlx-lm's server has
-no key option, so Halo never starts it beyond 127.0.0.1: with `--lan` it serves on 127.0.0.1 only and says so. It
-takes no window option: `--window` is only Halo's own budget for the server. `hkv serve` runs mlx-lm's server as a
-child process and passes no signal on to it, so Halo stops both: the process group on Linux and macOS, the process
-tree on Windows. That stop is tested with a stand-in `hkv` and its child.
+asks for the model it started it with, whatever name the ref gives. The start line is
+`hkv serve <model> --host 127.0.0.1 --port P --nvme-dir <its folder>`. mlx-lm's server has no key option, so Halo
+never starts it beyond 127.0.0.1: with `--lan` it serves on 127.0.0.1 only and says so. It takes no window option:
+`--window` is only Halo's own budget for the server. `hkv serve` runs mlx-lm's server as a child process and passes
+no signal on to it, so Halo stops both: the process group on Linux and macOS, the process tree on Windows. That stop
+is tested with a stand-in `hkv` and its child.
 
 **The cache folder.** Halo always gives HorizonKV a folder; without one it keeps the older rows in memory. With
 `--kv-dir DIR` Halo makes a folder of this server's own inside DIR (`halo-kv-horizonkv-...`, only you can open it);
@@ -123,9 +125,11 @@ in there. The server's registry row names the folder. Halo removes the folder wh
 stop, a start that takes its place, a row found dead), and only once the server's processes have ended. It never
 follows a link out of it, and a removal that fails says where the files are. When a stop leaves the process running,
 the row and the folder both stay and the stop says so. A row that leaves another way while its process still runs
-leaves its folder where it is. When a crash leaves a row behind, its folder goes the next
-time Halo starts that engine, or anything else on that port. A HorizonKV start without `--kv-dir` also removes the
-folders in `~/.halo/local/servers/kv/` that are more than two minutes old and that no running server's row names.
+leaves its folder where it is. When a crash leaves a row behind, its folder goes the next time Halo starts that
+engine, or anything else on that port. A HorizonKV start without `--kv-dir` also removes the folders in
+`~/.halo/local/servers/kv/` that are more than two minutes old and that no running server's row names. That
+clean-up goes by the rows, not by the processes: the folder of a server that still runs after its row left goes then
+too, under that server. Stop such a server yourself before you start another.
 HorizonKV's SECURITY.md says why: "Raw KV tensors are not opaque. With access to the base model and a persisted L4
 file, an attacker can mount the cache and prompt it to recover prior conversation text, credentials, or PII." It
 also says: "`unlink()` and `rm` do not erase underlying NAND flash pages because of SSD wear-leveling."
@@ -175,7 +179,8 @@ Two rules, the engine's figures in its entry:
   runs 1 request, 20 GB 2, 24 GB 3, 32 GB and more 4); DeepSeek wants a 12 GB card and 46 GB of RAM.
 - **vram** (TensorFold): the checkpoint whole in the card's memory plus the engine's reserve (a 32nd of the card, at
   least 1 GB; on unified memory a tenth of RAM, at least 4 GB); NVFP4 on sm_80-sm_89 cards is slower; a model qualified
-  on two machines is out on one.
+  on two machines is out on one. HorizonKV's entry names this rule with no figures (it publishes none), so its fit
+  always says unknown.
 
 A Library row's badge, `halo local place` and the adviser read the same line; a speed card from the bench replaces
 the table's speed with "measured".

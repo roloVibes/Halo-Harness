@@ -54,11 +54,11 @@ the stop is the engine's own when it has one (a supervised engine), and removes 
 program is `huggingface.engine_bins.<id>` or the engine's own on PATH. `--lan` binds every address behind Halo's key,
 for peers through `halo host`. The key and every request travel as plain HTTP: a trusted network only. An engine
 with no key option (HorizonKV) serves on 127.0.0.1 only, with `--lan` too, and says so. HorizonKV's model is named
-by the `--model` value itself (the repo id, or the folder's whole path), as its server lists it. Since 3.6.0.51 `--kv-dir DIR`
-gives an engine that keeps its attention cache on disk (HorizonKV, TensorFold) a folder of this server's own inside
-DIR, which Halo removes once the server's processes have ended (a stop its process outlives keeps the row and the
-folder, and says so); another engine or runtime refuses it (exit 2, nothing starts), and
-with TensorFold it needs `--parallel 2` or more ([MODELS-engines.md](MODELS-engines.md)). The words of
+by the `--model` value itself (the repo id, or the folder's whole path), as its server lists it. Since 3.6.0.51
+`--kv-dir DIR` gives an engine that keeps its attention cache on disk (HorizonKV, TensorFold) a folder of this
+server's own inside DIR, which Halo removes once the server's processes have ended (a stop its process outlives keeps
+the row and the folder, and says so); another engine or runtime refuses it (exit 2, nothing starts), and with
+TensorFold it needs `--parallel 2` or more ([MODELS-engines.md](MODELS-engines.md)). The words of
 `huggingface.engine_args.<id>` go at the end of the start line.
 
 ### `halo local bench --host <engine id | its server's name> [--quick] [--yes] [--json]` (3.3.13.0)
