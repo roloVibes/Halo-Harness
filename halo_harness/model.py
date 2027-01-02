@@ -666,8 +666,9 @@ def parse_model_ref(raw: str, routes: Optional[dict] = None) -> ModelRef:
     near = difflib.get_close_matches(raw, cached_names, n=3, cutoff=0.5) if cached_names else []
     hint = f" -- did you mean one of the cached Databricks endpoints: {', '.join(near)}?" if near else ""
     raise InvalidModelError(
-        f"no route: {raw!r} (accepted forms are dbx:, or:, ant:, oai:, xp:, ol:, hf:, cp:work, vendor/model, "
-        f"a bare databricks-*/system.ai.* name, a Claude alias such as sonnet, or a routes.json alias){hint}"
+        f"no route: {raw!r} (accepted forms are dbx:, or:, ant:, oai:, chatgpt:, xp:, ol:, hf:, cp:work, "
+        f"vendor/model, a bare databricks-*/system.ai.* name, a Claude alias such as sonnet, or a routes.json "
+        f"alias){hint}"
     )
 
 
