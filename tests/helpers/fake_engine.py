@@ -224,6 +224,10 @@ def _hkv_reply(h, model: str, body: dict) -> None:
 
 def hkv_child(argv: list) -> int:
     (STATE / "hkv-child.pid").write_text(str(os.getpid()), encoding="utf-8")
+    linger = float(os.environ.get("FAKE_ENGINE_HKV_LINGER_S") or 0)
+    if linger:  # a server that takes a moment to go once it is asked (a real one frees a large model first)
+        import signal
+        signal.signal(signal.SIGTERM, lambda *_a: (time.sleep(linger), os._exit(0)))
     model, port, nvme = argv[0], int(_arg(argv, "--port")), _arg(argv, "--nvme-dir")
     if nvme:
         (Path(nvme) / "hkv_0a1b2c3d").mkdir(parents=True, exist_ok=True)

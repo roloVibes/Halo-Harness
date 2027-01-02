@@ -607,6 +607,18 @@ def _forget_popen(pid):
         return _POPEN_HANDLES.pop(pid, None)
 
 
+def _collect_popen(pid) -> None:
+    """3.6.0.51: a server THIS process started, once it has exited, is collected (its handle asked, and kept). On POSIX
+    an exited program nobody has collected still counts as a process of its group (engines/kv.ended)."""
+    with _POPEN_LOCK:
+        proc = _POPEN_HANDLES.get(pid)
+    if proc is not None:
+        try:
+            proc.poll()
+        except Exception:
+            pass
+
+
 def _posix_proc_state(pid) -> Optional[str]:
     """The single-character STATE field from `/proc/<pid>/stat` (Linux/
     WSL; `None` when the file doesn't exist at all -- macOS, or the

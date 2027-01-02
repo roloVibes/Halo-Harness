@@ -9,7 +9,8 @@ the server's process has ended. What such a cache holds can be turned back into 
     make(d, kv_dir, state_dir) -> (path | None, line)   the sub-folder this start hands the engine (None: no kv group)
     release(row) -> ""  or the line   the row's sub-folder removed once its process has ended; never a link followed,
         never anything but a `halo-kv-` folder Halo made; a failure says where the files are
-    release_rows(rows) / release_for(state_dir, pid)   the same for dropped registry rows, and for the home watch
+    release_rows(rows) / release_for(state_dir, pid, wait_s)   the same for dropped registry rows, and for the home
+        watch (which waits up to wait_s for the processes it has just ended)
     release_left(before, after)   the folder of every row a registry write took out (each writer calls it)
     ended(row)   its process has ended (on POSIX, for an entry with `start.children`, its whole process group)
     sweep(state_dir)   Halo's own kv folder: a sub-folder no living server's row names (a crash, a hard kill) goes
@@ -79,6 +80,8 @@ def ended(row: dict) -> bool:
     group = ((get(row.get("kind")) or {}).get("start") or {}).get("children")
     if os.name == "nt" or not group or not isinstance(pid, int) or pid <= 0:
         return True
+    from halo_harness.providers.local_runtime import _collect_popen
+    _collect_popen(pid)  # one this process started and nobody collected yet would count in its group for good
     try:
         os.killpg(pid, 0)  # a process of its group still runs (its child): not ended
     except ProcessLookupError:
@@ -137,9 +140,16 @@ def release_left(before, after) -> None:
     release_rows([r for r in before or () if _named([r]) and not _named([r]) <= kept])
 
 
-def release_for(state_dir, pid) -> None:
+def release_for(state_dir, pid, *, wait_s: float = 0.0) -> None:
+    """The home watch's: the folder of the server it has just ended. That server's processes can take a moment longer
+    to go than the program the watch proved gone (on POSIX the group it led: a child that frees a large model first,
+    and the moment until each is collected), so this waits up to `wait_s` for them. A folder still in use then stays."""
     from halo_harness.providers.local_runtime import load_registry
-    release_rows([r for r in load_registry(state_dir) if r.get("pid") == pid])
+    rows = [r for r in load_registry(state_dir) if r.get("pid") == pid and (r.get("flags") or {}).get("kv_dir")]
+    end = time.monotonic() + max(0.0, float(wait_s))
+    while rows and time.monotonic() < end and not all(ended(r) for r in rows):
+        time.sleep(0.1)
+    release_rows(rows)
 
 
 def sweep(state_dir) -> None:

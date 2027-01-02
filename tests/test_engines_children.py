@@ -260,7 +260,12 @@ def test_every_stop_ends_hkvs_child_and_its_folder(ctx: Ctx):
     from halo_harness.providers.local_runtime import stop_managed_server
     with EngineHome() as h:
         ck = h.checkpoint("Qwen3-8B-4bit")
-        for how in ("halo local stop", "the home watch", "the closing path"):
+        # the last leg: a child that takes a second to go once it is asked, as a real server that frees a large model
+        # does (POSIX: the watch's release waits for it; on Windows the tree is ended outright and nothing lingers)
+        for how in ("halo local stop", "the home watch", "the closing path", "the home watch, a child slow to go"):
+            os.environ.pop("FAKE_ENGINE_HKV_LINGER_S", None)
+            if how.endswith("slow to go"):
+                os.environ["FAKE_ENGINE_HKV_LINGER_S"] = "1"
             (h.fake_state / "hkv-child.pid").unlink(missing_ok=True)
             code, out = _local("serve", "--runtime", "horizonkv", "--model", str(ck))
             row, child = _row(h, "horizonkv"), h.hkv_child()
@@ -269,7 +274,7 @@ def test_every_stop_ends_hkvs_child_and_its_folder(ctx: Ctx):
                       and kvd.is_dir())
             if how == "halo local stop":
                 _local("stop", "horizonkv")
-            elif how == "the home watch":
+            elif how.startswith("the home watch"):
                 _end_server(row["pid"], row["proc_start"])
                 _release(str(h.state), row["pid"])
             else:
@@ -278,8 +283,9 @@ def test_every_stop_ends_hkvs_child_and_its_folder(ctx: Ctx):
             ctx.check(f"{how}: the parent and its child gone within five seconds", _gone_within(row["pid"])
                       and _gone_within(child))
             ctx.check(f"{how}: its cache folder went with them", not kvd.exists())
-            if how == "the home watch":  # the watch ends the server; the row goes at the next stop or sweep
+            if how.startswith("the home watch"):  # the watch ends the server; the row goes at the next stop or sweep
                 _local("stop", "horizonkv")
+        os.environ.pop("FAKE_ENGINE_HKV_LINGER_S", None)
 
 
 @test

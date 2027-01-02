@@ -81,11 +81,15 @@ def _end_server(pid: int, start: str) -> None:
         closing._signal_tree(pid, hard=True)
 
 
+RELEASE_WAIT_S = 5.0  # how long the release waits for the processes of the server this watch has just ended
+
+
 def _release(state: str, pid: int) -> None:
-    """3.6.0.51: the cache folder Halo made for an engine server it ended (engines/kv.py), once its process is gone."""
+    """3.6.0.51: the cache folder Halo made for an engine server it ended (engines/kv.py), once its processes are gone:
+    _end_server returns when the program it proved has gone, and a child of that program can take a moment longer."""
     try:
         from halo_harness.engines.kv import release_for
-        release_for(state, pid)
+        release_for(state, pid, wait_s=RELEASE_WAIT_S)
     except Exception:
         pass
 
