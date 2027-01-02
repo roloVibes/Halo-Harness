@@ -373,27 +373,19 @@ regardless of which tier a name came from. Every surviving entry then gets
 `${VAR}`/`${VAR:-default}` expansion against the session's effective
 environment.
 
-**Lazy by default** (H13): a server connects only the first time one of its
-tools is actually called, or when `/mcp` explicitly reconnects it --
-`alwaysLoad` servers and one marked `"mcpLazy": false` (per-server, or
-globally via a top-level `"mcpLazy": false` in `settings.json`) connect
-eagerly at session start instead. A per-server cache under
-`~/.halo/mcp/tools-cache/<server>.json`, keyed by a hash of the
-server's own identity-relevant config fields (command/args/env/url/
-headers -- never `cwd`/`timeout`/scope, which don't change what
-`tools/list` returns), keeps a lazy server's tool names/descriptions known
--- and therefore searchable/preloadable by `ToolSearch` -- with **zero live
-connections**. A cache hit seeds a `"cached"` handle state directly; a miss
-(first run, or the identity-relevant config changed) connects that server
-for real, once, to learn its tools and write the cache. Every server
-needing a real first-time connect does so **concurrently**, one shared
-timeout window for the whole batch, never one-at-a-time.
+**Lazy by default** (H13): a server connects only the first time one of its tools is actually called, or when `/mcp`
+explicitly reconnects it -- `alwaysLoad` servers and one marked `"mcpLazy": false` (per-server, or globally via a
+top-level `"mcpLazy": false` in `settings.json`) connect eagerly at session start instead. A per-server cache under
+`~/.halo/mcp/tools-cache/<server>.json`, keyed by a hash of the server's own identity-relevant config fields
+(command/args/env/url/ headers -- never `cwd`/`timeout`/scope, which don't change what `tools/list` returns), keeps a
+lazy server's tool names/descriptions known -- and therefore searchable/preloadable by `ToolSearch` -- with **zero
+live connections**. A cache hit seeds a `"cached"` handle state directly; a miss (first run, or the identity-relevant
+config changed) connects that server for real, once, to learn its tools and write the cache. Every server needing a
+real first-time connect does so **concurrently**, one shared timeout window for the whole batch, never one-at-a-time.
 
-Handle states: `pending` → `pending_approval` (an unapproved `.mcp.json`
-server) → `cached` → `connecting` → `connected` | `failed` | `needs_auth` |
-`closed`. The status bar's "MCP n/m" counts only real connections, so a
-fresh session with several lazy servers typically starts at "MCP 0/m" and
-climbs as tools are actually used.
+Handle states: `pending` → `pending_approval` (an unapproved `.mcp.json` server) → `cached` → `connecting` →
+`connected` | `failed` | `needs_auth` | `closed`. The status bar's "MCP n/m" counts only real connections, so a fresh
+session with several lazy servers typically starts at "MCP 0/m" and climbs as tools are actually used.
 
 Plugin-provided servers (`config/plugins.py`) are discovered from
 `~/.claude/plugins/installed_plugins.json` (both the V1 single-dict and the
