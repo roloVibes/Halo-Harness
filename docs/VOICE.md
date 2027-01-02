@@ -127,7 +127,7 @@ it started is stopped again after `voice.dictation_idle_s` seconds without a dic
 session's own local model; a server you started yourself is never stopped by it, and one that a Talk turn or the
 loop found running is theirs from that moment (a mark in the state folder, so a loop in another terminal counts).
 The whole of it is in [STUDIO-local-voice.md](STUDIO-local-voice.md#dictation). Its tests use Chrome's fake
-microphone and a stand-in speech-to-text server; it was also run once with the real `faster-whisper:small.en`
+microphone and a stand-in speech-to-text server; it was also run twice with the real `faster-whisper:small.en`
 before this release's tag (that page says how), and never with a real microphone. The terminal has no dictation
 mode: `/voice` in the TUI sends what it hears.
 

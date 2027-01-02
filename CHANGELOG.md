@@ -15,9 +15,9 @@ OpenAI's models can be used on a ChatGPT plan, by a sign-in and with no API key,
 box takes dictation: what you say becomes text in the box, and nothing is sent until you press Send. The fault: on
 Windows the Read, Edit, Write, NotebookEdit, Glob and Grep tools read a file path in Git Bash's spelling (`/c/x/f.py`)
 as `C:\c\x\f.py`, so a file inside the working folder was asked about or refused (Fixed, below). Little of this was
-run for real. HorizonKV runs on Apple Silicon only and was never started; no request was made to OpenAI; dictation was
-run once with a real speech model and Chrome's fake microphone; the Windows fix was seen in one real unattended run.
-Nothing here is yet run on this release's tag.
+run for real. HorizonKV runs on Apple Silicon only and was never started; no request was made to OpenAI's sign-in host
+or its API; dictation was run twice with a real speech model and Chrome's fake microphone; the Windows fix was seen in
+one real unattended run. Nothing here is yet run on this release's tag.
 
 Going back: `halo update --to v3.6.0.50` goes back from this version. 3.6.0.50 knows nothing of what this version
 writes: the env file's `HALO_SECRET_CHATGPT_REFRESH` line (it stays, unused, and 3.6.0.50 keeps every key of the env
@@ -147,14 +147,14 @@ first. It brings the Windows fault back.
   and led to a change: three faults of the code (an armed pack's policy was asked about the path as it was spelled; a
   sign-out did not end the sign-in in a Halo that was already running; a recording went on when the Dictate button
   went away), three tests that could not fail for what they say, and one sentence of a page. One was settled by the
-  record of the real run, and one was no fault. Of their other twenty-eight findings nine led to a change; the rest
-  are left as they are. What was changed then was not read again by those readers. Afterwards a model of another maker
-  was given eight files of the new code (the sign-in's five, the cache folder's, dictation's route and the isolated
-  lane's) and two questions, and answered each in one line: nothing material. Last, the whole suite was run under
-  Linux and showed four more faults of the new code, each fixed with a test that fails without its fix: a request in a
-  HorizonKV server's first second went out under the name it was given; the watch that ends a server with its home's
-  last Halo looked for the cache folder's processes before they had gone; and the three sign-in routes and the
-  speech-model field were missing from two lists the tests keep. Those four changes were read by no one else.
+  record of the Windows fix's real run, and one was no fault. Of their other twenty-eight findings nine led to a
+  change; the rest are left as they are. What was changed then was not read again by those readers. Afterwards a model
+  of another maker was given eight files of the new code (the sign-in's five, the cache folder's, dictation's route
+  and the isolated lane's) and two questions, and answered each in one line: nothing material. Last, the whole suite
+  was run under Linux and showed four more faults of the new code, each fixed with a test that fails without its fix:
+  a request in a HorizonKV server's first second went out under the name it was given; the watch that ends a server
+  with its home's last Halo looked for the cache folder's processes before they had gone; and the three sign-in routes
+  and the speech-model field were missing from two lists the tests keep. Those four changes were read by no one else.
 
 ### Known limits
 
@@ -173,11 +173,12 @@ first. It brings the Windows fault back.
 - Background use of a plan has no switch. OpenAI's terms ask for your express consent before background use, and Halo
   has no setting that records it. A goal queued for `halo supervise` runs in the background, and a phone you paired
   can start turns: on a `chatgpt:` model, queue work only when you mean your plan to be used while you are away.
-- Dictation was never run with a real microphone, a real Bluetooth headset or a browser other than Chrome. Its one
-  real run (on Windows: Halo's own speech server with a real speech model, Chrome's fake microphone playing a recorded
-  sentence) was made before the recording was made to end when the Dictate button goes away, and was not made again.
-  Of the three ways the button goes away, one is pressed in a test. What the page says of a Bluetooth headset's
-  profiles is how such headsets generally behave, not something seen with Halo.
+- Dictation was never run with a real microphone, a real Bluetooth headset or a browser other than Chrome. Its two
+  real runs (on Windows: Halo's own speech server with a real speech model, Chrome's fake microphone playing a
+  recorded sentence; in one of them one of the two sentences came with a word wrong) were made before the recording
+  was made to end when the Dictate button goes away, and neither was made again. Of the three ways the button goes
+  away, one is pressed in a test. What the page says of a Bluetooth headset's profiles is how such headsets generally
+  behave, not something seen with Halo.
 - The pack's part of the Windows fix is tested with the `concord` pack that ships with Halo and a stand-in for its
   program; the real run had no pack armed. The file tools read only a drive in Git Bash's spelling: given `/tmp/x`
   they still take it as a path with no drive.

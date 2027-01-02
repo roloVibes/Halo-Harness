@@ -202,7 +202,7 @@ panel folded it opens the panel first, as `Alt+Enter` does. A problem is one lin
 refused, none found, busy or gone, the speech model missing, the 30 s limit, nothing heard). The steer box has no
 Dictate. The microphone list, the speech model and how long it stays loaded are in
 [STUDIO-local-voice.md](STUDIO-local-voice.md#dictation); its tests use Chrome's fake microphone and a stand-in
-speech-to-text server, and it was run once with a real speech model before this release's tag, never with a real
+speech-to-text server, and it was run twice with a real speech model before this release's tag, never with a real
 microphone.
 
 **While a turn runs**, a send asks first (`submit` with `when_busy: refuse`): the busy line keeps your text and offers

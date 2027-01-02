@@ -122,15 +122,16 @@ speech model and no real microphone is used in them. A refused permission is sto
 `getUserMedia` refuse as a blocked one does, and a first press without a grant by a page whose list of devices has
 no names until a microphone has opened once. Of the three ways the button goes away while it records, one is pressed
 in a test (dictation switched off); the other two end the recording by the same step of the page and are not pressed
-in one. Beside the tests, dictation was run for real once before this
+in one. Beside the tests, dictation was run for real twice before this
 release's tag, on Windows, driven by a script: Studio, Halo's own speech server with the real
-`faster-whisper:small.en`, and Chrome's fake microphone playing a recorded sentence of 17 words. With
-`voice.device: auto` and the graphics card's memory full, the speech model went to the processor. The sentence came
-into the Prompt box word for word twice, by the button and then by `Ctrl+Space`: about two and a half seconds after
-the second press the first time (the server's start included), about one second the next. Nothing was sent, and
-with `voice.dictation_idle_s: 10` the server was gone ten seconds after the last text. That run was made before the
-recording was made to end when the button goes away, and was not made again. A real microphone, a real Bluetooth
-headset and a browser other than Chrome were not tried.
+`faster-whisper:small.en`, and Chrome's fake microphone playing a recorded sentence of 17 words, by the button and
+then by `Ctrl+Space`. In the first run (`voice.device: cpu`) the sentence by the button came into the Prompt box with
+one word wrong ("at" for "Add") and the one by the key word for word. In the second run (`voice.device: auto` and
+the graphics card's memory full, so the speech model went to the processor) both came word for word. In both runs
+the text came about two and a half seconds after the second press the first time (the server's start included) and
+about one second the next, nothing was sent, and with `voice.dictation_idle_s: 10` the server was gone ten seconds
+after the last text. Both runs were made before the recording was made to end when the button goes away, and neither
+was made again. A real microphone, a real Bluetooth headset and a browser other than Chrome were not tried.
 
 ### The speech servers and the catalog
 

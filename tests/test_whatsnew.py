@@ -1586,10 +1586,12 @@ def test_the_additions_of_3_6_0_51_have_their_notes_and_their_entries(ctx: Ctx):
               and "`HALO_SECRET_CHATGPT_REFRESH` line (it stays, unused" in flat
               and "It brings the Windows fault back." in flat)
     ctx.check("it says how little was run for real",
-              "HorizonKV runs on Apple Silicon only and was never started; no request was made to OpenAI;" in flat
+              "HorizonKV runs on Apple Silicon only and was never started; no request was made to OpenAI's sign-in "
+              "host or its API; dictation was run twice with a real speech model and Chrome's fake microphone;" in flat
               and "Nothing here is yet run on this release's tag." in flat
               and "The sign-in with ChatGPT was never made against OpenAI." in flat
-              and "Dictation was never run with a real microphone" in flat)
+              and "Dictation was never run with a real microphone" in flat
+              and "in one of them one of the two sentences came with a word wrong" in flat)
     ctx.check("it says that a sign-out ends the sign-in in every running Halo, and that background use has no switch",
               "ends it in every Halo running on this home" in flat
               and "Background use of a plan has no switch." in flat)

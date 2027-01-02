@@ -164,8 +164,9 @@ for this release:
   ([MODELS-engines.md](MODELS-engines.md#horizonkv-36051)). The sign-in with ChatGPT and every call on a `chatgpt:`
   model: tested against a stand-in server only, with no request to OpenAI ("OpenAI's models on a ChatGPT plan",
   below). Dictation with a real microphone, a real Bluetooth headset or a browser other than Chrome: it was run for
-  real once before this release's tag, on Windows, with a real speech model and Chrome's fake microphone, and that
-  run was made before the recording was made to end when the Dictate button goes away
+  real twice before this release's tag, on Windows, with a real speech model and Chrome's fake microphone (in one
+  run one of the two sentences came with a word wrong), and both runs were made before the recording was made to
+  end when the Dictate button goes away
   ([STUDIO-local-voice.md](STUDIO-local-voice.md#dictation)). Of the Windows fix for a file path in Git Bash's
   spelling, the part that asks an armed pack: tested with the `concord` pack that ships with Halo and a stand-in for
   its program. The fix itself was seen once in a real unattended run before this release's tag, with no pack armed
