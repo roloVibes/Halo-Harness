@@ -103,6 +103,14 @@ def _row(v, at: str, winner: bool, **extra) -> dict:
 
 
 def _asked(pols, name, tool_input, *, cwd, session, agent, permission_mode) -> list:
+    """Each armed policy's verdict on the call. 3.6.0.51: on Windows a file tool's path in Git Bash's spelling is
+    read first, in place, as the permission engine reads it after them (permissions.git_bash_paths): a pack's
+    verdict is about the file the tool opens, never about the spelling read as another path."""
+    try:
+        from halo_harness.permissions import git_bash_paths
+        git_bash_paths(name, tool_input)
+    except Exception:  # a value the reading cannot take: the engine's own decide() refuses the call
+        pass
     P = _P()
     out = []
     for p in pols:

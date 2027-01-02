@@ -2003,6 +2003,20 @@ def plan_mode_refusal(what: str) -> str:
 _FILE_PATH_KEYS = {"Read": ("file_path",), "Edit": ("file_path",), "Write": ("file_path",),
                    "NotebookEdit": ("notebook_path", "file_path"), "Glob": ("path",), "Grep": ("path",)}
 
+
+def git_bash_paths(tool_name, ti) -> None:
+    """3.6.0.51: on Windows a file tool's path fields in Git Bash's spelling (`/c/x/f.py`; Glob's absolute pattern
+    too) are read as Git Bash reads them, IN PLACE (`ti` is the call's own input). Whoever judges the call (an
+    armed pack's policy first, agent/policy_gate.py; then the rules here; then a hook) and the tool that runs it
+    see ONE spelling, the real file's. Elsewhere, and for any other tool or value, nothing changes."""
+    if not isinstance(ti, dict) or tool_name not in _FILE_PATH_KEYS:
+        return
+    for key in _FILE_PATH_KEYS[tool_name]:
+        if _ps.windows_drive_path(ti.get(key)) != ti.get(key):
+            ti[key] = _ps.windows_drive_path(ti[key])
+    if tool_name == "Glob" and _ps.windows_drive_glob(ti.get("pattern")) != ti.get("pattern"):
+        ti["pattern"] = _ps.windows_drive_glob(ti["pattern"])
+
 _MODE_TABLE = {
     "read_in_workdir":       {"default": "allow", "acceptEdits": "allow", "plan": "allow", "dontAsk": "allow"},
     "read_tool":             {"default": "allow", "acceptEdits": "allow", "plan": "allow", "dontAsk": "allow"},
@@ -3954,14 +3968,10 @@ class PermissionEngine:
             # path-resolution error here is exactly the same class of
             # failure _decide()'s own NUL-byte case guards against, and
             # must be denied, not left to kill the whole turn, the same way.
-            if isinstance(ti, dict) and tool_name in _FILE_PATH_KEYS:
-                # 3.6.0.51: on Windows a Git Bash drive path (`/c/x/f.py`) is read as Git Bash reads it, in place,
-                # so the rules judge the real file and the tool then gets the spelling they judged.
-                for key in _FILE_PATH_KEYS[tool_name]:
-                    if _ps.windows_drive_path(ti.get(key)) != ti.get(key):
-                        ti[key] = _ps.windows_drive_path(ti[key])
-                if tool_name == "Glob" and _ps.windows_drive_glob(ti.get("pattern")) != ti.get("pattern"):
-                    ti["pattern"] = _ps.windows_drive_glob(ti["pattern"])
+            # 3.6.0.51: on Windows a Git Bash drive path (`/c/x/f.py`) is read as Git Bash reads it, in place, so
+            # the rules judge the real file and the tool then gets the spelling they judged. (The armed packs are
+            # asked before this, and read it the same way first: agent/policy_gate._asked.)
+            git_bash_paths(tool_name, ti)
             if tool_name == "Read" and isinstance(ti, dict):
                 raw_path = ti.get("file_path")
                 if isinstance(raw_path, str) and raw_path:

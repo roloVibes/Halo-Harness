@@ -11,7 +11,9 @@ dir; never the real `concord` or `concord-mcp`, nothing downloaded or installed,
 3. the policy: deny with the pack's line on the claimed path (`concord check claimed.txt` run in the project folder,
    telemetry off), allow on another, `--task` passed from CONCORD_TASK (and that task's own claim then allowed),
    allow when no `concord` is on PATH; a path outside the project is not checked;
-4. `halo pack doctor` with the pack enabled and no `concord-mcp` on PATH: one warns row, not-on-path.
+4. `halo pack doctor` with the pack enabled and no `concord-mcp` on PATH: one warns row, not-on-path;
+5. 3.6.0.51, on Windows: the claimed file named in Git Bash's spelling (`/c/<folder>/claimed.txt`) is denied as
+   by its Windows spelling, through the gate a tool call goes through and the one a skill's commands go through.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tests.helpers import fake_concord  # noqa: E402
 from tests.helpers.packs_home import PacksHome  # noqa: E402
-from tests.helpers.runner import Ctx, new_registry, print_results, run_all  # noqa: E402
+from tests.helpers.runner import Ctx, SkipTest, new_registry, print_results, run_all  # noqa: E402
 
 test, TESTS = new_registry()
 LINE = "policy: deny -- claimed-files: concord: claimed.txt is claimed by task t-42 (pack concord, rule claimed)"
@@ -133,6 +135,43 @@ def test_the_claimed_files_policy_with_a_fake_concord(ctx: Ctx):
             v = _ask(h, pol, h.repo / "claimed.txt")
         ctx.check(f"no concord on PATH: allow, got {v.action} {v.reason!r}", v.action == "allow" and v.rule == "no-concord"
                   and v.reason == "concord is not on PATH: no claim is checked")
+
+
+@test
+def test_on_windows_the_claim_holds_for_a_path_in_git_bash_spelling(ctx: Ctx):
+    """3.6.0.51: on Windows a file tool takes a path in Git Bash's spelling (`/c/<folder>/claimed.txt`) and opens
+    the real file. The armed packs are asked BEFORE the permission engine, and must judge that same file: the
+    claimed one is denied by its Git Bash spelling as by its Windows one. (Read as it came, the policy took the
+    spelling for a path outside the project and allowed the write the tool then made.)"""
+    if os.name != "nt":
+        raise SkipTest("the Git Bash spelling of a drive path is read on Windows only")
+    from types import SimpleNamespace
+    from halo_harness.agent import policy_gate as G
+    with PacksHome() as h:
+        _on(h, ctx)
+        bin_dir, log = h.home / "fake-bin", h.home / "concord-calls.jsonl"
+        fake_concord.install(bin_dir)
+        real = h.repo / "claimed.txt"
+        spelled = "/" + real.drive[0].lower() + real.as_posix()[2:]
+        reached = SimpleNamespace(action="allow", reason="(the engine was reached: no pack refused)")
+        engine = SimpleNamespace(mode="acceptEdits", decide=lambda name, ti, tool=None: reached)
+        session = SimpleNamespace(permission_engine=engine, cwd=h.repo, log=None, agent_id="")
+        asks = (("a tool call's gate", lambda ti: G.decide(session, {}, "Write", ti, None)),
+                ("the gate of a skill's own commands",
+                 lambda ti: G.before("Write", ti, cwd=h.repo, permission_mode="acceptEdits")))
+        with _path(bin_dir, FAKE_CONCORD_LOG=log):
+            for how, ask in asks:
+                ti = {"file_path": spelled, "content": "x"}
+                d = ask(ti)
+                ctx.check(f"{how}: the claimed file by its Git Bash spelling is denied, got "
+                          f"{getattr(d, 'action', None)} {getattr(d, 'reason', '')!r}",
+                          getattr(d, "action", None) == "deny")
+                ctx.check(f"{how}: the packs were asked about the path the tool opens, got {ti['file_path']!r}",
+                          Path(ti["file_path"]) == real)
+        calls = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()] if log.is_file() else []
+        asked = [c["argv"] for c in calls]
+        ctx.check(f"concord was asked about the file itself, relative to the project, got {asked}",
+                  asked == [["check", "claimed.txt"]] * 2)
 
 
 @test
