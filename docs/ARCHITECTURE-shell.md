@@ -110,7 +110,9 @@ itself refused the path as not absolute. An absolute Glob pattern (`/c/x/*.py`) 
 wildcard for the permission check only: the Glob tool still answers every absolute pattern, in either spelling, with
 an error, as before (give it the folder as `path` and a relative pattern). Not read that way: Git Bash's own folders (`/tmp/x`, `/usr/x`: the tools take them as a path with no drive,
 as before), WSL's `/mnt/c/x`, and a network path (`//host/share`). A real one-letter folder at a drive's root (`C:\c`)
-is reached by its Windows spelling. This is tested on Windows with temporary folders, not yet seen in a real run.
+is reached by its Windows spelling. This is tested on Windows with temporary folders, and was seen once in a real
+unattended run before the release: one prompt in `acceptEdits`, a Read and an Edit of a file in the working folder by
+its `/d/...` spelling; the same prompt on 3.6.0.50 was refused at the Read.
 
 After a `cd` Halo cannot follow (`cd "$DIR"`, `cd -`, `popd`; on Windows also `cd /`, `cd /tmp`, `cd /usr/bin` and a
 `cd` that climbs past the drive's root, since Git Bash's `/`, `/usr` and `/tmp` are its own folders) Halo does not
