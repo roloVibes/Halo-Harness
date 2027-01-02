@@ -317,10 +317,12 @@ def widen(conn, url) -> None:
 
 def pin_model(url, body: dict) -> None:
     """3.6.0.51: a request to a server of an entry with `start.served_as_model` (HorizonKV: mlx-lm's server loads, from
-    the Hub when need be, whatever model a request names) always names the model Halo started it with."""
+    the Hub when need be, whatever model a request names) always names the model Halo started it with. The server
+    is looked up in the registry as it is now, never in a list this process read a moment before that server started
+    (seen under Linux: a request in the server's first second went out under the name it was given)."""
     try:
         from halo_harness.ollama_steward.servers_hf import for_url
-        s = for_url(url) if url else None
+        s = for_url(url, fresh=True) if url else None
         if s is not None and s.model and ((get(s.runtime) or {}).get("start") or {}).get("served_as_model"):
             body["model"] = s.model
     except Exception:

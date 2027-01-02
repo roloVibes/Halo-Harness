@@ -11,14 +11,15 @@ A **server** is one of:
   AUTO_S old, never probed here).
 
     Server(name, url, runtime, source, log, launch, model, id, pid)
-    roster(state_dir=None) -> [Server]        manual first, then Halo's, then the probe's (one row per url)
-    by_name(name, state_dir=None) / for_url(url, state_dir=None) -> Server | None
+    roster(state_dir=None, fresh=False) -> [Server]   manual first, then Halo's, then the probe's (one row per url)
+    by_name(name, state_dir=None) / for_url(url, state_dir=None, fresh=False) -> Server | None
     name_for_url(url, state_dir=None) -> the server's name for a ledger line's url, or None
     runtime_word(raw) -> "llama-server" | "lmstudio" | "mlx" | "voice-stt" | "voice-tts" | an engine id | None
     is_local(server) -> its url is this machine's
 
 The roster is cached for CACHE_S and read again when the registry or config.json changed (a ledger rollup asks it
-per line). Nothing here sends a request.
+per line). 3.6.0.51: `fresh` never takes the kept list on trust, it compares those two files' stamps first (a request
+to a server that started a moment ago: engines/adapter.pin_model). Nothing here sends a request.
 """
 
 from __future__ import annotations
@@ -168,14 +169,15 @@ def _mtime(path) -> int:
         return 0
 
 
-def roster(state_dir=None) -> list:
+def roster(state_dir=None, *, fresh: bool = False) -> list:
     """Every local server, one row per url: a manual entry keeps its name and takes the log and the launch command
-    of the server Halo started on the same port."""
+    of the server Halo started on the same port. `fresh`: the kept list only while the registry and config.json are
+    the files it was read from (3.6.0.51)."""
     sd = _state(state_dir)
     key = str(sd)
     hit = _CACHE.get(key)
     now = time.monotonic()
-    if hit and now - hit[0] < CACHE_S:
+    if hit and not fresh and now - hit[0] < CACHE_S:
         return hit[2]
     from halo_harness.providers.local_runtime import registry_path
     from halo_harness.providers import huggingface_local_probe as P
@@ -204,8 +206,8 @@ def by_name(name, state_dir=None) -> Optional[Server]:
     return next((s for s in roster(state_dir) if want and s.name.lower() == want), None)
 
 
-def for_url(url, state_dir=None) -> Optional[Server]:
-    return next((s for s in roster(state_dir) if url and _same(s.url, url)), None)
+def for_url(url, state_dir=None, *, fresh: bool = False) -> Optional[Server]:
+    return next((s for s in roster(state_dir, fresh=fresh) if url and _same(s.url, url)), None)
 
 
 def name_for_url(url, state_dir=None) -> Optional[str]:

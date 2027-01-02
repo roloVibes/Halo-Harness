@@ -326,9 +326,15 @@ def test_horizonkv_is_named_as_its_server_lists_it(ctx: Ctx):
     from halo_harness.model import parse_model_ref
     from halo_harness.providers.huggingface_local_resolve import _registry_server_for_model
     from halo_harness.providers.huggingface_send import send_hf_turn
+    from halo_harness.ollama_steward import servers_hf
+    kept_for = servers_hf.CACHE_S
     with EngineHome() as h:
         repo = "mlx-community/Qwen3-8B-4bit"
         h.cached(repo)
+        # the list of servers a process keeps never ages here: a request to a server that started a moment after the
+        # list was read is named as that server lists it all the same (under Linux the second start falls inside the
+        # list's one second, and its short name went out as it was typed)
+        servers_hf.CACHE_S = 3600.0
         for model, want in ((repo, repo), (str(h.checkpoint("Qwen3-8B-4bit")), None)):
             code, out = _local("serve", "--runtime", "horizonkv", "--model", model)
             want = want or str(Path(model).resolve())
@@ -351,6 +357,7 @@ def test_horizonkv_is_named_as_its_server_lists_it(ctx: Ctx):
                           f"{turn.error!r} {turn.text!r} {_asked(h)[-1:]}", turn.error is None and "ready" in turn.text
                           and _asked(h)[-1:] == [want])
             _local("stop", "horizonkv")
+        servers_hf.CACHE_S = kept_for
         ctx.check(f"every request named an id the server lists, got {_asked(h)}", len(_asked(h)) == 4)
 
 
