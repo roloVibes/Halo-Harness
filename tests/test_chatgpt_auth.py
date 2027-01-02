@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tests.helpers.chatgpt_rig import ChatGPTRig, follow
-from tests.helpers.mock_chatgpt import CLIENT_ID_PREFIX, SUBJECT, jwk, sign, test_key
+from tests.helpers.mock_chatgpt import CLIENT_ID_PREFIX, SUBJECT, jwk, sign, small_key, test_key
 from tests.helpers.runner import Ctx, new_registry, print_results, run_all
 
 test, TESTS = new_registry()
@@ -25,6 +25,20 @@ test, TESTS = new_registry()
 
 def _qs(url: str) -> dict:
     return {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+
+
+def _answers(url: str) -> bool:
+    """Whether something answers at `url`: any HTTP answer counts, a 400 too (the sign-in's listener gives a bare
+    request that). False when the connection is refused or nothing answers."""
+    import urllib.error
+    import urllib.request
+    try:
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=2).close()
+        return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        return False
 
 
 class _Logs(logging.Handler):
@@ -211,21 +225,27 @@ def test_cancel_and_timeout_close_the_listener(ctx: Ctx):
     from halo_harness.providers import chatgpt_auth
     from halo_harness.providers.chatgpt_net import ChatGPTError
     with ChatGPTRig(browser=lambda url: True) as r:
+        import time
         abort = threading.Event()
         seen = {}
-        threading.Timer(0.5, abort.set).start()
+
+        def poke():  # while the sign-in waits: does its listener answer? then cancel
+            for _ in range(100):
+                if "u" in seen:
+                    break
+                time.sleep(0.05)
+            seen["open"] = _answers(_qs(seen["u"])["redirect_uri"]) if "u" in seen else None
+            abort.set()
+        threading.Thread(target=poke, daemon=True).start()
         try:
             chatgpt_auth.signin(say=lambda line: None, wait_s=10, abort=abort, on_url=lambda u: seen.update(u=u))
             ctx.check("cancelled", False)
         except ChatGPTError as e:
             ctx.check(f"cancel says so, got {e.line!r}", "cancelled" in e.line)
         redirect = _qs(seen["u"])["redirect_uri"]
-        import urllib.request
-        try:
-            urllib.request.build_opener(urllib.request.ProxyHandler({})).open(redirect, timeout=2)
-            ctx.check("the listener is closed after a cancel", False)
-        except Exception:
-            ctx.check("the listener is closed after a cancel", True)
+        ctx.check(f"while the sign-in waited its listener answered (so the next check can fail), got "
+                  f"{seen.get('open')}", seen.get("open") is True)
+        ctx.check("the listener is closed after a cancel: nothing answers there", not _answers(redirect))
         try:
             chatgpt_auth.signin(say=lambda line: None, wait_s=0.5)
             ctx.check("timed out", False)
@@ -376,6 +396,81 @@ def test_signout_revokes_and_removes(ctx: Ctx):
 
 
 @test
+def test_a_sign_out_in_another_halo_ends_the_sign_in_here(ctx: Ctx):
+    """Every Halo process reads the env file into its own environment when it starts, so a Studio or a terminal
+    session that was already running still holds the refresh token after `halo chatgpt signout` ran elsewhere and
+    took the line out of the env file. The env file decides: here the sign-in is over too, the access token still
+    in memory is not used, and nothing writes a token back (OpenAI may not have confirmed the revocation)."""
+    import os
+    from halo_harness.providers import chatgpt_route
+    from halo_harness.providers import chatgpt_tokens as T
+    from halo_harness.providers.chatgpt_config import SECRET_ENV
+    from halo_harness.providers.chatgpt_net import ChatGPTError
+    with ChatGPTRig() as r:
+        r.signin()
+        token = os.environ.get(SECRET_ENV, "")
+        ctx.check("signed in: the environment and the env file hold the token, an access token is in memory",
+                  bool(token) and token in r.env_file.read_text(encoding="utf-8") and chatgpt_route.signed_in()
+                  and bool(T.cached()))
+        # Another Halo signs out: the line leaves the env file. This process's environment is as it was, and the
+        # stand-in still takes the token (a revocation OpenAI did not confirm).
+        lines = r.env_file.read_text(encoding="utf-8").splitlines()
+        kept = [ln for ln in lines if not ln.startswith(SECRET_ENV + "=")]
+        r.env_file.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+        ctx.check("this process's environment still holds the token", os.environ.get(SECRET_ENV) == token)
+        from halo_harness.isolation.lane import _without_plan_token
+        ctx.check("an isolated lane gets neither the token's name nor the copy this process still holds",
+                  _without_plan_token({SECRET_ENV: token, "OTHER": token, "KEPT": "x"}) == {"KEPT": "x"})
+        before = len(r.mock.requests)
+        ctx.check("no stored token is read here any more", T.refresh_token() == "")
+        ctx.check("not signed in here either", not chatgpt_route.signed_in())
+        try:
+            T.access_token()
+            ctx.check("the access token still in memory is not handed out", False)
+        except ChatGPTError as e:
+            ctx.check(f"the access token still in memory is not handed out: the line says to sign in, got {e.line!r}",
+                      "halo chatgpt signin" in e.line)
+        ctx.check("the access token in memory is dropped", T.cached() is None)
+        try:
+            T.after_401("spent")
+            ctx.check("a 401's refresh gets no token either", False)
+        except ChatGPTError:
+            ctx.check("a 401's refresh gets no token either", True)
+        ctx.check(f"nothing was sent to OpenAI for any of it, got {len(r.mock.requests) - before} requests",
+                  len(r.mock.requests) == before)
+        ctx.check("no token is written back to the env file",
+                  SECRET_ENV not in r.env_file.read_text(encoding="utf-8"))
+        r.env_file.unlink()
+        ctx.check("with no env file at all, this process's environment answers", T.refresh_token() == token)
+
+
+@test
+def test_a_client_openai_no_longer_takes_is_dropped_at_the_sign_in(ctx: Ctx):
+    """The token endpoint answers `invalid_client` when the code is exchanged. The line says the next sign-in
+    registers a new client, so the saved one must be gone: kept, every next sign-in would send the refused client
+    again."""
+    from halo_harness.providers import chatgpt_account as A
+    from halo_harness.providers import chatgpt_tokens as T
+    from halo_harness.providers.chatgpt_net import ChatGPTError
+    with ChatGPTRig() as r:
+        first = r.signin()["client_id"]
+        T.signout()
+        ctx.check("signed out, the client kept", A.load().get("client_id") == first)
+        r.mock.scenario["token"] = "client"
+        try:
+            r.signin()
+            ctx.check("a refused client fails the sign-in", False)
+        except ChatGPTError as e:
+            ctx.check(f"the line says a new client is registered, got {e.kind} {e.line!r}", e.kind == "client"
+                      and "registers a new client" in e.line)
+        ctx.check(f"the refused client is dropped, got {A.load().get('client_id')!r}", not A.load().get("client_id"))
+        again = r.signin()
+        ctx.check(f"the next sign-in registers a new client and signs in, got {r.mock.clients}",
+                  bool(again.get("client_id")) and again["client_id"] != first and len(r.mock.clients) == 2
+                  and bool(T.refresh_token()))
+
+
+@test
 def test_jwt_checks(ctx: Ctx):
     import time
     from halo_harness.providers.chatgpt_jwt import BadToken, verify
@@ -414,13 +509,23 @@ def test_jwt_checks(ctx: Ctx):
             ctx.check(f"a key with key_ops {ops!r}: {'used' if ok else 'refused'}", ok)
         except BadToken:
             ctx.check(f"a key with key_ops {ops!r}: {'used' if ok else 'refused'}", not ok)
-    weak = dict(jwk(key))
-    weak["n"] = weak["n"][:100]
+    from halo_harness.providers import chatgpt_jwt
+    small = small_key(1024)  # a real key that signs correctly: only its size is wrong
+    short = {"keys": [jwk(small)]}
     try:
-        verify(tok, {"keys": [weak]}, issuer="https://issuer.example", client_id="c1", nonce="n1")
-        ctx.check("a short key is refused", False)
+        verify(sign(good, small), short, issuer="https://issuer.example", client_id="c1", nonce="n1")
+        ctx.check("a 1024-bit key is refused although its signature is right", False)
+    except BadToken as e:
+        ctx.check(f"a 1024-bit key is refused for its size, got {e}", str(e) == "the signing key is too weak")
+    held, chatgpt_jwt.MIN_BITS = chatgpt_jwt.MIN_BITS, 1024
+    try:
+        right = verify(sign(good, small), short, issuer="https://issuer.example", client_id="c1",
+                       nonce="n1")["sub"] == "s"
     except BadToken:
-        ctx.check("a short key is refused", True)
+        right = False
+    finally:
+        chatgpt_jwt.MIN_BITS = held
+    ctx.check("the same key and token check out once the size rule alone is lifted: its size refused it", right)
 
 
 if __name__ == "__main__":

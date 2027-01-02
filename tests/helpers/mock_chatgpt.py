@@ -95,6 +95,17 @@ def test_key() -> dict:
     return _KEY
 
 
+def small_key(bits: int = 1024) -> dict:
+    """{n, e, d} of a real RSA key of `bits` bits (two random primes of half that size): one that signs correctly
+    and is too short for Halo (providers/chatgpt_jwt.MIN_BITS)."""
+    e = 65537
+    while True:
+        p, q = _prime(bits // 2), _prime(bits // 2)
+        phi = (p - 1) * (q - 1)
+        if p != q and phi % e and (p * q).bit_length() == bits:
+            return {"n": p * q, "e": e, "d": pow(e, -1, phi)}
+
+
 def jwk(key: dict, kid: str = KID) -> dict:
     n, e = key["n"], key["e"]
     return {"kty": "RSA", "kid": kid, "alg": "RS256", "use": "sig",
@@ -340,8 +351,11 @@ class MockChatGPT:
 
             def _token(self, form):
                 grant = form.get("grant_type")
-                if mock.take("token") == "500":
+                mode = mock.take("token")
+                if mode == "500":
                     return self._send(500, {"error": "server_error"})
+                if mode == "client":  # OpenAI no longer takes the client
+                    return self._send(401, {"error": "invalid_client", "error_description": "unknown client"})
                 if form.get("resource") != "https://api.openai.com/v1":
                     return self._send(400, {"error": "invalid_target"})
                 if grant == "authorization_code":
@@ -356,6 +370,10 @@ class MockChatGPT:
                     if "scope" in form:
                         return self._send(400, {"error": "invalid_request", "error_description": "scope"})
                     mode = mock.take("refresh")
+                    if mode.startswith("invalid-after-"):  # N refreshes pass, then every one is refused
+                        left = int(mode.rsplit("-", 1)[1])
+                        mock.scenario["refresh"] = f"invalid-after-{left - 1}" if left > 1 else "invalid!"
+                        mode = ""
                     if mode == "odd":  # an answer with a code OpenAI's list does not name
                         return self._send(400, {"error": "something_else", "error_description": "not listed"})
                     if mode == "detail":  # a {detail} body, as before the stream

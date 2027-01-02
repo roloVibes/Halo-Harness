@@ -43,11 +43,13 @@ def _plan_model(argv: list, bio: str) -> bool:
 
 def _without_plan_token(given: dict) -> dict:
     """3.6.0.51: `given` without the ChatGPT sign-in's refresh token: its own name, and any name whose value is the
-    stored token (a secret reference that reads it under another name)."""
+    stored token or the copy this process read at its start (a secret reference that reads it under another
+    name; the copy stays out too after a sign-out elsewhere took the stored one away)."""
+    import os
     from halo_harness.providers.chatgpt_config import SECRET_ENV
     from halo_harness.providers.chatgpt_tokens import refresh_token
-    token = refresh_token()
-    return {k: v for k, v in given.items() if k != SECRET_ENV and not (token and v == token)}
+    tokens = {refresh_token(), os.environ.get(SECRET_ENV, "")} - {""}
+    return {k: v for k, v in given.items() if k != SECRET_ENV and v not in tokens}
 
 
 def can_run(iso: dict, *, which=shutil.which, platform: str = sys.platform) -> Optional[str]:

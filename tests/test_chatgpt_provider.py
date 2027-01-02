@@ -142,10 +142,16 @@ def test_a_401_with_a_dead_refresh_is_signed_out(ctx: Ctx):
     with ChatGPTRig(home=fh["home"]) as r:
         r.signin()
         r.mock.scenario["responses"] = "401!"
-        r.mock.scenario["refresh"] = "invalid"
+        r.mock.scenario["refresh"] = "invalid-after-1"  # the child's first refresh (its first token) passes
         res = _run(fh, "say hi please")
         ctx.check(f"fails, got {res.returncode}", res.returncode != 0)
         ctx.check(f"one plain line names the sign-in, got {res.stderr[-400:]!r}", "halo chatgpt signin" in res.stderr)
+        refreshes = [c for c in r.mock.calls("/oauth/token") if c[3].get("grant_type") == "refresh_token"]
+        ctx.check(f"the call reached OpenAI and got its 401, and the refresh after it was the dead one, got "
+                  f"{len(_responses(r))} calls and {len(refreshes)} refreshes",
+                  len(_responses(r)) == 1 and len(refreshes) == 2)
+        ctx.check("the dead sign-in's token is out of the env file",
+                  "HALO_SECRET_CHATGPT_REFRESH=" not in r.env_file.read_text(encoding="utf-8"))
 
 
 @test

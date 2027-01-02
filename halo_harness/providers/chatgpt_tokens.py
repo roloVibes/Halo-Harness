@@ -9,6 +9,11 @@
 * `signout` revokes the refresh token at OpenAI's revocation endpoint (named by OpenAI's discovery document), then
   removes the line and forgets the access token; the account record keeps the host id (and the client, unless
   `forget_client`).
+* The env file decides who is signed in. Every Halo process reads the env file into its own environment when it
+  starts, so a Studio or a session that was already running still holds the token after a sign-out elsewhere took
+  the line out: with an env file there, its line (or its absence) is the answer, the process's own copy is not
+  read, and an access token still in memory is dropped at the next call. So a sign-out ends the sign-in in every
+  running Halo, and none of them writes a token back.
 """
 
 from __future__ import annotations
@@ -35,14 +40,16 @@ def _env_path():
 
 
 def refresh_token() -> str:
-    """The stored refresh token: the env file first (another process may have refreshed since), then this
-    process's environment; '' when there is none."""
+    """The stored refresh token; '' when there is none. Wherever there is an env file, IT decides: another Halo
+    may have refreshed since (its line is the newest token) or signed out (no line: '' here too, although this
+    process's environment still holds the token it read at its start). This process's environment answers only
+    when there is no env file at all (a token handed in by the environment alone)."""
     try:
         from halo_harness.config.paths import env_file_path
         from halo_harness.providers.config import _parse_env_file
-        got = _parse_env_file(env_file_path()).get(SECRET_ENV)
-        if got:
-            return got
+        path = env_file_path()
+        if path.is_file():
+            return _parse_env_file(path).get(SECRET_ENV) or ""
     except Exception:
         pass
     return os.environ.get(SECRET_ENV, "")
@@ -136,10 +143,14 @@ def refresh(*, spent: str = "") -> dict:
 
 
 def access_token() -> str:
-    """A valid access token: the one in memory while it has more than EARLY_S seconds left, else a refresh."""
+    """A valid access token: the one in memory while it has more than EARLY_S seconds left, else a refresh. With
+    no refresh token stored any more (another Halo signed out), the one in memory is dropped, not used: the
+    refresh then answers with the not-signed-in line."""
     entry = cached()
     if _fresh(entry):
-        return entry["access_token"]
+        if refresh_token():
+            return entry["access_token"]
+        forget_access()
     return refresh()["access_token"]
 
 

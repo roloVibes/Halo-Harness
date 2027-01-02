@@ -297,7 +297,12 @@ def signin(*, say: Callable[[str], None] = print, wait_s: float = WAIT_S, abort:
         raise ChatGPTError(f"ChatGPT: the sign-in failed: {loop.error or 'no code came back'} -- run "
                            f"`{SIGNIN_COMMAND}` again.", "signin")
     client_id = _callback_client(loop, saved)
-    tokens = _exchange(client_id, loop.code, verifier, loop.redirect_uri)
+    try:
+        tokens = _exchange(client_id, loop.code, verifier, loop.redirect_uri)
+    except ChatGPTError as e:
+        if e.kind == "client":  # its line says the next sign-in registers a new client: the refused one goes
+            A.signed_out(forget_client=True)
+        raise
     subject = _checked_subject(tokens, client_id, nonce)
     if saved and acct.get("subject") and subject != acct.get("subject"):
         raise ChatGPTError("ChatGPT: this sign-in is for another ChatGPT account than the one Halo's client belongs "

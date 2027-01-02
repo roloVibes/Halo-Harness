@@ -67,11 +67,14 @@ def cancel(c, url, ctx) -> dict:
     out["cancel_by"] = _click(c, "[data-testid=setup-chatgpt-cancel]", f"{MARK} === '-'")
     out["cancel_line"] = c.js(LINE)
     time.sleep(1.0)
+    import urllib.error
     import urllib.request
     try:
         urllib.request.build_opener(urllib.request.ProxyHandler({})).open(ctx["opened"][-1].split("redirect_uri=")[1]
                                                                           .split("&")[0].replace("%3A", ":")
                                                                           .replace("%2F", "/"), timeout=2)
+        out["listener_closed"] = False
+    except urllib.error.HTTPError:  # an answer, a 400 too (a bare request gets that): the listener still runs
         out["listener_closed"] = False
     except Exception:
         out["listener_closed"] = True
