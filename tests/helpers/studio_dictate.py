@@ -173,9 +173,10 @@ def devices(c, rig, ctx) -> dict:
     sel = "document.querySelector('[data-testid=\"voice-dict-mic\"]')"
     c.wait(f"!!{sel} && 'block'", 40)
     allow = "document.querySelector('[data-testid=\"voice-dict-allow\"]')"
-    out = {"allow_shown": c.js(f"!!{allow}")}
-    if out["allow_shown"]:
-        c.click_on(allow)
+    # The button stands only until the page has the names. Where the microphone is allowed already (Chrome's fake
+    # one is, once a step has recorded) the page reads them by itself a moment after the block is drawn, and the
+    # button goes: so the look and the press are ONE step in the page, and a button gone by then was not needed.
+    out = {"allow_shown": c.js(f"(() => {{ const b = {allow}; if (b) b.click(); return !!b; }})()")}
     out["options"] = c.wait(f"{sel}.options.length > 1 && [...{sel}.options].map((o) => o.textContent)", 20)
     pick = out["options"][1]
     c.js(f"(() => {{ const s = {sel}; s.value = {pick!r}; s.dispatchEvent(new Event('change', {{bubbles: true}})); return 1; }})()")

@@ -148,7 +148,6 @@ def test_on_windows_the_claim_holds_for_a_path_in_git_bash_spelling(ctx: Ctx):
     from types import SimpleNamespace
     from halo_harness.agent import policy_gate as G
     with PacksHome() as h:
-        _on(h, ctx)
         bin_dir, log = h.home / "fake-bin", h.home / "concord-calls.jsonl"
         fake_concord.install(bin_dir)
         real = h.repo / "claimed.txt"
@@ -159,7 +158,11 @@ def test_on_windows_the_claim_holds_for_a_path_in_git_bash_spelling(ctx: Ctx):
         asks = (("a tool call's gate", lambda ti: G.decide(session, {}, "Write", ti, None)),
                 ("the gate of a skill's own commands",
                  lambda ti: G.before("Write", ti, cwd=h.repo, permission_mode="acceptEdits")))
+        # The two gates ask the policy's KEPT process, which keeps the PATH it was started with: the fake concord
+        # is on PATH before the pack is armed. (In a process that ran a session before, as every module of a shard
+        # after the first such one does, arming starts that process at once.)
         with _path(bin_dir, FAKE_CONCORD_LOG=log):
+            _on(h, ctx)
             for how, ask in asks:
                 ti = {"file_path": spelled, "content": "x"}
                 d = ask(ti)

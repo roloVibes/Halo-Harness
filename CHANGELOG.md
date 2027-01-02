@@ -155,6 +155,9 @@ first. It brings the Windows fault back.
   a request in a HorizonKV server's first second went out under the name it was given; the watch that ends a server
   with its home's last Halo looked for the cache folder's processes before they had gone; and the three sign-in routes
   and the speech-model field were missing from two lists the tests keep. Those four changes were read by no one else.
+  GitHub's checks of the release branch then showed two tests that failed by their own set-up, and only those two
+  tests were changed: on GitHub's Windows machine the pack's test armed the pack before its stand-in `concord` was on
+  PATH, and on GitHub's Linux machine the dictation test pressed a button that the page had just taken away.
 
 ### Known limits
 
