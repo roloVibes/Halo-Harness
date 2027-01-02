@@ -143,8 +143,10 @@ def _start(kind, row, path: Path, dev: dict, prefix: list, *, port, keep, state_
            "cmdline": list(argv), "ready": False, "flags": {"device": dev["device"]}, "sources": {"device": dev["line"]},
            "log": str(log), "halo": True, "device": dev["device"]}
     with R._registry_lock(state_dir):
-        R.save_registry(state_dir, [e for e in R.load_registry(state_dir) if e.get("id") != kind and e.get("port") != port]
-                        + [reg])
+        old = R.load_registry(state_dir)
+        rows = [e for e in old if e.get("id") != kind and e.get("port") != port] + [reg]
+        R.save_registry(state_dir, rows)
+    R.release_left(old, rows)  # 3.6.0.51: an engine row this replaced takes its cache folder with it
     end = time.monotonic() + (wait_s if wait_s is not None else WAIT_S)
     while True:
         code, _body = C.get(f"{url}/health", timeout=1.0)

@@ -18,7 +18,9 @@ FAKE = Path(__file__).resolve().parent / "fake_engine.py"
 LINUX = {"os": "linux", "arch": "x86_64", "wsl": False}
 _VARS = ("FAKE_ENGINE_STATE", "FAKE_ENGINE_LOAD_S", "FAKE_ENGINE_EXIT", "FAKE_ENGINE_DOWNLOAD_GB", "FAKE_ENGINE_WAITING",
          "HALO_ENV_FILE", "HF_HUB_CACHE", "FREETOKEN_API_KEY", "HALO_SECRET_FREETOKEN_API_KEY",
-         "HALO_SECRET_STRATA_API_KEY", "HALO_SECRET_TENSORFOLD_API_KEY", "FAKE_ENGINE_NO_KEY")
+         "HALO_SECRET_STRATA_API_KEY", "HALO_SECRET_TENSORFOLD_API_KEY", "FAKE_ENGINE_NO_KEY",
+         "HALO_SECRET_HORIZONKV_API_KEY", "FAKE_ENGINE_HKV_SKIP", "FAKE_ENGINE_REFUSE")
+ENGINES = ("freetoken", "strata", "tensorfold", "horizonkv")
 
 
 def reset_caches() -> None:
@@ -43,7 +45,7 @@ class EngineHome(HfHome):
         self.fake_state, self.hub_cache = self.root / "fake-engine", self.root / "hub"
         os.environ.update(HALO_ENV_FILE=str(self.root / "env"), FAKE_ENGINE_STATE=str(self.fake_state),
                           HF_HUB_CACHE=str(self.hub_cache))
-        self.set_hf(engine_bins={e: [sys.executable, str(FAKE), e] for e in ("freetoken", "strata", "tensorfold")})
+        self.set_hf(engine_bins={e: [sys.executable, str(FAKE), e] for e in ENGINES})
         reset_caches()
         from halo_harness.engines import adapter
         adapter.SEAMS.update(os=lambda: "linux", machine=lambda: "x86_64", wsl=lambda: False)
@@ -74,6 +76,26 @@ class EngineHome(HfHome):
         except OSError:
             return []
 
+    def hkv_child(self):
+        """The pid the stand-in hkv's child (its mlx_lm.server) wrote, or None."""
+        try:
+            return int((self.fake_state / "hkv-child.pid").read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return None
+
+    def _end_hkv_child(self) -> None:
+        """A child a failed test left serving: ended by the pid it wrote a moment ago, while that pid runs."""
+        pid = self.hkv_child()
+        if pid is None:
+            return
+        from halo_harness.bg_run import pid_alive
+        if pid_alive(pid):
+            try:
+                from halo_harness.closing import _signal_tree
+                _signal_tree(pid, hard=True)
+            except Exception:
+                pass
+
     def __exit__(self, *exc):
         try:
             super().__exit__(*exc)
@@ -85,6 +107,7 @@ class EngineHome(HfHome):
                 rows = []
             for r in rows:
                 kill(r.get("pid"))
+            self._end_hkv_child()
             reset_caches()
             for k, v in self._en_saved.items():
                 if v is None:
@@ -93,4 +116,4 @@ class EngineHome(HfHome):
                     os.environ[k] = v
 
 
-__all__ = ["EngineHome", "FAKE", "LINUX", "reset_caches"]
+__all__ = ["ENGINES", "EngineHome", "FAKE", "LINUX", "reset_caches"]

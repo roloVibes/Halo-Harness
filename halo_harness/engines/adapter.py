@@ -4,13 +4,17 @@ program, recognise a running one, keep the `huggingface.local_servers` entry Hal
     binary(engine) -> (argv prefix | None, where from)   `huggingface.engine_bins.<id>` (a path, or the program and its
         first arguments: the tests' fake), the old `huggingface.<id>_bin` (still read, `old_key` says so), else the
         descriptor's programs on PATH
-    version(engine, prefix) -> "1.2.1" | None             facts() -> {os, arch, wsl}   os_word() -> "linux" | ...
+    version(engine, prefix) -> "1.2.1" | None   `<prefix> <version_argv>` (--version, or the entry's words: `hkv info`)
+    facts() -> {os, arch, wsl}   os_word() -> "linux" | ...
     identify(base_url, rows, *, timeout=1.0) -> (engine id | None, {model id: window})   the auto-detect: owned_by on
-        /v1/models, else the descriptor's /health keys (asked only when the rows carry no owned_by)
+        /v1/models, else the descriptor's /health keys (asked only when the rows carry no owned_by); an entry marked
+        `started_by_halo` (HorizonKV) is never named here: only its registry row says what it is
     health(url) -> {ok, ready, body}     alive(row) -> its pid lives or its port answers
     entry(engine) / forget(engine, state_dir=None) / write_entry(row, lan) / key(engine, make=False) / key_env(engine)
     stop_row(row, *, state_dir) -> {ok, id, say}   the descriptor's own stop (a supervised engine), else the process
+        (end_tree: its group or tree, for an entry whose program serves through a child); its cache folder goes too
     widen(conn, url) -> the session's wait for a first request the descriptor says is slow (FreeToken's kernel JIT)
+    pin_model(url, body)   a request to a `served_as_model` server (HorizonKV) names the model it was started with
     SEAMS: {"run", "which", "os", "machine", "wsl"} for tests. Nothing here downloads or installs an engine.
 """
 
@@ -81,9 +85,14 @@ def binary(engine: str) -> "tuple[Optional[list], str]":
 def version(engine: str, prefix: Optional[list]) -> Optional[str]:
     if not prefix:
         return None
-    rc, out = run(list(prefix) + ["--version"])
+    rc, out = run(list(prefix) + version_argv(engine))
     m = re.search(get(engine)["version"], out, re.M) if rc == 0 else None
     return m.group(1) if m else None
+
+
+def version_argv(engine: str) -> list:
+    """The words after the program that print its version: the entry's `version_argv`, else --version."""
+    return list(get(engine).get("version_argv") or ["--version"])
 
 
 def _window(row: dict, key: str) -> Optional[int]:
@@ -94,8 +103,8 @@ def _window(row: dict, key: str) -> Optional[int]:
 
 def identify(base_url: str, rows: list, *, timeout: float = 1.0) -> "tuple[Optional[str], dict]":
     owners = {str(r.get("owned_by") or "") for r in rows if isinstance(r, dict)}
-    for d in TABLE.values():
-        if d["detect"].get("owned_by") in owners:
+    for d in TABLE.values():  # a `started_by_halo` entry has neither owned_by nor /health keys: never named from here
+        if d["detect"].get("owned_by") and d["detect"]["owned_by"] in owners:
             return d["id"], {}
     bare = [r for r in rows if isinstance(r, dict) and not r.get("owned_by")]
     probes = [d for d in TABLE.values() if d["detect"].get("health")  # asked only when a row has the engine's shape
@@ -228,11 +237,68 @@ def stop_row(e: dict, *, state_dir) -> dict:
         if who == "unproven":  # fx jb10 repair: neither signalled nor forgotten
             return {"ok": False, "id": e.get("id"), "say": f"did not stop {engine} {e.get('id')} ({e.get('model')}): "
                                                            f"{R.unproven_line(e)}"}
-        how = C.halt(e["pid"], start=e.get("proc_start")) if who == "proven" else "its pid has ended or belongs to another process now: nothing signalled"
+        end = end_tree if start.get("children") else C.halt  # 3.6.0.51: hkv serve's child ends with it
+        how = end(e["pid"], start=e.get("proc_start")) if who == "proven" else "its pid has ended or belongs to another process now: nothing signalled"
+    from halo_harness.engines.kv import ended, release
+    if (e.get("flags") or {}).get("kv_dir") and not ended(e):  # 3.6.0.51: the row stays while its folder is in use
+        return {"ok": False, "id": e.get("id"), "say": f"did not stop {engine} {e.get('id')}: its process (pid "
+                f"{e.get('pid')}) still runs after the stop ({how}); its row and its cache folder stay"}
+    left = release(e)  # 3.6.0.51: the cache folder Halo made for it, once its process has ended
     R.drop_registry_entries(state_dir, [(e.get("model"), e.get("pid"))])
     forget(engine, state_dir)
     return {"ok": True, "id": e.get("id"), "say": f"stopped {engine} {e.get('id')} ({e.get('model')} on port "
-                                                  f"{e.get('port')}): {how}"}
+                                                  f"{e.get('port')}): {how}" + (f"; {left}" if left else "")}
+
+
+def _group_gone(pid: int) -> bool:
+    try:
+        os.killpg(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def end_tree(pid: int, *, start: Optional[str]) -> str:
+    """Stop a program that serves through a child of its own (the entry's `start.children`: hkv serve forwards no
+    signal to its mlx_lm.server): its process group on POSIX (launch starts it leading one), its tree on Windows --
+    the program and every process it started -- politely, then hard. Signalled only while `start` proves the pid."""
+    import time
+    from halo_harness import closing
+    from halo_harness.children import provably_same
+    from halo_harness.providers.local_runtime import _forget_popen
+    from halo_harness.providers.local_server_cmd import NOT_PROVEN, STOP_GRACE_S, _gone
+    proc = _forget_popen(pid)
+    if proc is None and not _gone(pid) and not provably_same(pid, start):
+        return NOT_PROVEN
+    try:
+        group = os.name != "nt" and os.getpgid(pid) == pid and pid != os.getpgid(0)
+    except OSError:
+        group = False
+
+    def gone() -> bool:
+        if proc is not None:
+            proc.poll()  # reaps our own child: a zombie leader still counts in its group
+        return _group_gone(pid) if group else _gone(pid)
+    asked = closing._signal_tree(pid, hard=False)
+    end = time.monotonic() + (STOP_GRACE_S if asked else 0.0)
+    while not gone() and time.monotonic() < end:
+        time.sleep(0.1)
+    if gone():
+        return "terminated, with the processes it started"
+    if group:
+        import signal
+        try:
+            os.killpg(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+        except OSError:
+            pass
+    elif provably_same(pid, start) or proc is not None:
+        closing._signal_tree(pid, hard=True)
+    end = time.monotonic() + 5.0
+    while not gone() and time.monotonic() < end:
+        time.sleep(0.1)
+    return f"killed after {STOP_GRACE_S:.0f} s, with the processes it started"
 
 
 def widen(conn, url) -> None:
@@ -245,5 +311,17 @@ def widen(conn, url) -> None:
         if wait and (str(url), s.pid) not in _WIDENED:
             _WIDENED.add((str(url), s.pid))
             conn.sock.settimeout(float(wait))
+    except Exception:
+        pass
+
+
+def pin_model(url, body: dict) -> None:
+    """3.6.0.51: a request to a server of an entry with `start.served_as_model` (HorizonKV: mlx-lm's server loads, from
+    the Hub when need be, whatever model a request names) always names the model Halo started it with."""
+    try:
+        from halo_harness.ollama_steward.servers_hf import for_url
+        s = for_url(url) if url else None
+        if s is not None and s.model and ((get(s.runtime) or {}).get("start") or {}).get("served_as_model"):
+            body["model"] = s.model
     except Exception:
         pass

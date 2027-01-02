@@ -81,6 +81,15 @@ def _end_server(pid: int, start: str) -> None:
         closing._signal_tree(pid, hard=True)
 
 
+def _release(state: str, pid: int) -> None:
+    """3.6.0.51: the cache folder Halo made for an engine server it ended (engines/kv.py), once its process is gone."""
+    try:
+        from halo_harness.engines.kv import release_for
+        release_for(state, pid)
+    except Exception:
+        pass
+
+
 def main(argv: list) -> int:
     state, spid, sstart, lpid, lstart, parent = argv[0], int(argv[1]), argv[2], int(argv[3]), argv[4], argv[5]
     if parent and parent not in sys.path:
@@ -89,6 +98,7 @@ def main(argv: list) -> int:
 
     def on_term(*_a):
         _end_server(spid, sstart)
+        _release(state, spid)
         sys.exit(0)
     for sig in ("SIGTERM", "SIGHUP", "SIGINT", "SIGBREAK"):
         if hasattr(signal, sig):
@@ -101,6 +111,7 @@ def main(argv: list) -> int:
         misses = 0 if halos_alive(state, (lpid, lstart)) else misses + 1
         if misses >= 2:
             _end_server(spid, sstart)
+            _release(state, spid)
             return 0
         time.sleep(0.5)
     return 0

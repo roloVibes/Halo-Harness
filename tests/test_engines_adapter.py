@@ -11,7 +11,13 @@ on free loopback ports:
 3. Strata's supervised start: its plan says a download -> nothing starts, the GB said; nothing to fetch -> `launch` runs
    and returns, the settle reads its server log and serving state, the stop is `launch --stop --preset <its launch>`;
 4. an engine with no `start` is detect-only; no program -> the owner's install line, exit 2; an entry Halo wrote before
-   3.3.13.0 (`freetoken: true`) and the old `huggingface.freetoken_bin` word still work.
+   3.3.13.0 (`freetoken: true`) and the old `huggingface.freetoken_bin` word still work;
+5. 3.6.0.51: TensorFold's `--kv-dir` (its --parallel rule, a folder of the server's own inside the one named, removed
+   at the stop; the engine's own refusal in the tail), the refusal for an engine with no kv group, and
+   `huggingface.engine_args` (appended after Halo's words, shown, validated);
+6. 3.6.0.51: HorizonKV through the stand-in hkv: its version from `hkv info`, `--nvme-dir` always (Halo's own folder
+   when none is named), loopback only with --lan (no key option), never named HorizonKV from outside, and a cached
+   repo it cannot name a download for.
 Run: python -m tests.test_engines_adapter
 """
 from __future__ import annotations
@@ -178,6 +184,174 @@ def test_detect_only_missing_program_and_old_words(ctx: Ctx):
         h.set_hf(local_servers=[old])
         ctx.check("an entry Halo wrote before is ours, and forget takes it", adapter.ours(old, "freetoken")
                   and adapter.forget("freetoken") and not _entry(h, "freetoken"))
+
+
+REPO = "TensorFold/Qwen3.8-27B-MLX-4bit"
+
+
+def _kv_of(h, rid: str) -> Path:
+    return Path(((_row(h, rid).get("flags") or {}).get("kv_dir")) or "")
+
+
+@test
+def test_tensorfold_kv_dir(ctx: Ctx):
+    with EngineHome() as h:
+        h.cached(REPO)
+        mine = h.root / "kv-mine"
+        mine.mkdir()
+        (mine / "keep.txt").write_text("the owner's", encoding="utf-8")
+        code, out = _local("serve", "--runtime", "tensorfold", "--model", REPO, "--kv-dir", str(mine))
+        ctx.check(f"--kv-dir without --parallel 2: refused, nothing started, got {code} {out!r}", code == 2
+                  and "--parallel 2 or more" in out and not [a for a in h.argv() if a[1:2] == ["serve"]])
+        code, out = _local("serve", "--runtime", "tensorfold", "--model", REPO, "--kv-dir", str(h.root / "nope"),
+                           "--parallel", "2")
+        ctx.check(f"a folder that does not exist: refused, got {code} {out!r}", code == 2 and "no folder at" in out)
+        for argv in (("--runtime", "freetoken", "--model", str(h.checkpoint())), ("--runtime", "llama-server")):
+            code, out = _local("serve", *argv, "--kv-dir", str(mine)) if "--model" in argv else _local(
+                "serve", str(h.root / "m.gguf"), *argv, "--kv-dir", str(mine))
+            ctx.check(f"{argv[1]} takes no folder: one sentence, exit 2, got {code} {out!r}", code == 2
+                      and "--kv-dir" in out and len(out.strip().splitlines()) == 1)
+        ctx.check("nothing was started by the refusals", not [a for a in h.argv() if a[1:2] == ["serve"]])
+        code, out = _local("serve", "--runtime", "tensorfold", "--model", REPO, "--kv-dir", str(mine), "--parallel", "2")
+        start = next(a for a in h.argv() if a[1:2] == ["serve"])
+        kvd = _kv_of(h, "tensorfold")
+        ctx.check(f"--horizon-kv names a folder of its own inside the one named, got {code} {start}", code == 0
+                  and start[start.index("--horizon-kv") + 1] == str(kvd) and kvd.parent == mine
+                  and kvd.name.startswith("halo-kv-tensorfold-") and kvd.is_dir())
+        if os.name != "nt":
+            ctx.check("the folder is owner-only", (kvd.stat().st_mode & 0o777) == 0o700)
+        code, out = _local("stop", "tensorfold")
+        ctx.check(f"the stop removes that folder only, got {out!r}", code == 0 and not kvd.exists()
+                  and (mine / "keep.txt").is_file() and sorted(p.name for p in mine.iterdir()) == ["keep.txt"])
+        code, out = _local("serve", "--runtime", "tensorfold", "--model", REPO, "--parallel", "2")
+        start = [a for a in h.argv() if a[1:2] == ["serve"]][-1]
+        ctx.check("without --kv-dir: no --horizon-kv, no folder in the row", code == 0 and "--horizon-kv" not in start
+                  and "kv_dir" not in (_row(h, "tensorfold").get("flags") or {}))
+        _local("stop", "tensorfold")
+
+
+@test
+def test_the_engines_own_refusal_shows_and_its_folder_goes(ctx: Ctx):
+    with EngineHome() as h:
+        h.cached(REPO)
+        mine = h.root / "kv-mine"
+        mine.mkdir()
+        said = "--horizon-kv requires Qwen4-35B-A3B (qwen4_exp) on Metal"
+        os.environ["FAKE_ENGINE_REFUSE"] = said
+        code, out = _local("serve", "--runtime", "tensorfold", "--model", REPO, "--kv-dir", str(mine), "--parallel", "2")
+        ctx.check(f"exited before it served, with the engine's own sentence, got {code} {out!r}", code == 1
+                  and "exited (1) before it served" in out and said in out)
+        ctx.check("its folder went with it", list(mine.iterdir()) == [])
+
+
+@test
+def test_engine_args(ctx: Ctx):
+    with EngineHome() as h:
+        h.cached(REPO)
+        h.set_hf(engine_args={"tensorfold": ["--horizon-window", "12288"], "strata": ["--x"]})
+        code, out = _local("serve", "--runtime", "tensorfold", "--model", REPO)
+        start = next(a for a in h.argv() if a[1:2] == ["serve"])
+        log = Path(_row(h, "tensorfold")["log"]).read_text(encoding="utf-8").splitlines()
+        first = [x for x in log if x.startswith("--- halo starts:")][-1]
+        ctx.check(f"appended after Halo's own words, got {start}", code == 0 and start[-2:] == ["--horizon-window", "12288"]
+                  and start.index("--api-key-file") < start.index("--horizon-window") and "--x" not in start)
+        ctx.check("the whole line shows: the command printed and the log's first line",
+                  "--horizon-window 12288" in out and first.endswith("--horizon-window 12288"))
+        _local("stop", "tensorfold")
+        for bad in ({"tensorfold": "--horizon-window 12288"}, {"tensorfold": ["--x", 1]}, ["--x"]):
+            h.set_hf(engine_args=bad)
+            n = len(h.argv())
+            code, out = _local("serve", "--runtime", "tensorfold", "--model", REPO)
+            ctx.check(f"not a list of strings ({bad!r}): nothing starts, got {code} {out!r}", code == 2
+                      and "huggingface.engine_args" in out and "fix it in config.json" in out and len(h.argv()) == n)
+
+
+@test
+def test_horizonkv_through_the_stand_in(ctx: Ctx):
+    from halo_harness.engines import adapter
+    from halo_harness.engines.adapter import identify
+    with EngineHome() as h:
+        prefix, _src = adapter.binary("horizonkv")
+        ctx.check("its version from `hkv info`'s first line", adapter.version("horizonkv", prefix) == "0.9.0"
+                  and h.argv()[-1][1:] == ["info"])
+        code, out = _local("serve", "--runtime", "horizonkv", "--model", "mlx-community/Qwen3-8B-4bit")
+        ctx.check(f"a repo not in the cache: it must be here already, no download named, got {code} {out!r}", code == 2
+                  and "already on this machine" in out and "pull" not in out and "download it" not in out)
+        ck = h.checkpoint("Qwen3-8B-4bit")
+        left = h.root / "kv-mine" / "halo-kv-horizonkv-left"  # a crash left a row and its folder
+        left.mkdir(parents=True)
+        from halo_harness.providers import local_runtime as R
+        R.save_registry(h.state, [{"id": "horizonkv", "kind": "horizonkv", "model": "old", "pid": 2 ** 22 + 7,
+                                   "proc_start": "1", "port": 9, "flags": {"kv_dir": str(left)}}])
+        code, out = _local("serve", "--runtime", "horizonkv", "--model", str(ck), "--lan")
+        ctx.check("the folder of the row a crash left went with that row", not left.exists())
+        start = next(a for a in h.argv() if a[1:2] == ["serve"])
+        row, kvd = _row(h, "horizonkv"), _kv_of(h, "horizonkv")
+        ctx.check(f"served from hkv info's version, got {code} {out!r}", code == 0 and out.startswith("HorizonKV 0.9.0")
+                  and f"serving {ck.resolve()} (HorizonKV)" in out)
+        ctx.check(f"hkv serve <dir> --host 127.0.0.1 --port P --nvme-dir <its own folder>, got {start}",
+                  start[1:3] == ["serve", str(ck.resolve())] and start[start.index("--host") + 1] == "127.0.0.1"
+                  and start[start.index("--nvme-dir") + 1] == str(kvd) and "--api-key-file" not in start)
+        ctx.check(f"no folder named: Halo's own, beside the log, got {kvd}", kvd.parent == h.state / "local" / "servers"
+                  / "kv" and kvd.name.startswith("halo-kv-horizonkv-") and (kvd / "hkv_0a1b2c3d" / "l4.blk").is_file())
+        if os.name != "nt":
+            ctx.check("the folder is owner-only", (kvd.stat().st_mode & 0o777) == 0o700)
+        e = _entry(h, "horizonkv")
+        ctx.check(f"--lan is not kept: no key option, got {out!r} {row.get('lan_off')}", "has no key option: it serves on "
+                  "127.0.0.1 only" in out and not (row.get("flags") or {}).get("lan") and "no key option" in
+                  str(row.get("lan_off")) and e.get("lan") is False)
+        got = json.loads(urllib.request.urlopen(row["base_url"] + "/models", timeout=10).read())
+        ctx.check(f"its rows carry no owned_by, and nobody is named from outside, got {got}", got["data"]
+                  and not any("owned_by" in r for r in got["data"]) and identify(row["base_url"], got["data"]) == (None, {}))
+        from halo_harness.providers.huggingface_local_probe import probe_models_endpoint
+        seen = probe_models_endpoint(row["base_url"], name="auto")
+        ctx.check(f"the auto-detect never calls it HorizonKV, got {seen and seen.runtime_label}",
+                  seen is None or seen.runtime_label != "horizonkv")
+        code, out = _local("stop", "horizonkv")
+        ctx.check(f"stopped with its child, the folder gone, got {out!r}", code == 0 and "stopped horizonkv" in out
+                  and "with the processes it started" in out and not kvd.exists() and not _entry(h, "horizonkv"))
+
+
+def _asked(h) -> list:
+    try:
+        return [json.loads(x) for x in (h.fake_state / "hkv-asked").read_text(encoding="utf-8").splitlines()]
+    except OSError:
+        return []
+
+
+@test
+def test_horizonkv_is_named_as_its_server_lists_it(ctx: Ctx):
+    import re
+    from halo_harness.headless import _resolve_creds
+    from halo_harness.model import parse_model_ref
+    from halo_harness.providers.huggingface_local_resolve import _registry_server_for_model
+    from halo_harness.providers.huggingface_send import send_hf_turn
+    with EngineHome() as h:
+        repo = "mlx-community/Qwen3-8B-4bit"
+        h.cached(repo)
+        for model, want in ((repo, repo), (str(h.checkpoint("Qwen3-8B-4bit")), None)):
+            code, out = _local("serve", "--runtime", "horizonkv", "--model", model)
+            want = want or str(Path(model).resolve())
+            row = _row(h, "horizonkv")
+            ids = [r["id"] for r in json.loads(urllib.request.urlopen(row["base_url"] + "/models", timeout=10).read())
+                   ["data"]]
+            printed = (re.search(r"use it as (hf:local/.+@horizonkv)$", out, re.M) or [None, ""])[1]
+            ctx.check(f"the ref printed is the id the server lists for its --model, got {out!r} {ids}", code == 0
+                      and printed == f"hf:local/{want}@horizonkv" and want in ids and ids[0] != want
+                      and row.get("model") == want)
+            ref = parse_model_ref(printed)
+            got = _registry_server_for_model(ref.model, state_dir=h.state)
+            ctx.check(f"the registry lookup finds that server by it, got {ref.model!r} {got}", ref.model == want
+                      and got is not None and got.base_url == row["base_url"])
+            creds = _resolve_creds(ref)
+            for asked in (ref.model, "Qwen3-8B-4bit"):  # the printed ref, and a short name the server does not list
+                turn = send_hf_turn(base_url=creds.base_url, api_key=creds.api_key, model_id=asked, system_text="",
+                                    messages=[{"role": "user", "content": "hi"}], state_dir=h.state)
+                ctx.check(f"a chat through Halo's provider path asks for {want!r} (sent as {asked!r}), got "
+                          f"{turn.error!r} {turn.text!r} {_asked(h)[-1:]}", turn.error is None and "ready" in turn.text
+                          and _asked(h)[-1:] == [want])
+            _local("stop", "horizonkv")
+        ctx.check(f"every request named an id the server lists, got {_asked(h)}", len(_asked(h)) == 4)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 """halo_harness.engines.doctor -- `halo doctor --local`'s line per engine of the descriptor table that is found here:
 its program on PATH or configured (`huggingface.engine_bins.<id>`, or the old `huggingface.<id>_bin`), or a server of
 its runtime in the roster. A user with none of them gets no line. One short local command per engine found
-(`<program> --version`), never a model, never the network; an engine that is missing or silent is a WARN with the
-owner's install line for this OS, an old config word is said with the new one.
+(`<program> --version`, or its entry's `version_argv`: `hkv info`), never a model, never the network; an engine that
+is missing or silent is a WARN with the owner's install line for this OS, an old config word is said with the new one.
 
     found(engine, state_dir=None) -> "configured" | "path" | "running" | None
     steps(state_dir=None) -> [{step, ok, reason, elapsed_s, tag?}]
@@ -48,11 +48,12 @@ def steps(state_dir=None) -> list:
         old = (f"; {src} is the old word: it is read as huggingface.engine_bins.{engine}"
                if src == A.old_key(engine) else "")
         tail = f" (its log patterns are unverified until a live run){where}{old}" if not d["verified"] else f"{where}{old}"
+        words = " ".join(A.version_argv(engine))  # 3.6.0.51: `hkv info` for HorizonKV, else --version
         if v:
-            out.append(_step(f"engine {engine}", True, f"{d['label']}: {d['programs'][0]} --version {v} ({src}){tail}",
+            out.append(_step(f"engine {engine}", True, f"{d['label']}: {d['programs'][0]} {words} {v} ({src}){tail}",
                              "WARN" if old else ""))
         else:
-            head = "did not answer --version" if prefix else "has no program here"
+            head = f"did not answer {words}" if prefix else "has no program here"
             out.append(_step(f"engine {engine}", True, f"{d['label']} {head}: {install_line(d, A.os_word())}{tail}",
                              "WARN"))
     return out

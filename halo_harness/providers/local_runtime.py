@@ -167,9 +167,11 @@ def _registry_lock(state_dir, *, timeout: float = 5.0):
 def _upsert_registry_entry(state_dir, entry: dict) -> None:
     """Replace any entry for the same model with `entry`, under the lock."""
     with _registry_lock(state_dir):
-        entries = [e for e in load_registry(state_dir) if e.get("model") != entry.get("model")]
+        old = load_registry(state_dir)
+        entries = [e for e in old if e.get("model") != entry.get("model")]
         entries.append(entry)
         save_registry(state_dir, entries)
+    release_left(old, entries)
 
 
 def drop_stale_registry_entry(state_dir, model: str, base_url: str) -> None:
@@ -185,6 +187,7 @@ def drop_stale_registry_entry(state_dir, model: str, base_url: str) -> None:
             and not (e.get("ready") is False and pid_alive(e.get("pid"))))]
         if len(kept) != len(entries):
             save_registry(state_dir, kept)
+    release_left(entries, kept)
 
 
 def drop_registry_entries(state_dir, victims: "list[tuple]") -> None:
@@ -198,6 +201,25 @@ def drop_registry_entries(state_dir, victims: "list[tuple]") -> None:
         kept = [e for e in entries if (e.get("model"), e.get("pid")) not in gone]
         if len(kept) != len(entries):
             save_registry(state_dir, kept)
+    release_left(entries, kept)
+
+
+def release_left(before: list, after: list) -> None:
+    """3.6.0.51: every write here that takes rows out of the registry: an engine's cache folder goes with its row, once
+    its process has ended (engines/kv.release_left)."""
+    from halo_harness.engines.kv import release_left as release
+    release(before, after)
+
+
+def _end_entry(e: dict) -> None:
+    """3.6.0.51: an engine whose program serves through a child of its own ends as a group or tree (adapter.end_tree);
+    every other server as before."""
+    from halo_harness.engines.descriptors import get
+    if ((get(e.get("kind")) or {}).get("start") or {}).get("children") and isinstance(e.get("pid"), int):
+        from halo_harness.engines.adapter import end_tree
+        end_tree(e["pid"], start=e.get("proc_start"))
+    else:
+        _terminate_pid(e.get("pid"))
 
 
 def _keep_kw(keep, env: dict) -> dict:
@@ -697,12 +719,21 @@ def stop_managed_server(model: str, *, state_dir=None) -> "tuple[bool, str]":
     who = entry_identity(match)
     if who == "unproven":  # fx jb10 repair: a live server Halo cannot prove keeps its record (never forgotten)
         return False, f"did not stop {model!r}: {unproven_line(match)}"
+    from halo_harness.engines.kv import ended, release
+    first = who == "proven" and bool((match.get("flags") or {}).get("kv_dir"))
+    if first:  # 3.6.0.51: an engine with a cache folder ends before its row goes; a row in use stays
+        _end_entry(match)
+        if not ended(match):
+            return False, (f"did not stop {model!r}: its process (pid {match.get('pid')}) still runs after the stop; "
+                           "its record and its cache folder stay")
     drop_registry_entries(state_dir, [(model, match.get("pid"))])
     if who != "proven":
         return True, (f"removed a stale record for {model!r} (pid {match.get('pid')} on port "
                        f"{match.get('port')} is gone or is another process now; nothing was signalled)")
-    _terminate_pid(match.get("pid"))
-    return True, f"stopped {match.get('runtime')} on port {match.get('port')}"
+    if not first:
+        _end_entry(match)
+    left = release(match)  # 3.6.0.51: already gone with the row above, unless its removal failed
+    return True, f"stopped {match.get('runtime')} on port {match.get('port')}" + (f"; {left}" if left else "")
 
 
 def stop_all_managed_servers_except_kept(state_dir=None) -> None:
@@ -738,11 +769,14 @@ def stop_all_managed_servers_except_kept(state_dir=None) -> None:
         with _registry_lock(state_dir):
             mine = [e for e in load_registry(state_dir)
                     if not e.get("keep") and _entry_owned_by_this_process(e)]
+        from halo_harness.engines.kv import ended
         done = []
         for e in mine:
             who = entry_identity(e)
             if who == "proven":
-                _terminate_pid(e.get("pid"))
+                _end_entry(e)
+                if (e.get("flags") or {}).get("kv_dir") and not ended(e):  # 3.6.0.51: a folder in use keeps its row
+                    continue
             if who != "unproven":  # fx jb10 repair: an unproven live server keeps its row (halo ps still lists it)
                 done.append(e)
             # 'other': pid gone or reused by an unrelated process -- the stale entry is dropped without a signal.

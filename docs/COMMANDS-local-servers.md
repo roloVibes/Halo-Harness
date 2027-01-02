@@ -42,7 +42,7 @@ window per slot. Then the kinds that runtime's log never prints ("its log never 
 qwen3-8b: crashed here on ...`), `--why` with the command Halo launched it with and that runtime's fixes. `halo doctor
 --local` prints one line per local server: its log's state, or a WARN saying how to make it readable.
 
-### `halo local serve --runtime <engine id> --model M [--window N] [--parallel N] [--port P] [--keep] [--lan] [--json]` (3.3.13.0)
+### `halo local serve --runtime <engine id> --model M [--window N] [--parallel N] [--kv-dir DIR] [--port P] [--keep] [--lan] [--json]` (3.3.13.0)
 
 Starts an engine of the descriptor table ([MODELS-engines.md](MODELS-engines.md) lists them) with its own start
 command: the command line first, then the URL and `hf:local/<model>@<id>`, or "still
@@ -52,7 +52,14 @@ owner's install line for this OS (exit 2); an engine whose own plan says its fir
 says the GB and the command you run yourself (exit 2). It is the server `<id>` for `halo local servers | log | stop`;
 the stop is the engine's own when it has one (a supervised engine), and removes the entry and its key file. The
 program is `huggingface.engine_bins.<id>` or the engine's own on PATH. `--lan` binds every address behind Halo's key,
-for peers through `halo host`. The key and every request travel as plain HTTP: a trusted network only.
+for peers through `halo host`. The key and every request travel as plain HTTP: a trusted network only. An engine
+with no key option (HorizonKV) serves on 127.0.0.1 only, with `--lan` too, and says so. HorizonKV's model is named
+by the `--model` value itself (the repo id, or the folder's whole path), as its server lists it. Since 3.6.0.51 `--kv-dir DIR`
+gives an engine that keeps its attention cache on disk (HorizonKV, TensorFold) a folder of this server's own inside
+DIR, which Halo removes once the server's processes have ended (a stop its process outlives keeps the row and the
+folder, and says so); another engine or runtime refuses it (exit 2, nothing starts), and
+with TensorFold it needs `--parallel 2` or more ([MODELS-engines.md](MODELS-engines.md)). The words of
+`huggingface.engine_args.<id>` go at the end of the start line.
 
 ### `halo local bench --host <engine id | its server's name> [--quick] [--yes] [--json]` (3.3.13.0)
 

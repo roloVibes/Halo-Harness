@@ -46,9 +46,12 @@ def test_the_doctor_line_per_engine_found(ctx: Ctx):
     with EngineHome() as h:
         rows = steps(h.state)
         ctx.check(f"one OK line per configured engine, got {rows}", [r["step"] for r in rows] == [
-            "engine freetoken", "engine strata", "engine tensorfold"] and not any(r.get("tag") for r in rows)
+            "engine freetoken", "engine strata", "engine tensorfold", "engine horizonkv"]
+                  and not any(r.get("tag") for r in rows)
                   and "FreeToken: ft --version 0.0.0+gfake (huggingface.engine_bins.freetoken)" in rows[0]["reason"]
                   and "unverified until a live run" in rows[0]["reason"])
+        ctx.check(f"HorizonKV's version from hkv info (3.6.0.51), got {rows[3]['reason']!r}",
+                  "HorizonKV: hkv info 0.9.0 (huggingface.engine_bins.horizonkv)" in rows[3]["reason"])
         adapter.SEAMS["which"] = lambda name: None
         h.set_hf(engine_bins={})
         ctx.check("none found: no line", steps(h.state) == [])

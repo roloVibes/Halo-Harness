@@ -156,6 +156,8 @@ def fit(engine: str, row: Optional[dict], host: dict, *, window: Optional[int] =
     if no:
         return _out(d, "no", no)
     size = row["size_gb"] if d["fit"]["rule"] == "vram" else row["ram_gb"]
+    if d["fit"]["rule"] == "vram" and d["fit"].get("reserve_unified") is None:  # 3.6.0.51: HorizonKV states none
+        return _out(d, "unknown", f"{row['name']} on {where}: {d['label']} publishes no memory figures to fit it with")
     if size is None:
         tables = (f"; its {row['ssd_gb']:g} GB of tables stream from the SSD" if row.get("ssd_gb") else "") + (
             f"; {row['extra_gb']:g} GB stay in RAM" if row.get("extra_gb") else "")

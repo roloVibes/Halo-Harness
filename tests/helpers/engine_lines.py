@@ -2,7 +2,9 @@
 own wording as its source prints them (FreeToken main at dacac5f: utils/logger.py's `[YYYY-MM-DD|HH:MM:SS|pid=N] LEVEL`
 stamp with ANSI colours, engine.py, api_server.py, scheduler/status.py, moe/offload_cache.py, kernel/_toolchain.py;
 Strata main at ffa80d73: serve/server.py and strata_cli/launch; TensorFold main at 532589e4: zig/src/server/log.zig,
-serve.zig, chat.zig, live.zig, zig/src/native/cuda_startup.zig). From the source, unverified against a live run. The
+serve.zig, chat.zig, live.zig, zig/src/native/cuda_startup.zig; HorizonKV main at dc096519 (v0.9.0): horizonkv/cli.py and
+horizonkv/sitehook/sitecustomize.py, with mlx-lm's server.py at bd0c171d for its logging stamp and httpd line). From the
+source, unverified against a live run. The
 fake engine (tests/helpers/fake_engine.py) prints them and tests/test_engines_steward.py reads them: one wording.
 """
 from __future__ import annotations
@@ -49,6 +51,22 @@ def st_ready(port: int, ctx: int = 32768) -> str:
 
 def st_done(tokens: int = 120, seconds: int = 4, tok_s: float = 30.0) -> str:
     return f"[strata] done: {tokens} tokens in {seconds} s ({tok_s:.1f} tok/s) (stop, cancel=False), expert cache 81.2% hit"
+
+
+def hkv_start(host: str, port, model: str, nvme=None) -> str:
+    return f"[HorizonKV] Starting OpenAI-compatible server on http://{host}:{port} (model={model}, L4={nvme or 'RAM'})"
+
+
+def hkv_bolted(nvme=None, family: str = "qwen3", layers: int = 36) -> str:
+    return f"[HorizonKV] Bolted on ({family}, {layers} layers, L4={nvme or 'RAM'})"
+
+
+def hkv_skip(why: str = "unsupported layout") -> str:
+    return f"[HorizonKV] Warning: skipped auto-attach ({why})"
+
+
+def hkv_httpd(port, at: str = "2027-01-01 10:00:00,123") -> str:
+    return f"{at} - INFO - Starting httpd at 127.0.0.1 on port {port}..."
 
 
 # (engine, line, the event kind, the steward's sentence) -- what each descriptor's patterns make of its own lines
@@ -100,4 +118,18 @@ SAMPLES = [
     ("tensorfold", "tensorfold: this NVIDIA driver supports CUDA 12.4; this build needs CUDA 13.0 (driver R580 or newer)",
      "other-error", "TensorFold did not start: this NVIDIA driver supports CUDA 12.4; this build needs CUDA 13.0 (driver "
                     "R580 or newer)"),
+    ("horizonkv", hkv_start("127.0.0.1", 8080, "mlx-community/Qwen3-8B-4bit", "/data/kv/halo-kv-horizonkv-x"),
+     "engine-loading", "starting mlx-lm's server for mlx-community/Qwen3-8B-4bit on http://127.0.0.1:8080 (older rows: "
+                       "/data/kv/halo-kv-horizonkv-x)"),
+    ("horizonkv", hkv_bolted("/data/kv/halo-kv-horizonkv-x"), "load-result",
+     "HorizonKV attached to the qwen3 model (36 layers; older rows: /data/kv/halo-kv-horizonkv-x)"),
+    ("horizonkv", hkv_skip("no attention layers found"), "engine-backend-fallback",
+     "HorizonKV did not attach (no attention layers found): this server runs without HorizonKV"),
+    ("horizonkv", "[HorizonKV] FATAL: L4 encryption requested but auto-attach failed (unsupported layout); refusing "
+                  "fail-open.", "other-error", "the cache's encryption was asked for and HorizonKV did not attach "
+                                              "(unsupported layout): it refuses to serve without it"),
+    ("horizonkv", hkv_httpd(8080), "load-result", "mlx-lm's server listens on 127.0.0.1 port 8080"),
+    ("horizonkv", "ValueError: Invalid HKV_PREFILL_MODE='fast'; expected one of 'auto', 'layerwise', or 'streaming'.",
+     "other-error", "HorizonKV's server logged an error: Invalid HKV_PREFILL_MODE='fast'; expected one of 'auto', "
+                    "'layerwise', or 'streaming'."),
 ]

@@ -501,6 +501,9 @@ descriptor's `owned_by` or `meta.n_ctx` rows (the /health-detected shape), `/met
 `usage` after 30 ms, a key from the environment, `--api-key-file` or `--api-key-env` guarding every route but
 `/health`), and a supervised engine's `launch --plan` (`FAKE_ENGINE_DOWNLOAD_GB`), `launch ... --no-tui` (the server
 in a process of its own, the "Engine log" line), `launch --status` and `launch --stop --preset NAME`.
+Since 3.6.0.51 it is `horizonkv` too: `info` prints `hkv info`'s lines, and `serve` runs a child process of its own
+(as `hkv serve` runs mlx-lm's server) that writes its pid to `<FAKE_ENGINE_STATE>/hkv-child.pid` (`h.hkv_child()`),
+lists models as mlx-lm's `/v1/models` does and records the model of each chat request in `hkv-asked`.
 `FAKE_ENGINE_LOAD_S`, `FAKE_ENGINE_EXIT`; every argv it is given lands in `<FAKE_ENGINE_STATE>/argv` (`h.argv()`), a
 scratch folder that also holds the supervisor's state; the rig's exit stops every server it started. Its lines are
 `tests/helpers/engine_lines.py`'s, written from each engine's source and unverified against a live run; `SAMPLES` pins

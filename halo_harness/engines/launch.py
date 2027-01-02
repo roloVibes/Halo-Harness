@@ -1,18 +1,24 @@
 """halo_harness.engines.launch -- `halo local serve --runtime <engine id> --model M [--port P] [--keep] [--lan]
-[--window N] [--parallel N]`: the descriptor's managed start, the way `halo local serve` runs llama-server.
+[--window N] [--parallel N] [--kv-dir DIR]`: the descriptor's managed start, the way `halo local serve` runs
+llama-server.
 
-    serve(engine, model, *, port=None, keep=False, lan=False, window=None, parallel=None, state_dir=None, wait_s=None)
+    serve(engine, model, *, port=None, keep=False, lan=False, window=None, parallel=None, kv_dir=None, state_dir=None,
+          wait_s=None)
         -> (code, lines, row | None)   0 serving (or still starting in the background, or already serving it), 1 not
         started (no such model, another model runs, a name clash, it exited), 2 the program or the model is missing,
-        or the engine's own plan says its first start would download (the GB and the command said: the owner's)
+        or the engine's own plan says its first start would download (the GB and the command said: the owner's), or
+        --kv-dir / huggingface.engine_args cannot be used as given (one sentence; nothing starts)
     settle(state_dir, rows=None) -> [row]   a supervised engine whose start command returned: its log, its id, ready
-The command is the descriptor's `start.argv`; Halo's key goes in the child's environment or a 0600 key file, never on
+The command is the descriptor's `start.argv` (then its `parallel` and `kv` groups when they apply, then the owner's
+`huggingface.engine_args.<id>` words, which Halo does not read); an entry with no key option never listens beyond
+127.0.0.1 (`--lan` is not kept for it). Halo's key goes in the child's environment or a 0600 key file, never on
 the command line or in config.json; the log is `<state>/local/servers/<id>.log`, the registry row and entry the id.
 """
 
 from __future__ import annotations
 
 import json
+import os
 from halo_harness import subprocess_safe as subprocess
 import time
 from datetime import datetime, timezone
@@ -47,8 +53,12 @@ def _model(d: dict, model: str) -> "tuple[Optional[dict], int, str]":
     if kind == "repo-or-dir":
         from halo_harness.providers.huggingface_hub_cache import resolve_hub_cache_root
         if not (resolve_hub_cache_root(None) / ("models--" + raw.split("@")[0].replace("/", "--"))).is_dir():
-            from halo_harness.engines.models import match
+            from halo_harness.engines.models import match, rows
             row = match(d["id"], raw)
+            if not rows(d["id"]):  # 3.6.0.51: an engine that names no models of its own (HorizonKV) has no pull line
+                return None, 2, (f"{raw} is not in the Hugging Face cache: {d['label']} serves a model that is "
+                                 f"already on this machine -- the repo {raw} in the Hugging Face cache, or its folder "
+                                 "as --model")
             return None, 2, (f"{raw} is not in the Hugging Face cache: {(row or {}).get('pull') or 'download it'} "
                              "(yours to run), then serve it again")
     return {"path": raw, "model": raw, "name": tail.split("@")[0].rsplit("/", 1)[-1], "model_head": head,
@@ -74,19 +84,42 @@ def _plan(d: dict, prefix: list, fields: dict) -> Optional[str]:
             f"the download is yours to run: {row.get('pull') or 'the engine itself'}; then serve it again")
 
 
+def engine_args(engine: str) -> "tuple[Optional[list], str]":
+    """3.6.0.51: `huggingface.engine_args.<id>`, the owner's own words appended to that engine's start line (its own
+    knobs Halo does not model); Halo does not read them. ([], "") unset; (None, the line) when not a list of strings."""
+    from halo_harness.theme import get_config_value
+    raw = get_config_value("huggingface.engine_args", default=None)
+    if raw is not None and not isinstance(raw, dict):
+        return None, "huggingface.engine_args is a map of an engine id to a list of words: fix it in config.json"
+    words = raw.get(engine) if isinstance(raw, dict) else None
+    if words is None:
+        return [], ""
+    if not (isinstance(words, list) and all(isinstance(w, str) for w in words)):
+        return None, f"huggingface.engine_args.{engine} is a list of words (strings): fix it in config.json"
+    return list(words), ""
+
+
 def serve(engine: str, model: str, *, port: Optional[int] = None, keep: bool = False, lan: bool = False,
-          window: Optional[int] = None, parallel: Optional[int] = None, state_dir=None,
+          window: Optional[int] = None, parallel: Optional[int] = None, kv_dir=None, state_dir=None,
           wait_s: Optional[float] = None) -> "tuple[int, list, Optional[dict]]":
+    from halo_harness.engines import kv
     d, state_dir = get(engine), _state(state_dir)
     if not d.get("start"):
         return 1, [f"{d['label']} is detect-only: start it yourself and the auto-detect names it on its port"], None
+    code, why = kv.check(d, kv_dir, parallel)
+    extra, bad = engine_args(engine)
+    if code or extra is None:
+        return 2, [why or bad], None
     fields, code, why = _model(d, model)
     if fields is None:
         return code, [why], None
+    if d["start"].get("served_as_model"):  # 3.6.0.51: the name its /v1/models lists: the --model value (HorizonKV)
+        fields["name"] = fields["model"]
     prefix, src = A.binary(engine)
     v = A.version(engine, prefix) if prefix else None
     if v is None and not src.startswith("huggingface."):  # a configured program is taken as stated (the tests' fake)
-        head = f"{'/'.join(d['programs'])} did not answer --version" if prefix else src or f"no {d['label']} program on PATH"
+        said = " ".join(A.version_argv(engine))
+        head = f"{'/'.join(d['programs'])} did not answer {said}" if prefix else src or f"no {d['label']} program on PATH"
         return 2, [f"{head}: {install_line(d, A.os_word())} (it needs {d['requires']})"], None
     from halo_harness.providers import local_runtime as R
     running = next((e for e in R.load_registry(state_dir) if e.get("id") == engine), None)
@@ -98,11 +131,18 @@ def serve(engine: str, model: str, *, port: Optional[int] = None, keep: bool = F
     if clash is not None and not A.ours(clash, engine):
         return 1, [f"huggingface.local_servers has an entry named {engine!r} that Halo did not write: rename it first"], None
     port = int(port) if port else R.find_free_port()
+    keyless = lan and not d["start"].get("key")  # 3.6.0.51: no key option (HorizonKV): never beyond loopback
+    lan = lan and not keyless
+    fields.update(kv_asked=str(kv_dir) if kv_dir else None, extra=extra)
     fields.update(host="0.0.0.0" if lan else "127.0.0.1", access="lan" if lan else "local", port=port,
                   window=int(window or d["start"].get("window") or 32768), key_env=A.key_env(engine), parallel=parallel)
     if d["start"].get("plan") and (stop := _plan(d, prefix, fields)):
         return 2, [stop], None
     code, lines, row = _start(d, prefix, src, v, fields, keep=keep, lan=lan, state_dir=state_dir, wait_s=wait_s)
+    if keyless and row is not None:
+        row["lan_off"] = f"--lan was not kept: {d['label']} has no key option"
+        _mark(state_dir, engine, lan_off=row["lan_off"])
+        return code, [lines[0], f"  {d['label']} has no key option: it serves on 127.0.0.1 only"] + lines[1:], row
     if not (lan and code == 0 and row is not None):
         return code, lines, row
     from halo_harness.engines.launch_env import key_refused  # 3.3.14.0 R2 (REVIEW #24): announced only when true
@@ -130,6 +170,11 @@ def _start(d: dict, prefix: list, src: str, v, fields: dict, *, keep, lan, state
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = list(prefix) + [str(a).format(**fields) for a in start["argv"]]
     cmd += [str(a).format(**fields) for a in start.get("parallel") or ()] if fields.get("parallel") else []
+    from halo_harness.engines import kv
+    fields["kv_dir"], why = kv.make(d, fields.get("kv_asked"), state_dir)  # 3.6.0.51: a folder of this server's own
+    if why:
+        return 1, [why], None
+    cmd += [str(a).format(**fields) for a in start["kv"]["argv"]] if fields["kv_dir"] else []
     keyed = start.get("key") or {}
     # 3.3.14.0 R2 (REVIEW #22, LOCAL-2): the child gets a tool child's environment plus its own key, nothing more
     env = child_env(drop={A.key_env(engine), str(keyed.get("env") or "").format(**fields)})
@@ -139,16 +184,20 @@ def _start(d: dict, prefix: list, src: str, v, fields: dict, *, keep, lan, state
         write_key(A.key_file(engine, state_dir), A.key(engine, make=True) or "")
         cmd += [keyed["file"], str(A.key_file(engine, state_dir))]
     env.update(start.get("env") or {})
+    cmd += list(fields.get("extra") or ())  # the owner's huggingface.engine_args.<id>, after Halo's own words
     lines = [f"{d['label']} {v or ''} from {src}".replace("  ", " "), "  " + " ".join(cmd)]
     with open(log, "ab") as out:
         out.write(f"--- halo starts: {' '.join(cmd)}\n".encode("utf-8"))
         out.flush()
         try:
             from halo_harness.closing import server_kw  # 3.6.0.0 R10: --keep / supervised, home-tied, or this halo's own
-            proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                    **server_kw(bool(keep) or bool(start.get("supervised")), env))
+            kw = server_kw(bool(keep) or bool(start.get("supervised")), env)
+            if start.get("children") and os.name != "nt":  # 3.6.0.51: a group of its own, so a stop ends its child too
+                kw["start_new_session"] = True
+            proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)
         except OSError as e:
-            return 1, lines + [f"{d['label']} did not start: {e}"], None
+            left = kv.release({"flags": {"kv_dir": fields["kv_dir"]}}) if fields["kv_dir"] else ""
+            return 1, lines + [f"{d['label']} did not start: {e}"] + ([f"  {left}"] if left else []), None
     R._register_popen(proc)
     from halo_harness.closing import server_owner  # 3.6.0.0 R10: a home-tied server's owner is its home watch
     owner_pid, owner_start = server_owner(proc, bool(keep) or bool(start.get("supervised")), _state(state_dir))
@@ -158,10 +207,13 @@ def _start(d: dict, prefix: list, src: str, v, fields: dict, *, keep, lan, state
            "started": datetime.now(timezone.utc).isoformat(), "keep": bool(keep) or sup, "owner_pid": owner_pid,
            "owner_start": owner_start, "proc_start": read_start(proc.pid), "cmdline": list(cmd),
            "ready": False, "log": str(log), "launch_log": str(log),
-           "flags": {"lan": bool(lan), "window": fields["window"], "parallel": fields.get("parallel")}, "halo": True}
+           "flags": {"lan": bool(lan), "window": fields["window"], "parallel": fields.get("parallel"),
+                     **({"kv_dir": fields["kv_dir"]} if fields["kv_dir"] else {})}, "halo": True}
     with R._registry_lock(state_dir):
-        R.save_registry(state_dir, [e for e in R.load_registry(state_dir) if e.get("id") != engine and e.get("port") != port]
-                        + [reg])
+        old = R.load_registry(state_dir)
+        rows = [e for e in old if e.get("id") != engine and e.get("port") != port] + [reg]
+        R.save_registry(state_dir, rows)
+    R.release_left(old, rows)  # a row a crash left: its folder goes with it
     end, ready = time.monotonic() + (wait_s if wait_s is not None else start.get("wait_s", 120.0)), False
     while time.monotonic() < end:
         if sup and proc.poll() is not None:
@@ -177,8 +229,10 @@ def _start(d: dict, prefix: list, src: str, v, fields: dict, *, keep, lan, state
     if (done is not None and not sup) or (sup and done not in (None, 0)):
         R.drop_registry_entries(state_dir, [(fields["name"], proc.pid)])
         R._forget_popen(proc.pid)
+        left = kv.release(reg)  # its cache folder goes with the row (the process has ended)
         tail = [x for x in C.tail_lines(log, 8) if x.strip() and not x.startswith("--- halo starts:")]
-        return 1, lines + [f"{d['label']} exited ({done}) before it served:"] + [f"  {x}" for x in tail], None
+        return 1, lines + [f"{d['label']} exited ({done}) before it served:"] + [f"  {x}" for x in tail] + (
+            [f"  {left}"] if left else []), None
     if sup and done == 0:
         R._forget_popen(proc.pid)
         reg = (settle(state_dir) or [reg])[0]

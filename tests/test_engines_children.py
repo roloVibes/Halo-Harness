@@ -10,7 +10,12 @@ providers/local_runtime.py):
 3. REVIEW #24 (LOCAL-4): `--lan` says "behind Halo's key" only when the engine refuses a request without it; an engine
    answering 200 unkeyed serves on 127.0.0.1 only and the row says why;
 4. REVIEW #45 (LOCAL-11): `widen` gives the long wait to the first connection only;
-5. REVIEW #43 (LOCAL-9): a program only the current folder holds is not run (the line says so).
+5. REVIEW #43 (LOCAL-9): a program only the current folder holds is not run (the line says so);
+6. 3.6.0.51: `hkv serve` runs its server as a child and forwards no signal (the stand-in's child outlives a kill of the
+   parent alone): `halo local stop`, the home watch's end and the closing path's stop each end the child too within
+   five seconds, and the server's cache folder goes once the processes have ended; the removal never follows a link;
+7. 3.6.0.51: every registry write that takes an engine row out takes its cache folder too (never one whose process
+   runs), and a stop its process outlives keeps the row and the folder.
 Run: python -m tests.test_engines_children"""
 from __future__ import annotations
 
@@ -203,6 +208,181 @@ def test_a_program_in_the_current_folder_is_not_run(ctx: Ctx):
         finally:
             os.chdir(old_cwd)
             os.environ["PATH"] = old_path
+
+
+def _gone_within(pid: int, seconds: float = 5.0) -> bool:
+    import time
+    from halo_harness.bg_run import pid_alive
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if not pid_alive(pid):
+            return True
+        time.sleep(0.1)
+    return not pid_alive(pid)
+
+
+def _wait_file(path: Path, seconds: float = 10.0) -> bool:
+    import time
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and not path.is_file():
+        time.sleep(0.1)
+    return path.is_file()
+
+
+@test
+def test_the_stand_in_hkv_child_outlives_its_parent_alone(ctx: Ctx):
+    from halo_harness.bg_run import pid_alive
+    from halo_harness.closing import _signal_tree
+    from halo_harness.providers.local_runtime import find_free_port
+    from tests.helpers.engine_home import FAKE
+    with EngineHome() as h:
+        h.fake_state.mkdir(parents=True, exist_ok=True)
+        parent = subprocess.Popen([sys.executable, str(FAKE), "horizonkv", "serve", str(h.checkpoint("m")), "--port",
+                                   str(find_free_port())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        child = None
+        try:
+            ctx.check("the child wrote its pid", _wait_file(h.fake_state / "hkv-child.pid"))
+            child = h.hkv_child()
+            parent.kill()
+            parent.wait(10)
+            ctx.check("a kill of the parent alone leaves the child serving", child and not _gone_within(child, 1.0))
+        finally:
+            if child and pid_alive(child):
+                _signal_tree(child, hard=True)
+            if parent.poll() is None:
+                parent.kill()
+        ctx.check("the test ended it", child is None or _gone_within(child))
+
+
+@test
+def test_every_stop_ends_hkvs_child_and_its_folder(ctx: Ctx):
+    from halo_harness.closing_home_watch import _end_server, _release
+    from halo_harness.providers.local_runtime import stop_managed_server
+    with EngineHome() as h:
+        ck = h.checkpoint("Qwen3-8B-4bit")
+        for how in ("halo local stop", "the home watch", "the closing path"):
+            (h.fake_state / "hkv-child.pid").unlink(missing_ok=True)
+            code, out = _local("serve", "--runtime", "horizonkv", "--model", str(ck))
+            row, child = _row(h, "horizonkv"), h.hkv_child()
+            kvd = Path(row["flags"]["kv_dir"])
+            ctx.check(f"{how}: served through a child, got {code} {out!r}", code == 0 and child and child != row["pid"]
+                      and kvd.is_dir())
+            if how == "halo local stop":
+                _local("stop", "horizonkv")
+            elif how == "the home watch":
+                _end_server(row["pid"], row["proc_start"])
+                _release(str(h.state), row["pid"])
+            else:
+                ok, _line = stop_managed_server(row["model"], state_dir=h.state)
+                ctx.check(f"{how}: stopped, got {_line!r}", ok)
+            ctx.check(f"{how}: the parent and its child gone within five seconds", _gone_within(row["pid"])
+                      and _gone_within(child))
+            ctx.check(f"{how}: its cache folder went with them", not kvd.exists())
+            if how == "the home watch":  # the watch ends the server; the row goes at the next stop or sweep
+                _local("stop", "horizonkv")
+
+
+@test
+def test_the_cache_folder_removal_never_follows_a_link(ctx: Ctx):
+    from halo_harness.engines.kv import release
+    with EngineHome() as h:
+        outside = h.root / "outside"
+        outside.mkdir()
+        (outside / "theirs.txt").write_text("not Halo's", encoding="utf-8")
+        mine = h.root / "halo-kv-horizonkv-abc123"
+        mine.mkdir()
+        (mine / "hkv_1").mkdir()
+        (mine / "hkv_1" / "l4.blk").write_bytes(b"x" * 16)
+        linked = _link(mine / "a-link", outside)
+        ctx.check("removed, a link inside it removed as a link", release({"flags": {"kv_dir": str(mine)}}) == ""
+                  and not mine.exists())
+        ctx.check(f"what the link pointed at is untouched (a link made: {linked})", (outside / "theirs.txt").is_file())
+        as_link = h.root / "halo-kv-horizonkv-def456"
+        if _link(as_link, outside):
+            said = release({"flags": {"kv_dir": str(as_link)}})
+            ctx.check(f"a link in the folder's place is left as it is, got {said!r}", "is a link now" in said
+                      and (outside / "theirs.txt").is_file())
+        other = h.root / "not-halos"
+        other.mkdir()
+        said = release({"flags": {"kv_dir": str(other)}})
+        ctx.check(f"a folder Halo did not make is left, got {said!r}", other.is_dir() and "not a folder Halo made" in said)
+        alive = h.root / "halo-kv-horizonkv-live"
+        alive.mkdir()
+        from halo_harness.bg_run import process_start_time
+        said = release({"pid": os.getpid(), "proc_start": process_start_time(os.getpid()), "flags": {"kv_dir": str(alive)}})
+        ctx.check(f"a folder whose process still runs stays, got {said!r}", alive.is_dir() and "stays" in said)
+
+
+def _kv_row(h, name: str, port: int, **row) -> dict:
+    """A horizonkv row a crash left (its pid gone) and the cache folder it names."""
+    p = h.root / f"halo-kv-horizonkv-{name}"
+    (p / "hkv_1").mkdir(parents=True)
+    (p / "hkv_1" / "l4.blk").write_bytes(b"x" * 16)
+    return {"id": "horizonkv", "kind": "horizonkv", "model": f"m-{name}", "pid": 2 ** 22 + 7, "proc_start": "1",
+            "port": port, "base_url": f"http://127.0.0.1:{port}/v1", "flags": {"kv_dir": str(p)}, **row}
+
+
+@test
+def test_every_registry_write_that_takes_a_row_out_takes_its_folder(ctx: Ctx):
+    from halo_harness.providers import local_runtime as R
+    with EngineHome() as h:
+        writes = {"the same model started again": lambda r: R._upsert_registry_entry(h.state, {"model": r["model"]}),
+                  "a liveness probe found it dead": lambda r: R.drop_stale_registry_entry(h.state, r["model"],
+                                                                                          r["base_url"]),
+                  "its row dropped": lambda r: R.drop_registry_entries(h.state, [(r["model"], r["pid"])])}
+        for i, (how, write) in enumerate(writes.items()):
+            row, other = _kv_row(h, f"a{i}", 9), _kv_row(h, f"b{i}", 10, id="other", model=f"keep{i}")
+            R.save_registry(h.state, [row, other])
+            write(row)
+            ctx.check(f"{how}: the row's folder went, the other row's stays", not Path(row["flags"]["kv_dir"]).exists()
+                      and Path(other["flags"]["kv_dir"]).is_dir())
+        from halo_harness.bg_run import process_start_time
+        live = _kv_row(h, "live", 11, pid=os.getpid(), proc_start=process_start_time(os.getpid()))
+        R.release_left([live], [])
+        ctx.check("a row whose process still runs keeps its folder", Path(live["flags"]["kv_dir"]).is_dir())
+
+
+@test
+def test_a_stop_the_process_outlives_keeps_the_row_and_its_folder(ctx: Ctx):
+    from halo_harness.children import read_start
+    from halo_harness.engines import adapter
+    from halo_harness.providers import local_runtime as R
+    with EngineHome() as h:
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL)
+        try:
+            row = _kv_row(h, "held", 12, pid=sleeper.pid, proc_start=read_start(sleeper.pid))
+            R.save_registry(h.state, [row])
+            saved, adapter.end_tree = adapter.end_tree, lambda pid, start=None: "asked to end"  # it does not end
+            try:
+                got = adapter.stop_row(row, state_dir=h.state)
+                ok, line = R.stop_managed_server(row["model"], state_dir=h.state)
+            finally:
+                adapter.end_tree = saved
+            kvd = Path(row["flags"]["kv_dir"])
+            ctx.check(f"not stopped: the row and the folder stay, got {got} {line!r}", not got["ok"] and "still runs"
+                      in got["say"] and not ok and "still runs" in line and _row(h, "horizonkv") and kvd.is_dir())
+            sleeper.kill()
+            sleeper.wait(10)
+            got = adapter.stop_row(row, state_dir=h.state)
+            ctx.check(f"once it has ended: stopped, row and folder gone, got {got}", got["ok"] and not kvd.exists()
+                      and not _row(h, "horizonkv"))
+        finally:
+            if sleeper.poll() is None:
+                sleeper.kill()
+                sleeper.wait(10)
+
+
+def _link(at: Path, to: Path) -> bool:
+    """A symbolic link, or on Windows where that needs a privilege a junction (mklink /J); False when neither."""
+    try:
+        os.symlink(str(to), str(at), target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError):
+        pass
+    if os.name == "nt":
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(at), str(to)], capture_output=True, timeout=20)
+        return r.returncode == 0 and at.exists()
+    return False
 
 
 if __name__ == "__main__":

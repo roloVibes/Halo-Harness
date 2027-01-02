@@ -6,10 +6,14 @@ False until an owner's live run against that engine: a live log may word its lin
 
 An entry: id (the `runtime` word of a huggingface.local_servers entry), label, url, what, source, default_port,
 base_path, health (the route that answers once the server is up), stats (None, or the queue read: a /health `live`
-block, else a Prometheus /metrics), detect (owned_by on /v1/models rows, or /health keys), programs + version (the
-program on PATH and its --version pattern), install {os: the owner's install line: Halo never installs an engine},
-requires, backends / os / arch (where it runs), start (the managed start, or None: detect-only), log (a stamp pattern
-and (word, pattern, sentence[, condition]) rows), fixes {word: (the fix line, its cost)}, fit, tune, verified.
+block, else a Prometheus /metrics), detect (owned_by on /v1/models rows, or /health keys, or `started_by_halo`: never
+recognised from outside, only through the row of a server Halo started), programs + version (the program on PATH and
+the pattern of its version line; `version_argv`, default ["--version"], the words that print it), install {os: the
+owner's install line: Halo never installs an engine}, requires, backends / os / arch (where it runs), start (the
+managed start, or None: detect-only; its optional groups: `parallel` with --parallel, `kv` {argv with {kv_dir},
+always, parallel_min} the folder for the engine's on-disk attention cache, `children` when its program serves through
+a child process of its own, `served_as_model` when the server knows its model only by the --model value itself), log (a stamp pattern and (word, pattern, sentence[, condition]) rows), fixes {word: (the
+fix line, its cost)}, fit, tune, verified.
 """
 
 from __future__ import annotations
@@ -132,7 +136,9 @@ TENSORFOLD = {
     "id": "tensorfold", "label": "TensorFold", "url": "https://github.com/ashhart/TensorFold", "license": "Apache-2.0",
     "what": "a Hugging Face checkpoint held whole in the card's memory (Metal on Apple Silicon, CUDA on NVIDIA), one "
             "Zig binary with no Python or MLX",
-    "source": "main at 532589e4, release v1.2.1, read 2026-11-02", "default_port": 8080, "base_path": "/v1",
+    "source": "main at 532589e4, release v1.2.1, read 2026-11-02; its serve words, default port, health route and two "
+              "environment variables read again, with --horizon-kv (since 1.5.2), at bb091d92, release v1.5.3, "
+              "2027-01-01", "default_port": 8080, "base_path": "/v1",
     "health": "/health", "detect": {"owned_by": "tensorfold"}, "programs": ("tensorfold", "tensorfold-native"),
     "stats": {"live": "live", "metrics": "/metrics", "waiting": "tensorfold:requests_waiting",
               "running": "tensorfold:requests_running", "lanes": "tensorfold:lanes"},
@@ -148,7 +154,10 @@ TENSORFOLD = {
     "start": {"model": "repo-or-dir", "wait_s": 120.0, "key": {"file": "--api-key-file"}, "window": 32768,
               "env": {"TENSORFOLD_LOG_TIME": "1", "TENSORFOLD_NO_LIVE": "1"},
               "argv": ["serve", "{model}", "--name", "{name}", "--host", "{host}", "--port", "{port}", "--context",
-                       "{window}"], "parallel": ["--parallel", "{parallel}"]},
+                       "{window}"], "parallel": ["--parallel", "{parallel}"],
+              # 3.6.0.51: older attention rows in a folder on SSD, only when the owner names one (--kv-dir); it needs
+              # --parallel 2 or more (its default, auto, is refused), Metal and one model family (the engine refuses)
+              "kv": {"argv": ["--horizon-kv", "{kv_dir}"], "always": False, "parallel_min": 2}},
     "log": {"stamp": r"^(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)(?:\.\d+)?Z\s+", "utc": True, "patterns": [
         ("backend-fallback", r"CUDA sm_(?P<sm>\d+) device \d+ \((?P<device>[^),]*)",
          "an NVFP4 checkpoint on {device} (sm_{sm}, no thread-block clusters) runs TensorFold's fallback path, slower",
@@ -177,7 +186,50 @@ TENSORFOLD = {
     "verified": False,
 }
 
-TABLE = {e["id"]: e for e in (FREETOKEN, STRATA, TENSORFOLD)}
+HORIZONKV = {
+    "id": "horizonkv", "label": "HorizonKV", "url": "https://github.com/ashhart/HKV", "license": "MIT",
+    "what": "mlx-lm's OpenAI-compatible server with HorizonKV attached: a small window of the model's attention keys "
+            "and values on the GPU, the older ones in a folder on disk, so a long conversation needs far less memory",
+    "source": "main at dc096519d99bf7b276d8ad1e9e0b893accf9652b, release v0.9.0, read 2027-01-01", "default_port": 8080,
+    "base_path": "/v1", "health": "/health", "stats": None,
+    # its /v1/models rows have no owned_by and its /health says {"status": "ok"}: from outside it is a plain mlx-lm
+    # server, so Halo knows one only through the registry row of a server Halo started (adapter.identify skips it)
+    "detect": {"started_by_halo": True}, "programs": ("hkv",),
+    "version_argv": ["info"], "version": r"^HorizonKV v(\S+)",  # no --version: `hkv info`'s first line names it
+    "install": {"macos": "pip install git+https://github.com/ashhart/HKV.git (its README's line from GitHub: it is not "
+                         "on PyPI yet)"},
+    "requires": "a Mac with Apple Silicon and Python 3.10 or newer (mlx and mlx-lm are installed with it there)",
+    "backends": ("metal",), "os": ("macos",), "arch": ("arm64",), "first_wait_s": None,
+    # `hkv serve` runs mlx_lm.server as a child of its own and forwards no signal: Halo ends the whole group or tree.
+    # No key: mlx_lm.server has no key option. No window word: mlx_lm.server takes none (--window is Halo's budget).
+    # mlx_lm.server lists the model it was started with by that --model value itself (the repo id, or the folder's
+    # whole path), and it loads -- from the Hub when it is not on disk -- whatever other name a request asks for
+    # (mlx_lm/server.py and utils.py at bd0c171d, read 2027-01-01): Halo names the model by that value, and every
+    # request Halo sends to this server asks for it (served_as_model; adapter.pin_model)
+    "start": {"model": "repo-or-dir", "wait_s": 120.0, "children": True, "served_as_model": True,
+              "argv": ["serve", "{model}", "--host", "{host}", "--port", "{port}"],
+              "kv": {"argv": ["--nvme-dir", "{kv_dir}"], "always": True}},  # without it, the older rows stay in RAM
+    "log": {"stamp": r"^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d),\d+ - \w+ - ", "names_model": False, "patterns": [
+        ("loading", r"\[HorizonKV\] Starting OpenAI-compatible server on (?P<where>\S+) \(model=(?P<repo>.*?), "
+                    r"L4=(?P<l4>[^)]*)\)", "starting mlx-lm's server for {repo} on {where} (older rows: {l4})"),
+        ("loaded", r"\[HorizonKV\] Bolted on \((?P<family>[^,]+), (?P<layers>\d+) layers, L4=(?P<l4>[^)]*)\)",
+         "HorizonKV attached to the {family} model ({layers} layers; older rows: {l4})"),
+        ("backend-fallback", r"\[HorizonKV\] Warning: skipped auto-attach \((?P<why>.*)\)",
+         "HorizonKV did not attach ({why}): this server runs without HorizonKV"),
+        ("error", r"\[HorizonKV\] FATAL: L4 encryption requested but auto-attach failed \((?P<why>.*?)\); refusing",
+         "the cache's encryption was asked for and HorizonKV did not attach ({why}): it refuses to serve without it"),
+        ("loaded", r"Starting httpd at (?P<host>\S+) on port (?P<port>\d+)", "mlx-lm's server listens on {host} port "
+                                                                            "{port}"),
+        ("error", r"^\w*(?:Error|Exception): (?P<why>.{1,160})", "HorizonKV's server logged an error: {why}")]},
+    "fixes": {},
+    # HorizonKV publishes no memory figures Halo could fit with, and names no models of its own (engines/models.py has
+    # no rows for it): every fit is unknown. disk_bps is Halo's own figure for a model read from disk, as for the rest.
+    "fit": {"rule": "vram", "reserve_unified": None, "reserve_discrete": None, "fallback_sm": None, "disk_bps": 1.5e9},
+    "tune": {},
+    "verified": False,
+}
+
+TABLE = {e["id"]: e for e in (FREETOKEN, STRATA, TENSORFOLD, HORIZONKV)}
 
 
 def ids() -> tuple:

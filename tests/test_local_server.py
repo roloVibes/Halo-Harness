@@ -10,7 +10,8 @@ ollama_hosts_view.READERS seam) is this machine's card. Never a real llama-serve
 3. status (/health, /slots), the log's tail, stop (the process gone, the row gone);
 4. the "still loading" cap (the server keeps going, status later marks it ready);
 5. a server Halo did not start cannot be stopped from here; exit_sweep stops ours unless keep;
-6. a binary that exits says why (its log); no llama_server_bin under the test flag says so.
+6. a binary that exits says why (its log); no llama_server_bin under the test flag says so;
+7. 3.6.0.51: a start that replaces an engine's row by its port removes the cache folder that row names.
 Run: python -m tests.test_local_server
 """
 from __future__ import annotations
@@ -181,6 +182,19 @@ def test_not_ours_cannot_be_stopped_and_the_exit_sweep(ctx: Ctx):
         swept = exit_sweep(h.state)
         left = [e["id"] for e in servers(h.state)]
         ctx.check(f"the sweep stops ours, not the kept one, got {swept} {left}", [s.get("id") for s in swept] == [mine.id] and left == [kept.id])
+
+
+@test
+def test_a_row_it_replaces_by_port_takes_its_cache_folder(ctx: Ctx):
+    with Home() as h:  # 3.6.0.51: a HorizonKV row a crash left on the port this start takes
+        from halo_harness.providers.local_runtime import find_free_port, save_registry
+        port, kvd = find_free_port(), h.root / "halo-kv-horizonkv-left"
+        (kvd / "hkv_1").mkdir(parents=True)
+        save_registry(h.state, [{"id": "horizonkv", "kind": "horizonkv", "model": "m", "pid": 2 ** 22 + 7,
+                                 "proc_start": "1", "port": port, "flags": {"kv_dir": str(kvd)}}])
+        _f, info = h.serve(port=port)
+        ctx.check(f"started on its port, the old row's folder gone, got {info.ok} {info.say}", info.ok
+                  and info.port == port and not kvd.exists())
 
 
 @test

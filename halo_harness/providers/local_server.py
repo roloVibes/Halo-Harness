@@ -113,7 +113,10 @@ def start(model_path, *, runtime: str, port: int = 0, window: int, ngl: int, par
         if key_file is not None:
             entry["key_file"] = str(key_file)  # 3.6.0.48 D2 (L902): where Halo's own clients read it (key_for_url)
         with R._registry_lock(state_dir):  # keyed by id: two servers of one model are two rows
-            R.save_registry(state_dir, [e for e in R.load_registry(state_dir) if e.get("id") != sid and e.get("port") != port] + [entry])
+            old = R.load_registry(state_dir)
+            rows = [e for e in old if e.get("id") != sid and e.get("port") != port] + [entry]
+            R.save_registry(state_dir, rows)
+        R.release_left(old, rows)  # 3.6.0.51: an engine row this replaced takes its cache folder with it
 
     enter(proc)
     size = path.stat().st_size if path.is_file() else None

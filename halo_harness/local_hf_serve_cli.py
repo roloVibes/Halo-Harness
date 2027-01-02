@@ -11,6 +11,7 @@ the preflight, the claims, each worker's rpc-server, llama-server --rpc ..., the
 model instead (voice/launch.serve: the `stt` / `tts` server and its huggingface.local_servers entry).
 3.3.13.0 R1: `--runtime <engine id> --model M [--lan] [--window N] [--parallel N]` runs that engine's managed start
 from the descriptor table (engines/launch.serve; docs/MODELS-engines.md).
+3.6.0.51: `--kv-dir DIR` with an engine whose entry has a `kv` group (engines/kv.py).
 """
 
 from __future__ import annotations
@@ -46,6 +47,8 @@ def cmd_serve(argv: list) -> int:
     p.add_argument("--model", dest="model_opt", default=None, help="the model (the same as the positional one)")
     p.add_argument("--lan", action="store_true", help="with an engine's --runtime: every address, behind a key")
     p.add_argument("--parallel", type=int, default=None, help="with an engine that takes it: requests at once")
+    p.add_argument("--kv-dir", default=None, metavar="DIR", help="with an engine that keeps its attention cache on disk "
+                   "(docs/MODELS-engines.md): Halo makes a folder of this server's own inside DIR and removes it at stop")
     p.add_argument("--window", type=int, default=None, help="the window (-c); default: the planner's for this card")
     p.add_argument("--port", type=int, default=None, help="default: a free loopback port")
     p.add_argument("--keep", action="store_true", help="keep it running after the last Halo process on this home exits")
@@ -67,9 +70,14 @@ def cmd_serve(argv: list) -> int:
     if a.runtime in ids():  # 3.3.13.0 R1: the engine's managed start from its descriptor (engines/launch.py)
         from halo_harness.engines.launch import serve as serve_engine
         code, lines, row = serve_engine(a.runtime, a.model, port=a.port, keep=a.keep, lan=a.lan, window=a.window,
-                                        parallel=a.parallel)
+                                        parallel=a.parallel, kv_dir=a.kv_dir)
         print(json.dumps({"code": code, "lines": lines, "server": row}, indent=2, default=str) if a.json else "\n".join(lines))
         return code
+    if a.kv_dir:  # 3.6.0.51: only an engine of the table keeps an attention cache in a folder
+        from halo_harness.engines.descriptors import TABLE
+        takes = [k for k, d in TABLE.items() if (d.get("start") or {}).get("kv")]
+        print(f"--kv-dir goes with --runtime {' or '.join(takes)}: that engine keeps its attention cache in the folder")
+        return 2
     if a.stt or a.tts:  # 3.3.9.0 R1: voice/launch.py (docs/VOICE.md "Serve")
         from halo_harness.voice.launch import serve as serve_speech
         code, lines, row = serve_speech("stt" if a.stt else "tts", a.model, device=a.device, port=a.port, keep=a.keep)

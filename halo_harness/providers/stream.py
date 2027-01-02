@@ -445,6 +445,9 @@ def _run_phase1(req: CompletionRequest, abort: "threading.Event | None" = None):
             raise ProviderNotConfigured("Experiential Labs not configured -- set EXPLABS_API_KEY")
         provider_label = "Databricks" if req.route.provider == "databricks" else "OpenRouter"
         raise ProviderNotConfigured(not_configured_message(provider_label))
+    if req.route.provider == "huggingface":  # 3.6.0.51: a server that loads whatever a request names gets its own
+        from halo_harness.engines.adapter import pin_model
+        pin_model(getattr(req.creds, "base_url", None), oai_body)
 
     sock_box: list = [None]
 
