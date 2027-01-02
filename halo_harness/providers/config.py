@@ -192,6 +192,7 @@ _HARNESS_SECRET_ENV_KEYS = frozenset({
     # needs stripping.
     "HF_TOKEN", "OPENAI_API_KEY", "OLLAMA_API_KEY",
     "EXPLABS_API_KEY", "EXPLABS_PROVISIONING_KEY",
+    "HALO_SECRET_CHATGPT_REFRESH",  # 3.6.0.51: the ChatGPT sign-in's refresh token
 })
 
 

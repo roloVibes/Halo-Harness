@@ -134,6 +134,18 @@ reads its state when it mounts and polls only while a sign-in waits; it never sh
 setup/copilot`, `POST setup/copilot/config {tenant?, client_id?, api?, web?}`, `POST setup/copilot/signin {device?}`
 (202; 409 while one waits) and `POST setup/copilot/signout` (`studio/setup_copilot_api.py`).
 
+### The ChatGPT plan card (3.6.0.51)
+
+Right after the OpenAI API (key) card, **OpenAI (ChatGPT plan)** uses OpenAI's models on your ChatGPT plan, with no
+API key ([MODELS-openai-codex.md](MODELS-openai-codex.md#sign-in-with-chatgpt)). Before anything opens, one line
+says: "Opens OpenAI's sign-in page in your browser. Uses your ChatGPT plan, no API key." **Sign in with ChatGPT**
+opens OpenAI's page through Halo's opener on the machine Studio runs on. The card then says "waiting", shows a
+**Cancel** and a link to the same page (for a Studio on another machine). Once you finish on OpenAI's page, the card
+says "signed in", lists your plan's models as `chatgpt:<model>` and offers **Sign out** (it revokes the sign-in at
+OpenAI). The card reads its state when it mounts and polls only while a sign-in waits; nothing opens on load, and it
+never shows a token. Its routes are `GET setup/chatgpt`, `POST setup/chatgpt/signin` (202; 409 while one waits),
+`POST setup/chatgpt/cancel` and `POST setup/chatgpt/signout` (`studio/setup_chatgpt_api.py`).
+
 ## Every model shown, results on the page (3.3.5.0 R0)
 
 **Default model** draws every model of the providers set up here: no "N more: search to narrow" cut. A
@@ -239,7 +251,7 @@ job (on the Check page too, under **From packs**, unticked), a **note** has **Ma
 | Permissions | `permission_mode` (`auto`, `acceptEdits`, `default` or `plan`) | `halo config set permission_mode <mode>` |
 | Theme | `theme` (3.3.12.0: the palettes, eleven since 3.3.15.0, each swatch in its own colours; the one key the terminal and Studio draw from; the modifiers are on Settings -> Themes) | `/theme <name>` |
 | Map | `crew.map` (3.6.0.0 R5: the map new sessions run on; One model for everything: `roles.enabled` false) | the wizard's Map step, `halo maps use <name>` |
-| Providers | the env file: `DATABRICKS_HOST`/`DATABRICKS_TOKEN`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `EXPLABS_API_KEY`, `HF_TOKEN`, `HALO_SECRET_*` (3.3.17.0: the Copilot card's sign-in writes `HALO_SECRET_COPILOT_REFRESH`); config.json: `ollama.hosts`, `huggingface.endpoints`, `huggingface.local_servers`, `providers.<name>.enabled`, `copilot.*` | `halo init`'s Providers tabs; `halo copilot signin`, `halo config set copilot.<key>` |
+| Providers | the env file: `DATABRICKS_HOST`/`DATABRICKS_TOKEN`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `EXPLABS_API_KEY`, `HF_TOKEN`, `HALO_SECRET_*` (3.3.17.0: the Copilot card's sign-in writes `HALO_SECRET_COPILOT_REFRESH`; 3.6.0.51: the ChatGPT plan card's, `HALO_SECRET_CHATGPT_REFRESH`); config.json: `ollama.hosts`, `huggingface.endpoints`, `huggingface.local_servers`, `providers.<name>.enabled`, `copilot.*` | `halo init`'s Providers tabs; `halo copilot signin`, `halo chatgpt signin`, `halo config set copilot.<key>` |
 | Local models | `huggingface.model_dirs`, `huggingface.preferred_runtime` | `halo init`'s Local models step, `/local add` |
 | Linux fixes | `~/.local/bin/rg`; the PATH line in `~/.zshenv` or `~/.profile` (only the fixes listed) | the wizard's Linux step |
 | Check | `~/.halo/studio/last-check.json`; each check writes what its row says | `halo check` |

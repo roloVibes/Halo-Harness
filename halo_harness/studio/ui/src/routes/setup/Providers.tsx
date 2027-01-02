@@ -5,6 +5,7 @@
 // Save & test answers what it wrote and what the probe and the catalog found;
 // a key is never sent back: the card says "set, from the env file, ****1234".
 import { useLoadState, Waiting } from "./BlockFoot";
+import { ChatGPTCard } from "./ChatGPTCard"; // 3.6.0.51: OpenAI's models on a ChatGPT plan, right after OpenAI's card
 import { CopilotCard } from "./CopilotCard"; // 3.3.17.0 R2: your work's Copilot
 import { HuggingFaceCard } from "./HuggingFaceCard";
 import { OllamaCard } from "./OllamaCard";
@@ -25,7 +26,9 @@ export function ProvidersDetail() {
       </p>
       <div className="su-cards">
         {Object.entries(providers).map(([name, p]) =>
-          name === "ollama" ? <OllamaCard key={name} p={p} /> : name === "huggingface" ? <HuggingFaceCard key={name} p={p} /> : <ProviderCard key={name} name={name} p={p} />,
+          name === "ollama" ? <OllamaCard key={name} p={p} /> : name === "huggingface" ? <HuggingFaceCard key={name} p={p} />
+            : name === "openai" ? [<ProviderCard key={name} name={name} p={p} />, <ChatGPTCard key="chatgpt" />]
+            : <ProviderCard key={name} name={name} p={p} />,
         )}
         <CopilotCard />
       </div>

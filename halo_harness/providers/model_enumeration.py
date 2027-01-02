@@ -445,6 +445,8 @@ def build_model_rows(state_dir, *, env: "Optional[dict]" = None, routes: "Option
 
     from halo_harness.providers.copilot_catalog import copilot_rows  # 3.3.17.0 R2: cp:work, once signed in
     out.extend(r for r in copilot_rows() if r["ref"] not in seen)
+    from halo_harness.providers.chatgpt_catalog import picker_rows as chatgpt_rows  # 3.6.0.51: once signed in
+    out.extend(r for r in chatgpt_rows(state_dir) if r["ref"] not in seen)
     current = current_ref
     if current and current not in {m["ref"] for m in out}:
         out.insert(0, {"ref": current, "context_tokens": current_context_tokens,

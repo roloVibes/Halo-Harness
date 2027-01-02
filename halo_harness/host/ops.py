@@ -60,6 +60,10 @@ def validate(op: Op, params) -> "tuple[dict, list]":
             problems.append(f"{k}: a {kind} ({help_})")
             continue
         clean[k] = v.strip() if isinstance(v, str) else v
+        if k == "model":  # 3.6.0.51: a ChatGPT plan's model is never a host's or a peer's to run
+            from halo_harness.providers.chatgpt_route import refuse_for_others
+            if refuse_for_others(clean[k]):
+                problems.append(f"{k}: {refuse_for_others(clean[k])}")
     extra = sorted(set(params) - set(op.params))
     if extra:
         problems.append(f"{op.name} takes {', '.join(op.params) or 'no parameters'}, not {', '.join(extra)}")

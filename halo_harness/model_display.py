@@ -144,6 +144,9 @@ def describe_cost(fields: dict, main_model=None) -> "tuple[str, str | None]":
         return f"${total:.4f}", None
     from halo_harness.providers.copilot_cost import split_unknown  # 3.3.17.0 R2: billed by the tenant, its own line
     unknown, cp = split_unknown(fields.get("cost_unknown"))
+    from halo_harness.providers.chatgpt_cost import split_unknown as split_plan  # 3.6.0.51: the plan pays, its line
+    unknown, plan = split_plan(unknown)
+    cp = "; ".join(x for x in (cp, plan) if x)
     main = str(main_model or "")
     others = [_bare_model(m) for m in unknown if m != main and _bare_model(m) != _bare_model(main)]
     bits = []

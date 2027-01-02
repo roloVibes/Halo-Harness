@@ -1147,6 +1147,9 @@ def _studio_line(console: Console, *, printed: bool) -> None:
     else:
         _say(console, "The rest (local models, theme, Linux fixes, checks, machines) is in Studio's Setup "
                       "at the address above.")
+    # 3.6.0.51: OpenAI on a ChatGPT plan is its own sign-in, never a key this setup asks for
+    _say(console, "OpenAI's models on your ChatGPT plan, with no API key: `halo chatgpt signin` (or Studio's Setup -> "
+                  "Providers).")
 
 
 def _open_setup_in_studio(args, console: Console, cwd: Path) -> bool:

@@ -64,6 +64,11 @@ def route_model(name: str, headers: dict[str, str], cfg) -> Route:
             return Route("openrouter", name_to_check[len("or:"):], "openai-chat")
         return None
 
+    # 3.6.0.51: a ChatGPT plan's model serves this Halo's own sessions only (OpenAI's terms), never this door
+    from halo_harness.providers.chatgpt_route import refuse_for_others
+    if refuse_for_others(name):
+        raise InvalidModelError(refuse_for_others(name))
+
     # Prefix wins first
     if r := prefixed(name):
         return r
@@ -78,6 +83,8 @@ def route_model(name: str, headers: dict[str, str], cfg) -> Route:
             resolved = headers[header_key]
         else:
             resolved = env_compat("MODEL_SMALL" if is_small else "MODEL", default=name)
+        if refuse_for_others(resolved):  # a tier alias that names a plan model
+            raise InvalidModelError(refuse_for_others(resolved))
         # Re-run prefix logic on resolved ref
         if r := prefixed(resolved):
             return r

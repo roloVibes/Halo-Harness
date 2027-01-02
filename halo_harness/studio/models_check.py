@@ -15,11 +15,12 @@ import re
 # The route prefixes a reference may start with, and what each reaches (docs/MODELS-references.md).
 PREFIXES = (
     ("or:", "OpenRouter"), ("dbx:", "Databricks"), ("ant:", "Anthropic"), ("oai:", "the OpenAI API"),
-    ("ol:", "Ollama"), ("hf:", "Hugging Face"), ("xp:", "Experiential Labs"), ("cp:", "your work's Copilot"),
+    ("ol:", "Ollama"), ("hf:", "Hugging Face"), ("xp:", "Experiential Labs"), ("cp:", "your work's Copilot"), ("chatgpt:", "OpenAI (ChatGPT plan)"),
     ("local:", "a local server"),
 )
 _PROVIDER_WORDS = {"openrouter": "OpenRouter", "databricks": "Databricks", "anthropic": "Anthropic", "openai": "the OpenAI API",
-                   "ollama": "Ollama", "huggingface": "Hugging Face", "experiential": "Experiential Labs", "copilot": "your work's Copilot"}
+                   "ollama": "Ollama", "huggingface": "Hugging Face", "experiential": "Experiential Labs", "copilot": "your work's Copilot",
+                   "chatgpt": "OpenAI (ChatGPT plan)"}
 _PREFIX_SHAPE = re.compile(r"^([a-z]{1,8}):")
 
 

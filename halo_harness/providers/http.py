@@ -1052,6 +1052,11 @@ def governed_upstream(host: "str | None", do_call, ctx: "dict | None" = None,
                 raise post_connect_error(e) from e
             raise
         status = result.status
+        if status == 429 and c.get("no_retry_429"):
+            # 3.6.0.51: a ChatGPT plan's usage limit is not a rate bucket to wait out (OpenAI: pause, do not retry);
+            # handed straight back (neutral: no evidence about load) so the person reads OpenAI's message
+            _report(h, ok=None, params=gparams)
+            return result
         if status == 500:
             # REVIEW item 6: 500 is neutral unless the body says overloaded.
             # 2.0.5 release-review finding 5: read(2048) truncated -- the

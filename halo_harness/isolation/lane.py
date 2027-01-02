@@ -25,6 +25,31 @@ from halo_harness.isolation import Stop
 WHICH = shutil.which  # how a CLI (docker, podman, sudo, op) is found; tests point it at a temp bin folder
 
 
+PLAN_NOT_ISOLATED = ("isolation: a ChatGPT plan's model (chatgpt:) is not available in an isolated session: its "
+                     "sign-in stays with this Halo, outside the sandbox. Give this lane another model.")
+
+
+def _plan_model(argv: list, bio: str) -> bool:
+    """3.6.0.51: True when the worker would run on a `chatgpt:` model: its `--model`, else its bio's
+    `models.preference`. (Any other pick inside the sandbox finds no sign-in there: seed.py copies none.)"""
+    from halo_harness.providers.chatgpt_config import is_plan_ref
+    model = argv[argv.index("--model") + 1] if "--model" in argv[:-1] else ""
+    if not model and bio:
+        from halo_harness.agents_yaml import resolve_agent_bio
+        models = (resolve_agent_bio(bio) or {}).get("models")
+        model = str(models.get("preference") or "") if isinstance(models, dict) else ""
+    return is_plan_ref(model)
+
+
+def _without_plan_token(given: dict) -> dict:
+    """3.6.0.51: `given` without the ChatGPT sign-in's refresh token: its own name, and any name whose value is the
+    stored token (a secret reference that reads it under another name)."""
+    from halo_harness.providers.chatgpt_config import SECRET_ENV
+    from halo_harness.providers.chatgpt_tokens import refresh_token
+    token = refresh_token()
+    return {k: v for k, v in given.items() if k != SECRET_ENV and not (token and v == token)}
+
+
 def can_run(iso: dict, *, which=shutil.which, platform: str = sys.platform) -> Optional[str]:
     """The stop line when this host cannot run `iso`, else None (no process starts)."""
     if iso.get("mode") == "container":
@@ -54,11 +79,17 @@ def prepare(lane, argv: list, env: dict, *, run_dir, team: Optional[str] = None,
     stop = can_run(iso, which=which, platform=platform) if iso else None
     if stop:
         raise Stop(stop)
+    if iso and _plan_model(argv, opt.bio):
+        raise Stop(PLAN_NOT_ISOLATED)
     values: dict = {}
     if opt.secrets:
         values = K.resolve(opt.secrets, runner=runner, which=which)
+        if iso:
+            values = _without_plan_token(values)
         env.update(values)
         env.update(K.worker_env(values, opt.secrets.get("pass")))
+    if iso:  # 3.6.0.51: the ChatGPT sign-in's refresh token never enters a sandbox, under its own name or another
+        env = _without_plan_token(env)
     if iso:
         from halo_harness.isolation.seed import seed
         from halo_harness.orchestra.goal import repo_root_of

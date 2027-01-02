@@ -24,6 +24,8 @@ state (studio/setup_state.py) plus the lines saying what was written.
                                         3.3.11.0 R3: a pack's own Setup blocks (studio/setup_packs_api.py)
     GET setup/copilot, POST setup/copilot/config|signin|signout
                                         3.3.17.0 R2: the Copilot card of Providers (studio/setup_copilot_api.py)
+    GET setup/chatgpt, POST setup/chatgpt/signin|cancel|signout
+                                        3.6.0.51: the ChatGPT card of Providers (studio/setup_chatgpt_api.py)
 
 The page reads the state again on `files_changed` (config.json moved: a
 `halo config set` in a terminal, another Studio), so every open Setup page
@@ -198,3 +200,14 @@ def dispatch_setup(req):  # noqa: F811  (the Copilot card, then the routes above
     from halo_harness.studio.setup_copilot_api import dispatch_setup_copilot
     answered = dispatch_setup_copilot(req)
     return answered if answered is not None else _dispatch_setup_before_copilot(req)
+
+
+# 3.6.0.51: `setup/chatgpt[/signin|/cancel|/signout]`, the ChatGPT card of Providers (studio/setup_chatgpt_api.py),
+# answer first; every other path goes on to the routes above.
+_dispatch_setup_before_chatgpt = dispatch_setup
+
+
+def dispatch_setup(req):  # noqa: F811  (the ChatGPT card, then the routes above)
+    from halo_harness.studio.setup_chatgpt_api import dispatch_setup_chatgpt
+    answered = dispatch_setup_chatgpt(req)
+    return answered if answered is not None else _dispatch_setup_before_chatgpt(req)

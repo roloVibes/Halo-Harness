@@ -303,7 +303,7 @@ _GENERIC_STATUS_SENTENCES = {
 _PROVIDER_DISPLAY_NAMES = {
     "openrouter": "OpenRouter", "anthropic": "Anthropic", "databricks": "Databricks",
     "huggingface": "Hugging Face", "openai": "OpenAI", "ollama": "Ollama",
-    "experiential": "Experiential Labs",
+    "experiential": "Experiential Labs", "chatgpt": "OpenAI (ChatGPT plan)",
 }
 
 
@@ -380,6 +380,14 @@ def map_upstream_error(status: int, body: dict | bytes | str, provider: str,
         if retry_override is not None:
             matched_code = True
             sentence = plain_sentence(body)
+    if provider == "chatgpt":
+        # 3.6.0.51: OpenAI's plan route names its refusals (`subscription_sharing_*`); Halo's line keeps OpenAI's own
+        # words and the code, and retries only what OpenAI says to retry later (providers/chatgpt_errors.py).
+        from halo_harness.providers.chatgpt_errors import plan_sentence as _plan_sentence
+        plan_line, plan_retry = _plan_sentence(body)
+        if plan_line is not None:
+            matched_code, sentence = True, plan_line
+            retry_override = plan_retry if plan_retry is not None else (status >= 500)
     if not matched_code:
         # Halo 2.0.4 round 3 (deliverable 4, extended on a live report
         # 2026-10-05): falls through to the SAME generic, guarded per-
@@ -872,6 +880,8 @@ def is_retryable_message(status: Optional[int], message: str, *, body_text: str 
     A trimmed Ollama request ("no user query found in messages") is never
     retryable as-is (Halo 3.2.3.0 R1)."""
     if is_context_overflow_message(status or 0, message) or is_prompt_trimmed_message(message):
+        return False
+    if status == 429 and host == "chatgpt":  # 3.6.0.51: a ChatGPT plan's usage limit; OpenAI: pause, do not retry
         return False
     if isinstance(status, int) and (status >= 500 or status == 429):
         return True

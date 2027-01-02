@@ -401,6 +401,9 @@ def _child_credential_message(ref) -> str:
         return "Experiential Labs not configured -- set EXPLABS_API_KEY"
     if ref.provider == "copilot":  # repair: never send a Copilot child to an OpenRouter key
         return "Copilot not signed in -- run `halo copilot signin`"
+    if ref.provider == "chatgpt":  # 3.6.0.51: the sign-in's own line, never another provider's key
+        from halo_harness.providers.chatgpt_route import not_configured_line
+        return not_configured_line()
     from halo_harness.providers.stream import not_configured_message  # fix pass 2: the sentence names its fix
     if ref.provider == "ollama":
         return not_configured_message("Ollama host")

@@ -117,7 +117,14 @@ def _content_parts(content) -> "str | list":
     return parts
 
 
-def _responses_input_from_oai(oai_messages: list) -> "tuple[Optional[str], list]":
+# 3.6.0.51: the ChatGPT plan route (`chatgpt:`) takes function tools grouped in a namespace (OpenAI's preview
+# limits, "Supported tools"; the shape: the function-calling guide, "Defining namespaces"). Halo sends all of its
+# tools in this one namespace there, and puts the same name on every function_call it replays. `oai:` stays flat.
+PLAN_NAMESPACE = "halo"
+PLAN_NAMESPACE_DESCRIPTION = "Halo Harness's tools for this session: files, the shell, search and the rest."
+
+
+def _responses_input_from_oai(oai_messages: list, namespace: "Optional[str]" = None) -> "tuple[Optional[str], list]":
     """Adapt `_flatten_messages`'s OpenAI-chat-shaped protos into the
     Responses API's `instructions` + `input` items (`docs/harness/OPENAI-
     RESEARCH.md` section 1): the one leading `role: system` proto (at
@@ -143,11 +150,14 @@ def _responses_input_from_oai(oai_messages: list) -> "tuple[Optional[str], list]
             for tc in msg.get("tool_calls") or []:
                 func = tc.get("function") or {}
                 args = func.get("arguments")
-                out.append({
+                item = {
                     "type": "function_call", "call_id": tc.get("id") or "",
                     "name": func.get("name") or "unknown",
                     "arguments": args if isinstance(args, str) else "{}",
-                })
+                }
+                if namespace:
+                    item["namespace"] = namespace
+                out.append(item)
         elif role == "tool":
             out.append({
                 "type": "function_call_output", "call_id": msg.get("tool_call_id") or "",
@@ -218,19 +228,22 @@ def build_openai_responses_body(
     already clamped it against this route's `ProviderProfile.effort_
     values_supported` before any body builder ever sees it, the same
     precondition `build_ollama_request_body` relies on."""
+    plan = getattr(route, "provider", "") == "chatgpt"
     oai_messages = _flatten_messages(messages, system_text)
-    instructions, input_items = _responses_input_from_oai(oai_messages)
+    instructions, input_items = _responses_input_from_oai(oai_messages, PLAN_NAMESPACE if plan else None)
     body: dict = {"model": route.upstream_model, "input": input_items, "store": False, "stream": True}
     if instructions:
         body["instructions"] = instructions
     responses_tools = _responses_tools(tools, profile)
     if responses_tools:
-        body["tools"] = responses_tools
+        body["tools"] = ([{"type": "namespace", "name": PLAN_NAMESPACE, "description": PLAN_NAMESPACE_DESCRIPTION,
+                           "tools": responses_tools}] if plan else responses_tools)
         mapped_choice = _responses_tool_choice(tool_choice)
         if mapped_choice is not None and mapped_choice != "auto":
             body["tool_choice"] = mapped_choice
     if effort:
         body["reasoning"] = {"effort": effort}
     if isinstance(requested_max_tokens, int) and requested_max_tokens > 0:
-        body["max_output_tokens"] = requested_max_tokens
+        if not plan:  # 3.6.0.51: the plan route rejects max_output_tokens
+            body["max_output_tokens"] = requested_max_tokens
     return body

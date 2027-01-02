@@ -137,6 +137,10 @@ def choose(model, state_dir, env=None) -> "tuple[str, object, str]":
         why = hand_out_why(ref, env) if ref.provider == "ollama" else NOT_LOCAL
     except Exception:
         ref, why = None, NOT_LOCAL
+    from halo_harness.providers.chatgpt_route import refuse_for_others  # 3.6.0.51: the ChatGPT plan's sentence
+    plan = refuse_for_others(ref if ref is not None else given)
+    if plan:
+        return "", None, plan
     if why:
         head = f"no model given and Halo's default model {given}" if default else given
         if why == HAND_OUT_OFF:  # 3.6.0.38 C2 (ruling 7): no ALLOWED tail (it would call this local host allowed)

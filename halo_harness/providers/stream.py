@@ -1342,6 +1342,9 @@ def _run_phase1_responses(req: CompletionRequest, abort: "threading.Event | None
         raise _Aborted()
     body = req.prebuilt_responses_body
     if req.creds is None:
+        if req.route.provider == "chatgpt":  # 3.6.0.51: the sign-in's own line
+            from halo_harness.providers.chatgpt_route import not_configured_line
+            raise ProviderNotConfigured(not_configured_line())
         if req.route.provider == "experiential":
             # Halo 2.0.4 round 2: `experiential.dialect_overrides` can
             # select this dialect for an `xp:` slug too, not just `oai:`
@@ -1355,10 +1358,18 @@ def _run_phase1_responses(req: CompletionRequest, abort: "threading.Event | None
     def _register_sock(conn) -> None:
         sock_box[0] = conn.sock
 
+    plan = req.route.provider == "chatgpt"  # 3.6.0.51: the bearer is the sign-in's access token, fetched per call
+    # a plan's 429 is its usage limit: OpenAI says pause, not retry, so the Governor hands it straight back
+    gctx = dict(req.governor_ctx, no_retry_429=True) if plan and req.governor_ctx is not None else req.governor_ctx
+    key_box = [""]
+    if plan:
+        from halo_harness.providers.chatgpt_route import bearer
+        key_box[0] = bearer()
+
     def _call_upstream():
         return call_openai_responses(
-            base_url=req.creds.base_url, api_key=req.creds.api_key, body=body,
-            extra_headers=req.extra_headers, state_dir=req.state_dir, on_connect=_register_sock, governor_ctx=req.governor_ctx)
+            base_url=req.creds.base_url, api_key=key_box[0] if plan else req.creds.api_key, body=body,
+            extra_headers=req.extra_headers, state_dir=req.state_dir, on_connect=_register_sock, governor_ctx=gctx)
 
     watcher_done = threading.Event()
     watcher = None
@@ -1387,6 +1398,11 @@ def _run_phase1_responses(req: CompletionRequest, abort: "threading.Event | None
                 err_obj = json.loads(raw.decode("utf-8", "replace")) if raw else {}
             except (json.JSONDecodeError, ValueError):
                 err_obj = {"error": {"message": raw.decode("utf-8", "replace")}}
+            if plan and result.status == 401 and attempt == 0:
+                # 3.6.0.51: one refresh and one more try; a refresh that fails raises the signed-out line
+                from halo_harness.providers.chatgpt_route import bearer
+                key_box[0] = bearer(spent=key_box[0])
+                continue
             err_msg = upstream_error_text(err_obj)
             if result.status == 400:
                 overflow = parse_context_overflow(result.status, err_msg, None, requested_max_tokens=body.get("max_output_tokens"))

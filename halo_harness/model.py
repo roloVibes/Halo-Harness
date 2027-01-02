@@ -35,6 +35,7 @@ _HF_LOCAL_PREFIX = "local/"
 _OAI_PREFIX = "oai:"
 _XP_PREFIX = "xp:"
 _CP_PREFIX = "cp:"  # 3.3.17.0 R2: cp:work, your work's Copilot (providers/copilot_route.py)
+_CHATGPT_PREFIX = "chatgpt:"  # 3.6.0.51: OpenAI's models on the ChatGPT plan (providers/chatgpt_route.py)
 # Halo 2.0.3 round 5f: `hf:mlx/<org>/<repo>` -- a Hub repo served by a
 # Halo-managed `mlx_lm.server` (Apple Silicon only; see ModelRef.mlx).
 _HF_MLX_PREFIX = "mlx/"
@@ -126,7 +127,11 @@ def hand_out_why(ref: "ModelRef", env: Optional[dict] = None) -> str:
     its host's name says `"hand_out": false` (JSON false only: "false", 0 and null do nothing; checked before any name
     lookup), else own_local_why. Only the hand-out path asks this (guest.hand_out.choose, hosts_why and _allowed;
     guest.worker_refuses): own_local_why and is_own_local_ref stay as they are, so his sessions, the Steward, /local
-    and a planner's pricing (crew/planner_cap.py) keep using that host. The synthesized host has no entry: never."""
+    and a planner's pricing (crew/planner_cap.py) keep using that host. The synthesized host has no entry: never.
+    3.6.0.51: a `chatgpt:` ref is the ChatGPT plan's sentence (providers/chatgpt_config.PLAN_ONLY): OpenAI's terms."""
+    if ref.provider == "chatgpt":
+        from halo_harness.providers.chatgpt_config import PLAN_ONLY
+        return PLAN_ONLY
     if ref.provider == "ollama":
         from halo_harness.providers.ollama import resolve_ollama_host
         host = resolve_ollama_host(ref.host, env)
@@ -369,7 +374,7 @@ def _refuse_if_disabled(provider_key: str) -> None:
 @dataclass(frozen=True)
 class ModelRef:
     raw: str
-    provider: str  # "openrouter" | "databricks" | "anthropic" | "ollama" | "huggingface" | "openai" | "local" | "experiential" | "copilot"
+    provider: str  # "openrouter" | "databricks" | "anthropic" | "ollama" | "huggingface" | "openai" | "local" | "experiential" | "copilot" | "chatgpt"
     model: str  # bare upstream model id/name, dbx:/or:/ant:/ol:/hf:/oai:/xp:/local: prefix (and ol:'s @host / hf:'s endpoint/<name>) stripped
     dialect: str  # "openai-chat" | "anthropic-passthrough" | "ollama" | "openai-responses"
     # Halo 2.0.3 round 2: the `@<hostname>` part of `ol:<model>@<hostname>`
@@ -562,6 +567,9 @@ def parse_model_ref(raw: str, routes: Optional[dict] = None) -> ModelRef:
         if is_claude_slug(bare):
             return ModelRef(raw=raw, provider="experiential", model=bare, dialect="anthropic-passthrough")
         return ModelRef(raw=raw, provider="experiential", model=bare, dialect=resolve_experiential_dialect(bare))
+    if resolved.startswith(_CHATGPT_PREFIX):  # 3.6.0.51: the plan pays, never an API key (oai: is the key's)
+        from halo_harness.providers.chatgpt_route import parse as parse_chatgpt
+        return parse_chatgpt(raw, resolved[len(_CHATGPT_PREFIX):], ModelRef)
     if resolved.startswith(_CP_PREFIX):  # 3.3.17.0 R2: one ref, a conversation with no tools
         from halo_harness.providers.copilot_route import parse_cp
         return parse_cp(raw, resolved[len(_CP_PREFIX):], ModelRef)
@@ -912,6 +920,19 @@ def _resolve_model_profile(ref: ModelRef, state_dir: Path, routes: Optional[dict
         if is_claude:
             return ModelProfile(context_tokens=200000, max_output_tokens=8192, reasoning="native", vision=True)
         return ModelProfile()
+
+    if ref.provider == "chatgpt":
+        # 3.6.0.51: the same models.dev facts as oai: (context, output, vision, reasoning) and NO price: the plan
+        # pays (providers/chatgpt_cost.py); the account's own list stands in for the context window when
+        # models.dev does not know the id.
+        from dataclasses import replace
+        from halo_harness.providers.chatgpt_catalog import load_models_json as _plan_models
+        base = resolve_model_profile(ModelRef(raw=f"oai:{ref.model}", provider="openai", model=ref.model,
+                                              dialect=ref.dialect), state_dir)
+        ctx = (_plan_models(state_dir).get(ref.model) or {}).get("context_window")
+        if base == ModelProfile() and isinstance(ctx, int):
+            base = replace(base, context_tokens=ctx)
+        return replace(base, price_in=None, price_out=None, price_cache_read=None, price_cache_write=None)
 
     if ref.provider == "openai":
         # Halo 2.0.3 round 5i part 1: two tiers, same shape huggingface's

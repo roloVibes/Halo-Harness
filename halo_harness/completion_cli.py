@@ -49,6 +49,7 @@ SUBCOMMANDS = (
     "pool",  # Halo 3.3.8.0 round R1: the pool (members, the fit, the recommendation, the RPC scan)
     "voice",  # Halo 3.3.9.0 round R1: the speech catalog, download, rm, serve
     "copilot",  # Halo 3.3.17.0 round R1: your work's Copilot (signin, signout, status, ask)
+    "chatgpt",  # Halo 3.6.0.51: Sign in with ChatGPT (signin, signout, status)
     "report",  # Halo 3.4.1.0 R3: the run report card
 )
 

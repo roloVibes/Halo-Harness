@@ -64,11 +64,17 @@ export function unpricedMain(ss: SessionRow, own: Map<string, number>): string |
 // 3.3.17.0 R2: Copilot (`cp:work`, the `copilot_ask` tool) is billed by the tenant, never per token: its part of an
 // incomplete cost says that reason instead of "reports no price" (providers/copilot_cost.py REASON).
 export const COPILOT_REASON = "Copilot: billed by your tenant (credits or licence)";
-const isCopilot = (m: string | null | undefined) => /^cp:/.test(String(m || ""));
+// 3.6.0.51: a ChatGPT plan's model (`chatgpt:`) counts toward the plan's allowance (providers/chatgpt_cost.py REASON).
+export const CHATGPT_REASON = "ChatGPT plan: counts toward your plan's allowance";
+const isCp = (m: string | null | undefined) => /^cp:/.test(String(m || ""));
+const isPlan = (m: string | null | undefined) => /^chatgpt:/.test(String(m || ""));
+const isCopilot = (m: string | null | undefined) => isCp(m) || isPlan(m); // billed elsewhere, never per token here
 
-/** The Copilot reason when the session's incomplete cost includes a Copilot part, else "". */
+/** The Copilot and ChatGPT plan reasons when the session's incomplete cost includes such a part, else "". */
 export function copilotLine(ss: SessionRow): string {
-  return ss.cost_complete === false && (ss.cost_unknown || []).some(isCopilot) ? COPILOT_REASON : "";
+  if (ss.cost_complete !== false) return "";
+  const u = ss.cost_unknown || [];
+  return [u.some(isCp) ? COPILOT_REASON : "", u.some(isPlan) ? CHATGPT_REASON : ""].filter(Boolean).join("; ");
 }
 
 /** "main's model databricks-glm-5-3 reports no price: ..." for the ticker's title, or "" when complete. */

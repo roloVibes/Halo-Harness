@@ -166,6 +166,18 @@ start it:
    machine's LAN address, behind a key Halo makes at each Warm; `halo pool stop` stops it. Its key, prompts and
    replies travel as plain HTTP too.
 
+A sign-in that answers in the browser (`halo copilot signin`, and since 3.6.0.51 `halo chatgpt signin`) listens on
+`127.0.0.1` only, for one answer, and closes when it comes, when the wait ends or when you cancel. The ChatGPT
+listener takes port 1455, or any free port when that one is taken, and never shares a port another program holds:
+on Windows it asks for the port alone (`SO_EXCLUSIVEADDRUSE`). A test shows it on Windows, on `127.0.0.1`: while it
+listens, a second listener on its port is refused, and when another listener holds the port it asks for, it takes
+another one. On the Windows machine that ran the test a second bind on the same address was refused even without that
+option, so the test shows the result, not that the option alone makes it. Only a request that carries the
+sign-in's `state` is taken as the answer: any other gets a 400 and the wait goes on, so a page or a program on
+this machine cannot end a sign-in by calling the listener first (tested against a stand-in). It uses PKCE, and
+checks the ID token's signature against OpenAI's published keys, read only from OpenAI's sign-in host
+([docs/MODELS-openai-codex.md](docs/MODELS-openai-codex.md#sign-in-with-chatgpt)).
+
 A llama.cpp, MLX or FreeToken server that Halo starts without `--lan` (`halo local serve`, a model served from the
 Local page) listens on this machine only. Since 3.6.0.48 Halo gives llama.cpp's server a fresh key in a private file
 (`--api-key-file`, `~/.halo/local/servers/llama-<port>.key`) and FreeToken its key in its environment, and Halo's
@@ -200,6 +212,7 @@ and its hub, left Halo in 3.5.0.0.
 | Provider keys | `~/.config/halo/env` (0600, dir 0700) | your account, root |
 | Signal signing secrets, signal-cli keys, registration PIN | the signal pack's data folder `~/.halo/packs/.data/signal/` (files 0600; `~/.halo/remote/` before 3.3.13.0) | your account, root |
 | MCP OAuth tokens | `~/.halo/mcp/oauth/*.json` (0700 / 0600) | your account, root |
+| The ChatGPT sign-in (3.6.0.51) | its refresh token in the env file as `HALO_SECRET_CHATGPT_REFRESH`; the access token in memory only; `~/.halo/chatgpt/account.json` (0600) holds the host id, the client id OpenAI issued, the ID token's subject and the sign-in's times, never a token | your account, root |
 | Host pair keys | `~/.halo/fleet/keys/` (peer), `<state>/host/peers.json` (host), both 0600 | your account, root |
 | Local model server keys | `~/.halo/local/servers/*.key` (0600; llama-server's since 3.6.0.48) | your account, root |
 | Settings, prompt history | `~/.halo/config.json`, `history.jsonl` (0600) | your account, root |

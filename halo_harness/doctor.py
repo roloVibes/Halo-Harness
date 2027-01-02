@@ -1836,6 +1836,8 @@ def _check_entries(cwd: Optional[Path] = None, settings_flag: Optional[str] = No
     # xclip/wl-copy/xsel on PATH, e.g. a fresh WSL) gets the fix suffix HERE (`_fix` is this module's vocabulary).
     from halo_harness.providers.copilot_doctor import entries as _copilot_rows  # 3.3.17.0 R2: the Copilot row
     entries.extend(_rows("copilot", _copilot_rows))
+    from halo_harness.providers.chatgpt_doctor import entries as _chatgpt_rows  # 3.6.0.51: signed in or not, no network
+    entries.extend(_rows("chatgpt", _chatgpt_rows))
     # 3.1.6.0 R5: the row names its own fix (the apt line, the tmux
     # setting, or the troubleshooting entry when no display session is up).
     from halo_harness.tui.clipboard_doctor import clipboard_doctor_parts

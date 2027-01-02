@@ -23,7 +23,8 @@ export function fits(m: ModelRow, needs: string[]): boolean {
 }
 
 const PROVIDER_WORD: Record<string, string> = { openrouter: "OpenRouter", databricks: "Databricks", anthropic: "Anthropic", openai: "OpenAI",
-  ollama: "Ollama", huggingface: "Hugging Face", experiential: "Experiential Labs", copilot: "Copilot" };
+  ollama: "Ollama", huggingface: "Hugging Face", experiential: "Experiential Labs", copilot: "Copilot",
+  chatgpt: "OpenAI (ChatGPT plan)" };
 
 /** One line of a provider's state: "signed in · 63 models", "listing failed: ...", from GET models/status. */
 export function providerState(name: string, count: number, st: ModelsStatus | null): { label: string; state: string; ok: boolean } {

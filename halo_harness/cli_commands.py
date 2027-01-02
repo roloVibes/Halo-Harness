@@ -70,6 +70,7 @@ COMMANDS = (
     _c("pool", "halo_harness.pool_cli:cmd_pool", MODELS, "the pool of machines that serve models: members, fit, advice"),
     _c("host", "halo_harness.host_cli:cmd_host", MODELS, "the model-free monitor a machine that serves models runs"),
     _c("copilot", "halo_harness.copilot_cli:cmd_copilot", MODELS, "your work's Copilot: sign in, status, ask"),
+    _c("chatgpt", "halo_harness.chatgpt_cli:cmd_chatgpt", MODELS, "OpenAI's models on your ChatGPT plan: sign in, status"),
     _c("voice", "halo_harness.voice_cli:cmd_voice", MODELS, "speech models: the catalog, download, remove, serve"),
     _c("media", "halo_harness.media.cli:cmd_media", MODELS, "ComfyUI: init, doctor, serve, inspect, models, workflows"),
     _c("balances", "halo_harness.balances_cli:cmd_balances", MODELS, "what each provider account has left"),

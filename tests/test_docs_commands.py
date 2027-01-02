@@ -159,7 +159,7 @@ def _gather_real_flags() -> "dict[str, set]":
     out.update({f"halo isolation {v}": _flags_in(_capture(cmd_isolation, [v, "--help"])) for v in ("image", "build", "check")})
     out["halo secrets check"] = _flags_in(_capture(cmd_secrets, ["check", "--help"]))
     # 3.3.7.0 R1: `halo host`; 3.3.8.0 R1: `halo pool`; 3.3.16.3: `halo blocks`; 3.3.17.0 R1: `halo copilot`
-    for word in ("host", "pool", "copilot"):  # 3.6.0.0 R5: blocks went
+    for word in ("host", "pool", "copilot", "chatgpt"):  # 3.6.0.0 R5: blocks went; 3.6.0.51: chatgpt
         m = __import__(f"halo_harness.{word}_cli", fromlist=["VERBS"])
         out.update({f"halo {word} {v}": _flags_in(_capture(getattr(m, f"cmd_{word}"), [v, "--help"])) for v in m.VERBS})
     return out
@@ -170,7 +170,7 @@ def test_every_subcommand_is_documented(ctx: Ctx):
     text = doc_text("COMMANDS.md")
     for name in ("init", "doctor", "update", "models", "mcp", "config", "stats", "export", "improve", "proxy",
                  "work-matrix", "ollama", "review", "media", "team", "start", "explain", "pack", "workflow",
-                 "isolation", "secrets", "session", "settings", "workflows", "agents", "maps", "copilot"):
+                 "isolation", "secrets", "session", "settings", "workflows", "agents", "maps", "copilot", "chatgpt"):
         label = f"halo {name}"
         ctx.check(f"COMMANDS.md documents {label!r} (as a heading)",
                   re.search(rf"^#{{1,3}}\s+.*`?{re.escape(label)}`?", text, re.MULTILINE) is not None)

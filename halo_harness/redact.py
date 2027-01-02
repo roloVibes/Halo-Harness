@@ -44,6 +44,7 @@ _SECRET_ENV_NAMES = (
     # `NAME=value`/`"NAME": "value"` redaction catches it by name too, not
     # only the bare `xpl_...` token-shape pattern in `_TOKEN_PATTERNS`.
     "EXPLABS_API_KEY", "EXPLABS_PROVISIONING_KEY",
+    "HALO_SECRET_CHATGPT_REFRESH",  # 3.6.0.51: the ChatGPT sign-in's refresh token (providers/chatgpt_tokens.py)
 )
 # Any identifier containing API_KEY/TOKEN/SECRET/PASSWORD anywhere in its
 # name (a generic catch-all for names this list doesn't happen to

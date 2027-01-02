@@ -215,6 +215,9 @@ def _resolve_creds(ref, settings=None) -> Optional[ProviderCreds]:
         if xp is None:
             return None
         return ProviderCreds(base_url=xp.base_url, api_key=xp.api_key)
+    if ref.provider == "chatgpt":  # 3.6.0.51: a stored ChatGPT sign-in, else None (the "not signed in" line)
+        from halo_harness.providers.chatgpt_route import creds_for as chatgpt_creds
+        return chatgpt_creds(ref)
     from halo_harness.providers.copilot_route import creds_for  # 3.3.17.0 R2: cp:work once signed in, else None
     return creds_for(ref)
 

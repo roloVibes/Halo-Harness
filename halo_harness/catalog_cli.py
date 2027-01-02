@@ -487,6 +487,12 @@ def cmd_models(argv) -> int:
 
     from halo_harness.providers.copilot_catalog import print_rows  # 3.3.17.0 R2: cp:work, once signed in
     print_rows(print)
+    from halo_harness.providers.chatgpt_catalog import print_rows as print_chatgpt_rows  # 3.6.0.51, once signed in
+    if args.refresh:
+        from halo_harness.providers.chatgpt_catalog import refresh_if_stale as refresh_chatgpt
+        if refresh_chatgpt(state_dir, force=True) is False:
+            print("\nChatGPT plan: the model list could not be read; the last one is kept (halo chatgpt status)")
+    print_chatgpt_rows(print, state_dir)
     # H8 scope C: models.dev's api.json is public/unauthenticated -- cached to models-dev.json for doctor's
     # freshness check and model_table.json cross-checks (providers/models_dev.py); 1.0.1 hotfix 3: only ever
     # fetched with --refresh (an empty cache never triggers a network call on its own).

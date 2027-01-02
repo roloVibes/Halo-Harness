@@ -209,6 +209,9 @@ class ResponsesStreamToAnthropic:
                 response = data.get("response") if isinstance(data.get("response"), dict) else {}
                 err = response.get("error") if isinstance(response.get("error"), dict) else None
             msg = (err.get("message") if err else None) or data.get("message") or "the Responses API reported a failure"
+            from halo_harness.providers.chatgpt_errors import plan_sentence  # 3.6.0.51: a plan's limit mid-stream
+            plan_line, _retry = plan_sentence({"error": err} if err else {})
+            msg = plan_line or msg
             from halo_harness.providers.errors import stream_error_fields
             fields = stream_error_fields(err if err else {k: data.get(k) for k in ("code",) if data.get(k)})
             ev = self.error_event(msg, fields["type"])
