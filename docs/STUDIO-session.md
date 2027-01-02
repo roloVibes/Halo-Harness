@@ -193,6 +193,18 @@ row in the panel, and since 3.6.0.17 on its row in the Feed: it ends the command
 `Esc` does in the terminal; closing Halo ends it too. Ctrl+V with an image, or an image file dropped on the
 box, becomes the chip under it, as on the steer box; a dropped file path lands in the text.
 
+**Dictate** (3.6.0.51) stands under the box while dictation is on (the switch on Local -> Voice,
+`voice.dictation`), so the box keeps its width beside Send:
+a press records this browser's microphone (the browser asks for it on the first press), the next press or
+`Ctrl+Space` (`voice.dictation_key`) puts what you said into the box at the caret, and `Esc` throws a recording away.
+Nothing is sent: you read the text and press Send. `Ctrl+Space` works while the box has the keyboard, and with the
+panel folded it opens the panel first, as `Alt+Enter` does. A problem is one line beside Dictate (the microphone
+refused, none found, busy or gone, the speech model missing, the 30 s limit, nothing heard). The steer box has no
+Dictate. The microphone list, the speech model and how long it stays loaded are in
+[STUDIO-local-voice.md](STUDIO-local-voice.md#dictation); its tests use Chrome's fake microphone and a stand-in
+speech-to-text server, and it was run once with a real speech model before this release's tag, never with a real
+microphone.
+
 **While a turn runs**, a send asks first (`submit` with `when_busy: refuse`): the busy line keeps your text and offers
 **Queue it** (the session holds it, one turn at a time, and starts it the moment the running turn ends; the terminal's
 prompt hint says "1 queued from Studio") and **Steer** (it goes into the running turn now). Cancel keeps the text in

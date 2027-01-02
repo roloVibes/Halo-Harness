@@ -18,11 +18,14 @@ export type CatalogRow = { name: string; kind: string; engine: string; repo: str
 export type Dev = { index: number; name: string; default: boolean };
 export type Turn = { at: number; total_ms: number | null; budget_ms: number; line: string; via?: string; interrupted?: boolean };
 export type Sess = { session_id: string; title: string; cwd: string; kind: string };
+export type Dictation = { model: string; where: string; auto: string; max_s: number; rate: number; idle_s: number;
+  missing: { what: string; line: string; model?: string }[];
+  held: { model: string; device: string; gb: number | null; idle_s: number; release_at: number; line: string; cli: string } | null };
 export type VoiceView = {
   servers: VoiceServer[]; catalog: CatalogRow[]; devices: { inputs: Dev[]; outputs: Dev[]; error: string | null };
   sessions: Sess[]; loop: { session: string; on: boolean; mode: string | null; lines: string[] }; turns: Turn[];
   stats: { turns: number; lines: string[] }; talk: { confirm: string; starts: string[]; max_s: number; rate: number };
-  findings: Finding[]; cli: string;
+  findings: Finding[]; cli: string; dictation?: Dictation;
 };
 export type TalkState = "idle" | "confirm" | "opening" | "recording" | "sending" | "working" | "done" | "error";
 export type Talk = { state: TalkState; job: string; transcript: string; reply: string; line: string; notes: string[];

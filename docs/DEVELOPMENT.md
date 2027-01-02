@@ -530,7 +530,9 @@ headless Chrome with **Chrome's fake media device** -- `--use-fake-device-for-me
 `tests/helpers/chrome_driver.EXTRA_FLAGS`, which only that driver sets, in its own process: every other Chrome here
 starts with the usual flags, and no Chrome opens a real microphone. The speech servers are R1's routes with fake
 engines (one in process, one through `huggingface.voice_server_cmd`), the session a real Controller with a scripted
-reply behind its control socket. The voice door's tests (`tests/helpers/voice_door_rig.DoorRig`) put the same speech
+reply behind its control socket. Dictation's driver (`tests/helpers/studio_dictate.py`, 3.6.0.51) starts Chrome with
+the same flags over the Prompt panel's rig (`tests/helpers/prompt_rig.py`) and one stand-in stt server in process.
+The voice door's tests (`tests/helpers/voice_door_rig.DoorRig`) put the same speech
 servers behind `host_act_rig.PeerRig`'s host as its `servers` reader and register the session in the host's home.
 
 ## Docs: the map and the split docs

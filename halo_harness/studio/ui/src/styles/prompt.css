@@ -81,6 +81,12 @@
 .spp-row-in { flex: 1 1 auto; display: flex; align-items: stretch; gap: 6px; }
 .spp-row-in > .textbox-fill { flex: 1 1 auto; }
 .spp-row-in > .btn { align-self: flex-end; }
+/* 3.6.0.51: Dictate and its line in a row under the box (the box keeps its width beside Send) */
+.spp-dictate-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.spp-dictate-row > .btn { flex: 0 0 auto; }
+.spp-dictate-row > .spp-dictate-on { color: var(--bad); border-color: var(--bad); } /* the icon and the words say it too */
+.spp-dictate-line { margin: 0; min-width: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.spp-dictate-line[data-error] { color: var(--bad); }
 .spp-caret { color: var(--accent); align-self: flex-start; padding-top: 7px; }
 .spp-busy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); background: var(--warn-soft); }

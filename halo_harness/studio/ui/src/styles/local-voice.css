@@ -22,3 +22,10 @@
 .vc-confirm-box p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .vc-reply { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .vc-sink { width: 100%; max-width: 420px; height: 32px; }
+/* 3.6.0.51 Dictation (local/VoiceDictation.tsx) */
+.vc-dict-switch { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.vc-dict-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; }
+.vc-dict-row select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: 2px 4px; max-width: 100%; }
+.vc-dict-missing { margin: 0; padding: 0 0 0 16px; display: grid; gap: 4px; font-size: 12px; color: var(--warn); overflow-wrap: anywhere; }
+.vc-dict-held { margin: 0; font-size: 12px; overflow-wrap: anywhere; }

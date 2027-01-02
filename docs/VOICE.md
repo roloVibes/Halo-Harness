@@ -8,7 +8,8 @@ speaker, with barge-in, push-to-talk and a latency card per turn. **Round R1, th
 this page): a speech model is a file-backed local model like any GGUF -- present or absent, downloadable, served,
 fitted into a bundle's verdict, and watched by the steward. The commands are in [COMMANDS-voice.md](COMMANDS-voice.md);
 **Round R3**: the speech servers and the voice door [through the host](#through-the-host), Studio's Local -> Voice
-with a Talk button ([STUDIO-local-voice.md](STUDIO-local-voice.md)), and the glasses contract.
+with a Talk button ([STUDIO-local-voice.md](STUDIO-local-voice.md)), and the glasses contract. **3.6.0.51**:
+[dictation](#dictation-text-into-the-prompt-box), speech to text into Studio's Prompt box, with nothing sent.
 
 ## The loop
 
@@ -114,6 +115,21 @@ The picks: a voice bundle that is on (`voice-local`, `meta-glasses`) picks with 
 its `any_of`, on the device its need allows; else `voice.stt_model` and `voice.tts_model` on `voice.device`. `/voice
 off` stops the servers this loop started and never one it found running. A bundle never starts a process: a claim is
 a claim, and the loop starts what it needs.
+
+## Dictation: text into the prompt box
+
+Dictation (3.6.0.51) is the one voice path that sends nothing. The loop and Studio's Talk put what they hear to the
+session as a turn; dictation puts it into Session's Prompt box in Studio, at the caret, and you press Send yourself.
+Turn it on with the switch on Local -> Voice or `halo config set voice.dictation true`; then **Dictate** under the box,
+or `Ctrl+Space` in Session, records this browser's microphone, and the next press (or the key) stops and puts the
+text in. It starts the `stt` server alone (never `tts`), with the same picks and cost line as the loop, and a server
+it started is stopped again after `voice.dictation_idle_s` seconds without a dictation, so its memory is free for the
+session's own local model; a server you started yourself is never stopped by it, and one that a Talk turn or the
+loop found running is theirs from that moment (a mark in the state folder, so a loop in another terminal counts).
+The whole of it is in [STUDIO-local-voice.md](STUDIO-local-voice.md#dictation). Its tests use Chrome's fake
+microphone and a stand-in speech-to-text server; it was also run once with the real `faster-whisper:small.en`
+before this release's tag (that page says how), and never with a real microphone. The terminal has no dictation
+mode: `/voice` in the TUI sends what it hears.
 
 ## The bundle
 
@@ -279,8 +295,19 @@ faster-whisper:small.en on the CPU: 0.9 GB RAM, the GPU keeps its 22,000 MiB for
 faster-whisper:small.en on the GPU: 0.5 GB of its 22,000 MiB free (auto)
 ```
 
-The card is the one the steward reads for the Ollama host served here. `--device cuda` is honoured even when the
-engines see no CUDA device (the line says the load may fail; the log then says why).
+The card is the one the steward reads for the Ollama host served here. 3.6.0.51: what is loaded on it is read at
+that moment (Ollama's `/api/ps`), so a session's local model that loaded a second ago is counted, and a speech server
+already running on the card counts at its catalog GPU footprint. Where the card itself can be read (`nvidia-smi` or
+`rocm-smi`, the same reading the steward uses), free is the smaller of that budget and what the card reports free
+right then, so other programs on the card count too. When Ollama does not answer and the card cannot be read, what
+is free is not known: auto picks the CPU and says why in its line:
+
+```
+faster-whisper:small.en on the CPU: 0.9 GB RAM (auto: Ollama did not answer and the card's own free memory could not be read)
+```
+
+`--device cuda` is honoured even when the engines see no CUDA device (the line says the load may fail; the log then
+says why).
 
 ## The fit
 
@@ -341,6 +368,10 @@ speaker the loop opens (or the install line); and the speech servers Halo runs, 
 | `voice.mode` | `hands-free` | `hands-free` (the VAD) or `ptt` (push-to-talk) |
 | `voice.ptt_key` | `ctrl+space` | the TUI's push-to-talk key |
 | `voice.latency_budget_ms` | the bundle's, else 1500 | what the latency card measures a turn against |
+| `voice.dictation` | `false` | 3.6.0.51: Dictate in Studio's Prompt box and `Ctrl+Space`: the text into the box, nothing sent |
+| `voice.dictation_mic` | the browser's default | the browser microphone dictation records with, by its name |
+| `voice.dictation_idle_s` | `60` | seconds a speech server dictation started stays loaded after the last dictation; `0`: after each |
+| `voice.dictation_key` | `ctrl+space` | Studio's dictation key, for a system where an input method owns `Ctrl+Space` |
 | `huggingface.voice_server_cmd` | unset | the speech server program (the tests point it at a fake) |
 
 They are in Studio's Settings -> Local and Settings -> Providers, from the settings catalog.

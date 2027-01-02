@@ -15,6 +15,8 @@ a model call, nothing here starts a process (studio/voice_act_api.py does, when 
         turns     the newest latency cards (voice/turns.jsonl), newest first; stats `halo voice stats`
         talk      what Talk does and what it costs, said before the first click: the microphone permission, the servers
                   it would start and their seconds; a local op costs time, not dollars
+        dictation 3.6.0.51 the Dictation block (studio/voice_dictate.block): where the speech runs, what is missing (the
+                  extra's install line, the model's download), the stt server dictation started and when it is released
 """
 
 from __future__ import annotations
@@ -116,6 +118,14 @@ def talk_says(srv: list) -> dict:
             "starts": starts, "max_s": 30, "rate": 16000}
 
 
+def dictation(state_dir, srv: list) -> dict:
+    from halo_harness.studio.voice_dictate import block
+    try:
+        return block(state_dir, srv)
+    except Exception as e:  # the page still shows the rest
+        return {"error": f"{type(e).__name__}: {e}", "missing": [], "held": None}
+
+
 def get_voice(req):
     from halo_harness.voice import audio
     from halo_harness.voice.latency import line, rows, stats, stats_lines
@@ -130,6 +140,7 @@ def get_voice(req):
     return 200, {"servers": srv, "catalog": catalog(), "devices": devs, "sessions": sessions(req.state_dir),
                  "loop": loop_state(str(req.query.get("session") or "") if req.query.get("loop") else "", req.state_dir), "turns": turns,
                  "stats": {**st, "lines": stats_lines(st)}, "talk": talk_says(srv), "findings": found,
+                 "dictation": dictation(req.state_dir, srv),
                  "cli": "halo voice models · halo voice stats · halo doctor --voice"}
 
 

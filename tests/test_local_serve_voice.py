@@ -99,10 +99,15 @@ def test_serve_stt_registers_the_server_and_the_entry(ctx: Ctx):
     with HfHome() as h:
         put(h.models, SMALL)
         put(h.models, "faster-whisper:base.en")
-        with _OutsideStarts() as starts:
-            t0 = time.monotonic()
-            code, out = _local("serve", "--stt", SMALL, "--device", "cpu")
-            took = time.monotonic() - t0
+        from halo_harness.local_sched import facts as F
+        F.SEAMS["loaded"] = lambda host: []  # 3.6.0.51: Ollama answers, so the card's free memory is known for the line
+        try:
+            with _OutsideStarts() as starts:
+                t0 = time.monotonic()
+                code, out = _local("serve", "--stt", SMALL, "--device", "cpu")
+                took = time.monotonic() - t0
+        finally:
+            F.SEAMS.pop("loaded", None)
         ctx.check(f"serving, got {code} {out!r}", code == 0 and f"serving {SMALL} (stt) on http://127.0.0.1:" in out)
         # 3.6.0.33: the message says the line it got. This check failed once on Windows CI (run 46318054648) with
         # nothing to read: was the GPU part missing, or another line first? Instrumentation, not a fix.
@@ -191,8 +196,13 @@ def test_the_device_choice_is_said(ctx: Ctx):
     from halo_harness.voice.catalog import get
     from halo_harness.voice.device import choose, gpu_free_mib
     row = get(SMALL)
+    from halo_harness.local_sched import facts as F
     with HfHome():
-        free = gpu_free_mib()
+        F.SEAMS["loaded"] = lambda host: []  # 3.6.0.51: Ollama answers (nothing loaded); with no answer and no card
+        try:                                 # reading the free memory is not known (tests.test_voice_dictate)
+            free = gpu_free_mib()
+        finally:
+            F.SEAMS.pop("loaded", None)
         ctx.check(f"the box card's free MiB is read, got {free}", isinstance(free, int) and free > 0)
         got = choose(row, "auto", free_mib=22000, seen=["cpu", "cuda"])
         ctx.check(f"auto -> cuda when it fits, got {got}", got["device"] == "cuda" and got["line"] ==

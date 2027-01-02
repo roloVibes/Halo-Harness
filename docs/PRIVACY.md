@@ -43,6 +43,13 @@ the title keeps your own. Control characters are dropped. `tests/test_privacy_re
 that attacks it (case, separators, encodings, look-alikes, every kind of field). Not caught: a name split across two
 fields, and look-alike letters NFKC does not fold (Cyrillic, Greek).
 
+**Microphone and speaker names (3.6.0.51).** A device's name can hold a person's name ("Alex's headset"). The bug
+report writes `voice.input_device`, `voice.output_device` and `voice.dictation_mic` as `<device name>` in its copy of
+`~/.halo/config.json` (a device index stays). Studio's dictation keeps the recording and the text on this machine: the
+audio goes to Studio on `127.0.0.1` and to the speech-to-text server on loopback, it is never written to disk, the text
+is never logged, and nothing reaches a session until you press Send (with `voice.stt_server: stt@<host>` the recording
+goes to that paired host, as Talk's does). See [STUDIO-local-voice.md](STUDIO-local-voice.md#dictation).
+
 **A text cut short can keep part of a name.** Where Halo shortens a text and ends it with `...` (the report card and
 Record's page keep the first 200 characters of an agent's task), and the cut lands inside your account name or machine
 name, Halo looks only at the letters and digits right before the `...`: when there are three or more and your name

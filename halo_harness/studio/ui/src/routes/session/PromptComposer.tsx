@@ -10,6 +10,8 @@
 // with `fill`: three lines at the least, it grows with the draft and takes the panel's free height while the feed is
 // short; the keys moved from its placeholder into the panel's `?`. 3.4.1.3 ("Pick, don't type"): `/model ` opens THE
 // model picker over the box (type to filter, Up / Down, Enter); a pick writes `/model <ref>` and Enter sends it.
+// 3.6.0.51: with voice.dictation on, Dictate (DictateButton.tsx, dictate.ts) puts speech at the caret; it stands with
+// its line in a row under the box, so the box keeps its whole width beside Send.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { Button, Icon, TextBox } from "../../lib/ui";
 import { history, setDraft } from "./promptDraft";
@@ -20,6 +22,7 @@ import { editStart } from "./promptWords";
 import { imageFile, kb, readImage } from "./steerImage";
 import { PromptEnded } from "./PromptEnded";
 import { afterNative, arrowMove, isWalking } from "./promptKeys";
+import { DictateButton, DictateLine, useDictation } from "./DictateButton";
 
 const BARE_MODEL = /^\s*\/model\s*$/; // 3.6.0.2 P69: Enter on a bare `/model` opens the model picker
 
@@ -39,6 +42,7 @@ export function PromptComposer({ sid, off, ended = false }: { sid: string; off: 
   const focus = usePrompt((s) => s.focus);
   const rows = usePrompt((s) => s.slash[sid]);
   const box = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation();
   const [pick, setPick] = useState(0);
   const [closed, setClosed] = useState("");
   const [hist, setHist] = useState(-1);
@@ -184,6 +188,12 @@ export function PromptComposer({ sid, off, ended = false }: { sid: string; off: 
           Send
         </Button>
       </div>
+      {dictation && (
+        <div className="spp-dictate-row" data-testid="prompt-dictate-row">
+          <DictateButton box={box} off={!!off || ended} />
+          <DictateLine />
+        </div>
+      )}
       {(img || imgError) && (
         <div className="spp-chip mono" data-testid="prompt-image" data-error={imgError ? true : undefined}>
           {img ? `${img.name} · ${img.width && img.height ? `${img.width}×${img.height} · ` : ""}${kb(img.bytes)}` : imgError}

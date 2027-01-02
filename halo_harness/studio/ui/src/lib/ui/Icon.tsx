@@ -31,6 +31,7 @@ const PATHS: Record<string, string> = {
   pin: "M6 2h4l-.5 4 2.5 2.5H4L6.5 6 6 2ZM8 8.5V14",
   follow: "M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10",
   send: "M2 8l12-5-5 12-2-5-5-2Z",
+  mic: "M8 2a2 2 0 0 1 2 2v3.5a2 2 0 1 1-4 0V4a2 2 0 0 1 2-2ZM4.5 7.5a3.5 3.5 0 0 0 7 0M8 11v3M5.5 14h5", // 3.6.0.51: Dictate
   diamond: "M8 2l6 6-6 6-6-6Z",
   link: "M6.5 9.5l3-3M5 8 3.5 9.5a2.1 2.1 0 0 0 3 3L8 11M11 8l1.5-1.5a2.1 2.1 0 0 0-3-3L8 5",
   // 3.3.2.0 R1: one per core section for the icon rail (shell/RailSections.tsx), the chevron and Focus

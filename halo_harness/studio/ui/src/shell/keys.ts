@@ -7,10 +7,15 @@
 // prevented) stops there. 3.3.2.0 R1: F toggles Focus (useFocusKey, after the
 // hop keys: where F already follows an agent or the Log, or fits the Roles
 // canvas, that F wins and Shift+F is Focus). 3.3.11.0 R1: Alt+Enter opens Session's Prompt panel, the keyboard in its box.
+// 3.6.0.51: Ctrl+Space (voice.dictation_key) starts and stops dictation into that box while voice.dictation is on and
+// Session shows (routes/session/dictate.ts), in the capture phase, so it works while the box has the keyboard; the
+// Prompt panel opens first when it is closed. Cmd is not used: on a Mac it is Ctrl+Space too.
 import { useEffect } from "react";
 import { closeHelp, goSection, openHelp, studio, toggleFocus } from "../lib/store";
 import { sections } from "../routes";
 import { openPrompt } from "../routes/session/promptStore";
+import { onDictationKey } from "../routes/session/dictate";
+import { startSettings } from "../routes/settings/store";
 
 const TYPING = "input, textarea, select, [contenteditable]";
 
@@ -53,7 +58,9 @@ export function useGlobalKeys(): void {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    startSettings(); // voice.dictation and its key (read once, again when config.json moves)
+    window.addEventListener("keydown", onDictationKey, true);
+    return () => (window.removeEventListener("keydown", onKey), window.removeEventListener("keydown", onDictationKey, true));
   }, []);
 }
 

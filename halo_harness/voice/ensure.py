@@ -11,7 +11,11 @@
         a kind with no live server is started through R1's launch.serve (`halo local serve --stt | --tts`), the cost
         line said first; a failure stops what this call started and says the one line (not present: the download
         command; the extra: the install line). 3.3.9.0 R3: `voice.stt_server: stt@pc` takes that host's server
-        (voice/remote.py): its url, "stt on pc over the LAN (+N ms)", and `link` {kind: {host, ms}} for the card
+        (voice/remote.py): its url, "stt on pc over the LAN (+N ms)", and `link` {kind: {host, ms}} for the card.
+        3.6.0.51: a server it finds running (a registry row with a pid) is marked taken: its pid in
+        <state>/voice/taken.json, read by Studio's dictation (taken(state_dir, kind)), which then never stops it
+    ensure_stt(state_dir=None, say=print) -> (url | None, started, lines)   3.6.0.51: the stt server alone, the same
+        way (Studio's dictation: the prompt box's microphone; tts is never started for it)
     stop(started, state_dir=None) -> [line]  `/voice off` stops the servers the loop started, never one it found
 
 A bundle never starts a process (a claim is a claim): the loop starts what it needs and stops what it started.
@@ -22,6 +26,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 LOAD_S_PER_GB = {"cpu": 4.0, "cuda": 2.0}
+TAKEN = "taken.json"  # 3.6.0.51: {kind: pid} of a server a voice turn or the loop found running and took
 _DEVICE = {"cpu": "cpu", "gpu": "cuda", "cpu-or-gpu": "auto"}
 
 
@@ -99,42 +104,97 @@ def cost_line(kind: str, model: str, device: Optional[str]) -> str:
     return f"starting {kind}: {d['line']} -- ~{secs} s to load (halo local serve --{kind} {model} --device {d['device']})"
 
 
-def ensure(state_dir=None, say: Callable = print) -> "tuple[Optional[dict], list, list]":
+def _one(kind: str, pk: dict, state, say: Callable) -> "tuple[Optional[str], bool, list, Optional[dict]]":
+    """One kind: (its url | None, started here, lines, the LAN link | None) -- a host's server, a running one, or one
+    started through R1's launch.serve with its cost line said first."""
+    from halo_harness.voice import remote
     from halo_harness.voice.launch import serve
+    if remote.parse(remote.setting(kind)) is not None:  # 3.3.9.0 R3: voice.<kind>_server names a host on the LAN
+        r = remote.resolve(kind)
+        if r.get("error"):
+            return None, False, [r["error"]], None
+        return r["url"], False, [r["line"]], {"host": r["host"], "ms": r["link_ms"]}
+    url = running(kind, state)
+    if url:
+        return url, False, [], None
+    model, device = pk[kind]
+    first = cost_line(kind, model, device)
+    say(first)
+    code, said, reg = serve(kind, model, device=device, state_dir=state)
+    if code != 0 or reg is None:
+        return None, False, [first] + ([ln for ln in said if not ln.startswith("  ")][-2:] or said), None
+    return str(reg["base_url"]), True, [first, f"{kind}: {model} on {reg['base_url']} ({reg['device']})"], None
+
+
+def _taken_path(state):
+    from pathlib import Path
+    return Path(state) / "voice" / TAKEN
+
+
+def _took(state, kind: str) -> None:
+    """A voice turn or the loop took a `kind` server it found running: its pid goes into <state>/voice/taken.json, so
+    Studio's dictation (in this process or another) knows from this moment that the server is no longer its own."""
+    import json
+    import os
+    from halo_harness.providers.local_server import _entry
+    row = _entry(state, kind)
+    pid = row.get("pid") if row else None
+    if not pid or taken(state, kind) == pid:
+        return
+    p = _taken_path(state)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            have = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            have = {}
+        have = have if isinstance(have, dict) else {}
+        have[kind] = pid
+        tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(have), encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        pass
+
+
+def taken(state_dir, kind: str):
+    """The pid of the last `kind` server a voice turn or the loop took while it ran (None: none)."""
+    import json
+    try:
+        got = json.loads(_taken_path(_state(state_dir)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return got.get(kind) if isinstance(got, dict) else None
+
+
+def ensure(state_dir=None, say: Callable = print) -> "tuple[Optional[dict], list, list]":
     state = _state(state_dir)
     got, started, lines = {}, [], []
     pk = picks(state_dir)
     if pk["bundle"]:
         lines.append(f"the {pk['bundle']} bundle is on: its speech picks")
-    from halo_harness.voice import remote
     links: dict = {}
     for kind in ("stt", "tts"):
-        if remote.parse(remote.setting(kind)) is not None:  # 3.3.9.0 R3: voice.<kind>_server names a host on the LAN
-            r = remote.resolve(kind)
-            if r.get("error"):
-                return None, [], lines + [r["error"]] + stop(started, state)
-            got[kind], links[kind] = r["url"], {"host": r["host"], "ms": r["link_ms"]}
-            lines.append(r["line"])
-            continue
-        url = running(kind, state)
-        if url:
-            got[kind] = url
-            continue
-        model, device = pk[kind]
-        first = cost_line(kind, model, device)
-        say(first)
-        lines.append(first)
-        code, said, reg = serve(kind, model, device=device, state_dir=state)
-        if code != 0 or reg is None:
-            lines += [ln for ln in said if not ln.startswith("  ")][-2:] or said
-            lines += stop(started, state)
-            return None, [], lines
-        started.append(kind)
-        got[kind] = str(reg["base_url"])
-        lines.append(f"{kind}: {model} on {reg['base_url']} ({reg['device']})")
+        url, new, said, link = _one(kind, pk, state, say)
+        if url is None:
+            return None, [], lines + said + stop(started, state)
+        lines += said
+        got[kind] = url
+        if not new and not link:
+            _took(state, kind)  # 3.6.0.51: found running, so this turn or loop uses it from now (dictation lets go)
+        if new:
+            started.append(kind)
+        if link:
+            links[kind] = link
     if links:
         got["link"] = links
     return got, started, lines
+
+
+def ensure_stt(state_dir=None, say: Callable = print) -> "tuple[Optional[str], bool, list]":
+    """3.6.0.51: speech-to-text alone (Studio's dictation): (its url | None, started here, lines); tts never starts."""
+    url, new, said, _link = _one("stt", picks(state_dir), _state(state_dir), say)
+    return url, new, said
 
 
 def stop(started: list, state_dir=None) -> list:

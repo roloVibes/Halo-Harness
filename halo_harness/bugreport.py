@@ -429,7 +429,7 @@ def build_bugreport_text(*, facade=None, session=None, settings=None, state_dir:
     except OSError:
         config_text = "(not found)"
     lines.append("~/.halo/config.json (secret-shaped values replaced):")
-    lines.append(config_text)
+    lines.append(device_names_out(config_text))
     lines.append("")
     lines += _settings_paths_lines(settings)
     lines.append("")
@@ -448,6 +448,15 @@ def build_bugreport_text(*, facade=None, session=None, settings=None, state_dir:
     text = "\n".join(str(ln) for ln in lines) + "\n"
     return redact_for_bugreport(
         text, known_secret_values=_collect_known_secret_values(settings=settings, mcp_servers=mcp_servers))
+
+
+#: 3.6.0.51: a microphone's or a speaker's name can hold a person's name ("Alex's headset"): the voice device picks
+#: (voice.input_device, voice.output_device, voice.dictation_mic) never leave this machine in a report
+_DEVICE_KEYS = re.compile(r'("(?:input_device|output_device|dictation_mic)"\s*:\s*)"(?:[^"\\]|\\.)*"')
+
+
+def device_names_out(config_text: str) -> str:
+    return _DEVICE_KEYS.sub(lambda m: m.group(1) + '"<device name>"', config_text)
 
 
 def write_bugreport(text: str, state_dir: Path) -> Path:

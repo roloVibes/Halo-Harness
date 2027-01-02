@@ -41,6 +41,7 @@ export const SESSION_HELP: Record<string, Help> = {
       "A line that starts with ! runs that command in the session at once, as in the terminal: no model turn; its output shows here and in the Feed.",
       "A ! command that still runs has Stop on its row: it ends the command, and a running turn with it, as Esc does in the terminal.",
       "While a turn runs, a send asks first: Queue it starts it when that turn ends (one at a time), Steer puts it into the running turn. A pasted image or a dropped file rides along.",
+      "With dictation on (Local, Voice), Dictate under the box, or Ctrl+Space (voice.dictation_key), records this browser's microphone; press it again and what you said lands in the box at the caret. Nothing is sent: you read it and press Send. Esc throws a recording away; a recording is at most 30 s.",
       "Beside each of your turns, four marks: sent (Studio stored it), delivered (the session took it), read (it is in the model's input), replied (that turn ended); red when it failed, the reason in its title.",
       "The conversation reads like the terminal: replies, one line per tool call, the asks with their buttons. The ${WORDS.feed} stays the stream for steering.",
     ),

@@ -2,7 +2,9 @@
 // recorded as 16-bit mono PCM at the audio context's rate until the second press (a terminal-style press-then-press,
 // the same as the TUI's push-to-talk), and the reply's PCM played as it streams in (one AudioBuffer per piece, queued
 // back to back) and kept, so the page's <audio> sink can play the whole reply again as a WAV. No PortAudio, nothing to
-// install: the browser is the audio device.
+// install: the browser is the audio device. 3.6.0.51 dictation (routes/session/dictate.ts): startMic takes the chosen
+// microphone's device id (asked for exactly, so a device that is gone fails instead of another opening), and stopMic
+// may bring the recording to 16 kHz in the page (the speech model's rate: 30 s stays far under Studio's body limit).
 export const MAX_S = 30;
 
 type Rec = { ctx: AudioContext; stream: MediaStream; node: ScriptProcessorNode; parts: Float32Array[]; started: number };
@@ -16,8 +18,16 @@ export function micReady(): boolean {
  *  words are not lost while a slow machine opens it), or after FIRST_SOUND_MS whatever came. */
 export const FIRST_SOUND_MS = 3000;
 
-export async function startMic(): Promise<void> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true } });
+/** The microphone's stream (the chosen device asked for exactly, or the default one). */
+export function openMic(deviceId = ""): Promise<MediaStream> {
+  const audio: MediaTrackConstraints = { channelCount: 1, echoCancellation: true };
+  if (deviceId) audio.deviceId = { exact: deviceId };
+  return navigator.mediaDevices.getUserMedia({ audio });
+}
+
+/** `have`: a stream already opened by the same press (dictation's first ask, routes/local/mics.ts findMic). */
+export async function startMic(deviceId = "", have: MediaStream | null = null): Promise<void> {
+  const stream = have || (await openMic(deviceId));
   const ctx = new AudioContext();
   if (ctx.state === "suspended") await ctx.resume(); // the press is the gesture that lets it run
   const src = ctx.createMediaStreamSource(stream);
@@ -39,22 +49,44 @@ export function recording(): boolean {
   return rec !== null;
 }
 
-/** The second press: the utterance as base64 PCM16, its rate and its seconds (cut at MAX_S). */
-export async function stopMic(): Promise<{ b64: string; rate: number; seconds: number }> {
+/** Seconds recorded so far (0 when nothing records). */
+export function recordedS(): number {
+  return rec ? (performance.now() - rec.started) / 1000 : 0;
+}
+
+/** The second press: the utterance as base64 PCM16, its rate and its seconds (cut at MAX_S); `to` (dictation: 16000)
+ *  resamples it in the page first. Every track stops here (a Bluetooth headset goes back to its music profile). */
+export async function stopMic(to = 0): Promise<{ b64: string; rate: number; seconds: number }> {
   const r = rec;
   rec = null;
-  if (!r) return { b64: "", rate: 16000, seconds: 0 };
+  if (!r) return { b64: "", rate: to || 16000, seconds: 0 };
   r.node.disconnect();
   r.stream.getTracks().forEach((t) => t.stop());
-  const rate = r.ctx.sampleRate;
+  const from = r.ctx.sampleRate;
   await r.ctx.close();
-  const n = Math.min(r.parts.reduce((a, p) => a + p.length, 0), Math.floor(MAX_S * rate));
-  const pcm = new Int16Array(n);
+  const got = Math.min(r.parts.reduce((a, p) => a + p.length, 0), Math.floor(MAX_S * from));
+  const flat = new Float32Array(got);
   let i = 0;
-  for (const p of r.parts) {
-    for (let j = 0; j < p.length && i < n; j += 1, i += 1) pcm[i] = Math.max(-32768, Math.min(32767, Math.round(p[j] * 32767)));
+  for (const p of r.parts) for (let j = 0; j < p.length && i < got; j += 1, i += 1) flat[i] = p[j];
+  const rate = to && to < from ? to : from;
+  const n = rate === from ? got : Math.floor((got * rate) / from);
+  const pcm = new Int16Array(n);
+  for (let k = 0; k < n; k += 1) {
+    const x = rate === from ? k : (k * from) / rate, a = Math.floor(x), b = Math.min(a + 1, got - 1);
+    const v = flat[a] + (flat[b] - flat[a]) * (x - a); // linear, as the server's own resample (voice/turn.py)
+    pcm[k] = Math.max(-32768, Math.min(32767, Math.round(v * 32767)));
   }
   return { b64: toB64(new Uint8Array(pcm.buffer)), rate, seconds: n / rate };
+}
+
+/** A recording thrown away (Esc): the tracks stop, nothing is kept. */
+export async function dropMic(): Promise<void> {
+  const r = rec;
+  rec = null;
+  if (!r) return;
+  r.node.disconnect();
+  r.stream.getTracks().forEach((t) => t.stop());
+  await r.ctx.close();
 }
 
 function toB64(bytes: Uint8Array): string {

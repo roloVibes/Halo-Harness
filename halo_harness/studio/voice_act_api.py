@@ -11,6 +11,8 @@ through studio/voice_api.dispatch_voice. Each answer carries `cli`, the command 
                                      {job, seq, state: start | note | heard | audio | done | error, text?, audio_b64?,
                                      rate?, transcript?, reply?, line?, card?, bytes}
     GET  local/voice/talk?job=       the job's view (a page that opened late catches up)
+    POST local/voice/dictate {pcm_b64, rate}   3.6.0.51 dictation (studio/voice_dictate.py): the stt server alone,
+                                     the text back to the prompt box; nothing is sent to a session
 
 The speech servers Talk needs and does not find running are started with their cost line first (voice/ensure.py); they
 keep running for the next turn. Nothing here runs a model.
@@ -19,6 +21,7 @@ keep running for the next turn. Nothing here runs a model.
 from __future__ import annotations
 
 from halo_harness.studio.owner_proof import owner_only  # 3.4.1.2: the handlers that change what runs
+from halo_harness.studio.voice_dictate import post_dictate  # 3.6.0.51: speech to text into the prompt box
 import base64
 import itertools
 import threading
@@ -213,4 +216,4 @@ def get_talk(req):
 
 ROUTES = {("POST", "local/voice/server"): post_server, ("POST", "local/voice/download"): post_download,
           ("POST", "local/voice/loop"): owner_only(post_loop), ("POST", "local/voice/talk"): owner_only(post_talk),
-          ("GET", "local/voice/talk"): get_talk}
+          ("GET", "local/voice/talk"): get_talk, ("POST", "local/voice/dictate"): owner_only(post_dictate)}

@@ -119,6 +119,7 @@ owner POST local/voice/server
 owner POST local/voice/download
 owner POST local/voice/loop
 owner POST local/voice/talk
+owner POST local/voice/dictate
 owner * local/voice
 owner * ^work/(?P<kind>orchestra|lane)/(?P<run>[A-Za-z0-9_-]+)$
 pack POST ^projects$
