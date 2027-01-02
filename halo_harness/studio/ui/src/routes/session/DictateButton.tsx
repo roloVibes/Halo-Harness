@@ -7,7 +7,7 @@ import { useStore } from "../../lib/store";
 import { Button, Icon } from "../../lib/ui";
 import { settings, startSettings } from "../settings/store";
 import { MAX_S } from "../local/voicemic";
-import { dictationOn, keyLabel, setBox, toggle, useDict } from "./dictate";
+import { dictationOn, keyLabel, leave, setBox, toggle, useDict } from "./dictate";
 
 /** Whether dictation is on (the Settings store: voice.dictation, read again when config.json moves). */
 export function useDictation(): boolean {
@@ -22,7 +22,10 @@ export function DictateButton({ box, off }: { box: RefObject<HTMLTextAreaElement
   useEffect(() => {
     if (off) return;
     setBox(box.current);
-    return () => setBox(null);
+    return () => {
+      setBox(null);
+      leave(); // no box to put text in: a recording that runs ends here, its microphone closed
+    };
   }, [box, off]);
   const rec = st === "recording";
   const title = rec ? `Stop and put the text in the box (${key}); Esc throws it away` :

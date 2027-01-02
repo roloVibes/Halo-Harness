@@ -14,7 +14,10 @@ with fixed texts, no model), a scripted session behind its control socket; never
    site settings, the system's privacy setting); on a page with no microphone grant yet (stood in for in the page:
    no names until the first getUserMedia) a saved microphone that is not the default one: the default opens first,
    the saved one reopens by its exact id, no "not here" line, and the Voice page does not call it gone; the switch
-   turns voice.dictation off.
+   turns voice.dictation off;
+5. the Dictate button going away while it records (voice.dictation switched off; the Prompt panel folding and
+   Session being left take it away the same way): the microphone's tracks stop, nothing is heard, and the button is
+   idle when it is drawn again.
 Run: python -m tests.test_studio_dictate
 """
 from __future__ import annotations
@@ -111,6 +114,19 @@ def test_the_microphones_and_the_lines(ctx: Ctx):
     ctx.check(f"the Voice page before the names can be read: the saved pick, not called gone, got {n.get('page')}",
               n.get("page") == ["System default", o.get("label")])
     ctx.check(f"the switch turns it off, got {got.get('switched')!r}", got.get("switched") is False)
+
+
+@test
+def test_the_recording_ends_when_the_button_goes_away(ctx: Ctx):
+    a = _got(ctx).get("away") or {}
+    ctx.check(f"while it recorded a track was live (so the next checks can fail), got {a.get('live_while')}",
+              isinstance(a.get("live_while"), int) and a["live_while"] >= 1)
+    ctx.check(f"dictation switched off: the button went away, got {a.get('button')!r}", a.get("button") == "gone")
+    ctx.check(f"every track stopped with it, got {a.get('live_after')} still live", a.get("live_after") == 0)
+    ctx.check(f"drawn again the button is idle and the line says what happened, got {a.get('state_back')!r} "
+              f"{a.get('line')!r}", a.get("state_back") == "idle" and a.get("line") == "Dictation discarded.")
+    ctx.check(f"nothing was heard and nothing was sent to be heard, got {a.get('heard')} {a.get('sent')}",
+              a.get("heard") == 0 and a.get("sent") == 0)
 
 
 if __name__ == "__main__":

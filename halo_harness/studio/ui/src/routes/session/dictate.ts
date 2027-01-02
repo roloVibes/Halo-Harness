@@ -179,6 +179,12 @@ export async function discard(): Promise<void> {
   set({ state: "idle", seconds: 0, error: "", note: "Dictation discarded." });
 }
 
+/** The Dictate button went away (the Prompt panel folded, Session left, dictation switched off) while it recorded
+ *  or the text was on its way: it ends as Esc ends it. Every track stops and nothing is put in. */
+export function leave(): void {
+  if (dict.get().state !== "idle") void discard();
+}
+
 /** The button and the key: start, or stop and put the text in. */
 export async function toggle(): Promise<void> {
   if (pending) return;

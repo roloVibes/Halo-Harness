@@ -13,7 +13,8 @@ Voice page's block: System default first, the fake inputs listed, a pick saved b
 saved microphone that is not here: the default records, said in a line), `refused` (the page's getUserMedia made to
 refuse as a blocked permission does: the one line says how to allow it again), `no_grant` (a saved microphone that
 is not the default one, on a page with no microphone grant yet, stood in for in the page: the default opens first, the
-saved one reopens by its exact id, no "not here" line).
+saved one reopens by its exact id, no "not here" line), `away` (voice.dictation switched off while it records: the
+button goes away as it does when the Prompt panel folds or Session is left, and the recording ends with it).
 The last stdout line is the JSON of what it saw (exit 2: no Chrome)."""
 from __future__ import annotations
 
@@ -199,6 +200,43 @@ def gone(c, rig, ctx) -> dict:
     return {"gone": {"line": c.wait(f"{LINE}?.textContent", 10), "box": c.js(f"{INPUT}.value")}}
 
 
+# Every stream the page opens from here on is kept, so its tracks can be asked whether they still run.
+_STREAMS = """(() => {
+  const md = navigator.mediaDevices, gum = md.getUserMedia.bind(md);
+  window.__streams = [];
+  md.getUserMedia = async (c) => { const s = await gum(c); window.__streams.push(s); return s; };
+  return 1;
+})()"""
+_LIVE = "(window.__streams || []).flatMap((s) => s.getTracks()).filter((t) => t.readyState === 'live').length"
+
+
+def away(c, rig, ctx) -> dict:
+    """The Dictate button goes away while it records (voice.dictation switched off here; the Prompt panel folding
+    and Session being left take the button away the same way): the recording ends as Esc ends it, every track
+    stops, nothing is heard, and the button is idle when it is drawn again."""
+    from halo_harness import theme
+    c.js(_STREAMS)
+    n, sent = ctx["info"]["stt"]["n"], len(SENT)
+    c.click_on(BTN)
+    c.wait(f"{BTN}?.dataset.state === 'recording' && 'rec'", 20)
+    time.sleep(0.6)
+    out = {"live_while": c.js(_LIVE)}
+    theme.set_config_value("voice.dictation", False)
+    try:
+        out["button"] = c.wait(f"!{BTN} && 'gone'", 20)
+    except TimeoutError:
+        out["button"] = "still drawn"
+    time.sleep(1.0)
+    out["live_after"] = c.js(_LIVE)
+    theme.set_config_value("voice.dictation", True)
+    try:
+        out["state_back"] = c.wait(f"!!{BTN} && {BTN}.dataset.state", 20)
+    except TimeoutError:
+        out["state_back"] = None
+    out.update(line=c.js(f"{LINE}?.textContent || ''"), heard=ctx["info"]["stt"]["n"] - n, sent=len(SENT) - sent)
+    return {"away": out}
+
+
 def refused(c, rig, ctx) -> dict:
     c.js("(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('blocked', 'NotAllowedError')); return 1; })()")
     c.click_on(BTN)
@@ -315,8 +353,8 @@ class DictateDriver(Driver):
                 url = rig.url()
                 ctx = {"info": info, "base": url.split("?", 1)[0], "frag": url.split("#", 1)[1]}
                 try:
-                    yield tuple((fn, (c, rig, ctx)) for fn in (off, pressed, esc, key, closed, devices, gone, refused, no_grant,
-                                                             switch_off))
+                    steps = (off, pressed, esc, key, closed, devices, gone, away, refused, no_grant, switch_off)
+                    yield tuple((fn, (c, rig, ctx)) for fn in steps)
                 finally:
                     self.out.update(blocked=blocked, stt_requests=info["stt"]["n"], tts_requests=info["tts"]["n"],
                                     users_end=rig.users())
