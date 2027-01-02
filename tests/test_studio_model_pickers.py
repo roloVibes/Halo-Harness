@@ -44,6 +44,7 @@ ALLOW = {
     ("routes/local/HfPage.tsx", "local-hf-add-path"): "a folder of model files, not a model",
     ("routes/local/PoolRun.tsx", "pool-run-model"): "the files the pool can run (its recommendation), not the catalog; a pick, not typing",
     ("routes/local/TrafficView.tsx", "local-traffic-model-pick"): "a filter over the models the traffic ledger saw",
+    ("routes/local/VoiceDictation.tsx", "voice-dict-model"): "the speech models of Halo's own voice list (a fixed list, not the catalog); a pick, not typing",
     ("routes/settings/OllamaBlock.tsx", "settings-ollama-model"): "automatic / none / the steward's own local list; the row under it is the picker",
     ("packs/design/studio/src/Thread.tsx", "design-send-box"): "the message to the design model, not a model field",
 }

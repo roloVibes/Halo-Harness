@@ -1596,7 +1596,8 @@ def test_the_additions_of_3_6_0_51_have_their_notes_and_their_entries(ctx: Ctx):
     ctx.check("it says what the reading before the tag found, and that its changes were not read again",
               "a seventh checked the nine findings they called material" in flat
               and "What was changed then was not read again by those readers." in flat
-              and "a model of another maker was given eight files of the new code" in flat)
+              and "a model of another maker was given eight files of the new code" in flat
+              and "Those four changes were read by no one else." in flat)
     ctx.check("it names the tests of the Windows fix", "`tests/test_win_gitbash_file_paths.py`" in sec
               and "`tests/test_pack_concord.py`" in sec)
     ctx.check("no released note is rewritten for it: no correction line of 3.6.0.51",

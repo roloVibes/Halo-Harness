@@ -26,7 +26,12 @@ Before the tag six more readers read the whole change once, each a part of it, a
 they called material: seven led to a change, one was settled by the record of a real run, and one was no fault. Of
 their other twenty-eight findings nine led to a change. What was changed then was not read again by those readers.
 Afterwards a model of another maker was given eight files of the new code (the sign-in's five, the cache folder's,
-dictation's route and the isolated lane's) and two questions, and answered each in one line: nothing material.
+dictation's route and the isolated lane's) and two questions, and answered each in one line: nothing material. Last,
+the whole suite was run under Linux and showed four more faults of the new code, each fixed with a test that fails
+without its fix: a request in a HorizonKV server's first second went out under the name it was given; the watch that
+ends a server with its home's last Halo looked for the cache folder's processes before they had gone; and the three
+sign-in routes and the speech-model field were missing from two lists the tests keep. Those four changes were read by
+no one else.
 
 ### The pages
 

@@ -104,6 +104,9 @@ owner POST setup/linux-fixes
 owner POST setup/copilot/config
 owner POST setup/copilot/signin
 owner POST setup/copilot/signout
+owner POST setup/chatgpt/signin
+owner POST setup/chatgpt/cancel
+owner POST setup/chatgpt/signout
 owner POST setup/ollama/find
 owner POST setup/ollama/scan
 owner POST setup/ollama/scan/stop
